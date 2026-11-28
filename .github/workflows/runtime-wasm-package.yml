@@ -47,7 +47,11 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
       - name: Initialize Core source directory
-        run: git submodule update --init core
+        id: runtime-core-source
+        run: |
+          git submodule update --init core
+          revision="$(git rev-parse HEAD:core)"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -60,19 +64,35 @@ jobs:
         run: |
           set -euo pipefail
           brew list --formula ghostscript >/dev/null 2>&1 && brew unlink ghostscript || true
-          brew install gcc jq openssl pkg-config sqlite zlib emscripten binaryen
+          brew install coreutils gcc jq openssl pkg-config sqlite zlib emscripten binaryen
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+          gcc_bin="$(find "$(brew --prefix gcc)/bin" -maxdepth 1 -type f -name 'gcc-[0-9]*' | sort -V | tail -n 1)"
+          test -x "$gcc_bin"
+          echo "GERBIL_GCC=$gcc_bin" >> "$GITHUB_ENV"
           openssl_prefix="$(brew --prefix openssl@3 2>/dev/null || brew --prefix openssl)"
           zlib_prefix="$(brew --prefix zlib)"
           sqlite_prefix="$(brew --prefix sqlite)"
           echo "PKG_CONFIG_PATH=$openssl_prefix/lib/pkgconfig:$zlib_prefix/lib/pkgconfig:$sqlite_prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
-          test -x /opt/homebrew/bin/gcc-16
-          python3 packages/automation/install_gerbil_release.py "$GITHUB_WORKSPACE/.ci/gerbil-release/v0.19-1cfb032"
+          python3 packages/automation/install_gerbil_release.py "$GITHUB_WORKSPACE/.ci/gerbil-release/release-v0.19-1cfb032"
 
       - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b
         with:
           just-version: '1.56.0'
+
+      - name: Restore Gerbil package cache
+        id: runtime-gerbil-pkg-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .gerbil/pkg
+            .gerbil/lib
+            .gerbil/bin
+          key: gerbil-deps-v4-${{ runner.os }}-${{ runner.arch }}-release-v0.19-1cfb032-${{ steps.runtime-core-source.outputs.revision }}-${{ hashFiles('gerbil.pkg', 'core/gerbil.pkg', 'packages/automation/install_gerbil_release.py', 'packages/automation/runtime-dependencies.ss') }}
+
       - name: Prepare native Gerbil libraries
-        run: gerbil env just deps build-core build-library
+        run: |
+          just ci-prepare-gerbil-deps "${{ steps.runtime-gerbil-pkg-cache.outputs.cache-hit || 'false' }}"
+          gerbil env just build-library
 
       - name: Build, test, and pack the package
         # Dependency actions are materialized and attributed by the preceding

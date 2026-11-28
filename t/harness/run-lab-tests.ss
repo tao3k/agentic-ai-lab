@@ -52,8 +52,9 @@
 (def (test-batches files)
   ;; Gerbil imports the entire batch before running its Harness.
   ;; Singleton `t/yanxu/modules/*/module-test.ss` publication checks share the
-  ;; same `Lab` init facade; group them in bounded batches of 8 so `test-root`
+  ;; same `Lab` init facade; group them in bounded batches of 11 so `test-root`
   ;; does not pay cold `init` projection 20+ times for one-line assertions.
+  ;; Similarly compact tiny `t/library/*` suites into batches of 8.
   (def dir-counts (make-hash-table))
   (for-each (lambda (file)
               (def dir (path-directory file))
@@ -63,18 +64,26 @@
     (and (string-prefix? "t/yanxu/modules/" file)
          (string-suffix? "/module-test.ss" file)
          (= (hash-ref dir-counts (path-directory file) 0) 1)))
-  (def (chunk-eight xs)
+  (def (library-compact-test? file)
+    (and (string-prefix? "t/library/" file)
+         (not (independent-test? file))))
+  (def (chunk-n limit xs)
     (let loop ((rem xs) (acc '()))
       (if (null? rem)
         (reverse acc)
         (let take ((n 0) (r rem) (chunk '()))
-          (if (or (= n 8) (null? r))
+          (if (or (= n limit) (null? r))
             (loop r (cons (reverse chunk) acc))
             (take (1+ n) (cdr r) (cons (car r) chunk)))))))
   (def smoke-files (filter singleton-module-publication-test? files))
-  (def regular-files (filter (lambda (f) (not (singleton-module-publication-test? f))) files))
+  (def library-files (filter library-compact-test? files))
+  (def regular-files
+    (filter (lambda (f)
+              (and (not (singleton-module-publication-test? f))
+                   (not (library-compact-test? f))))
+            files))
   (append
-    (chunk-eight smoke-files)
+    (chunk-n 11 smoke-files)
     (let loop ((remaining regular-files) (batch '()) (size 0) (batches '()))
       (match remaining
         ([] (reverse (if (null? batch) batches (cons (reverse batch) batches))))
@@ -87,11 +96,52 @@
                      (not (equal? (path-directory file) (path-directory (car batch))))))
             (loop remaining '() 0 (cons (reverse batch) batches)))
            (else
-            (loop rest (cons file batch) (1+ size) batches))))))))
+            (loop rest (cons file batch) (1+ size) batches))))))
+    (chunk-n 8 library-files)))
 
-(def (run-batch vm file-budget files)
-  (displayln "LAB-TEST-BATCH " (string-join files " "))
-  (force-output)
+(def (parse-heap-mb text)
+  (and (string? text)
+       (let* ((len (string-length text)))
+         (and (> len 0)
+              (let ((last (string-ref text (- len 1))))
+                (cond
+                  ((or (char=? last #\G) (char=? last #\g))
+                   (let (n (string->number (substring text 0 (- len 1))))
+                     (and (number? n) (> n 0) (inexact->exact (floor (* n 1024))))))
+                  ((or (char=? last #\M) (char=? last #\m))
+                   (let (n (string->number (substring text 0 (- len 1))))
+                     (and (number? n) (> n 0) (inexact->exact (floor n)))))
+                  (else
+                   (let (n (string->number text))
+                     (and (number? n) (> n 0) (inexact->exact (floor n)))))))))))
+
+(def (scheduled-worker-count)
+  ;; Default strictly serial (1 worker) unless an explicit aggregate memory
+  ;; budget is provided, guaranteeing workers * per-process-heap <= budget.
+  (def aggregate-mb (parse-heap-mb (getenv "LAB_TEST_AGGREGATE_MAX_HEAP_MB" #f)))
+  (def process-mb (or (parse-heap-mb (getenv "GERBIL_TEST_MAX_HEAP" "2G")) 2048))
+  (if (and aggregate-mb (> aggregate-mb 0) (> process-mb 0))
+    (max 1 (min 4 (quotient aggregate-mb process-mb)))
+    1))
+
+(def (serial-only-batch? files)
+  (ormap (lambda (file)
+           (or (independent-test? file)
+               (string-contains file "/opentofu/")
+               (string-contains file "/nix/")
+               (string-contains file "/aws/")
+               (string-contains file "opentofu")
+               (string-contains file "yuanxu-package-integration-test.ss")))
+         files))
+
+(def (run-batch vm file-budget files (output-lock #f))
+  (def buffered? (and output-lock #t))
+  (def out (if buffered? (open-output-string) (current-output-port)))
+  (def (emit . parts)
+    (for-each (lambda (p) (display p out)) parts)
+    (newline out)
+    (unless buffered? (force-output out)))
+  (emit "LAB-TEST-BATCH " (string-join files " "))
   (def test-command ["gerbil" vm "test" . files])
   (def command
     (if (and (independent-test? (car files))
@@ -113,8 +163,7 @@
     (lambda (port)
       (let next ((line (read-line port)))
         (unless (eof-object? line)
-          (displayln line)
-          (force-output)
+          (emit line)
           (cond
             ((string-prefix? "MODULE-OK " line)
              (set! module-ok? #t)
@@ -129,14 +178,62 @@
           (next (read-line port))))))
   (def ok? (and (eqv? status 0) module-ok? harness-ok? final-ok? (null? expected) (not failed?)))
   (unless ok?
-    (displayln "LAB-TEST-BATCH-FAILED status=" status " missing-module-receipts=" expected)
-    (force-output))
+    (emit "LAB-TEST-BATCH-FAILED status=" status " missing-module-receipts=" expected))
+  (when buffered?
+    (mutex-lock! output-lock)
+    (dynamic-wind void
+      (lambda ()
+        (display (get-output-string out))
+        (force-output))
+      (lambda () (mutex-unlock! output-lock))))
   ok?)
 
 (def (main vm file-budget . paths)
   (def files (if (null? paths) (default-test-files) paths))
+  (def batches (test-batches files))
+  (def workers (scheduled-worker-count))
   (def failed? #f)
-  (for-each (lambda (batch)
-              (unless (run-batch vm file-budget batch) (set! failed? #t)))
-            (test-batches files))
+  (if (or (<= workers 1) (<= (length batches) 1))
+    (for-each (lambda (batch)
+                (unless (run-batch vm file-budget batch #f) (set! failed? #t)))
+              batches)
+    (let* ((serial-batches (filter serial-only-batch? batches))
+           (parallel-batches (filter (lambda (b) (not (serial-only-batch? b))) batches))
+           (queue parallel-batches)
+           (queue-lock (make-mutex 'lab-test-queue))
+           (output-lock (make-mutex 'lab-test-output))
+           (fail-lock (make-mutex 'lab-test-fail)))
+      (displayln "LAB-TEST-SCHEDULER workers=" workers
+                 " parallel-batches=" (length parallel-batches)
+                 " serial-batches=" (length serial-batches))
+      (force-output)
+      ;; Run bounded parallel batches under the aggregate heap budget first.
+      (let ((threads
+             (let loop ((i 0) (acc '()))
+               (if (= i workers)
+                 (reverse acc)
+                 (loop (1+ i)
+                       (cons
+                         (thread-start!
+                           (make-thread
+                             (lambda ()
+                               (let next ()
+                                 (def item #f)
+                                 (mutex-lock! queue-lock)
+                                 (when (pair? queue)
+                                   (set! item (car queue))
+                                   (set! queue (cdr queue)))
+                                 (mutex-unlock! queue-lock)
+                                 (when item
+                                   (unless (run-batch vm file-budget item output-lock)
+                                     (mutex-lock! fail-lock)
+                                     (set! failed? #t)
+                                     (mutex-unlock! fail-lock))
+                                   (next))))))
+                         acc))))))
+        (for-each thread-join! threads))
+      ;; Run independent, Nix, OpenTofu, and AWS batches strictly serially.
+      (for-each (lambda (batch)
+                  (unless (run-batch vm file-budget batch #f) (set! failed? #t)))
+                serial-batches)))
   (when failed? (exit 1)))
