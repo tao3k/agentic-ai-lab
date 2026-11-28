@@ -29,7 +29,7 @@
   (test-suite "session-policy-poo-type-contract-test"
     (yuanxu-test-case "validates the runtime contract"
       (eval '(import "./modules/session/policy.ss"))
-      (eval '(import :clan/poo/mop :clan/poo/object))
+      (eval '(import :clan/poo/mop :clan/poo/object :clan/poo/type))
       (eval
        '(def (alist-ref/default entries key default-value)
           (let (entry (assoc key entries))

@@ -30,7 +30,7 @@
     (yuanxu-test-case "validates the runtime contract"
       (eval '(import "./core/graph/types.ss"))
       (eval '(import "./core/graph/algorithms.ss"))
-      (eval '(import :clan/poo/mop :clan/poo/object))
+      (eval '(import :clan/poo/mop :clan/poo/object :clan/poo/type))
       (let (node-row
       (graph-eval '(yuanxu-graph-node-type-contract->alist)))
   (unless (and (eq? (alist-ref/default node-row 'object-kind #f)

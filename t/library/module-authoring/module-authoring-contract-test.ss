@@ -284,7 +284,7 @@
              (yuanxu-module-authoring-admit-datum
               user-root-module-interface
               'config
-              '(import (only-in :clan/poo/type validate))))
+              '(import :clan/poo/mop)))
             (diagnostic (first-diagnostic admission)))
        (check-equal?
         (yuanxu-module-authoring-admission-accepted? admission) #f)

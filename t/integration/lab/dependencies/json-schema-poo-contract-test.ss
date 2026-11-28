@@ -21,7 +21,7 @@
       (eval '(import "./core/modules/json-schema/json-schema-validate.ss"))
       (eval '(import :tao3k/yuanxu/module-system/schema/slot-contracts))
       (eval '(import :tao3k/yuanxu/types/facts))
-      (eval '(import :clan/poo/mop :clan/poo/object))
+      (eval '(import :clan/poo/mop :clan/poo/object :clan/poo/type))
       (json-schema-gerbil-eval
  '(def +json-schema-host-artifact+
     (yuanxu-json-schema->contract-artifact

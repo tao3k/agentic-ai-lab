@@ -1,7 +1,6 @@
-(import (only-in :tao3k/agentic-ai-lab/modules/funflow/scenario Scenario)
+(import (only-in :tao3k/agentic-ai-lab/modules/funflow/scenario Scenario .new)
         (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports)
-        (only-in :clan/poo/object .get)
-        (only-in :clan/poo/mop .new))
+        (only-in :clan/poo/object .get))
 ;;; -*- Gerbil -*-
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;;

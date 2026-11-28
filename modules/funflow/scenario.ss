@@ -3,9 +3,10 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 ;;; Workflow composition is a typed value, not a Module kind or a runtime.
 (import (only-in :clan/poo/object .o .ref)
+        (only-in :clan/poo/mop .new)
         (only-in :clan/poo/type define-type validate Bool Record Symbol)
         (only-in :tao3k/yuanxu/profile-composition/profile-bundle YuanxuProfileBundle))
-(export Scenario)
+(export Scenario .new)
 
 (def scenario-kind 'yuanxu.funflow.scenario.v1)
 

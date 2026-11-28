@@ -29,7 +29,7 @@
       (eval '(import "./modules/loop-engine/control/strategy.ss"))
       (eval '(import "./modules/loop-engine/control/governor.ss"))
       (eval '(import "./modules/loop-engine/control/human-audit.ss"))
-      (eval '(import :clan/poo/mop :clan/poo/object))
+      (eval '(import :clan/poo/mop :clan/poo/object :clan/poo/type))
       (let (node-row
       (loop-contract-eval '(loop-governor-node-type-contract->alist)))
   (unless (and (eq? (alist-ref/default node-row 'object-kind #f)

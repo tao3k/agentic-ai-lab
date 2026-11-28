@@ -5,7 +5,8 @@
 ;;; Boundary: serializes validated feature compositions as Bundle v1 images.
 ;;; Invariant: writing preserves the lowering result and canonical content identity.
 (export scenario->bundle-v1-image
-        write-scenario-bundle-v1!)
+        write-scenario-bundle-v1!
+        agentic-ai-lab-write-composition-bundle-v1/from-environment!)
 
 (import (only-in :std/format format)
         (only-in :clan/poo/object .ref .slot?)
@@ -147,3 +148,41 @@
                  composition bundle-id bundle-epoch)))
     (write-feature-bundle-v1-image! image descriptor-path arena-path)
     plan))
+
+;; : (-> String String)
+(def (required-environment-value name)
+  (let (value (getenv name))
+    (unless (and value (> (string-length value) 0))
+      (error "Bundle v1 composition environment value is required" name))
+    value))
+
+;; : (-> PooComposition PooExecutionPlan)
+(def (agentic-ai-lab-write-composition-bundle-v1/from-environment! composition)
+  (let* ((bundle-id
+          (string->symbol
+           (required-environment-value "AGENTIC_AI_LAB_BUNDLE_V1_ID")))
+         (bundle-epoch-text
+          (required-environment-value "AGENTIC_AI_LAB_BUNDLE_V1_EPOCH"))
+         (bundle-epoch (string->number bundle-epoch-text))
+         (descriptor-path
+          (required-environment-value "YUANXU_BUNDLE_V1_DESCRIPTOR_OUT"))
+         (arena-path
+          (required-environment-value "YUANXU_BUNDLE_V1_ARENA_OUT")))
+    (unless (and bundle-epoch
+                 (integer? bundle-epoch)
+                 (>= bundle-epoch 0))
+      (error "Bundle v1 epoch must be a non-negative integer"
+             bundle-epoch-text))
+    (let (plan
+          (write-scenario-bundle-v1!
+           composition bundle-id bundle-epoch descriptor-path arena-path))
+      (display "AGENTIC_AI_LAB_BUNDLE_V1_RECEIPT bundle=")
+      (display bundle-id)
+      (display " nodes=")
+      (display (length (execution-plan-nodes plan)))
+      (display " edges=")
+      (display (length (execution-plan-dependency-edges plan)))
+      (display " symbols=")
+      (display (length (plan-symbols plan composition)))
+      (newline)
+      plan)))

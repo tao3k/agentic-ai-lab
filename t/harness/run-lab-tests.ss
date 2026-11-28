@@ -131,6 +131,7 @@
                (string-contains file "/nix/")
                (string-contains file "/aws/")
                (string-contains file "opentofu")
+               (string-contains file "module-object-practice-test.ss")
                (string-contains file "yuanxu-package-integration-test.ss")))
          files))
 

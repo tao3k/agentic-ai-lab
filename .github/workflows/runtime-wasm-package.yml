@@ -93,6 +93,7 @@ jobs:
         run: |
           just ci-prepare-gerbil-deps "${{ steps.runtime-gerbil-pkg-cache.outputs.cache-hit || 'false' }}"
           gerbil env just build-library
+          gerbil env just build-test-support bindings/runtime-wasm/examples/human-capability.ss
 
       - name: Build, test, and pack the package
         # Dependency actions are materialized and attributed by the preceding

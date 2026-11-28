@@ -18,8 +18,8 @@
           (lambda () (.get tao3k/agentic-ai-lab.init.exports std-make-spec))
           accounting?: #f))
       (def targets (map (lambda (row) (if (pair? row) (cadr row) row)) spec))
-      (check-equal? (and (member "modules/ai-agentic-context/interface" targets) #t) #t)
-      (check-equal? (and (member "modules/temporal-causality/interface" targets) #t) #t)
+      (check-equal? (and (member "tao3k/agentic-ai-lab/modules/ai-agentic-context/interface" targets) #t) #t)
+      (check-equal? (and (member "tao3k/agentic-ai-lab/modules/temporal-causality/interface" targets) #t) #t)
       (check-equal? (hash-ref counts '(calls scope-factory) 0) 0))
     (test-case "ASP is declared only by the development package"
       (check-equal? (any asp? (dependencies "gerbil.pkg")) #f)
