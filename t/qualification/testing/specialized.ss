@@ -56,10 +56,15 @@
     ((temporal-evaluator)
      (runner "t/harness/temporal-evaluator-runner.ss" "t/yanxu/modules/temporal-causality/temporal-evaluator-test.ss" 58))
     ((ascent-temporal)
-     (runner "t/harness/ascent-temporal-runner.ss" "t/integration/lab/dependencies/ascent-temporal-lens-test.ss" #f
-       '("CASE-OK POO values keep runtime evidence separate from cut authority"
-         "CASE-OK explicit cut bridge preserves uncertainty and original identity binding")
-       (list "gerbil" vm "env" "gerbil" vm "t/harness/ascent-temporal-runner.ss")))
+     (let (file (absolute "t/integration/lab/dependencies/ascent-temporal-lens-test.ss"))
+       ;; The native Harness owns imports, Suite discovery and exit status.
+       ;; Preserve both original Cases and the existing worker deadlines.
+       (runtime (list file)
+         (watched (list "gerbil" vm "test" "-v" "5" "-D"
+                        "yuanxu-module-test-observation" file))
+         45 2 (list (absolute watch))
+         '("CASE-OK POO values keep runtime evidence separate from cut authority"
+           "CASE-OK explicit cut bridge preserves uncertainty and original identity binding"))))
     ((context-temporal)
      (let* ((source (absolute "t/qualification/context-temporal/interface.ss"))
             (compiled (getenv "LAB_CONTEXT_TEMPORAL_INTERFACE" #f))
