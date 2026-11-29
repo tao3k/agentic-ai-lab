@@ -44,8 +44,8 @@
           planner: (list (Fun ExecutionPlanContract <- FlowContract))))
 (def (make-strategy name capabilities cache-policy failure-policy planner)
   (validate StrategyContract
-    (.o bind-these: #f strategy?: #t name: name capabilities: capabilities cache-policy: cache-policy
-        failure-policy: failure-policy planner: planner)))
+    (.o bind-these: #f strategy?: #t name capabilities cache-policy
+        failure-policy planner)))
 (def (strategy? value)
   (and (object? value) (.slot? value 'strategy?) (.ref value 'strategy?)))
 (def (strategy-name value) (.ref value 'name))

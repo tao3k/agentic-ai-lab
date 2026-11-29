@@ -169,21 +169,21 @@
                   (else 'governed-turn-assembled))))
     (.o bind-these: #f
         kind: 'agentic-ai-lab.ai-agentic-context.governed-turn-assembly.v1
-        admitted?: admitted?
-        reason: reason
+        admitted?
+        reason
         repaired-org: repaired
         effective-disclosure-depth: effective-depth
-        recall-view: recall-view
-        detour-decision: detour-decision
-        tool-decisions: tool-decisions
-        stall-advisory: stall-advisory
+        recall-view
+        detour-decision
+        tool-decisions
+        stall-advisory
         two-zone-prompt: two-zone
         audit-capsule: (.o bind-these: #f
-                           bound-cut: bound-cut
-                           live-cut: live-cut
+                           bound-cut
+                           live-cut
                            repaired-bytes: repaired-text
                            journal-entries: capsule-journal
-                           commitment: commitment
-                           replay: replay
+                           commitment
+                           replay
                            llm-calls-used: 0)
         action-authorized?: #f)))

@@ -215,16 +215,8 @@
                       "developer")
         (check-equal? (.ref presentation 'brand-name) agentic-ai-lab-brand-name)
         (check-equal? (.ref presentation 'brand-group) agentic-ai-lab-brand-group)
-        (check-equal? (not
-                       (not
-                        (member "yuanxu!"
-                                (.ref presentation 'user-entrypoints))))
-                      #t)
-        (check-equal? (not
-                       (not
-                        (member "use-module"
-                                (.ref presentation 'user-entrypoints))))
-                      #t)
+        (check-equal? (.ref presentation 'user-entrypoints)
+                      '("yuanxu!"))
         (check-equal? (not
                        (not
                         (member "agenticAiLabUserConfigPresentation"

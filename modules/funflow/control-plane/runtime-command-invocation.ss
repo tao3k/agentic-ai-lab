@@ -38,7 +38,7 @@
 (def RuntimeArguments (Union (List String) (Fun (List String) <- RuntimeEnvelope)))
 (def (make-runtime-command name kind invoker metadata)
   (validate RuntimeCommandContract
-    (.o bind-these: #f runtime-command?: #t name: name kind: kind invoker: invoker metadata: metadata)))
+    (.o bind-these: #f runtime-command?: #t name kind invoker metadata)))
 (def (runtime-command? value)
   (and (object? value) (.slot? value 'runtime-command?) (.ref value 'runtime-command?)))
 (def (runtime-command-name value) (.ref value 'name))

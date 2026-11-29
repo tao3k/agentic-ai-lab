@@ -16,7 +16,7 @@
   (.o (:: @ (make-yuanxu-module-source-collection
    'agentic-ai-lab-maintained 'agentic-ai-lab "." "modules"
    style-policy: AgenticAILabModuleStylePolicy))
-      excluded-directories: (cons "services" agentic-ai-lab-maintained-integration-directories)))
+      excluded-directories: (cons "services" (cons "c-abi" agentic-ai-lab-maintained-integration-directories))))
 
 ;; Services is a source collection container; its children own the role files.
 (def agentic-ai-lab-maintained-service-source

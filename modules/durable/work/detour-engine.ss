@@ -116,7 +116,7 @@
                        (opt-ref exit-state 'defeat-conditions '()))))
       (.o bind-these: #f
           kind: 'agentic-ai-lab.durable.detour-reconcile.v1
-          admitted?: admitted?
+          admitted?
           exit-kind: 'completed
           reason: (cond
                    ((not has-receipt?) 'missing-outcome-receipt-digest)

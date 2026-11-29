@@ -197,8 +197,8 @@
     (.o bind-these: #f
         kind: 'agentic-ai-lab.funflow.external-sandbox-admission.v1
         admitted?: (eq? reason 'external-sandbox-admitted)
-        reason: reason
-        env-pinned?: env-pinned?
+        reason
+        env-pinned?
         lease-valid?: lease-bounds-ok?
         lethal-trifecta-exposed?: trifecta-exposed?)))
 
@@ -259,7 +259,7 @@
           kind: 'agentic-ai-lab.funflow.effect-admission.v1
           admitted?: (eq? reason 'verified-epistemic-admitted)
           effect-kind: 'verified-epistemic
-          reason: reason)))
+          reason)))
   ;; FencedEffect: Asymmetric safety gate (Slice 43, Slice 49 & Slice 52).
   (.defmethod (admit-node-effect (node (prototype FunflowNode.))
                                  (effect-class (prototype FencedEffect.))
@@ -289,7 +289,7 @@
           kind: 'agentic-ai-lab.funflow.effect-admission.v1
           admitted?: (eq? reason 'fenced-effect-admitted)
           effect-kind: 'fenced-effect
-          reason: reason))))
+          reason))))
 
 (def funflow-effect-dispatcher
   (clos-compose-method-bundles
@@ -764,11 +764,11 @@
             valid?: valid-val
             nodes: nodes-val
             node-ids: ids-val
-            node-map: node-map
+            node-map
             topological-order: topo-val
             fingerprints: fp-alist
             fingerprint-table: fingerprints
-            dag-digest: dag-digest
+            dag-digest
             duplicate-nodes: dups-val
             unresolved-edges: unres-val
             invalid-finalizers: inv-fin-val
@@ -896,7 +896,7 @@
                            (null? pending-fin))))
       (.o bind-these: #f
           kind: 'agentic-ai-lab.funflow.resume-plan.v1
-          valid?: valid?
+          valid?
           dag-digest: (.ref dag 'dag-digest)
           skipped-nodes: skipped
           done-nodes: done-ids
@@ -907,7 +907,7 @@
           blocked-nodes: blocked
           failed-nodes: failed
           pending-finalizers: pending-fin
-          complete?: complete?))))
+          complete?))))
 
 (def (funflow-replan-epoch prior-dag
                            next-dag
@@ -995,8 +995,8 @@
            (unaffected-nodes (filter (lambda (id) (not (hash-get stale-set id))) (.ref dag 'topological-order))))
       (.o bind-these: #f
           kind: 'agentic-ai-lab.funflow.premise-invalidation.v1
-          stale-nodes: stale-nodes
-          unaffected-nodes: unaffected-nodes
+          stale-nodes
+          unaffected-nodes
           invalidated-reasons: (reverse reasons-rev)))))
 
 ;;; Multi-Repo WorkspaceTopology & PreFlightRemoteDriftProbe (Slice 49)
@@ -1052,8 +1052,8 @@
         any-remote-drift?: any-drift?
         replan-required?: any-drift?
         push-order: (.ref dag 'topological-order)
-        drift-reports: drift-reports
-        dag: dag)))
+        drift-reports
+        dag)))
 
 (def FunflowDurableDagExports
   (.o bind-these: #f
@@ -1064,8 +1064,8 @@
       FencedEffect: FencedEffect.
       ExternalSandboxProfile: ExternalSandboxProfile.
       admit-external-task-sandbox: funflow-admit-external-task-sandbox
-      EffectAdmissionProtocol: EffectAdmissionProtocol
-      FunflowEffectMethods: FunflowEffectMethods
+      EffectAdmissionProtocol
+      FunflowEffectMethods
       admit-node-effect: funflow-admit-node-effect
       envelope-meet: funflow-envelope-meet
       WorkspaceTopology: WorkspaceTopology.

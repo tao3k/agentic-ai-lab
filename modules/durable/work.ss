@@ -22,14 +22,14 @@
 
 (def DurableWorkExports
   (.o bind-these: #f
-      DurableWorkPolicyContract: DurableWorkPolicyContract
-      WorkClaimContract: WorkClaimContract
-      WorkSnapshotContract: WorkSnapshotContract
-      DetourReconcileContract: DetourReconcileContract
+      DurableWorkPolicyContract
+      WorkClaimContract
+      WorkSnapshotContract
+      DetourReconcileContract
       DurableWorkPolicy: DurableWorkPolicy.
-      make-checked-work-policy: make-checked-work-policy
-      make-checked-work-claim: make-checked-work-claim
-      make-checked-work-snapshot: make-checked-work-snapshot
+      make-checked-work-policy
+      make-checked-work-claim
+      make-checked-work-snapshot
       RepoNode: RepoNode.
       WorktreeNode: WorktreeNode.
       TaskNode: TaskNode.
@@ -53,11 +53,11 @@
       claim!: work-claim!
       extend!: work-extend!
       handover!: work-handover!
-      work-effective-rules: work-effective-rules
-      work-artifact-path: work-artifact-path
-      work-funflow-dag: work-funflow-dag
-      work-orchestration-plan: work-orchestration-plan
-      project-workbench-tabs: project-workbench-tabs
+      work-effective-rules
+      work-artifact-path
+      work-funflow-dag
+      work-orchestration-plan
+      project-workbench-tabs
       record-cas!: durable-work-record-cas!
       completed-cas: durable-work-completed-cas
       commit-archive!: durable-work-commit-archive!

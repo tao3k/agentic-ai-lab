@@ -14,12 +14,12 @@
         (check-equal? (.get view context intent mode) 'auto)
         (check-equal?
           (map (lambda (window) (.get window mount)) (.get view context intent windows))
-          '(modules scenarios Profiles))
+          '(modules CAbi scenarios Profiles YuanxuModules))
         (for-each
           (lambda (mount)
             (check-equal? (.all-slots (.ref tao3k/agentic-ai-lab.init.exports mount))
                           (.all-slots (.ref (.get view modules) mount))))
-          '(modules scenarios Profiles))
+          '(modules CAbi scenarios Profiles YuanxuModules))
         (check-equal? (.ref/cached view 'selected-graph) #f)
         (check-equal? (.ref/cached view 'build-graph) #f)
         (check-equal? (.slot? tao3k/agentic-ai-lab.init.exports 'Core) #f)

@@ -172,8 +172,8 @@
           executed?: #f
           cas-hit?: #f
           reason: 'invalid-compiled-durable-dag
-          cas-key: cas-key
-          dag: dag))
+          cas-key
+          dag))
      ;; Gate EVERY external/store task against Slice 52 ExternalSandboxProfile BEFORE adapter dispatch
      (has-fenced?
       (let ((sbx-decision (funflow-admit-external-task-sandbox sbx-binding)))
@@ -185,8 +185,8 @@
               cas-hit?: #f
               reason: (.ref sbx-decision 'reason)
               sandbox-decision: sbx-decision
-              cas-key: cas-key
-              dag: dag)
+              cas-key
+              dag)
           ;; Slice 52 BUG-F3: FencedEffect NEVER skips on plain CAS; requires explicit idempotency commit
           (let ((idem-hit (and idempotency-key (assoc idempotency-key idempotency-commits))))
             (if idem-hit
@@ -200,12 +200,12 @@
                     reason: 'fenced-effect-idempotency-commit-reused
                     value: cached-val
                     receipt: #f
-                    cas-key: cas-key
+                    cas-key
                     pinned-keys: '()
                     audit-capsule-commitment: (funflow-canonical-sha256
                                                (list 'funflow-audit-capsule.v1 source-cut (flow-name flow) cas-key cached-val))
                     sandbox-decision: sbx-decision
-                    dag: dag))
+                    dag))
               (let* ((res (runner-run base flow input))
                      (val (run-result-value res))
                      (rec (run-result-receipt res))
@@ -220,11 +220,11 @@
                     reason: 'fenced-effect-executed-under-sandbox
                     value: val
                     receipt: rec
-                    cas-key: cas-key
+                    cas-key
                     pinned-keys: '()
                     audit-capsule-commitment: commit
                     sandbox-decision: sbx-decision
-                    dag: dag)))))))
+                    dag)))))))
      ;; Pure flows execute through FunflowCasStore. singleflight + atomic temp-rename + capsule pinning
      (pure-only?
       (let* ((sf (funflow-cas-lookup-or-wait!
@@ -251,11 +251,11 @@
             reason: (if hit? 'pure-cas-singleflight-hit 'pure-cas-singleflight-computed)
             value: val
             receipt: #f
-            cas-key: cas-key
+            cas-key
             pinned-keys: pinned
             audit-capsule-commitment: commit
             sandbox-decision: #f
-            dag: dag)))
+            dag)))
      ;; VerifiedEpistemic / mixed local scheme flows run live without plain-CAS skipping
      (else
       (let* ((res (runner-run base flow input))
@@ -272,16 +272,16 @@
             reason: 'epistemic-flow-executed
             value: val
             receipt: rec
-            cas-key: cas-key
+            cas-key
             pinned-keys: '()
             audit-capsule-commitment: commit
             sandbox-decision: #f
-            dag: dag))))))
+            dag))))))
 
 (def GovernedFunflowRunnerExports
   (.o bind-these: #f
-      sandbox-profile->external-binding: sandbox-profile->external-binding
+      sandbox-profile->external-binding
       GovernedFunflowRunner: GovernedFunflowRunner.
-      make-governed-funflow-runner: make-governed-funflow-runner
-      governed-funflow-runner?: governed-funflow-runner?
-      governed-funflow-run: governed-funflow-run))
+      make-governed-funflow-runner
+      governed-funflow-runner?
+      governed-funflow-run))

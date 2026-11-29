@@ -75,8 +75,8 @@
          (task-p (or explicit (string-append "work/" task-id ".org"))))
     (.o bind-these: #f
         kind: 'agentic-ai-lab.durable.work-artifact-path.v1
-        task-id: task-id
-        worktree: worktree
+        task-id
+        worktree
         index-path: index-p
         task-artifact-path: task-p
         task-org-path: task-p)))
@@ -96,7 +96,7 @@
         checklist-done: cdone
         checklist-total: ctotal
         all-checklists-done?: (= cdone ctotal)
-        dag: dag)))
+        dag)))
 
 (def (index-list items)
   (let loop ((rest items) (i 0) (acc '()))
@@ -214,7 +214,7 @@
            peeked?)))
     (.o bind-these: #f
         kind: 'agentic-ai-lab.durable.work-orchestration-plan.v1
-        task-id: task-id
+        task-id
         effective-rules: rules
         dag-projection: dag-proj
         resume-plan: resume
@@ -249,9 +249,9 @@
            (set! archived-rev
                  (cons (.o bind-these: #f
                            task-id: tid
-                           title: title
-                           status: status
-                           worktree: worktree
+                           title
+                           status
+                           worktree
                            checklist-done: done-c
                            checklist-total: total-c
                            archived?: #t)
@@ -264,8 +264,8 @@
                            label: title
                            kind: 'task
                            closable?: #t
-                           status: status
-                           worktree: worktree
+                           status
+                           worktree
                            checklist-done: done-c
                            checklist-total: total-c
                            archived?: #f
@@ -278,8 +278,8 @@
                            label: title
                            kind: 'task
                            closable?: #t
-                           status: status
-                           worktree: worktree
+                           status
+                           worktree
                            checklist-done: done-c
                            checklist-total: total-c
                            archived?: #t
@@ -292,8 +292,8 @@
                            label: title
                            kind: 'task
                            closable?: #t
-                           status: status
-                           worktree: worktree
+                           status
+                           worktree
                            checklist-done: done-c
                            checklist-total: total-c
                            archived?: #t
@@ -327,12 +327,13 @@
 (def (durable-work-record-cas! journal task-id node-id fingerprint result-digest)
   (let* ((key (cas-journal-key task-id node-id))
          (tx-id (string-append key ":" fingerprint))
+         (node-symbol (if (symbol? node-id) node-id (string->symbol node-id)))
          (entry (.o bind-these: #f
                     kind: 'agentic-ai-lab.durable.cas-entry.v1
-                    task-id: task-id
-                    node-id: (if (symbol? node-id) node-id (string->symbol node-id))
-                    fingerprint: fingerprint
-                    result-digest: result-digest)))
+                    task-id
+                    node-id: node-symbol
+                    fingerprint
+                    result-digest)))
     (journal-put-fenced! journal tx-id key entry)
     entry))
 
@@ -354,8 +355,8 @@
           kind: 'agentic-ai-lab.durable.archive-commit-result.v1
           committed?: #f
           reason: 'archive-guard-not-satisfied
-          task-id: task-id
-          plan: plan)
+          task-id
+          plan)
       (let* ((ts (if (and (string? timestamp) (> (string-length timestamp) 0))
                    timestamp
                    "2026-11-24 Tue 00:00"))
@@ -364,9 +365,9 @@
                             task-id ts (.ref (.ref plan 'dag-projection) 'root-id))))
              (receipt (.o bind-these: #f
                           kind: 'agentic-ai-lab.durable.archive-receipt.v1
-                          task-id: task-id
+                          task-id
                           timestamp: ts
-                          digest: digest))
+                          digest))
              (key (archive-journal-key task-id))
              (tx-id (string-append key ":" digest)))
         (when journal
@@ -374,10 +375,10 @@
         (.o bind-these: #f
             kind: 'agentic-ai-lab.durable.archive-commit-result.v1
             committed?: #t
-            task-id: task-id
+            task-id
             timestamp: ts
-            receipt: receipt
-            plan: plan)))))
+            receipt
+            plan)))))
 
 (def (durable-work-reopen! journal task snapshot timestamp)
   (let* ((task-id (.ref snapshot 'task-id))
@@ -388,16 +389,16 @@
           kind: 'agentic-ai-lab.durable.reopen-result.v1
           reopened?: #f
           reason: 'task-not-archived
-          task-id: task-id)
+          task-id)
       (let* ((ts (if (and (string? timestamp) (> (string-length timestamp) 0))
                    timestamp
                    "2026-11-24 Tue 00:00"))
              (digest (canonical-sha256 (list 'agentic-ai-lab.durable.reopen-receipt.v1 task-id ts)))
              (receipt (.o bind-these: #f
                           kind: 'agentic-ai-lab.durable.reopen-receipt.v1
-                          task-id: task-id
+                          task-id
                           timestamp: ts
-                          digest: digest))
+                          digest))
              (key (reopen-journal-key task-id))
              (tx-id (string-append key ":" digest)))
         (when journal
@@ -405,9 +406,9 @@
         (.o bind-these: #f
             kind: 'agentic-ai-lab.durable.reopen-result.v1
             reopened?: #t
-            task-id: task-id
+            task-id
             timestamp: ts
-            receipt: receipt)))))
+            receipt)))))
 
 (def (durable-work-recover journal task snapshot
                            in-flight-ids: (in-flight-ids '())
@@ -418,14 +419,14 @@
          (dag (.ref dag-proj 'dag))
          (completed-cas (durable-work-completed-cas journal task-id dag))
          (jstate (.o bind-these: #f
-                     completed-cas: completed-cas
-                     in-flight-ids: in-flight-ids
-                     unclosed-attempts: unclosed-attempts
+                     completed-cas
+                     in-flight-ids
+                     unclosed-attempts
                      recovery-required?: (pair? unclosed-attempts)
-                     governance-context: governance-context))
+                     governance-context))
          (plan (work-orchestration-plan task snapshot jstate)))
     (.o bind-these: #f
         kind: 'agentic-ai-lab.durable.recovery-snapshot.v1
-        task-id: task-id
+        task-id
         completed-cas-count: (hash-length completed-cas)
-        plan: plan)))
+        plan)))

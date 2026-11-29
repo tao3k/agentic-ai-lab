@@ -239,13 +239,13 @@
     (.o bind-these: #f
         kind: 'agentic-ai-lab.ai-agentic-context.memory-contract-candidate.v1
         candidate-id: cid
-        origin-trust: origin-trust
+        origin-trust
         payload-digest: pdig
         proposer: prop
         self-claimed-success?: self-ok?
         open-defeaters: defs
         memory-tier: tier
-        semantic-digest: semantic-digest
+        semantic-digest
         action-authorized?: #f)))
 
 ;; Promotes a quarantined MemoryContract candidate into `recallable` ONLY when
@@ -294,8 +294,8 @@
                       memory-tier: next-tier)))
     (.o bind-these: #f
         kind: 'agentic-ai-lab.ai-agentic-context.memory-promotion-decision.v1
-        promoted?: promoted?
-        reason: reason
+        promoted?
+        reason
         memory-tier: next-tier
         candidate: updated
         action-authorized?: #f)))
@@ -313,7 +313,7 @@
          (excluded-count (- (length candidates) (length recalled))))
     (.o bind-these: #f
         kind: 'agentic-ai-lab.ai-agentic-context.memory-recall-view.v1
-        recalled: recalled
+        recalled
         recalled-count: (length recalled)
         quarantined-or-rejected-excluded: excluded-count
         action-authorized?: #f)))

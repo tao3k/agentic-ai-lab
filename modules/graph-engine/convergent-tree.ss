@@ -28,7 +28,7 @@
                  ParallelFrontierStrategy.)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/governed-runner
                  governed-funflow-run)
-        (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/api
+        (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/runtime-protocol
                  adapter-result? adapter-result-value)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-scope
                  agentic-ai-lab-ai-agentic-context-digest)

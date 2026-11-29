@@ -303,9 +303,11 @@
   (yuanxu-test-case "one native root owns Profile and Scenario source selection"
     (def view (yuanxu-load-modules (path-expand "init.ss")))
     (def graph (.get view selected-graph))
-    (check-equal? (and (memq 'langchain (.get graph module-order)) #t) #t)
-    (check-equal? (and (memq 'developer (.get graph module-order)) #t) #t)
-    (def record (.call view .selected-record 'langchain))
+    (def langchain-id 'tao3k/agentic-ai-lab/user-interface/profiles/langchain/interface)
+    (def developer-id 'tao3k/agentic-ai-lab/user-interface/scenarios/developer/interface)
+    (check-equal? (and (memq langchain-id (.get graph module-order)) #t) #t)
+    (check-equal? (and (memq developer-id (.get graph module-order)) #t) #t)
+    (def record (.call view .selected-record langchain-id))
     (check-equal? (yuanxu-module-source-ref-value (.get record source))
                   (path-expand "user-interface/profiles/langchain/interface.ss"))
     (.call view admit-current)))
@@ -364,7 +366,8 @@
              "packages/lambda-aitia/modules/gitops/interface.ss"
              "packages/lambda-aitia/modules/nasa-7150-2d-catalog/interface.ss"
              "packages/lambda-aitia/modules/project-config/interface.ss"
-             "packages/lambda-aitia/modules/sdlc/interface.ss"))))
+             "packages/lambda-aitia/modules/sdlc/interface.ss"
+             "packages/lambda-aitia/modules/workflow/interface.ss"))))
         (let (failure
               (capture-lazy-loader-failure
                (lambda ()

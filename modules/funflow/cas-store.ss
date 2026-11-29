@@ -81,7 +81,7 @@
                              (or sandbox-profile
                                  (.o (:: @ ExternalSandboxProfile.)
                                      bind-these: #f
-                                     env-digest: env-digest
+                                     env-digest
                                      has-untrusted-input?: #f
                                      has-private-data?: #f
                                      egress-enabled?: #f
@@ -177,13 +177,14 @@
                                            counter-box
                                            nodes-box))
          (nodes (reverse (unbox nodes-box)))
-         (dag (funflow-dag-build nodes strategy: strategy)))
+         (dag (funflow-dag-build nodes strategy: strategy))
+         (compiled-flow-name (flow-name flow)))
     (.o bind-these: #f
         kind: 'agentic-ai-lab.funflow.compiled-flow-dag.v1
-        flow-name: (flow-name flow)
+        flow-name: compiled-flow-name
         valid?: (.ref dag 'valid?)
-        terminal-ids: terminal-ids
-        dag: dag)))
+        terminal-ids
+        dag)))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 2. Concurrent Singleflight (`lookupOrWait`), Atomic Temp-Rename & Pinned GC
@@ -218,7 +219,7 @@
     (.o (:: @ FunflowCasStore.)
         bind-these: #f
         kind: 'agentic-ai-lab.funflow.cas-store.v1
-        root-dir: root-dir
+        root-dir
         private-state: st)))
 
 (def (funflow-cas-store? v)
@@ -288,10 +289,10 @@
           (mutex-unlock! m)
           (.o bind-these: #f
               kind: 'agentic-ai-lab.funflow.cas-lookup-result.v1
-              key: key
+              key
               hit?: #t
               singleflight-waited?: #f
-              premise-gen: premise-gen
+              premise-gen
               value: (.ref existing 'value)
               file-path: (.ref existing 'file-path)))
          ;; 2. Another thread is already computing this key -> wait on condvar!
@@ -307,10 +308,10 @@
                        (retry)
                        (.o bind-these: #f
                            kind: 'agentic-ai-lab.funflow.cas-lookup-result.v1
-                           key: key
+                           key
                            hit?: #t
                            singleflight-waited?: #t
-                           premise-gen: premise-gen
+                           premise-gen
                            value: (.ref res 'value)
                            file-path: (.ref res 'file-path))))
                    (begin
@@ -344,9 +345,9 @@
                       (fpath (and rdir (atomic-write-cas-file! rdir key nonce val)))
                       (entry (.o bind-these: #f
                                  kind: 'agentic-ai-lab.funflow.cas-entry.v1
-                                 key: key
+                                 key
                                  value: val
-                                 premise-gen: premise-gen
+                                 premise-gen
                                  file-path: fpath)))
                  (mutex-lock! m)
                  (hash-put! (cas-store-state-entries st) key entry)
@@ -357,10 +358,10 @@
                  (mutex-unlock! m)
                  (.o bind-these: #f
                      kind: 'agentic-ai-lab.funflow.cas-lookup-result.v1
-                     key: key
+                     key
                      hit?: #f
                      singleflight-waited?: #f
-                     premise-gen: premise-gen
+                     premise-gen
                      value: val
                      file-path: fpath)))))))))))
 
@@ -374,7 +375,7 @@
       (mutex-unlock! m)
       (.o bind-these: #f
           kind: 'agentic-ai-lab.funflow.cas-capsule-pin.v1
-          capsule-id: capsule-id
+          capsule-id
           pinned-keys: merged))))
 
 (def (funflow-cas-pinned-keys store)
@@ -426,7 +427,7 @@
             kind: 'agentic-ai-lab.funflow.cas-gc-receipt.v1
             evicted-keys: (reverse evicted)
             preserved-pinned-keys: (reverse preserved-pinned)
-            retained-count: retained-count)))))
+            retained-count)))))
 
 (def FunflowCasStoreExports
   (.o bind-these: #f

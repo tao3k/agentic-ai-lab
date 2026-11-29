@@ -17,6 +17,7 @@ build-dependency package:
 [group('dependency')]
 deps-dev:
     cd "{{ justfile_directory() }}/dev" && GERBIL_PATH="{{ agentic_ai_lab_dev_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_build_library_path }}" {{ gerbil_darwin_env }} gerbil env gxi ../packages/automation/runtime-dependencies.ss
+    rm -rf "{{ agentic_ai_lab_dev_library_dir }}/clan" "{{ agentic_ai_lab_dev_library_dir }}/static"/clan__poo__*
 
 # Compile the installed development probe dependency against the shared library.
 # Dependency acquisition belongs to deps-dev, as production acquisition belongs

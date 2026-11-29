@@ -290,15 +290,15 @@
          (full-prompt (string-join all-frames "\n")))
     (.o bind-these: #f
         kind: 'agentic-ai-lab.ai-agentic-context.two-zone-prompt-frame.v1
-        epoch: epoch
+        epoch
         frozen-prefix-frames: frozen-frames
         frozen-prefix-count: (length frozen-frames)
         frozen-prefix-bytes: frozen-bytes
         frozen-prefix-digest: frozen-digest
         dynamic-suffix-frames: suffix-frames
         dynamic-suffix-count: (length suffix-frames)
-        all-frames: all-frames
-        full-prompt: full-prompt
+        all-frames
+        full-prompt
         action-authorized?: #f)))
 
 ;;; ---------------------------------------------------------------------------
@@ -332,14 +332,15 @@
            ((and detour-tainted? (not schema-attested?) (not cert-ok?))
             'unattested-detour-return-blocked)
            (else 'confined-detour-return-admitted)))
-         (admitted? (eq? reason 'confined-detour-return-admitted)))
+         (admitted? (eq? reason 'confined-detour-return-admitted))
+         (tainted-flag (and detour-tainted? #t)))
     (.o bind-these: #f
         kind: 'agentic-ai-lab.ai-agentic-context.confined-detour-decision.v1
-        admitted?: admitted?
-        reason: reason
-        detour-tainted?: (and detour-tainted? #t)
+        admitted?
+        reason
+        detour-tainted?: tainted-flag
         mainline-tainted?: #f
-        egress-blocked?: (and detour-tainted? egress-attempted? #t)
+        egress-blocked?: (and tainted-flag egress-attempted? #t)
         action-authorized?: #f)))
 
 ;; NeuroTaint-style Zero-LLM Offline Counterfactual Causal Dependence Audit:
@@ -359,7 +360,7 @@
         decision-flipped?: flipped?
         declass-certified?: certified?
         implicit-causal-leak?: leak?
-        reason: reason
+        reason
         llm-calls-used: 0
         action-authorized?: #f)))
 
@@ -376,9 +377,9 @@
     (.o bind-these: #f
         kind: 'agentic-ai-lab.ai-agentic-context.stall-advisory.v1
         suggest-park-or-cancel?: trigger?
-        repeated-failures: repeated-failures
-        consecutive-invalidations: consecutive-invalidations
-        threshold: threshold
+        repeated-failures
+        consecutive-invalidations
+        threshold
         authorizes-auto-mutation?: #f
         action-authorized?: #f)))
 
@@ -391,14 +392,15 @@
                         live-schema-descriptor
                         (digest (list 'tool-schema-pin.v1 tool-id live-schema-descriptor))))
          (matched? (equal? pinned-schema-digest live-digest))
-         (reason (if matched? 'tool-schema-pin-verified 'tool-schema-drift-blocked)))
+         (reason (if matched? 'tool-schema-pin-verified 'tool-schema-drift-blocked))
+         (copied-tool-id (string-copy tool-id)))
     (.o bind-these: #f
         kind: 'agentic-ai-lab.ai-agentic-context.tool-schema-pin-decision.v1
-        tool-id: (string-copy tool-id)
+        tool-id: copied-tool-id
         admitted?: matched?
-        reason: reason
+        reason
         pinned-digest: (string-copy pinned-schema-digest)
-        live-digest: live-digest
+        live-digest
         action-authorized?: #f)))
 
 ;;; ---------------------------------------------------------------------------
@@ -419,25 +421,27 @@
                        (car rest))
                       (else (loop (cdr rest))))))
          (manifest-digest (digest (list 'mcp-tool-manifest.v1
-                                        server-id tool-id description-text schema-descriptor))))
+                                        server-id tool-id description-text schema-descriptor)))
+         (copied-server-id (string-copy server-id))
+         (copied-tool-id (string-copy tool-id)))
     (if conflict
       (.o bind-these: #f
           kind: 'agentic-ai-lab.ai-agentic-context.mcp-tool-registration.v1
           admitted?: #f
           reason: 'cross-server-tool-shadowing-rejected
-          server-id: (string-copy server-id)
-          tool-id: (string-copy tool-id)
+          server-id: copied-server-id
+          tool-id: copied-tool-id
           conflicting-server: (.ref conflict 'server-id)
-          manifest-digest: manifest-digest
+          manifest-digest
           metadata-trust-tier: 'untrusted-data
           action-authorized?: #f)
       (.o bind-these: #f
           kind: 'agentic-ai-lab.ai-agentic-context.mcp-tool-registration.v1
           admitted?: #t
           reason: 'mcp-tool-manifest-pinned
-          server-id: (string-copy server-id)
-          tool-id: (string-copy tool-id)
-          manifest-digest: manifest-digest
+          server-id: copied-server-id
+          tool-id: copied-tool-id
+          manifest-digest
           metadata-trust-tier: 'untrusted-data
           action-authorized?: #f))))
 
@@ -454,14 +458,15 @@
                   ((not manifest-pin-valid?) 'tool-manifest-rug-pull-blocked)
                   ((and sensitive? untrusted? (not cert-ok?)) 'camel-untrusted-origin-blocked-at-sensitive-sink)
                   (else 'camel-sink-invocation-admitted)))
-         (admitted? (eq? reason 'camel-sink-invocation-admitted)))
+         (admitted? (eq? reason 'camel-sink-invocation-admitted))
+         (pin-valid-flag (and manifest-pin-valid? #t)))
     (.o bind-these: #f
         kind: 'agentic-ai-lab.ai-agentic-context.camel-sink-decision.v1
-        admitted?: admitted?
-        reason: reason
-        sink-kind: sink-kind
-        arg-origin: arg-origin
-        manifest-pin-valid?: (and manifest-pin-valid? #t)
+        admitted?
+        reason
+        sink-kind
+        arg-origin
+        manifest-pin-valid?: pin-valid-flag
         declass-certified?: (and cert-ok? #t)
         action-authorized?: #f)))
 
@@ -491,11 +496,13 @@
   (let* ((recomputed (digest (list 'deterministic-audit-capsule.v1
                                    bound-cut org-bytes journal-entries)))
          (cold-ok? (equal? recomputed expected-commitment))
-         (hot-ok? (and cold-ok? (equal? bound-cut live-cut))))
+         (hot-ok? (and cold-ok? (equal? bound-cut live-cut)))
+         (copied-bound-cut (string-copy bound-cut))
+         (copied-live-cut (string-copy live-cut)))
     (.o bind-these: #f
         kind: 'agentic-ai-lab.ai-agentic-context.audit-capsule-replay.v1
-        bound-cut: (string-copy bound-cut)
-        live-cut: (string-copy live-cut)
+        bound-cut: copied-bound-cut
+        live-cut: copied-live-cut
         recomputed-commitment: recomputed
         cold-forensic-verified?: cold-ok?
         hot-applicable?: hot-ok?

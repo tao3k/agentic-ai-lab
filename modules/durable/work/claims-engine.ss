@@ -40,47 +40,47 @@
             kind: 'agentic-ai-lab.durable.write-ownership-check.v1
             admitted?: #f
             reason: 'stale-lease-epoch-cas-mismatch
-            node-id: node-id
-            actor: actor
+            node-id
+            actor
             current-owner: (and claim (.ref claim 'owner-actor)))
         (.o bind-these: #f
             kind: 'agentic-ai-lab.durable.write-ownership-check.v1
             admitted?: #t
             reason: 'node-unclaimed-or-inactive
-            node-id: node-id
-            actor: actor
+            node-id
+            actor
             current-owner: (and claim (.ref claim 'owner-actor)))))
      ((and expected-epoch (not (= expected-epoch (.ref claim 'claim-lease-epoch))))
       (.o bind-these: #f
           kind: 'agentic-ai-lab.durable.write-ownership-check.v1
           admitted?: #f
           reason: 'stale-lease-epoch-cas-mismatch
-          node-id: node-id
-          actor: actor
+          node-id
+          actor
           current-owner: (.ref claim 'owner-actor)))
      ((and (exact-integer? now) (>= now (+ (.ref claim 'heartbeat-at) (.ref claim 'lease-ttl))))
       (.o bind-these: #f
           kind: 'agentic-ai-lab.durable.write-ownership-check.v1
           admitted?: #f
           reason: 'active-lease-expired
-          node-id: node-id
-          actor: actor
+          node-id
+          actor
           current-owner: (.ref claim 'owner-actor)))
      ((equal? (.ref claim 'owner-actor) actor)
       (.o bind-these: #f
           kind: 'agentic-ai-lab.durable.write-ownership-check.v1
           admitted?: #t
           reason: 'active-owner-matched
-          node-id: node-id
-          actor: actor
+          node-id
+          actor
           current-owner: actor))
      (else
       (.o bind-these: #f
           kind: 'agentic-ai-lab.durable.write-ownership-check.v1
           admitted?: #f
           reason: 'non-owner-overwrite-forbidden
-          node-id: node-id
-          actor: actor
+          node-id
+          actor
           current-owner: (.ref claim 'owner-actor))))))
 
 (def (work-claim! journal task-id claims node-id actor
@@ -95,8 +95,8 @@
           kind: 'agentic-ai-lab.durable.claim-result.v1
           claimed?: #f
           reason: (.ref check 'reason)
-          node-id: node-id
-          actor: actor
+          node-id
+          actor
           current-owner: (.ref check 'current-owner)
           next-claims: claims)
       (let* ((existing (work-find-claim claims node-id))
@@ -108,8 +108,8 @@
              (next-claims (replace-or-append-claim claims next-claim))
              (receipt (.o bind-these: #f
                           kind: 'agentic-ai-lab.durable.claim-receipt.v1
-                          task-id: task-id
-                          node-id: node-id
+                          task-id
+                          node-id
                           owner-actor: actor
                           claim-lease-epoch: next-epoch
                           heartbeat-at: now
@@ -122,12 +122,12 @@
             kind: 'agentic-ai-lab.durable.claim-result.v1
             claimed?: #t
             reason: 'claimed-active
-            node-id: node-id
-            actor: actor
+            node-id
+            actor
             claim-lease-epoch: next-epoch
             claim: next-claim
-            next-claims: next-claims
-            receipt: receipt)))))
+            next-claims
+            receipt)))))
 
 (def (work-extend! journal task-id claims parent-node-id new-node-id actor
                    worktree: (worktree "main")
@@ -140,16 +140,16 @@
         kind: 'agentic-ai-lab.durable.extend-result.v1
         extended?: #f
         reason: 'extension-id-must-be-disjoint-from-parent
-        parent-node-id: parent-node-id
-        new-node-id: new-node-id
+        parent-node-id
+        new-node-id
         next-claims: claims))
    ((work-find-claim claims new-node-id)
     (.o bind-these: #f
         kind: 'agentic-ai-lab.durable.extend-result.v1
         extended?: #f
         reason: 'extension-id-already-exists
-        parent-node-id: parent-node-id
-        new-node-id: new-node-id
+        parent-node-id
+        new-node-id
         next-claims: claims))
    (else
     (let* ((ext-claim (make-checked-work-claim
@@ -157,11 +157,11 @@
            (next-claims (append claims (list ext-claim)))
            (receipt (.o bind-these: #f
                         kind: 'agentic-ai-lab.durable.extend-receipt.v1
-                        task-id: task-id
-                        parent-node-id: parent-node-id
-                        new-node-id: new-node-id
-                        actor: actor
-                        role: role
+                        task-id
+                        parent-node-id
+                        new-node-id
+                        actor
+                        role
                         digest: (canonical-sha256 (list task-id parent-node-id new-node-id actor now))))
            (key (claim-journal-key task-id new-node-id)))
       (when journal
@@ -170,12 +170,12 @@
           kind: 'agentic-ai-lab.durable.extend-result.v1
           extended?: #t
           reason: 'disjoint-peer-extension-appended
-          parent-node-id: parent-node-id
-          new-node-id: new-node-id
-          actor: actor
+          parent-node-id
+          new-node-id
+          actor
           claim: ext-claim
-          next-claims: next-claims
-          receipt: receipt)))))
+          next-claims
+          receipt)))))
 
 (def (work-handover! journal task-id claims node-id next-actor
                      now: (now 0)
@@ -189,7 +189,7 @@
           kind: 'agentic-ai-lab.durable.handover-result.v1
           handed-over?: #f
           reason: 'node-not-claimed
-          node-id: node-id
+          node-id
           next-claims: claims)
       (let* ((hb (.ref claim 'heartbeat-at))
              (ttl (.ref claim 'lease-ttl))
@@ -206,7 +206,7 @@
               kind: 'agentic-ai-lab.durable.handover-result.v1
               handed-over?: #f
               reason: 'stale-lease-epoch-cas-mismatch
-              node-id: node-id
+              node-id
               current-owner: (.ref claim 'owner-actor)
               current-epoch: cur-epoch
               next-claims: claims))
@@ -215,7 +215,7 @@
               kind: 'agentic-ai-lab.durable.handover-result.v1
               handed-over?: #f
               reason: 'active-lease-not-expired
-              node-id: node-id
+              node-id
               current-owner: (.ref claim 'owner-actor)
               expires-at: (+ hb ttl)
               next-claims: claims))
@@ -224,7 +224,7 @@
               kind: 'agentic-ai-lab.durable.handover-result.v1
               handed-over?: #f
               reason: 'explicit-early-handover-requires-non-self-endorsement
-              node-id: node-id
+              node-id
               current-owner: (.ref claim 'owner-actor)
               next-claims: claims))
          ((not has-custody?)
@@ -232,7 +232,7 @@
               kind: 'agentic-ai-lab.durable.handover-result.v1
               handed-over?: #f
               reason: 'handover-requires-custody-snapshot
-              node-id: node-id
+              node-id
               next-claims: claims))
          (else
           (let* ((next-epoch (+ 1 cur-epoch))
@@ -242,13 +242,13 @@
                  (next-claims (replace-or-append-claim claims next-claim))
                  (receipt (.o bind-these: #f
                               kind: 'agentic-ai-lab.durable.handover-receipt.v1
-                              task-id: task-id
-                              node-id: node-id
+                              task-id
+                              node-id
                               prior-owner: (.ref claim 'owner-actor)
                               next-owner: next-actor
-                              endorsed-by: endorsed-by
+                              endorsed-by
                               claim-lease-epoch: next-epoch
-                              custody-oid: custody-oid
+                              custody-oid
                               via-expiry?: expired?
                               digest: (canonical-sha256
                                        (list task-id node-id next-actor endorsed-by next-epoch custody-oid))))
@@ -259,12 +259,12 @@
                 kind: 'agentic-ai-lab.durable.handover-result.v1
                 handed-over?: #t
                 reason: (if expired? 'expired-lease-custody-takeover 'explicit-endorsed-custody-handover)
-                node-id: node-id
+                node-id
                 prior-owner: (.ref claim 'owner-actor)
                 next-owner: next-actor
-                endorsed-by: endorsed-by
+                endorsed-by
                 claim-lease-epoch: next-epoch
-                custody-oid: custody-oid
+                custody-oid
                 claim: next-claim
-                next-claims: next-claims
-                receipt: receipt))))))))
+                next-claims
+                receipt))))))))

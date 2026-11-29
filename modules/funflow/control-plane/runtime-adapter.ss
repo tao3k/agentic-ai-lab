@@ -52,8 +52,8 @@
           store-getter: (list (Fun AdapterResult <- ArtifactHandle))))
 (def (make-runtime-adapter name capabilities submitter fetcher store-putter store-getter)
   (validate RuntimeAdapterContract
-    (.o bind-these: #f runtime-adapter?: #t name: name capabilities: capabilities
-        submitter: submitter fetcher: fetcher store-putter: store-putter store-getter: store-getter)))
+    (.o bind-these: #f runtime-adapter?: #t name capabilities
+        submitter fetcher store-putter store-getter)))
 (def (runtime-adapter? value)
   (and (object? value) (.slot? value 'runtime-adapter?) (.ref value 'runtime-adapter?)))
 (def (runtime-adapter-name value) (.ref value 'name))

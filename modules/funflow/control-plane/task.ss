@@ -98,8 +98,8 @@
   (and (object? value) (.slot? value 'funflow-task?) (.ref value 'funflow-task?)))
 (def (make-task name kind request signature executor)
   (validate TaskContract
-    (.o bind-these: #f funflow-task?: #t name: name kind: kind request: request
-        signature: signature executor: executor)))
+    (.o bind-these: #f funflow-task?: #t name kind request
+        signature executor)))
 (def (task-name value) (.ref value 'name))
 (def (task-kind value) (.ref value 'kind))
 (def (task-request value) (.ref value 'request))

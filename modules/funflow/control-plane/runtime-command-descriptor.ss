@@ -40,8 +40,8 @@
           protocol: (list Symbol) metadata: (list RuntimeMetadata)))
 (def (make-runtime-command-descriptor name executable arguments protocol metadata)
   (validate RuntimeCommandDescriptor
-    (.o bind-these: #f runtime-command-descriptor?: #t name: name executable: executable
-        arguments: arguments protocol: protocol metadata: metadata)))
+    (.o bind-these: #f runtime-command-descriptor?: #t name executable
+        arguments protocol metadata)))
 (def (runtime-command-descriptor? value)
   (and (object? value) (.slot? value 'runtime-command-descriptor?) (.ref value 'runtime-command-descriptor?)))
 (def (runtime-command-descriptor-name value) (.ref value 'name))

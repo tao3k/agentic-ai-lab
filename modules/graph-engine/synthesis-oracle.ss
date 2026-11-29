@@ -20,8 +20,10 @@
 
 (import (only-in :clan/poo/object .def .o .ref .slot? object?)
         (only-in :std/list/list every filter find foldl)
-        (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/api
-                 flow? adapter-result? adapter-result-value)
+        (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/flow
+                 flow?)
+        (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/runtime-protocol
+                 adapter-result? adapter-result-value)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/durable-dag
                  ParallelFrontierStrategy.)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/governed-runner

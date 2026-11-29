@@ -182,7 +182,7 @@
                 scope: (.o bind-these: #f
                            task-id: (opt-ref task 'task-id "task")
                            worktree: (opt-ref task 'worktree "main")
-                           source-cut: source-cut
+                           source-cut
                            actor: (org-headline-property ctx h "AGENT_ID")
                            reviewer-id: (org-headline-property ctx h "REVIEWER_AGENT_ID")
                            restriction-envelope: (opt-ref task 'restriction-envelope #f)
@@ -322,13 +322,13 @@
                                 task-id ts next-task-org next-index-org))))
     (.o bind-these: #f
         kind: 'agentic-ai-lab.durable.archive-transition.v1
-        task-id: task-id
+        task-id
         timestamp: ts
-        next-task-org: next-task-org
-        next-index-org: next-index-org
+        next-task-org
+        next-index-org
         receipt: (.o bind-these: #f
                      kind: 'agentic-ai-lab.durable.archive-receipt.v1
-                     task-id: task-id timestamp: ts digest: receipt-digest))))
+                     task-id timestamp: ts digest: receipt-digest))))
 
 (def (org-work-commit-archive! journal task org-source-text index-source-text journal-state timestamp)
   (let* ((snap (org->work-snapshot task org-source-text))
@@ -365,8 +365,8 @@
         kind: 'agentic-ai-lab.durable.reopen-result.v1
         reopened?: #t
         task-id: (.ref res 'task-id)
-        next-task-org: next-task-org
-        next-index-org: next-index-org
+        next-task-org
+        next-index-org
         receipt: (.ref res 'receipt))))
 
 (def (org-work-recover journal task org-source-text
@@ -402,7 +402,7 @@
       (.o bind-these: #f
           kind: 'agentic-ai-lab.durable.claim-result.v1
           claimed?: #f reason: (.ref res 'reason)
-          node-id: node-id actor: actor
+          node-id actor
           current-owner: (.ref res 'current-owner)
           next-org-source: org-source)
       (let ((next-org
@@ -422,7 +422,7 @@
         (.o bind-these: #f
             kind: 'agentic-ai-lab.durable.claim-result.v1
             claimed?: #t reason: 'claimed-active
-            node-id: node-id actor: actor
+            node-id actor
             claim-lease-epoch: (.ref res 'claim-lease-epoch)
             next-org-source: next-org
             receipt: (.ref res 'receipt))))))
@@ -439,7 +439,7 @@
       (.o bind-these: #f
           kind: 'agentic-ai-lab.durable.extend-result.v1
           extended?: #f reason: (.ref res 'reason)
-          parent-node-id: parent-node-id new-node-id: new-node-id
+          parent-node-id new-node-id
           next-org-source: org-source)
       (let ((next-org
              (org-apply-edit
@@ -459,7 +459,7 @@
         (.o bind-these: #f
             kind: 'agentic-ai-lab.durable.extend-result.v1
             extended?: #t reason: 'disjoint-peer-extension-appended
-            parent-node-id: parent-node-id new-node-id: new-node-id actor: actor
+            parent-node-id new-node-id actor
             next-org-source: next-org
             receipt: (.ref res 'receipt))))))
 
@@ -480,7 +480,7 @@
       (.o bind-these: #f
           kind: 'agentic-ai-lab.durable.handover-result.v1
           handed-over?: #f reason: (.ref res 'reason)
-          node-id: node-id next-org-source: org-source)
+          node-id next-org-source: org-source)
       (let ((next-org
              (if (equal? (string-trim org-source) "")
                org-source
@@ -496,10 +496,10 @@
         (.o bind-these: #f
             kind: 'agentic-ai-lab.durable.handover-result.v1
             handed-over?: #t reason: (.ref res 'reason)
-            node-id: node-id
+            node-id
             prior-owner: (.ref res 'prior-owner) next-owner: next-actor
             claim-lease-epoch: (.ref res 'claim-lease-epoch)
-            custody-oid: custody-oid
+            custody-oid
             next-org-source: next-org
             receipt: (.ref res 'receipt))))))
 
@@ -509,8 +509,8 @@
 
 (def ContextDurableOrgExports
   (.o bind-these: #f
-      org->work-snapshot: org->work-snapshot
-      org->claim-table: org->claim-table
+      org->work-snapshot
+      org->claim-table
       funflow-dag: org-work-funflow-dag
       orchestration-plan: org-work-orchestration-plan
       reanchor-mainline: org-work-reanchor-mainline
