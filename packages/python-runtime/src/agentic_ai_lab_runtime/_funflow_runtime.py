@@ -11,7 +11,10 @@ import time
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-import anyio
+try:
+    import anyio
+except ModuleNotFoundError:  # pragma: no cover - optional for stdlib-only Scheme projection CLI
+    anyio = None  # type: ignore[assignment]
 
 from ._funflow_types import (
     FunFlowDag,

@@ -10,7 +10,10 @@ from collections.abc import Awaitable, Callable, Iterable
 from functools import partial
 from typing import Any, TypeVar, cast
 
-import anyio
+try:
+    import anyio
+except ModuleNotFoundError:  # pragma: no cover - optional for stdlib-only Scheme projection CLI
+    anyio = None  # type: ignore[assignment]
 
 Input = TypeVar("Input")
 Output = TypeVar("Output")

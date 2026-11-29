@@ -11,7 +11,10 @@ from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import replace
 from typing import Any, Literal
 
-import anyio
+try:
+    import anyio
+except ModuleNotFoundError:  # pragma: no cover - optional for stdlib-only Scheme projection CLI
+    anyio = None  # type: ignore[assignment]
 
 from ._graph_engine_actor_types import (
     VALID_SETTLEMENT_OUTCOMES,
