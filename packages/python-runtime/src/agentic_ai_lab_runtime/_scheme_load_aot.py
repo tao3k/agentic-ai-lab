@@ -122,7 +122,8 @@ def _scheme_aot_env(workdir: Path) -> dict[str, str]:
 
 def _direct_gerbil_env(workdir: Path) -> dict[str, str] | None:
     gerbil_path = workdir / ".gerbil"
-    if not (gerbil_path / "lib" / "agentic-ai-lab").exists():
+    if not ((gerbil_path / "lib" / "tao3k" / "agentic-ai-lab").exists()
+            or (gerbil_path / "lib" / "agentic-ai-lab").exists()):
         return None
     env = dict(os.environ)
     env["GERBIL_PATH"] = str(gerbil_path)

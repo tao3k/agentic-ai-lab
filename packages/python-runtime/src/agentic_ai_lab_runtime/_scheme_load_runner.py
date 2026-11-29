@@ -198,7 +198,8 @@ def _direct_scheme_loader_env(workdir: Path) -> dict[str, str] | None:
             candidate
             for candidate in (inherited_candidate, workspace_candidate)
             if candidate is not None
-            and (candidate / "lib" / "agentic-ai-lab").exists()
+            and ((candidate / "lib" / "tao3k" / "agentic-ai-lab").exists()
+                 or (candidate / "lib" / "agentic-ai-lab").exists())
         ),
         None,
     )

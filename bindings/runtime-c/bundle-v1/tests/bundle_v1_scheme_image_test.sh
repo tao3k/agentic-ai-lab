@@ -11,7 +11,7 @@ harness=$3
 clan_package=$4
 core_package=$5
 
-GERBIL_LOADPATH=$PWD:$(dirname "$core_package"):$(dirname "$clan_package")${GERBIL_LOADPATH:+:$GERBIL_LOADPATH}
+GERBIL_LOADPATH=${GERBIL_LOADPATH:+$GERBIL_LOADPATH:}$PWD:$(dirname "$core_package"):$(dirname "$clan_package")
 export GERBIL_LOADPATH
 
 temporary=${TEST_TMPDIR:-${TMPDIR:-/tmp}}/agentic-ai-lab-bundle-v1.$$
