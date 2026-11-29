@@ -226,7 +226,7 @@ jobs:
       - name: Run Lab unit tests through bounded Gerbil Harness batches
         env:
           LAB_MACOS_QUALIFICATION_TIMING: ${{ runner.os == 'macOS' && '1' || '' }}
-          LAB_TEST_AGGREGATE_MAX_HEAP_MB: ${{ runner.os == 'Linux' && '4096' || '' }}
+          LAB_TEST_AGGREGATE_MAX_HEAP_MB: ${{ runner.os == 'Linux' && '8192' || '4096' }}
         run: |
           set -euo pipefail
           gerbil env just test-root 2>&1 | tee "$RUNNER_TEMP/agentic-ai-lab-unit-tests.log"
