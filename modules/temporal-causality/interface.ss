@@ -42,5 +42,11 @@
           temporal-model: agentic-ai-lab-temporal-model
           temporal-overlapping-model: agentic-ai-lab-temporal-overlapping-model
           temporal-model-replay: agentic-ai-lab-temporal-model-replay
-          temporal-model-classify: agentic-ai-lab-temporal-model-classify))
+          temporal-model-classify: agentic-ai-lab-temporal-model-classify
+          bitemporal-mutation: agentic-ai-lab-bitemporal-mutation
+          bitemporal-cone-assess: agentic-ai-lab-bitemporal-cone-assess
+          evidence-calibration-spec: agentic-ai-lab-evidence-calibration-spec
+          evidence-calibrate: agentic-ai-lab-evidence-calibrate
+          evidence-rank-candidates: agentic-ai-lab-evidence-rank-candidates
+          solve-causal-tiers: agentic-ai-lab-solve-causal-tiers))
   features: (.o))
