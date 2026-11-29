@@ -65,6 +65,21 @@ def main() -> int:
     projection = ROOT / ".ci/python-wheel-projection"
     output = projection / "wheel_smoke.ss.agentic-ai-lab-projection.sexp"
     projection.mkdir(parents=True, exist_ok=True)
+    compile_profile = run(
+        [
+            "gerbil", "-:max-heap=2G,debug=q", "env", "gxi", "-e",
+            '(import :std/make) (make (quote ("modules/workflow/profiles/funflow-library")) srcdir: "." libdir: ".gerbil/lib" prefix: "tao3k/agentic-ai-lab")',
+        ],
+        60,
+    )
+    if compile_profile["status"] or not compile_profile["withinBudget"]:
+        write(projection / "producer-receipt.json", {
+            "schema": "agentic-ai-lab.ci.scheme-projection-handoff.v1",
+            "producerJob": "runtime-gerbil-tests", "compileOwner": "gerbil build",
+            "currentHeadSha": head, "artifactAvailable": False,
+            "artifactDigest": "", **compile_profile,
+        })
+        return compile_profile["status"] or 1
     source = ROOT / "packages/python-runtime/src/agentic_ai_lab_runtime/projections/wheel_smoke.ss"
     result = run([sys.executable, "-m", "agentic_ai_lab_runtime.scheme_projection_artifact",
                   "export", str(source), "--cwd", str(ROOT), "--output", str(output), "--force"], 120)
