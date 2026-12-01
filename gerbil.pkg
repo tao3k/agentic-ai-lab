@@ -3,5 +3,5 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 (package: tao3k/agentic-ai-lab
- depend: ("github.com/tao3k/orgize@946e101b49bac2d3d43ddd34fcea61aeabaf8a0a"
-          "github.com/tao3k/gerbil-ascent@a4923d98d6f5fc33ba0fce6314b6b6a4ed6828a0"))
+ depend: ("github.com/tao3k/orgize@8e68940c1b80b798be6a9f7af795b3f4b6888c4c"
+          "github.com/tao3k/gerbil-ascent@7cfb8147ed9306ba8a2a7c4663be33a86935b2d4"))
