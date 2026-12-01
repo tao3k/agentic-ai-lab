@@ -229,6 +229,8 @@
       source-id: (source-id : :string := "org-context.org")
       generation: (generation : :fixnum := 1)
       catalog: (catalog : :t := DefaultOrgContractCatalog)
+      source-resolver: (source-resolver : :t := #f)
+      extra-contract-definitions: (extra-contract-definitions :~ list? := '())
       cut: (cut : :fixnum := 1)
       evidence: (evidence :~ list? := '())
       events: (events :~ list? := '())
@@ -255,6 +257,8 @@
              source-id: source-id
              generation: generation
              catalog: catalog
+             source-resolver: source-resolver
+             extra-contract-definitions: extra-contract-definitions
              cut: cut
              evidence: evidence
              det-tasks: det-tasks
@@ -264,10 +268,13 @@
          (og0 (.ref compiled 'obligation-graph))
          (og1 (foldl (lambda (ev g) (obligation-graph-apply-event g ev)) og0 events))
          (raw-org-text
-          (let ((texts (.ref (.ref compiled 'org-element-graph) 'source-texts)))
-            (if (pair? texts)
-              (string-join (map cdr texts) "\n")
-              ""))))
+          (let* ((texts (.ref (.ref compiled 'org-element-graph) 'source-texts))
+                 (ig (opt-ref compiled 'import-graph #f))
+                 (entry-hit (and ig (assoc (.ref ig 'entry-path) texts))))
+            (cond
+             (entry-hit (cdr entry-hit))
+             ((pair? texts) (cdr (car (reverse texts))))
+             (else "")))))
     (make-governed-context-trunk
      trunk-id
      apex-obligation-id

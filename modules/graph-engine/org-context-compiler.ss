@@ -2,44 +2,58 @@
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
-;;; Single-Source Org Context -> ObligationGraph Compiler & Fused ASCENT Solver
+;;; Single-Source Org Context -> ObligationGraph Compiler, Fused ASCENT Solver,
+;;; and Fail-Closed Agent Org Authoring/Mutation Admission Gate
 ;;; (`modules/graph-engine/org-context-compiler.ss`).
 ;;;
 ;;; INVARIANT: 100% PURE functional / POO — ZERO SQLite, ZERO disk/network I/O,
 ;;; ZERO `eval`!
-;;; Projects Orgize-admitted Org Context documents directly into:
+;;; Projects Orgize-admitted Org Context documents & transitive Org import DAGs
+;;; (`OrgImportGraph.`) directly into:
 ;;;   1. `ObligationGraph.` (typed obligations, hypotheses, authority floors,
 ;;;      disclosure floors, premise lineage, and fail-closed `:DEPENDS_ON:` links)
 ;;;   2. Single-pass composed `gerbil-ascent` fixed-point solving
 ;;;      (`relational-compose` of `ascent-reconciler` + `funs-org-progressive-rules`)
-;;;      that simultaneously derives:
-;;;      - Obligation discharge / unsatisfaction / human-block frontier
-;;;      - Exact `L0..L3` progressive Org disclosure plan + rendered token-saving Org view
-;;;      - Data-driven symbolic Org facet implication closure (zero hardcoded rules)
+;;;      simultaneously deriving obligation frontier + `L0..L3` `DisclosureGraph`
+;;;   3. `admit-agent-org-document` & `admit-agent-org-mutation` (Slice 62):
+;;;      universal Org Contract confirmation + monotonic anti-downgrade gate for
+;;;      Agent-created and Agent-modified Org documents.
 
 (import (only-in :clan/poo/object .def .o .ref .slot? object?)
         (only-in :clan/poo/type Type. define-type)
+        (only-in :std/error exception->string)
         (only-in :std/list/list every filter filter-map find delete-duplicates/hash)
         (only-in :std/string/misc string-trim)
         (only-in :tao3k/yuanxu/graph/types
                  yuanxu-graph-nodes yuanxu-graph-node-payload)
         (only-in :gerbil-ascent/program/api
                  relational-compose relational-admit relational-solve)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
+                 org-source-element-graph)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
                  agentic-ai-lab-ai-agentic-context-org-element-graph-shape?
                  agentic-ai-lab-ai-agentic-context-progressive-rule-config-shape?
                  agentic-ai-lab-ai-agentic-context-trust-role?)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/objects
                  AiAgenticContextProgressiveRuleConfig.)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-scope
+                 agentic-ai-lab-ai-agentic-context-digest)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
                  context-org-source DefaultOrgContractCatalog)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
+                 org-import-graph?
+                 normalize-confined-org-path
+                 extract-org-import-refs
+                 evaluate-org-document-contracts
+                 resolve-org-import-graph)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-org-elements-gql
                  agentic-ai-lab-ai-agentic-context-org-element-graph)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-org-progressive-rules
                  make-progressive-disclosure-bundle
                  extract-disclosure-graph-from-solution
                  agentic-ai-lab-ai-agentic-context-parse-rule-overrides
-                 agentic-ai-lab-ai-agentic-context-render-progressive-org)
+                 agentic-ai-lab-ai-agentic-context-render-progressive-org
+                 agentic-ai-lab-ai-agentic-context-ast-auto-repair)
         "obligation-graph.ss"
         "ascent-reconciler.ss")
 
@@ -49,8 +63,15 @@
         FusedReconcileDisclosure.
         FusedReconcileDisclosureType
         fused-reconcile-disclosure?
+        AgentOrgAdmissionReceipt.
+        AgentOrgAdmissionReceiptType
+        agent-org-admission-receipt?
         org-context->obligation-graph
-        fused-ascent-reconcile-and-disclose)
+        fused-ascent-reconcile-and-disclose
+        admit-agent-org-document
+        admit-agent-org-mutation)
+
+(def digest agentic-ai-lab-ai-agentic-context-digest)
 
 (.def OrgCompiledContextGraph.
   (kind := 'agentic-ai-lab.graph-engine.org-compiled-context-graph.v1)
@@ -58,6 +79,10 @@
 
 (.def FusedReconcileDisclosure.
   (kind := 'agentic-ai-lab.graph-engine.fused-reconcile-disclosure.v1)
+  (action-authorized? := #f))
+
+(.def AgentOrgAdmissionReceipt.
+  (kind := 'agentic-ai-lab.graph-engine.agent-org-admission-receipt.v1)
   (action-authorized? := #f))
 
 (def (org-compiled-context-graph? v) => :boolean
@@ -100,6 +125,23 @@
 (define-type (FusedReconcileDisclosureType @ Type.)
   .element?: fused-reconcile-disclosure?)
 
+(def (agent-org-admission-receipt? v) => :boolean
+  (and (object? v)
+       (every (lambda (k) (.slot? v k))
+              '(kind accepted? reason source-path proposer-role violations
+                import-graph compiled-context-graph fused-disclosure
+                diagnostics action-authorized?))
+       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.agent-org-admission-receipt.v1)
+       (boolean? (.ref v 'accepted?))
+       (symbol? (.ref v 'reason))
+       (string? (.ref v 'source-path))
+       (agentic-ai-lab-ai-agentic-context-trust-role? (.ref v 'proposer-role))
+       (list? (.ref v 'violations))
+       (eq? (.ref v 'action-authorized?) #f)))
+
+(define-type (AgentOrgAdmissionReceiptType @ Type.)
+  .element?: agent-org-admission-receipt?)
+
 (def (opt-ref obj key default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
@@ -138,26 +180,90 @@
           (error "Invalid :DISCLOSURE_FLOOR: in Org Context (expected 0..3)" context-id trimmed))
         n))))
 
+(def (confirm-inline-contracts! (source-path : :string) (text : :string) (extra-defs :~ list?))
+  (let* ((view (org-source-element-graph text))
+         (eval-res (evaluate-org-document-contracts source-path view extra-defs #t)))
+    (unless (.ref eval-res 'passed?)
+      (error "Org Contract verification failed"
+             source-path
+             (map (lambda (f)
+                    (list (.ref f 'contract-id)
+                          (.ref f 'assertion-id)
+                          (.ref f 'message)))
+                  (.ref eval-res 'failures))))
+    view))
+
+(def (make-overlay-source-resolver (canonical-entry : :string) (entry-text : :string) base-resolver)
+  (lambda (path)
+    (let ((norm (normalize-confined-org-path "" path)))
+      (cond
+       ((equal? norm canonical-entry) entry-text)
+       ((procedure? base-resolver) (base-resolver norm))
+       (else
+        (error "Org document declares file import but no source-resolver was supplied"
+               canonical-entry norm))))))
+
 (def (admit-org-element-graph org-input
                               (graph-id : :string)
                               (source-id : :string)
                               (generation : :fixnum)
-                              catalog)
+                              catalog
+                              source-resolver
+                              (extra-contract-definitions :~ list?))
   (cond
+   ((org-import-graph? org-input)
+    (unless (.ref org-input 'contracts-passed?)
+      (error "OrgImportGraph did not pass contract confirmation" (.ref org-input 'entry-path)))
+    (values
+     (agentic-ai-lab-ai-agentic-context-org-element-graph
+      (string->symbol (string-append "org-ctx/" graph-id))
+      (.ref org-input 'ordered-cuts) #t)
+     org-input))
    ((agentic-ai-lab-ai-agentic-context-org-element-graph-shape? org-input)
-    org-input)
+    (for-each
+     (lambda (pair)
+       (confirm-inline-contracts! (car pair) (cdr pair) extra-contract-definitions))
+     (.ref org-input 'source-texts))
+    (values org-input #f))
    ((and (pair? org-input) (every org-source-cut? org-input))
-    (agentic-ai-lab-ai-agentic-context-org-element-graph
-     (string->symbol (string-append "org-ctx/" graph-id))
-     org-input #t))
+    (for-each
+     (lambda (cut)
+       (confirm-inline-contracts! (.ref cut 'identity) (.ref cut 'source) extra-contract-definitions))
+     org-input)
+    (values
+     (agentic-ai-lab-ai-agentic-context-org-element-graph
+      (string->symbol (string-append "org-ctx/" graph-id))
+      org-input #t)
+     #f))
    ((string? org-input)
-    ;; Strictly Fail-Closed: admits Org text through canonical Orgize + OrgContractCatalog!
-    (let ((cut (context-org-source source-id generation org-input #t catalog)))
-      (agentic-ai-lab-ai-agentic-context-org-element-graph
-       (string->symbol (string-append "org-ctx/" graph-id))
-       (list cut) #t)))
+    (if (procedure? source-resolver)
+      (let* ((canonical-entry (normalize-confined-org-path "" source-id))
+             (overlay (make-overlay-source-resolver canonical-entry org-input source-resolver))
+             (ig (resolve-org-import-graph
+                  canonical-entry overlay
+                  catalog: catalog
+                  generation: generation
+                  extra-contract-definitions: extra-contract-definitions)))
+        (values
+         (agentic-ai-lab-ai-agentic-context-org-element-graph
+          (string->symbol (string-append "org-ctx/" graph-id))
+          (.ref ig 'ordered-cuts) #t)
+         ig))
+      ;; Standalone single Org text: strictly confirm catalog schema + inline contracts,
+      ;; and Fail-Closed if the document declares external imports without a resolver!
+      (let* ((cut (context-org-source source-id generation org-input #t catalog))
+             (view (confirm-inline-contracts! source-id org-input extra-contract-definitions))
+             (refs (extract-org-import-refs source-id view)))
+        (when (pair? refs)
+          (error "Org document declares file imports but no source-resolver was supplied"
+                 source-id (map (lambda (r) (.ref r 'target-path)) refs)))
+        (values
+         (agentic-ai-lab-ai-agentic-context-org-element-graph
+          (string->symbol (string-append "org-ctx/" graph-id))
+          (list cut) #t)
+         #f))))
    (else
-    (error "org-context->obligation-graph expects OrgElementGraph, active OrgSource cuts, or Org text"
+    (error "org-context->obligation-graph expects OrgImportGraph, OrgElementGraph, active OrgSource cuts, or Org text"
            org-input))))
 
 ;;; Pure, Fail-Closed single-source compiler from Org Context -> ObligationGraph.
@@ -167,6 +273,8 @@
       source-id: (source-id : :string := "org-context.org")
       generation: (generation : :fixnum := 1)
       catalog: (catalog : :t := DefaultOrgContractCatalog)
+      source-resolver: (source-resolver : :t := #f)
+      extra-contract-definitions: (extra-contract-definitions :~ list? := '())
       base-rule-config: (base-rule-config :~ agentic-ai-lab-ai-agentic-context-progressive-rule-config-shape? := AiAgenticContextProgressiveRuleConfig.)
       cut: (cut : :fixnum := 1)
       evidence: (evidence :~ list? := '())
@@ -175,115 +283,119 @@
       cedar-grant-live?: (cedar-grant-live? : :boolean := #t)
       mcp-manifest-healthy?: (mcp-manifest-healthy? : :boolean := #t)
       max-reconcile-steps: (max-reconcile-steps : :fixnum := 32))
-  (let* ((elem-graph (admit-org-element-graph org-input graph-id source-id generation catalog))
-         (rule-config
-          (foldl (lambda (pair cfg)
-                   (agentic-ai-lab-ai-agentic-context-parse-rule-overrides (cdr pair) cfg))
-                 base-rule-config
-                 (.ref elem-graph 'source-texts)))
-         (all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes (.ref elem-graph 'graph))))
-         (headlines (filter (lambda (n) (eq? (.ref n 'label) 'OrgHeadline)) all-nodes))
-         (known-anchors (make-hash-table))
-         (seen-ob-ids (make-hash-table))
-         (seen-hyp-ids (make-hash-table))
-         (ob-specs '())
-         (hypotheses '()))
-    (for-each
-     (lambda (h)
-       (let ((pid (string-trim (opt-ref h 'propertyId ""))))
-         (unless (string-empty? pid)
-           (hash-put! known-anchors pid (.ref h 'identity)))))
-     headlines)
-    ;; First pass: classify and validate every governed headline
-    (for-each
-     (lambda (h)
-       (let* ((kind-raw (string-downcase (string-trim (opt-ref h 'obligationKind ""))))
-              (req-ev (split-csv-strings (opt-ref h 'requiredEvidenceCsv "")))
-              (min-role-raw (string-trim (opt-ref h 'minTrustRole "")))
-              (contra-ev (split-csv-strings (opt-ref h 'contradictingEvidenceCsv "")))
-              (has-gov-decl? (or (not (string-empty? kind-raw))
-                                 (pair? req-ev)
-                                 (not (string-empty? min-role-raw))
-                                 (pair? contra-ev))))
-         (when has-gov-decl?
-           (let ((pid (string-trim (opt-ref h 'propertyId "")))
-                 (title (string-trim (opt-ref h 'title "")))
-                 (defeaters (split-csv-strings (opt-ref h 'activeDefeaters "")))
-                 (premises (split-csv-strings (opt-ref h 'premiseIdsCsv "")))
-                 (deps (split-csv-strings (opt-ref h 'dependsOnCsv ""))))
-             (when (string-empty? pid)
-               (error "Governed Org headline requires non-empty :ID:" title))
-             (cond
-              ((or (string-empty? kind-raw)
-                   (equal? kind-raw "gate")
-                   (equal? kind-raw "obligation"))
-               (when (hash-get seen-ob-ids pid)
-                 (error "Duplicate obligation :ID: in Org Context" pid))
-               (hash-put! seen-ob-ids pid #t)
-               (let ((min-role (parse-trust-role-strict min-role-raw pid))
-                     (floor (parse-disclosure-floor-strict (opt-ref h 'disclosureFloorRaw "") pid)))
-                 (set! ob-specs
-                   (cons (list pid title req-ev deps defeaters premises min-role floor (.ref h 'identity))
-                         ob-specs))))
-              ((equal? kind-raw "hypothesis")
-               (when (hash-get seen-hyp-ids pid)
-                 (error "Duplicate hypothesis :ID: in Org Context" pid))
-               (hash-put! seen-hyp-ids pid #t)
-               (set! hypotheses
-                 (cons (make-hypothesis
-                        pid
-                        (if (string-empty? title) pid title)
-                        supporting-evidence-ids: req-ev
-                        contradicting-evidence-ids: contra-ev
-                        active-defeaters: defeaters)
-                       hypotheses)))
-              (else
-               (error "Unsupported :OBLIGATION_KIND: in Org Context" pid kind-raw)))))))
-     headlines)
-    ;; Second pass: enforce Fail-Closed `:DEPENDS_ON:` integrity & materialize obligations
-    (let* ((ordered-specs (reverse ob-specs))
-           (obligations
-            (map
-             (lambda (sp)
-               (with ([pid title req-ev deps defeaters premises min-role floor _qid] sp)
-                 (for-each
-                  (lambda (dep-id)
-                    (unless (hash-get known-anchors dep-id)
-                      (error "Dangling :DEPENDS_ON: target in Org Context" pid dep-id)))
-                  deps)
-                 (let ((ob-deps (filter (lambda (d) (and (hash-get seen-ob-ids d) #t)) deps)))
-                   (make-obligation
-                    pid
-                    title: title
-                    required-evidence-ids: req-ev
-                    depends-on: ob-deps
-                    active-defeaters: defeaters
-                    premise-ids: premises
-                    min-trust-role: min-role
-                    org-node-id: pid
-                    disclosure-floor: floor))))
-             ordered-specs))
-           (ob->org-node
-            (map (lambda (sp) (cons (car sp) (car sp))) ordered-specs))
-           (og (make-obligation-graph
-                graph-id
-                cut: cut
-                obligations: obligations
-                hypotheses: (reverse hypotheses)
-                evidence: evidence
-                det-tasks: det-tasks
-                synthesis-holes: synthesis-holes
-                cedar-grant-live?: cedar-grant-live?
-                mcp-manifest-healthy?: mcp-manifest-healthy?
-                max-reconcile-steps: max-reconcile-steps)))
-      (.o (:: @ OrgCompiledContextGraph.)
-          (obligation-graph := og)
-          (org-element-graph := elem-graph)
-          (rule-config)
-          (obligation->org-node := ob->org-node)
-          (headline-count := (length headlines))
-          (obligation-count := (length obligations))
-          (hypothesis-count := (length hypotheses))))))
+  (let-values (((elem-graph import-graph)
+                (admit-org-element-graph org-input graph-id source-id generation
+                                         catalog source-resolver
+                                         extra-contract-definitions)))
+    (let* ((rule-config
+            (foldl (lambda (pair cfg)
+                     (agentic-ai-lab-ai-agentic-context-parse-rule-overrides (cdr pair) cfg))
+                   base-rule-config
+                   (.ref elem-graph 'source-texts)))
+           (all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes (.ref elem-graph 'graph))))
+           (headlines (filter (lambda (n) (eq? (.ref n 'label) 'OrgHeadline)) all-nodes))
+           (known-anchors (make-hash-table))
+           (seen-ob-ids (make-hash-table))
+           (seen-hyp-ids (make-hash-table))
+           (ob-specs '())
+           (hypotheses '()))
+      (for-each
+       (lambda (h)
+         (let ((pid (string-trim (opt-ref h 'propertyId ""))))
+           (unless (string-empty? pid)
+             (hash-put! known-anchors pid (.ref h 'identity)))))
+       headlines)
+      ;; First pass: classify and validate every governed headline
+      (for-each
+       (lambda (h)
+         (let* ((kind-raw (string-downcase (string-trim (opt-ref h 'obligationKind ""))))
+                (req-ev (split-csv-strings (opt-ref h 'requiredEvidenceCsv "")))
+                (min-role-raw (string-trim (opt-ref h 'minTrustRole "")))
+                (contra-ev (split-csv-strings (opt-ref h 'contradictingEvidenceCsv "")))
+                (has-gov-decl? (or (not (string-empty? kind-raw))
+                                   (pair? req-ev)
+                                   (not (string-empty? min-role-raw))
+                                   (pair? contra-ev))))
+           (when has-gov-decl?
+             (let ((pid (string-trim (opt-ref h 'propertyId "")))
+                   (title (string-trim (opt-ref h 'title "")))
+                   (defeaters (split-csv-strings (opt-ref h 'activeDefeaters "")))
+                   (premises (split-csv-strings (opt-ref h 'premiseIdsCsv "")))
+                   (deps (split-csv-strings (opt-ref h 'dependsOnCsv ""))))
+               (when (string-empty? pid)
+                 (error "Governed Org headline requires non-empty :ID:" title))
+               (cond
+                ((or (string-empty? kind-raw)
+                     (equal? kind-raw "gate")
+                     (equal? kind-raw "obligation"))
+                 (when (hash-get seen-ob-ids pid)
+                   (error "Duplicate obligation :ID: in Org Context" pid))
+                 (hash-put! seen-ob-ids pid #t)
+                 (let ((min-role (parse-trust-role-strict min-role-raw pid))
+                       (floor (parse-disclosure-floor-strict (opt-ref h 'disclosureFloorRaw "") pid)))
+                   (set! ob-specs
+                     (cons (list pid title req-ev deps defeaters premises min-role floor (.ref h 'identity))
+                           ob-specs))))
+                ((equal? kind-raw "hypothesis")
+                 (when (hash-get seen-hyp-ids pid)
+                   (error "Duplicate hypothesis :ID: in Org Context" pid))
+                 (hash-put! seen-hyp-ids pid #t)
+                 (set! hypotheses
+                   (cons (make-hypothesis
+                          pid
+                          (if (string-empty? title) pid title)
+                          supporting-evidence-ids: req-ev
+                          contradicting-evidence-ids: contra-ev
+                          active-defeaters: defeaters)
+                         hypotheses)))
+                (else
+                 (error "Unsupported :OBLIGATION_KIND: in Org Context" pid kind-raw)))))))
+       headlines)
+      ;; Second pass: enforce Fail-Closed `:DEPENDS_ON:` integrity & materialize obligations
+      (let* ((ordered-specs (reverse ob-specs))
+             (obligations
+              (map
+               (lambda (sp)
+                 (with ([pid title req-ev deps defeaters premises min-role floor _qid] sp)
+                   (for-each
+                    (lambda (dep-id)
+                      (unless (hash-get known-anchors dep-id)
+                        (error "Dangling :DEPENDS_ON: target in Org Context" pid dep-id)))
+                    deps)
+                   (let ((ob-deps (filter (lambda (d) (and (hash-get seen-ob-ids d) #t)) deps)))
+                     (make-obligation
+                      pid
+                      title: title
+                      required-evidence-ids: req-ev
+                      depends-on: ob-deps
+                      active-defeaters: defeaters
+                      premise-ids: premises
+                      min-trust-role: min-role
+                      org-node-id: pid
+                      disclosure-floor: floor))))
+               ordered-specs))
+             (ob->org-node
+              (map (lambda (sp) (cons (car sp) (car sp))) ordered-specs))
+             (og (make-obligation-graph
+                  graph-id
+                  cut: cut
+                  obligations: obligations
+                  hypotheses: (reverse hypotheses)
+                  evidence: evidence
+                  det-tasks: det-tasks
+                  synthesis-holes: synthesis-holes
+                  cedar-grant-live?: cedar-grant-live?
+                  mcp-manifest-healthy?: mcp-manifest-healthy?
+                  max-reconcile-steps: max-reconcile-steps)))
+        (.o (:: @ OrgCompiledContextGraph.)
+            (obligation-graph := og)
+            (org-element-graph := elem-graph)
+            (import-graph)
+            (rule-config)
+            (obligation->org-node := ob->org-node)
+            (headline-count := (length headlines))
+            (obligation-count := (length obligations))
+            (hypothesis-count := (length hypotheses)))))))
 
 ;;; Single-pass composed `gerbil-ascent` fixed-point solve combining
 ;;; `ascent-reconciler` (`ObligationGraph.`) and `funs-org-progressive-rules`
@@ -334,3 +446,229 @@
         (disclosure-graph)
         (rendered-progressive-org := rendered)
         (max-disclosure-depth := max-depth))))
+
+;;; ---------------------------------------------------------------------------
+;;; Agent Org Document & Mutation Admission Gate (Slice 62)
+;;; ---------------------------------------------------------------------------
+
+;;; Admits an Agent-created or standalone Agent-authored `.org` document:
+;;;   1. Optional zero-token Stage-1 Orgize AST repair
+;;;   2. Full declarative import DAG resolution (`:IMPORT_ORG:`, `:CONTRACT_FILE:`, `#+INCLUDE:`)
+;;;   3. Universal Org Contract confirmation across every file in the import DAG
+;;;   4. Full `ObligationGraph.` compilation + fused ASCENT `DisclosureGraph` solve
+(def (admit-agent-org-document
+      (source-path : :string)
+      (candidate-org-text : :string)
+      source-resolver: (source-resolver : :t := #f)
+      catalog: (catalog : :t := DefaultOrgContractCatalog)
+      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'model-proposal)
+      allow-stage1-repair?: (allow-stage1-repair? : :boolean := #f)
+      generation: (generation : :fixnum := 1)
+      cut: (cut : :fixnum := 1)
+      evidence: (evidence :~ list? := '())
+      case-signals: (case-signals :~ list? := '())
+      extra-contract-definitions: (extra-contract-definitions :~ list? := '()))
+  (with-catch
+   (lambda (exn)
+     (let ((diag (exception->string exn)))
+       (.o (:: @ AgentOrgAdmissionReceipt.)
+           (accepted? := #f)
+           (reason := 'agent-org-document-rejected)
+           (source-path)
+           (proposer-role)
+           (violations := (list (list 'admission-error diag)))
+           (import-graph := #f)
+           (compiled-context-graph := #f)
+           (fused-disclosure := #f)
+           (diagnostics := diag))))
+   (lambda ()
+     (let* ((canonical-path (normalize-confined-org-path "" source-path))
+            (effective-text
+             (if allow-stage1-repair?
+               (.ref (agentic-ai-lab-ai-agentic-context-ast-auto-repair candidate-org-text) 'repairedOrg)
+               candidate-org-text))
+            (overlay (make-overlay-source-resolver canonical-path effective-text source-resolver))
+            (import-graph
+             (resolve-org-import-graph
+              canonical-path overlay
+              catalog: catalog
+              generation: generation
+              extra-contract-definitions: extra-contract-definitions))
+            (compiled
+             (org-context->obligation-graph
+              import-graph
+              graph-id: (string-append "agent-org:" canonical-path)
+              source-id: canonical-path
+              generation: generation
+              catalog: catalog
+              cut: cut
+              evidence: evidence))
+            (fused
+             (fused-ascent-reconcile-and-disclose
+              compiled
+              case-signals: case-signals)))
+       (.o (:: @ AgentOrgAdmissionReceipt.)
+           (accepted? := #t)
+           (reason := 'agent-org-document-admitted)
+           (source-path := canonical-path)
+           (proposer-role)
+           (violations := '())
+           (import-graph)
+           (compiled-context-graph := compiled)
+           (fused-disclosure := fused)
+           (diagnostics := #f)
+           (document-digest := (digest (list 'agent-org-doc.v1 canonical-path effective-text))))))))
+
+(def (audit-agent-org-mutation-downgrades
+      (proposer-role : :symbol)
+      before-ig after-ig
+      before-og after-og)
+  (let ((proposer-rank (evidence-authority-rank proposer-role))
+        (user-rank (evidence-authority-rank 'user-intent))
+        (violations '())
+        (after-by-id (make-hash-table)))
+    (for-each
+     (lambda (ob) (hash-put! after-by-id (.ref ob 'obligation-id) ob))
+     (.ref after-og 'obligations))
+    ;; 1. Proposers below `user-intent` MUST NOT drop declared governance imports!
+    (when (< proposer-rank user-rank)
+      (let ((before-entry (.ref before-ig 'entry-path))
+            (after-paths (.ref after-ig 'ordered-paths)))
+        (for-each
+         (lambda (imp-path)
+           (unless (or (equal? imp-path before-entry)
+                       (member imp-path after-paths))
+             (set! violations
+               (cons (list 'contract-import-dropped imp-path) violations))))
+         (.ref before-ig 'ordered-paths))))
+    ;; 2. Protected obligations (`proposer-rank < ob.min-trust-role`) MUST NOT be
+    ;;    deleted, downgraded in authority/floor, or stripped of evidence/deps/defeaters!
+    (for-each
+     (lambda (before-ob)
+       (let* ((oid (.ref before-ob 'obligation-id))
+              (before-role (opt-ref before-ob 'min-trust-role 'observed-fact))
+              (before-rank (evidence-authority-rank before-role))
+              (before-floor (opt-ref before-ob 'disclosure-floor 2)))
+         (when (< proposer-rank before-rank)
+           (let ((after-ob (hash-get after-by-id oid)))
+             (if (not after-ob)
+               (set! violations
+                 (cons (list 'protected-obligation-deleted oid before-role) violations))
+               (let* ((after-role (opt-ref after-ob 'min-trust-role 'observed-fact))
+                      (after-rank (evidence-authority-rank after-role))
+                      (after-floor (opt-ref after-ob 'disclosure-floor 2)))
+                 (when (< after-rank before-rank)
+                   (set! violations
+                     (cons (list 'authority-floor-downgrade-blocked oid before-role after-role) violations)))
+                 (for-each
+                  (lambda (ev-id)
+                    (unless (member ev-id (.ref after-ob 'required-evidence-ids))
+                      (set! violations
+                        (cons (list 'protected-requirement-weakened oid ev-id) violations))))
+                  (.ref before-ob 'required-evidence-ids))
+                 (for-each
+                  (lambda (dep-id)
+                    (unless (member dep-id (.ref after-ob 'depends-on))
+                      (set! violations
+                        (cons (list 'protected-dependency-dropped oid dep-id) violations))))
+                  (.ref before-ob 'depends-on))
+                 (for-each
+                  (lambda (def-id)
+                    (unless (member def-id (.ref after-ob 'active-defeaters))
+                      (set! violations
+                        (cons (list 'defeater-suppression-blocked oid def-id) violations))))
+                  (.ref before-ob 'active-defeaters))
+                 (when (< after-floor before-floor)
+                   (set! violations
+                     (cons (list 'disclosure-floor-downgrade-blocked oid before-floor after-floor) violations)))))))))
+     (.ref before-og 'obligations))
+    (reverse violations)))
+
+;;; Admits an Agent-proposed modification `(before-org-text -> after-org-text)`
+;;; enforcing universal Org Contract confirmation AND Slice 62's monotonic
+;;; anti-downgrade invariants parameterized by `proposer-role`.
+(def (admit-agent-org-mutation
+      (source-path : :string)
+      (before-org-text : :string)
+      (after-org-text : :string)
+      source-resolver: (source-resolver : :t := #f)
+      catalog: (catalog : :t := DefaultOrgContractCatalog)
+      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'model-proposal)
+      allow-stage1-repair?: (allow-stage1-repair? : :boolean := #f)
+      generation: (generation : :fixnum := 1)
+      cut: (cut : :fixnum := 1)
+      evidence: (evidence :~ list? := '())
+      case-signals: (case-signals :~ list? := '())
+      extra-contract-definitions: (extra-contract-definitions :~ list? := '()))
+  (let ((before-res
+         (admit-agent-org-document
+          source-path before-org-text
+          source-resolver: source-resolver
+          catalog: catalog
+          proposer-role: proposer-role
+          allow-stage1-repair?: #f
+          generation: generation
+          cut: cut
+          evidence: evidence
+          case-signals: case-signals
+          extra-contract-definitions: extra-contract-definitions)))
+    (if (not (.ref before-res 'accepted?))
+      (.o (:: @ AgentOrgAdmissionReceipt.)
+          (accepted? := #f)
+          (reason := 'invalid-baseline-org-document)
+          (source-path)
+          (proposer-role)
+          (violations := (.ref before-res 'violations))
+          (import-graph := #f)
+          (compiled-context-graph := #f)
+          (fused-disclosure := #f)
+          (diagnostics := (.ref before-res 'diagnostics)))
+      (let ((after-res
+             (admit-agent-org-document
+              source-path after-org-text
+              source-resolver: source-resolver
+              catalog: catalog
+              proposer-role: proposer-role
+              allow-stage1-repair?: allow-stage1-repair?
+              generation: (+ generation 1)
+              cut: (+ cut 1)
+              evidence: evidence
+              case-signals: case-signals
+              extra-contract-definitions: extra-contract-definitions)))
+        (if (not (.ref after-res 'accepted?))
+          after-res
+          (let* ((before-ig (.ref before-res 'import-graph))
+                 (after-ig (.ref after-res 'import-graph))
+                 (before-og (.ref (.ref before-res 'compiled-context-graph) 'obligation-graph))
+                 (after-og (.ref (.ref after-res 'compiled-context-graph) 'obligation-graph))
+                 (violations (audit-agent-org-mutation-downgrades
+                              proposer-role before-ig after-ig before-og after-og))
+                 (before-ids (map (lambda (o) (.ref o 'obligation-id)) (.ref before-og 'obligations)))
+                 (added-ids (filter (lambda (id) (not (member id before-ids)))
+                                    (map (lambda (o) (.ref o 'obligation-id)) (.ref after-og 'obligations)))))
+            (if (pair? violations)
+              (.o (:: @ AgentOrgAdmissionReceipt.)
+                  (accepted? := #f)
+                  (reason := (caar violations))
+                  (source-path := (.ref after-res 'source-path))
+                  (proposer-role)
+                  (violations)
+                  (import-graph := #f)
+                  (compiled-context-graph := #f)
+                  (fused-disclosure := #f)
+                  (diagnostics := "Agent Org mutation violated monotonic anti-downgrade governance invariants")
+                  (before-digest := (.ref before-res 'document-digest))
+                  (after-digest := (.ref after-res 'document-digest)))
+              (.o (:: @ AgentOrgAdmissionReceipt.)
+                  (accepted? := #t)
+                  (reason := 'agent-org-mutation-admitted)
+                  (source-path := (.ref after-res 'source-path))
+                  (proposer-role)
+                  (violations := '())
+                  (import-graph := after-ig)
+                  (compiled-context-graph := (.ref after-res 'compiled-context-graph))
+                  (fused-disclosure := (.ref after-res 'fused-disclosure))
+                  (diagnostics := #f)
+                  (added-obligation-ids := added-ids)
+                  (before-digest := (.ref before-res 'document-digest))
+                  (after-digest := (.ref after-res 'document-digest))))))))))

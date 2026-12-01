@@ -33,6 +33,8 @@
       (check (procedure? (.get scope admit-graph-nono-sandbox)) => #t)
       (check (procedure? (.get scope org-context->obligation-graph)) => #t)
       (check (procedure? (.get scope fused-ascent-reconcile-and-disclose)) => #t)
+      (check (procedure? (.get scope admit-agent-org-document)) => #t)
+      (check (procedure? (.get scope admit-agent-org-mutation)) => #t)
       (check (procedure? (.get scope make-governed-context-trunk)) => #t)
       (check (procedure? (.get scope make-org-driven-governed-trunk)) => #t)
       (check (procedure? (.get scope condense-graph-sccs)) => #t)

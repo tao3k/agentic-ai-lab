@@ -22,6 +22,7 @@ import «58-delegation-attenuation-and-cedar-toctou-fence»
 import «59-graph-engine-convergent-tree-and-apex-join»
 import «60-unified-cyclic-scc-and-durable-tree-recovery»
 import «61-org-context-obligation-fusion-and-authority-floor»
+import «62-org-import-dag-contract-closure-and-agent-mutation»
 import «47-end-to-end-context-governance-assurance-closure»
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -53,6 +54,7 @@ run_cmd do
     `GraphEngineConvergentTree,
     `UnifiedCyclicSccAndDurableRecovery,
     `OrgContextObligationFusion,
+    `OrgImportAndAgentMutation,
     `EndToEndContextGovernanceClosure
   ]
   let mut declCount : Nat := 0

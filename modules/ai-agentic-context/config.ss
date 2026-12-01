@@ -10,7 +10,8 @@
         "funs-org-progressive-rules.ss" "funs-subtree-mediation.ss"
         "funs-trust-lattice.ss" "funs-epistemic-consolidation.ss"
         "funs-assembly-pipeline.ss"
-        "org-contract/elements.ss")
+        "org-contract/elements.ss"
+        "org-contract/imports.ss")
 (export Config ContextOperations)
 (def ContextOperations
   (.o admit-scope: agentic-ai-lab-ai-agentic-context-scope-admit
@@ -18,6 +19,13 @@
       scope-prototype: AiAgenticContextScope.
       scope-shape?: agentic-ai-lab-ai-agentic-context-scope-shape?
       org-source: context-org-source
+      org-import-graph-prototype: OrgImportGraph.
+      (org-import-graph?)
+      (normalize-confined-org-path)
+      (extract-org-import-refs)
+      (evaluate-org-document-contracts)
+      (make-memory-org-source-resolver)
+      (resolve-org-import-graph)
       org-contract-schema-prototype: OrgContractSchema.
       org-contract-catalog: DefaultOrgContractCatalog
       contract-schema-resolver: resolve-org-contract-schema

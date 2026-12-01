@@ -287,7 +287,9 @@
                                             "")))
                 (worktreeId (string-copy (or (and root-rec (or (field-of root-rec "property:GITOPS_WORKTREE")
                                                                (field-of root-rec "property:WORKTREE_ID")))
-                                             ""))))
+                                             "")))
+                (importOrgCsv (string-copy (or (and root-rec (field-of root-rec "property:IMPORT_ORG")) "")))
+                (contractFileCsv (string-copy (or (and root-rec (field-of root-rec "property:CONTRACT_FILE")) ""))))
            (let ((identity src-node-id)
                  (label 'OrgSource)
                  (sourceId sid)
@@ -297,6 +299,7 @@
              (add-node! src-node-id
                (.o identity label sourceId sourceRevision sourceDigest
                    contractIdentity projectId worktreeId rootAnchorId
+                   importOrgCsv contractFileCsv
                    lineCount byteSize)))
            ;; 1. Project Headline / Inlinetask elements
            (for-each
@@ -357,6 +360,9 @@
                        (ruleFacet (string-copy (or (field-of r "property:RULE_FACET") "")))
                        (ruleSignalsCsv (string-copy (or (field-of r "property:RULE_SIGNALS") "")))
                        (ruleImpliesCsv (string-copy (or (field-of r "property:RULE_IMPLIES") "")))
+                       (importOrgCsv (string-copy (or (field-of r "property:IMPORT_ORG") "")))
+                       (contractFileCsv (string-copy (or (field-of r "property:CONTRACT_FILE") "")))
+                       (contractRef (string-copy (or (field-of r "property:CONTRACT_REF") "")))
                        (originModule (string-copy (or (field-of r "property:CONTEXT_ORIGIN_MODULE") "")))
                        (originSource (string-copy (or (field-of r "property:CONTEXT_ORIGIN_SOURCE") "")))
                        (originId (string-copy (or (field-of r "property:CONTEXT_ORIGIN_ID") "")))
@@ -386,6 +392,7 @@
                             minTrustRole disclosureFloorRaw dependsOnCsv
                             premiseIdsCsv contradictingEvidenceCsv
                             ruleFacet ruleSignalsCsv ruleImpliesCsv
+                            importOrgCsv contractFileCsv contractRef
                             originModule originSource originId
                             byteStart byteEnd)))
                     (add-edge! src-node-id qid 'HAS_HEADLINE)
@@ -711,6 +718,9 @@
      ((or (equal? f "property:RULE_FACET") (equal? f "rule-facet") (equal? f "ruleFacet")) 'ruleFacet)
      ((or (equal? f "property:RULE_SIGNALS") (equal? f "rule-signals") (equal? f "ruleSignalsCsv")) 'ruleSignalsCsv)
      ((or (equal? f "property:RULE_IMPLIES") (equal? f "rule-implies") (equal? f "ruleImpliesCsv")) 'ruleImpliesCsv)
+     ((or (equal? f "property:IMPORT_ORG") (equal? f "import-org") (equal? f "importOrgCsv")) 'importOrgCsv)
+     ((or (equal? f "property:CONTRACT_FILE") (equal? f "contract-file") (equal? f "contractFileCsv")) 'contractFileCsv)
+     ((or (equal? f "property:CONTRACT_REF") (equal? f "contract-ref") (equal? f "contractRef")) 'contractRef)
      ((or (equal? f "property:CONTEXT_ORIGIN_MODULE") (equal? f "origin-module") (equal? f "originModule")) 'originModule)
      ((or (equal? f "property:CONTEXT_ORIGIN_SOURCE") (equal? f "origin-source") (equal? f "originSource")) 'originSource)
      ((or (equal? f "property:CONTEXT_ORIGIN_ID") (equal? f "origin-id") (equal? f "originId")) 'originId)
