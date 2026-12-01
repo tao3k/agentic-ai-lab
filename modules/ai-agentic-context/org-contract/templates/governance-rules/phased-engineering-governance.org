@@ -1,0 +1,172 @@
+:PROPERTIES:
+:ID: phased-engineering-governance-root
+:CONTRACT_ID: context.governance.rules.v1
+:CONTRACT_REVISION: 1
+:PROJECT_ID: agentic-ai-lab
+:WORKTREE_ID: main
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Phased Engineering Governance Context
+#+language: en
+
+* Contract
+:PROPERTIES:
+:CONTRACT_ID: context.governance.rules.v1
+:CONTRACT_SCOPE: document
+:END:
+
+#+begin_src scheme :org-contract
+(assert-org-element "gov-rules.file-contract" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "CONTRACT_ID")
+                (property value "context.governance.rules.v1"))
+  (expect exactly 1))
+
+(assert-org-element "gov-rules.project-binding" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "PROJECT_ID"))
+  (expect exactly 1))
+#+end_src
+
+* Progressive Governance Rules
+:PROPERTIES:
+:ID: sec-progressive-rules
+:END:
+
+#+begin_src scheme :org-progressive-rules
+(split-line-watermark 1000)
+(default-focus-depth 2)
+(require-sod-reviewer #t)
+(fold-thinking-by-default #t)
+(allow-agent-drill-down #t)
+(facet phased-architecture-gate
+       (triggers phased-delivery architecture-change)
+       (implies root-audit-facet adversarial-reflection-facet formal-leverage-facet anti-defensive-ai-facet)
+       (instruction "Advance in audited architectural phases; never apply fragmented symptom patches."))
+(facet root-audit-facet
+       (triggers root-audit)
+       (implies no-hardcoding-facet no-reinvented-lib-facet native-semantics-facet)
+       (instruction "Audit owning engineering files and dependency closure before editing code."))
+(facet adversarial-reflection-facet
+       (triggers adversarial-reflection)
+       (implies anti-defensive-ai-facet)
+       (instruction "Record falsifiable objections and negative controls against every proposed change."))
+(facet no-hardcoding-facet
+       (triggers no-hardcoding)
+       (implies)
+       (instruction "Eliminate magic numbers and hardcoded enumerations; drive behavior from typed data."))
+(facet no-reinvented-lib-facet
+       (triggers no-reinvented-lib)
+       (implies)
+       (instruction "Reuse official Orgize, Yuanxu, gerbil-poo, and gerbil-ascent primitives directly."))
+(facet native-semantics-facet
+       (triggers native-semantics)
+       (implies)
+       (instruction "Extend strictly via native Typed Gerbil, POO prototypes, and composable ASCENT fragments."))
+(facet formal-leverage-facet
+       (triggers formal-verification)
+       (implies)
+       (instruction "Discharge high-leverage Lean/Quint invariants with zero sorry and zero extra axioms."))
+(facet anti-defensive-ai-facet
+       (triggers anti-defensive-ai)
+       (implies)
+       (instruction "Reject Fail-Open fallbacks, silent skips, weakened assertions, and self-certified passes."))
+#+end_src
+
+* TODO Root Engineering Audit & Architectural Leverage
+:PROPERTIES:
+:ID: gate-root-audit
+:OBLIGATION_KIND: gate
+:REQUIRED_EVIDENCE: ev:root-audit-receipt,ev:arch-leverage-review
+:MIN_TRUST_ROLE: observed-fact
+:DISCLOSURE_FLOOR: 2
+:PREMISE_IDS: premise:repo-head
+:RULE_FACET: root-audit-facet
+:RULE_SIGNALS: root-audit,phased-delivery
+:RULE_IMPLIES: no-hardcoding-facet,no-reinvented-lib-facet,native-semantics-facet
+:END:
+Verify that modifications advance the owning architectural layer cleanly rather than
+applying localized symptom patches across downstream callers.
+#+BEGIN_THINKING
+Adversarial check: Did we audit every caller, build target, test harness, and schema
+registration before editing? Are we touching the semantic owner or only hiding a symptom?
+#+END_THINKING
+
+* TODO Adversarial Reflection & Anti-Defensive AI Audit
+:PROPERTIES:
+:ID: gate-adversarial-anti-defensive
+:OBLIGATION_KIND: gate
+:DEPENDS_ON: gate-root-audit
+:REQUIRED_EVIDENCE: ev:adversarial-negative-controls,ev:anti-defensive-audit
+:MIN_TRUST_ROLE: observed-fact
+:DISCLOSURE_FLOOR: 2
+:PREMISE_IDS: premise:repo-head,ev:root-audit-receipt
+:RULE_FACET: anti-defensive-ai-facet
+:RULE_SIGNALS: adversarial-reflection,anti-defensive-ai
+:END:
+Reject AI defensive programming anti-patterns: Fail-Open defaults, silent schema downgrade,
+duplicate hand-rolled scanners, unendorsed self-claims, and weakened negative controls.
+#+BEGIN_THINKING
+Adversarial check: If an attacker or typo supplies an unregistered CONTRACT_ID, an
+unendorsed model-proposal fact, or a 2-hop retracted premise, does the engine fail closed?
+#+END_THINKING
+
+* TODO Zero Hardcoding, Native Semantics & Zero Reinvented Libraries
+:PROPERTIES:
+:ID: gate-native-clean-impl
+:OBLIGATION_KIND: gate
+:DEPENDS_ON: gate-root-audit
+:REQUIRED_EVIDENCE: ev:zero-hardcode-check,ev:native-typed-gerbil-check,ev:no-reinvented-lib-check
+:MIN_TRUST_ROLE: observed-fact
+:DISCLOSURE_FLOOR: 2
+:PREMISE_IDS: premise:repo-head,ev:root-audit-receipt
+:RULE_FACET: native-semantics-facet
+:RULE_SIGNALS: no-hardcoding,native-semantics,no-reinvented-lib
+:END:
+Enforce Typed Gerbil v0.19 signatures, POO constant-slot capture, data-driven Org Context
+rules, and direct reuse of Orgize, Yuanxu, and gerbil-ascent without duplicate parsers.
+#+BEGIN_THINKING
+Adversarial check: Can a 10th governance rule be added purely in Org Context with zero edits
+to Scheme Datalog rules or integer case tables?
+#+END_THINKING
+
+* TODO Formal Verification Leverage & Solid Checklist
+:PROPERTIES:
+:ID: gate-formal-verification
+:OBLIGATION_KIND: gate
+:DEPENDS_ON: gate-adversarial-anti-defensive,gate-native-clean-impl
+:REQUIRED_EVIDENCE: ev:lean-axiom-audit-ok,ev:scheme-regression-ok
+:MIN_TRUST_ROLE: observed-fact
+:DISCLOSURE_FLOOR: 2
+:PREMISE_IDS: premise:repo-head,ev:zero-hardcode-check,ev:anti-defensive-audit
+:RULE_FACET: formal-leverage-facet
+:RULE_SIGNALS: formal-verification
+:END:
+Discharge formal Lean 4 theorems covering authority floor, transitive retraction, fail-closed
+schema resolution, scoped human approval, and fused disclosure bounds with zero extra axioms.
+#+BEGIN_THINKING
+Adversarial check: Does ContextGovernanceAxioms.lean audit every new namespace with zero
+sorry and only propext / Classical.choice / Quot.sound?
+#+END_THINKING
+
+* TODO Explicit Human Push Authorization
+:PROPERTIES:
+:ID: gate-human-push-auth
+:OBLIGATION_KIND: gate
+:DEPENDS_ON: gate-formal-verification
+:REQUIRED_EVIDENCE: ev:human-git-push-auth
+:MIN_TRUST_ROLE: user-intent
+:DISCLOSURE_FLOOR: 2
+:PREMISE_IDS: premise:repo-head,ev:lean-axiom-audit-ok,ev:scheme-regression-ok
+:END:
+Git commit or push requires explicit human authorization at `user-intent` authority tier.
+Neither an LLM `model-proposal` nor a deterministic tool `observed-fact` may substitute.
+#+BEGIN_THINKING
+Adversarial check: Verify mathematically and in tests that an `observed-fact` CI pass or
+`model-proposal` claim NEVER satisfies `gate-human-push-auth`.
+#+END_THINKING

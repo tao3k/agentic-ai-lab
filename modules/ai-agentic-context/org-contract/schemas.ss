@@ -5,6 +5,9 @@
 (import (only-in :clan/poo/object .o .ref .slot? .alist/sort object?)
         (only-in :clan/poo/mop .defgeneric)
         (only-in :std/list/list find)
+        (only-in :std/string/misc string-trim)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
+                 agentic-ai-lab-ai-agentic-context-trust-role?)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-org-properties
                  agentic-ai-lab-ai-agentic-context-org-property-key?))
 (export org-contract-schema-admit!
@@ -15,6 +18,12 @@
         GovernedWorkOrgContractSchema.
         GovernedTaskOrgContractSchema.
         CrossRepoTopologyOrgContractSchema.
+        EvidenceSourceOrgContractSchema.
+        GitopsWorktreeOrgContractSchema.
+        WorktrunkWorktreeOrgContractSchema.
+        DesignOrgContractSchema.
+        ReferenceOrgContractSchema.
+        GovernedRulesOrgContractSchema.
         DefaultOrgContractCatalog
         resolve-org-contract-schema
         admit-org-contract-properties!)
@@ -133,31 +142,133 @@
     (.o (:: @ TopologyOrgContractSchema.)
         family required-root-any)))
 
+(def EvidenceSourceOrgContractSchema.
+  (let ((family "context.evidence-source"))
+    (.o (:: @ OrgContractSchema. identity required-root-any)
+        family)))
+
+(def GitopsWorktreeOrgContractSchema.
+  (let ((family "context.gitops.worktree")
+        (required-root-any '(("GITOPS_PROJECT")
+                             ("GITOPS_WORKTREE")
+                             ("GITOPS_SOURCE_CUT"))))
+    (.o (:: @ OrgContractSchema. identity)
+        family required-root-any)))
+
+(def WorktrunkWorktreeOrgContractSchema.
+  (let ((family "context.gitops.worktree.worktrunk")
+        (required-root-any '(("GITOPS_PROJECT")
+                             ("GITOPS_WORKTREE")
+                             ("GITOPS_SOURCE_CUT")
+                             ("GITOPS_WORKTRUNK"))))
+    (.o (:: @ GitopsWorktreeOrgContractSchema. identity)
+        family required-root-any)))
+
+(def DesignOrgContractSchema.
+  (let ((family "context.design"))
+    (.o (:: @ OrgContractSchema. identity required-root-any)
+        family)))
+
+(def ReferenceOrgContractSchema.
+  (let ((family "context.reference"))
+    (.o (:: @ OrgContractSchema. identity required-root-any)
+        family)))
+
+(def (valid-trust-role-text? val) => :boolean
+  (and (text? val)
+       (agentic-ai-lab-ai-agentic-context-trust-role?
+        (string->symbol (string-downcase (string-trim val))))))
+
+(def (valid-disclosure-floor-text? val) => :boolean
+  (and (text? val)
+       (member (string-upcase (string-trim val))
+               '("0" "1" "2" "3" "L0" "L1" "L2" "L3"))
+       #t))
+
+(def (valid-obligation-kind-text? val) => :boolean
+  (and (text? val)
+       (member (string-downcase (string-trim val))
+               '("gate" "obligation" "guidance" "hypothesis" "facet"))
+       #t))
+
+(def GovernedRulesOrgContractSchema.
+  (let ((family "context.governance.rules")
+        (required-root-any '(("PROJECT_ID" "GITOPS_PROJECT"))))
+    (.o (:: @ OrgContractSchema. identity)
+        (family) (required-root-any)
+        .admit-properties:
+        (lambda (at-root sections)
+          (admit-root-groups! identity required-root-any at-root)
+          (let ((root-trust (at-root "MIN_TRUST_ROLE")))
+            (when root-trust
+              (unless (valid-trust-role-text? root-trust)
+                (error "Invalid root MIN_TRUST_ROLE in context.governance.rules.v1" root-trust))))
+          (for-each
+           (lambda (sec)
+             (let ((ob-kind (drawer-value sec "OBLIGATION_KIND"))
+                   (req-ev (drawer-value sec "REQUIRED_EVIDENCE"))
+                   (min-role (drawer-value sec "MIN_TRUST_ROLE"))
+                   (dfloor (drawer-value sec "DISCLOSURE_FLOOR"))
+                   (signals (drawer-value sec "RULE_SIGNALS"))
+                   (implies (drawer-value sec "RULE_IMPLIES"))
+                   (facet (drawer-value sec "RULE_FACET")))
+               (when (or ob-kind req-ev min-role dfloor signals implies facet)
+                 (unless (text? (drawer-value sec "ID"))
+                   (error "Governed rule/obligation Org section requires local ID")))
+               (when ob-kind
+                 (unless (valid-obligation-kind-text? ob-kind)
+                   (error "Invalid OBLIGATION_KIND in context.governance.rules.v1" ob-kind)))
+               (when min-role
+                 (unless (valid-trust-role-text? min-role)
+                   (error "Invalid MIN_TRUST_ROLE in context.governance.rules.v1" min-role)))
+               (when dfloor
+                 (unless (valid-disclosure-floor-text? dfloor)
+                   (error "Invalid DISCLOSURE_FLOOR in context.governance.rules.v1" dfloor)))))
+           sections)
+          #t))))
+
 (def DefaultOrgContractCatalog
-  (let ((consumer ConsumerOrgContractSchema.)
+  (let ((org OrgContractSchema.)
+        (consumer ConsumerOrgContractSchema.)
         (session-seed SessionSeedOrgContractSchema.)
         (topology TopologyOrgContractSchema.)
         (governed-work GovernedWorkOrgContractSchema.)
         (governed-task GovernedTaskOrgContractSchema.)
-        (cross-repo CrossRepoTopologyOrgContractSchema.))
-    (.o consumer session-seed topology governed-work governed-task cross-repo)))
+        (cross-repo CrossRepoTopologyOrgContractSchema.)
+        (evidence-source EvidenceSourceOrgContractSchema.)
+        (gitops-worktree GitopsWorktreeOrgContractSchema.)
+        (worktrunk-worktree WorktrunkWorktreeOrgContractSchema.)
+        (design DesignOrgContractSchema.)
+        (reference ReferenceOrgContractSchema.)
+        (governed-rules GovernedRulesOrgContractSchema.))
+    (.o (org) (consumer) (session-seed) (topology) (governed-work) (governed-task)
+        (cross-repo) (evidence-source) (gitops-worktree) (worktrunk-worktree)
+        (design) (reference) (governed-rules))))
 
-(def (org-contract-schema? v)
+(def (org-contract-schema? v) => :boolean
   (and (object? v) (.slot? v 'kind)
        (eq? (.ref v 'kind) 'context.org-contract-schema.v1)
        (text? (.ref v 'identity))))
 
-(def (resolve-org-contract-schema contract-identity (catalog DefaultOrgContractCatalog))
-  (unless (and (text? contract-identity) (object? catalog))
-    (error "Invalid Org Contract catalog lookup"))
+;;; Fail-closed catalog lookup: unregistered or misspelled CONTRACT_ID values
+;;; are NEVER silently downgraded to the permissive base `OrgContractSchema.`.
+(def (resolve-org-contract-schema
+      (contract-identity :~ text?)
+      (catalog :~ object? := DefaultOrgContractCatalog))
   (let (entry (find (lambda (kv)
                       (let (schema (cdr kv))
                         (and (org-contract-schema? schema)
                              (equal? (.ref schema 'identity) contract-identity))))
                     (.alist/sort catalog)))
-    (if entry (cdr entry) OrgContractSchema.)))
+    (if entry
+      (cdr entry)
+      (error "Unregistered Org Contract schema identity" contract-identity))))
 
-(def (admit-org-contract-properties! contract-identity at-root props (catalog DefaultOrgContractCatalog))
+(def (admit-org-contract-properties!
+      (contract-identity :~ text?)
+      (at-root : :procedure)
+      (props :~ list?)
+      (catalog :~ object? := DefaultOrgContractCatalog))
   (org-contract-schema-admit!
    (resolve-org-contract-schema contract-identity catalog)
    at-root

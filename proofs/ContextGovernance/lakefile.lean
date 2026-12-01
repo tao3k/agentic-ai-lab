@@ -32,5 +32,6 @@ lean_lib ContextGovernanceChain where
     `«58-delegation-attenuation-and-cedar-toctou-fence»,
     `«59-graph-engine-convergent-tree-and-apex-join»,
     `«60-unified-cyclic-scc-and-durable-tree-recovery»,
+    `«61-org-context-obligation-fusion-and-authority-floor»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]

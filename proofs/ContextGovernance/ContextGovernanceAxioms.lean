@@ -21,6 +21,7 @@ import «57-obligation-fixpoint-reconciler»
 import «58-delegation-attenuation-and-cedar-toctou-fence»
 import «59-graph-engine-convergent-tree-and-apex-join»
 import «60-unified-cyclic-scc-and-durable-tree-recovery»
+import «61-org-context-obligation-fusion-and-authority-floor»
 import «47-end-to-end-context-governance-assurance-closure»
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -51,6 +52,7 @@ run_cmd do
     `DelegationAttenuationAndCedarToctou,
     `GraphEngineConvergentTree,
     `UnifiedCyclicSccAndDurableRecovery,
+    `OrgContextObligationFusion,
     `EndToEndContextGovernanceClosure
   ]
   let mut declCount : Nat := 0
@@ -62,4 +64,4 @@ run_cmd do
           throwError "{name} depends on disallowed axiom {axiomName}"
   if declCount == 0 then
     throwError "Context Governance declarations were not loaded"
-  logInfo m!"CONTEXT-GOVERNANCE-LAKE-AXIOM-AUDIT-OK: {declCount} declarations across 21 namespaces"
+  logInfo m!"CONTEXT-GOVERNANCE-LAKE-AXIOM-AUDIT-OK: {declCount} declarations across {prefixes.size} namespaces"

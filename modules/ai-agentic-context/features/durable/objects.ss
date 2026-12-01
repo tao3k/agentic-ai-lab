@@ -14,7 +14,7 @@
                  agentic-ai-lab-ai-agentic-context-org-element-graph)
         (only-in "../../funs-org-progressive-rules.ss"
                  agentic-ai-lab-ai-agentic-context-parse-rule-overrides
-                 agentic-ai-lab-ai-agentic-context-ascent-progressive-plan)
+                 agentic-ai-lab-ai-agentic-context-ascent-disclosure-graph)
         (only-in "../../../durable/work.ss"
                  DurableWorkExports
                  work-effective-rules
@@ -65,13 +65,13 @@
                                                       #t))
                      (elem-graph (agentic-ai-lab-ai-agentic-context-org-element-graph
                                   task-id (list src-cut-obj))))
-                (agentic-ai-lab-ai-agentic-context-ascent-progressive-plan
+                (agentic-ai-lab-ai-agentic-context-ascent-disclosure-graph
                  elem-graph
                  (.o focus-property-ids: (list (.ref dag-proj 'root-id))
                      drill-downs: (opt-ref journal-state 'drill-downs '()))))))))
     (.o (:: @ plan)
         bind-these: #f
-        progressive-plan: progressive)))
+        disclosure-graph: progressive)))
 
 (def ContextDurableExports
   (.o bind-these: #f

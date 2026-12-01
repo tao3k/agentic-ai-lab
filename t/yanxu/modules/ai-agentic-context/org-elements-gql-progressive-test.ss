@@ -197,39 +197,39 @@
                   'test/ascent-progressive (list adr-cut plan-cut) #t))
              (cfg (agentic-ai-lab-ai-agentic-context-parse-rule-overrides plan-org))
              ;; Focus on `task-compile-gql` with `cross-module` signal; no drill-down yet
-             (plan1 (agentic-ai-lab-ai-agentic-context-ascent-progressive-plan
-                     eg (.o rule-config: cfg
-                            focus-property-ids: '("task-compile-gql")
-                            case-signals: '(cross-module))))
-             (depth-of (lambda (p pid)
+             (dg1 (agentic-ai-lab-ai-agentic-context-ascent-disclosure-graph
+                   eg (.o rule-config: cfg
+                          focus-property-ids: '("task-compile-gql")
+                          case-signals: '(cross-module))))
+             (depth-of (lambda (dg pid)
                          (.ref (find (lambda (d) (equal? (.ref d 'propertyId) pid))
-                                     (.ref p 'headlineDisclosures))
+                                     (.ref dg 'headlineDisclosures))
                                'depth)))
-             (view1 (agentic-ai-lab-ai-agentic-context-render-progressive-org eg plan1))
+             (view1 (agentic-ai-lab-ai-agentic-context-render-progressive-org eg dg1))
              ;; Now agent requests explicit drill-down of `adr-org-gql` to L3!
-             (plan2 (agentic-ai-lab-ai-agentic-context-ascent-progressive-plan
-                     eg (.o rule-config: cfg
-                            focus-property-ids: '("task-compile-gql")
-                            drill-downs: '(("adr-org-gql" . 3))
-                            case-signals: '(cross-module))))
-             (view2 (agentic-ai-lab-ai-agentic-context-render-progressive-org eg plan2)))
+             (dg2 (agentic-ai-lab-ai-agentic-context-ascent-disclosure-graph
+                   eg (.o rule-config: cfg
+                          focus-property-ids: '("task-compile-gql")
+                          drill-downs: '(("adr-org-gql" . 3))
+                          case-signals: '(cross-module))))
+             (view2 (agentic-ai-lab-ai-agentic-context-render-progressive-org eg dg2)))
         (check (.ref cfg 'split-line-watermark) => 800)
         (check (.ref cfg 'require-sod-reviewer?) => #t)
         ;; L0..L3 lattice levels derived by `gerbil-ascent`!
-        (check (depth-of plan1 "done-legacy-1") => 0)      ;; settled DONE -> L0 skeleton
-        (check (depth-of plan1 "task-wire-marlin") => 0)   ;; blocked TODO -> L0 skeleton
-        (check (depth-of plan1 "task-compile-gql") => 2)   ;; focus -> L2
-        (check (depth-of plan1 "adr-org-gql") => 2)        ;; 1-hop settled DEPENDS_ON ADR -> L2
-        (check (depth-of plan1 "inquiry-sec-01") => 3)     ;; active defeater -> L3!
+        (check (depth-of dg1 "done-legacy-1") => 0)      ;; settled DONE -> L0 skeleton
+        (check (depth-of dg1 "task-wire-marlin") => 0)   ;; blocked TODO -> L0 skeleton
+        (check (depth-of dg1 "task-compile-gql") => 2)   ;; focus -> L2
+        (check (depth-of dg1 "adr-org-gql") => 2)        ;; 1-hop settled DEPENDS_ON ADR -> L2
+        (check (depth-of dg1 "inquiry-sec-01") => 3)     ;; active defeater -> L3!
         ;; At L2, ADR's `#+BEGIN_THINKING` is folded; defeater's L3 thinking is visible!
         (check (not (string-contains view1 "Private reasoning trace that stays folded at L2.")) => #t)
         (check (and (string-contains view1 "folded at L2") #t) => #t)
         (check (and (string-contains view1 "Critical defeater reasoning must expand at L3.") #t) => #t)
         ;; After explicit Agent Drill-Down to L3, ADR's full thinking expands!
-        (check (depth-of plan2 "adr-org-gql") => 3)
+        (check (depth-of dg2 "adr-org-gql") => 3)
         (check (and (string-contains view2 "Private reasoning trace that stays folded at L2.") #t) => #t)
-        ;; Dynamic facets deduced by ASCENT (`cross-module` => 3 -> 2 -> 1 & 6; attach => 5; defeater => 4)
-        (let (facet-ids (map (cut .ref <> 'facetId) (.ref plan1 'triggeredFacets)))
+        ;; Dynamic facets deduced by ASCENT (`cross-module` => invariant -> todo-dag -> checklist & sod; attach; defeater)
+        (let (facet-ids (map (cut .ref <> 'facetId) (.ref dg1 'triggeredFacets)))
           (check (and (memq 'invariant-section facet-ids) #t) => #t)
           (check (and (memq 'scheduled-todo-dag facet-ids) #t) => #t)
           (check (and (memq 'inline-checklist facet-ids) #t) => #t)

@@ -67,7 +67,10 @@
       (required-evidence-ids := (opt-ref ob 'required-evidence-ids '()))
       (depends-on := (opt-ref ob 'depends-on '()))
       (active-defeaters := (opt-ref ob 'active-defeaters '()))
-      (premise-ids := (opt-ref ob 'premise-ids '()))))
+      (premise-ids := (opt-ref ob 'premise-ids '()))
+      (min-trust-role := (opt-ref ob 'min-trust-role 'observed-fact))
+      (org-node-id := (opt-ref ob 'org-node-id #f))
+      (disclosure-floor := (opt-ref ob 'disclosure-floor 2))))
 
 (def (inert-hypothesis h)
   (.o (hypothesis-id := (.ref h 'hypothesis-id))
@@ -182,7 +185,10 @@
    required-evidence-ids: (.ref io 'required-evidence-ids)
    depends-on: (.ref io 'depends-on)
    active-defeaters: (.ref io 'active-defeaters)
-   premise-ids: (.ref io 'premise-ids)))
+   premise-ids: (.ref io 'premise-ids)
+   min-trust-role: (opt-ref io 'min-trust-role 'observed-fact)
+   org-node-id: (opt-ref io 'org-node-id #f)
+   disclosure-floor: (opt-ref io 'disclosure-floor 2)))
 
 (def (rehydrate-hypothesis ih)
   (make-hypothesis

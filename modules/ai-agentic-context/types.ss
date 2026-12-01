@@ -13,6 +13,7 @@
         AiAgenticContextOrgPropertyType agentic-ai-lab-ai-agentic-context-org-property-shape?
         AiAgenticContextGovernanceGraphType agentic-ai-lab-ai-agentic-context-governance-graph-shape?
         AiAgenticContextOrgElementGraphType agentic-ai-lab-ai-agentic-context-org-element-graph-shape?
+        AiAgenticContextOrgFacetSpecType agentic-ai-lab-ai-agentic-context-org-facet-spec-shape?
         AiAgenticContextProgressiveRuleConfigType agentic-ai-lab-ai-agentic-context-progressive-rule-config-shape?
         AiAgenticContextAgentAffinityType agentic-ai-lab-ai-agentic-context-agent-affinity-shape?
         AiAgenticContextSubtreeProposalType agentic-ai-lab-ai-agentic-context-subtree-proposal-shape?
@@ -169,8 +170,22 @@
 (define-type (AiAgenticContextOrgElementGraphType @ Type.)
   .element?: agentic-ai-lab-ai-agentic-context-org-element-graph-shape?)
 
+;; Data-driven Org progressive facet specification (zero hardcoded integer tables).
+(def (agentic-ai-lab-ai-agentic-context-org-facet-spec-shape? value) => :boolean
+  (and (object? value)
+       (every (lambda (key) (.slot? value key))
+          '(kind facet-id triggers implies instruction))
+       (eq? (.ref value 'kind) 'agentic-ai-lab.ai-agentic-context.org-facet-spec.v1)
+       (symbol? (.ref value 'facet-id))
+       (list? (.ref value 'triggers)) (every symbol? (.ref value 'triggers))
+       (list? (.ref value 'implies)) (every symbol? (.ref value 'implies))
+       (string? (.ref value 'instruction))
+       (> (string-length (.ref value 'instruction)) 0)))
+(define-type (AiAgenticContextOrgFacetSpecType @ Type.)
+  .element?: agentic-ai-lab-ai-agentic-context-org-facet-spec-shape?)
+
 ;; Declarative progressive disclosure & ASCENT facet policy configuration.
-(def (agentic-ai-lab-ai-agentic-context-progressive-rule-config-shape? value)
+(def (agentic-ai-lab-ai-agentic-context-progressive-rule-config-shape? value) => :boolean
   (and (object? value)
        (every (lambda (key) (.slot? value key))
           '(kind split-line-watermark default-focus-depth require-sod-reviewer?
@@ -182,7 +197,15 @@
        (<= 0 (.ref value 'default-focus-depth) 3)
        (boolean? (.ref value 'require-sod-reviewer?))
        (boolean? (.ref value 'fold-thinking-by-default?))
-       (boolean? (.ref value 'allow-agent-drill-down?))))
+       (boolean? (.ref value 'allow-agent-drill-down?))
+       (or (not (.slot? value 'facet-specs))
+           (and (list? (.ref value 'facet-specs))
+                (every agentic-ai-lab-ai-agentic-context-org-facet-spec-shape?
+                       (.ref value 'facet-specs))))
+       (or (not (.slot? value 'extra-implications))
+           (and (list? (.ref value 'extra-implications))
+                (every (lambda (p) (and (pair? p) (symbol? (car p)) (symbol? (cdr p))))
+                       (.ref value 'extra-implications))))))
 (define-type (AiAgenticContextProgressiveRuleConfigType @ Type.)
   .element?: agentic-ai-lab-ai-agentic-context-progressive-rule-config-shape?)
 

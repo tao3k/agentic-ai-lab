@@ -31,7 +31,10 @@
       (check (procedure? (.get scope project-recovered-trunk-receipt)) => #t)
       (check (procedure? (.get scope make-graph-cedar-handoff)) => #t)
       (check (procedure? (.get scope admit-graph-nono-sandbox)) => #t)
+      (check (procedure? (.get scope org-context->obligation-graph)) => #t)
+      (check (procedure? (.get scope fused-ascent-reconcile-and-disclose)) => #t)
       (check (procedure? (.get scope make-governed-context-trunk)) => #t)
+      (check (procedure? (.get scope make-org-driven-governed-trunk)) => #t)
       (check (procedure? (.get scope condense-graph-sccs)) => #t)
       (check (procedure? (.get scope execute-unified-graph)) => #t)
       ;; Yuanxu INV-6 cold-feature check: default pure GraphEngine NEVER exposes sqlite-turso!

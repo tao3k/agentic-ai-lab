@@ -1,0 +1,402 @@
+;;; -*- Gerbil -*-
+;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+;;; End-to-End Org Context x GraphEngine ASCENT Fusion & Adversarial Controls
+;;; (`t/yanxu/modules/graph-engine/org-context-fusion-test.ss`):
+;;;   1. Fail-Closed Org Contract Catalog (unregistered :CONTRACT_ID: rejected)
+;;;   2. Evidence Verification Authority Floor inside ASCENT Datalog
+;;;      (model-proposal < observed-fact < user-intent; unendorsed rejected)
+;;;   3. Arbitrary-Depth (3-hop) Transitive Premise Retraction & L0->L2 Escalation
+;;;   4. Scoped Human Approval Isolation (defeater resolution never restores Cedar/MCP)
+;;;   5. Fail-Closed Org Context Compiler (dangling :DEPENDS_ON:, bad trust role/floor)
+;;;   6. Zero-Hardcoding Data-Driven 10th Rule & Symbolic ASCENT rule_implies Closure
+;;;   7. Full End-to-End `phased-engineering-governance.org` Lifecycle through
+;;;      `make-org-driven-governed-trunk`, Two-Zone KV-Prefix invariance, L0..L3
+;;;      folding/unfolding, 0-LLM AuditCapsule replay & Marlin 10-slot vector
+
+(import :std/test
+        (only-in :std/list/list find filter)
+        (only-in :std/string/misc string-contains)
+        (only-in :std/misc/ports read-file-string)
+        (only-in :clan/poo/object .o .ref)
+        (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
+                 context-org-source DefaultOrgContractCatalog)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-trust-lattice
+                 agentic-ai-lab-ai-agentic-context-replay-audit-capsule)
+        (only-in :tao3k/agentic-ai-lab/modules/graph-engine/obligation-graph
+                 make-obligation make-evidence-fact make-obligation-graph
+                 obligation-graph-retracted-ids obligation-graph-live-evidence
+                 obligation-graph-apply-event)
+        (only-in :tao3k/agentic-ai-lab/modules/graph-engine/ascent-reconciler
+                 ascent-reconcile-frontier)
+        (only-in :tao3k/agentic-ai-lab/modules/graph-engine/delegation-fence
+                 make-capability-envelope)
+        (only-in :tao3k/agentic-ai-lab/modules/graph-engine/org-context-compiler
+                 org-compiled-context-graph?
+                 fused-reconcile-disclosure?
+                 org-context->obligation-graph
+                 fused-ascent-reconcile-and-disclose)
+        (only-in :tao3k/agentic-ai-lab/modules/graph-engine/governed-context-bridge
+                 make-governed-context-trunk
+                 make-org-driven-governed-trunk
+                 governed-trunk-bundle->marlin-capsule-vector))
+
+(export graph-engine-org-context-fusion-test)
+
+(def governance-rules-template-path
+  "modules/ai-agentic-context/org-contract/templates/governance-rules/phased-engineering-governance.org")
+
+(def (depth-of-headline disclosure-graph prop-id)
+  (let ((hit (find (lambda (d) (equal? (.ref d 'propertyId) prop-id))
+                   (.ref disclosure-graph 'headlineDisclosures))))
+    (unless hit
+      (error "Missing headline disclosure entry" prop-id))
+    (.ref hit 'depth)))
+
+(def (ob-ids obs)
+  (map (lambda (o) (.ref o 'obligation-id)) obs))
+
+(def graph-engine-org-context-fusion-test
+  (test-suite "Org Context x GraphEngine Fused ASCENT Control Plane & Adversarial Controls"
+
+    (yuanxu-test-case "1. Fail-Closed Org Contract Catalog rejects unregistered CONTRACT_ID across all entrypoints"
+      (let* ((bad-org
+              (string-append
+               ":PROPERTIES:\n"
+               ":ID: bad-root-1\n"
+               ":CONTRACT_ID: context.unregistered.evil.v1\n"
+               ":CONTRACT_REVISION: 1\n"
+               ":PROJECT_ID: agentic-ai-lab\n"
+               ":END:\n\n"
+               "* TODO Spoofed Gate\n"
+               ":PROPERTIES:\n"
+               ":ID: gate-spoof\n"
+               ":OBLIGATION_KIND: gate\n"
+               ":END:\n"))
+             (g0 (make-obligation-graph "g-bad" cut: 1))
+             (env (make-capability-envelope "env-bad" allowed-caps: '(read-file))))
+        (check-exception
+          (context-org-source "bad.org" 1 bad-org #t DefaultOrgContractCatalog)
+          true)
+        (check-exception
+          (org-context->obligation-graph bad-org source-id: "bad.org")
+          true)
+        (check-exception
+          (make-governed-context-trunk "trunk-bad" "gate-spoof" g0 env bad-org)
+          true)))
+
+    (yuanxu-test-case "2. Evidence Authority Floor inside ASCENT Datalog blocks model-proposal, unendorsed, and insufficient observed-fact"
+      (let* ((ob-obs (make-obligation "ob-observed"
+                                      required-evidence-ids: '("ev-obs")
+                                      min-trust-role: 'observed-fact))
+             (ob-user (make-obligation "ob-user-auth"
+                                       required-evidence-ids: '("ev-auth")
+                                       min-trust-role: 'user-intent))
+             ;; Negative control A: model-proposal CANNOT satisfy observed-fact;
+             ;; observed-fact CANNOT satisfy user-intent; unendorsed system-policy CANNOT satisfy anything!
+             (g-unqualified
+              (make-obligation-graph
+               "g-auth-1"
+               cut: 1
+               obligations: (list ob-obs ob-user)
+               evidence: (list (make-evidence-fact "ev-obs" 'llm-self-claim
+                                                   origin-tier: 'model-proposal
+                                                   endorsed?: #t)
+                               (make-evidence-fact "ev-auth" 'ci-tool-pass
+                                                   origin-tier: 'observed-fact
+                                                   endorsed?: #t))))
+             (f1 (ascent-reconcile-frontier g-unqualified))
+             ;; Negative control B: unendorsed fact even at system-policy tier MUST NOT discharge!
+             (g-unendorsed
+              (make-obligation-graph
+               "g-auth-2"
+               cut: 2
+               obligations: (list ob-obs ob-user)
+               evidence: (list (make-evidence-fact "ev-obs" 'unendorsed-claim
+                                                   origin-tier: 'system-policy
+                                                   endorsed?: #f)
+                               (make-evidence-fact "ev-auth" 'unendorsed-auth
+                                                   origin-tier: 'user-intent
+                                                   endorsed?: #f))))
+             (f2 (ascent-reconcile-frontier g-unendorsed))
+             ;; Positive control: endorsed observed-fact satisfies ob-obs, endorsed user-intent satisfies ob-user!
+             (g-qualified
+              (make-obligation-graph
+               "g-auth-3"
+               cut: 3
+               obligations: (list ob-obs ob-user)
+               evidence: (list (make-evidence-fact "ev-obs" 'verified-test-pass
+                                                   origin-tier: 'observed-fact
+                                                   endorsed?: #t)
+                               (make-evidence-fact "ev-auth" 'explicit-human-approval
+                                                   origin-tier: 'user-intent
+                                                   endorsed?: #t))))
+             (f3 (ascent-reconcile-frontier g-qualified)))
+        (check (ob-ids (.ref f1 'discharged-obligations)) => '())
+        (check (length (.ref f1 'unsatisfied-obligations)) => 2)
+        (check (length (.ref f1 'rejected-authority-evidence)) => 2)
+        (check (ob-ids (.ref f2 'discharged-obligations)) => '())
+        (check (length (.ref f2 'unsatisfied-obligations)) => 2)
+        (check (length (.ref f3 'discharged-obligations)) => 2)
+        (check (ob-ids (.ref f3 'unsatisfied-obligations)) => '())))
+
+    (yuanxu-test-case "3. Arbitrary-depth 3-hop transitive premise retraction re-opens obligation and escalates L0 -> L2"
+      (let* ((chain-org
+              (string-append
+               ":PROPERTIES:\n"
+               ":ID: chain-root\n"
+               ":CONTRACT_ID: context.governance.rules.v1\n"
+               ":CONTRACT_REVISION: 1\n"
+               ":PROJECT_ID: agentic-ai-lab\n"
+               ":END:\n\n"
+               "* TODO Transitive Leaf Gate\n"
+               ":PROPERTIES:\n"
+               ":ID: gate-leaf\n"
+               ":OBLIGATION_KIND: gate\n"
+               ":REQUIRED_EVIDENCE: ev:leaf\n"
+               ":MIN_TRUST_ROLE: observed-fact\n"
+               ":DISCLOSURE_FLOOR: 2\n"
+               ":END:\n"
+               "Leaf gate prose.\n"))
+             (ev1 (make-evidence-fact "ev:root" 'root-ok cut: 1 origin-tier: 'observed-fact endorsed?: #t))
+             (ev2 (make-evidence-fact "ev:mid" 'mid-ok cut: 1 premise-ids: '("ev:root") origin-tier: 'observed-fact endorsed?: #t))
+             (ev3 (make-evidence-fact "ev:leaf" 'leaf-ok cut: 1 premise-ids: '("ev:mid") origin-tier: 'observed-fact endorsed?: #t))
+             (compiled (org-context->obligation-graph chain-org
+                                                      graph-id: "g-retract"
+                                                      source-id: "chain.org"
+                                                      evidence: (list ev1 ev2 ev3)))
+             (fused-before (fused-ascent-reconcile-and-disclose compiled))
+             (og-retracted
+              (obligation-graph-apply-event
+               (.ref compiled 'obligation-graph)
+               (.o (event-kind := 'premise-retracted)
+                   (premise-id := "ev:root"))))
+             (fused-after (fused-ascent-reconcile-and-disclose compiled
+                                                               obligation-graph: og-retracted)))
+        (check (org-compiled-context-graph? compiled) => #t)
+        (check (fused-reconcile-disclosure? fused-before) => #t)
+        ;; Before retraction: gate-leaf discharged & collapsed to L0!
+        (check (ob-ids (.ref (.ref fused-before 'frontier) 'discharged-obligations)) => '("gate-leaf"))
+        (check (depth-of-headline (.ref fused-before 'disclosure-graph) "gate-leaf") => 0)
+        ;; After retracting 3-hop ancestor `ev:root`: ALL 3 facts retracted, gate-leaf re-opens at L2!
+        (check (length (obligation-graph-live-evidence og-retracted)) => 0)
+        (check (and (member "ev:root" (obligation-graph-retracted-ids og-retracted)) #t) => #t)
+        (check (and (member "ev:mid" (obligation-graph-retracted-ids og-retracted)) #t) => #t)
+        (check (and (member "ev:leaf" (obligation-graph-retracted-ids og-retracted)) #t) => #t)
+        (check (ob-ids (.ref (.ref fused-after 'frontier) 'discharged-obligations)) => '())
+        (check (ob-ids (.ref (.ref fused-after 'frontier) 'unsatisfied-obligations)) => '("gate-leaf"))
+        (check (depth-of-headline (.ref fused-after 'disclosure-graph) "gate-leaf") => 2)))
+
+    (yuanxu-test-case "4. Scoped human-approved resolving defeater NEVER restores independently revoked Cedar or mutated MCP"
+      (let* ((g0 (make-obligation-graph
+                  "g-scoped-approval"
+                  cut: 1
+                  obligations: (list (make-obligation "ob-1" required-evidence-ids: '("ev-1")))))
+             (g1 (obligation-graph-apply-event g0 (.o (event-kind := 'cedar-revoked))))
+             (g2 (obligation-graph-apply-event g1 (.o (event-kind := 'mcp-manifest-mutated))))
+             (g3 (obligation-graph-apply-event g2 (.o (event-kind := 'defeater-discovered)
+                                                      (obligation-id := "ob-1")
+                                                      (defeater-id := "def-audit-1"))))
+             ;; Approve ONLY the defeater; Cedar and MCP MUST remain #f!
+             (g4 (obligation-graph-apply-event g3 (.o (event-kind := 'human-approved)
+                                                      (resolve-defeater-id := "def-audit-1"))))
+             (f4 (ascent-reconcile-frontier g4))
+             ;; Restoring Cedar alone still stays blocked until MCP is repinned!
+             (g5 (obligation-graph-apply-event g4 (.o (event-kind := 'cedar-restored))))
+             (f5 (ascent-reconcile-frontier g5))
+             (g6 (obligation-graph-apply-event g5 (.o (event-kind := 'mcp-manifest-repinned))))
+             (f6 (ascent-reconcile-frontier g6)))
+        (check (.ref g4 'cedar-grant-live?) => #f)
+        (check (.ref g4 'mcp-manifest-healthy?) => #f)
+        (check (.ref (car (.ref g4 'obligations)) 'active-defeaters) => '())
+        (check (.ref f4 'governance-healthy?) => #f)
+        (check (.ref f4 'frontier-mode) => 'blocked-on-governance)
+        (check (.ref f5 'governance-healthy?) => #f)
+        (check (.ref f6 'governance-healthy?) => #t)))
+
+    (yuanxu-test-case "5. Fail-Closed Org Context compiler rejects dangling :DEPENDS_ON:, invalid trust role, and invalid disclosure floor"
+      (let ((dangling-dep-org
+             (string-append
+              ":PROPERTIES:\n"
+              ":ID: dep-root\n"
+              ":CONTRACT_ID: context.governance.rules.v1\n"
+              ":CONTRACT_REVISION: 1\n"
+              ":PROJECT_ID: agentic-ai-lab\n"
+              ":END:\n\n"
+              "* TODO Broken Dep\n"
+              ":PROPERTIES:\n"
+              ":ID: gate-broken\n"
+              ":OBLIGATION_KIND: gate\n"
+              ":DEPENDS_ON: gate-typo-404\n"
+              ":END:\n"))
+            (bad-role-org
+             (string-append
+              ":PROPERTIES:\n"
+              ":ID: role-root\n"
+              ":CONTRACT_ID: context.governance.rules.v1\n"
+              ":CONTRACT_REVISION: 1\n"
+              ":PROJECT_ID: agentic-ai-lab\n"
+              ":END:\n\n"
+              "* TODO Bad Role\n"
+              ":PROPERTIES:\n"
+              ":ID: gate-bad-role\n"
+              ":OBLIGATION_KIND: gate\n"
+              ":MIN_TRUST_ROLE: root-admin\n"
+              ":END:\n"))
+            (bad-floor-org
+             (string-append
+              ":PROPERTIES:\n"
+              ":ID: floor-root\n"
+              ":CONTRACT_ID: context.governance.rules.v1\n"
+              ":CONTRACT_REVISION: 1\n"
+              ":PROJECT_ID: agentic-ai-lab\n"
+              ":END:\n\n"
+              "* TODO Bad Floor\n"
+              ":PROPERTIES:\n"
+              ":ID: gate-bad-floor\n"
+              ":OBLIGATION_KIND: gate\n"
+              ":DISCLOSURE_FLOOR: 9\n"
+              ":END:\n")))
+        (check-exception (org-context->obligation-graph dangling-dep-org source-id: "d.org") true)
+        (check-exception (org-context->obligation-graph bad-role-org source-id: "r.org") true)
+        (check-exception (org-context->obligation-graph bad-floor-org source-id: "f.org") true)))
+
+    (yuanxu-test-case "6. Zero-Hardcoding: 10th custom rule declared purely in Org drives ASCENT symbolic rule_implies closure"
+      (let* ((base-org (read-file-string governance-rules-template-path))
+             (extended-org
+              (string-append
+               base-org
+               "\n* TODO Custom Telemetry Gate (10th Rule)\n"
+               ":PROPERTIES:\n"
+               ":ID: gate-custom-telemetry\n"
+               ":OBLIGATION_KIND: gate\n"
+               ":DEPENDS_ON: gate-root-audit\n"
+               ":REQUIRED_EVIDENCE: ev:telemetry-audit\n"
+               ":MIN_TRUST_ROLE: observed-fact\n"
+               ":DISCLOSURE_FLOOR: 2\n"
+               ":RULE_FACET: custom-telemetry-facet\n"
+               ":RULE_SIGNALS: custom-signal-10\n"
+               ":RULE_IMPLIES: formal-leverage-facet,anti-defensive-ai-facet\n"
+               ":END:\n"
+               "Verify structured telemetry spans purely via Org Context declaration.\n"))
+             (compiled (org-context->obligation-graph extended-org
+                                                      graph-id: "g-rule-10"
+                                                      source-id: "extended.org"))
+             (fused (fused-ascent-reconcile-and-disclose compiled
+                                                         case-signals: '(custom-signal-10)))
+             (facet-ids (map (lambda (f) (.ref f 'facetId))
+                             (.ref (.ref fused 'disclosure-graph) 'triggeredFacets))))
+        (check (.ref compiled 'obligation-count) => 6)
+        (check (and (memq 'custom-telemetry-facet facet-ids) #t) => #t)
+        (check (and (memq 'formal-leverage-facet facet-ids) #t) => #t)
+        (check (and (memq 'anti-defensive-ai-facet facet-ids) #t) => #t)
+        ;; Negative control: unknown signal fails closed!
+        (check-exception
+          (fused-ascent-reconcile-and-disclose compiled case-signals: '(nonexistent-signal-xyz))
+          true)))
+
+    (yuanxu-test-case "7. End-to-End phased-engineering-governance.org lifecycle: L2 folded -> L3 defeater unfolded -> partial L0 collapse -> full L0 + KV-prefix invariance"
+      (let* ((gov-org (read-file-string governance-rules-template-path))
+             (env (make-capability-envelope "trunk-phased-gov"
+                                            allowed-caps: '(read-file run-tests)
+                                            denied-caps: '(git-push-without-auth)))
+             (frozen (list (.o (epoch := 1) (node-id := "01-sys") (content := "SYSTEM: Org Context x GraphEngine"))))
+             ;; Stage A: Initial state (no evidence) -> all 5 gates unsatisfied at L2 (thinking folded!)
+             (bA (make-org-driven-governed-trunk
+                  "trunk-phased-gov" "gate-human-push-auth" env gov-org
+                  source-id: "phased-engineering-governance.org"
+                  frozen-entries: frozen
+                  case-signals: '(phased-delivery)))
+             (dgA (.ref bA 'disclosure-graph))
+             (orgA (.ref bA 'rendered-progressive-org))
+             (vecA (governed-trunk-bundle->marlin-capsule-vector "task-gov" bA))
+             ;; Stage B: Active defeater on `gate-adversarial-anti-defensive` -> escalates to L3 (thinking unfolded!)
+             (bB (make-org-driven-governed-trunk
+                  "trunk-phased-gov" "gate-human-push-auth" env gov-org
+                  source-id: "phased-engineering-governance.org"
+                  frozen-entries: frozen
+                  events: (list (.o (event-kind := 'defeater-discovered)
+                                    (obligation-id := "gate-adversarial-anti-defensive")
+                                    (defeater-id := "def-fail-open-found")))))
+             (dgB (.ref bB 'disclosure-graph))
+             (orgB (.ref bB 'rendered-progressive-org))
+             (vecB (governed-trunk-bundle->marlin-capsule-vector "task-gov" bB))
+             ;; Stage C: Observed facts discharge gates 1..4 (collapsing them to L0!),
+             ;; while observed-fact attempt on gate-human-push-auth is REJECTED (stays L2)!
+             (obs-evidence
+              (list (make-evidence-fact "ev:root-audit-receipt" 'ok origin-tier: 'observed-fact)
+                    (make-evidence-fact "ev:arch-leverage-review" 'ok origin-tier: 'observed-fact)
+                    (make-evidence-fact "ev:adversarial-negative-controls" 'ok origin-tier: 'observed-fact)
+                    (make-evidence-fact "ev:anti-defensive-audit" 'ok origin-tier: 'observed-fact)
+                    (make-evidence-fact "ev:zero-hardcode-check" 'ok origin-tier: 'observed-fact)
+                    (make-evidence-fact "ev:native-typed-gerbil-check" 'ok origin-tier: 'observed-fact)
+                    (make-evidence-fact "ev:no-reinvented-lib-check" 'ok origin-tier: 'observed-fact)
+                    (make-evidence-fact "ev:lean-axiom-audit-ok" 'ok origin-tier: 'observed-fact)
+                    (make-evidence-fact "ev:scheme-regression-ok" 'ok origin-tier: 'observed-fact)
+                    (make-evidence-fact "ev:human-git-push-auth" 'spoofed-by-ci origin-tier: 'observed-fact)))
+             (bC (make-org-driven-governed-trunk
+                  "trunk-phased-gov" "gate-human-push-auth" env gov-org
+                  source-id: "phased-engineering-governance.org"
+                  frozen-entries: frozen
+                  evidence: obs-evidence))
+             (dgC (.ref bC 'disclosure-graph))
+             (orgC (.ref bC 'rendered-progressive-org))
+             ;; Stage D: Explicit human `user-intent` receipt discharges ALL 5 gates -> full L0 collapse!
+             (full-evidence
+              (append (filter (lambda (e) (not (equal? (.ref e 'evidence-id) "ev:human-git-push-auth")))
+                              obs-evidence)
+                      (list (make-evidence-fact "ev:human-git-push-auth" 'user-authorized-push
+                                                origin-tier: 'user-intent endorsed?: #t))))
+             (bD (make-org-driven-governed-trunk
+                  "trunk-phased-gov" "gate-human-push-auth" env gov-org
+                  source-id: "phased-engineering-governance.org"
+                  frozen-entries: frozen
+                  evidence: full-evidence))
+             (dgD (.ref bD 'disclosure-graph))
+             (vecD (governed-trunk-bundle->marlin-capsule-vector "task-gov" bD))
+             (capD (.ref bD 'audit-capsule))
+             (cold-replay (agentic-ai-lab-ai-agentic-context-replay-audit-capsule
+                           (.ref capD 'repaired-bytes)
+                           (.ref capD 'journal-entries)
+                           "cut-1" "cut-99"
+                           (.ref capD 'commitment))))
+        ;; Stage A assertions
+        (check (.ref bA 'admitted?) => #t)
+        (check (length (.ref (.ref bA 'reconcile-frontier) 'unsatisfied-obligations)) => 5)
+        (check (depth-of-headline dgA "gate-root-audit") => 2)
+        (check (depth-of-headline dgA "gate-adversarial-anti-defensive") => 2)
+        (check (.ref bA 'effective-disclosure-depth) => 2)
+        (check (vector-ref vecA 3) => 'L2)
+        ;; Thinking folded at L2!
+        (check (and (string-contains orgA "folded at L2") #t) => #t)
+        (check (not (string-contains orgA "If an attacker or typo supplies an unregistered CONTRACT_ID")) => #t)
+        ;; Stage B assertions: Defeater escalates gate-adversarial-anti-defensive to L3 & unfolds thinking!
+        (check (depth-of-headline dgB "gate-adversarial-anti-defensive") => 3)
+        (check (.ref bB 'effective-disclosure-depth) => 3)
+        (check (vector-ref vecB 3) => 'L3)
+        (check (vector-ref vecB 4) => #t)
+        (check (and (string-contains orgB "If an attacker or typo supplies an unregistered CONTRACT_ID") #t) => #t)
+        ;; Stage C assertions: 4 gates discharged & collapsed to L0; human push gate blocked against observed-fact!
+        (check (length (.ref (.ref bC 'reconcile-frontier) 'discharged-obligations)) => 4)
+        (check (ob-ids (.ref (.ref bC 'reconcile-frontier) 'unsatisfied-obligations)) => '("gate-human-push-auth"))
+        (check (depth-of-headline dgC "gate-root-audit") => 0)
+        (check (depth-of-headline dgC "gate-adversarial-anti-defensive") => 0)
+        (check (depth-of-headline dgC "gate-native-clean-impl") => 0)
+        (check (depth-of-headline dgC "gate-formal-verification") => 0)
+        (check (depth-of-headline dgC "gate-human-push-auth") => 2)
+        (check (and (string-contains orgC "[ID: gate-root-audit | L0]") #t) => #t)
+        ;; Stage D assertions: All 5 discharged -> full L0 collapse!
+        (check (length (.ref (.ref bD 'reconcile-frontier) 'discharged-obligations)) => 5)
+        (check (ob-ids (.ref (.ref bD 'reconcile-frontier) 'unsatisfied-obligations)) => '())
+        (check (depth-of-headline dgD "gate-human-push-auth") => 0)
+        (check (.ref bD 'effective-disclosure-depth) => 0)
+        (check (vector-ref vecD 3) => 'L0)
+        ;; Two-Zone KV-Prefix digest stays bit-for-bit identical across L2 -> L3 -> partial L0 -> full L0!
+        (check (equal? (.ref bA 'kv-prefix-digest) (.ref bC 'kv-prefix-digest)) => #t)
+        (check (equal? (.ref bA 'kv-prefix-digest) (.ref bD 'kv-prefix-digest)) => #t)
+        ;; Zero-LLM AuditCapsule cold forensic replay holds after cut drift!
+        (check (.ref cold-replay 'cold-forensic-verified?) => #t)
+        (check (.ref cold-replay 'hot-applicable?) => #f)
+        (check (.ref cold-replay 'llm-calls-used) => 0)))))

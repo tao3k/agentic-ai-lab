@@ -20,7 +20,12 @@
 ;;;      Marlin handoff descriptors (`runtime-executed?: #f`).
 
 (import (only-in :clan/poo/object .def .o .ref .slot? object?)
-        (only-in :std/list/list filter)
+        (only-in :std/list/list any filter)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
+                 DefaultOrgContractCatalog)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-org-properties
+                 agentic-ai-lab-ai-agentic-context-org-properties
+                 agentic-ai-lab-ai-agentic-context-org-property-key?)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-assembly-pipeline
                  agentic-ai-lab-ai-agentic-context-assemble-governed-turn)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/durable-dag
@@ -30,12 +35,16 @@
         (only-in :tao3k/agentic-ai-lab/modules/authorization/providers/cedar/objects
                  agentic-ai-lab-cedar-policy
                  agentic-ai-lab-cedar-policy?)
+        "obligation-graph.ss"
+        "ascent-reconciler.ss"
+        "org-context-compiler.ss"
         "convergent-tree.ss")
 
 (export GraphCedarHandoff.
         make-graph-cedar-handoff
         admit-graph-nono-sandbox
         make-governed-context-trunk
+        make-org-driven-governed-trunk
         governed-trunk-bundle->marlin-capsule-vector)
 
 (def (opt-ref obj key default)
@@ -90,26 +99,79 @@
         (decision)
         (runtime-executed? := #f))))
 
+(def (has-root-contract-id? (org-text : :string)) => :boolean
+  (let ((props (agentic-ai-lab-ai-agentic-context-org-properties org-text)))
+    (and (any (lambda (p)
+                (and (eq? (.ref p 'container-kind) 'OrgFile)
+                     (agentic-ai-lab-ai-agentic-context-org-property-key? p "CONTRACT_ID")))
+              props)
+         #t)))
+
 ;;; Assemble a live governed Context turn via `ai-agentic-context` (Stage-1 ORG
-;;; AST repair + L0..L3 progressive disclosure + MINJA quarantine + Two-Zone
-;;; KV-Prefix + Capstone-47 AuditCapsule) and bind its exact `frozen-prefix-digest`
-;;; directly onto a `ContextTrunk.`!
+;;; AST repair + real fused ASCENT L0..L3 progressive disclosure + MINJA
+;;; quarantine + Two-Zone KV-Prefix + Capstone-47 AuditCapsule) and bind its
+;;; exact `frozen-prefix-digest` directly onto a `ContextTrunk.`!
 (def (make-governed-context-trunk
-      trunk-id
-      apex-obligation-id
-      obligation-graph
+      (trunk-id : :string)
+      (apex-obligation-id : :string)
+      (obligation-graph :~ obligation-graph?)
       capability-envelope
-      org-text
-      frozen-entries: (frozen-entries '())
-      memory-candidates: (memory-candidates '())
-      cedar-handoff: (cedar-handoff #f)
-      sandbox-admission: (sandbox-admission #f)
-      live-grant-epoch: (live-grant-epoch 1)
-      trunk-grant-live?: (trunk-grant-live? #t))
+      (org-text : :string)
+      frozen-entries: (frozen-entries :~ list? := '())
+      memory-candidates: (memory-candidates :~ list? := '())
+      cedar-handoff: (cedar-handoff : :t := #f)
+      sandbox-admission: (sandbox-admission : :t := #f)
+      live-grant-epoch: (live-grant-epoch : :fixnum := 1)
+      trunk-grant-live?: (trunk-grant-live? : :boolean := #t)
+      compiled-context-graph: (compiled-context-graph : :t := #f)
+      org-element-graph: (org-element-graph : :t := #f)
+      org-source-id: (org-source-id : :string := "governed-context.org")
+      catalog: (catalog : :t := DefaultOrgContractCatalog)
+      focus-property-ids: (focus-property-ids :~ list? := '())
+      defeater-property-ids: (defeater-property-ids :~ list? := '())
+      drill-downs: (drill-downs :~ list? := '())
+      case-signals: (case-signals :~ list? := '()))
   (let* ((cut-val (.ref obligation-graph 'cut))
          (cut-str (string-append "cut-" (number->string cut-val)))
-         (has-defeater? (pair? (filter (lambda (o) (pair? (.ref o 'active-defeaters)))
-                                       (.ref obligation-graph 'obligations))))
+         (compiled
+          (cond
+           ((org-compiled-context-graph? compiled-context-graph) compiled-context-graph)
+           (org-element-graph
+            (org-context->obligation-graph
+             org-element-graph
+             graph-id: (.ref obligation-graph 'graph-id)
+             source-id: org-source-id
+             catalog: catalog
+             cut: cut-val))
+           ((has-root-contract-id? org-text)
+            ;; Strictly Fail-Closed: root :CONTRACT_ID: MUST validate against OrgContractCatalog!
+            (org-context->obligation-graph
+             org-text
+             graph-id: (.ref obligation-graph 'graph-id)
+             source-id: org-source-id
+             catalog: catalog
+             cut: cut-val))
+           (else #f)))
+         (fused
+          (and compiled
+               (fused-ascent-reconcile-and-disclose
+                compiled
+                obligation-graph: obligation-graph
+                focus-property-ids: focus-property-ids
+                defeater-property-ids: defeater-property-ids
+                drill-downs: drill-downs
+                case-signals: case-signals)))
+         (frontier (if fused
+                     (.ref fused 'frontier)
+                     (ascent-reconcile-frontier obligation-graph)))
+         (disclosure-graph (and fused (.ref fused 'disclosure-graph)))
+         (rendered-org (and fused (.ref fused 'rendered-progressive-org)))
+         (elem-graph (and compiled (.ref compiled 'org-element-graph)))
+         (has-defeater?
+          (or (pair? (filter (lambda (o) (pair? (.ref o 'active-defeaters)))
+                             (.ref obligation-graph 'obligations)))
+              (pair? (.ref frontier 'blocked-on-human-obligations))
+              (not (.ref frontier 'governance-healthy?))))
          (assembly (agentic-ai-lab-ai-agentic-context-assemble-governed-turn
                     org-text
                     epoch: cut-val
@@ -117,7 +179,10 @@
                     live-cut: cut-str
                     frozen-entries: frozen-entries
                     memory-candidates: memory-candidates
-                    has-active-defeater?: has-defeater?))
+                    has-active-defeater?: has-defeater?
+                    rendered-org-text: rendered-org
+                    disclosure-graph: disclosure-graph
+                    org-element-graph: elem-graph))
          (kv-dig (.ref (.ref assembly 'two-zone-prompt) 'frozen-prefix-digest))
          (sandbox-ok? (or (not sandbox-admission) (.ref sandbox-admission 'admitted?)))
          (cedar-ok? (or (not cedar-handoff) (.ref cedar-handoff 'policy-valid?)))
@@ -139,6 +204,10 @@
                     ((not cedar-ok?) 'invalid-cedar-policy-handoff)
                     (else 'governed-trunk-assembled)))
         (trunk)
+        (compiled-context-graph := compiled)
+        (reconcile-frontier := frontier)
+        (disclosure-graph)
+        (rendered-progressive-org := (or rendered-org (.ref assembly 'disclosed-org-text)))
         (context-assembly := assembly)
         (kv-prefix-digest := kv-dig)
         (effective-disclosure-depth := (.ref assembly 'effective-disclosure-depth))
@@ -147,6 +216,77 @@
         (cedar-handoff)
         (sandbox-admission)
         (runtime-executed? := #f))))
+
+;;; Single-source Org-Context-driven governed trunk entry:
+;;;   Org Context -> Fail-Closed ObligationGraph -> bitemporal event replay ->
+;;;   single-pass fused ASCENT reconcile x L0..L3 progressive disclosure ->
+;;;   ContextTrunk + DeterministicAuditCapsule + Marlin 10-slot readiness.
+(def (make-org-driven-governed-trunk
+      (trunk-id : :string)
+      (apex-obligation-id : :string)
+      capability-envelope
+      org-input
+      source-id: (source-id : :string := "org-context.org")
+      generation: (generation : :fixnum := 1)
+      catalog: (catalog : :t := DefaultOrgContractCatalog)
+      cut: (cut : :fixnum := 1)
+      evidence: (evidence :~ list? := '())
+      events: (events :~ list? := '())
+      det-tasks: (det-tasks :~ list? := '())
+      synthesis-holes: (synthesis-holes :~ list? := '())
+      cedar-grant-live?: (cedar-grant-live? : :boolean := #t)
+      mcp-manifest-healthy?: (mcp-manifest-healthy? : :boolean := #t)
+      frozen-entries: (frozen-entries :~ list? := '())
+      memory-candidates: (memory-candidates :~ list? := '())
+      cedar-handoff: (cedar-handoff : :t := #f)
+      sandbox-admission: (sandbox-admission : :t := #f)
+      live-grant-epoch: (live-grant-epoch : :fixnum := 1)
+      trunk-grant-live?: (trunk-grant-live? : :boolean := #t)
+      focus-property-ids: (focus-property-ids :~ list? := '())
+      defeater-property-ids: (defeater-property-ids :~ list? := '())
+      drill-downs: (drill-downs :~ list? := '())
+      case-signals: (case-signals :~ list? := '()))
+  (let* ((compiled
+          (if (org-compiled-context-graph? org-input)
+            org-input
+            (org-context->obligation-graph
+             org-input
+             graph-id: trunk-id
+             source-id: source-id
+             generation: generation
+             catalog: catalog
+             cut: cut
+             evidence: evidence
+             det-tasks: det-tasks
+             synthesis-holes: synthesis-holes
+             cedar-grant-live?: cedar-grant-live?
+             mcp-manifest-healthy?: mcp-manifest-healthy?)))
+         (og0 (.ref compiled 'obligation-graph))
+         (og1 (foldl (lambda (ev g) (obligation-graph-apply-event g ev)) og0 events))
+         (raw-org-text
+          (let ((texts (.ref (.ref compiled 'org-element-graph) 'source-texts)))
+            (if (pair? texts)
+              (string-join (map cdr texts) "\n")
+              ""))))
+    (make-governed-context-trunk
+     trunk-id
+     apex-obligation-id
+     og1
+     capability-envelope
+     raw-org-text
+     frozen-entries: frozen-entries
+     memory-candidates: memory-candidates
+     cedar-handoff: cedar-handoff
+     sandbox-admission: sandbox-admission
+     live-grant-epoch: live-grant-epoch
+     trunk-grant-live?: trunk-grant-live?
+     compiled-context-graph: compiled
+     org-source-id: source-id
+     catalog: catalog
+     focus-property-ids: focus-property-ids
+     defeater-property-ids: defeater-property-ids
+     drill-downs: drill-downs
+     case-signals: case-signals)))
 
 ;;; Project a `make-governed-context-trunk` bundle into the exact 10-slot rooted
 ;;; Scheme vector consumed by `marlin-agent-core`'s C-ABI symbol

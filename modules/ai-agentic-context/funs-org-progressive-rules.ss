@@ -14,8 +14,8 @@
                  yuanxu-graph-edge-kind yuanxu-graph-nodes yuanxu-graph-node-id
                  yuanxu-graph-node-payload)
         (only-in :gerbil-ascent/program/api
-                 relational-program relational-admit relational-solve
-                 relational-query-name)
+                 relational-fragment relational-compose relational-export
+                 relational-admit relational-solve relational-query)
         (only-in :orgize/languages/org/modules/org-elements/values
                  org-element-graph-records)
         (only-in :orgize/languages/org/modules/org-elements/query
@@ -35,8 +35,12 @@
                  org-source-element-graph org-source-element-field)
         "types.ss" "objects.ss" "funs-org-properties.ss"
         "funs-org-elements-gql.ss" "org-contract/elements.ss")
-(export agentic-ai-lab-ai-agentic-context-parse-rule-overrides
-        agentic-ai-lab-ai-agentic-context-ascent-progressive-plan
+(export make-org-facet-spec
+        org-facet-spec?
+        make-progressive-disclosure-bundle
+        extract-disclosure-graph-from-solution
+        agentic-ai-lab-ai-agentic-context-parse-rule-overrides
+        agentic-ai-lab-ai-agentic-context-ascent-disclosure-graph
         agentic-ai-lab-ai-agentic-context-render-progressive-org
         agentic-ai-lab-ai-agentic-context-ast-auto-repair
         agentic-ai-lab-ai-agentic-context-repair-org)
@@ -44,18 +48,81 @@
 (def (utf8-slice bytes start end)
   (utf8->string (subu8vector bytes start end)))
 
+(def (opt-ref opts key default)
+  (if (and (object? opts) (.slot? opts key))
+    (.ref opts key)
+    default))
+
+(def (split-csv-symbols (text : :string))
+  (if (string-empty? (string-trim text))
+    '()
+    (filter-map
+     (lambda (part)
+       (let ((s (string-trim part)))
+         (and (not (string-empty? s)) (string->symbol s))))
+     (string-split text #\,))))
+
+(def (org-facet-spec? v) => :boolean
+  (agentic-ai-lab-ai-agentic-context-org-facet-spec-shape? v))
+
+(def (make-org-facet-spec
+      (facet-id : :symbol)
+      (instruction : :string)
+      triggers: (triggers :~ list? := '())
+      implies: (implies :~ list? := '()))
+  (let ((spec (.o (:: @ AiAgenticContextOrgFacetSpec.)
+                  (facet-id)
+                  (triggers := (delete-duplicates/hash triggers))
+                  (implies := (delete-duplicates/hash implies))
+                  (instruction))))
+    (unless (org-facet-spec? spec)
+      (error "Invalid OrgFacetSpec declaration" facet-id))
+    spec))
+
+(def (upsert-facet-spec (specs :~ list?) (new-spec :~ org-facet-spec?))
+  (let ((fid (.ref new-spec 'facet-id)))
+    (if (find (lambda (s) (eq? (.ref s 'facet-id) fid)) specs)
+      (map (lambda (s) (if (eq? (.ref s 'facet-id) fid) new-spec s)) specs)
+      (append specs (list new-spec)))))
+
+(def (parse-facet-form (fid : :symbol) (clauses :~ list?))
+  (let ((triggers '())
+        (implies '())
+        (instruction #f))
+    (for-each
+     (lambda (cl)
+       (match cl
+         (['triggers . syms]
+          (unless (every symbol? syms)
+            (error "Invalid triggers list in :org-progressive-rules facet" fid syms))
+          (set! triggers (append triggers syms)))
+         (['implies . syms]
+          (unless (every symbol? syms)
+            (error "Invalid implies list in :org-progressive-rules facet" fid syms))
+          (set! implies (append implies syms)))
+         (['instruction text]
+          (unless (and (string? text) (> (string-length text) 0))
+            (error "Invalid instruction in :org-progressive-rules facet" fid text))
+          (set! instruction text))
+         (_ (error "Unsupported clause in :org-progressive-rules facet" fid cl))))
+     clauses)
+    (unless (string? instruction)
+      (error "Missing instruction in :org-progressive-rules facet" fid))
+    (make-org-facet-spec fid instruction triggers: triggers implies: implies)))
+
 ;;; ---------------------------------------------------------------------------
 ;;; 1. Declarative Project Rule Overrides (`:org-progressive-rules`)
 ;;; ---------------------------------------------------------------------------
 
 ;; Reads inert `(split-line-watermark N)`, `(default-focus-depth 0..3)`,
-;; `(require-sod-reviewer #t|#f)`, `(fold-thinking-by-default #t|#f)`, and
-;; `(allow-agent-drill-down #t|#f)` forms from `#+begin_src scheme :org-progressive-rules`
+;; `(require-sod-reviewer #t|#f)`, `(fold-thinking-by-default #t|#f)`,
+;; `(allow-agent-drill-down #t|#f)`, `(facet <id> (triggers ...) (implies ...) (instruction "..."))`,
+;; and `(implies <from> <to>)` forms from `#+begin_src scheme :org-progressive-rules`
 ;; blocks without `eval`.
 (def (agentic-ai-lab-ai-agentic-context-parse-rule-overrides
-      org-text (base-config AiAgenticContextProgressiveRuleConfig.))
-  (unless (and (string? org-text)
-               (agentic-ai-lab-ai-agentic-context-progressive-rule-config-shape? base-config))
+      (org-text : :string)
+      (base-config :~ agentic-ai-lab-ai-agentic-context-progressive-rule-config-shape? := AiAgenticContextProgressiveRuleConfig.))
+  (unless (agentic-ai-lab-ai-agentic-context-progressive-rule-config-shape? base-config)
     (error "Invalid progressive rule override inputs"))
   (let* ((view (org-source-element-graph org-text))
          (blocks (filter (lambda (r)
@@ -68,7 +135,9 @@
          (default-focus-depth (.ref base-config 'default-focus-depth))
          (require-sod-reviewer? (.ref base-config 'require-sod-reviewer?))
          (fold-thinking-by-default? (.ref base-config 'fold-thinking-by-default?))
-         (allow-agent-drill-down? (.ref base-config 'allow-agent-drill-down?)))
+         (allow-agent-drill-down? (.ref base-config 'allow-agent-drill-down?))
+         (facet-specs (opt-ref base-config 'facet-specs DefaultOrgFacetSpecs))
+         (extra-implications (opt-ref base-config 'extra-implications '())))
     (for-each
      (lambda (blk)
        (let (body (or (org-source-element-field blk "body") ""))
@@ -98,57 +167,82 @@
                       (unless (boolean? b)
                         (error "Invalid allow-agent-drill-down in :org-progressive-rules" b))
                       (set! allow-agent-drill-down? b))
+                     (['facet fid . clauses]
+                      (unless (symbol? fid)
+                        (error "Invalid facet id in :org-progressive-rules" fid))
+                      (set! facet-specs (upsert-facet-spec facet-specs (parse-facet-form fid clauses))))
+                     (['implies from-id to-id]
+                      (unless (and (symbol? from-id) (symbol? to-id))
+                        (error "Invalid implies rule in :org-progressive-rules" form))
+                      (set! extra-implications (append extra-implications (list (cons from-id to-id)))))
                      (_ (error "Unsupported declaration in :org-progressive-rules" form)))
                    (loop))))))))
      blocks)
     (let (cfg (.o (:: @ base-config)
-                  split-line-watermark default-focus-depth
-                  require-sod-reviewer? fold-thinking-by-default?
-                  allow-agent-drill-down?))
+                  (split-line-watermark)
+                  (default-focus-depth)
+                  (require-sod-reviewer?)
+                  (fold-thinking-by-default?)
+                  (allow-agent-drill-down?)
+                  (facet-specs)
+                  (extra-implications)))
       (unless (agentic-ai-lab-ai-agentic-context-progressive-rule-config-shape? cfg)
         (error "Invalid resulting progressive rule configuration"))
       cfg)))
 
 ;;; ---------------------------------------------------------------------------
-;;; 2. ASCENT Fixed-Point Progressive Disclosure (`L0..L3`) & Facet Engine
+;;; 2. Composable Data-Driven ASCENT Progressive Disclosure (`L0..L3`) & Facets
 ;;; ---------------------------------------------------------------------------
 
-(def +facet-specs+
-  '((1 inline-checklist
-       "Synthesize a compact `* TODO` heading with `[0/N]` statistics cookie and `- [ ]` checklist items inside the active Org file.")
-    (2 scheduled-todo-dag
-       "Synthesize prioritized `* TODO [#A/#B]` subtrees with `SCHEDULED:` / `DEADLINE:` timestamps and `:DEPENDS_ON:` links.")
-    (3 invariant-section
-       "Synthesize an architecture/invariant section with `:ID:` and `:CUSTOM_ID:` referenced via `:DEPENDS_ON:` by implementation tasks.")
-    (4 competing-hypotheses
-       "Synthesize competing hypothesis subtrees with `:ACTIVE_DEFEATERS:` and non-destructive discriminator checks.")
-    (5 attach-media
-       "Tag media-bearing headings with `:ATTACH:` + `:ID:` and reference artifacts via standard `[[attachment:<filename>]]` links.")
-    (6 sod-reviewer
-       "Populate distinct `:AGENT_ID:`, `:REVIEWER_AGENT_ID:`, and `:TASK_ID:` properties enforcing separation of duties.")
-    (7 gitops-split
-       "Split matured `DONE` subtrees or oversized scratch sections intact into GitOps collection files with `:CONTEXT_ORIGIN_*:` provenance.")))
+;;; Merges headline-level `:RULE_FACET:`, `:RULE_SIGNALS:`, and `:RULE_IMPLIES:`
+;;; properties into the active data-driven facet specification catalog.
+(def (merge-headline-facet-specs (base-specs :~ list?) (headlines :~ list?))
+  (foldl
+   (lambda (h acc)
+     (let* ((rf (string-trim (opt-ref h 'ruleFacet "")))
+            (sigs (split-csv-symbols (opt-ref h 'ruleSignalsCsv "")))
+            (imps (split-csv-symbols (opt-ref h 'ruleImpliesCsv ""))))
+       (if (string-empty? rf)
+         acc
+         (let* ((fid (string->symbol rf))
+                (existing (find (lambda (s) (eq? (.ref s 'facet-id) fid)) acc))
+                (instr (if existing
+                         (.ref existing 'instruction)
+                         (let ((t (string-trim (opt-ref h 'title ""))))
+                           (if (string-empty? t)
+                             (string-append "Enforce Org Context facet " rf ".")
+                             t))))
+                (merged-triggers (delete-duplicates/hash
+                                  (append (if existing (.ref existing 'triggers) '()) sigs)))
+                (merged-implies (delete-duplicates/hash
+                                 (append (if existing (.ref existing 'implies) '()) imps))))
+           (upsert-facet-spec
+            acc
+            (make-org-facet-spec fid instr
+                                 triggers: merged-triggers
+                                 implies: merged-implies))))))
+   base-specs
+   headlines))
 
-(def (signal->code sig)
-  (case sig
-    ((actionable-steps inline-checklist) 1)
-    ((multi-step multi-agent scheduled-todo-dag) 2)
-    ((cross-module protocol-change abi-change invariant-section) 3)
-    ((competing-hypotheses security-inquiry debugging-ambiguous) 4)
-    ((has-attachments multimodal attach-media) 5)
-    ((governed-mutation sod-reviewer) 6)
-    ((gitops-split over-watermark) 7)
-    (else (error "Unknown ASCENT case signal" sig))))
+;;; Builds a signal-symbol -> (list of facet-id symbols) lookup table purely from
+;;; data-driven `OrgFacetSpec.` objects (every facet-id also self-triggers).
+(def (build-signal-index (facet-specs :~ list?))
+  (let ((tbl (make-hash-table-eq)))
+    (for-each
+     (lambda (spec)
+       (let ((fid (.ref spec 'facet-id)))
+         (for-each
+          (lambda (sig)
+            (let ((cur (or (hash-get tbl sig) '())))
+              (unless (memq fid cur)
+                (hash-put! tbl sig (append cur (list fid))))))
+          (cons fid (.ref spec 'triggers)))))
+     facet-specs)
+    tbl))
 
-(def (opt-ref opts key default)
-  (if (and (object? opts) (.slot? opts key))
-    (.ref opts key)
-    default))
-
-(def (agentic-ai-lab-ai-agentic-context-ascent-progressive-plan
-      elem-graph (options #f))
-  (unless (agentic-ai-lab-ai-agentic-context-org-element-graph-shape? elem-graph)
-    (error "ASCENT progressive planner requires an OrgElementGraph"))
+(def (make-progressive-disclosure-bundle
+      (elem-graph :~ agentic-ai-lab-ai-agentic-context-org-element-graph-shape?)
+      (options : :t := #f))
   (let* ((cfg (or (opt-ref options 'rule-config #f) AiAgenticContextProgressiveRuleConfig.))
          (focus-props (opt-ref options 'focus-property-ids '()))
          (extra-defeater-props (opt-ref options 'defeater-property-ids '()))
@@ -156,11 +250,17 @@
                         (opt-ref options 'drill-downs '())
                         '()))
          (case-signals (opt-ref options 'case-signals '()))
+         (ob-bundle (opt-ref options 'obligation-bundle #f))
+         (ob->org-alist (opt-ref options 'obligation->org-node #f))
          (graph (.ref elem-graph 'graph))
          (all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes graph)))
          (headlines (filter (lambda (n) (eq? (.ref n 'label) 'OrgHeadline)) all-nodes))
          (sources (filter (lambda (n) (eq? (.ref n 'label) 'OrgSource)) all-nodes))
          (links (filter (lambda (n) (eq? (.ref n 'label) 'OrgLink)) all-nodes))
+         (base-specs (opt-ref cfg 'facet-specs DefaultOrgFacetSpecs))
+         (facet-specs (merge-headline-facet-specs base-specs headlines))
+         (extra-implications (opt-ref cfg 'extra-implications '()))
+         (signal-idx (build-signal-index facet-specs))
          (idx-by-qid (make-hash-table))
          (idx-by-prop (make-hash-table))
          (node-by-idx (make-hash-table)))
@@ -178,6 +278,15 @@
     (let* ((resolve-idx (lambda (id-or-prop)
                           (or (hash-get idx-by-prop id-or-prop)
                               (hash-get idx-by-qid id-or-prop))))
+           (resolve-signal
+            (lambda (sig strict?)
+              (unless (symbol? sig)
+                (error "ASCENT case signal must be a symbol" sig))
+              (let ((hits (hash-get signal-idx sig)))
+                (cond
+                 ((pair? hits) hits)
+                 (strict? (error "Unknown ASCENT case signal" sig))
+                 (else '())))))
            ;; EDB 1: `(headline_node idx state_code)` where 0 = settled/ADR, 1 = todo, 2 = done
            (headline-rows
             (let loop ((hs headlines) (i 0) (acc '()))
@@ -242,103 +351,240 @@
                  (and idx (exact-integer? lvl) (<= 0 lvl 3)
                       (list idx lvl))))
              drill-downs))
-           ;; EDB Case & AST signals for dynamic facet deduction
+           ;; EDB Case & AST signals resolved purely through data-driven facet triggers
            (over-watermark?
             (ormap (lambda (s) (>= (.ref s 'lineCount) (.ref cfg 'split-line-watermark)))
                    sources))
            (has-attach-links?
             (ormap (lambda (l) (equal? (.ref l 'protocol) "attachment")) links))
            (multi-todo? (>= (length (filter (lambda (r) (= (cadr r) 1)) headline-rows)) 2))
+           (structural-signals
+            (append
+             (if over-watermark? '(over-watermark) '())
+             (if has-attach-links? '(has-attachments) '())
+             (if multi-todo? '(multi-step) '())
+             (if (.ref cfg 'require-sod-reviewer?) '(sod-reviewer) '())
+             (if (pair? defeater-rows) '(competing-hypotheses) '())))
            (signal-rows
             (delete-duplicates/hash
+             (map list
+                  (append
+                   (append-map (lambda (s) (resolve-signal s #t)) case-signals)
+                   (append-map (lambda (s) (resolve-signal s #f)) structural-signals)))))
+           ;; Data-driven symbolic implication closure `(rule_implies from_facet to_facet)`
+           (rule-implies-rows
+            (delete-duplicates/hash
              (append
-              (map (lambda (s) (list (signal->code s))) case-signals)
-              (if over-watermark? '((7)) '())
-              (if has-attach-links? '((5)) '())
-              (if multi-todo? '((2)) '())
-              (if (.ref cfg 'require-sod-reviewer?) '((6)) '())
-              (if (pair? defeater-rows) '((4)) '()))))
-           ;; Execute genuine `gerbil-ascent` fixed-point Datalog + Max-Lattice program!
-           (program
-            (relational-program
-              (relation headline_node (idx state) headline-rows)
-              (relation depends_edge (from to) depends-rows)
-              (relation parent_edge (parent child) parent-rows)
-              (relation ready_todo (idx) ready-rows)
-              (relation focus_node (idx depth) focus-rows)
-              (relation defeated_node (idx) defeater-rows)
-              (relation drill_request (idx depth) drill-rows)
-              (relation case_signal (code) signal-rows)
-              (lattice disclose_depth (idx depth) '() max)
-              (relation required_facet (code))
-              ;; L0 baseline for all headlines (outline skeleton)
-              (rule (disclose_depth ?x 0) (headline_node ?x ?_))
-              ;; L1 for ready TODOs (properties + schedule + open checklist)
-              (rule (disclose_depth ?x 1) (ready_todo ?x))
-              ;; Focused target gets configured focus depth (default L2: results body, thinking folded)
-              (rule (disclose_depth ?x ?d) (focus_node ?x ?d))
-              ;; 1-hop DEPENDS_ON from focus: settled ADR/invariant gets L2; task neighbor gets L1
-              (rule (disclose_depth ?dep 2)
-                    (focus_node ?x ?_) (depends_edge ?x ?dep) (headline_node ?dep 0))
-              (rule (disclose_depth ?dep 1)
-                    (focus_node ?x ?_) (depends_edge ?x ?dep))
-              ;; Active defeater escalates node and its parent container to L3 (full thinking & evidence)
-              (rule (disclose_depth ?x 3) (defeated_node ?x))
-              (rule (disclose_depth ?p 3) (parent_edge ?p ?c) (defeated_node ?c))
-              ;; Explicit Agent Drill-Down joins into max lattice
-              (rule (disclose_depth ?x ?d) (drill_request ?x ?d))
-              ;; Dynamic Org Facet deduction rules (zero static boilerplate!)
-              (rule (required_facet ?c) (case_signal ?c))
-              ;; Cross-module / invariant change (3) implies scheduled TODO DAG (2) + SoD reviewer (6)
-              (rule (required_facet 2) (required_facet 3))
-              (rule (required_facet 6) (required_facet 3))
-              ;; Scheduled TODO DAG (2) implies inline checklist structure (1)
-              (rule (required_facet 1) (required_facet 2))
-              (limits 1024 2048 2048)))
-           (solution (relational-solve (relational-admit program)))
-           (depth-rows (relational-query-name solution 'disclose_depth))
-           (facet-rows (relational-query-name solution 'required_facet))
-           (depth-by-idx (make-hash-table)))
-      (for-each (lambda (r) (hash-put! depth-by-idx (car r) (cadr r))) depth-rows)
-      (let* ((headlineDisclosures
-              (let loop ((i 0) (acc '()))
-                (if (= i (length headlines))
-                  (reverse acc)
-                  (let* ((h (hash-get node-by-idx i))
-                         (depth (or (hash-get depth-by-idx i) 0))
-                         (levelSymbol (vector-ref '#(L0 L1 L2 L3) depth))
-                         (identity (.ref h 'identity))
-                         (sourceId (.ref h 'sourceId))
-                         (propertyId (.ref h 'propertyId))
-                         (title (.ref h 'title)))
-                    (loop (+ i 1)
-                          (cons (.o identity sourceId propertyId title depth levelSymbol)
-                                acc))))))
-             (facet-codes
-              (list-sort < (delete-duplicates/hash (map car facet-rows))))
-             (triggeredFacets
-              (filter-map
-               (lambda (code)
-                 (let (entry (assoc code +facet-specs+))
-                   (and entry
-                        (let ((facetCode code)
-                              (facetId (cadr entry))
-                              (flashInstruction (caddr entry)))
-                          (.o facetCode facetId flashInstruction)))))
-               facet-codes))
-             (flashGuidancePrompt
-              (if (null? triggeredFacets)
-                "Keep minimal Org turn structure; no extra structural facets triggered."
-                (string-join
-                 (map (lambda (f)
-                        (string-append "- [" (symbol->string (.ref f 'facetId)) "]: "
-                                       (.ref f 'flashInstruction)))
-                      triggeredFacets)
-                 "\n")))
-             (kind 'agentic-ai-lab.ai-agentic-context.ascent-progressive-plan.v1)
-             (action-authorized? #f))
-        (.o kind headlineDisclosures triggeredFacets flashGuidancePrompt
-            action-authorized?)))))
+              (append-map
+               (lambda (spec)
+                 (let ((from-id (.ref spec 'facet-id)))
+                   (map (lambda (to-id) (list from-id to-id)) (.ref spec 'implies))))
+               facet-specs)
+              (map (lambda (pr) (list (car pr) (cdr pr))) extra-implications))))
+           (blocked-facet-rows
+            (map list (resolve-signal 'competing-hypotheses #f)))
+           ;; Optional ObligationGraph <-> OrgHeadline link rows `(ob_idx headline_idx floor)`
+           (ob-org-link-rows
+            (if (not ob-bundle)
+              '()
+              (let ((og (.ref ob-bundle 'graph))
+                    (ob->i (.ref ob-bundle 'ob->i)))
+                (filter-map
+                 (lambda (ob)
+                   (let* ((oid (.ref ob 'obligation-id))
+                          (oi (hash-get ob->i oid))
+                          (mapped-ref (and (list? ob->org-alist)
+                                           (let ((pr (assoc oid ob->org-alist)))
+                                             (and pr (cdr pr)))))
+                          (node-ref (or mapped-ref (opt-ref ob 'org-node-id #f) oid))
+                          (hi (and (string? node-ref) (resolve-idx node-ref)))
+                          (floor (opt-ref ob 'disclosure-floor 2)))
+                     (and oi hi (list oi hi floor))))
+                 (.ref og 'obligations)))))
+           (frag
+            (if ob-bundle
+              (let ((ob-frag (.ref ob-bundle 'fragment)))
+                (relational-fragment
+                 (import
+                  (ob_unsat (relational-export ob-frag 'obligation_unsatisfied))
+                  (ob_blocked (relational-export ob-frag 'blocked_on_human))
+                  (ob_discharged (relational-export ob-frag 'discharged_obligation)))
+                 (source
+                  (headline_node (idx state) headline-rows)
+                  (depends_edge (from to) depends-rows)
+                  (parent_edge (parent child) parent-rows)
+                  (ready_todo (idx) ready-rows)
+                  (focus_node (idx depth) focus-rows)
+                  (defeated_node (idx) defeater-rows)
+                  (drill_request (idx depth) drill-rows)
+                  (case_signal (facet) signal-rows)
+                  (rule_implies (from_facet to_facet) rule-implies-rows)
+                  (blocked_trigger_facet (facet) blocked-facet-rows)
+                  (ob_org_link (ob_idx h_idx floor) ob-org-link-rows))
+                 (private
+                  (linked_discharged_h (idx))
+                  (disclose_candidate (idx depth))
+                  (disclose_depth (idx depth))
+                  (required_facet (facet)))
+                 (export
+                  (disclose_depth disclose_depth)
+                  (required_facet required_facet))
+                 ;; Stratum 3: Discharged obligations collapse unfocused TODO headlines to L0
+                 (rule (linked_discharged_h ?h)
+                       (ob_org_link ?o ?h ?_)
+                       (ob_discharged ?o))
+                 ;; Stratum 4: Disclosure candidates (join-semilattice generators)
+                 (rule (disclose_candidate ?x 0) (headline_node ?x ?_))
+                 (rule (disclose_candidate ?x 1) (ready_todo ?x) (not (linked_discharged_h ?x)))
+                 (rule (disclose_candidate ?x ?d) (focus_node ?x ?d))
+                 (rule (disclose_candidate ?dep 2)
+                       (focus_node ?x ?_) (depends_edge ?x ?dep) (headline_node ?dep 0))
+                 (rule (disclose_candidate ?dep 1)
+                       (focus_node ?x ?_) (depends_edge ?x ?dep))
+                 (rule (disclose_candidate ?h ?floor)
+                       (ob_org_link ?o ?h ?floor)
+                       (ob_unsat ?o))
+                 (rule (disclose_candidate ?x 3) (defeated_node ?x))
+                 (rule (disclose_candidate ?p 3) (parent_edge ?p ?c) (defeated_node ?c))
+                 (rule (disclose_candidate ?h 3)
+                       (ob_org_link ?o ?h ?_)
+                       (ob_blocked ?o))
+                 (rule (disclose_candidate ?p 3)
+                       (parent_edge ?p ?h)
+                       (ob_org_link ?o ?h ?_)
+                       (ob_blocked ?o))
+                 (rule (disclose_candidate ?x ?d) (drill_request ?x ?d))
+                 ;; Stratum 5: Unique maximum disclosure depth per headline
+                 (rule (disclose_depth ?x ?d)
+                       (headline_node ?x ?_)
+                       (reduce ?d (max ?cand) (disclose_candidate ?x ?cand)))
+                 ;; Data-driven symbolic Org facet implication closure (zero hardcoded rules!)
+                 (rule (required_facet ?f) (case_signal ?f))
+                 (rule (required_facet ?f)
+                       (blocked_trigger_facet ?f)
+                       (ob_org_link ?o ?_ ?_)
+                       (ob_blocked ?o))
+                 (rule (required_facet ?to)
+                       (required_facet ?from)
+                       (rule_implies ?from ?to))))
+              (relational-fragment
+               (import)
+               (source
+                (headline_node (idx state) headline-rows)
+                (depends_edge (from to) depends-rows)
+                (parent_edge (parent child) parent-rows)
+                (ready_todo (idx) ready-rows)
+                (focus_node (idx depth) focus-rows)
+                (defeated_node (idx) defeater-rows)
+                (drill_request (idx depth) drill-rows)
+                (case_signal (facet) signal-rows)
+                (rule_implies (from_facet to_facet) rule-implies-rows))
+               (private
+                (disclose_candidate (idx depth))
+                (disclose_depth (idx depth))
+                (required_facet (facet)))
+               (export
+                (disclose_depth disclose_depth)
+                (required_facet required_facet))
+               (rule (disclose_candidate ?x 0) (headline_node ?x ?_))
+               (rule (disclose_candidate ?x 1) (ready_todo ?x))
+               (rule (disclose_candidate ?x ?d) (focus_node ?x ?d))
+               (rule (disclose_candidate ?dep 2)
+                     (focus_node ?x ?_) (depends_edge ?x ?dep) (headline_node ?dep 0))
+               (rule (disclose_candidate ?dep 1)
+                     (focus_node ?x ?_) (depends_edge ?x ?dep))
+               (rule (disclose_candidate ?x 3) (defeated_node ?x))
+               (rule (disclose_candidate ?p 3) (parent_edge ?p ?c) (defeated_node ?c))
+               (rule (disclose_candidate ?x ?d) (drill_request ?x ?d))
+               (rule (disclose_depth ?x ?d)
+                     (headline_node ?x ?_)
+                     (reduce ?d (max ?cand) (disclose_candidate ?x ?cand)))
+               (rule (required_facet ?f) (case_signal ?f))
+               (rule (required_facet ?to)
+                     (required_facet ?from)
+                     (rule_implies ?from ?to))))))
+      (.o (kind := 'agentic-ai-lab.ai-agentic-context.progressive-disclosure-bundle.v1)
+          (fragment := frag)
+          (headlines)
+          (node-by-idx)
+          (facet-specs)
+          (rule-config := cfg)))))
+
+(def (extract-disclosure-graph-from-solution bundle solution)
+  (let* ((frag (.ref bundle 'fragment))
+         (headlines (.ref bundle 'headlines))
+         (node-by-idx (.ref bundle 'node-by-idx))
+         (facet-specs (.ref bundle 'facet-specs))
+         (depth-rows (relational-query solution frag 'disclose_depth))
+         (facet-rows (relational-query solution frag 'required_facet))
+         (depth-by-idx (make-hash-table))
+         (derived-facets (delete-duplicates/hash (map car facet-rows))))
+    (for-each (lambda (r) (hash-put! depth-by-idx (car r) (cadr r))) depth-rows)
+    (let* ((headlineDisclosures
+            (let loop ((i 0) (acc '()))
+              (if (= i (length headlines))
+                (reverse acc)
+                (let* ((h (hash-get node-by-idx i))
+                       (depth (or (hash-get depth-by-idx i) 0))
+                       (levelSymbol (vector-ref '#(L0 L1 L2 L3) depth))
+                       (identity (.ref h 'identity))
+                       (sourceId (.ref h 'sourceId))
+                       (propertyId (.ref h 'propertyId))
+                       (title (.ref h 'title)))
+                  (loop (+ i 1)
+                        (cons (.o identity sourceId propertyId title depth levelSymbol)
+                              acc))))))
+           ;; Preserve deterministic declaration order for registered facets,
+           ;; plus append any purely implied custom facet symbols cleanly.
+           (registered-triggered
+            (let loop ((specs facet-specs) (code 1) (acc '()))
+              (if (null? specs)
+                (reverse acc)
+                (let* ((spec (car specs))
+                       (fid (.ref spec 'facet-id)))
+                  (if (memq fid derived-facets)
+                    (loop (cdr specs) (+ code 1)
+                          (cons (.o (facetCode := code)
+                                    (facetId := fid)
+                                    (flashInstruction := (.ref spec 'instruction)))
+                                acc))
+                    (loop (cdr specs) (+ code 1) acc))))))
+           (known-ids (map (lambda (s) (.ref s 'facet-id)) facet-specs))
+           (extra-triggered
+            (let loop ((fs (filter (lambda (f) (not (memq f known-ids))) derived-facets))
+                       (code (+ 1 (length facet-specs)))
+                       (acc '()))
+              (if (null? fs)
+                (reverse acc)
+                (let ((fid (car fs)))
+                  (loop (cdr fs) (+ code 1)
+                        (cons (.o (facetCode := code)
+                                  (facetId := fid)
+                                  (flashInstruction := (string-append "Satisfy implied Org facet "
+                                                                      (symbol->string fid) ".")))
+                              acc))))))
+           (triggeredFacets (append registered-triggered extra-triggered))
+           (flashGuidancePrompt
+            (if (null? triggeredFacets)
+              "Keep minimal Org turn structure; no extra structural facets triggered."
+              (string-join
+               (map (lambda (f)
+                      (string-append "- [" (symbol->string (.ref f 'facetId)) "]: "
+                                     (.ref f 'flashInstruction)))
+                    triggeredFacets)
+               "\n")))
+           (kind 'agentic-ai-lab.ai-agentic-context.ascent-disclosure-graph.v1)
+           (action-authorized? #f))
+      (.o kind headlineDisclosures triggeredFacets flashGuidancePrompt
+          action-authorized?))))
+
+(def (agentic-ai-lab-ai-agentic-context-ascent-disclosure-graph
+      (elem-graph :~ agentic-ai-lab-ai-agentic-context-org-element-graph-shape?)
+      (options : :t := #f))
+  (let* ((bundle (make-progressive-disclosure-bundle elem-graph options))
+         (program (relational-compose (list (.ref bundle 'fragment)) 1024 4096 4096))
+         (solution (relational-solve (relational-admit program))))
+    (extract-disclosure-graph-from-solution bundle solution)))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 3. Progressive Org View Renderer (`L0 -> L3` Token-Saving Slices)
@@ -373,10 +619,11 @@
      (else (loop (cdr lines) #f (cons (car lines) out))))))
 
 (def (agentic-ai-lab-ai-agentic-context-render-progressive-org
-      elem-graph progressive-plan (source-filter #f))
-  (unless (and (agentic-ai-lab-ai-agentic-context-org-element-graph-shape? elem-graph)
-               (object? progressive-plan)
-               (.slot? progressive-plan 'headlineDisclosures))
+      (elem-graph :~ agentic-ai-lab-ai-agentic-context-org-element-graph-shape?)
+      disclosure-graph
+      (source-filter :? :string := #f))
+  (unless (and (object? disclosure-graph)
+               (.slot? disclosure-graph 'headlineDisclosures))
     (error "Invalid progressive Org render inputs"))
   (let* ((graph (.ref elem-graph 'graph))
          (source-map (.ref elem-graph 'source-texts))
@@ -385,7 +632,7 @@
          (depth-by-qid (make-hash-table)))
     (for-each
      (lambda (d) (hash-put! depth-by-qid (.ref d 'identity) (.ref d 'depth)))
-     (.ref progressive-plan 'headlineDisclosures))
+     (.ref disclosure-graph 'headlineDisclosures))
     (for-each
      (lambda (n)
        (when (eq? (.ref n 'label) 'OrgListItem)

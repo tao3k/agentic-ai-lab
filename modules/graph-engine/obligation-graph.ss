@@ -17,6 +17,8 @@
 
 (import (only-in :clan/poo/object .def .o .ref .slot? object?)
         (only-in :std/list/list filter every any)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
+                 agentic-ai-lab-ai-agentic-context-trust-role?)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-scope
                  agentic-ai-lab-ai-agentic-context-digest))
 
@@ -26,6 +28,10 @@
         DeterministicTaskNode.
         SynthesisHole.
         ObligationGraph.
+        disclosure-floor?
+        evidence-authority-rank
+        evidence-authority<=?
+        evidence-satisfies-obligation-authority?
         make-obligation
         obligation?
         make-hypothesis
@@ -38,6 +44,7 @@
         synthesis-hole?
         make-obligation-graph
         obligation-graph?
+        obligation-graph-retracted-ids
         obligation-graph-live-evidence
         obligation-graph-premise-digest
         obligation-graph-hole-attempted?
@@ -58,6 +65,35 @@
     (.ref obj key)
     default))
 
+;;; Evidence verification authority order:
+;;; Strictly separates LLM self-claims (`model-proposal`) from deterministic
+;;; observations (`observed-fact`) and explicit human/system authorizations.
+;;;   untrusted-data (0) < model-proposal (1) < observed-fact (2)
+;;;                      < user-intent (3) < system-policy (4)
+(def (disclosure-floor? v) => :boolean
+  (and (exact-integer? v) (<= 0 v 3)))
+
+(def (evidence-authority-rank (role : :symbol)) => :fixnum
+  (case role
+    ((untrusted-data) 0)
+    ((model-proposal) 1)
+    ((observed-fact) 2)
+    ((user-intent) 3)
+    ((system-policy) 4)
+    (else (error "Unknown evidence authority role" role))))
+
+(def (evidence-authority<=? (required : :symbol) (actual : :symbol)) => :boolean
+  (<= (evidence-authority-rank required)
+      (evidence-authority-rank actual)))
+
+(def (evidence-satisfies-obligation-authority? ob ev) => :boolean
+  (and (obligation? ob)
+       (evidence-fact? ev)
+       (eq? (.ref ev 'endorsed?) #t)
+       (not (.ref ev 'retracted?))
+       (evidence-authority<=? (opt-ref ob 'min-trust-role 'observed-fact)
+                              (.ref ev 'origin-tier))))
+
 (.def Obligation.
   kind: 'agentic-ai-lab.loop-engine.obligation.v1)
 
@@ -77,51 +113,54 @@
   kind: 'agentic-ai-lab.loop-engine.obligation-graph.v1)
 
 (def (make-obligation
-      obligation-id
-      title: (title "")
-      required-evidence-ids: (required-evidence-ids '())
-      depends-on: (depends-on '())
-      active-defeaters: (active-defeaters '())
-      premise-ids: (premise-ids '()))
+      (obligation-id : :string)
+      title: (title : :string := "")
+      required-evidence-ids: (required-evidence-ids :~ list? := '())
+      depends-on: (depends-on :~ list? := '())
+      active-defeaters: (active-defeaters :~ list? := '())
+      premise-ids: (premise-ids :~ list? := '())
+      min-trust-role: (min-trust-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
+      org-node-id: (org-node-id :? :string := #f)
+      disclosure-floor: (disclosure-floor :~ disclosure-floor? := 2))
   (.o (:: @ Obligation.)
       (obligation-id) (title) (required-evidence-ids)
-      (depends-on) (active-defeaters) (premise-ids)))
+      (depends-on) (active-defeaters) (premise-ids)
+      (min-trust-role) (org-node-id) (disclosure-floor)))
 
-(def (obligation? v)
+(def (obligation? v) => :boolean
   (and (object? v) (.slot? v 'kind)
        (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.obligation.v1)))
 
 (def (make-hypothesis
-      hypothesis-id
-      claim
-      supporting-evidence-ids: (supporting-evidence-ids '())
-      contradicting-evidence-ids: (contradicting-evidence-ids '())
-      active-defeaters: (active-defeaters '())
-      open-questions: (open-questions '()))
+      (hypothesis-id : :string)
+      (claim : :string)
+      supporting-evidence-ids: (supporting-evidence-ids :~ list? := '())
+      contradicting-evidence-ids: (contradicting-evidence-ids :~ list? := '())
+      active-defeaters: (active-defeaters :~ list? := '())
+      open-questions: (open-questions :~ list? := '()))
   (.o (:: @ Hypothesis.)
       (hypothesis-id) (claim) (supporting-evidence-ids)
       (contradicting-evidence-ids) (active-defeaters) (open-questions)))
 
-(def (hypothesis? v)
+(def (hypothesis? v) => :boolean
   (and (object? v) (.slot? v 'kind)
        (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.hypothesis.v1)))
 
 (def (make-evidence-fact
-      evidence-id
+      (evidence-id : :string)
       payload
-      cut: (cut 1)
-      premise-ids: (premise-ids '())
-      origin-tier: (origin-tier 'observed-fact)
-      endorsed?: (endorsed? #t)
-      retracted?: (retracted? #f))
+      cut: (cut : :fixnum := 1)
+      premise-ids: (premise-ids :~ list? := '())
+      origin-tier: (origin-tier :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
+      endorsed?: (endorsed? : :boolean := #t)
+      retracted?: (retracted? : :boolean := #f))
   (.o (:: @ EvidenceFact.)
       (evidence-id) (payload)
       (payload-digest := (digest (list 'evidence-payload.v1 evidence-id payload)))
       (cut) (premise-ids) (origin-tier)
-      (endorsed? := (and endorsed? #t))
-      (retracted? := (and retracted? #t))))
+      (endorsed?) (retracted?)))
 
-(def (evidence-fact? v)
+(def (evidence-fact? v) => :boolean
   (and (object? v) (.slot? v 'kind)
        (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.evidence-fact.v1)))
 
@@ -148,7 +187,7 @@
       (read-footprint) (write-footprint) (span) (effect-class)
       (sandbox-profile) (env-digest) (idempotency-key) (idempotency-commits)))
 
-(def (deterministic-task-node? v)
+(def (deterministic-task-node? v) => :boolean
   (and (object? v) (.slot? v 'kind)
        (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.deterministic-task-node.v1)))
 
@@ -162,7 +201,7 @@
       (hole-id) (obligation-id) (description) (premise-ids)
       (max-branches := (max 1 max-branches))))
 
-(def (synthesis-hole? v)
+(def (synthesis-hole? v) => :boolean
   (and (object? v) (.slot? v 'kind)
        (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.synthesis-hole.v1)))
 
@@ -190,7 +229,7 @@
       (mcp-manifest-healthy? := (and mcp-manifest-healthy? #t))
       (max-reconcile-steps := (max 1 max-reconcile-steps))))
 
-(def (obligation-graph? v)
+(def (obligation-graph? v) => :boolean
   (and (object? v) (.slot? v 'kind)
        (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.obligation-graph.v1)))
 
@@ -225,8 +264,36 @@
    mcp-manifest-healthy?: (if (eq? mcp-manifest-healthy? 'keep) (.ref g 'mcp-manifest-healthy?) mcp-manifest-healthy?)
    max-reconcile-steps: (.ref g 'max-reconcile-steps)))
 
-(def (obligation-graph-live-evidence g)
-  (filter (lambda (ev) (not (.ref ev 'retracted?))) (.ref g 'evidence)))
+;;; Computes the full transitive retraction closure over `evidence` via `premise-ids`
+;;; starting from already-retracted facts plus any extra seed IDs.
+(def (transitive-retracted-ids evidence-list (seed-ids '()))
+  (let loop ((retracted
+              (append seed-ids
+                      (map (lambda (ev) (.ref ev 'evidence-id))
+                           (filter (lambda (ev) (.ref ev 'retracted?)) evidence-list)))))
+    (let ((newly
+           (filter (lambda (eid) (not (member eid retracted)))
+                   (map (lambda (ev) (.ref ev 'evidence-id))
+                        (filter (lambda (ev)
+                                  (any (lambda (pid) (member pid retracted))
+                                       (.ref ev 'premise-ids)))
+                                evidence-list)))))
+      (if (null? newly)
+        retracted
+        (loop (append newly retracted))))))
+
+(def (obligation-graph-retracted-ids (g :~ obligation-graph?))
+  (transitive-retracted-ids (.ref g 'evidence)))
+
+;;; Live admitted evidence strictly excludes both transitively retracted facts
+;;; and unendorsed claims (`endorsed?: #f`).
+(def (obligation-graph-live-evidence (g :~ obligation-graph?))
+  (let ((retracted (obligation-graph-retracted-ids g)))
+    (filter (lambda (ev)
+              (and (eq? (.ref ev 'endorsed?) #t)
+                   (not (.ref ev 'retracted?))
+                   (not (member (.ref ev 'evidence-id) retracted))))
+            (.ref g 'evidence))))
 
 ;;; Computes the canonical premise digest for a given set of watched `premise-ids`
 ;;; plus any active defeaters on `obligation-id`. Any new evidence, retraction,
@@ -253,7 +320,7 @@
                       '())))
     (digest (list 'obligation-premise-digest.v1 obligation-id premise-ids ev-sig defeaters))))
 
-(def (obligation-graph-hole-attempted? g hole)
+(def (obligation-graph-hole-attempted? (g :~ obligation-graph?) (hole :~ synthesis-hole?)) => :boolean
   (let* ((hid (.ref hole 'hole-id))
          (pdig (obligation-graph-premise-digest g (.ref hole 'obligation-id) (.ref hole 'premise-ids))))
     (and (member (cons hid pdig) (.ref g 'attempted-holes)) #t)))
@@ -318,10 +385,12 @@
 
      ((eq? ekind 'premise-retracted)
       (let* ((target-id (.ref event 'premise-id))
+             (all-retracted (transitive-retracted-ids (.ref g 'evidence) (list target-id)))
              (updated-ev
               (map (lambda (ev)
-                     (if (or (equal? (.ref ev 'evidence-id) target-id)
-                             (member target-id (.ref ev 'premise-ids)))
+                     (if (or (member (.ref ev 'evidence-id) all-retracted)
+                             (any (lambda (pid) (member pid all-retracted))
+                                  (.ref ev 'premise-ids)))
                        (make-evidence-fact
                         (.ref ev 'evidence-id)
                         (.ref ev 'payload)
@@ -332,13 +401,16 @@
                         retracted?: #t)
                        ev))
                    (.ref g 'evidence)))
-             ;; Only tasks that depend on `target-id` are removed from `completed-tasks`;
-             ;; independent tasks keep their completed receipts!
+             ;; Only tasks that depend on any ID in the transitive retraction
+             ;; closure are removed from `completed-tasks`; independent tasks
+             ;; keep their completed receipts!
              (dependent-task-ids
               (map (lambda (t) (.ref t 'task-id))
                    (filter (lambda (t)
-                             (or (member target-id (.ref t 'premise-ids))
-                                 (member target-id (.ref t 'required-evidence-ids))))
+                             (or (any (lambda (pid) (member pid all-retracted))
+                                      (.ref t 'premise-ids))
+                                 (any (lambda (eid) (member eid all-retracted))
+                                      (.ref t 'required-evidence-ids))))
                            (.ref g 'det-tasks))))
              (kept-completed
               (filter (lambda (entry) (not (member (car entry) dependent-task-ids)))
@@ -361,7 +433,10 @@
                         required-evidence-ids: (.ref o 'required-evidence-ids)
                         depends-on: (.ref o 'depends-on)
                         active-defeaters: (append (.ref o 'active-defeaters) (list defeater-id))
-                        premise-ids: (.ref o 'premise-ids))
+                        premise-ids: (.ref o 'premise-ids)
+                        min-trust-role: (opt-ref o 'min-trust-role 'observed-fact)
+                        org-node-id: (opt-ref o 'org-node-id #f)
+                        disclosure-floor: (opt-ref o 'disclosure-floor 2))
                        o))
                    (.ref g 'obligations)))
              (updated-hyps
@@ -394,7 +469,11 @@
       (clone-graph g cut: next-cut mcp-manifest-healthy?: #t))
 
      ((eq? ekind 'human-approved)
+      ;; Scoped approval: resolving a defeater NEVER silently flips an
+      ;; independently revoked Cedar grant or mutated MCP manifest back to #t.
       (let* ((resolve-defeater (opt-ref event 'resolve-defeater-id #f))
+             (restore-cedar? (opt-ref event 'restore-cedar? #f))
+             (restore-mcp? (opt-ref event 'restore-mcp? #f))
              (updated-obs
               (if resolve-defeater
                 (map (lambda (o)
@@ -405,14 +484,17 @@
                         depends-on: (.ref o 'depends-on)
                         active-defeaters: (filter (lambda (d) (not (equal? d resolve-defeater)))
                                                   (.ref o 'active-defeaters))
-                        premise-ids: (.ref o 'premise-ids)))
+                        premise-ids: (.ref o 'premise-ids)
+                        min-trust-role: (opt-ref o 'min-trust-role 'observed-fact)
+                        org-node-id: (opt-ref o 'org-node-id #f)
+                        disclosure-floor: (opt-ref o 'disclosure-floor 2)))
                      (.ref g 'obligations))
                 (.ref g 'obligations))))
         (clone-graph g
                      cut: next-cut
                      obligations: updated-obs
-                     cedar-grant-live?: #t
-                     mcp-manifest-healthy?: #t)))
+                     cedar-grant-live?: (or (.ref g 'cedar-grant-live?) (and restore-cedar? #t))
+                     mcp-manifest-healthy?: (or (.ref g 'mcp-manifest-healthy?) (and restore-mcp? #t)))))
 
      (else
       (error "Unknown obligation-graph event kind" ekind)))))

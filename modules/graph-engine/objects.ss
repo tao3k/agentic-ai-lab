@@ -11,6 +11,7 @@
         "delegation-fence.ss"
         "convergent-tree.ss"
         "journal-handoff.ss"
+        "org-context-compiler.ss"
         "governed-context-bridge.ss"
         "cyclic-subgraph.ss"
         "task-actor.ss"
@@ -24,6 +25,7 @@
         (import: "delegation-fence.ss")
         (import: "convergent-tree.ss")
         (import: "journal-handoff.ss")
+        (import: "org-context-compiler.ss")
         (import: "governed-context-bridge.ss")
         (import: "cyclic-subgraph.ss")
         (import: "task-actor.ss")

@@ -36,9 +36,14 @@
       checklist-set: agentic-ai-lab-ai-agentic-context-checklist-set
       headline-set-todo: agentic-ai-lab-ai-agentic-context-headline-set-todo
       fission-subtree: agentic-ai-lab-ai-agentic-context-fission-subtree
+      org-facet-spec-prototype: AiAgenticContextOrgFacetSpec.
+      default-org-facet-specs: DefaultOrgFacetSpecs
+      (make-org-facet-spec)
+      (make-progressive-disclosure-bundle)
+      (extract-disclosure-graph-from-solution)
       progressive-rule-config-prototype: AiAgenticContextProgressiveRuleConfig.
       parse-rule-overrides: agentic-ai-lab-ai-agentic-context-parse-rule-overrides
-      ascent-progressive-plan: agentic-ai-lab-ai-agentic-context-ascent-progressive-plan
+      ascent-disclosure-graph: agentic-ai-lab-ai-agentic-context-ascent-disclosure-graph
       render-progressive-org: agentic-ai-lab-ai-agentic-context-render-progressive-org
       ast-auto-repair: agentic-ai-lab-ai-agentic-context-ast-auto-repair
       repair-org: agentic-ai-lab-ai-agentic-context-repair-org

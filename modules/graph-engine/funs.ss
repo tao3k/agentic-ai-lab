@@ -16,6 +16,7 @@
         "delegation-fence.ss"
         "convergent-tree.ss"
         "journal-handoff.ss"
+        "org-context-compiler.ss"
         "governed-context-bridge.ss"
         "cyclic-subgraph.ss"
         "task-actor.ss"
@@ -66,7 +67,12 @@
   (project-recovered-trunk-receipt)
   (make-graph-cedar-handoff)
   (admit-graph-nono-sandbox)
+  (org-compiled-context-graph := OrgCompiledContextGraph.)
+  (fused-reconcile-disclosure := FusedReconcileDisclosure.)
+  (org-context->obligation-graph)
+  (fused-ascent-reconcile-and-disclose)
   (make-governed-context-trunk)
+  (make-org-driven-governed-trunk)
   (governed-trunk->marlin-capsule-vector := governed-trunk-bundle->marlin-capsule-vector)
   (condense-graph-sccs)
   (execute-unified-graph)

@@ -7,6 +7,7 @@
         "types.ss")
 (export AiAgenticContextTemporalPolicy. AiAgenticContextOrgAnchor. AiAgenticContextOrgProperty.
         AiAgenticContextGovernanceGraph. AiAgenticContextOrgElementGraph.
+        AiAgenticContextOrgFacetSpec. DefaultOrgFacetSpecs
         AiAgenticContextProgressiveRuleConfig. AiAgenticContextAgentAffinity.
         AiAgenticContextSubtreeProposal. AiAgenticContextSubtreeCommitReceipt.
         AiAgenticContextEndorsementReceipt. AiAgenticContextRestrictionEnvelope.
@@ -62,13 +63,60 @@
   (element-identities '()) (complete? #t)
   (source-authenticated? #f) (action-authorized? #f))
 
+(.def AiAgenticContextOrgFacetSpec.
+  (kind := 'agentic-ai-lab.ai-agentic-context.org-facet-spec.v1)
+  (facet-id := #f)
+  (triggers := '())
+  (implies := '())
+  (instruction := ""))
+
+(def DefaultOrgFacetSpecs
+  (list
+   (.o (:: @ AiAgenticContextOrgFacetSpec.)
+       (facet-id := 'inline-checklist)
+       (triggers := '(actionable-steps inline-checklist))
+       (implies := '())
+       (instruction := "Synthesize a compact `* TODO` heading with `[0/N]` statistics cookie and `- [ ]` checklist items inside the active Org file."))
+   (.o (:: @ AiAgenticContextOrgFacetSpec.)
+       (facet-id := 'scheduled-todo-dag)
+       (triggers := '(multi-step multi-agent scheduled-todo-dag))
+       (implies := '(inline-checklist))
+       (instruction := "Synthesize prioritized `* TODO [#A/#B]` subtrees with `SCHEDULED:` / `DEADLINE:` timestamps and `:DEPENDS_ON:` links."))
+   (.o (:: @ AiAgenticContextOrgFacetSpec.)
+       (facet-id := 'invariant-section)
+       (triggers := '(cross-module protocol-change abi-change invariant-section))
+       (implies := '(scheduled-todo-dag sod-reviewer))
+       (instruction := "Synthesize an architecture/invariant section with `:ID:` and `:CUSTOM_ID:` referenced via `:DEPENDS_ON:` by implementation tasks."))
+   (.o (:: @ AiAgenticContextOrgFacetSpec.)
+       (facet-id := 'competing-hypotheses)
+       (triggers := '(competing-hypotheses security-inquiry debugging-ambiguous))
+       (implies := '())
+       (instruction := "Synthesize competing hypothesis subtrees with `:ACTIVE_DEFEATERS:` and non-destructive discriminator checks."))
+   (.o (:: @ AiAgenticContextOrgFacetSpec.)
+       (facet-id := 'attach-media)
+       (triggers := '(has-attachments multimodal attach-media))
+       (implies := '())
+       (instruction := "Tag media-bearing headings with `:ATTACH:` + `:ID:` and reference artifacts via standard `[[attachment:<filename>]]` links."))
+   (.o (:: @ AiAgenticContextOrgFacetSpec.)
+       (facet-id := 'sod-reviewer)
+       (triggers := '(governed-mutation sod-reviewer))
+       (implies := '())
+       (instruction := "Populate distinct `:AGENT_ID:`, `:REVIEWER_AGENT_ID:`, and `:TASK_ID:` properties enforcing separation of duties."))
+   (.o (:: @ AiAgenticContextOrgFacetSpec.)
+       (facet-id := 'gitops-split)
+       (triggers := '(gitops-split over-watermark))
+       (implies := '())
+       (instruction := "Split matured `DONE` subtrees or oversized scratch sections intact into GitOps collection files with `:CONTEXT_ORIGIN_*:` provenance."))))
+
 (.def AiAgenticContextProgressiveRuleConfig.
   (kind 'agentic-ai-lab.ai-agentic-context.progressive-rule-config.v1)
   (split-line-watermark 1000)
   (default-focus-depth 2)
   (require-sod-reviewer? #f)
   (fold-thinking-by-default? #t)
-  (allow-agent-drill-down? #t))
+  (allow-agent-drill-down? #t)
+  (facet-specs := DefaultOrgFacetSpecs)
+  (extra-implications := '()))
 
 (.def AiAgenticContextAgentAffinity.
   (kind 'agentic-ai-lab.ai-agentic-context.agent-affinity.v1)

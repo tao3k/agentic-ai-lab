@@ -233,10 +233,7 @@
                                                   'L3
                                                   (opt-ref ctx0 'disclosure-depth 'L1)))
                            (has-active-defeater? := (or defeater-now? (eq? ekind 'defeater-discovered)))
-                           (cedar-handoff-valid? := (cond
-                                                     ((eq? ekind 'cedar-revoked) #f)
-                                                     ((memq ekind '(cedar-restored human-approved)) #t)
-                                                     (else (opt-ref ctx0 'cedar-handoff-valid? #t))))))
+                           (cedar-handoff-valid? := (.ref g2 'cedar-grant-live?))))
                       (cur-detour (opt-ref actor 'detour-mode 'mainline))
                       (next-actor
                        (cond
@@ -246,7 +243,7 @@
                                 (string-append "blk-event-" (symbol->string ekind)))
                                'actor))
                         ((and resolving? (eq? cur-detour 'blocker-active) (not defeater-now?)
-                              (.ref g2 'cedar-grant-live?))
+                              (.ref g2 'cedar-grant-live?) (.ref g2 'mcp-manifest-healthy?))
                          (.ref (exit-task-actor-detour actor 'return-to-origin) 'actor))
                         (else actor))))
                  (.o (:: @ st)
