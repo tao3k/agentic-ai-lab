@@ -56,6 +56,7 @@ jobs:
           - toolchain: v0.19-1cfb032
     env:
       GERBIL_RELEASE_ROOT: ${{ github.workspace }}/.ci/gerbil-release/${{ matrix.toolchain }}
+      CORCXXFLAGS_GAMBUILD: -pipe -foptimize-sibling-calls -D___SINGLE_HOST_LIMIT=512
     steps:
       - name: Checkout Agentic AI Lab
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
