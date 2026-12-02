@@ -817,7 +817,10 @@
             (filter (lambda (pr) (or (not source-filter) (equal? (car pr) source-filter)))
                     source-map))
            ;; Zone 1: Frozen Immutable Document Topology Index (KV-Prefix Stable across
-           ;; turns, viewers, AND budget shedding — Slices 70 & 71!)
+           ;; turns, viewers, attestation ledger commits, AND budget shedding — Slices 70–72!)
+           (internal-ledger-headline?
+            (lambda (h)
+              (equal? (string-trim (opt-ref h 'attestationLedger "")) "imported-gates")))
            (zone1-sections
             (map
              (lambda (pr)
@@ -826,7 +829,8 @@
                        (list-sort (lambda (a b) (< (.ref a 'byteStart) (.ref b 'byteStart)))
                                   (filter (lambda (n)
                                             (and (eq? (.ref n 'label) 'OrgHeadline)
-                                                 (equal? (.ref n 'sourceId) sid)))
+                                                 (equal? (.ref n 'sourceId) sid)
+                                                 (not (internal-ledger-headline? n))))
                                           all-nodes)))
                       (outline-lines
                        (map (lambda (h)
@@ -861,7 +865,8 @@
                        (list-sort (lambda (a b) (< (.ref a 'byteStart) (.ref b 'byteStart)))
                                   (filter (lambda (n)
                                             (and (eq? (.ref n 'label) 'OrgHeadline)
-                                                 (equal? (.ref n 'sourceId) sid)))
+                                                 (equal? (.ref n 'sourceId) sid)
+                                                 (not (internal-ledger-headline? n))))
                                           all-nodes))))
                  (set! raw-total-bytes (fx+ raw-total-bytes (u8vector-length bytes)))
                  (let ((items

@@ -196,6 +196,54 @@ class OrgCompressionMetrics:
 
 
 @dataclass(frozen=True, slots=True)
+class OrgActionableObligation:
+    """Structured active-frontier obligation affordance for LLM/Agent turn harnesses (Slice 72)."""
+
+    obligation_id: str
+    title: str
+    required_evidence_ids: tuple[str, ...]
+    missing_evidence_ids: tuple[str, ...]
+    min_trust_role: str
+    disclosure_depth: int
+    owner_actor: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class OrgAgentTurnPacket:
+    """Two-Zone LLM/Agent Turn Packet separating KV-cacheable Zone-1 prefix from Zone-2 frontier."""
+
+    entry_path: str
+    cut: int
+    generation: int
+    frontier_mode: str
+    zone1_prefix_text: str
+    zone1_prefix_digest: str
+    zone2_frontier_text: str
+    actionable_obligations: tuple[OrgActionableObligation, ...]
+    drillable_omissions: tuple[OrgOmissionEntry, ...]
+    triggered_facet_instructions: tuple[tuple[str, str], ...]
+    compression_metrics: OrgCompressionMetrics | None
+    viewer_actor_id: str | None = None
+    budget_max_bytes: int | None = None
+    budget_shed_count: int = 0
+    action_authorized: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgTurnMetrics:
+    """Per-turn progressive compression & KV-prefix stability telemetry for `OrgProgressiveTurnDriver`."""
+
+    turn_index: int
+    discharged_count: int
+    active_frontier_count: int
+    raw_org_bytes: int
+    disclosed_slice_bytes: int
+    compression_ratio_pct: int
+    zone1_prefix_digest: str
+    kv_prefix_cache_hit: bool
+
+
+@dataclass(frozen=True, slots=True)
 class OrgSessionSnapshot:
     """POO-free immutable snapshot of a solved `OrgContextSession.`."""
 
@@ -216,14 +264,37 @@ class OrgSessionSnapshot:
     active_frontier_obligation_ids: tuple[str, ...] = ()
     horizon_blocked_obligation_ids: tuple[str, ...] = ()
     persisted_discharged_ids: tuple[str, ...] = ()
+    actionable_obligations: tuple[OrgActionableObligation, ...] = ()
+    triggered_facet_instructions: tuple[tuple[str, str], ...] = ()
     flash_guidance_prompt: str = ""
     viewer_actor_id: str | None = None
     budget_max_bytes: int | None = None
     budget_shed_count: int = 0
     zone1_prefix_digest: str = ""
+    zone1_prefix_text: str = ""
+    zone2_frontier_text: str = ""
     omission_receipt: tuple[OrgOmissionEntry, ...] = ()
     compression_metrics: OrgCompressionMetrics | None = None
     action_authorized: Literal[False] = False
+
+    def to_turn_packet(self) -> OrgAgentTurnPacket:
+        return OrgAgentTurnPacket(
+            entry_path=self.entry_path,
+            cut=self.cut,
+            generation=self.generation,
+            frontier_mode=self.frontier_mode,
+            zone1_prefix_text=self.zone1_prefix_text,
+            zone1_prefix_digest=self.zone1_prefix_digest,
+            zone2_frontier_text=self.zone2_frontier_text,
+            actionable_obligations=self.actionable_obligations,
+            drillable_omissions=self.omission_receipt,
+            triggered_facet_instructions=self.triggered_facet_instructions,
+            compression_metrics=self.compression_metrics,
+            viewer_actor_id=self.viewer_actor_id,
+            budget_max_bytes=self.budget_max_bytes,
+            budget_shed_count=self.budget_shed_count,
+            action_authorized=False,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -683,6 +754,32 @@ class OrgWorkspaceClient:
         viewer_val = str(raw_viewer) if isinstance(raw_viewer, str) and raw_viewer.strip() else None
         raw_budget_max = int(payload.get("budget-max-bytes", 0) or 0)
         budget_max_val = raw_budget_max if raw_budget_max > 0 else None
+        raw_actionable = payload.get("actionable-obligations", ())
+        actionable_list: list[OrgActionableObligation] = []
+        if isinstance(raw_actionable, list):
+            for item in raw_actionable:
+                if isinstance(item, Mapping):
+                    actionable_list.append(
+                        OrgActionableObligation(
+                            obligation_id=str(item.get("obligation_id", "")),
+                            title=str(item.get("title", "")),
+                            required_evidence_ids=tuple(
+                                str(x) for x in item.get("required_evidence_ids", ())
+                            ),
+                            missing_evidence_ids=tuple(
+                                str(x) for x in item.get("missing_evidence_ids", ())
+                            ),
+                            min_trust_role=str(item.get("min_trust_role", "observed-fact")),
+                            disclosure_depth=int(item.get("disclosure_depth", 2)),
+                            owner_actor=str(item.get("owner_actor", "")),
+                        )
+                    )
+        raw_facet_instrs = payload.get("triggered-facet-instructions", ())
+        facet_instr_list: list[tuple[str, str]] = []
+        if isinstance(raw_facet_instrs, list):
+            for pair in raw_facet_instrs:
+                if isinstance(pair, (list, tuple)) and len(pair) >= 2:
+                    facet_instr_list.append((str(pair[0]), str(pair[1])))
         return OrgSessionSnapshot(
             schema=str(payload["schema"]),
             entry_path=str(payload["entry-path"]),
@@ -713,11 +810,15 @@ class OrgWorkspaceClient:
             persisted_discharged_ids=tuple(
                 str(x) for x in payload.get("persisted-discharged-ids", ())
             ),
+            actionable_obligations=tuple(actionable_list),
+            triggered_facet_instructions=tuple(facet_instr_list),
             flash_guidance_prompt=str(payload.get("flash-guidance-prompt", "")),
             viewer_actor_id=viewer_val,
             budget_max_bytes=budget_max_val,
             budget_shed_count=int(payload.get("budget-shed-count", 0) or 0),
             zone1_prefix_digest=str(payload.get("zone1-prefix-digest", "")),
+            zone1_prefix_text=str(payload.get("zone1-prefix-text", "")),
+            zone2_frontier_text=str(payload.get("zone2-frontier-text", "")),
             omission_receipt=tuple(omission_entries),
             compression_metrics=comp_metrics,
             action_authorized=False,
@@ -1244,3 +1345,131 @@ class OrgBoundWorkspaceHandle:
 
     def evict_cache(self) -> int:
         return self.client.evict_cache(self.workspace_root)
+
+    def turn_driver(
+        self,
+        entry_rel_path: str,
+        *,
+        viewer_actor_id: str | None = None,
+        max_disclosed_bytes: int | None = None,
+    ) -> OrgProgressiveTurnDriver:
+        """Creates a closed-loop Two-Zone progressive turn driver bound to `entry_rel_path`."""
+        return OrgProgressiveTurnDriver(
+            handle=self,
+            entry_rel_path=entry_rel_path,
+            viewer_actor_id=viewer_actor_id,
+            max_disclosed_bytes=max_disclosed_bytes,
+        )
+
+
+class OrgProgressiveTurnDriver:
+    """Thin zero-domain-logic closed-loop Agent turn driver over `OrgBoundWorkspaceHandle`.
+
+    Every semantic decision (Orgize parsing, ASCENT frontier solve, attestation
+    verification, SQLite WAL writeback) stays strictly inside the Gerbil Scheme host.
+    Relies on Stage 12/13 durable disk attestations so subsequent turns observe the
+    updated frontier purely from disk with ZERO carried-over in-memory evidence.
+    """
+
+    def __init__(
+        self,
+        handle: OrgBoundWorkspaceHandle,
+        entry_rel_path: str,
+        *,
+        viewer_actor_id: str | None = None,
+        max_disclosed_bytes: int | None = None,
+    ) -> None:
+        self.handle = handle
+        self.entry_rel_path = entry_rel_path
+        self.viewer_actor_id = viewer_actor_id
+        self.max_disclosed_bytes = max_disclosed_bytes
+        self._history: list[OrgTurnMetrics] = []
+        self._baseline_zone1_digest: str | None = None
+        self._last_snapshot: OrgSessionSnapshot | None = None
+
+    @property
+    def history(self) -> tuple[OrgTurnMetrics, ...]:
+        return tuple(self._history)
+
+    @property
+    def last_snapshot(self) -> OrgSessionSnapshot | None:
+        return self._last_snapshot
+
+    @property
+    def kv_prefix_stable(self) -> bool:
+        if not self._history:
+            return True
+        first = self._history[0].zone1_prefix_digest
+        return all(m.zone1_prefix_digest == first for m in self._history)
+
+    @property
+    def mean_compression_ratio_pct(self) -> float:
+        if not self._history:
+            return 0.0
+        return sum(m.compression_ratio_pct for m in self._history) / len(self._history)
+
+    def _record_snapshot(self, snap: OrgSessionSnapshot) -> OrgAgentTurnPacket:
+        self._last_snapshot = snap
+        kv_hit = (
+            self._baseline_zone1_digest is not None
+            and snap.zone1_prefix_digest == self._baseline_zone1_digest
+        )
+        if self._baseline_zone1_digest is None and snap.zone1_prefix_digest:
+            self._baseline_zone1_digest = snap.zone1_prefix_digest
+        comp = snap.compression_metrics
+        self._history.append(
+            OrgTurnMetrics(
+                turn_index=len(self._history) + 1,
+                discharged_count=len(snap.discharged_obligation_ids),
+                active_frontier_count=len(snap.active_frontier_obligation_ids),
+                raw_org_bytes=comp.raw_org_bytes if comp is not None else 0,
+                disclosed_slice_bytes=comp.disclosed_slice_bytes if comp is not None else 0,
+                compression_ratio_pct=comp.compression_ratio_pct if comp is not None else 0,
+                zone1_prefix_digest=snap.zone1_prefix_digest,
+                kv_prefix_cache_hit=kv_hit,
+            )
+        )
+        return snap.to_turn_packet()
+
+    def observe(
+        self,
+        *,
+        drill_downs: Mapping[str, int] | None = None,
+        signals: Sequence[str] = (),
+        focus_property_ids: Sequence[str] = (),
+    ) -> OrgAgentTurnPacket:
+        """Observes the live progressive frontier purely from disk (ZERO carried-over evidence)."""
+        snap = self.handle.inspect(
+            self.entry_rel_path,
+            signals=signals,
+            focus_property_ids=focus_property_ids,
+            drill_downs=drill_downs,
+            viewer_actor_id=self.viewer_actor_id,
+            max_disclosed_bytes=self.max_disclosed_bytes,
+        )
+        return self._record_snapshot(snap)
+
+    def drill_down(
+        self, node_ids: Sequence[str], *, level: int = 3
+    ) -> OrgAgentTurnPacket:
+        """Losslessly drills down on omitted Org nodes from the Omission Receipt."""
+        return self.observe(drill_downs={nid: level for nid in node_ids})
+
+    def submit_and_commit(
+        self,
+        evidence: Sequence[OrgEvidenceSpec],
+        *,
+        proposer_role: TrustRole = "observed-fact",
+        task_id: str = "py-turn-driver",
+        worktree: str = "wt/driver",
+    ) -> tuple[OrgMutationReceipt, OrgAgentTurnPacket]:
+        """Atomically persists verified discharge attestations to disk and observes the next frontier."""
+        rcpt = self.handle.project_and_commit(
+            self.entry_rel_path,
+            evidence=evidence,
+            proposer_role=proposer_role,
+            task_id=task_id,
+            worktree=worktree,
+        )
+        pkt = self.observe()
+        return rcpt, pkt

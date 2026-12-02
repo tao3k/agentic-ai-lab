@@ -32,6 +32,7 @@ import «68-persistent-jsonl-host-session-isolation»
 import «69-incremental-subtree-contract-and-session-cache»
 import «70-frontier-progressive-disclosure-and-omission-completeness»
 import «71-attested-durable-discharge-actor-scope-and-budget-shedding»
+import «72-consumer-local-imported-attestation-and-turn-packet-soundness»
 import «47-end-to-end-context-governance-assurance-closure»
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -73,6 +74,7 @@ run_cmd do
     `IncrementalSubtreeContractAndSessionCache,
     `FrontierProgressiveDisclosureAmplification,
     `AttestedDurableDischargeAndBudgetGovernance,
+    `ConsumerLocalImportedAttestationAndTurnPacket,
     `EndToEndContextGovernanceClosure
   ]
   let mut declCount : Nat := 0

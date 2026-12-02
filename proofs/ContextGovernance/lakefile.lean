@@ -43,5 +43,6 @@ lean_lib ContextGovernanceChain where
     `«69-incremental-subtree-contract-and-session-cache»,
     `«70-frontier-progressive-disclosure-and-omission-completeness»,
     `«71-attested-durable-discharge-actor-scope-and-budget-shedding»,
+    `«72-consumer-local-imported-attestation-and-turn-packet-soundness»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]

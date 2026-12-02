@@ -373,6 +373,8 @@
                        (dischargeEvidenceCsv (string-copy (or (field-of r "property:DISCHARGE_EVIDENCE_IDS") "")))
                        (dischargeTrustTier (string-copy (or (field-of r "property:DISCHARGE_TRUST_TIER") "")))
                        (dischargeReceipt (string-copy (or (field-of r "property:DISCHARGE_RECEIPT") "")))
+                       (attestationLedger (string-copy (or (field-of r "property:ATTESTATION_LEDGER") "")))
+                       (attestedImportedDischarges (string-copy (or (field-of r "property:ATTESTED_IMPORTED_DISCHARGES") "")))
                        (byteStart (.ref r 'start))
                        (byteEnd (.ref r 'end)))
                   (let-values (((scheduledRaw scheduledEpoch) (find-plan "SCHEDULED"))
@@ -404,6 +406,7 @@
                             claimOwnerActor claimState
                             frontierStatus dischargedAtCut
                             dischargeEvidenceCsv dischargeTrustTier dischargeReceipt
+                            attestationLedger attestedImportedDischarges
                             byteStart byteEnd)))
                     (add-edge! src-node-id qid 'HAS_HEADLINE)
                     (let (parent-h (enclosing-headline-record r by-id))

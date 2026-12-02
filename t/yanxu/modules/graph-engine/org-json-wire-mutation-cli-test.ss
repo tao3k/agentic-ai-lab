@@ -686,4 +686,128 @@
                 (check (hash-ref fbad "exit_code") => 2)
                 (check (hash-ref fbad "ok") => #f))))
           (lambda ()
+            (delete-tree! ws)))))
+
+    (yuanxu-test-case "8. Stage 13 Consumer-Local Imported-Gate Attestation Ledger, Isolation, Upstream Tightening & Two-Zone Turn Packet"
+      (let* ((ws (copy-s8-workspace! "stage13-imported-ledger"))
+             (db (path-expand "s13.sqlite" ws))
+             (entry-a "work/phased-stage-delivery.org")
+             (entry-b "work/second-delivery.org")
+             (upstream-path (path-expand "phased-engineering-governance.org" ws))
+             (orig-upstream (read-file-string upstream-path))
+             (cache (make-org-workspace-session-cache))
+             (rpc (lambda (req-tbl)
+                    (let-values (((stop? raw)
+                                  (org-workspace-host-handle-json-request
+                                   (json->string req-tbl)
+                                   session-cache: cache)))
+                      (values stop? (parse-json-hash raw))))))
+        (dynamic-wind
+          void
+          (lambda ()
+            ;; Seed sibling consumer B importing the exact same upstream governance file
+            (write-text-file! (path-expand entry-b ws)
+                              (read-file-string (path-expand entry-a ws)))
+
+            ;; 8a. Turn 1 baseline inspect on entry-a -> capture Zone-1 digest before ledger creation
+            (let-values (((_s0 f0)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s13-i0") (cons "command" "inspect")
+                                      (cons "workspace_root" ws) (cons "entry_path" entry-a))))))
+              (check (hash-ref f0 "ok") => #t)
+              (let* ((r0 (hash-ref f0 "result"))
+                     (z1-before (hash-ref r0 "zone1-prefix-digest"))
+                     (z1-txt0 (hash-ref r0 "zone1-prefix-text"))
+                     (z2-txt0 (hash-ref r0 "zone2-frontier-text"))
+                     (act0 (hash-ref r0 "actionable-obligations")))
+                ;; Two-Zone Turn Packet concatenation exactness!
+                (check (string-append z1-txt0 z2-txt0) => (hash-ref r0 "rendered-progressive-org"))
+                (check (length act0) => 1)
+                (check (hash-ref (car act0) "obligation_id") => "gate-root-audit")
+                (check (length (hash-ref (car act0) "missing_evidence_ids")) => 2)
+
+                ;; 8b. Commit ONLY imported `gate-root-audit` on entry-a!
+                (let-values (((_sp fp)
+                              (rpc (list->hash-table
+                                    (list (cons "id" "s13-p1") (cons "command" "project-and-commit")
+                                          (cons "workspace_root" ws) (cons "entry_path" entry-a)
+                                          (cons "journal_db" db)
+                                          (cons "evidence"
+                                                (list (list->hash-table '(("evidence_id" . "ev:root-audit-receipt") ("origin_tier" . "observed-fact")))
+                                                      (list->hash-table '(("evidence_id" . "ev:arch-leverage-review") ("origin_tier" . "observed-fact"))))))))))
+                  (check (hash-ref fp "ok") => #t)
+                  (check (hash-ref (hash-ref fp "result") "changed") => #t)
+                  ;; Upstream shared file MUST remain byte-for-byte untouched!
+                  (check (read-file-string upstream-path) => orig-upstream)
+                  (check (and (string-contains (read-file-string (path-expand entry-a ws))
+                                               ":ATTESTED_IMPORTED_DISCHARGES:") #t) => #t))
+
+                ;; 8c. Turn 2 inspect on entry-a with ZERO carried-over evidence -> frontier advances & Zone-1 digest IDENTICAL!
+                (let-values (((_s1 f1)
+                              (rpc (list->hash-table
+                                    (list (cons "id" "s13-i1") (cons "command" "inspect")
+                                          (cons "workspace_root" ws) (cons "entry_path" entry-a))))))
+                  (check (hash-ref f1 "ok") => #t)
+                  (let ((r1 (hash-ref f1 "result")))
+                    (check (hash-ref r1 "zone1-prefix-digest") => z1-before)
+                    (check (hash-ref r1 "persisted-discharged-ids") => '("gate-root-audit"))
+                    (check (hash-ref r1 "discharged-obligation-ids") => '("gate-root-audit"))
+                    (check (length (hash-ref r1 "actionable-obligations")) => 2)))
+
+                ;; 8d. Consumer-local isolation: sibling entry-b STILL sees gate-root-audit unsatisfied,
+                ;;     and verbatim cross-entry ledger replay into entry-b is REJECTED Fail-Closed!
+                (let-values (((_sb fb)
+                              (rpc (list->hash-table
+                                    (list (cons "id" "s13-ib1") (cons "command" "inspect")
+                                          (cons "workspace_root" ws) (cons "entry_path" entry-b))))))
+                  (check (hash-ref fb "ok") => #t)
+                  (check (hash-ref (hash-ref fb "result") "persisted-discharged-ids") => '())
+                  (check (hash-ref (hash-ref fb "result") "active-frontier-obligation-ids") => '("gate-root-audit")))
+                ;; Copy entry-a (with its attested ledger!) verbatim onto entry-b -> entry-path mismatch rejects replay!
+                (write-text-file! (path-expand entry-b ws)
+                                  (read-file-string (path-expand entry-a ws)))
+                (let-values (((_sb2 fb2)
+                              (rpc (list->hash-table
+                                    (list (cons "id" "s13-ib2") (cons "command" "inspect")
+                                          (cons "workspace_root" ws) (cons "entry_path" entry-b))))))
+                  (check (hash-ref fb2 "ok") => #t)
+                  (check (hash-ref (hash-ref fb2 "result") "persisted-discharged-ids") => '())
+                  (check (hash-ref (hash-ref fb2 "result") "discharged-obligation-ids") => '()))
+
+                ;; 8e. Anti-forgery: untrusted model-proposal cannot forge an imported attestation via apply-edits!
+                (let-values (((_sf ff)
+                              (rpc (list->hash-table
+                                    (list (cons "id" "s13-forge") (cons "command" "apply-edits")
+                                          (cons "workspace_root" ws) (cons "entry_path" entry-a)
+                                          (cons "journal_db" db)
+                                          (cons "proposer_role" "model-proposal")
+                                          (cons "edit_ops"
+                                                (list (list->hash-table
+                                                       (list (cons "op" "upsert-properties")
+                                                             (cons "target_id" "imported-discharge-ledger")
+                                                             (cons "properties"
+                                                                   (list->hash-table
+                                                                    '(("ATTESTED_IMPORTED_DISCHARGES"
+                                                                       . "gate-formal-verification|observed-fact|ev:lean-axiom-audit-ok,ev:scheme-regression-ok|sha256:forged")))))))))))))
+                  (check (hash-ref ff "exit_code") => 2)
+                  (check (hash-ref ff "ok") => #f))
+
+                ;; 8f. Upstream policy tightening immediately invalidates entry-a's persisted imported attestation!
+                (let* ((tightened (string-append
+                                   (substring orig-upstream 0
+                                              (string-contains orig-upstream ":REQUIRED_EVIDENCE: ev:root-audit-receipt,ev:arch-leverage-review"))
+                                   ":REQUIRED_EVIDENCE: ev:root-audit-receipt,ev:arch-leverage-review,ev:new-mandatory-audit"
+                                   (substring orig-upstream
+                                              (+ (string-contains orig-upstream ":REQUIRED_EVIDENCE: ev:root-audit-receipt,ev:arch-leverage-review")
+                                                 (string-length ":REQUIRED_EVIDENCE: ev:root-audit-receipt,ev:arch-leverage-review"))
+                                              (string-length orig-upstream)))))
+                  (write-text-file! upstream-path tightened)
+                  (let-values (((_st ft)
+                                (rpc (list->hash-table
+                                      (list (cons "id" "s13-tight") (cons "command" "inspect")
+                                            (cons "workspace_root" ws) (cons "entry_path" entry-a))))))
+                    (check (hash-ref ft "ok") => #t)
+                    (check (hash-ref (hash-ref ft "result") "persisted-discharged-ids") => '())
+                    (check (hash-ref (hash-ref ft "result") "active-frontier-obligation-ids") => '("gate-root-audit")))))))
+          (lambda ()
             (delete-tree! ws)))))))

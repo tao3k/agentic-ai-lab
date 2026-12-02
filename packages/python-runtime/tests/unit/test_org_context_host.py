@@ -806,5 +806,109 @@ def test_stage12_attested_durable_discharge_actor_scope_and_budget_shedding(
     )
 
 
+def test_stage13_consumer_local_imported_ledger_and_progressive_turn_driver(
+    tmp_path: Path,
+) -> None:
+    """Falsifiable Stage 13 4-turn multi-file closed loop via `OrgProgressiveTurnDriver`."""
+    from agentic_ai_lab_runtime.graph_engine import (
+        OrgActionableObligation,
+        OrgAgentTurnPacket,
+        OrgProgressiveTurnDriver,
+    )
+
+    ws = _seed_workspace(tmp_path / "stage13_ws")
+    db = tmp_path / "stage13.sqlite"
+    entry = "work/phased-stage-delivery.org"
+    sibling = "work/sibling-delivery.org"
+    (ws / sibling).write_text((ws / entry).read_text(encoding="utf-8"), encoding="utf-8")
+    upstream_file = ws / "phased-engineering-governance.org"
+    orig_upstream_bytes = upstream_file.read_bytes()
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        h = client.for_workspace(ws, db)
+        driver = h.turn_driver(entry)
+        assert isinstance(driver, OrgProgressiveTurnDriver)
+
+        # Turn 1: Observe initial multi-file frontier (ZERO manual signals)
+        pkt1 = driver.observe()
+        assert isinstance(pkt1, OrgAgentTurnPacket)
+        assert pkt1.action_authorized is False
+        assert driver.last_snapshot is not None
+        assert pkt1.zone1_prefix_text + pkt1.zone2_frontier_text == driver.last_snapshot.rendered_progressive_org
+        assert len(pkt1.actionable_obligations) == 1
+        assert isinstance(pkt1.actionable_obligations[0], OrgActionableObligation)
+        assert pkt1.actionable_obligations[0].obligation_id == "gate-root-audit"
+        assert set(pkt1.actionable_obligations[0].missing_evidence_ids) == {
+            "ev:root-audit-receipt",
+            "ev:arch-leverage-review",
+        }
+
+        # Turn 1b: Lossless drill-down on omitted thinking trace keeps KV-prefix cache hit!
+        pkt1_drill = driver.drill_down(["gate-root-audit"], level=3)
+        assert "Are we touching the semantic owner" in pkt1_drill.zone2_frontier_text
+        assert driver.history[-1].kv_prefix_cache_hit is True
+
+        # Turn 2: Commit ONLY imported gate-root-audit -> persisted in entry ledger, upstream untouched!
+        rcpt2, pkt2 = driver.submit_and_commit(
+            (
+                OrgEvidenceSpec("ev:root-audit-receipt", "ok", "observed-fact"),
+                OrgEvidenceSpec("ev:arch-leverage-review", "ok", "observed-fact"),
+            )
+        )
+        assert rcpt2.ok is True and rcpt2.changed is True
+        assert upstream_file.read_bytes() == orig_upstream_bytes
+        assert driver.history[-1].kv_prefix_cache_hit is True
+        assert {o.obligation_id for o in pkt2.actionable_obligations} == {
+            "gate-adversarial-anti-defensive",
+            "gate-native-clean-impl",
+        }
+
+        # Turn 3: Commit gates 2 & 3 (both imported!) -> ZERO carried-over evidence from Turn 2!
+        rcpt3, pkt3 = driver.submit_and_commit(
+            (
+                OrgEvidenceSpec("ev:adversarial-negative-controls", "ok", "observed-fact"),
+                OrgEvidenceSpec("ev:anti-defensive-audit", "ok", "observed-fact"),
+                OrgEvidenceSpec("ev:zero-hardcode-check", "ok", "observed-fact"),
+                OrgEvidenceSpec("ev:native-typed-gerbil-check", "ok", "observed-fact"),
+                OrgEvidenceSpec("ev:no-reinvented-lib-check", "ok", "observed-fact"),
+            )
+        )
+        assert rcpt3.ok is True and rcpt3.changed is True
+        assert upstream_file.read_bytes() == orig_upstream_bytes
+        assert {o.obligation_id for o in pkt3.actionable_obligations} == {
+            "gate-stage-architecture",
+            "gate-formal-verification",
+        }
+
+        # Turn 4: Commit local entry gate `gate-stage-architecture` (`* DONE`) WITHOUT replaying Turns 1-3 evidence!
+        rcpt4, pkt4 = driver.submit_and_commit(
+            (OrgEvidenceSpec("ev:stage-arch-design-ok", "ok", "observed-fact"),)
+        )
+        assert rcpt4.ok is True and rcpt4.changed is True
+        assert driver.last_snapshot is not None
+        assert "gate-stage-architecture" in driver.last_snapshot.discharged_obligation_ids
+        assert "gate-root-audit" in driver.last_snapshot.persisted_discharged_ids
+        assert "gate-stage-architecture" in driver.last_snapshot.persisted_discharged_ids
+        assert {o.obligation_id for o in pkt4.actionable_obligations} == {"gate-formal-verification"}
+
+        # End-to-end KV-prefix stability across ALL 5 observations (including ledger creation & updates!)
+        assert driver.kv_prefix_stable is True
+        assert driver.mean_compression_ratio_pct >= 70.0
+
+        # Sibling consumer isolation: `work/sibling-delivery.org` STILL sees `gate-root-audit` unsatisfied!
+        sib_snap = h.inspect(sibling)
+        assert sib_snap.persisted_discharged_ids == ()
+        assert sib_snap.active_frontier_obligation_ids == ("gate-root-audit",)
+
+        print(
+            f"\nSTAGE13-4TURN-LOOP turns={len(driver.history)} "
+            f"kv_stable={driver.kv_prefix_stable} "
+            f"mean_compression={driver.mean_compression_ratio_pct:.1f}% "
+            f"persisted_total={len(driver.last_snapshot.persisted_discharged_ids)} "
+            f"zone1={pkt1.zone1_prefix_digest[:16]}..."
+        )
+
+
+
 
 

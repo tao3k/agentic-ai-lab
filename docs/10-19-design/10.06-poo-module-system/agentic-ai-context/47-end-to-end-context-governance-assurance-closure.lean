@@ -32,6 +32,7 @@ import «68-persistent-jsonl-host-session-isolation»
 import «69-incremental-subtree-contract-and-session-cache»
 import «70-frontier-progressive-disclosure-and-omission-completeness»
 import «71-attested-durable-discharge-actor-scope-and-budget-shedding»
+import «72-consumer-local-imported-attestation-and-turn-packet-soundness»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:

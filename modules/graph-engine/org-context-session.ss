@@ -26,7 +26,7 @@
 (import (only-in :clan/poo/object .def .o .ref .slot? object?)
         (only-in :clan/poo/type Type. define-type)
         (only-in :std/encoding/json json->string)
-        (only-in :std/list/list every find)
+        (only-in :std/list/list every filter find)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
                  agentic-ai-lab-ai-agentic-context-trust-role?)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
@@ -49,6 +49,7 @@
         org-context-session-project-frontier
         org-context-session-advance-from-writeback
         org-context-session->wire-alist
+        org-context-session->turn-packet
         org-context-session->json-string)
 
 (def (opt-ref obj key default)
@@ -354,6 +355,55 @@
         (marlin-handoff := handoff)
         (action-authorized? := #f))))
 
+(def (compute-actionable-obligations-wire fused dg) => :list
+  (let* ((og (.ref fused 'obligation-graph))
+         (frontier (.ref fused 'frontier))
+         (active-obs (opt-ref frontier 'active-frontier-obligations '()))
+         (live-ev (obligation-graph-live-evidence og))
+         (disc-by-pid (make-hash-table)))
+    (for-each
+     (lambda (d)
+       (let ((pid (opt-ref d 'propertyId "")))
+         (unless (string-empty? pid)
+           (hash-put! disc-by-pid pid d))))
+     (opt-ref dg 'headlineDisclosures '()))
+    (let (res
+          (let loop ((rest active-obs) (acc '()))
+            (if (null? rest)
+              (reverse acc)
+              (let* ((ob (car rest))
+                     (oid (.ref ob 'obligation-id))
+                     (d (hash-get disc-by-pid oid))
+                     (frole (if d (opt-ref d 'frontierRole 'active-frontier) 'active-frontier)))
+                (if (eq? frole 'peer-owned)
+                  (loop (cdr rest) acc)
+                  (let* ((min-role (opt-ref ob 'min-trust-role 'observed-fact))
+                         (min-rank (evidence-authority-rank min-role))
+                         (req-ev (.ref ob 'required-evidence-ids))
+                         (missing-ev
+                          (filter
+                           (lambda (eid)
+                             (not (find (lambda (e)
+                                          (and (equal? (.ref e 'evidence-id) eid)
+                                               (eq? (.ref e 'endorsed?) #t)
+                                               (not (.ref e 'retracted?))
+                                               (>= (evidence-authority-rank (.ref e 'origin-tier)) min-rank)))
+                                        live-ev)))
+                           req-ev))
+                         (depth (if d (.ref d 'depth) (opt-ref ob 'disclosure-floor 2)))
+                         (owner (if d (opt-ref d 'ownerActor "") ""))
+                         (entry
+                          (list->hash-table
+                           (list (cons "obligation_id" oid)
+                                 (cons "title" (opt-ref ob 'title oid))
+                                 (cons "required_evidence_ids" req-ev)
+                                 (cons "missing_evidence_ids" missing-ev)
+                                 (cons "min_trust_role" (symbol->string min-role))
+                                 (cons "disclosure_depth" depth)
+                                 (cons "owner_actor" owner)))))
+                    (loop (cdr rest) (cons entry acc))))))))
+      (using (res : :list) res))))
+
 ;;; Flat, POO-free wire alist projection for CLI, IDE, and Marlin C-ABI consumers.
 (def (org-context-session->wire-alist (session :~ org-context-session?))
   (let* ((ig (.ref session 'import-graph))
@@ -390,6 +440,7 @@
                      (list fid-str instr))
                    (list (if (symbol? f) (symbol->string f) f) "")))
                raw-facets))
+         (actionable-wire (compute-actionable-obligations-wire fused dg))
          (raw-omissions (opt-ref fused 'omission-receipt '()))
          (omission-wire
           (map (lambda (e)
@@ -410,6 +461,8 @@
                  (cons "omitted_bytes" (opt-ref fused 'omitted-bytes 0))
                  (cons "compression_ratio_pct" (opt-ref fused 'compression-ratio-pct 0)))))
          (zone1-dig (opt-ref fused 'zone1-prefix-digest ""))
+         (zone1-txt (opt-ref fused 'zone1-prefix-text ""))
+         (zone2-txt (opt-ref fused 'zone2-frontier-text ""))
          (viewer-actor (opt-ref fused 'viewer-actor-id #f))
          (budget-max (opt-ref fused 'max-disclosed-bytes #f))
          (budget-shed (opt-ref fused 'budget-shed-count 0))
@@ -436,6 +489,7 @@
      (cons 'active-frontier-obligation-ids active-frontier)
      (cons 'horizon-blocked-obligation-ids horizon-blocked)
      (cons 'blocked-obligation-ids blocked)
+     (cons 'actionable-obligations actionable-wire)
      (cons 'triggered-facets facets)
      (cons 'triggered-facet-instructions facet-instructions)
      (cons 'flash-guidance-prompt guidance)
@@ -443,11 +497,35 @@
      (cons 'budget-max-bytes (or budget-max 0))
      (cons 'budget-shed-count budget-shed)
      (cons 'zone1-prefix-digest zone1-dig)
+     (cons 'zone1-prefix-text zone1-txt)
+     (cons 'zone2-frontier-text zone2-txt)
      (cons 'omission-receipt omission-wire)
      (cons 'compression-metrics compression-wire)
      (cons 'max-disclosure-depth (.ref fused 'max-disclosure-depth))
      (cons 'rendered-progressive-org (.ref fused 'rendered-progressive-org))
      (cons 'action-authorized? #f))))
+
+;;; Projects a solved `OrgContextSession.` into a Two-Zone LLM/Agent Turn Packet
+;;; (`zone1-prefix-text` for provider KV-cache + `zone2-frontier-text` for volatile
+;;; active frontier + structured `actionable-obligations` & `omission-receipt`).
+(def (org-context-session->turn-packet (session :~ org-context-session?))
+  (let ((wire (org-context-session->wire-alist session)))
+    (.o (kind := 'agentic-ai-lab.graph-engine.org-agent-turn-packet.v1)
+        (entry-path := (cdr (assq 'entry-path wire)))
+        (cut := (cdr (assq 'cut wire)))
+        (generation := (cdr (assq 'generation wire)))
+        (frontier-mode := (cdr (assq 'frontier-mode wire)))
+        (zone1-prefix-text := (cdr (assq 'zone1-prefix-text wire)))
+        (zone1-prefix-digest := (cdr (assq 'zone1-prefix-digest wire)))
+        (zone2-frontier-text := (cdr (assq 'zone2-frontier-text wire)))
+        (actionable-obligations := (cdr (assq 'actionable-obligations wire)))
+        (omission-receipt := (cdr (assq 'omission-receipt wire)))
+        (triggered-facet-instructions := (cdr (assq 'triggered-facet-instructions wire)))
+        (compression-metrics := (cdr (assq 'compression-metrics wire)))
+        (viewer-actor-id := (cdr (assq 'viewer-actor-id wire)))
+        (budget-max-bytes := (cdr (assq 'budget-max-bytes wire)))
+        (budget-shed-count := (cdr (assq 'budget-shed-count wire)))
+        (action-authorized? := #f))))
 
 (def (wire-value->json-datum v)
   (cond

@@ -71,6 +71,9 @@
         agent-org-admission-receipt?
         org-context->obligation-graph
         compute-org-discharge-receipt
+        compute-org-imported-discharge-receipt
+        parse-imported-discharge-ledger
+        format-imported-discharge-ledger
         compiled-graph-effective-evidence
         fused-ascent-reconcile-and-disclose
         compiled-graph-matches-entry-text?
@@ -294,6 +297,28 @@
                         trust-tier)))
     (using (s : :string) s)))
 
+;;; Canonical SHA-256 commitment for a consumer-local imported-gate discharge
+;;; attestation strictly bound to `(entry-path, ob-id, req-ev, min-role,
+;;; premises, ev-ids, trust-tier)` — Lean 4 Slice 72 Section 1.
+(def (compute-org-imported-discharge-receipt
+      (entry-path : :string)
+      (ob-id : :string)
+      (req-ev : :list)
+      (min-role : :symbol)
+      (premises : :list)
+      (ev-ids : :list)
+      (trust-tier : :symbol)) => :string
+  (let* ((norm-entry (normalize-confined-org-path "" entry-path))
+         (s (digest (list 'org-imported-discharge-receipt.v1
+                          norm-entry
+                          ob-id
+                          (sort-unique-strings req-ev)
+                          min-role
+                          (sort-unique-strings premises)
+                          (sort-unique-strings ev-ids)
+                          trust-tier))))
+    (using (s : :string) s)))
+
 (def (parse-optional-trust-role-or-false (raw : :string))
   (let (trimmed (string-trim raw))
     (if (string-empty? trimmed)
@@ -301,32 +326,91 @@
       (let (sym (string->symbol trimmed))
         (and (agentic-ai-lab-ai-agentic-context-trust-role? sym) sym)))))
 
+;;; Parses `:ATTESTED_IMPORTED_DISCHARGES:` (`ob-id|tier|ev1,ev2|receipt;...`)
+;;; Fail-Closed into an alist `((ob-id . (tier-sym ev-ids receipt)) ...)`.
+(def (parse-imported-discharge-ledger (raw : :string)) => :list
+  (if (string-empty? (string-trim raw))
+    '()
+    (filter-map
+     (lambda (rec)
+       (let ((trimmed (string-trim rec)))
+         (and (not (string-empty? trimmed))
+              (let ((parts (string-split trimmed #\|)))
+                (and (fx= (length parts) 4)
+                     (let* ((oid (string-trim (car parts)))
+                            (tier (parse-optional-trust-role-or-false (cadr parts)))
+                            (evs (sort-unique-strings (split-csv-strings (caddr parts))))
+                            (rcpt (string-trim (cadddr parts))))
+                       (and (not (string-empty? oid))
+                            (symbol? tier)
+                            (pair? evs)
+                            (not (string-empty? rcpt))
+                            (cons oid (list tier evs rcpt)))))))))
+     (string-split raw #\;))))
+
+;;; Canonically encodes an imported-gate attestation alist sorted by `ob-id`.
+(def (format-imported-discharge-ledger (entries : :list)) => :string
+  (let ((sorted (list-sort (lambda (a b) (string<? (car a) (car b))) entries)))
+    (string-join
+     (map (lambda (entry)
+            (let* ((oid (car entry))
+                   (meta (cdr entry))
+                   (tier (car meta))
+                   (evs (sort-unique-strings (cadr meta)))
+                   (rcpt (caddr meta)))
+              (string-append oid "|" (symbol->string tier) "|"
+                             (string-join evs ",") "|" rcpt)))
+          sorted)
+     "; ")))
+
+;;; Extracts consumer-local imported-gate attestations ONLY from `canonical-entry`'s
+;;; own `:ATTESTATION_LEDGER: imported-gates` headlines (`ob-id -> (tier evs rcpt)`).
+(def (extract-entry-imported-attestations (headlines : :list) (canonical-entry : :string))
+  (let ((tbl (make-hash-table)))
+    (for-each
+     (lambda (h)
+       (when (and (equal? (.ref h 'sourceId) canonical-entry)
+                  (equal? (string-trim (opt-ref h 'attestationLedger "")) "imported-gates"))
+         (for-each
+          (lambda (pr)
+            (hash-put! tbl (car pr) (cdr pr)))
+          (parse-imported-discharge-ledger (opt-ref h 'attestedImportedDischarges "")))))
+     headlines)
+    tbl))
+
 ;;; Verifies an Org headline's persisted discharge properties strictly Fail-Closed
-;;; (Slice 71 Section 1). Returns `(values valid? synthesized-evidence-facts)`.
+;;; (Slices 71 & 72):
+;;;   - Entry-local headline: `todoType=done` + `FRONTIER_STATUS=discharged` + valid `:DISCHARGE_RECEIPT:`.
+;;;   - Imported upstream headline: entry-local ledger attestation bound to `canonical-entry`!
+;;; Returns `(values valid? synthesized-evidence-facts)`.
 (def (verify-persisted-headline-discharge
       h
+      (canonical-entry : :string)
+      (imported-attestations :~ hash-table?)
       (pid : :string)
       (req-ev : :list)
       (min-role : :symbol)
       (premises : :list)
       (allowed-persisted-ids : :t))
-  (let* ((todo-type (string-trim (opt-ref h 'todoType "")))
+  (let* ((allowed? (or (eq? allowed-persisted-ids #t)
+                       (and (list? allowed-persisted-ids)
+                            (and (member pid allowed-persisted-ids) #t))))
+         (todo-type (string-trim (opt-ref h 'todoType "")))
          (fstatus (string-trim (opt-ref h 'frontierStatus "")))
          (rcpt (string-trim (opt-ref h 'dischargeReceipt "")))
          (ev-ids (split-csv-strings (opt-ref h 'dischargeEvidenceCsv "")))
          (tier-sym (parse-optional-trust-role-or-false (opt-ref h 'dischargeTrustTier "")))
-         (allowed? (or (eq? allowed-persisted-ids #t)
-                       (and (list? allowed-persisted-ids)
-                            (and (member pid allowed-persisted-ids) #t)))))
-    (if (and allowed?
-             (equal? todo-type "done")
-             (equal? fstatus "discharged")
-             (not (string-empty? rcpt))
-             (symbol? tier-sym)
-             (>= (evidence-authority-rank tier-sym) (evidence-authority-rank min-role))
-             (pair? req-ev)
-             (every (lambda (e) (and (member e ev-ids) #t)) req-ev)
-             (equal? rcpt (compute-org-discharge-receipt pid req-ev min-role premises ev-ids tier-sym)))
+         (direct-valid?
+          (and allowed?
+               (equal? todo-type "done")
+               (equal? fstatus "discharged")
+               (not (string-empty? rcpt))
+               (symbol? tier-sym)
+               (>= (evidence-authority-rank tier-sym) (evidence-authority-rank min-role))
+               (pair? req-ev)
+               (every (lambda (e) (and (member e ev-ids) #t)) req-ev)
+               (equal? rcpt (compute-org-discharge-receipt pid req-ev min-role premises ev-ids tier-sym)))))
+    (if direct-valid?
       (values #t
               (map (lambda (eid)
                      (make-evidence-fact
@@ -337,7 +421,33 @@
                       retracted?: #f
                       premise-ids: premises))
                    req-ev))
-      (values #f '()))))
+      (let ((imp-hit (and allowed?
+                          (not (equal? (.ref h 'sourceId) canonical-entry))
+                          (hash-get imported-attestations pid))))
+        (if (and imp-hit
+                 (let* ((imp-tier (car imp-hit))
+                        (imp-evs (cadr imp-hit))
+                        (imp-rcpt (caddr imp-hit)))
+                   (and (symbol? imp-tier)
+                        (>= (evidence-authority-rank imp-tier) (evidence-authority-rank min-role))
+                        (pair? req-ev)
+                        (every (lambda (e) (and (member e imp-evs) #t)) req-ev)
+                        (equal? imp-rcpt
+                                (compute-org-imported-discharge-receipt
+                                 canonical-entry pid req-ev min-role premises imp-evs imp-tier)))))
+          (let ((imp-tier (car imp-hit))
+                (imp-rcpt (caddr imp-hit)))
+            (values #t
+                    (map (lambda (eid)
+                           (make-evidence-fact
+                            eid
+                            (list 'persisted-imported-org-discharge canonical-entry pid imp-rcpt)
+                            origin-tier: imp-tier
+                            endorsed?: #t
+                            retracted?: #f
+                            premise-ids: premises))
+                         req-ev)))
+          (values #f '()))))))
 
 ;;; Pure, Fail-Closed single-source compiler from Org Context -> ObligationGraph.
 (def (org-context->obligation-graph
@@ -368,6 +478,10 @@
                    (.ref elem-graph 'source-texts)))
            (all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes (.ref elem-graph 'graph))))
            (headlines (filter (lambda (n) (eq? (.ref n 'label) 'OrgHeadline)) all-nodes))
+           (canonical-entry (if (org-import-graph? import-graph)
+                              (.ref import-graph 'entry-path)
+                              (normalize-confined-org-path "" source-id)))
+           (imported-attestations (extract-entry-imported-attestations headlines canonical-entry))
            (known-anchors (make-hash-table))
            (seen-ob-ids (make-hash-table))
            (seen-hyp-ids (make-hash-table))
@@ -412,7 +526,8 @@
                        (floor (parse-disclosure-floor-strict (opt-ref h 'disclosureFloorRaw "") pid)))
                    (let-values (((p-ok? p-facts)
                                  (verify-persisted-headline-discharge
-                                  h pid req-ev min-role premises allowed-persisted-ids)))
+                                  h canonical-entry imported-attestations
+                                  pid req-ev min-role premises allowed-persisted-ids)))
                      (when p-ok?
                        (set! persisted-ob-ids-rev (cons pid persisted-ob-ids-rev))
                        (for-each
@@ -479,6 +594,7 @@
                   mcp-manifest-healthy?: mcp-manifest-healthy?
                   max-reconcile-steps: max-reconcile-steps)))
         (.o (:: @ OrgCompiledContextGraph.)
+            (entry-path := canonical-entry)
             (obligation-graph := og)
             (org-element-graph := elem-graph)
             (import-graph)
@@ -500,6 +616,13 @@
   (let* ((elem-graph (.ref compiled 'org-element-graph))
          (all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes (.ref elem-graph 'graph))))
          (headlines (filter (lambda (n) (eq? (.ref n 'label) 'OrgHeadline)) all-nodes))
+         (ig (opt-ref compiled 'import-graph #f))
+         (canonical-entry
+          (cond
+           ((string? (opt-ref compiled 'entry-path #f)) (.ref compiled 'entry-path))
+           ((org-import-graph? ig) (.ref ig 'entry-path))
+           (else "")))
+         (imported-attestations (extract-entry-imported-attestations headlines canonical-entry))
          (caller-ev-ids (map (lambda (e) (.ref e 'evidence-id)) caller-evidence))
          (persisted-rev '())
          (persisted-ids-rev '()))
@@ -517,7 +640,9 @@
            (let ((min-role (parse-trust-role-strict min-role-raw pid))
                  (premises (split-csv-strings (opt-ref h 'premiseIdsCsv ""))))
              (let-values (((p-ok? p-facts)
-                           (verify-persisted-headline-discharge h pid req-ev min-role premises #t)))
+                           (verify-persisted-headline-discharge
+                            h canonical-entry imported-attestations
+                            pid req-ev min-role premises #t)))
                (when p-ok?
                  (set! persisted-ids-rev (cons pid persisted-ids-rev))
                  (for-each
@@ -582,6 +707,8 @@
         (disclosure-graph)
         (render-bundle)
         (rendered-progressive-org := rendered)
+        (zone1-prefix-text := (.ref render-bundle 'zone1-prefix-text))
+        (zone2-frontier-text := (.ref render-bundle 'zone2-frontier-text))
         (viewer-actor-id)
         (max-disclosed-bytes)
         (budget-shed-count := (.ref render-bundle 'budget-shed-count))
@@ -698,8 +825,17 @@
      (yuanxu-graph-nodes (.ref elem-graph 'graph)))
     tbl))
 
+(def (org-entry-imported-receipt-map elem-graph (canonical-entry : :string))
+  (let* ((all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes (.ref elem-graph 'graph))))
+         (headlines (filter (lambda (n) (eq? (.ref n 'label) 'OrgHeadline)) all-nodes))
+         (att-tbl (extract-entry-imported-attestations headlines canonical-entry))
+         (out (make-hash-table)))
+    (hash-for-each (lambda (oid meta) (hash-put! out oid (caddr meta))) att-tbl)
+    out))
+
 (def (audit-agent-org-mutation-downgrades
       (proposer-role : :symbol)
+      (canonical-entry : :string)
       before-ig after-ig
       before-og after-og
       before-elem-graph after-elem-graph
@@ -712,6 +848,8 @@
         (after-todo-map (org-headline-todo-type-map after-elem-graph))
         (before-rcpt-map (org-headline-discharge-receipt-map before-elem-graph))
         (after-rcpt-map (org-headline-discharge-receipt-map after-elem-graph))
+        (before-imp-map (org-entry-imported-receipt-map before-elem-graph canonical-entry))
+        (after-imp-map (org-entry-imported-receipt-map after-elem-graph canonical-entry))
         (discharged-ids (map (lambda (o) (.ref o 'obligation-id))
                              (.ref after-frontier 'discharged-obligations))))
     (for-each
@@ -765,6 +903,13 @@
                             (not (member oid discharged-ids)))
                    (set! violations
                      (cons (list 'forged-discharge-receipt-blocked oid before-role) violations)))
+                 (let ((before-imp (or (hash-get before-imp-map oid) ""))
+                       (after-imp (or (hash-get after-imp-map oid) "")))
+                   (when (and (not (string-empty? after-imp))
+                              (not (equal? after-imp before-imp))
+                              (not (member oid discharged-ids)))
+                     (set! violations
+                       (cons (list 'forged-imported-discharge-attestation-blocked oid before-role) violations))))
                  (for-each
                   (lambda (ev-id)
                     (unless (member ev-id (.ref after-ob 'required-evidence-ids))
@@ -907,7 +1052,8 @@
                  (after-og (.ref after-ccg 'obligation-graph))
                  (after-frontier (.ref (.ref after-res 'fused-disclosure) 'frontier))
                  (violations (audit-agent-org-mutation-downgrades
-                              proposer-role before-ig after-ig before-og after-og
+                              proposer-role canonical-path
+                              before-ig after-ig before-og after-og
                               (.ref before-ccg 'org-element-graph)
                               (.ref after-ccg 'org-element-graph)
                               after-frontier))

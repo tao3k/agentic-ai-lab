@@ -56,12 +56,12 @@ The central scientific claim is falsifiable and architectural:
 | KV-cache economics | Prefix invalidated on every edit or history rewrite | Inserting/removing skills mid-prompt invalidates KV cache | Two-Zone KV-Prefix-Stable rendering: frozen Zone-1 Topology Index (=zone1_prefix_digest= invariant across turns and =TODO->DONE= writebacks) followed by volatile Zone-2 Frontier & Omission Receipt |
 | State writeback & durability | Ephemeral chat transcript or fragile regex edits | No unified AST writeback or crash-safe journal | Official Orgize AST editor + Journal-First SQLite WAL + Marlin CAS atomic rename + multi-worktree fleet rebase with ASCENT byte-span conflict detection |
 
-* Core mathematical invariants (Lean 4 Slices 70–71 + Slices 61–69)
+* Core mathematical invariants (Lean 4 Slices 70–72 + Slices 61–69)
 
 All core invariants are mechanized in Lean 4 inside
 [[file:../../../../proofs/ContextGovernance/lakefile.lean][proofs/ContextGovernance]]
-and audited via =just check-context-governance-lake= (5,285 declarations across
-32 namespaces, zero =sorry=, zero custom axioms):
+and audited via =just check-context-governance-lake= (5,432 declarations across
+33 namespaces, zero =sorry=, zero custom axioms):
 
 ** Frontier vs. Horizon partition and breathing disclosure (Slice 70)
 
@@ -138,7 +138,38 @@ Defined in [[file:71-attested-durable-discharge-actor-scope-and-budget-shedding.
   Receipt entries (=drill_down_level = 3=), while =L3= safety/defeater/blocker/
   drill-down nodes are NEVER shed and Zone-1 prefix digest remains invariant.
 
-** End-to-end Stages 1–12 proof & implementation atlas
+** Consumer-local imported-gate attestation ledger & Two-Zone Turn Packet (Slice 72)
+
+Defined in [[file:72-consumer-local-imported-attestation-and-turn-packet-soundness.lean][72-consumer-local-imported-attestation-and-turn-packet-soundness.lean]]:
+
+- *Consumer-local isolation & upstream immutability*
+  (=consumer_local_isolation_blocks_cross_entry_replay=):
+  When a consumer work document (=work/task-A.org=) discharges an obligation
+  declared in a shared imported upstream policy (=../phased-engineering-governance.org=),
+  =project-frontier-to-org-edits= NEVER mutates the upstream file. Instead it
+  records an entry-path-bound SHA-256 attestation inside the consumer's own
+  Orgize-managed =:ATTESTATION_LEDGER: imported-gates= section. Sibling
+  consumers (=work/task-B.org=) remain completely isolated, and copying an
+  attestation verbatim across entry paths fails verification Fail-Closed.
+- *Upstream policy tightening sensitivity & anti-forgery*
+  (=upstream_policy_tightening_invalidates_consumer_attestation=,
+  =retracted_premise_reopens_imported_attestation=,
+  =forged_imported_attestation_blocked_fail_closed=):
+  Tightening upstream =:REQUIRED_EVIDENCE:= / =:MIN_TRUST_ROLE:= / =:PREMISE_IDS:=
+  or retracting a premise immediately reopens the consumer's imported gate, and
+  untrusted =model-proposal= attempts to forge ledger entries without live
+  qualifying evidence are rejected Fail-Closed.
+- *Two-Zone Turn Packet & KV-Prefix invariance*
+  (=appending_attestation_ledger_preserves_zone1_topology=,
+  =two_zone_turn_packet_concat_exact=):
+  Internal =:ATTESTATION_LEDGER: imported-gates= sections are excluded from the
+  Zone-1 Frozen Topology Prefix so committing imported attestations keeps
+  =zone1_prefix_digest= bit-for-bit stable. =org-context-session->turn-packet=
+  and Python =OrgProgressiveTurnDriver= expose explicit
+  =(zone1_prefix_text, zone2_frontier_text)= splits plus structured
+  =actionable_obligations= with exact =missing_evidence_ids=.
+
+** End-to-end Stages 1–13 proof & implementation atlas
 
 | Stage | Lean 4 Slice | Authoritative Gerbil v0.19 / Python Modules | Verified Guarantee |
 |-------+--------------+---------------------------------------------+--------------------|
@@ -153,6 +184,7 @@ Defined in [[file:71-attested-durable-discharge-actor-scope-and-budget-shedding.
 | Stage 9–10 | [[file:69-incremental-subtree-contract-and-session-cache.lean][Slice 69]] | =org-contract/imports.ss= (subtree/root-header SHA-256 unit memo), =org-workspace-host.ss= (Tier-1/Tier-2 cache) | Content-verified multi-workspace session caching + warm-vs-cold extensional equivalence via live on-disk SHA-256 checks |
 | Stage 11 | [[file:70-frontier-progressive-disclosure-and-omission-completeness.lean][Slice 70]] | =ascent-reconciler.ss=, =funs-org-progressive-rules.ss=, =org-context-compiler.ss=, =org-context-session.ss=, =org-workspace-host.ss=, =_org_context_host.py= | Frontier-only =L2= / Horizon =L1= / Discharged =L0=, autonomous active-frontier =:RULE_FACET:=, Orgize AST =THINKING= span folding, Two-Zone KV-prefix digest, closed-loop =drill_downs= + =OmissionReceipt= + byte compression telemetry |
 | Stage 12 | [[file:71-attested-durable-discharge-actor-scope-and-budget-shedding.lean][Slice 71]] | =funs-org-elements-gql.ss=, =funs-org-progressive-rules.ss=, =org-context-compiler.ss=, =org-context-writeback.ss=, =org-context-session.ss=, =org-workspace-host.ss=, =_org_context_host.py= | Cryptographically attested durable Org discharge persistence (anti-spoof & premise retraction), fleet-scoped =viewer_actor_id= frontier views sharing one Zone-1 KV-prefix, and safety-monotone =max_disclosed_bytes= budget shedding |
+| Stage 13 | [[file:72-consumer-local-imported-attestation-and-turn-packet-soundness.lean][Slice 72]] | =funs-org-elements-gql.ss=, =funs-org-progressive-rules.ss=, =org-context-compiler.ss=, =org-context-writeback.ss=, =org-context-session.ss=, =_org_context_host.py=, =graph_engine.py= | Consumer-local entry-bound imported-gate discharge attestation ledger (zero upstream mutation, cross-entry replay rejection, upstream tightening invalidation), explicit Two-Zone Turn Packet + structured =actionable_obligations=, and zero-domain-logic Python =OrgProgressiveTurnDriver= |
 
 * Typed Gerbil v0.19 engineering standard
 
