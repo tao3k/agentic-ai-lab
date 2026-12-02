@@ -624,3 +624,82 @@ def test_stage10_multi_workspace_verified_cache_external_drift_and_unit_memo(
         )
 
 
+def test_stage11_frontier_progressive_amplification_drill_down_and_kv_prefix_stability(
+    tmp_path: Path,
+) -> None:
+    """Falsifiable Stage 11 multi-turn progressive disclosure & KV-prefix stability loop."""
+    from agentic_ai_lab_runtime.graph_engine import (
+        OrgCompressionMetrics,
+        OrgOmissionEntry,
+    )
+
+    ws = _seed_workspace(tmp_path / "stage11_ws")
+    entry = "work/phased-stage-delivery.org"
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        h = client.for_workspace(ws)
+
+        # Turn 1: ZERO manual signals -> ONLY root gate in active frontier (L2, thinking folded);
+        # 7 downstream gates compressed to L1 WAITING_ON stubs; autonomous root-audit-facet!
+        snap1 = h.inspect(entry)
+        assert snap1.action_authorized is False
+        assert snap1.active_frontier_obligation_ids == ("gate-root-audit",)
+        assert len(snap1.horizon_blocked_obligation_ids) == 7
+        assert "root-audit-facet" in snap1.triggered_facets
+        assert "no-hardcoding-facet" in snap1.triggered_facets
+        assert "anti-defensive-ai-facet" not in snap1.triggered_facets
+        assert "formal-leverage-facet" not in snap1.triggered_facets
+        assert snap1.zone1_prefix_digest != ""
+        assert isinstance(snap1.compression_metrics, OrgCompressionMetrics)
+        assert snap1.compression_metrics.raw_org_bytes > snap1.compression_metrics.disclosed_slice_bytes > 0
+        assert snap1.compression_metrics.compression_ratio_pct >= 50
+        assert len(snap1.omission_receipt) >= 6
+        assert all(isinstance(o, OrgOmissionEntry) for o in snap1.omission_receipt)
+        omit_by_id = {o.property_id: o for o in snap1.omission_receipt}
+        assert omit_by_id["gate-root-audit"].reason == "thinking-folded-l2"
+        assert omit_by_id["gate-adversarial-anti-defensive"].reason == "horizon-blocked-l1"
+        assert "Are we touching the semantic owner" not in snap1.rendered_progressive_org
+        assert "WAITING_ON: gate-root-audit" in snap1.rendered_progressive_org
+
+        # Turn 1b: Closed-loop agent drill-down to L3 unfolds Orgize THINKING while keeping Zone-1 identical!
+        snap_drill = h.inspect(entry, drill_downs={"gate-root-audit": 3})
+        assert snap_drill.zone1_prefix_digest == snap1.zone1_prefix_digest
+        assert "Are we touching the semantic owner" in snap_drill.rendered_progressive_org
+        assert "gate-root-audit" not in {o.property_id for o in snap_drill.omission_receipt}
+
+        # Negative control: invalid drill-down level rejected Fail-Closed!
+        with pytest.raises(GraphEngineError, match="invalid-drill-down-depth"):
+            h.inspect(entry, drill_downs={"gate-root-audit": 9})
+
+        # Turn 2: Evidence discharges gate-root-audit -> collapses to L0, advances frontier to gates 2 & 3,
+        # activates anti-defensive-ai-facet automatically, and preserves exact Zone-1 prefix digest!
+        turn2_ev = (
+            OrgEvidenceSpec("ev:root-audit-receipt", "audit-ok", "observed-fact"),
+            OrgEvidenceSpec("ev:arch-leverage-review", "arch-ok", "observed-fact"),
+        )
+        snap2 = h.inspect(entry, evidence=turn2_ev)
+        assert snap2.zone1_prefix_digest == snap1.zone1_prefix_digest
+        assert snap2.discharged_obligation_ids == ("gate-root-audit",)
+        assert "gate-adversarial-anti-defensive" in snap2.active_frontier_obligation_ids
+        assert "gate-native-clean-impl" in snap2.active_frontier_obligation_ids
+        assert "gate-formal-verification" in snap2.horizon_blocked_obligation_ids
+        assert "anti-defensive-ai-facet" in snap2.triggered_facets
+        assert "formal-leverage-facet" not in snap2.triggered_facets
+        assert "[ID: gate-root-audit | L0]" in snap2.rendered_progressive_org
+
+    # Turn 3: Cold one-shot inspect-json matches warm serve-stdio bit-for-bit!
+    cold_client = OrgWorkspaceClient(repo_root=REPO_ROOT)
+    snap2_cold = cold_client.inspect(ws, entry, evidence=turn2_ev)
+    assert snap2_cold == snap2
+    assert snap1.compression_metrics is not None
+    assert snap2.compression_metrics is not None
+    print(
+        f"\nSTAGE11-COMPRESSION turn1={snap1.compression_metrics.compression_ratio_pct}% "
+        f"({snap1.compression_metrics.disclosed_slice_bytes}B/{snap1.compression_metrics.raw_org_bytes}B, "
+        f"omitted_nodes={len(snap1.omission_receipt)}) "
+        f"turn2={snap2.compression_metrics.compression_ratio_pct}% "
+        f"zone1_digest={snap1.zone1_prefix_digest[:16]}..."
+    )
+
+
+

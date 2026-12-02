@@ -41,5 +41,6 @@ lean_lib ContextGovernanceChain where
     `«67-json-wire-decoder-and-cross-language-host-boundary»,
     `«68-persistent-jsonl-host-session-isolation»,
     `«69-incremental-subtree-contract-and-session-cache»,
+    `«70-frontier-progressive-disclosure-and-omission-completeness»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]

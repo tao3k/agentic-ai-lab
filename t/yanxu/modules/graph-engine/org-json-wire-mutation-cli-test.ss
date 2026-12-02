@@ -505,4 +505,85 @@
                             (check (> (hash-ref (org-workspace-session-cache-stats cache) "session_hits") hits-before-ev) => #t))))))))))
           (lambda ()
             (delete-tree! ws-a)
-            (delete-tree! ws-b)))))))
+            (delete-tree! ws-b)))))
+
+    (yuanxu-test-case "6. Stage 11 Frontier Progressive Disclosure, Omission Receipt, Autonomous Facets & Closed-Loop Drill-Down RPC"
+      (let* ((cache (make-org-workspace-session-cache))
+             (rpc (lambda (req-tbl)
+                    (let-values (((stop? raw)
+                                  (org-workspace-host-handle-json-request
+                                   (json->string req-tbl)
+                                   session-cache: cache)))
+                      (values stop? (parse-json-hash raw))))))
+        ;; 6a. Turn 1 inspect with ZERO manual case_signals -> ONLY gate-root-audit active frontier,
+        ;; autonomous root-audit-facet, Omission Receipt, and real UTF-8 byte savings!
+        (let-values (((_s1 f1) (rpc (list->hash-table
+                                     (list (cons "id" "s11-1")
+                                           (cons "command" "inspect")
+                                           (cons "workspace_root" real-governance-rules-root)
+                                           (cons "entry_path" "work/phased-stage-delivery.org"))))))
+          (check (hash-ref f1 "ok") => #t)
+          (let* ((r1 (hash-ref f1 "result"))
+                 (active1 (hash-ref r1 "active-frontier-obligation-ids"))
+                 (horizon1 (hash-ref r1 "horizon-blocked-obligation-ids"))
+                 (facets1 (hash-ref r1 "triggered-facets"))
+                 (omits1 (hash-ref r1 "omission-receipt"))
+                 (comp1 (hash-ref r1 "compression-metrics"))
+                 (z1 (hash-ref r1 "zone1-prefix-digest"))
+                 (org1 (hash-ref r1 "rendered-progressive-org")))
+            (check active1 => '("gate-root-audit"))
+            (check (length horizon1) => 7)
+            (check (and (member "root-audit-facet" facets1) #t) => #t)
+            (check (member "formal-leverage-facet" facets1) => #f)
+            (check (> (length omits1) 5) => #t)
+            (check (> (hash-ref comp1 "raw_org_bytes") (hash-ref comp1 "disclosed_slice_bytes")) => #t)
+            (check (>= (hash-ref comp1 "compression_ratio_pct") 50) => #t)
+            (check (and (string? z1) (> (string-length z1) 16)) => #t)
+            (check (not (string-contains org1 "Are we touching the semantic owner")) => #t)
+
+            ;; 6b. Closed-loop L3 drill-down on gate-root-audit unfolds Orgize THINKING while keeping zone1-prefix-digest identical!
+            (let-values (((_s2 f2) (rpc (list->hash-table
+                                         (list (cons "id" "s11-2")
+                                               (cons "command" "inspect")
+                                               (cons "workspace_root" real-governance-rules-root)
+                                               (cons "entry_path" "work/phased-stage-delivery.org")
+                                               (cons "drill_downs" (list->hash-table '(("gate-root-audit" . 3)))))))))
+              (check (hash-ref f2 "ok") => #t)
+              (let* ((r2 (hash-ref f2 "result"))
+                     (org2 (hash-ref r2 "rendered-progressive-org"))
+                     (omit-ids2 (map (lambda (e) (hash-ref e "property_id")) (hash-ref r2 "omission-receipt"))))
+                (check (hash-ref r2 "zone1-prefix-digest") => z1)
+                (check (and (string-contains org2 "Are we touching the semantic owner") #t) => #t)
+                (check (member "gate-root-audit" omit-ids2) => #f)))
+
+            ;; 6c. Turn 2 inspect with root-audit evidence collapses gate-root-audit to L0 and advances frontier!
+            (let-values (((_s3 f3) (rpc (list->hash-table
+                                         (list (cons "id" "s11-3")
+                                               (cons "command" "inspect")
+                                               (cons "workspace_root" real-governance-rules-root)
+                                               (cons "entry_path" "work/phased-stage-delivery.org")
+                                               (cons "evidence"
+                                                     (list (list->hash-table '(("evidence_id" . "ev:root-audit-receipt") ("origin_tier" . "observed-fact")))
+                                                           (list->hash-table '(("evidence_id" . "ev:arch-leverage-review") ("origin_tier" . "observed-fact"))))))))))
+              (check (hash-ref f3 "ok") => #t)
+              (let* ((r3 (hash-ref f3 "result"))
+                     (active3 (hash-ref r3 "active-frontier-obligation-ids"))
+                     (facets3 (hash-ref r3 "triggered-facets")))
+                (check (hash-ref r3 "zone1-prefix-digest") => z1)
+                (check (hash-ref r3 "discharged-obligation-ids") => '("gate-root-audit"))
+                (check (and (member "gate-adversarial-anti-defensive" active3) #t) => #t)
+                (check (and (member "gate-native-clean-impl" active3) #t) => #t)
+                (check (and (member "anti-defensive-ai-facet" facets3) #t) => #t)
+                (check (member "formal-leverage-facet" facets3) => #f)))
+
+            ;; 6d. Negative control: invalid drill_downs depth fails closed (exit_code=2, ok=#f)!
+            (let-values (((stop-bad fbad) (rpc (list->hash-table
+                                                (list (cons "id" "s11-bad")
+                                                      (cons "command" "inspect")
+                                                      (cons "workspace_root" real-governance-rules-root)
+                                                      (cons "entry_path" "work/phased-stage-delivery.org")
+                                                      (cons "drill_downs" (list->hash-table '(("gate-root-audit" . 9)))))))))
+              (check stop-bad => #f)
+              (check (hash-ref fbad "exit_code") => 2)
+              (check (hash-ref fbad "ok") => #f)
+              (check (hash-ref fbad "action_authorized") => #f))))))))

@@ -297,22 +297,34 @@
           (fused-ascent-reconcile-and-disclose compiled case-signals: '(nonexistent-signal-xyz))
           true)))
 
-    (yuanxu-test-case "7. End-to-End phased-engineering-governance.org lifecycle: L2 folded -> L3 defeater unfolded -> partial L0 collapse -> full L0 + KV-prefix invariance"
+    (yuanxu-test-case "7. End-to-End phased-engineering-governance.org Frontier Progressive Disclosure: Frontier-only L2 + Horizon L1 + Autonomous Facets + L3 Defeater/Drill-Down + L0 Collapse + KV-Prefix Invariance"
       (let* ((gov-org (read-file-string governance-rules-template-path))
+             (compiled (org-context->obligation-graph gov-org
+                                                      graph-id: "g-phased-gov-s11"
+                                                      source-id: "phased-engineering-governance.org"))
              (env (make-capability-envelope "trunk-phased-gov"
                                             allowed-caps: '(read-file run-tests)
                                             denied-caps: '(git-push-without-auth)))
              (frozen (list (.o (epoch := 1) (node-id := "01-sys") (content := "SYSTEM: Org Context x GraphEngine"))))
-             ;; Stage A: Initial state (no evidence) -> all 5 gates unsatisfied at L2 (thinking folded!)
+             ;; Turn 1 (Stage A): 0 evidence & ZERO manual `case-signals`!
+             ;; ONLY `gate-root-audit` is in active frontier (L2, thinking folded via Orgize AST);
+             ;; all 4 downstream gates are horizon-blocked (L1 + WAITING_ON:);
+             ;; `root-audit-facet` + implies trigger AUTONOMOUSLY while downstream facets stay suppressed!
              (bA (make-org-driven-governed-trunk
                   "trunk-phased-gov" "gate-human-push-auth" env gov-org
                   source-id: "phased-engineering-governance.org"
-                  frozen-entries: frozen
-                  case-signals: '(phased-delivery)))
+                  frozen-entries: frozen))
+             (fusedA (fused-ascent-reconcile-and-disclose compiled))
              (dgA (.ref bA 'disclosure-graph))
              (orgA (.ref bA 'rendered-progressive-org))
+             (facetsA (map (lambda (f) (.ref f 'facetId)) (.ref dgA 'triggeredFacets)))
              (vecA (governed-trunk-bundle->marlin-capsule-vector "task-gov" bA))
-             ;; Stage B: Active defeater on `gate-adversarial-anti-defensive` -> escalates to L3 (thinking unfolded!)
+             ;; Turn 1a (Drill-Down): Agent explicitly requests L3 drill-down on horizon node `gate-human-push-auth`!
+             (fusedDrill (fused-ascent-reconcile-and-disclose
+                          compiled
+                          drill-downs: '(("gate-human-push-auth" . 3))))
+             ;; Turn 1b (Stage B): Active defeater on horizon-blocked `gate-adversarial-anti-defensive`
+             ;; unconditionally overrides L1 compression -> L3 (unfolding its Orgize THINKING block!)
              (bB (make-org-driven-governed-trunk
                   "trunk-phased-gov" "gate-human-push-auth" env gov-org
                   source-id: "phased-engineering-governance.org"
@@ -323,8 +335,21 @@
              (dgB (.ref bB 'disclosure-graph))
              (orgB (.ref bB 'rendered-progressive-org))
              (vecB (governed-trunk-bundle->marlin-capsule-vector "task-gov" bB))
-             ;; Stage C: Observed facts discharge gates 1..4 (collapsing them to L0!),
-             ;; while observed-fact attempt on gate-human-push-auth is REJECTED (stays L2)!
+             ;; Turn 2 (Stage Mid): Discharge ONLY `gate-root-audit` -> collapses to L0,
+             ;; advancing `gate-adversarial-anti-defensive` + `gate-native-clean-impl` from L1 -> L2
+             ;; while keeping `gate-formal-verification` + `gate-human-push-auth` compressed at L1!
+             (turn2-evidence
+              (list (make-evidence-fact "ev:root-audit-receipt" 'ok origin-tier: 'observed-fact)
+                    (make-evidence-fact "ev:arch-leverage-review" 'ok origin-tier: 'observed-fact)))
+             (bMid (make-org-driven-governed-trunk
+                    "trunk-phased-gov" "gate-human-push-auth" env gov-org
+                    source-id: "phased-engineering-governance.org"
+                    frozen-entries: frozen
+                    evidence: turn2-evidence))
+             (dgMid (.ref bMid 'disclosure-graph))
+             (facetsMid (map (lambda (f) (.ref f 'facetId)) (.ref dgMid 'triggeredFacets)))
+             ;; Turn 3 (Stage C): Observed facts discharge gates 1..4 (collapsing them to L0!),
+             ;; advancing `gate-human-push-auth` into active frontier at L2 while rejecting observed-fact spoof!
              (obs-evidence
               (list (make-evidence-fact "ev:root-audit-receipt" 'ok origin-tier: 'observed-fact)
                     (make-evidence-fact "ev:arch-leverage-review" 'ok origin-tier: 'observed-fact)
@@ -343,7 +368,7 @@
                   evidence: obs-evidence))
              (dgC (.ref bC 'disclosure-graph))
              (orgC (.ref bC 'rendered-progressive-org))
-             ;; Stage D: Explicit human `user-intent` receipt discharges ALL 5 gates -> full L0 collapse!
+             ;; Turn 4 (Stage D): Explicit human `user-intent` receipt discharges ALL 5 gates -> full L0 collapse!
              (full-evidence
               (append (filter (lambda (e) (not (equal? (.ref e 'evidence-id) "ev:human-git-push-auth")))
                               obs-evidence)
@@ -354,6 +379,11 @@
                   source-id: "phased-engineering-governance.org"
                   frozen-entries: frozen
                   evidence: full-evidence))
+             (compiledD (org-context->obligation-graph gov-org
+                                                       graph-id: "g-phased-gov-s11-d"
+                                                       source-id: "phased-engineering-governance.org"
+                                                       evidence: full-evidence))
+             (fusedD (fused-ascent-reconcile-and-disclose compiledD))
              (dgD (.ref bD 'disclosure-graph))
              (vecD (governed-trunk-bundle->marlin-capsule-vector "task-gov" bD))
              (capD (.ref bD 'audit-capsule))
@@ -362,40 +392,73 @@
                            (.ref capD 'journal-entries)
                            "cut-1" "cut-99"
                            (.ref capD 'commitment))))
-        ;; Stage A assertions
+        ;; Turn 1 (Stage A): Frontier-only L2 + Horizon L1 + Autonomous active-frontier facets!
         (check (.ref bA 'admitted?) => #t)
         (check (length (.ref (.ref bA 'reconcile-frontier) 'unsatisfied-obligations)) => 5)
+        (check (ob-ids (.ref (.ref bA 'reconcile-frontier) 'active-frontier-obligations))
+               => '("gate-root-audit"))
+        (check (length (.ref (.ref bA 'reconcile-frontier) 'horizon-blocked-obligations)) => 4)
         (check (depth-of-headline dgA "gate-root-audit") => 2)
-        (check (depth-of-headline dgA "gate-adversarial-anti-defensive") => 2)
+        (check (depth-of-headline dgA "gate-adversarial-anti-defensive") => 1)
+        (check (depth-of-headline dgA "gate-native-clean-impl") => 1)
+        (check (depth-of-headline dgA "gate-formal-verification") => 1)
+        (check (depth-of-headline dgA "gate-human-push-auth") => 1)
         (check (.ref bA 'effective-disclosure-depth) => 2)
         (check (vector-ref vecA 3) => 'L2)
-        ;; Thinking folded at L2!
+        ;; Autonomous active-frontier facet activation (ZERO manual case-signals!)
+        (check (and (memq 'root-audit-facet facetsA) #t) => #t)
+        (check (and (memq 'no-hardcoding-facet facetsA) #t) => #t)
+        (check (and (memq 'native-semantics-facet facetsA) #t) => #t)
+        (check (memq 'anti-defensive-ai-facet facetsA) => #f)
+        (check (memq 'formal-leverage-facet facetsA) => #f)
+        ;; Thinking folded at L2 via Orgize AST + Horizon WAITING_ON + Omission Receipt + real byte savings!
+        (check (and (string-contains orgA "ZONE 1: FROZEN TOPOLOGY PREFIX") #t) => #t)
+        (check (and (string-contains orgA "WAITING_ON: gate-root-audit") #t) => #t)
+        (check (and (string-contains orgA "OMISSION RECEIPT") #t) => #t)
         (check (and (string-contains orgA "folded at L2") #t) => #t)
         (check (not (string-contains orgA "If an attacker or typo supplies an unregistered CONTRACT_ID")) => #t)
-        ;; Stage B assertions: Defeater escalates gate-adversarial-anti-defensive to L3 & unfolds thinking!
+        (check (> (.ref fusedA 'compression-ratio-pct) 40) => #t)
+        (check (>= (length (.ref fusedA 'omission-receipt)) 5) => #t)
+        ;; Turn 1a (Drill-Down): Explicit L3 drill-down unlocks full thinking while keeping Zone-1 prefix identical!
+        (check (depth-of-headline (.ref fusedDrill 'disclosure-graph) "gate-human-push-auth") => 3)
+        (check (and (string-contains (.ref fusedDrill 'rendered-progressive-org)
+                                     "observed-fact` CI pass or") #t) => #t)
+        (check (equal? (.ref fusedA 'zone1-prefix-digest) (.ref fusedDrill 'zone1-prefix-digest)) => #t)
+        ;; Turn 1b (Stage B): Defeater overrides L1 horizon compression -> L3 & unfolds thinking!
         (check (depth-of-headline dgB "gate-adversarial-anti-defensive") => 3)
         (check (.ref bB 'effective-disclosure-depth) => 3)
         (check (vector-ref vecB 3) => 'L3)
         (check (vector-ref vecB 4) => #t)
         (check (and (string-contains orgB "If an attacker or typo supplies an unregistered CONTRACT_ID") #t) => #t)
-        ;; Stage C assertions: 4 gates discharged & collapsed to L0; human push gate blocked against observed-fact!
+        ;; Turn 2 (Stage Mid): Discharging gate-root-audit collapses it to L0 and advances frontier to gates 2 & 3!
+        (check (depth-of-headline dgMid "gate-root-audit") => 0)
+        (check (depth-of-headline dgMid "gate-adversarial-anti-defensive") => 2)
+        (check (depth-of-headline dgMid "gate-native-clean-impl") => 2)
+        (check (depth-of-headline dgMid "gate-formal-verification") => 1)
+        (check (depth-of-headline dgMid "gate-human-push-auth") => 1)
+        (check (and (memq 'anti-defensive-ai-facet facetsMid) #t) => #t)
+        (check (memq 'formal-leverage-facet facetsMid) => #f)
+        ;; Turn 3 (Stage C): 4 gates discharged & collapsed to L0; human push gate advances to active frontier L2!
         (check (length (.ref (.ref bC 'reconcile-frontier) 'discharged-obligations)) => 4)
         (check (ob-ids (.ref (.ref bC 'reconcile-frontier) 'unsatisfied-obligations)) => '("gate-human-push-auth"))
+        (check (ob-ids (.ref (.ref bC 'reconcile-frontier) 'active-frontier-obligations)) => '("gate-human-push-auth"))
         (check (depth-of-headline dgC "gate-root-audit") => 0)
         (check (depth-of-headline dgC "gate-adversarial-anti-defensive") => 0)
         (check (depth-of-headline dgC "gate-native-clean-impl") => 0)
         (check (depth-of-headline dgC "gate-formal-verification") => 0)
         (check (depth-of-headline dgC "gate-human-push-auth") => 2)
         (check (and (string-contains orgC "[ID: gate-root-audit | L0]") #t) => #t)
-        ;; Stage D assertions: All 5 discharged -> full L0 collapse!
+        ;; Turn 4 (Stage D): All 5 discharged -> full L0 collapse & maximal compression!
         (check (length (.ref (.ref bD 'reconcile-frontier) 'discharged-obligations)) => 5)
         (check (ob-ids (.ref (.ref bD 'reconcile-frontier) 'unsatisfied-obligations)) => '())
         (check (depth-of-headline dgD "gate-human-push-auth") => 0)
         (check (.ref bD 'effective-disclosure-depth) => 0)
         (check (vector-ref vecD 3) => 'L0)
-        ;; Two-Zone KV-Prefix digest stays bit-for-bit identical across L2 -> L3 -> partial L0 -> full L0!
+        (check (> (.ref fusedD 'compression-ratio-pct) (.ref fusedA 'compression-ratio-pct)) => #t)
+        ;; Two-Zone KV-Prefix digest stays bit-for-bit identical across Turn 1 -> Drill -> Turn 2 -> Turn 3 -> Turn 4!
         (check (equal? (.ref bA 'kv-prefix-digest) (.ref bC 'kv-prefix-digest)) => #t)
         (check (equal? (.ref bA 'kv-prefix-digest) (.ref bD 'kv-prefix-digest)) => #t)
+        (check (equal? (.ref fusedA 'zone1-prefix-digest) (.ref fusedD 'zone1-prefix-digest)) => #t)
         ;; Zero-LLM AuditCapsule cold forensic replay holds after cut drift!
         (check (.ref cold-replay 'cold-forensic-verified?) => #t)
         (check (.ref cold-replay 'hot-applicable?) => #f)

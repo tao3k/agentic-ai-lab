@@ -172,6 +172,30 @@ class OrgFleetProposalSpec:
 
 
 @dataclass(frozen=True, slots=True)
+class OrgOmissionEntry:
+    """Explicit Omission Receipt item for every compressed or folded Org node (Slice 70)."""
+
+    property_id: str
+    source_id: str
+    depth: int
+    level: str
+    reason: str
+    omitted_bytes: int
+    drill_down_level: int = 3
+
+
+@dataclass(frozen=True, slots=True)
+class OrgCompressionMetrics:
+    """Real UTF-8 byte compression metrics emitted by the Two-Zone Progressive Renderer."""
+
+    raw_org_bytes: int
+    disclosed_slice_bytes: int
+    total_rendered_bytes: int
+    omitted_bytes: int
+    compression_ratio_pct: int
+
+
+@dataclass(frozen=True, slots=True)
 class OrgSessionSnapshot:
     """POO-free immutable snapshot of a solved `OrgContextSession.`."""
 
@@ -189,6 +213,12 @@ class OrgSessionSnapshot:
     blocked_obligation_ids: tuple[str, ...]
     triggered_facets: tuple[str, ...]
     rendered_progressive_org: str
+    active_frontier_obligation_ids: tuple[str, ...] = ()
+    horizon_blocked_obligation_ids: tuple[str, ...] = ()
+    flash_guidance_prompt: str = ""
+    zone1_prefix_digest: str = ""
+    omission_receipt: tuple[OrgOmissionEntry, ...] = ()
+    compression_metrics: OrgCompressionMetrics | None = None
     action_authorized: Literal[False] = False
 
 
@@ -241,6 +271,28 @@ class OrgCacheStats:
     unit_memo_hits: int
     unit_memo_misses: int
     action_authorized: Literal[False] = False
+
+
+def _validate_drill_downs(
+    drill_downs: Mapping[str, int] | None,
+) -> dict[str, int]:
+    if not drill_downs:
+        return {}
+    out: dict[str, int] = {}
+    for raw_key, raw_depth in drill_downs.items():
+        if not isinstance(raw_key, str) or not raw_key.strip():
+            raise GraphEngineError(f"invalid-drill-down-key:{raw_key!r}")
+        if (
+            not isinstance(raw_depth, int)
+            or isinstance(raw_depth, bool)
+            or raw_depth < 0
+            or raw_depth > 3
+        ):
+            raise GraphEngineError(
+                f"invalid-drill-down-depth:{raw_key}={raw_depth!r}"
+            )
+        out[raw_key.strip()] = raw_depth
+    return out
 
 
 def validate_host_wire_response(
@@ -597,6 +649,32 @@ class OrgWorkspaceClient:
 
     @staticmethod
     def _decode_session(payload: Mapping[str, Any]) -> OrgSessionSnapshot:
+        raw_omissions = payload.get("omission-receipt", ())
+        omission_entries: list[OrgOmissionEntry] = []
+        if isinstance(raw_omissions, list):
+            for item in raw_omissions:
+                if isinstance(item, Mapping):
+                    omission_entries.append(
+                        OrgOmissionEntry(
+                            property_id=str(item.get("property_id", "")),
+                            source_id=str(item.get("source_id", "")),
+                            depth=int(item.get("depth", 0)),
+                            level=str(item.get("level", "L0")),
+                            reason=str(item.get("reason", "")),
+                            omitted_bytes=int(item.get("omitted_bytes", 0)),
+                            drill_down_level=int(item.get("drill_down_level", 3)),
+                        )
+                    )
+        raw_comp = payload.get("compression-metrics")
+        comp_metrics: OrgCompressionMetrics | None = None
+        if isinstance(raw_comp, Mapping):
+            comp_metrics = OrgCompressionMetrics(
+                raw_org_bytes=int(raw_comp.get("raw_org_bytes", 0)),
+                disclosed_slice_bytes=int(raw_comp.get("disclosed_slice_bytes", 0)),
+                total_rendered_bytes=int(raw_comp.get("total_rendered_bytes", 0)),
+                omitted_bytes=int(raw_comp.get("omitted_bytes", 0)),
+                compression_ratio_pct=int(raw_comp.get("compression_ratio_pct", 0)),
+            )
         return OrgSessionSnapshot(
             schema=str(payload["schema"]),
             entry_path=str(payload["entry-path"]),
@@ -618,6 +696,16 @@ class OrgWorkspaceClient:
             ),
             triggered_facets=tuple(str(x) for x in payload.get("triggered-facets", ())),
             rendered_progressive_org=str(payload.get("rendered-progressive-org", "")),
+            active_frontier_obligation_ids=tuple(
+                str(x) for x in payload.get("active-frontier-obligation-ids", ())
+            ),
+            horizon_blocked_obligation_ids=tuple(
+                str(x) for x in payload.get("horizon-blocked-obligation-ids", ())
+            ),
+            flash_guidance_prompt=str(payload.get("flash-guidance-prompt", "")),
+            zone1_prefix_digest=str(payload.get("zone1-prefix-digest", "")),
+            omission_receipt=tuple(omission_entries),
+            compression_metrics=comp_metrics,
             action_authorized=False,
         )
 
@@ -655,7 +743,13 @@ class OrgWorkspaceClient:
         *,
         signals: Sequence[str] = (),
         focus_property_ids: Sequence[str] = (),
+        drill_downs: Mapping[str, int] | None = None,
+        evidence: Sequence[OrgEvidenceSpec] = (),
+        cut: int = 1,
     ) -> OrgSessionSnapshot:
+        validated_drills = _validate_drill_downs(drill_downs)
+        if not isinstance(cut, int) or isinstance(cut, bool) or cut < 1:
+            raise GraphEngineError(f"invalid-cut:{cut!r}")
         if self.is_persistent_open:
             exit_code, payload = self._invoke_rpc(
                 {
@@ -664,8 +758,33 @@ class OrgWorkspaceClient:
                     "entry_path": entry_rel_path,
                     "case_signals": list(signals),
                     "focus_property_ids": list(focus_property_ids),
+                    "drill_downs": validated_drills,
+                    "evidence": [ev.to_wire_dict() for ev in evidence],
+                    "cut": cut,
                 }
             )
+        elif validated_drills or evidence or cut != 1:
+            req_payload = {
+                "case_signals": list(signals),
+                "focus_property_ids": list(focus_property_ids),
+                "drill_downs": validated_drills,
+                "evidence": [ev.to_wire_dict() for ev in evidence],
+                "cut": cut,
+            }
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", suffix=".json", delete=False
+            ) as handle:
+                json.dump(req_payload, handle, sort_keys=True)
+                req_path = Path(handle.name)
+            try:
+                exit_code, payload = self._invoke_cli(
+                    "inspect-json",
+                    str(workspace_root),
+                    entry_rel_path,
+                    str(req_path),
+                )
+            finally:
+                req_path.unlink(missing_ok=True)
         else:
             exit_code, payload = self._invoke_cli(
                 "inspect",
@@ -922,12 +1041,18 @@ class OrgBoundWorkspaceHandle:
         *,
         signals: Sequence[str] = (),
         focus_property_ids: Sequence[str] = (),
+        drill_downs: Mapping[str, int] | None = None,
+        evidence: Sequence[OrgEvidenceSpec] = (),
+        cut: int = 1,
     ) -> OrgSessionSnapshot:
         return self.client.inspect(
             self.workspace_root,
             entry_rel_path,
             signals=signals,
             focus_property_ids=focus_property_ids,
+            drill_downs=drill_downs,
+            evidence=evidence,
+            cut=cut,
         )
 
     def sweep_upstream_invalidation(

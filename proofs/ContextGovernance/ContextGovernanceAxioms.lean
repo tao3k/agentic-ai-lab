@@ -30,6 +30,7 @@ import «66-org-context-session-fleet-workspace-host»
 import «67-json-wire-decoder-and-cross-language-host-boundary»
 import «68-persistent-jsonl-host-session-isolation»
 import «69-incremental-subtree-contract-and-session-cache»
+import «70-frontier-progressive-disclosure-and-omission-completeness»
 import «47-end-to-end-context-governance-assurance-closure»
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -69,6 +70,7 @@ run_cmd do
     `JsonWireCrossLanguageHostBoundary,
     `PersistentJsonlHostSessionIsolation,
     `IncrementalSubtreeContractAndSessionCache,
+    `FrontierProgressiveDisclosureAmplification,
     `EndToEndContextGovernanceClosure
   ]
   let mut declCount : Nat := 0

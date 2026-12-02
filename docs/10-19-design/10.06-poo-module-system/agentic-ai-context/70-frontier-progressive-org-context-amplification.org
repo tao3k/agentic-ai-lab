@@ -1,0 +1,176 @@
+#+title: Frontier-Aware Natural-Language Progressive Disclosure: Org-as-Context × ASCENT × Typed Gerbil v0.19 × Lean 4
+#+date: [2026-12-02]
+#+language: en
+#+property: STATUS authoritative-architecture-and-engineering-spec
+#+begin_comment
+SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+end_comment
+
+* Executive thesis
+
+Agentic AI Lab supersedes legacy SysML v2 side-channel modeling and flat prompt
+concatenation with a single, machine-verifiable architecture:
+*Frontier-Aware Natural-Language Progressive Disclosure* built directly over
+versioned Org documents (=Org-as-Context=), compiled in one pass by
+=gerbil-ascent= Datalog, written back structurally via the official Orgize
+editor, persisted through a Journal-First SQLite WAL + Marlin CAS pipeline, and
+proved end-to-end in Lean 4 (=proofs/ContextGovernance=, 31 namespaces, 0
+=sorry=, 0 custom axioms).
+
+The central scientific claim is falsifiable and architectural:
+
+1. *Why it amplifies LLM/Agent reasoning*: Transformer self-attention is a
+   finite signal-to-noise budget (=O(N^2)= cross-token dilution and
+   "lost-in-the-middle" interference). Dumping an entire project graph or
+   history into context forces an agent to spend reasoning capacity filtering
+   completed work, downstream blocked prerequisites, and verbose thought
+   traces. Frontier-aware progressive disclosure projects /only/ the
+   causally executable active frontier at full working resolution (=L2=),
+   compresses downstream blocked obligations to single-line =L1= interface
+   stubs (=WAITING_ON:=), collapses verified completed obligations to =L0=
+   anchors, and folds verbose =#+BEGIN_THINKING= traces via Orgize AST spans
+   until an explicit defeater, human blocker, or agent drill-down requests
+   =L3=.
+2. *Why it is strictly more scientific than raw prompts and community Skills*:
+   Community =SKILL.md= / slash-command / RAG-style skill triggers treat
+   instructions as /static text triggers with unverified self-report/.
+   In contrast, =Org-as-Context × ASCENT= enforces a *closed-loop formal
+   contract* across natural language and symbolic graph semantics:
+   dependency-ordered frontier gating, monotonic evidence discharge with
+   trust-tier floors (=model-proposal < observed-fact < user-intent=),
+   preemptive =L3= safety override on defeaters and human blockers,
+   autonomous =:RULE_FACET:= activation bound to the live active frontier,
+   complete structured Omission Receipts, and bit-for-bit KV-prefix stability.
+
+* First-principles comparison: Raw Prompts vs. Community Skills vs. Org-as-Context × ASCENT
+
+| Architectural dimension | Raw long-context prompt | Community =Skills= (=SKILL.md= / static triggers) | Agentic AI Lab (=Org-as-Context × ASCENT × Lean 4=) |
+|-------------------------+-------------------------+----------------------------------------------------+-----------------------------------------------------|
+| Activation mechanism | Everything pasted upfront; zero scoping | Keyword / description / LLM heuristic trigger; model can forget, mis-trigger, or over-trigger | Deterministic Datalog fixpoint (=active_frontier_obligation=) compiles Org =:DEPENDS_ON:=, =:REQUIRED_EVIDENCE:=, =:TRUST_FLOOR:=, and =:RULE_FACET:= into exact active obligations and facets |
+| Dependency & ordering guarantees | Purely advisory prose; LLM routinely skips prerequisites | Independent flat markdown files; no cross-skill topological DAG or prerequisite blocking | Strict DAG partition proved in Lean 4 Slice 70: =active_frontier_obligation= (all deps discharged -> =L2=) disjoint from =horizon_blocked_obligation= (unmet deps -> =L1= stub + =WAITING_ON:=) |
+| Working-memory lifecycle | Monotonically grows until context rot / lossy compaction | Static text stays loaded once triggered; no discharge-driven collapse | Dynamic breathing memory: =L1= (horizon) -> =L2= (active frontier) -> =L3= (defeater/blocker/drill-down) -> =L0= (evidence-discharged collapse) |
+| Epistemic trust & authority | Prose instruction ("please ask the user"); easily spoofed by tool output or model self-claim | Skill text carries no formal trust-tier separation; model can declare itself "done" | Machine-enforced trust lattice: =model-proposal (0) < observed-fact (1) < user-intent (2)=; a =user-intent= gate rejects =observed-fact= and =model-proposal= spoofs Fail-Closed |
+| Safety & contradiction handling | Contradictory findings buried in scrollback | No automatic preemption when a hypothesis is defeated or human approval is required | Safety dominance (=disclose_depth = 3=): any active defeater or =blocked_on_human= unconditionally escalates headline + parent to =L3= (unfolding =#+BEGIN_THINKING= traces) |
+| Compression transparency | Silent truncation or lossy LLM summarization ("context amnesia") | Opaque omission of unloaded skills | Complete structured =OmissionReceipt= enumerating every compressed/folded node (=property_id=, =level=, =reason=, =omitted_bytes=, =drill_down_level=3=) plus lossless on-demand =drill_downs= |
+| KV-cache economics | Prefix invalidated on every edit or history rewrite | Inserting/removing skills mid-prompt invalidates KV cache | Two-Zone KV-Prefix-Stable rendering: frozen Zone-1 Topology Index (=zone1_prefix_digest= invariant across turns and =TODO->DONE= writebacks) followed by volatile Zone-2 Frontier & Omission Receipt |
+| State writeback & durability | Ephemeral chat transcript or fragile regex edits | No unified AST writeback or crash-safe journal | Official Orgize AST editor + Journal-First SQLite WAL + Marlin CAS atomic rename + multi-worktree fleet rebase with ASCENT byte-span conflict detection |
+
+* Core mathematical invariants (Lean 4 Slice 70 + Slices 61–69)
+
+All core invariants are mechanized in Lean 4 inside
+[[file:../../../../proofs/ContextGovernance/lakefile.lean][proofs/ContextGovernance]]
+and audited via =just check-context-governance-lake= (5,028 declarations across
+31 namespaces, zero =sorry=, zero custom axioms):
+
+** Frontier vs. Horizon partition and breathing disclosure (Slice 70)
+
+Defined in [[file:70-frontier-progressive-disclosure-and-omission-completeness.lean][70-frontier-progressive-disclosure-and-omission-completeness.lean]]:
+
+- *Disjointness & completeness* (=active_horizon_disjoint=, =unsat_partition_active_or_horizon=):
+  Every unsatisfied obligation in the DAG is classified into /exactly one/ of:
+  - =active_frontier_obligation=: unsatisfied AND all =:DEPENDS_ON:=
+    prerequisites are already discharged.
+  - =horizon_blocked_obligation=: unsatisfied AND at least one prerequisite
+    remains unsatisfied.
+- *Frontier-only automatic expansion* (=active_frontier_disclosed_at_floor=,
+  =horizon_blocked_compressed_to_L1=, =discharged_collapses_to_L0=):
+  - Active frontier obligations automatically disclose at their declared
+    =:DISCLOSURE_FLOOR:= (default =L2=, with =#+BEGIN_THINKING= folded via
+    Orgize AST spans).
+  - Horizon-blocked downstream obligations compress strictly to =L1=
+    (headline + =;; WAITING_ON: <deps>= + unchecked checklist), withholding
+    premature implementation details and thinking traces until prerequisites
+    discharge.
+  - Discharged obligations collapse cleanly to =L0= single-line anchors.
+- *Unconditional safety dominance* (=defeater_or_human_blocker_forces_L3=):
+  An active defeater or =blocked_on_human= status unconditionally overrides
+  compression to =L3= (full raw AST slice including unfolded =#+BEGIN_THINKING=).
+- *Autonomous active-frontier facet synthesis* (=active_frontier_facet_triggers_automatically=,
+  =horizon_only_facet_suppressed_until_frontier=):
+  A headline's =:RULE_FACET:= property triggers automatically (along with its
+  =:RULE_IMPLIES:= transitive closure) /if and only if/ the headline enters the
+  active frontier—eliminating manual caller-supplied =case_signals= while
+  suppressing premature downstream guidance.
+- *Omission Receipt completeness* (=omission_receipt_complete_for_every_compressed_node=):
+  Every node rendered below =L3= (or with Orgize =THINKING= spans folded at
+  =L2=) MUST emit a structured =OmissionReceipt= entry pointing to its exact
+  =property_id= and lossless =drill_down_level = 3=.
+- *Two-Zone KV-Prefix invariance* (=two_zone_kv_prefix_invariant=):
+  Zone 1 (=;; === ZONE 1: FROZEN TOPOLOGY PREFIX ===) serializes only
+  immutable topological metadata (=sourceId=, =propertyId=, =title=,
+  =dependsOnCsv=). State transitions (=TODO -> DONE=, evidence accrual,
+  frontier advance, drill-downs) mutate only Zone 2, keeping
+  =zone1_prefix_digest= bit-for-bit stable across turns.
+
+** End-to-end Stages 1–11 proof & implementation atlas
+
+| Stage | Lean 4 Slice | Authoritative Gerbil v0.19 / Python Modules | Verified Guarantee |
+|-------+--------------+---------------------------------------------+--------------------|
+| Stage 1 | [[file:61-org-context-obligation-fusion-and-authority-floor.lean][Slice 61]] | =modules/graph-engine/org-context-compiler.ss=, =modules/ai-agentic-context/funs-org-progressive-rules.ss= | Single-pass fused ASCENT solve across =ObligationGraph= + =OrgHeadline= + trust-tier authority floor |
+| Stage 2 | [[file:62-org-import-dag-contract-closure-and-agent-mutation.lean][Slice 62]] | =modules/ai-agentic-context/org-contract/{imports,import-runtime}.ss= | Confined workspace multi-file Org Import DAG, cycle detection, and Fail-Closed contract closure |
+| Stage 3 | [[file:63-org-edit-writeback-and-discharge-backed-transitions.lean][Slice 63]] | =modules/graph-engine/org-context-writeback.ss= | Official Orgize AST writeback + evidence-backed =TODO -> DONE= gating (no self-declared completion) |
+| Stage 4 | [[file:64-concurrent-worktree-org-writeback-and-import-epoch-consistency.lean][Slice 64]] | =modules/graph-engine/org-fleet-coordinator.ss= | Multi-worktree concurrent rebase, ASCENT transitive byte-span conflict check, lease exclusivity, upstream invalidation sweep |
+| Stage 5 | [[file:65-journal-org-atomic-writeback-and-cold-recovery.lean][Slice 65]] | =modules/graph-engine/features/sqlite-turso/adapter.ss= | Journal-First SQLite WAL + Marlin CAS atomic disk rename + crash roll-forward recovery |
+| Stage 6 | [[file:66-org-context-session-fleet-workspace-host.lean][Slice 66]] | =modules/graph-engine/org-context-session.ss=, =modules/graph-engine/features/sqlite-turso/org-workspace-host.ss= | Pure POO =OrgContextSession.= + confined workspace host + POO-free JSON wire serialization |
+| Stage 7 | [[file:67-json-wire-decoder-and-cross-language-host-boundary.lean][Slice 67]] | =dev/durable/org-context-host.ss=, =packages/python-runtime/src/agentic_ai_lab_runtime/_org_context_host.py= | Fail-Closed JSON wire decoders + zero-=ctypes= typed Python client + zero authority escalation (=action_authorized=False=) |
+| Stage 8 | [[file:68-persistent-jsonl-host-session-isolation.lean][Slice 68]] | =org-workspace-host.ss= (=serve-stdio=), =_org_context_host.py= | Persistent JSON-Lines warm daemon, strict request-ID correlation, per-request fault & WAL handle isolation |
+| Stage 9–10 | [[file:69-incremental-subtree-contract-and-session-cache.lean][Slice 69]] | =org-contract/imports.ss= (subtree/root-header SHA-256 unit memo), =org-workspace-host.ss= (Tier-1/Tier-2 cache) | Content-verified multi-workspace session caching + warm-vs-cold extensional equivalence via live on-disk SHA-256 checks |
+| Stage 11 | [[file:70-frontier-progressive-disclosure-and-omission-completeness.lean][Slice 70]] | =ascent-reconciler.ss=, =funs-org-progressive-rules.ss=, =org-context-compiler.ss=, =org-context-session.ss=, =org-workspace-host.ss=, =_org_context_host.py= | Frontier-only =L2= / Horizon =L1= / Discharged =L0=, autonomous active-frontier =:RULE_FACET:=, Orgize AST =THINKING= span folding, Two-Zone KV-prefix digest, closed-loop =drill_downs= + =OmissionReceipt= + byte compression telemetry |
+
+* Typed Gerbil v0.19 engineering standard
+
+All new and refactored Scheme runtime modules in Agentic AI Lab follow *Gerbil
+v0.19 Typed Gerbil Scheme* (aligned with =core/module-system/design/44-current-project-programming-style.org=):
+
+- Sealed runtime records use =(defstruct name (fields ...) final: #t)= instead
+  of raw mutable vectors or untyped tagged lists.
+- Functions declare static Gerbil v0.19 parameter and return types:
+  =(x : :string)=, =(n : :fixnum)=, =(buf : :u8vector)=, =(xs : :list)=,
+  =(ht :~ hash-table?)=, =(opt :? :string := #f)=, =(st : struct-type)=,
+  and return annotations =(=> :string / => :fixnum / => :boolean / => :list)=.
+- Fixnum arithmetic uses checked/unboxed =fx+=, =fx-=, =fx<=, =fx>=, =fx>=
+  within typed loops.
+- Local single bindings use Gerbil's concise =(let (x expr) ...)= form;
+  POO prototypes use =(slot)= punning and =(slot := expr)= syntax.
+- Yuanxu watchdog interrupts (=current-execution-progress-check=,
+  =heap-overflow-exception?=, =terminated-thread-exception?=) are NEVER
+  swallowed inside =with-catch=.
+- Org parsing and structural editing belong exclusively to the official
+  Orgize parser and editor (=org-source-element-graph=, =org-edit-*=);
+  line-splitting or regex rewriting of Org syntax is prohibited.
+
+* Supersession of legacy SysML v2 architecture
+
+With Stage 11, *Org-as-Context × Typed Gerbil v0.19 × ASCENT × Lean 4* is the
+sole authoritative architecture for Agentic AI Context governance. The
+historical SysML v2 side-channel models (=docs/.../agentic-ai-context/*.sysml=),
+SysML scenario driver scripts (=run-*-scenarios.py=,
+=run-context-governance-chain.py=, =run-concurrency.py=, etc.), legacy SysML
+allocation offload splits (=00-design-map--offload-*.org=), and the
+SysML-bound lockfile (=40-48-source-bindings-v1.json=) have been removed from
+the active tree; their complete historical record remains preserved in Git
+history.
+
+* Falsifiable verification gates
+
+Every claim in this specification is verified Fail-Closed by automated checks:
+
+1. *Lean 4 Proof & Axiom Audit*: =just check-context-governance-lake=
+   (must report 0 =sorry= and 0 custom axioms across all 31 namespaces).
+2. *Org Modularity & Contract Hygiene*:
+   =python3 packages/automation/org_modularization.py scan --max-lines 1000 --fail-on-unmodularized=,
+   =python3 packages/automation/check_license_contract.py=,
+   =python3 packages/automation/check_namespace_contract.py=.
+3. *Scheme Serial Fail-Closed Suites*:
+   =t/yanxu/modules/ai-agentic-context/org-elements-gql-progressive-test.ss= and
+   all 10 suites under =t/yanxu/modules/graph-engine/=, explicitly testing
+   negative controls (horizon suppression, autonomous active-frontier facets,
+   defeater =L3= preemption, =observed-fact= spoof rejection on =user-intent=
+   gates, Orgize AST thinking folding, =drill_downs= round-trip, and bit-for-bit
+   =zone1_prefix_digest= invariance across turns).
+4. *Python Zero-ctypes End-to-End Progressive Loop*:
+   =packages/python-runtime/tests/unit/test_org_context_host.py= driving a real
+   multi-turn warm =serve-stdio= progressive disclosure loop and verifying real
+   UTF-8 byte compression, Omission Receipt completeness, targeted =drill_downs=,
+   and KV-prefix invariance.

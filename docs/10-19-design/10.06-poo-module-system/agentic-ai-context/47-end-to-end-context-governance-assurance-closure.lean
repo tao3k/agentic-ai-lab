@@ -30,6 +30,7 @@ import «66-org-context-session-fleet-workspace-host»
 import «67-json-wire-decoder-and-cross-language-host-boundary»
 import «68-persistent-jsonl-host-session-isolation»
 import «69-incremental-subtree-contract-and-session-cache»
+import «70-frontier-progressive-disclosure-and-omission-completeness»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -270,6 +271,7 @@ structure QuintBoundaryGuardFlags where
   crossLanguageWireBoundarySound : Bool
   persistentJsonlHostSessionSound : Bool
   incrementalSubtreeAndCacheSound : Bool
+  frontierProgressiveDisclosureSound : Bool
 
 def projectToQuintGuardFlags {HId Payload Digest : Type}
     (omittedIds : List HId)
@@ -387,6 +389,17 @@ def projectToQuintGuardFlags {HId Payload Digest : Type}
          actionAuthorized := false }]
       (fun _ _ => some 43)
       { workspaceRoot := "ws-a", entryPath := "work.org", paramsDigest := 1 }).isNone
+  frontierProgressiveDisclosureSound :=
+    (FrontierProgressiveDisclosureAmplification.computeFrontierDisclosureDepth
+      (fun id => id == 1 || id == 2)
+      { obId := 2, deps := [1], floor := 2, unsatisfied := true,
+        defeated := false, humanBlocked := false, focused := false, drillLevel := none } == 1) &&
+    (FrontierProgressiveDisclosureAmplification.computeFrontierDisclosureDepth
+      (fun id => id == 1 || id == 2)
+      { obId := 1, deps := [], floor := 2, unsatisfied := true,
+        defeated := false, humanBlocked := false, focused := false, drillLevel := none } == 2) &&
+    !(FrontierProgressiveDisclosureAmplification.buildOmissionReceipt
+      [{ nodeId := 2, depth := 1, hasFoldedThinking := false, reason := .horizonBlockedL1 }]).isEmpty
 
 theorem leanToQuintBoundaryQuotient_sound {HId Payload Digest : Type}
     (omittedIds : List HId)
@@ -421,7 +434,8 @@ theorem leanToQuintBoundaryQuotient_sound {HId Payload Digest : Type}
     q.fleetCommitAndSessionWireSound = true ∧
     q.crossLanguageWireBoundarySound = true ∧
     q.persistentJsonlHostSessionSound = true ∧
-    q.incrementalSubtreeAndCacheSound = true := by
+    q.incrementalSubtreeAndCacheSound = true ∧
+    q.frontierProgressiveDisclosureSound = true := by
   dsimp [projectToQuintGuardFlags]
   refine ⟨omissionFlag_true_iff_nonempty_gap omittedIds, beq_iff_eq, ?_, rfl,
           ScopedDetourFunflowConcurrentContext.pureCAS_admitted_without_exhaustiveness,
@@ -432,6 +446,7 @@ theorem leanToQuintBoundaryQuotient_sound {HId Payload Digest : Type}
             ([] : List (Nat × Nat)) 1 1 rfl,
           by simp [YuanxuC4ProfileConvergence.explicitVeto_dominates_implied],
           by simp [DurableWorkEngineCoreChallenge.unclosedAttempt_blocks_autoArchive_fail_closed],
+          rfl,
           rfl,
           rfl,
           rfl,

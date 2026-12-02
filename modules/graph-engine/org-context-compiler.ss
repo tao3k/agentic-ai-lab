@@ -54,6 +54,7 @@
                  make-progressive-disclosure-bundle
                  extract-disclosure-graph-from-solution
                  agentic-ai-lab-ai-agentic-context-parse-rule-overrides
+                 agentic-ai-lab-ai-agentic-context-render-progressive-bundle
                  agentic-ai-lab-ai-agentic-context-render-progressive-org
                  agentic-ai-lab-ai-agentic-context-ast-auto-repair)
         "obligation-graph.ss"
@@ -435,8 +436,9 @@
          (solution (relational-solve (relational-admit composed)))
          (frontier (extract-reconcile-frontier-from-solution ob-bundle solution))
          (disclosure-graph (extract-disclosure-graph-from-solution pd-bundle solution))
-         (rendered (agentic-ai-lab-ai-agentic-context-render-progressive-org
-                    elem-graph disclosure-graph source-filter))
+         (render-bundle (agentic-ai-lab-ai-agentic-context-render-progressive-bundle
+                         elem-graph disclosure-graph source-filter))
+         (rendered (.ref render-bundle 'rendered-progressive-org))
          (disclosures (.ref disclosure-graph 'headlineDisclosures))
          (max-h-depth (foldl (lambda (d acc) (max acc (.ref d 'depth))) 0 disclosures))
          (has-blocker? (or (pair? (.ref frontier 'blocked-on-human-obligations))
@@ -447,7 +449,15 @@
         (org-element-graph := elem-graph)
         (frontier)
         (disclosure-graph)
+        (render-bundle)
         (rendered-progressive-org := rendered)
+        (zone1-prefix-digest := (.ref render-bundle 'zone1-prefix-digest))
+        (omission-receipt := (.ref render-bundle 'omission-receipt))
+        (raw-org-bytes := (.ref render-bundle 'raw-org-bytes))
+        (disclosed-slice-bytes := (.ref render-bundle 'disclosed-slice-bytes))
+        (total-rendered-bytes := (.ref render-bundle 'total-rendered-bytes))
+        (omitted-bytes := (.ref render-bundle 'omitted-bytes))
+        (compression-ratio-pct := (.ref render-bundle 'compression-ratio-pct))
         (max-disclosure-depth := max-depth))))
 
 ;;; ---------------------------------------------------------------------------

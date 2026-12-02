@@ -108,21 +108,17 @@
 
 (def +workspace-session-cache-limit+ 32)
 
-(def (make-org-workspace-session-cache)
-  (vector 'agentic-ai-lab.graph-engine.org-workspace-session-cache.v1
-          (make-hash-table) ;; 1: Tier-1 full sessions
-          (make-hash-table) ;; 2: Tier-2 compiled graphs (cut/signal-independent)
-          0                 ;; 3: session-hits
-          0                 ;; 4: compiled-hits
-          0                 ;; 5: misses
-          0))               ;; 6: evictions
+(defstruct org-workspace-cache-state
+  (tier1-entries tier2-entries session-hits compiled-hits misses evictions)
+  final: #t)
 
-(def (org-workspace-session-cache? v) => :boolean
-  (and (vector? v)
-       (= (vector-length v) 7)
-       (eq? (vector-ref v 0) 'agentic-ai-lab.graph-engine.org-workspace-session-cache.v1)))
+(def (org-workspace-session-cache? x) => :boolean
+  (org-workspace-cache-state? x))
 
-(def (canonical-evidence-wire-key (evidence :~ list?))
+(def (make-org-workspace-session-cache) => org-workspace-cache-state
+  (make-org-workspace-cache-state (make-hash-table) (make-hash-table) 0 0 0 0))
+
+(def (canonical-evidence-wire-key (evidence : :list)) => :list
   (map (lambda (e)
          (list (.ref e 'evidence-id)
                (if (.slot? e 'payload) (.ref e 'payload) #f)
@@ -132,11 +128,11 @@
                (if (.slot? e 'premise-ids) (.ref e 'premise-ids) '())))
        evidence))
 
-(def (session-ordered-file-digests (sess :~ org-context-session?))
-  (let ((ig (.ref sess 'import-graph)))
+(def (session-ordered-file-digests (sess :~ org-context-session?)) => :list
+  (let (ig (.ref sess 'import-graph))
     (if (org-import-graph? ig)
       (map (lambda (c)
-             (let ((p (.ref c 'identity)))
+             (let (p (.ref c 'identity))
                (cons p (compute-org-document-digest p (.ref c 'source)))))
            (.ref ig 'ordered-cuts))
       (list (cons (.ref sess 'entry-path) (.ref sess 'entry-doc-digest))))))
@@ -144,22 +140,22 @@
 (def (workspace-root-real-dir-or-false (ws : :string))
   (with-catch
    (lambda (exn)
-     (let ((check! (current-execution-progress-check)))
+     (let (check! (current-execution-progress-check))
        (when (procedure? check!) (check!)))
      (when (or (heap-overflow-exception? exn)
                (terminated-thread-exception? exn))
        (raise exn))
      #f)
    (lambda ()
-     (let ((norm (path-normalize ws)))
+     (let (norm (path-normalize ws))
        (and (eq? (file-info-type (file-info norm #f)) 'directory)
             norm)))))
 
-(def (verify-ordered-files-match-disk? (norm-ws : :string) (ordered-digests :~ list?)) => :boolean
+(def (verify-ordered-files-match-disk? (norm-ws : :string) (ordered-digests : :list)) => :boolean
   (and (pair? ordered-digests)
        (with-catch
         (lambda (exn)
-          (let ((check! (current-execution-progress-check)))
+          (let (check! (current-execution-progress-check))
             (when (procedure? check!) (check!)))
           (when (or (heap-overflow-exception? exn)
                     (terminated-thread-exception? exn))
@@ -176,22 +172,27 @@
 (def (workspace-cache-tier1-key
       (norm-ws : :string)
       (canonical-entry : :string)
-      (evidence :~ list?)
-      (case-signals :~ list?)
-      (focus-property-ids :~ list?)
+      (evidence : :list)
+      (case-signals : :list)
+      (focus-property-ids : :list)
+      (drill-downs : :list)
       (cut : :fixnum)
-      (generation : :fixnum))
-  (digest (list 'org-ws-tier1.v1
-                norm-ws canonical-entry
-                (canonical-evidence-wire-key evidence)
-                case-signals focus-property-ids cut generation)))
+      (generation : :fixnum)) => :string
+  (let (s (digest (list 'org-ws-tier1.v2
+                        norm-ws canonical-entry
+                        (canonical-evidence-wire-key evidence)
+                        case-signals focus-property-ids drill-downs cut generation)))
+    (using (s : :string) s)))
 
-(def (workspace-cache-tier2-key (norm-ws : :string) (canonical-entry : :string))
-  (digest (list 'org-ws-tier2.v1 norm-ws canonical-entry)))
+(def (workspace-cache-tier2-key (norm-ws : :string) (canonical-entry : :string)) => :string
+  (let (s (digest (list 'org-ws-tier2.v1 norm-ws canonical-entry)))
+    (using (s : :string) s)))
 
-(def (session-cache-evict-entry! cache (norm-ws : :string) (canonical-entry : :string))
-  (let ((t1 (vector-ref cache 1))
-        (t2 (vector-ref cache 2))
+(def (session-cache-evict-entry! (cache : org-workspace-cache-state)
+                                 (norm-ws : :string)
+                                 (canonical-entry : :string)) => :fixnum
+  (let ((t1 (org-workspace-cache-state-tier1-entries cache))
+        (t2 (org-workspace-cache-state-tier2-entries cache))
         (removed 0)
         (to-del '()))
     (hash-for-each
@@ -200,56 +201,61 @@
                   (equal? (.ref entry 'entry-path) canonical-entry))
          (set! to-del (cons k to-del))))
      t1)
-    (for-each (lambda (k) (hash-remove! t1 k) (set! removed (+ removed 1))) to-del)
-    (let ((k2 (workspace-cache-tier2-key norm-ws canonical-entry)))
+    (for-each (lambda (k) (hash-remove! t1 k) (set! removed (fx+ removed 1))) to-del)
+    (let (k2 (workspace-cache-tier2-key norm-ws canonical-entry))
       (when (hash-get t2 k2)
         (hash-remove! t2 k2)
-        (set! removed (+ removed 1))))
-    (when (> removed 0)
-      (vector-set! cache 6 (+ (vector-ref cache 6) removed)))
+        (set! removed (fx+ removed 1))))
+    (when (fx> removed 0)
+      (set! (org-workspace-cache-state-evictions cache)
+        (fx+ (org-workspace-cache-state-evictions cache) removed)))
     removed))
 
 (def (org-workspace-session-cache-evict! cache (workspace-root :? :string := #f)) => :fixnum
-  (if (not (org-workspace-session-cache? cache))
+  (if (not (org-workspace-cache-state? cache))
     0
-    (let ((t1 (vector-ref cache 1))
-          (t2 (vector-ref cache 2)))
-      (if (string? workspace-root)
-        (let ((norm (or (workspace-root-real-dir-or-false workspace-root)
-                        (path-normalize workspace-root)))
-              (del1 '())
-              (del2 '()))
-          (hash-for-each
-           (lambda (k entry)
-             (when (equal? (.ref entry 'workspace-root) norm)
-               (set! del1 (cons k del1))))
-           t1)
-          (hash-for-each
-           (lambda (k entry)
-             (when (equal? (.ref entry 'workspace-root) norm)
-               (set! del2 (cons k del2))))
-           t2)
-          (for-each (lambda (k) (hash-remove! t1 k)) del1)
-          (for-each (lambda (k) (hash-remove! t2 k)) del2)
-          (let ((n (+ (length del1) (length del2))))
-            (vector-set! cache 6 (+ (vector-ref cache 6) n))
-            (fx+ n 0)))
-        (let ((n (+ (hash-length t1) (hash-length t2))))
-          (hash-clear! t1)
-          (hash-clear! t2)
-          (vector-set! cache 6 (+ (vector-ref cache 6) n))
-          (fx+ n 0))))))
+    (using (cache : org-workspace-cache-state)
+      (let ((t1 (org-workspace-cache-state-tier1-entries cache))
+            (t2 (org-workspace-cache-state-tier2-entries cache)))
+        (if (string? workspace-root)
+          (let ((norm (or (workspace-root-real-dir-or-false workspace-root)
+                          (path-normalize workspace-root)))
+                (del1 '())
+                (del2 '()))
+            (hash-for-each
+             (lambda (k entry)
+               (when (equal? (.ref entry 'workspace-root) norm)
+                 (set! del1 (cons k del1))))
+             t1)
+            (hash-for-each
+             (lambda (k entry)
+               (when (equal? (.ref entry 'workspace-root) norm)
+                 (set! del2 (cons k del2))))
+             t2)
+            (for-each (lambda (k) (hash-remove! t1 k)) del1)
+            (for-each (lambda (k) (hash-remove! t2 k)) del2)
+            (let (n (fx+ (length del1) (length del2)))
+              (set! (org-workspace-cache-state-evictions cache)
+                (fx+ (org-workspace-cache-state-evictions cache) n))
+              n))
+          (let (n (fx+ (hash-length t1) (hash-length t2)))
+            (hash-clear! t1)
+            (hash-clear! t2)
+            (set! (org-workspace-cache-state-evictions cache)
+              (fx+ (org-workspace-cache-state-evictions cache) n))
+            n))))))
 
 (def (org-workspace-session-cache-stats cache)
-  (let ((memo-al (org-contract-memo-stats)))
+  (let ((memo-al (org-contract-memo-stats))
+        (valid? (org-workspace-cache-state? cache)))
     (list->hash-table
      (list (cons "ok" #t)
-           (cons "session_entries" (if (org-workspace-session-cache? cache) (hash-length (vector-ref cache 1)) 0))
-           (cons "compiled_entries" (if (org-workspace-session-cache? cache) (hash-length (vector-ref cache 2)) 0))
-           (cons "session_hits" (if (org-workspace-session-cache? cache) (vector-ref cache 3) 0))
-           (cons "compiled_hits" (if (org-workspace-session-cache? cache) (vector-ref cache 4) 0))
-           (cons "misses" (if (org-workspace-session-cache? cache) (vector-ref cache 5) 0))
-           (cons "evictions" (if (org-workspace-session-cache? cache) (vector-ref cache 6) 0))
+           (cons "session_entries" (if valid? (hash-length (org-workspace-cache-state-tier1-entries cache)) 0))
+           (cons "compiled_entries" (if valid? (hash-length (org-workspace-cache-state-tier2-entries cache)) 0))
+           (cons "session_hits" (if valid? (org-workspace-cache-state-session-hits cache) 0))
+           (cons "compiled_hits" (if valid? (org-workspace-cache-state-compiled-hits cache) 0))
+           (cons "misses" (if valid? (org-workspace-cache-state-misses cache) 0))
+           (cons "evictions" (if valid? (org-workspace-cache-state-evictions cache) 0))
            (cons "file_memo_entries" (cdr (assq 'file-memo-entries memo-al)))
            (cons "unit_memo_entries" (cdr (assq 'unit-memo-entries memo-al)))
            (cons "unit_memo_hits" (cdr (assq 'unit-memo-hits memo-al)))
@@ -258,48 +264,49 @@
 
 (def (session-cache-store! cache (workspace-root : :string) (sess :~ org-context-session?)
                            (store-tier1? : :boolean := #t))
-  (when (and (org-workspace-session-cache? cache)
+  (when (and (org-workspace-cache-state? cache)
              (eq? (.ref sess 'action-authorized?) #f)
              (null? (.ref sess 'extra-contract-definitions))
-             (null? (.ref sess 'defeater-property-ids))
-             (null? (.ref sess 'drill-downs)))
-    (let ((norm-ws (workspace-root-real-dir-or-false workspace-root)))
-      (when (string? norm-ws)
-        (let* ((canonical-entry (.ref sess 'entry-path))
-               (ordered-digs (session-ordered-file-digests sess))
-               (t1 (vector-ref cache 1))
-               (t2 (vector-ref cache 2))
-               (k2 (workspace-cache-tier2-key norm-ws canonical-entry)))
-          ;; When disk content for this entry changed, evict stale Tier-1 entries
-          ;; for `(norm-ws, canonical-entry)` cleanly before recording the new state.
-          (let ((prev2 (hash-get t2 k2)))
-            (when (and prev2 (not (equal? (.ref prev2 'ordered-file-digests) ordered-digs)))
-              (session-cache-evict-entry! cache norm-ws canonical-entry)))
-          (when (>= (hash-length t2) +workspace-session-cache-limit+)
-            (hash-clear! t2))
-          (hash-put! t2 k2
-                     (.o (workspace-root := norm-ws)
-                         (entry-path := canonical-entry)
-                         (ordered-file-digests := ordered-digs)
-                         (entry-org-text := (.ref sess 'entry-org-text))
-                         (entry-doc-digest := (.ref sess 'entry-doc-digest))
-                         (import-graph := (.ref sess 'import-graph))
-                         (compiled-context-graph := (.ref sess 'compiled-context-graph))))
-          (when store-tier1?
-            (when (>= (hash-length t1) +workspace-session-cache-limit+)
-              (hash-clear! t1))
-            (let ((k1 (workspace-cache-tier1-key
-                       norm-ws canonical-entry
-                       (.ref sess 'evidence)
-                       (.ref sess 'case-signals)
-                       (.ref sess 'focus-property-ids)
-                       (.ref sess 'cut)
-                       (.ref sess 'generation))))
-              (hash-put! t1 k1
-                         (.o (workspace-root := norm-ws)
-                             (entry-path := canonical-entry)
-                             (ordered-file-digests := ordered-digs)
-                             (session := sess))))))))))
+             (null? (.ref sess 'defeater-property-ids)))
+    (using (cache : org-workspace-cache-state)
+      (let (norm-ws (workspace-root-real-dir-or-false workspace-root))
+        (when (string? norm-ws)
+          (let* ((canonical-entry (.ref sess 'entry-path))
+                 (ordered-digs (session-ordered-file-digests sess))
+                 (t1 (org-workspace-cache-state-tier1-entries cache))
+                 (t2 (org-workspace-cache-state-tier2-entries cache))
+                 (k2 (workspace-cache-tier2-key norm-ws canonical-entry)))
+            ;; When disk content for this entry changed, evict stale Tier-1 entries
+            ;; for `(norm-ws, canonical-entry)` cleanly before recording the new state.
+            (let (prev2 (hash-get t2 k2))
+              (when (and prev2 (not (equal? (.ref prev2 'ordered-file-digests) ordered-digs)))
+                (session-cache-evict-entry! cache norm-ws canonical-entry)))
+            (when (fx>= (hash-length t2) +workspace-session-cache-limit+)
+              (hash-clear! t2))
+            (hash-put! t2 k2
+                       (.o (workspace-root := norm-ws)
+                           (entry-path := canonical-entry)
+                           (ordered-file-digests := ordered-digs)
+                           (entry-org-text := (.ref sess 'entry-org-text))
+                           (entry-doc-digest := (.ref sess 'entry-doc-digest))
+                           (import-graph := (.ref sess 'import-graph))
+                           (compiled-context-graph := (.ref sess 'compiled-context-graph))))
+            (when store-tier1?
+              (when (fx>= (hash-length t1) +workspace-session-cache-limit+)
+                (hash-clear! t1))
+              (let (k1 (workspace-cache-tier1-key
+                        norm-ws canonical-entry
+                        (.ref sess 'evidence)
+                        (.ref sess 'case-signals)
+                        (.ref sess 'focus-property-ids)
+                        (.ref sess 'drill-downs)
+                        (.ref sess 'cut)
+                        (.ref sess 'generation)))
+                (hash-put! t1 k1
+                           (.o (workspace-root := norm-ws)
+                               (entry-path := canonical-entry)
+                               (ordered-file-digests := ordered-digs)
+                               (session := sess)))))))))))
 
 (def (rebuild-session-from-cached-compiled
       (workspace-root : :string)
@@ -308,6 +315,7 @@
       (evidence :~ list?)
       (case-signals :~ list?)
       (focus-property-ids :~ list?)
+      (drill-downs :~ list?)
       (cut : :fixnum)
       (generation : :fixnum))
   (let* ((reader (make-confined-org-file-reader workspace-root))
@@ -333,7 +341,7 @@
                  obligation-graph: next-og
                  focus-property-ids: focus-property-ids
                  defeater-property-ids: '()
-                 drill-downs: '()
+                 drill-downs: drill-downs
                  case-signals: case-signals)))
     (.o (:: @ OrgContextSession.)
         (entry-path := canonical-entry)
@@ -349,7 +357,7 @@
         (case-signals)
         (focus-property-ids)
         (defeater-property-ids := '())
-        (drill-downs := '())
+        (drill-downs)
         (cut)
         (generation))))
 
@@ -373,42 +381,45 @@
   (let ((cacheable? (and (org-workspace-session-cache? session-cache)
                          (eq? catalog DefaultOrgContractCatalog)
                          (null? extra-contract-definitions)
-                         (null? defeater-property-ids)
-                         (null? drill-downs))))
+                         (null? defeater-property-ids))))
     (or
      (and cacheable?
-          (let ((norm-ws (workspace-root-real-dir-or-false workspace-root)))
-            (and (string? norm-ws)
-                 (let* ((canonical-entry (normalize-confined-org-path "" entry-rel-path))
-                        (t1 (vector-ref session-cache 1))
-                        (t2 (vector-ref session-cache 2))
-                        (k1 (workspace-cache-tier1-key
-                             norm-ws canonical-entry evidence case-signals focus-property-ids cut generation))
-                        (e1 (hash-get t1 k1)))
-                   (cond
-                    ((and e1
-                          (eq? (.ref (.ref e1 'session) 'action-authorized?) #f)
-                          (verify-ordered-files-match-disk? norm-ws (.ref e1 'ordered-file-digests)))
-                     (vector-set! session-cache 3 (+ (vector-ref session-cache 3) 1))
-                     (.ref e1 'session))
-                    (else
-                     (when e1
-                       (session-cache-evict-entry! session-cache norm-ws canonical-entry))
-                     (let* ((k2 (workspace-cache-tier2-key norm-ws canonical-entry))
-                            (e2 (hash-get t2 k2)))
-                       (if (and e2
-                                (verify-ordered-files-match-disk? norm-ws (.ref e2 'ordered-file-digests)))
-                         (let ((rebuilt (rebuild-session-from-cached-compiled
-                                         workspace-root e2 catalog evidence case-signals
-                                         focus-property-ids cut generation)))
-                           (vector-set! session-cache 4 (+ (vector-ref session-cache 4) 1))
-                           (session-cache-store! session-cache workspace-root rebuilt #t)
-                           rebuilt)
-                         (begin
-                           (when e2
-                             (session-cache-evict-entry! session-cache norm-ws canonical-entry))
-                           (vector-set! session-cache 5 (+ (vector-ref session-cache 5) 1))
-                           #f)))))))))
+          (using (session-cache : org-workspace-cache-state)
+            (let (norm-ws (workspace-root-real-dir-or-false workspace-root))
+              (and (string? norm-ws)
+                   (let* ((canonical-entry (normalize-confined-org-path "" entry-rel-path))
+                          (t1 (org-workspace-cache-state-tier1-entries session-cache))
+                          (t2 (org-workspace-cache-state-tier2-entries session-cache))
+                          (k1 (workspace-cache-tier1-key
+                               norm-ws canonical-entry evidence case-signals focus-property-ids drill-downs cut generation))
+                          (e1 (hash-get t1 k1)))
+                     (cond
+                      ((and e1
+                            (eq? (.ref (.ref e1 'session) 'action-authorized?) #f)
+                            (verify-ordered-files-match-disk? norm-ws (.ref e1 'ordered-file-digests)))
+                       (set! (org-workspace-cache-state-session-hits session-cache)
+                         (fx+ (org-workspace-cache-state-session-hits session-cache) 1))
+                       (.ref e1 'session))
+                      (else
+                       (when e1
+                         (session-cache-evict-entry! session-cache norm-ws canonical-entry))
+                       (let* ((k2 (workspace-cache-tier2-key norm-ws canonical-entry))
+                              (e2 (hash-get t2 k2)))
+                         (if (and e2
+                                  (verify-ordered-files-match-disk? norm-ws (.ref e2 'ordered-file-digests)))
+                           (let (rebuilt (rebuild-session-from-cached-compiled
+                                          workspace-root e2 catalog evidence case-signals
+                                          focus-property-ids drill-downs cut generation))
+                             (set! (org-workspace-cache-state-compiled-hits session-cache)
+                               (fx+ (org-workspace-cache-state-compiled-hits session-cache) 1))
+                             (session-cache-store! session-cache workspace-root rebuilt #t)
+                             rebuilt)
+                           (begin
+                             (when e2
+                               (session-cache-evict-entry! session-cache norm-ws canonical-entry))
+                             (set! (org-workspace-cache-state-misses session-cache)
+                               (fx+ (org-workspace-cache-state-misses session-cache) 1))
+                             #f))))))))))
      (let* ((reader (make-confined-org-file-reader workspace-root))
             (ig (resolve-org-import-graph-from-workspace
                  workspace-root entry-rel-path
@@ -877,6 +888,7 @@
       entry-paths: (entry-paths :~ list? := '())
       updated-paths: (updated-paths :~ list? := '())
       edit-ops: (edit-ops :~ list? := '())
+      drill-downs: (drill-downs :~ list? := '())
       session-cache: (session-cache : :t := #f))
   (case command
     ((inspect reconcile)
@@ -885,6 +897,7 @@
                   evidence: evidence
                   case-signals: case-signals
                   focus-property-ids: focus-property-ids
+                  drill-downs: drill-downs
                   cut: cut
                   session-cache: session-cache)))
        (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
@@ -1223,6 +1236,24 @@
      ((list? raw) (map decode-json-evidence-fact raw))
      (else (error "JSON evidence field must be a list" raw)))))
 
+(def (decode-json-drill-downs (tbl :~ hash-table?)) => :list
+  (let (raw (hash-get tbl "drill_downs"))
+    (cond
+     ((not raw) '())
+     ((hash-table? raw)
+      (let (pairs '())
+        (hash-for-each
+         (lambda (k v)
+           (unless (and (string? k)
+                        (not (string-empty? (string-trim k)))
+                        (fixnum? v)
+                        (fx<= 0 v 3))
+             (error "Invalid JSON drill_downs entry (expected non-empty string -> 0..3)" k v))
+           (set! pairs (cons (cons (string-trim k) (fx+ v 0)) pairs)))
+         raw)
+        (list-sort (lambda (a b) (string<? (car a) (car b))) pairs)))
+     (else (error "JSON drill_downs field must be a JSON object mapping node_id -> 0..3" raw)))))
+
 (def (decode-json-edit-ops-list tbl)
   (let ((raw (hash-get tbl "edit_ops")))
     (unless (list? raw)
@@ -1498,10 +1529,16 @@
                   (entry (json-req-string req "entry_path"))
                   (sigs (map string->symbol (json-opt-string-list req "case_signals")))
                   (focus (json-opt-string-list req "focus_property_ids"))
+                  (drills (decode-json-drill-downs req))
+                  (ev (decode-json-evidence-list req))
+                  (cut-v (json-opt-fixnum req "cut" 1))
                   (res (org-workspace-host-command
                         'inspect ws entry
+                        evidence: ev
                         case-signals: sigs
                         focus-property-ids: focus
+                        drill-downs: drills
+                        cut: cut-v
                         session-cache: session-cache))
                   (ok? (.ref res 'ok?))
                   (parsed-res (parse-json-object-string (.ref res 'json-output))))
@@ -1609,6 +1646,24 @@
                             'inspect ws entry
                             case-signals: sigs
                             focus-property-ids: focus)))
+                 (displayln (.ref res 'json-output))
+                 (if (.ref res 'ok?) 0 2)))
+              ((and (equal? cmd "inspect-json") (>= (length args) 4))
+               (let* ((ws (cadr args))
+                      (entry (caddr args))
+                      (req (parse-json-object-file (list-ref args 3)))
+                      (sigs (map string->symbol (json-opt-string-list req "case_signals")))
+                      (focus (json-opt-string-list req "focus_property_ids"))
+                      (drills (decode-json-drill-downs req))
+                      (ev (decode-json-evidence-list req))
+                      (cut-v (json-opt-fixnum req "cut" 1))
+                      (res (org-workspace-host-command
+                            'inspect ws entry
+                            evidence: ev
+                            case-signals: sigs
+                            focus-property-ids: focus
+                            drill-downs: drills
+                            cut: cut-v)))
                  (displayln (.ref res 'json-output))
                  (if (.ref res 'ok?) 0 2)))
               ((and (equal? cmd "sweep") (>= (length args) 4))
