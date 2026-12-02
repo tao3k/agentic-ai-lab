@@ -93,7 +93,7 @@
 
 ;;; Built-in always-on bi-temporal (`valid-time × knowledge-time`) causal-cone
 ;;; assessment for every `OrgContextSession.` solve/evidence/writeback step.
-(def (assess-session-bitemporal-cone entry-path cut discharged-ids (mutations '()))
+(def (assess-session-bitemporal-cone (entry-path :- :string) cut (discharged-ids :- :list) (mutations '()))
   (let* ((eff-cut (if (and (exact-integer? cut) (> cut 0)) cut 1))
          (sealed-ev (agentic-ai-lab-temporal-instant
                      (string-append "org-session:ev:sealed:" (number->string eff-cut))
@@ -116,20 +116,22 @@
      (string-append "org-session:cone:" entry-path ":" (number->string eff-cut))
      deps s-axes q-axes mutations)))
 
-(def (fused-discharged-ids fused)
+(def (fused-discharged-ids (fused :~ object?)) => :list
   (map (lambda (o) (.ref o 'obligation-id))
        (.ref (.ref fused 'frontier) 'discharged-obligations)))
 
-(def (append-causal-trajectory prev-log event-kind cut generation discharged-ids cone-receipt)
-  (append
-   (if (list? prev-log) prev-log '())
-   (list (list->hash-table
-          (list (cons "event" (if (symbol? event-kind) (symbol->string event-kind) event-kind))
-                (cons "cut" cut)
-                (cons "generation" generation)
-                (cons "discharged_count" (length discharged-ids))
-                (cons "bitemporal_cone_digest" (.ref cone-receipt 'semantic-digest))
-                (cons "cone_dirty" (.ref cone-receipt 'cone-dirty?)))))))
+(def (append-causal-trajectory prev-log event-kind (cut :- :fixnum) (generation :- :fixnum) (discharged-ids :- :list) (cone-receipt :~ object?)) => :list
+  (let ((res
+         (append
+          (if (list? prev-log) prev-log '())
+          (list (list->hash-table
+                 (list (cons "event" (if (symbol? event-kind) (symbol->string event-kind) event-kind))
+                       (cons "cut" cut)
+                       (cons "generation" generation)
+                       (cons "discharged_count" (length discharged-ids))
+                       (cons "bitemporal_cone_digest" (.ref cone-receipt 'semantic-digest))
+                       (cons "cone_dirty" (.ref cone-receipt 'cone-dirty?))))))))
+    (using (res :- :list) res)))
 
 (def (resolve-entry-text-from-import-graph (ig :~ org-import-graph?)) => :string
   (let* ((entry (.ref ig 'entry-path))
