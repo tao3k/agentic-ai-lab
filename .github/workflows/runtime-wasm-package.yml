@@ -42,6 +42,8 @@ jobs:
   source-build:
     runs-on: macos-26
     timeout-minutes: 30
+    env:
+      CORCXXFLAGS_GAMBUILD: -pipe -foptimize-sibling-calls -D___SINGLE_HOST_LIMIT=512
     steps:
       - name: Check out source
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0

@@ -76,16 +76,15 @@
 (def +yuanxu-funflow-workflow-agreement-contract+
   'yuanxu.funflow.workflow-agreement.v1)
 
-;; : (-> Symbol Boolean)
-(def (yuanxu-funflow-workflow-ref? workflow-ref)
-  (or (eq? workflow-ref 'funflow)
-      (eq? workflow-ref 'funflow-cicd)))
+(def (yuanxu-funflow-workflow-ref? workflow-ref) => :boolean
+  (if (or (eq? workflow-ref 'funflow)
+          (eq? workflow-ref 'funflow-cicd))
+    #t #f))
 
 ;;; Boundary: funflow check map names is the policy-visible edge for policy
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> [YuanxuCicdCheckMap] [Symbol])
-(def (yuanxu-funflow-check-map-names check-maps)
+(def (yuanxu-funflow-check-map-names (check-maps : :list))
   (cond
    ((null? check-maps) '())
    (else
@@ -94,8 +93,7 @@
 
 ;;; `funflow-cicd` requires at least one declared pipeline/check-map. Plain
 ;;; non-Funflow refs remain valid but explicitly outside Funflow ownership.
-;; : (-> Symbol [YuanxuCicdCheckMap] [Alist])
-(def (yuanxu-funflow-workflow-agreement-diagnostics workflow-ref check-maps)
+(def (yuanxu-funflow-workflow-agreement-diagnostics workflow-ref (check-maps : :list))
   (cond
    ((and (eq? workflow-ref 'funflow-cicd)
          (null? check-maps))
@@ -106,8 +104,7 @@
       (workflow-ref workflow-ref))))
    (else '())))
 
-;; : (-> [YuanxuCicdCheckMap] Alist)
-(def (yuanxu-funflow-workflow-agreement-summary check-maps)
+(def (yuanxu-funflow-workflow-agreement-summary (check-maps : :list))
   (yuanxu-product-field-rows
    (pipeline-count (length check-maps))
    (pipeline-names (map yuanxu-cicd-check-map-name check-maps))
@@ -119,8 +116,7 @@
 
 ;;; The agreement is report-only data that lets loop-engine handoff receipts
 ;;; prove whether a workflow ref is backed by a Funflow-owned pipeline.
-;; : (-> Symbol [YuanxuCicdCheckMap] Alist)
-(def (yuanxu-funflow-workflow-agreement workflow-ref check-maps)
+(def (yuanxu-funflow-workflow-agreement workflow-ref (check-maps : :list))
   (let* ((diagnostics
           (yuanxu-funflow-workflow-agreement-diagnostics
            workflow-ref

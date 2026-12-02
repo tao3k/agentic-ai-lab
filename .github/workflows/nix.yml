@@ -39,6 +39,7 @@ jobs:
       GERBIL_PATH: ${{ github.workspace }}/.gerbil
       GERBIL_BUILD_CORES: '2'
       GERBIL_TEST_MAX_HEAP: 2G
+      CORCXXFLAGS_GAMBUILD: -pipe -foptimize-sibling-calls -D___SINGLE_HOST_LIMIT=512
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
         with:
