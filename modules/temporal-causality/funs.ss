@@ -47,8 +47,8 @@
         agentic-ai-lab-temporal-model-replay
         agentic-ai-lab-temporal-model-classify)
 
-(def (temporal-causality-unique? values)
-  (= (length values) (length (delete-duplicates/hash values))))
+(def (temporal-causality-unique? (items : :list)) => :boolean
+  (if (= (length items) (length (delete-duplicates/hash items))) #t #f))
 
 (def (agentic-ai-lab-structural-impact-analyze
       graph changed-node-ids selected-relations direction inventory-complete?)
@@ -147,7 +147,7 @@
              trajectories
              unresolved-edges))))))))
 
-(def (temporal-causality-digest value)
+(def (temporal-causality-digest value) => :string
   (string-append
    "sha256:"
    (hex-encode
@@ -170,7 +170,7 @@
                         family-complete? 'overlapping-mechanisms))
 
 (def (temporal-model-build
-      identity domains observations hypotheses family-complete? semantics)
+      identity domains observations hypotheses family-complete? (semantics : :symbol))
   (unless (and (string? identity) (> (string-length identity) 0)
                (list? domains) (pair? domains)
                (every agentic-ai-lab-temporal-clock-domain? domains)
@@ -180,8 +180,8 @@
                (every agentic-ai-lab-temporal-hypothesis? hypotheses)
                (boolean? family-complete?))
     (error "invalid temporal model inventory" identity))
-  (def (identities values)
-    (map (lambda (value) (.ref value 'identity)) values))
+  (def (identities (items : :list)) => :list
+    (map (lambda (value) (.ref value 'identity)) items))
   (unless (and (temporal-causality-unique? (identities domains))
                (temporal-causality-unique? (identities observations))
                (temporal-causality-unique? (identities hypotheses)))
@@ -252,7 +252,7 @@
       (error "temporal model digest mismatch"))
     canonical))
 
-(def (temporal-model-order-status left-id right-id relation observations)
+(def (temporal-model-order-status (left-id : :string) (right-id : :string) (relation : :symbol) (observations :~ hash-table?)) => :symbol
   (let ((left (hash-get observations left-id))
         (right (hash-get observations right-id)))
     (cond
@@ -269,7 +269,7 @@
         (else #f)) 'admitted)
      (else 'refuted))))
 
-(def (temporal-model-hypothesis-status hypothesis observations)
+(def (temporal-model-hypothesis-status hypothesis (observations :~ hash-table?)) => :symbol
   (let (statuses
         (cons
          (temporal-model-order-status
@@ -343,14 +343,15 @@
 (def (causal-event-position event)
   (.ref (.ref event 'observation) 'logical-position))
 
-(def (causal-event<? left right)
+(def (causal-event<? left right) => :boolean
   (let ((left-position (causal-event-position left))
         (right-position (causal-event-position right)))
-    (or (< left-position right-position)
-        (and (= left-position right-position)
-             (string<? (.ref left 'identity) (.ref right 'identity))))))
+    (if (or (< left-position right-position)
+            (and (= left-position right-position)
+                 (string<? (.ref left 'identity) (.ref right 'identity))))
+      #t #f)))
 
-(def (causal-event-canonical event)
+(def (causal-event-canonical event) => :list
   (list (.ref event 'identity)
         (.ref event 'subject)
         (.ref event 'event-kind)
@@ -421,13 +422,13 @@
       (agentic-ai-lab-causal-event-graph-value
        identity subject ordered event-index missing violations))))
 
-(def (causal-trajectory-diagnostic code identity detail)
+(def (causal-trajectory-diagnostic (code : :symbol) identity detail) => :list
   (list code identity detail))
 
-(def (causal-event-parent? event parent-identity)
+(def (causal-event-parent? event (parent-identity : :string)) => :boolean
   (if (member parent-identity (.ref event 'causal-parent-identities)) #t #f))
 
-(def (causal-event-parent-in? event candidate-identities)
+(def (causal-event-parent-in? event (candidate-identities : :list)) => :boolean
   (if (find (lambda (identity)
               (causal-event-parent? event identity))
             candidate-identities)
@@ -448,7 +449,7 @@
      (.ref event-graph 'events))
     adjacency))
 
-(def (causal-descendant-index adjacency roots)
+(def (causal-descendant-index (adjacency :~ hash-table?) (roots : :list))
   (let (visited (make-hash-table))
     (for-each (lambda (root) (hash-put! visited root #t)) roots)
     (let loop ((front roots) (back '()))
@@ -483,7 +484,7 @@
                 (append intended-ids error-ids
                         intended-impact-ids error-impact-ids)))
          (diagnostics-reverse '()))
-    (def (reject! code identity detail)
+    (def (reject! (code : :symbol) identity detail)
       (set! diagnostics-reverse
             (cons (causal-trajectory-diagnostic code identity detail)
                   diagnostics-reverse)))
@@ -586,7 +587,7 @@
 ;;; Stable cross-engine identity for the exact declarative trajectory and its
 ;;; Scheme assessment. Quint, Lean and Cedar bind this digest; none of them
 ;;; reconstructs a second trajectory DSL.
-(def (agentic-ai-lab-causal-trajectory-assessment-digest assessment)
+(def (agentic-ai-lab-causal-trajectory-assessment-digest assessment) => :string
   (unless (agentic-ai-lab-causal-trajectory-assessment? assessment)
     (error "invalid causal trajectory assessment" assessment))
   (temporal-causality-digest
@@ -652,7 +653,7 @@
      (list (cons 'causal-event-graph (.ref event-graph 'identity))
            (cons 'complete? (.ref event-graph 'complete?))))))
 
-(def (temporal-causality-ordered-union left right)
+(def (temporal-causality-ordered-union (left : :list) (right : :list)) => :list
   (let ((seen (make-hash-table))
         (result-reverse '()))
     (for-each

@@ -15,14 +15,14 @@
 
 (def clock-id "durable-agenda")
 (def (now) (inexact->exact (floor (time->seconds (current-time)))))
-(def (instant coordinate)
+(def (instant (coordinate : :integer))
   (agentic-ai-lab-temporal-instant (number->string coordinate) clock-id coordinate clock-id 'observed))
 
-(def (owner-agenda journal policies config)
+(def (owner-agenda journal policies (config :~ object?))
   (let ((source (path-expand (.ref config 'source))) (offset (.ref config 'offset))
         (authorized? (.ref config 'authorized?)) (action (.ref config 'action))
         (query (.ref config 'query)) (armed #f) (ready #f))
-    (def (agenda-key item)
+    (def (agenda-key (item :~ object?)) => :string
       (string-append "agenda:" (journal-hash (journal-pack (list source (.ref item 'identity))))))
     (def (next)
       (let (source-text (call-with-input-file source read-all-as-string))
@@ -32,8 +32,9 @@
                        (and (= (.ref item 'due) (.ref best 'due))
                             (string<? (.ref item 'identity) (.ref best 'identity)))))
             item best)) #f (query source-text offset))))
-    (def (same? a b)
-      (and a b (equal? (.ref a 'identity) (.ref b 'identity)) (= (.ref a 'due) (.ref b 'due))))
+    (def (same? a b) => :boolean
+      (if (and a b (equal? (.ref a 'identity) (.ref b 'identity)) (= (.ref a 'due) (.ref b 'due)))
+        #t #f))
     (def (refresh!)
       (let (item (next))
         (unless (same? item armed)
@@ -82,7 +83,7 @@
                      (refresh!))
         .take!: (lambda (self) (take!)))))
 
-(def (durable-agenda-start config)
+(def (durable-agenda-start (config :~ object?))
   (context-start-durable-service
    (.o journal-path: (.ref config 'journal-path)
        clock: (.o domain: clock-id origin: 0 tick-seconds: 1.)

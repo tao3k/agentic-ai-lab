@@ -60,11 +60,11 @@
 
 ;;; The execution request predicate checks the task family and normalized
 ;;; request schema, leaving per-backend interpretation to the runtime owner.
-;; : (-> ExecutionRequestCandidate Boolean)
-(def (agent-sandbox-execution-request? request)
-  (and (execution-request? request)
-       (agent-sandbox-request?
-        (agent-sandbox-execution-request-config request))))
+(def (agent-sandbox-execution-request? request) => :boolean
+  (if (and (execution-request? request)
+           (agent-sandbox-request?
+            (agent-sandbox-execution-request-config request)))
+    #t #f))
 
 ;;; Bridge validation is the final Scheme contract before Marlin or another
 ;;; runtime command receives an agent-sandbox envelope.
@@ -163,10 +163,7 @@
 
 ;;; Runtime command errors keep the bridge envelope identifiers, so Marlin-side
 ;;; failures can be correlated without knowing the underlying Gerbil task.
-;; : (forall (result) (-> RuntimeCommand Alist result))
-;; : (-> RuntimeCommand Alist AdapterResult)
-;; : (-> RuntimeCommand Alist AdapterResult)
-(def (agent-sandbox-runtime-command-result command envelope)
+(def (agent-sandbox-runtime-command-result command (envelope : :list))
   (with-catch
    (lambda (failure)
      (make-adapter-result

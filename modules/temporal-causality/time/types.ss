@@ -20,62 +20,68 @@
 (def agentic-ai-lab-temporal-interval-kind 'agentic-ai-lab.temporal-causality.interval)
 (def agentic-ai-lab-temporal-axes-kind 'agentic-ai-lab.temporal-causality.time-axes)
 
-(def (text? value)
-  (and (string? value) (> (string-length value) 0)))
+(def (text? value) => :boolean
+  (if (and (string? value) (> (string-length value) 0)) #t #f))
 
-(def (slots? value names)
-  (and (object? value) (every (lambda (name) (.slot? value name)) names)))
+(def (slots? value (names : :list)) => :boolean
+  (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f))
 
-(def (instant-shape? value)
-  (and (slots? value '(kind identity domain-identity coordinate
-                             provenance-identity modality))
-       (eq? (.ref value 'kind) agentic-ai-lab-temporal-instant-kind)
-       (every text? (list (.ref value 'identity)
-                          (.ref value 'domain-identity)
-                          (.ref value 'provenance-identity)))
-       (exact-integer? (.ref value 'coordinate))
-       (>= (.ref value 'coordinate) 0)
-       (symbol? (.ref value 'modality))))
+(def (instant-shape? value) => :boolean
+  (if (and (slots? value '(kind identity domain-identity coordinate
+                                provenance-identity modality))
+           (eq? (.ref value 'kind) agentic-ai-lab-temporal-instant-kind)
+           (every text? (list (.ref value 'identity)
+                              (.ref value 'domain-identity)
+                              (.ref value 'provenance-identity)))
+           (exact-integer? (.ref value 'coordinate))
+           (>= (.ref value 'coordinate) 0)
+           (symbol? (.ref value 'modality)))
+    #t
+    #f))
 
 (define-type (AgenticAILabTemporalInstant @ Type.)
   .element?: instant-shape?)
-(def (agentic-ai-lab-temporal-instant? value)
-  (element? AgenticAILabTemporalInstant value))
+(def (agentic-ai-lab-temporal-instant? value) => :boolean
+  (if (element? AgenticAILabTemporalInstant value) #t #f))
 
-(def (interval-shape? value)
-  (and (slots? value '(kind identity start end start-closed? end-closed?))
-       (eq? (.ref value 'kind) agentic-ai-lab-temporal-interval-kind)
-       (text? (.ref value 'identity))
-       (agentic-ai-lab-temporal-instant? (.ref value 'start))
-       (agentic-ai-lab-temporal-instant? (.ref value 'end))
-       (equal? (.ref (.ref value 'start) 'domain-identity)
-               (.ref (.ref value 'end) 'domain-identity))
-       (<= (.ref (.ref value 'start) 'coordinate)
-           (.ref (.ref value 'end) 'coordinate))
-       (boolean? (.ref value 'start-closed?))
-       (boolean? (.ref value 'end-closed?))))
+(def (interval-shape? value) => :boolean
+  (if (and (slots? value '(kind identity start end start-closed? end-closed?))
+           (eq? (.ref value 'kind) agentic-ai-lab-temporal-interval-kind)
+           (text? (.ref value 'identity))
+           (agentic-ai-lab-temporal-instant? (.ref value 'start))
+           (agentic-ai-lab-temporal-instant? (.ref value 'end))
+           (equal? (.ref (.ref value 'start) 'domain-identity)
+                   (.ref (.ref value 'end) 'domain-identity))
+           (<= (.ref (.ref value 'start) 'coordinate)
+               (.ref (.ref value 'end) 'coordinate))
+           (boolean? (.ref value 'start-closed?))
+           (boolean? (.ref value 'end-closed?)))
+    #t
+    #f))
 
 (define-type (AgenticAILabTemporalInterval @ Type.)
   .element?: interval-shape?)
-(def (agentic-ai-lab-temporal-interval? value)
-  (element? AgenticAILabTemporalInterval value))
+(def (agentic-ai-lab-temporal-interval? value) => :boolean
+  (if (element? AgenticAILabTemporalInterval value) #t #f))
 
 ;;; An event may have only some axes. The role is given by its slot, and no
 ;;; relation among event, ingress and processing coordinates is inferred.
-(def (axes-shape? value)
-  (and (slots? value '(kind identity event-instant ingress-instant
-                             processing-instant))
-       (eq? (.ref value 'kind) agentic-ai-lab-temporal-axes-kind)
-       (text? (.ref value 'identity))
-       (let ((axes (list (.ref value 'event-instant)
-                         (.ref value 'ingress-instant)
-                         (.ref value 'processing-instant))))
-         (and (ormap agentic-ai-lab-temporal-instant? axes)
-              (every (lambda (axis)
-                       (or (not axis) (agentic-ai-lab-temporal-instant? axis)))
-                     axes)))))
+(def (axes-shape? value) => :boolean
+  (if (and (slots? value '(kind identity event-instant ingress-instant
+                                processing-instant))
+           (eq? (.ref value 'kind) agentic-ai-lab-temporal-axes-kind)
+           (text? (.ref value 'identity))
+           (let ((axes (list (.ref value 'event-instant)
+                             (.ref value 'ingress-instant)
+                             (.ref value 'processing-instant))))
+             (and (ormap agentic-ai-lab-temporal-instant? axes)
+                  (every (lambda (axis)
+                           (or (not axis) (agentic-ai-lab-temporal-instant? axis)))
+                         axes))))
+    #t
+    #f))
 
 (define-type (AgenticAILabTemporalAxes @ Type.)
   .element?: axes-shape?)
-(def (agentic-ai-lab-temporal-axes? value)
-  (element? AgenticAILabTemporalAxes value))
+(def (agentic-ai-lab-temporal-axes? value) => :boolean
+  (if (element? AgenticAILabTemporalAxes value) #t #f))

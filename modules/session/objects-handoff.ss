@@ -10,7 +10,7 @@
         (only-in :clan/poo/object .ref object?)
         :tao3k/agentic-ai-lab/modules/session/objects-core)
 
-(export make-agentic-ai-lab-session-handoff-receipt
+(export agentic-ai-lab-lean-fact-key-contract make-agentic-ai-lab-session-handoff-receipt
         agentic-ai-lab-session-handoff-receipt?
         agentic-ai-lab-session-handoff-receipt-kind
         agentic-ai-lab-session-handoff-receipt-schema
@@ -90,13 +90,13 @@
      #f
      (if (null? maybe-metadata) '() (car maybe-metadata)))))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-session-handoff? value)
-  (or (agentic-ai-lab-session-handoff-receipt? value)
-      (object? value)))
+(def (agentic-ai-lab-session-handoff? value) => :boolean
+  (if (or (agentic-ai-lab-session-handoff-receipt? value)
+          (object? value))
+    #t
+    #f))
 
-;; : (-> Object Symbol Procedure Object)
-(def (agentic-ai-lab-session-handoff-ref handoff slot struct-ref)
+(def (agentic-ai-lab-session-handoff-ref handoff (slot : :symbol) (struct-ref : :procedure))
   (if (agentic-ai-lab-session-handoff-receipt? handoff)
     (struct-ref handoff)
     (.ref handoff slot)))
@@ -105,7 +105,6 @@
 ;;; alist. Runtime language bindings consume this shape without seeing Gerbil
 ;;; structs or POO internals.
 ;; agentic-ai-lab-session-handoff->alist
-;;   : (-> Object Alist)
 ;;   | contract: project one fixed handoff receipt into ABI alist fields
 ;;   | doc m%
 ;;       # Examples
@@ -115,7 +114,7 @@
 ;;       ;; => ((kind . agentic-ai-lab.session.handoff) ...)
 ;;       ```
 ;;     %
-(def (agentic-ai-lab-session-handoff->alist handoff)
+(def (agentic-ai-lab-session-handoff->alist handoff) => :list
   (list
    (cons 'kind
          (agentic-ai-lab-session-handoff-ref
@@ -188,8 +187,7 @@
           'metadata
           agentic-ai-lab-session-handoff-receipt-metadata))))
 
-;; : (-> Alist Symbol Object)
-(def (agentic-ai-lab-session-handoff-fact-ref facts key)
+(def (agentic-ai-lab-session-handoff-fact-ref (facts : :list) (key : :symbol))
   (let ((cell (assq key facts)))
     (and cell (cdr cell))))
 
@@ -204,8 +202,7 @@
   transparent: #t
   final: #t)
 
-;; : (-> Symbol Symbol Symbol Symbol Symbol Symbol PooLeanFactKeyContract)
-(def (agentic-ai-lab-lean-fact-key key kind lean-owner lean-name source-slot polarity)
+(def (agentic-ai-lab-lean-fact-key (key : :symbol) (kind : :symbol) (lean-owner : :symbol) (lean-name : :symbol) (source-slot : :symbol) (polarity : :symbol)) => agentic-ai-lab-lean-fact-key-contract
   (make-agentic-ai-lab-lean-fact-key-contract
    key
    kind
@@ -534,49 +531,52 @@
     'performance-fixture-bound?
     'missing)))
 
-;; : (-> [PooLeanFactKeyContract] [Symbol])
-(def (agentic-ai-lab-lean-fact-contract-keys contracts)
+(def (agentic-ai-lab-lean-fact-contract-keys (contracts : :list)) => :list
   (map agentic-ai-lab-lean-fact-key-contract-key contracts))
 
-;; : (-> [PooLeanFactKeyContract] Symbol Boolean)
-(def (agentic-ai-lab-lean-fact-key-declared? contracts key)
-  (and (any (lambda (contract)
-              (eq? key (agentic-ai-lab-lean-fact-key-contract-key contract)))
-            contracts)
-       #t))
+(def (agentic-ai-lab-lean-fact-key-declared? (contracts : :list) (key : :symbol)) => :boolean
+  (if (any (lambda (contract)
+             (eq? key (agentic-ai-lab-lean-fact-key-contract-key contract)))
+           contracts)
+    #t
+    #f))
 
-;; : (-> [PooLeanFactKeyContract] Alist Boolean)
-(def (agentic-ai-lab-lean-fact-contract-keys-present? contracts facts)
-  (every (lambda (contract)
-           (and (assq (agentic-ai-lab-lean-fact-key-contract-key contract) facts)
-                #t))
-         contracts))
+(def (agentic-ai-lab-lean-fact-contract-keys-present? (contracts : :list) (facts : :list)) => :boolean
+  (if (every (lambda (contract)
+               (and (assq (agentic-ai-lab-lean-fact-key-contract-key contract) facts)
+                    #t))
+             contracts)
+    #t
+    #f))
 
-;; : (-> Alist [PooLeanFactKeyContract] Boolean)
-(def (agentic-ai-lab-lean-fact-contract-facts-declared? facts contracts)
-  (every (lambda (fact)
-           (agentic-ai-lab-lean-fact-key-declared? contracts (car fact)))
-         facts))
+(def (agentic-ai-lab-lean-fact-contract-facts-declared? (facts : :list) (contracts : :list)) => :boolean
+  (if (every (lambda (fact)
+               (agentic-ai-lab-lean-fact-key-declared? contracts (car fact)))
+             facts)
+    #t
+    #f))
 
-;; : (-> [PooLeanFactKeyContract] Alist Boolean)
-(def (agentic-ai-lab-lean-fact-contract-complete? contracts facts)
-  (and (agentic-ai-lab-lean-fact-contract-keys-present? contracts facts)
-       (agentic-ai-lab-lean-fact-contract-facts-declared? facts contracts)))
+(def (agentic-ai-lab-lean-fact-contract-complete? (contracts : :list) (facts : :list)) => :boolean
+  (if (and (agentic-ai-lab-lean-fact-contract-keys-present? contracts facts)
+           (agentic-ai-lab-lean-fact-contract-facts-declared? facts contracts))
+    #t
+    #f))
 
-;; : (-> Object Symbol Boolean)
-(def (agentic-ai-lab-session-diagnostic-present? diagnostics key)
-  (and (list? diagnostics)
-       (or (and (memq key diagnostics) #t)
-           (and (assq key diagnostics) #t))))
+(def (agentic-ai-lab-session-diagnostic-present? diagnostics (key : :symbol)) => :boolean
+  (if (and (list? diagnostics)
+           (or (memq key diagnostics)
+               (assq key diagnostics)))
+    #t
+    #f))
 
-;; : (-> Object Symbol Boolean)
-(def (agentic-ai-lab-session-metadata-true? metadata key)
-  (and (list? metadata)
-       (let ((cell (assq key metadata)))
-         (and cell (eq? (cdr cell) #t)))))
+(def (agentic-ai-lab-session-metadata-true? metadata (key : :symbol)) => :boolean
+  (if (and (list? metadata)
+           (let ((cell (assq key metadata)))
+             (and cell (eq? (cdr cell) #t))))
+    #t
+    #f))
 
-;; : (-> Object Symbol Object)
-(def (agentic-ai-lab-session-topology-ref topology slot)
+(def (agentic-ai-lab-session-topology-ref topology (slot : :symbol))
   (cond
    ((object? topology) (.ref topology slot))
    ((list? topology)
@@ -606,8 +606,7 @@
                  #t)))
      metadata)))
 
-;; : (-> Object Symbol Object)
-(def (agentic-ai-lab-ui-scenario-ref scenario slot)
+(def (agentic-ai-lab-ui-scenario-ref scenario (slot : :symbol))
   (cond
    ((object? scenario)
     (with-catch
@@ -620,14 +619,12 @@
       (and cell (cdr cell))))
    (else #f)))
 
-;; : (-> Object Symbol Boolean)
-(def (agentic-ai-lab-ui-scenario-flag scenario slot)
+(def (agentic-ai-lab-ui-scenario-flag scenario (slot : :symbol)) => :boolean
   (eq? (agentic-ai-lab-ui-scenario-ref scenario slot) #t))
 
 ;;; Boundary: UI scenario projection emits proof facts without mutating the
 ;;; source scenario object or its session ancestry.
-;; : (-> Object Alist)
-(def (agentic-ai-lab-ui-scenario->lean-facts scenario)
+(def (agentic-ai-lab-ui-scenario->lean-facts scenario) => :list
   (let* ((use-case-declared
           (agentic-ai-lab-ui-scenario-flag scenario 'use-case-declared?))
          (profile-declared
@@ -707,8 +704,7 @@
 
 ;;; Boundary: session handoff projection is the stable proof fact bridge from
 ;;; runtime handoff receipts to Lean-facing facts.
-;; : (-> Object Alist)
-(def (agentic-ai-lab-session-handoff->lean-facts handoff)
+(def (agentic-ai-lab-session-handoff->lean-facts handoff) => :list
   (let* ((facts (agentic-ai-lab-session-handoff->alist handoff))
          (chunk-count
           (agentic-ai-lab-session-handoff-fact-ref facts 'chunk-count))

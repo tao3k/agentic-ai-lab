@@ -11,11 +11,11 @@
 (def Check "Both expected generation and digest must equal the registered policy head.")
 (def Freeze "policy identity and freezes the expected registered generation, expected\npolicy digest and proposed policy into the existing journal wire format.")
 (def Refusal "A stale expected cut receives a durable refusal rather\nthan an automatic rebase onto the new policy.")
-(def (picture name) (string-append "dev/d2/examples/policy-generation/assets/" name ".svg"))
-(def (mark id-value token-value role-value meaning-value)
+(def (picture (name : :string)) => :string (string-append "dev/d2/examples/policy-generation/assets/" name ".svg"))
+(def (mark (id-value : :symbol) (token-value : :string) (role-value : :string) (meaning-value : :string))
   (.o identity: id-value kind: 'number token: token-value role-label: role-value
       quantity-label: "version tag" meaning: meaning-value use: 'exact-match scale: 'identity))
-(def (depict id-value referent-value facet-value family-value state-value intent-value title-value explanation-value quote-value (expression-values '()))
+(def (depict (id-value : :symbol) (referent-value : :symbol) (facet-value : :symbol) (family-value : :symbol) (state-value : :symbol) (intent-value : :symbol) (title-value : :string) (explanation-value : :string) (quote-value : :string) (expression-values : :list := '()))
   (.o identity: id-value question: 'why-refuse target: Fixture referent: referent-value facet: facet-value
     glyph: (picture (symbol->string id-value)) title: title-value explanation: explanation-value
     representation: (.o family: family-value state: state-value intent: intent-value action: (case id-value
@@ -50,7 +50,7 @@
       "Stop this update" "No update. Refusal saved." Refusal)))
 (def PolicyNeeds
   (map (lambda (p) (.o question: 'why-refuse target: Fixture facet: (.ref p 'facet))) TeachingItems))
-(def (rel id-value from-value to-value role-value label-value quotation-value)
+(def (rel (id-value : :symbol) (from-value : :symbol) (to-value : :symbol) (role-value : :symbol) (label-value : :string) (quotation-value : :string))
   (.o identity: id-value from: from-value to: to-value role: role-value label: label-value
     style: (if (eq? role-value 'basis) "support" "flow") propagates?: #t
     source: Org excerpt: quotation-value))

@@ -17,7 +17,7 @@
       (required . ("instance_type"))
       (properties . ((instance_type . ((type . "string"))))))))
 (def Fields (.cc AWSProfileContract. 'input-type Input))
-(def (paths type value) (map (cut .get <> path) (diagnose type value)))
+(def (paths type value) => :list (map (cut .get <> path) (diagnose type value)))
 (def aws-scenario-contract-test
   (test-suite "AWS public ObjectContract layering"
     (yuanxu-test-case "delegate field closure and diagnostics to Schema"

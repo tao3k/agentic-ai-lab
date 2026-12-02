@@ -40,12 +40,14 @@
         plan-competing-hypothesis-frontier
         reconcile-competing-hypothesis-matrix)
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key)) (.ref obj key) default))
 
-(def (sym->str v)
-  (cond ((string? v) v) ((symbol? v) (symbol->string v))
-        ((number? v) (number->string v)) (else "unknown")))
+(def (sym->str v) => :string
+  (cond ((string? v) (using (v :- :string) v))
+        ((symbol? v) (symbol->string v))
+        ((number? v) (number->string v))
+        (else "unknown")))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 1. Four Canonical Atomic Effects & Receipts (1:1 with Marlin `effect_pump`)
@@ -58,33 +60,44 @@
 (.def AtomicEffectReceipt. kind: 'agentic-ai-lab.graph-engine.atomic-effect-receipt.v1)
 
 (def (make-llm-complete-effect effect-id endpoint messages metadata: (metadata '()))
-  (.o (:: @ LlmCompleteEffect.) (effect-id) (endpoint) (messages) (metadata)))
+  (using ((effect-id : :string)
+          (endpoint : :string)
+          (messages : :list)
+          (metadata : :list))
+    (.o (:: @ LlmCompleteEffect.) (effect-id) (endpoint) (messages) (metadata))))
 
-(def (make-cas-get-effect effect-id key)
+(def (make-cas-get-effect (effect-id : :string) (key : :string))
   (.o (:: @ CasGetEffect.) (effect-id) (key)))
 
-(def (make-cas-put-effect effect-id key payload)
+(def (make-cas-put-effect (effect-id : :string) (key : :string) payload)
   (.o (:: @ CasPutEffect.) (effect-id) (key) (payload)))
 
 (def (make-sandbox-run-effect effect-id program args cwd: (cwd #f))
-  (.o (:: @ SandboxRunEffect.) (effect-id) (program) (args) (cwd)))
+  (using ((effect-id : :string)
+          (program : :string)
+          (args : :list))
+    (.o (:: @ SandboxRunEffect.) (effect-id) (program) (args) (cwd))))
 
-(def (make-cas-hit-receipt effect-id payload)
+(def (make-cas-hit-receipt (effect-id : :string) payload)
   (.o (:: @ AtomicEffectReceipt.) (kind := 'cas-hit) (effect-id) (payload)))
 
-(def (make-cas-miss-receipt effect-id)
+(def (make-cas-miss-receipt (effect-id : :string))
   (.o (:: @ AtomicEffectReceipt.) (kind := 'cas-miss) (effect-id)))
 
-(def (make-cas-stored-receipt effect-id)
+(def (make-cas-stored-receipt (effect-id : :string))
   (.o (:: @ AtomicEffectReceipt.) (kind := 'cas-stored) (effect-id)))
 
-(def (make-llm-completed-receipt effect-id content)
+(def (make-llm-completed-receipt (effect-id : :string) content)
   (.o (:: @ AtomicEffectReceipt.) (kind := 'llm-completed) (effect-id) (content)))
 
 (def (make-sandbox-exited-receipt effect-id exit-code stdout stderr: (stderr ""))
-  (.o (:: @ AtomicEffectReceipt.) (kind := 'sandbox-exited) (effect-id) (exit-code) (stdout) (stderr)))
+  (using ((effect-id : :string)
+          (exit-code : :fixnum)
+          (stdout : :string)
+          (stderr : :string))
+    (.o (:: @ AtomicEffectReceipt.) (kind := 'sandbox-exited) (effect-id) (exit-code) (stdout) (stderr))))
 
-(def (make-effect-error-receipt effect-id message)
+(def (make-effect-error-receipt (effect-id : :string) (message : :string))
   (.o (:: @ AtomicEffectReceipt.) (kind := 'effect-error) (effect-id) (message)))
 
 ;;; ---------------------------------------------------------------------------
@@ -109,26 +122,35 @@
       args: (args '())
       cwd: (cwd #f)
       mutates-trunk?: (mutates-trunk? #f))
-  (.o (:: @ FunflowStepSpec.)
-      (step-id) (purity) (input-digest) (endpoint)
-      (program) (args) (cwd) (mutates-trunk?)))
+  (using ((purity : :symbol)
+          (input-digest : :string)
+          (endpoint : :string)
+          (args : :list)
+          (mutates-trunk? : :boolean))
+    (.o (:: @ FunflowStepSpec.)
+        (step-id) (purity) (input-digest) (endpoint)
+        (program) (args) (cwd) (mutates-trunk?))))
 
 (def (make-two-zone-prompt-spec
       frozen-prefix kv-prefix-digest dynamic-tail
       disclosure-depth: (disclosure-depth 'L1))
-  (.o (:: @ TwoZonePromptSpec.)
-      (frozen-prefix) (kv-prefix-digest) (dynamic-tail) (disclosure-depth)))
+  (using ((frozen-prefix : :string)
+          (kv-prefix-digest : :string)
+          (dynamic-tail : :string)
+          (disclosure-depth : :symbol))
+    (.o (:: @ TwoZonePromptSpec.)
+        (frozen-prefix) (kv-prefix-digest) (dynamic-tail) (disclosure-depth))))
 
-(def (disclosure-rank depth)
+(def (disclosure-rank depth) => :fixnum
   (case depth ((L0) 0) ((L1) 1) ((L2) 2) ((L3) 3) (else -1)))
 
-(def (compute-funflow-cas-key step-id purity context-cut kv-prefix-digest input-digest)
+(def (compute-funflow-cas-key step-id purity context-cut kv-prefix-digest input-digest) => :string
   (string-append "funflow-cas:v1:" (sym->str step-id) "|" (sym->str purity)
                  "|cut=" (sym->str context-cut)
                  "|prefix=" (sym->str kv-prefix-digest)
                  "|input=" (sym->str input-digest)))
 
-(def (plan-funflow-step-effects step actor governed-context)
+(def (plan-funflow-step-effects (step :~ object?) actor governed-context)
   (let* ((step-id (.ref step 'step-id))
          (purity (.ref step 'purity))
          (mutates-trunk? (opt-ref step 'mutates-trunk? #f))
@@ -139,7 +161,7 @@
          (sandbox-ok? (opt-ref governed-context 'sandbox-admitted? #f))
          (cedar-ok? (opt-ref governed-context 'cedar-handoff-valid? #f))
          (cas-key (compute-funflow-cas-key step-id purity cut kv-digest (.ref step 'input-digest))))
-    (def (plan-outcome admitted? reason (effects '()))
+    (def (plan-outcome (admitted? : :boolean) (reason : :symbol) (effects : :list := '()))
       (.o (admitted?) (reason) (cas-key) (effects)))
     (cond
      ((and mutates-trunk? (eq? scope-mode 'detached))
@@ -175,47 +197,49 @@
      (else (values #t 'two-zone-prompt-admitted)))))
 
 (def (reconcile-funflow-step-receipts step actor governed-context receipts two-zone-prompt: (two-zone-prompt #f))
-  (let* ((step-id (.ref step 'step-id))
-         (purity (.ref step 'purity))
-         (cut (opt-ref governed-context 'context-cut 1))
-         (kv-digest (opt-ref governed-context 'kv-prefix-digest "sha256:unbound"))
-         (cas-key (compute-funflow-cas-key step-id purity cut kv-digest (.ref step 'input-digest)))
-         (receipt (and (pair? receipts) (car receipts))))
-    (def (rec status reason (cache-hit? #f) (output #f) (next-effects '()))
-      (.o (status) (reason) (cache-hit?) (output) (next-effects)))
-    (cond
-     ((not (object? receipt)) (rec 'rejected 'missing-atomic-receipt))
-     ((eq? (.ref receipt 'kind) 'cas-hit)
-      (if (eq? purity 'pure-cas)
-        (rec 'completed 'funflow-cas-hit #t (.ref receipt 'payload))
-        (rec 'rejected 'sandboxed-effect-cannot-skip-via-cas)))
-     ((eq? (.ref receipt 'kind) 'cas-miss)
-      (if (not (object? two-zone-prompt))
-        (rec 'rejected 'missing-two-zone-prompt)
-        (let-values (((ok? why) (validate-two-zone-prompt two-zone-prompt governed-context)))
-          (if (not ok?)
-            (rec 'rejected why)
-            (rec 'awaiting-effect 'funflow-cas-miss-dispatching-llm #f #f
-                 (list (make-llm-complete-effect
-                        (string-append "llm:" (sym->str step-id))
-                        (.ref step 'endpoint)
-                        (list (list 'system (.ref two-zone-prompt 'frozen-prefix))
-                              (list 'user (.ref two-zone-prompt 'dynamic-tail)))
-                        metadata: (list (cons 'kv-prefix-digest kv-digest)
-                                        (cons 'context-cut cut)
-                                        (cons 'detour-mode (opt-ref actor 'detour-mode 'mainline))))))))))
-     ((eq? (.ref receipt 'kind) 'llm-completed)
-      (let ((content (.ref receipt 'content)))
-        (rec 'completed 'llm-completed-and-cas-put-emitted #f content
-             (if (eq? purity 'pure-cas)
-               (list (make-cas-put-effect (string-append "cas-put:" (sym->str step-id)) cas-key content))
-               '()))))
-     ((eq? (.ref receipt 'kind) 'sandbox-exited)
-      (let ((ok? (= (.ref receipt 'exit-code) 0)))
-        (rec (if ok? 'completed 'failed)
-             (if ok? 'sandbox-exited-ok 'sandbox-exited-nonzero)
-             #f (.ref receipt 'stdout))))
-     (else (rec 'failed 'atomic-effect-error #f (opt-ref receipt 'message "unknown error"))))))
+  (using ((step :~ object?)
+          (receipts : :list))
+    (let* ((step-id (.ref step 'step-id))
+           (purity (.ref step 'purity))
+           (cut (opt-ref governed-context 'context-cut 1))
+           (kv-digest (opt-ref governed-context 'kv-prefix-digest "sha256:unbound"))
+           (cas-key (compute-funflow-cas-key step-id purity cut kv-digest (.ref step 'input-digest)))
+           (receipt (and (pair? receipts) (car receipts))))
+      (def (rec (status : :symbol) (reason : :symbol) (cache-hit? : :boolean := #f) (output : :t := #f) (next-effects : :list := '()))
+        (.o (status) (reason) (cache-hit?) (output) (next-effects)))
+      (cond
+       ((not (object? receipt)) (rec 'rejected 'missing-atomic-receipt))
+       ((eq? (.ref receipt 'kind) 'cas-hit)
+        (if (eq? purity 'pure-cas)
+          (rec 'completed 'funflow-cas-hit #t (.ref receipt 'payload))
+          (rec 'rejected 'sandboxed-effect-cannot-skip-via-cas)))
+       ((eq? (.ref receipt 'kind) 'cas-miss)
+        (if (not (object? two-zone-prompt))
+          (rec 'rejected 'missing-two-zone-prompt)
+          (let-values (((ok? why) (validate-two-zone-prompt two-zone-prompt governed-context)))
+            (if (not ok?)
+              (rec 'rejected why)
+              (rec 'awaiting-effect 'funflow-cas-miss-dispatching-llm #f #f
+                   (list (make-llm-complete-effect
+                          (string-append "llm:" (sym->str step-id))
+                          (.ref step 'endpoint)
+                          (list (list 'system (.ref two-zone-prompt 'frozen-prefix))
+                                (list 'user (.ref two-zone-prompt 'dynamic-tail)))
+                          metadata: (list (cons 'kv-prefix-digest kv-digest)
+                                          (cons 'context-cut cut)
+                                          (cons 'detour-mode (opt-ref actor 'detour-mode 'mainline))))))))))
+       ((eq? (.ref receipt 'kind) 'llm-completed)
+        (let ((content (.ref receipt 'content)))
+          (rec 'completed 'llm-completed-and-cas-put-emitted #f content
+               (if (eq? purity 'pure-cas)
+                 (list (make-cas-put-effect (string-append "cas-put:" (sym->str step-id)) cas-key content))
+                 '()))))
+       ((eq? (.ref receipt 'kind) 'sandbox-exited)
+        (let ((ok? (= (.ref receipt 'exit-code) 0)))
+          (rec (if ok? 'completed 'failed)
+               (if ok? 'sandbox-exited-ok 'sandbox-exited-nonzero)
+               #f (.ref receipt 'stdout))))
+       (else (rec 'failed 'atomic-effect-error #f (opt-ref receipt 'message "unknown error")))))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 3. Parallel Competing Hypothesis Branch Matrix (Non-Authorizing)
@@ -246,18 +270,26 @@
       evidence-lineage: (evidence-lineage '())
       contradictions: (contradictions '())
       open-questions: (open-questions '()))
-  (.o (:: @ CompetingHypothesis.)
-      (hypothesis-id) (claim) (evidence-lineage) (contradictions) (open-questions)))
+  (using ((claim : :string)
+          (evidence-lineage : :list)
+          (contradictions : :list)
+          (open-questions : :list))
+    (.o (:: @ CompetingHypothesis.)
+        (hypothesis-id) (claim) (evidence-lineage) (contradictions) (open-questions))))
 
 (def (make-hypothesis-branch-proposal
       branch-id question
       proposer: (proposer 'investigator)
       endpoint: (endpoint "openai/gpt-marlin")
       evidence-refs: (evidence-refs '()))
-  (.o (:: @ HypothesisBranchProposal.)
-      (branch-id) (question) (proposer) (endpoint) (evidence-refs)))
+  (using ((question : :string)
+          (proposer : :symbol)
+          (endpoint : :string)
+          (evidence-refs : :list))
+    (.o (:: @ HypothesisBranchProposal.)
+        (branch-id) (question) (proposer) (endpoint) (evidence-refs))))
 
-(def (plan-competing-hypothesis-frontier actor hypotheses branches governed-context)
+(def (plan-competing-hypothesis-frontier actor (hypotheses : :list) (branches : :list) governed-context)
   (let* ((kv-digest (opt-ref governed-context 'kv-prefix-digest "sha256:unbound"))
          (cut (opt-ref governed-context 'context-cut 1))
          (detour-mode (opt-ref actor 'detour-mode 'mainline))
@@ -289,7 +321,7 @@
         (effects)
         (authorizes-effect? := #f))))
 
-(def (reconcile-competing-hypothesis-matrix hypotheses branches receipts)
+(def (reconcile-competing-hypothesis-matrix (hypotheses : :list) (branches : :list) (receipts : :list))
   (let ((cells
          (append-map
           (lambda (h)

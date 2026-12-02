@@ -47,56 +47,45 @@
            (target (yuanxu-module-diagnostic-target diagnostic))
            (detail (yuanxu-module-diagnostic-detail diagnostic)))))
 
-;;; Boundary: module diagnostic key member predicate is the policy-visible edge
-;;; for module-system behavior, keeping validation, lookup, or projection
-;;; responsibilities centralized for callers.
-;; : (-> DiagnosticKey [DiagnosticKey] Boolean)
 ;;; Boundary: duplicate computation preserves first duplicate owner order.
 ;;; Intent: doctor remains responsive when downstream overlays repeat template option keys.
-;; : (-> [DiagnosticKey] [DiagnosticKey])
-(def (agentic-ai-lab-module-duplicate-symbols values)
-  (yuanxu-stable-duplicates values))
+(def (agentic-ai-lab-module-duplicate-symbols (vals : :list))
+  (yuanxu-stable-duplicates vals))
 
 ;;; Boundary: task diagnostic projection ignores task payloads.
-;; : (-> [PooModuleTaskDescriptor] [Symbol] [Symbol])
-(def (agentic-ai-lab-module-task-family-names/rev tasks names-rev)
+(def (agentic-ai-lab-module-task-family-names/rev (tasks : :list) (names-rev : :list))
   (if (null? tasks)
     names-rev
     (agentic-ai-lab-module-task-family-names/rev
      (cdr tasks)
      (cons (task-family-name (car tasks)) names-rev))))
 
-;; : (-> [PooModuleDescriptor] [Symbol])
-(def (agentic-ai-lab-module-task-family-names modules)
+(def (agentic-ai-lab-module-task-family-names (modules : :list))
   (reverse
    (agentic-ai-lab-module-task-family-names/rev
     (agentic-ai-lab-module-all-task-descriptors modules)
     '())))
 
 ;;; Boundary: flow diagnostic projection ignores flow payloads.
-;; : (-> [PooModuleFlowDescriptor] [Symbol] [Symbol])
-(def (agentic-ai-lab-module-flow-declaration-kinds/rev flows kinds-rev)
+(def (agentic-ai-lab-module-flow-declaration-kinds/rev (flows : :list) (kinds-rev : :list))
   (if (null? flows)
     kinds-rev
     (agentic-ai-lab-module-flow-declaration-kinds/rev
      (cdr flows)
      (cons (flow-declaration-kind (car flows)) kinds-rev))))
 
-;; : (-> [PooModuleDescriptor] [Symbol])
-(def (agentic-ai-lab-module-flow-declaration-kinds modules)
+(def (agentic-ai-lab-module-flow-declaration-kinds (modules : :list))
   (reverse
    (agentic-ai-lab-module-flow-declaration-kinds/rev
     (agentic-ai-lab-module-all-flow-descriptors modules)
     '())))
 
 ;;; Boundary: option diagnostic projection ignores option values.
-;; : (-> [PooModuleDescriptor] [Symbol])
-(def (agentic-ai-lab-module-all-option-keys modules)
+(def (agentic-ai-lab-module-all-option-keys (modules : :list))
   (append-map agentic-ai-lab-module-option-names modules))
 
 ;;; Boundary: duplicate detail shape is shared across task/flow/option diagnostics.
-;; : (-> Symbol [Symbol] DiagnosticDetail DiagnosticDetail)
-(def (agentic-ai-lab-module-duplicate-detail/rev key duplicates details-rev)
+(def (agentic-ai-lab-module-duplicate-detail/rev (key : :symbol) (duplicates : :list) (details-rev : :list))
   (if (null? duplicates)
     details-rev
     (agentic-ai-lab-module-duplicate-detail/rev
@@ -104,20 +93,17 @@
      (cdr duplicates)
      (cons (list (cons key (car duplicates))) details-rev))))
 
-;; : (-> Symbol [Symbol] DiagnosticDetail)
-(def (agentic-ai-lab-module-duplicate-detail key duplicates)
+(def (agentic-ai-lab-module-duplicate-detail (key : :symbol) (duplicates : :list))
   (reverse (agentic-ai-lab-module-duplicate-detail/rev key duplicates '())))
 
 ;;; Boundary: empty details suppress diagnostics instead of emitting noise.
-;; : (-> Symbol Symbol Symbol DiagnosticDetail [PooModuleDiagnostic])
-(def (agentic-ai-lab-module-diagnostic-if-present severity code target detail)
+(def (agentic-ai-lab-module-diagnostic-if-present (severity : :symbol) (code : :symbol) (target : :symbol) (detail : :list))
   (if (null? detail)
     '()
     (list (make-agentic-ai-lab-module-diagnostic severity code target detail))))
 
 ;;; Boundary: missing import diagnostics reuse activation validation facts.
-;; : (-> [PooModuleDescriptor] [PooModuleDiagnostic])
-(def (agentic-ai-lab-module-missing-import-diagnostics modules)
+(def (agentic-ai-lab-module-missing-import-diagnostics (modules : :list))
   (agentic-ai-lab-module-diagnostic-if-present
    'error
    'missing-module-imports
@@ -125,8 +111,7 @@
    (agentic-ai-lab-module-missing-imports/closed modules)))
 
 ;;; Boundary: duplicate task names remain warnings in this slice.
-;; : (-> [PooModuleDescriptor] [PooModuleDiagnostic])
-(def (agentic-ai-lab-module-duplicate-task-diagnostics modules)
+(def (agentic-ai-lab-module-duplicate-task-diagnostics (modules : :list))
   (agentic-ai-lab-module-diagnostic-if-present
    'warning
    'duplicate-task-family
@@ -137,8 +122,7 @@
      (agentic-ai-lab-module-task-family-names modules)))))
 
 ;;; Boundary: duplicate flow kinds remain warnings in this slice.
-;; : (-> [PooModuleDescriptor] [PooModuleDiagnostic])
-(def (agentic-ai-lab-module-duplicate-flow-diagnostics modules)
+(def (agentic-ai-lab-module-duplicate-flow-diagnostics (modules : :list))
   (agentic-ai-lab-module-diagnostic-if-present
    'warning
    'duplicate-flow-declaration
@@ -149,8 +133,7 @@
      (agentic-ai-lab-module-flow-declaration-kinds modules)))))
 
 ;;; Boundary: duplicate option keys remain warnings in this slice.
-;; : (-> [PooModuleDescriptor] [PooModuleDiagnostic])
-(def (agentic-ai-lab-module-duplicate-option-diagnostics modules)
+(def (agentic-ai-lab-module-duplicate-option-diagnostics (modules : :list))
   (agentic-ai-lab-module-diagnostic-if-present
    'warning
    'duplicate-module-option
@@ -161,14 +144,14 @@
      (agentic-ai-lab-module-all-option-keys modules)))))
 
 ;;; Boundary: empty modules are visible as diagnostics, not activation blockers.
-;; : (-> PooModuleDescriptor Boolean)
-(def (agentic-ai-lab-module-empty-contribution? module)
-  (and (null? (agentic-ai-lab-module-task-descriptors module))
-       (null? (agentic-ai-lab-module-flow-descriptors module))))
+(def (agentic-ai-lab-module-empty-contribution? module) => :boolean
+  (if (and (null? (agentic-ai-lab-module-task-descriptors module))
+           (null? (agentic-ai-lab-module-flow-descriptors module)))
+    #t
+    #f))
 
 ;;; Boundary: empty-contribution remains warning-only until loader semantics exist.
-;; : (-> [PooModuleDescriptor] DiagnosticDetail)
-(def (agentic-ai-lab-module-empty-contribution-detail modules)
+(def (agentic-ai-lab-module-empty-contribution-detail (modules : :list))
   (cond
    ((null? modules) '())
    ((agentic-ai-lab-module-empty-contribution? (car modules))
@@ -178,8 +161,7 @@
     (agentic-ai-lab-module-empty-contribution-detail (cdr modules)))))
 
 ;;; Boundary: empty contribution diagnostics are warning-only.
-;; : (-> [PooModuleDescriptor] [PooModuleDiagnostic])
-(def (agentic-ai-lab-module-empty-contribution-diagnostics modules)
+(def (agentic-ai-lab-module-empty-contribution-diagnostics (modules : :list))
   (agentic-ai-lab-module-diagnostic-if-present
    'warning
    'empty-module-contribution
@@ -187,11 +169,10 @@
    (agentic-ai-lab-module-empty-contribution-detail modules)))
 
 ;;; Boundary: doctor runs over closure so inline imports are visible.
-;; : (-> [PooModuleDescriptor] [PooModuleDiagnostic])
-(def (agentic-ai-lab-module-diagnostics modules)
+(def (agentic-ai-lab-module-diagnostics (modules : :list))
   (agentic-ai-lab-module-diagnostics/closed (agentic-ai-lab-module-closure modules)))
 
-(def (agentic-ai-lab-module-diagnostics/closed closed-modules)
+(def (agentic-ai-lab-module-diagnostics/closed (closed-modules : :list))
   (append (agentic-ai-lab-module-missing-import-diagnostics closed-modules)
           (agentic-ai-lab-module-duplicate-task-diagnostics closed-modules)
           (agentic-ai-lab-module-duplicate-flow-diagnostics closed-modules)
@@ -199,11 +180,10 @@
           (agentic-ai-lab-module-empty-contribution-diagnostics closed-modules)))
 
 ;;; Boundary: doctor reports summarize closure health without activation.
-;; : (-> [PooModuleDescriptor] PooModuleDoctorReport)
-(def (agentic-ai-lab-module-doctor modules)
+(def (agentic-ai-lab-module-doctor (modules : :list))
   (agentic-ai-lab-module-doctor/closed (agentic-ai-lab-module-closure modules)))
 
-(def (agentic-ai-lab-module-doctor/closed closed-modules)
+(def (agentic-ai-lab-module-doctor/closed (closed-modules : :list))
   (let (diagnostics (agentic-ai-lab-module-diagnostics/closed closed-modules))
     (make-agentic-ai-lab-module-doctor-report
      (agentic-ai-lab-module-names closed-modules)

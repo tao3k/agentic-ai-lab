@@ -43,7 +43,7 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
@@ -98,22 +98,23 @@
             norm)))))
 
 (def (verify-ordered-files-match-disk? (norm-ws : :string) (ordered-digests : :list)) => :boolean
-  (and (pair? ordered-digests)
-       (with-catch
-        (lambda (exn)
-          (let (check! (current-execution-progress-check))
-            (when (procedure? check!) (check!)))
-          (when (or (heap-overflow-exception? exn)
-                    (terminated-thread-exception? exn))
-            (raise exn))
-          #f)
-        (lambda ()
-          (every
-           (lambda (pr)
-             (let-values (((_c _fp _txt live-dig)
-                           (read-confined-workspace-org-digest norm-ws (car pr))))
-               (equal? live-dig (cdr pr))))
-           ordered-digests)))))
+  (if (and (pair? ordered-digests)
+           (with-catch
+            (lambda (exn)
+              (let (check! (current-execution-progress-check))
+                (when (procedure? check!) (check!)))
+              (when (or (heap-overflow-exception? exn)
+                        (terminated-thread-exception? exn))
+                (raise exn))
+              #f)
+            (lambda ()
+              (every
+               (lambda (pr)
+                 (let-values (((_c _fp _txt live-dig)
+                               (read-confined-workspace-org-digest norm-ws (car pr))))
+                   (equal? live-dig (cdr pr))))
+               ordered-digests))))
+    #t #f))
 
 (def (workspace-cache-tier1-key
       (norm-ws : :string)

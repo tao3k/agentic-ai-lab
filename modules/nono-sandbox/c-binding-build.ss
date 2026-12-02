@@ -63,9 +63,8 @@
   ((_ (field value) ...)
    (list (cons 'field value) ...)))
 
-;; : (forall (a) (-> [a] [a] [a]))
-(def (nono-c-binding-build-values/tail values tail)
-  (foldr cons tail values))
+(def (nono-c-binding-build-values/tail (vals : :list) (tail : :list))
+  (foldr cons tail vals))
 
 ;;; Build schema is separate from the ABI descriptor. The descriptor names the
 ;;; runtime surface; this object names the package-managed host probe policy.
@@ -95,34 +94,17 @@
 (def +nono-c-binding-default-warning-options+
   '("-Wall" "-Wextra" "-Werror"))
 
-;; | NonoCBindingPresentCandidate = (U Symbol String Pair Object Procedure Boolean)
-;; : (-> NonoCBindingPresentCandidate Boolean)
-(def (nono-c-binding-build-present? value)
-  (and value #t))
+(def (nono-c-binding-build-present? value) => :boolean
+  (if value #t #f))
 
 ;;; Boundary:
 ;;; - nono-c-binding-string-list? keeps host compiler argv validation pure.
-;; nono-c-binding-string-list?
-;;   : (-> NonoCBindingStringListCandidate Boolean)
-;;   | type StringList = (List String)
-;;   | doc m%
-;;       `nono-c-binding-string-list? value` accepts only proper lists of strings.
-;;
-;;       # Examples
-;;
-;;       ```scheme
-;;       (nono-c-binding-string-list? '("cc" "-Wall"))
-;;       ;; => #t
-;;       (nono-c-binding-string-list? '("cc" 1))
-;;       ;; => #f
-;;       ```
-;;     %
-(def (nono-c-binding-string-list? value)
-  (and (list? value)
-       (andmap string? value)))
+(def (nono-c-binding-string-list? value) => :boolean
+  (if (and (list? value)
+           (andmap string? value))
+    #t #f))
 
-;; : (-> String String)
-(def (nono-c-binding-include-option include-dir)
+(def (nono-c-binding-include-option (include-dir : :string)) => :string
   (string-append "-I" include-dir))
 
 ;;; This POO object is the extension point for host compiler policy. Backends
@@ -162,15 +144,13 @@
    (slot-rows (if (null? maybe-overrides) '() (car maybe-overrides)))
    (supers nono-c-binding-build-prototype)))
 
-;; : (-> NonoCBindingBuildCandidate Boolean)
-(def (nono-c-binding-build? build)
-  (object? build))
+(def (nono-c-binding-build? build) => :boolean
+  (if (object? build) #t #f))
 
 ;;; Boundary: nono c binding build slot is the policy-visible edge for sandbox
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> NonoCBindingBuild Symbol Value Value)
-(def (nono-c-binding-build-slot build slot default)
+(def (nono-c-binding-build-slot build (slot : :symbol) default)
   (if (nono-c-binding-build? build)
     (.ref build slot)
     default))
@@ -219,16 +199,14 @@
 (def (nono-c-binding-build-probe-ref build)
   (nono-c-binding-build-slot build 'probe-ref #f))
 
-;; : (-> Symbol String Alist)
-(def (nono-c-binding-build-required-input kind path)
+(def (nono-c-binding-build-required-input (kind : :symbol) (path : :string)) => :list
   (nono-c-binding-build-field-rows
    (kind kind)
    (path path)))
 
 ;;; Required-dir inputs keep include directory expansion as a pure map from
 ;;; paths to receipt rows, preserving index/order for later diagnostics.
-;; : (-> Symbol (List String) (List Alist) (List Alist))
-(def (nono-c-binding-build-required-dir-inputs/rev kind paths inputs-rev)
+(def (nono-c-binding-build-required-dir-inputs/rev (kind : :symbol) (paths : :list) (inputs-rev : :list)) => :list
   (if (null? paths)
     inputs-rev
     (nono-c-binding-build-required-dir-inputs/rev
@@ -237,8 +215,7 @@
      (cons (nono-c-binding-build-required-input kind (car paths))
            inputs-rev))))
 
-;; : (-> Symbol (List String) (List Alist))
-(def (nono-c-binding-build-required-dir-inputs kind paths)
+(def (nono-c-binding-build-required-dir-inputs (kind : :symbol) (paths : :list))
   (reverse
    (nono-c-binding-build-required-dir-inputs/rev kind paths '())))
 
@@ -348,8 +325,7 @@
 ;;; Boundary: nono c binding build input validation error is the policy-visible
 ;;; edge for sandbox behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> Alist Integer (List ValidationError))
-(def (nono-c-binding-build-input-validation-error input index)
+(def (nono-c-binding-build-input-validation-error (input : :list) (index : :integer)) => :list
   (let ((kind (agent-sandbox-alist-ref input 'kind #f))
         (path (agent-sandbox-alist-ref input 'path #f)))
     (cond
@@ -368,14 +344,12 @@
 
 ;;; Input validation maps paths and generated indexes together; callers get
 ;;; stable row numbers without mutating the required-inputs receipt.
-;; : (-> Alist Integer (List ValidationError) (List ValidationError))
-(def (nono-c-binding-build-input-validation-error/rev input index errors)
+(def (nono-c-binding-build-input-validation-error/rev (input : :list) (index : :integer) (errors : :list))
   (foldl cons
          errors
          (nono-c-binding-build-input-validation-error input index)))
 
-;; : (-> (List Alist) Integer (List ValidationError))
-(def (nono-c-binding-build-inputs-validation-errors inputs index)
+(def (nono-c-binding-build-inputs-validation-errors (inputs : :list) (index : :integer))
   (foldr
    (lambda (input+index tail)
      (foldr cons

@@ -83,23 +83,12 @@
       (cons 'metadata
             (agentic-ai-lab-sandbox-profile-policy-option options 'metadata '()))))))
 
-;; agentic-ai-lab-sandbox-profile-policy?
-;;   : (-> SandboxPolicyCandidate Boolean)
-;;   | contract: recognize POO sandbox profile policy objects
-;;   | result: #t only for values carrying the sandbox profile policy kind id
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile-policy? '())
-;;       ;; => #f
-;;       ```
-;;     %
-;; : (-> SandboxPolicyCandidate Boolean)
-(def (agentic-ai-lab-sandbox-profile-policy? value)
-  (agentic-ai-lab-sandbox-policy-object-kind?
-   value
-   agentic-ai-lab-sandbox-profile-policy-kind))
+(def (agentic-ai-lab-sandbox-profile-policy? value) => :boolean
+  (if (agentic-ai-lab-sandbox-policy-object-kind?
+       value
+       agentic-ai-lab-sandbox-profile-policy-kind)
+    #t
+    #f))
 
 ;; agentic-ai-lab-sandbox-profile-policy-required-capabilities
 ;;   : (-> PooSandboxProfilePolicy [CapabilitySymbol])
@@ -210,19 +199,7 @@
 (def agentic-ai-lab-sandbox-profile-policy/default
   (agentic-ai-lab-sandbox-profile-policy '()))
 
-;; agentic-ai-lab-sandbox-profile-policy-append-distinct
-;;   : (-> [CapabilitySymbol] [CapabilitySymbol] [CapabilitySymbol])
-;;   | contract: append missing capability symbols without duplicates
-;;   | result: base capabilities plus distinct extra capabilities in stable order
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile-policy-append-distinct '(read) '(read write))
-;;       ;; => (read write)
-;;       ```
-;;     %
-(def (agentic-ai-lab-sandbox-profile-policy-append-distinct base extra)
+(def (agentic-ai-lab-sandbox-profile-policy-append-distinct (base : :list) (extra : :list))
   (if (null? extra)
     base
     (agentic-ai-lab-sandbox-profile-policy-append-distinct/indexed
@@ -231,11 +208,10 @@
      (agentic-ai-lab-sandbox-policy-value-index base)
      '())))
 
-;; : (-> CapabilityList CapabilityList HashTable CapabilityList CapabilityList)
-(def (agentic-ai-lab-sandbox-profile-policy-append-distinct/indexed base
-                                                              extra
-                                                              seen
-                                                              added)
+(def (agentic-ai-lab-sandbox-profile-policy-append-distinct/indexed (base : :list)
+                                                              (extra : :list)
+                                                              (seen :~ hash-table?)
+                                                              (added : :list))
   (cond
    ((null? extra)
     (if (null? added)
@@ -255,21 +231,8 @@
      seen
      (cons (car extra) added)))))
 
-;; agentic-ai-lab-sandbox-profile-policy-effective-required
-;;   : (-> PooSandboxProfilePolicy [CapabilitySymbol] [CapabilitySymbol])
-;;   | contract: combine policy-required and profile-provided capabilities
-;;   | result: distinct effective required capability symbols
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile-policy-effective-required policy '(read))
-;;       ;; => effective capability symbols
-;;       ```
-;;     %
-;; : (-> PooSandboxProfilePolicy [CapabilitySymbol] [CapabilitySymbol])
 (def (agentic-ai-lab-sandbox-profile-policy-effective-required policy
-                                                         profile-capabilities)
+                                                         (profile-capabilities : :list))
   (agentic-ai-lab-sandbox-profile-policy-append-distinct
    (agentic-ai-lab-sandbox-profile-policy-required-capabilities policy)
    profile-capabilities))

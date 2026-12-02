@@ -56,19 +56,16 @@
         agentic-ai-lab-session-resource-policy-accounted?
         agentic-ai-lab-session-policy-partition-refs)
 
-;; : (-> POOObject Symbol Object Object)
-(def (agentic-ai-lab-session-validation-slot policy key default)
+(def (agentic-ai-lab-session-validation-slot policy (key : :symbol) default)
   (with-catch
    (lambda (_failure) default)
    (lambda ()
      (.ref policy key))))
 
-;; : (-> Alist Symbol Object Object)
-(def (agentic-ai-lab-session-validation-alist-ref row key default)
+(def (agentic-ai-lab-session-validation-alist-ref (row : :list) (key : :symbol) default)
   (agentic-ai-lab-session-alist-ref row key default))
 
-;; : (-> Datum Symbol Object Object)
-(def (agentic-ai-lab-session-validation-row-ref row key default)
+(def (agentic-ai-lab-session-validation-row-ref row (key : :symbol) default)
   (if (list? row)
     (agentic-ai-lab-session-validation-alist-ref row key default)
     (agentic-ai-lab-session-validation-slot row key default)))
@@ -79,49 +76,46 @@
 (def (agentic-ai-lab-session-policy-validation-field-rows . rows)
   rows)
 
-;; : (-> Datum List Boolean)
-(def (agentic-ai-lab-session-validation-member? value values)
-  (if (member value values) #t #f))
+(def (agentic-ai-lab-session-validation-member? value (vals : :list)) => :boolean
+  (if (member value vals) #t #f))
 
-;; : (forall (a) (-> (List a) (List a) (List a)))
-(def (agentic-ai-lab-session-validation-reverse-onto values tail)
-  (if (null? values)
+(def (agentic-ai-lab-session-validation-reverse-onto (vals : :list) (tail : :list))
+  (if (null? vals)
     tail
     (agentic-ai-lab-session-validation-reverse-onto
-     (cdr values)
-     (cons (car values) tail))))
+     (cdr vals)
+     (cons (car vals) tail))))
 
-;; : (-> Datum List Boolean)
-(def (agentic-ai-lab-session-validation-granted? value values)
-  (or (agentic-ai-lab-session-validation-member? value values)
-      (agentic-ai-lab-session-validation-member? '* values)))
+(def (agentic-ai-lab-session-validation-granted? value (vals : :list)) => :boolean
+  (if (or (agentic-ai-lab-session-validation-member? value vals)
+          (agentic-ai-lab-session-validation-member? '* vals))
+    #t
+    #f))
 
-;; : (-> Procedure List List List SessionValidationPartition)
-(def (agentic-ai-lab-session-validation-partition/rev predicate
-                                                   values
-                                                   accepted-rev
-                                                   rejected-rev)
+(def (agentic-ai-lab-session-validation-partition/rev (predicate : :procedure)
+                                                   (vals : :list)
+                                                   (accepted-rev : :list)
+                                                   (rejected-rev : :list))
   (cond
-   ((null? values) (list accepted-rev rejected-rev))
-   ((predicate (car values))
+   ((null? vals) (list accepted-rev rejected-rev))
+   ((predicate (car vals))
     (agentic-ai-lab-session-validation-partition/rev
      predicate
-     (cdr values)
-     (cons (car values) accepted-rev)
+     (cdr vals)
+     (cons (car vals) accepted-rev)
      rejected-rev))
    (else
     (agentic-ai-lab-session-validation-partition/rev
      predicate
-     (cdr values)
+     (cdr vals)
      accepted-rev
-     (cons (car values) rejected-rev)))))
+     (cons (car vals) rejected-rev)))))
 
-;; : (-> Procedure List SessionValidationPartition)
-(def (agentic-ai-lab-session-validation-partition predicate values)
+(def (agentic-ai-lab-session-validation-partition (predicate : :procedure) (vals : :list)) => :list
   (let* ((partition
           (agentic-ai-lab-session-validation-partition/rev
            predicate
-           values
+           vals
            '()
            '()))
          (accepted-values-rev (car partition))
@@ -131,46 +125,40 @@
 
 ;;; Partition selectors centralize the internal two-list protocol so receipt
 ;;; assembly does not repeat shape dispatch for every policy family.
-;; : (-> SessionValidationPartition List)
-(def (agentic-ai-lab-session-validation-partition-accepted partition)
+(def (agentic-ai-lab-session-validation-partition-accepted (partition : :list))
   (car partition))
 
-;; : (-> SessionValidationPartition List)
-(def (agentic-ai-lab-session-validation-partition-rejected partition)
+(def (agentic-ai-lab-session-validation-partition-rejected (partition : :list))
   (cadr partition))
 
-;; : (forall (c a) (-> (-> c a Boolean) c (List a) (List a) (List a) SessionValidationPartition))
-;; : (-> Procedure Object List List List SessionValidationPartition)
-(def (agentic-ai-lab-session-validation-partition/with-context/rev predicate
+(def (agentic-ai-lab-session-validation-partition/with-context/rev (predicate : :procedure)
                                                                 context
-                                                                values
-                                                                accepted-rev
-                                                                rejected-rev)
+                                                                (vals : :list)
+                                                                (accepted-rev : :list)
+                                                                (rejected-rev : :list))
   (cond
-   ((null? values) (list accepted-rev rejected-rev))
-   ((predicate context (car values))
+   ((null? vals) (list accepted-rev rejected-rev))
+   ((predicate context (car vals))
     (agentic-ai-lab-session-validation-partition/with-context/rev
      predicate
      context
-     (cdr values)
-     (cons (car values) accepted-rev)
+     (cdr vals)
+     (cons (car vals) accepted-rev)
      rejected-rev))
    (else
     (agentic-ai-lab-session-validation-partition/with-context/rev
      predicate
      context
-     (cdr values)
+     (cdr vals)
      accepted-rev
-     (cons (car values) rejected-rev)))))
+     (cons (car vals) rejected-rev)))))
 
-;; : (forall (c a) (-> (-> c a Boolean) c (List a) SessionValidationPartition))
-;; : (-> Procedure Object List SessionValidationPartition)
-(def (agentic-ai-lab-session-validation-partition/with-context predicate context values)
+(def (agentic-ai-lab-session-validation-partition/with-context (predicate : :procedure) context (vals : :list)) => :list
   (let* ((partition
           (agentic-ai-lab-session-validation-partition/with-context/rev
            predicate
            context
-           values
+           vals
            '()
            '()))
          (accepted-values-rev (car partition))
@@ -178,10 +166,8 @@
     (list (reverse accepted-values-rev)
           (reverse rejected-values-rev))))
 
-;; : (forall (a) (-> (List a) (List a) (List a)))
-;; : (-> List List List)
-(def (agentic-ai-lab-session-reverse-onto values tail)
-  (foldl cons tail values))
+(def (agentic-ai-lab-session-reverse-onto (vals : :list) (tail : :list))
+  (foldl cons tail vals))
 
 ;; : (-> Symbol Symbol Symbol Symbol Symbol Symbol [Alist] PooSessionToolAttempt)
 (def (agentic-ai-lab-session-policy-tool-attempt attempt-id
@@ -223,38 +209,32 @@
                      (car maybe-metadata)))
    (cons 'runtime-executed #f)))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-session-policy-tool-attempt? value)
-  (and (list? value)
-       (eq? (agentic-ai-lab-session-validation-alist-ref value 'kind #f)
-            'agentic-ai-lab.session.policy.tool-attempt)))
+(def (agentic-ai-lab-session-policy-tool-attempt? value) => :boolean
+  (if (and (list? value)
+           (eq? (agentic-ai-lab-session-validation-alist-ref value 'kind #f)
+                'agentic-ai-lab.session.policy.tool-attempt))
+    #t
+    #f))
 
-;; : (-> Alist MaybeSymbol)
-(def (agentic-ai-lab-session-policy-tool-attempt-id attempt)
+(def (agentic-ai-lab-session-policy-tool-attempt-id (attempt : :list))
   (agentic-ai-lab-session-validation-alist-ref attempt 'attempt-id #f))
 
-;; : (-> Alist MaybeSymbol)
-(def (agentic-ai-lab-session-policy-tool-attempt-trigger-ref attempt)
+(def (agentic-ai-lab-session-policy-tool-attempt-trigger-ref (attempt : :list))
   (agentic-ai-lab-session-validation-alist-ref attempt 'trigger-ref #f))
 
-;; : (-> Alist MaybeSymbol)
-(def (agentic-ai-lab-session-policy-tool-attempt-tool-ref attempt)
+(def (agentic-ai-lab-session-policy-tool-attempt-tool-ref (attempt : :list))
   (agentic-ai-lab-session-validation-alist-ref attempt 'tool-ref #f))
 
-;; : (-> Alist MaybeSymbol)
-(def (agentic-ai-lab-session-policy-tool-attempt-action attempt)
+(def (agentic-ai-lab-session-policy-tool-attempt-action (attempt : :list))
   (agentic-ai-lab-session-validation-alist-ref attempt 'action #f))
 
-;; : (-> Alist MaybeSymbol)
-(def (agentic-ai-lab-session-policy-tool-attempt-resource-ref attempt)
+(def (agentic-ai-lab-session-policy-tool-attempt-resource-ref (attempt : :list))
   (agentic-ai-lab-session-validation-alist-ref attempt 'resource-ref #f))
 
-;; : (-> Alist MaybeSymbol)
-(def (agentic-ai-lab-session-policy-tool-attempt-principal-ref attempt)
+(def (agentic-ai-lab-session-policy-tool-attempt-principal-ref (attempt : :list))
   (agentic-ai-lab-session-validation-alist-ref attempt 'principal-ref #f))
 
-;; : (-> Symbol Symbol Datum Alist)
-(def (agentic-ai-lab-session-policy-diagnostic code scope-ref detail)
+(def (agentic-ai-lab-session-policy-diagnostic (code : :symbol) (scope-ref : :symbol) detail)
   (agentic-ai-lab-session-policy-validation-field-rows
    (cons 'kind 'agentic-ai-lab.session.policy.diagnostic)
    (cons 'schema 'agentic-ai-lab.modules.session.policy.diagnostic.v1)
@@ -264,12 +244,10 @@
    (cons 'severity 'error)
    (cons 'runtime-executed #f)))
 
-;; : (-> PooSessionPolicy Symbol Object)
-(def (agentic-ai-lab-session-policy-slot-value policy key default)
+(def (agentic-ai-lab-session-policy-slot-value policy (key : :symbol) default)
   (agentic-ai-lab-session-validation-slot policy key default))
 
-;; : (-> PooSessionPolicy Symbol Object)
-(def (agentic-ai-lab-session-policy-nested-slot policy key default)
+(def (agentic-ai-lab-session-policy-nested-slot policy (key : :symbol) default)
   (let (slots (agentic-ai-lab-session-validation-slot policy 'policy-slots '()))
     (agentic-ai-lab-session-validation-alist-ref slots key default)))
 
@@ -329,19 +307,19 @@
 (def (agentic-ai-lab-session-policy-sandbox-sharing-mode policy)
   (agentic-ai-lab-session-policy-nested-slot policy 'sharing-mode #f))
 
-;; : (-> PooSessionPolicy Boolean)
-(def (agentic-ai-lab-session-policy-sibling-context-allowed? isolation-policy)
+(def (agentic-ai-lab-session-policy-sibling-context-allowed? isolation-policy) => :boolean
   (let (sibling-context
         (agentic-ai-lab-session-policy-isolation-sibling-context isolation-policy))
-    (or (eq? sibling-context 'allow)
-        (eq? sibling-context 'allowed)
-        (eq? sibling-context 'read)
-        (eq? sibling-context 'shared)
-        (eq? sibling-context '*))))
+    (if (or (eq? sibling-context 'allow)
+            (eq? sibling-context 'allowed)
+            (eq? sibling-context 'read)
+            (eq? sibling-context 'shared)
+            (eq? sibling-context '*))
+      #t
+      #f)))
 
-;; : (-> [Symbol] [Symbol] PooSessionPolicy [Symbol])
-(def (agentic-ai-lab-session-policy-denied-sibling-context-refs requested-refs
-                                                           sibling-refs
+(def (agentic-ai-lab-session-policy-denied-sibling-context-refs (requested-refs : :list)
+                                                           (sibling-refs : :list)
                                                            isolation-policy)
   (cond
    ((agentic-ai-lab-session-policy-sibling-context-allowed? isolation-policy) '())
@@ -358,8 +336,7 @@
      sibling-refs
      isolation-policy))))
 
-;; : (-> Alist Boolean)
-(def (agentic-ai-lab-session-resource-grant-accounted? grant)
+(def (agentic-ai-lab-session-resource-grant-accounted? grant) => :boolean
   (let (payload (if (and (pair? grant) (list? (cdr grant)))
                   (cdr grant)
                   grant))
@@ -367,17 +344,17 @@
       #t
       #f)))
 
-;; : (-> PooSessionPolicy Boolean)
-(def (agentic-ai-lab-session-resource-policy-accounted? policy)
+(def (agentic-ai-lab-session-resource-policy-accounted? policy) => :boolean
   (let (resource-grants (agentic-ai-lab-session-policy-resource-grants policy))
-    (or (null? resource-grants)
-        (symbol? (agentic-ai-lab-session-policy-resource-accounting-owner policy))
-        (agentic-ai-lab-session-every?
-         agentic-ai-lab-session-resource-grant-accounted?
-         resource-grants))))
+    (if (or (null? resource-grants)
+            (symbol? (agentic-ai-lab-session-policy-resource-accounting-owner policy))
+            (agentic-ai-lab-session-every?
+             agentic-ai-lab-session-resource-grant-accounted?
+             resource-grants))
+      #t
+      #f)))
 
-;; : (-> [Symbol] [Symbol] SessionValidationPartition)
-(def (agentic-ai-lab-session-policy-partition-refs requested allowed)
+(def (agentic-ai-lab-session-policy-partition-refs (requested : :list) (allowed : :list)) => :list
   (agentic-ai-lab-session-validation-partition
    (lambda (value)
      (agentic-ai-lab-session-validation-granted? value allowed))

@@ -60,27 +60,27 @@
       (error "Org-Context JSON request root must be a JSON object" path))
     parsed))
 
-(def (json-req-string tbl (key : :string)) => :string
+(def (json-req-string (tbl :~ hash-table?) (key : :string)) => :string
   (let ((v (hash-get tbl key)))
     (unless (and (string? v) (not (string-empty? (string-trim v))))
       (error "Missing or invalid required non-empty JSON string field" key v))
     (using (v : :string) v)))
 
-(def (json-opt-string tbl (key : :string) (default : :string)) => :string
+(def (json-opt-string (tbl :~ hash-table?) (key : :string) (default : :string))
   (let ((v (hash-get tbl key)))
     (cond
      ((not v) default)
      ((string? v) (using (v : :string) v))
      (else (error "Invalid optional JSON string field" key v)))))
 
-(def (json-opt-fixnum tbl (key : :string) (default : :fixnum)) => :fixnum
+(def (json-opt-fixnum (tbl :~ hash-table?) (key : :string) (default : :fixnum))
   (let ((v (hash-get tbl key)))
     (cond
      ((not v) default)
      ((fixnum? v) (fx+ v 0))
      (else (error "Invalid optional JSON integer field" key v)))))
 
-(def (json-opt-string-list tbl (key : :string))
+(def (json-opt-string-list (tbl :~ hash-table?) (key : :string))
   (let ((v (hash-get tbl key)))
     (cond
      ((not v) '())
@@ -115,7 +115,7 @@
                         endorsed?: endorsed?
                         retracted?: retracted?)))
 
-(def (decode-json-properties-alist obj)
+(def (decode-json-properties-alist obj) => :list
   (unless (hash-table? obj)
     (error "Properties field must be a JSON object" obj))
   (let ((pairs '()))
@@ -168,14 +168,14 @@
      (else
       (error "Unknown org-edit JSON op rejected fail-closed" op)))))
 
-(def (decode-json-evidence-list tbl)
+(def (decode-json-evidence-list (tbl :~ hash-table?))
   (let ((raw (hash-get tbl "evidence")))
     (cond
      ((not raw) '())
      ((list? raw) (map decode-json-evidence-fact raw))
      (else (error "JSON evidence field must be a list" raw)))))
 
-(def (decode-json-drill-downs (tbl :~ hash-table?)) => :list
+(def (decode-json-drill-downs (tbl :~ hash-table?))
   (let (raw (hash-get tbl "drill_downs"))
     (cond
      ((not raw) '())
@@ -193,7 +193,7 @@
         (list-sort (lambda (a b) (string<? (car a) (car b))) pairs)))
      (else (error "JSON drill_downs field must be a JSON object mapping node_id -> 0..3" raw)))))
 
-(def (decode-json-opt-viewer-actor (tbl :~ hash-table?)) => (Maybe :string)
+(def (decode-json-opt-viewer-actor (tbl :~ hash-table?))
   (let (v (hash-get tbl "viewer_actor_id"))
     (cond
      ((not v) #f)
@@ -204,21 +204,21 @@
           (using (s : :string) s))))
      (else (error "Invalid JSON viewer_actor_id field" v)))))
 
-(def (decode-json-opt-max-disclosed-bytes (tbl :~ hash-table?)) => (Maybe :fixnum)
+(def (decode-json-opt-max-disclosed-bytes (tbl :~ hash-table?))
   (let (v (hash-get tbl "max_disclosed_bytes"))
     (cond
      ((not v) #f)
      ((and (fixnum? v) (fx> v 0)) (fx+ v 0))
      (else (error "Invalid JSON max_disclosed_bytes field (expected positive integer or null)" v)))))
 
-(def (decode-json-opt-fixnum (tbl :~ hash-table?) (key : :string)) => (Maybe :fixnum)
+(def (decode-json-opt-fixnum (tbl :~ hash-table?) (key : :string))
   (let (v (hash-get tbl key))
     (cond
      ((not v) #f)
      ((fixnum? v) (fx+ v 0))
      (else (error "Invalid optional JSON fixnum field" key v)))))
 
-(def (decode-json-opt-nonempty-string (tbl :~ hash-table?) (key : :string)) => (Maybe :string)
+(def (decode-json-opt-nonempty-string (tbl :~ hash-table?) (key : :string))
   (let (v (hash-get tbl key))
     (cond
      ((not v) #f)
@@ -229,7 +229,7 @@
           (using (s : :string) s))))
      (else (error "Invalid optional JSON string field" key v)))))
 
-(def (decode-json-ledger-mode (tbl :~ hash-table?)) => :symbol
+(def (decode-json-ledger-mode (tbl :~ hash-table?))
   (let (v (hash-get tbl "ledger_mode"))
     (cond
      ((not v) 'inline)
@@ -237,7 +237,7 @@
      ((equal? v "journal") 'journal)
      (else (error "Unknown ledger_mode in JSON request (expected \"inline\" or \"journal\")" v)))))
 
-(def (decode-json-bitemporal-mutations (tbl :~ hash-table?)) => :list
+(def (decode-json-bitemporal-mutations (tbl :~ hash-table?))
   (let (raw (hash-get tbl "bitemporal_mutations"))
     (cond
      ((not raw) '())
@@ -256,7 +256,7 @@
            raw))
      (else (error "JSON bitemporal_mutations field must be a list" raw)))))
 
-(def (decode-json-edit-ops-list tbl)
+(def (decode-json-edit-ops-list (tbl :~ hash-table?)) => :list
   (let ((raw (hash-get tbl "edit_ops")))
     (unless (list? raw)
       (error "JSON edit_ops field must be a list" raw))
@@ -298,12 +298,12 @@
     parsed))
 
 (def (dispatch-json-mutation-request
-      (cmd : :string)
-      (ws : :string)
-      (entry : :string)
-      (db-path : :string)
+      cmd
+      ws
+      entry
+      db-path
       req
-      session-cache: (session-cache : :t := #f))
+      session-cache: (session-cache #f))
   (cond
    ((equal? cmd "project-and-commit")
     (let* ((task-id (json-opt-string req "task_id" "cli-project-actor"))
@@ -473,8 +473,8 @@
 ;;; extensional equivalence via live on-disk SHA-256 verification).
 ;;; Returns `(values should-shutdown? response-json-line)`.
 (def (org-workspace-host-handle-json-request
-      (line-str : :string)
-      session-cache: (session-cache : :t := #f))
+      line-str
+      session-cache: (session-cache #f))
   (let ((req-id "")
         (cmd ""))
     (with-catch

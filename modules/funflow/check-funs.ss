@@ -8,9 +8,9 @@
 (export yuanxu-cicd-alist-ref
         yuanxu-cicd-symbol-member?)
 
-(def (yuanxu-cicd-alist-ref alist key default)
+(def (yuanxu-cicd-alist-ref (alist : :list) key default)
   (let (entry (assoc key alist))
     (if entry (cdr entry) default)))
 
-(def (yuanxu-cicd-symbol-member? value values)
-  (and (member value values) #t))
+(def (yuanxu-cicd-symbol-member? value (vals : :list)) => :boolean
+  (if (member value vals) #t #f))

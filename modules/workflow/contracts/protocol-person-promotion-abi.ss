@@ -35,23 +35,20 @@
     rolled-back
     failed))
 
-;; : (-> PooPromotionIntent PooRuntimeLanguagePromotionIdempotencyKey)
-(def (agentic-ai-lab-runtime-language-promotion-idempotency-key intent)
+(def (agentic-ai-lab-runtime-language-promotion-idempotency-key (intent :~ object?))
   (.o (kind 'agentic-ai-lab.runtime-language.promotion-idempotency-key.1)
       (promotion-id (.ref intent 'promotion-id))
       (materialization-id (.ref intent 'materialization-id))
       (candidate-digest (.ref intent 'candidate-digest))
       (injection-target (.ref intent 'injection-target))))
 
-;; : (-> PooRuntimeLanguagePromotionIdempotencyKey Alist)
-(def (agentic-ai-lab-runtime-language-promotion-idempotency-key->alist key)
+(def (agentic-ai-lab-runtime-language-promotion-idempotency-key->alist (key :~ object?)) => :list
   (list (cons 'kind (.ref key 'kind))
         (cons 'promotion-id (.ref key 'promotion-id))
         (cons 'materialization-id (.ref key 'materialization-id))
         (cons 'candidate-digest (.ref key 'candidate-digest))
         (cons 'injection-target (.ref key 'injection-target))))
 
-;; : (-> PooPromotionIntent PooPromotionValidationReceipt PooRuntimeLanguagePromotionRequest)
 (def (agentic-ai-lab-runtime-language-promotion-request intent validation-receipt)
   (unless (and (object? intent)
                (eq? (.ref intent 'kind) 'agentic-ai-lab-promotion-intent))
@@ -102,8 +99,7 @@
         validation-receipt))
       (runtime-executed #f)))
 
-;; : (-> PooRuntimeLanguagePromotionRequest Alist)
-(def (agentic-ai-lab-runtime-language-promotion-request->alist request)
+(def (agentic-ai-lab-runtime-language-promotion-request->alist (request :~ object?)) => :list
   (let (key (.ref request 'idempotency-key))
     (list
      (cons 'kind (.ref request 'kind))
@@ -133,15 +129,13 @@
      (cons 'checked-gates (.ref request 'checked-gates))
      (cons 'runtime-executed (.ref request 'runtime-executed)))))
 
-;; : (-> OutputPort String Object Unit)
-(def (runtime-language-abi-emit-field port name value)
+(def (runtime-language-abi-emit-field (port :~ output-port?) (name : :string) value)
   (display name port)
   (display "=" port)
   (display value port)
   (newline port))
 
-;; : (-> PooRuntimeLanguagePromotionRequest String)
-(def (agentic-ai-lab-runtime-language-promotion-request->vector request)
+(def (agentic-ai-lab-runtime-language-promotion-request->vector (request :~ object?))
   (let ((port (open-output-string))
         (key (.ref request 'idempotency-key)))
     (runtime-language-abi-emit-field port "schema" (.ref request 'kind))
@@ -189,30 +183,31 @@
      port "checked-gates" (.ref request 'checked-gates))
     (get-output-string port)))
 
-;; : (-> String)
 (def (agentic-ai-lab-runtime-language-promotion-abi->c-header)
   (agentic-ai-lab-runtime-v0-abi-schema->c-header
    +agentic-ai-lab-runtime-v0-abi-schema+))
 
-;; : (-> [Symbol] Boolean)
-(def (agentic-ai-lab-runtime-language-promotion-capabilities-cover? supported)
-  (let loop ((required
-              +agentic-ai-lab-runtime-language-promotion-required-capabilities+))
-    (or (null? required)
-        (and (memq (car required) supported)
-             (loop (cdr required))))))
+(def (agentic-ai-lab-runtime-language-promotion-capabilities-cover? (supported : :list)) => :boolean
+  (if (let loop ((required
+                  +agentic-ai-lab-runtime-language-promotion-required-capabilities+))
+        (or (null? required)
+            (and (memq (car required) supported)
+                 (loop (cdr required)))))
+    #t
+    #f))
 
-;; : (-> PooRuntimeLanguagePromotionRequest PooRuntimeLanguageWorld Boolean)
-(def (agentic-ai-lab-runtime-language-promotion-epochs-current? request world)
-  (and (= (.ref request 'bundle-epoch) (.ref world 'bundle-epoch))
-       (= (.ref request 'authority-epoch) (.ref world 'authority-epoch))
-       (= (.ref request 'proof-epoch) (.ref world 'proof-epoch))
-       (= (.ref request 'evaluator-epoch) (.ref world 'evaluator-epoch))))
+(def (agentic-ai-lab-runtime-language-promotion-epochs-current? (request :~ object?) (world :~ object?)) => :boolean
+  (if (and (= (.ref request 'bundle-epoch) (.ref world 'bundle-epoch))
+           (= (.ref request 'authority-epoch) (.ref world 'authority-epoch))
+           (= (.ref request 'proof-epoch) (.ref world 'proof-epoch))
+           (= (.ref request 'evaluator-epoch) (.ref world 'evaluator-epoch)))
+    #t
+    #f))
 
-;; : (-> PooRuntimeLanguagePromotionRequest PooRuntimeLanguageWorld Symbol String Symbol [Symbol] Integer Symbol MaybeString MaybeString MaybeString MaybeString PooRuntimeLanguagePromotionReceipt)
 (def (agentic-ai-lab-runtime-language-promotion-receipt
-      request world implementation-id-value implementation-version-value
-      language-value supported-capabilities-value attempt-value outcome-value
+      request (world :~ object?) (implementation-id-value : :symbol)
+      (implementation-version-value : :string) (language-value : :symbol)
+      (supported-capabilities-value : :list) attempt-value outcome-value
       materialization-digest-value injection-receipt-digest-value
       rollback-receipt-digest-value causal-receipt-digest-value)
   (unless (and (object? request)
@@ -247,18 +242,19 @@
       (causal-receipt-digest causal-receipt-digest-value)
       (runtime-executed #t)))
 
-;; : (-> Object Boolean)
-(def (runtime-language-abi-present? value)
-  (and value
-       (not (equal? value ""))
-       (not (equal? value 'none))))
+(def (runtime-language-abi-present? value) => :boolean
+  (if (and value
+           (not (equal? value ""))
+           (not (equal? value 'none)))
+    #t
+    #f))
 
-;; : (-> Symbol Boolean)
-(def (runtime-language-abi-rejected-outcome? outcome)
-  (memq outcome '(rejected-stale-epoch rejected-capability failed)))
+(def (runtime-language-abi-rejected-outcome? outcome) => :boolean
+  (if (memq outcome '(rejected-stale-epoch rejected-capability failed))
+    #t
+    #f))
 
-;; : (-> PooRuntimeLanguagePromotionReceipt [Symbol])
-(def (agentic-ai-lab-runtime-language-promotion-receipt-failures receipt)
+(def (agentic-ai-lab-runtime-language-promotion-receipt-failures (receipt :~ object?))
   (let ((outcome (.ref receipt 'outcome))
         (qualified? (.ref receipt 'capability-qualified))
         (current? (.ref receipt 'epoch-current))
@@ -305,18 +301,16 @@
            (cons (.ref receipt 'runtime-executed)
                  'runtime-execution-receipt-missing)))))
 
-;; : (-> PooRuntimeLanguagePromotionReceipt Boolean)
-(def (agentic-ai-lab-runtime-language-promotion-receipt-valid? receipt)
+(def (agentic-ai-lab-runtime-language-promotion-receipt-valid? (receipt :~ object?)) => :boolean
   (null? (agentic-ai-lab-runtime-language-promotion-receipt-failures receipt)))
 
-;; : (-> PooRuntimeLanguagePromotionReceipt Boolean)
-(def (agentic-ai-lab-runtime-language-promotion-receipt-active? receipt)
-  (and (agentic-ai-lab-runtime-language-promotion-receipt-valid? receipt)
-       (memq (.ref receipt 'outcome) '(injected replayed-active))
-       #t))
+(def (agentic-ai-lab-runtime-language-promotion-receipt-active? (receipt :~ object?)) => :boolean
+  (if (and (agentic-ai-lab-runtime-language-promotion-receipt-valid? receipt)
+           (memq (.ref receipt 'outcome) '(injected replayed-active)))
+    #t
+    #f))
 
-;; : (-> PooRuntimeLanguagePromotionReceipt Alist)
-(def (agentic-ai-lab-runtime-language-promotion-receipt->alist receipt)
+(def (agentic-ai-lab-runtime-language-promotion-receipt->alist (receipt :~ object?)) => :list
   (list
    (cons 'kind (.ref receipt 'kind))
    (cons 'abi-major (.ref receipt 'abi-major))
@@ -351,8 +345,7 @@
    (cons 'failures
          (agentic-ai-lab-runtime-language-promotion-receipt-failures receipt))))
 
-;; : (-> [PooRuntimeLanguagePromotionReceipt] Boolean)
-(def (agentic-ai-lab-runtime-language-promotion-receipts-exactly-once? receipts)
+(def (agentic-ai-lab-runtime-language-promotion-receipts-exactly-once? (receipts : :list)) => :boolean
   (= 1
      (foldl
       (lambda (receipt committed)

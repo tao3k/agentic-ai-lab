@@ -12,7 +12,7 @@
 
 (def directory (path-directory (this-source-file)))
 (def root (path-expand "../.." directory))
-(def (local path) (path-expand path directory))
+(def (local (path : :string)) (path-expand path directory))
 (def observations
   (append
   (map (lambda (name) (let (path (local name)) (cons path (module-source-read path))))
@@ -22,7 +22,7 @@
     '("modules/nix/objects.ss" "modules/nix/func.ss" "modules/nix/types.ss" "t/yanxu/modules/nix/flake-source-test.ss"))))
 (def (current!) (module-source-admit-current! observations))
 
-(def (execute command (environment (.o)) stderr-redirection: (stderr-value #t))
+(def (execute (command : :list) (environment (.o)) stderr-redirection: (stderr-value : :boolean := #t))
   (current!)
   (let (receipt
          (run-script (.cc ProcessScript. 'command command 'directory root
@@ -34,9 +34,9 @@
   (string-trim
     (execute (list "nix-build" (local "dependencies.nix") "-A" "qualification" "--no-out-link")
       stderr-redirection: #f)))
-(def (words text) (filter (lambda (word) (not (string-empty? word))) (string-split (string-trim text) #\space)))
+(def (words (text : :string)) => :list (filter (lambda (word) (not (string-empty? word))) (string-split (string-trim text) #\space)))
 
-(def (qualify backend build)
+(def (qualify (backend : :string) (build : :string))
   (unless (member backend '("worker" "embedded" "embedded-preload" "profile" "product-runtime" "product-cli"))
     (error "unknown C API qualification backend" backend))
   (def tools (resolve-dependencies))
@@ -144,7 +144,7 @@
     profile: =>.+ (.o max-duration-milliseconds: 120000 max-idle-milliseconds: 60000))
   (display (.get (.call Test .run) output)))
 
-(def (main mode)
+(def (main (mode : :string))
   (if (equal? mode "dependencies")
     (displayln (resolve-dependencies))
     (call-with-temporary-directory "agentic-ai-lab-nix-api" (cut qualify mode <>))))

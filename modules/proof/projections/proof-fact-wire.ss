@@ -11,26 +11,22 @@
         agentic-ai-lab-proof-facts->ffi-wire
         agentic-ai-lab-proof-facts-ffi-wire-valid?)
 
-;; : (-> Symbol Alist Object)
-(def (agentic-ai-lab-proof-fact-ref key facts)
+(def (agentic-ai-lab-proof-fact-ref (key : :symbol) (facts : :list))
   (let ((entry (assq key facts)))
     (if entry
       (cdr entry)
       (error "missing proof fact key" key facts))))
 
-;; : (-> Symbol Alist Boolean)
-(def (agentic-ai-lab-proof-fact-has-key? key facts)
+(def (agentic-ai-lab-proof-fact-has-key? (key : :symbol) (facts : :list)) => :boolean
   (if (assq key facts) #t #f))
 
-;; : (-> Symbol Boolean)
-(def (agentic-ai-lab-proof-facts-known-schema? schema)
+(def (agentic-ai-lab-proof-facts-known-schema? schema) => :boolean
   (case schema
     ((agentic-ai-lab.proof.composition.receipt) #t)
     ((agentic-ai-lab.proof.control-plane.handoff) #t)
     ((agentic-ai-lab.proof.scenario-gap.runtime-row) #t)
     (else #f)))
 
-;; : (-> Symbol [Symbol])
 (def (agentic-ai-lab-proof-facts-required-fields schema)
   (case schema
     ((agentic-ai-lab.proof.composition.receipt)
@@ -62,35 +58,33 @@
     (else
      (error "unknown proof fact schema" schema))))
 
-;; : (forall (v) (-> [(Pair Symbol v)] [Symbol]))
-;; : (-> Alist [Symbol])
-(def (agentic-ai-lab-proof-facts-missing-required-fields facts)
+(def (agentic-ai-lab-proof-facts-missing-required-fields (facts : :list))
   (let ((schema (agentic-ai-lab-proof-fact-ref 'schema facts)))
     (filter
      (lambda (key)
        (not (agentic-ai-lab-proof-fact-has-key? key facts)))
      (agentic-ai-lab-proof-facts-required-fields schema))))
 
-;; : (-> Pair Boolean)
-(def (agentic-ai-lab-proof-fact-field? entry)
-  (and (pair? entry)
-       (not (eq? (car entry) 'schema))
-       (not (eq? (car entry) 'fact-id))
-       (not (eq? (car entry) 'ffi-ready?))))
+(def (agentic-ai-lab-proof-fact-field? entry) => :boolean
+  (if (and (pair? entry)
+           (not (eq? (car entry) 'schema))
+           (not (eq? (car entry) 'fact-id))
+           (not (eq? (car entry) 'ffi-ready?)))
+    #t
+    #f))
 
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-proof-fact-fields facts)
+(def (agentic-ai-lab-proof-fact-fields (facts : :list))
   (filter agentic-ai-lab-proof-fact-field? facts))
 
-;; : (-> Alist Symbol Boolean)
-(def (agentic-ai-lab-proof-facts-required-fields-present? fields schema)
-  (andmap
-   (lambda (key)
-     (agentic-ai-lab-proof-fact-has-key? key fields))
-   (agentic-ai-lab-proof-facts-required-fields schema)))
+(def (agentic-ai-lab-proof-facts-required-fields-present? (fields : :list) (schema : :symbol)) => :boolean
+  (if (andmap
+       (lambda (key)
+         (agentic-ai-lab-proof-fact-has-key? key fields))
+       (agentic-ai-lab-proof-facts-required-fields schema))
+    #t
+    #f))
 
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-proof-facts->ffi-wire facts)
+(def (agentic-ai-lab-proof-facts->ffi-wire (facts : :list)) => :list
   (let ((fact-schema (agentic-ai-lab-proof-fact-ref 'schema facts))
         (fact-id (agentic-ai-lab-proof-fact-ref 'fact-id facts))
         (ffi-ready? (agentic-ai-lab-proof-fact-ref 'ffi-ready? facts)))
@@ -110,19 +104,20 @@
                 (agentic-ai-lab-proof-fact-ref 'rejection-rule facts))
           (cons 'fields (agentic-ai-lab-proof-fact-fields facts)))))
 
-;; : (-> Alist Boolean)
-(def (agentic-ai-lab-proof-facts-ffi-wire-valid? wire)
+(def (agentic-ai-lab-proof-facts-ffi-wire-valid? (wire : :list)) => :boolean
   (let ((schema (agentic-ai-lab-proof-fact-ref 'schema wire))
         (version (agentic-ai-lab-proof-fact-ref 'version wire))
         (fact-schema (agentic-ai-lab-proof-fact-ref 'fact-schema wire))
         (fact-id (agentic-ai-lab-proof-fact-ref 'fact-id wire))
         (fields (agentic-ai-lab-proof-fact-ref 'fields wire)))
-    (and (eq? schema 'agentic-ai-lab.proof.ffi-wire)
-         (equal? version 1)
-         (agentic-ai-lab-proof-facts-known-schema? fact-schema)
-         fact-id
-         (list? fields)
-         (not (null? fields))
-         (agentic-ai-lab-proof-facts-required-fields-present?
-          fields
-          fact-schema))))
+    (if (and (eq? schema 'agentic-ai-lab.proof.ffi-wire)
+             (equal? version 1)
+             (agentic-ai-lab-proof-facts-known-schema? fact-schema)
+             fact-id
+             (list? fields)
+             (not (null? fields))
+             (agentic-ai-lab-proof-facts-required-fields-present?
+              fields
+              fact-schema))
+      #t
+      #f)))

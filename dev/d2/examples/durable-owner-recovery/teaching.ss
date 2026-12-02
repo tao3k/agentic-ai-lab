@@ -4,7 +4,7 @@
 (export TeachingItems TeachingMechanism CaseNeeds)
 (def Org "docs/10-19-design/10.06-poo-module-system/agentic-ai-context/workspace-recovery.org")
 (def Root "ContextRepeatedRecovery::recoveryExtensionLayers")
-(def (depict id-value facet-value referent-value family-value state-value intent-value title-value detail-value action-value quotation-value)
+(def (depict (id-value : :symbol) (facet-value : :symbol) (referent-value : :symbol) (family-value : :symbol) (state-value : :symbol) (intent-value : :symbol) (title-value : :string) (detail-value : :string) (action-value : :string) (quotation-value : :string))
   (.o identity: id-value question: 'what-survives-an-owner target: Root referent: referent-value facet: facet-value
     glyph: (string-append "dev/d2/examples/durable-owner-recovery/assets/" (symbol->string id-value) ".svg")
     title: title-value explanation: detail-value rationale: action-value
@@ -25,7 +25,7 @@
       "The retained Attempt ticket reports a matching binding, unknown effect and ineligible retry despite a positive proposal."
       "Durable interprets effect evidence and judges retry under its own contracts.")))
 (def CaseNeeds (map (lambda (p) (.o question: 'what-survives-an-owner target: Root facet: (.ref p 'facet))) TeachingItems))
-(def (rel id-value from-value to-value role-value label-value quote-value meaning-value)
+(def (rel (id-value : :symbol) (from-value : :symbol) (to-value : :symbol) (role-value : :symbol) (label-value : :string) (quote-value : :string) meaning-value)
   (.o identity: id-value from: from-value to: to-value role: role-value label: label-value
     meaning: meaning-value propagates?: (not (eq? role-value 'explanation)) style: (if (eq? role-value 'basis) "support" "flow")
     source: Org excerpt: quote-value))

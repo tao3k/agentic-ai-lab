@@ -14,11 +14,11 @@
 (export agentic-ai-lab-temporal-mrr-derivation agentic-ai-lab-temporal-mrr-derivation-replay
         agentic-ai-lab-temporal-proof-node-fact agentic-ai-lab-temporal-mrr-derivation-from-ascent
         agentic-ai-lab-temporal-mrr-derivation-admission-replay)
-(def (text? x) (and (string? x) (< 0 (string-length x) 257)))
-(def (tag? x k) (and (object? x) (.slot? x 'kind) (eq? (.ref x 'kind) k)))
-(def (digest x) (string-append "sha256:" (hex-encode (sha256 (string->utf8
+(def (text? x) => :boolean (if (and (string? x) (< 0 (string-length x) 257)) #t #f))
+(def (tag? x (k : :symbol)) => :boolean (if (and (object? x) (.slot? x 'kind) (eq? (.ref x 'kind) k)) #t #f))
+(def (digest x) => :string (string-append "sha256:" (hex-encode (sha256 (string->utf8
   (call-with-output-string (lambda (p) (write x p))))))))
-(def (unique! xs)
+(def (unique! (xs : :list))
   (let (seen (make-hash-table)) (for-each (lambda (x)
     (when (hash-get seen x) (error "duplicate lineage correspondence")) (hash-put! seen x #t)) xs)))
 (def (agentic-ai-lab-temporal-mrr-derivation id-value rule-value generation-value output-value supports-value)
@@ -49,7 +49,7 @@
       (not (equal? (.ref (.ref owned-derivation 'output) 'semantic-digest) (.ref owned-fact 'semantic-digest))))
       (error "derivation output differs from bound original fact"))
     (.o kind: 'temporal.proof-node-fact.v1 node: node-value fact: owned-fact derivation: owned-derivation)))
-(def (node-binding-row b)
+(def (node-binding-row b) => :list
   (unless (tag? b 'temporal.proof-node-fact.v1) (error "invalid node binding kind"))
   (let* ((canonical (agentic-ai-lab-temporal-proof-node-fact (.ref b 'node) (.ref b 'fact) (.ref b 'derivation)))
          (f (.ref canonical 'fact)) (d (.ref canonical 'derivation)))
@@ -72,7 +72,7 @@
          (by-node (make-hash-table)) (seen (make-hash-table)) (derivation-ids '()))
     (unique! (map car rows-value)) (unique! (map cadr rows-value))
     (for-each (lambda (b) (hash-put! by-node (.ref b 'node) b)) node-bindings)
-    (def (visit n)
+    (def (visit (n : :fixnum))
       (unless (hash-get seen n)
         (hash-put! seen n #t)
         (unless (< -1 n (length nodes-value)) (error "unbound original proof node"))

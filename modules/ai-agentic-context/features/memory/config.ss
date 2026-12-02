@@ -82,12 +82,10 @@
     catalog
     (list intent ...))))
 
-;; : (-> PooMemoryPolicyCatalogValidationReceipt Alist)
 (def (memory-catalog-validation-row receipt)
   (agentic-ai-lab-memory-policy-catalog-validation-receipt->alist receipt))
 
-;; : (-> Symbol POOObject)
-(def (agentic-ai-lab-ai-agentic-context-memory-prototype-super name)
+(def (agentic-ai-lab-ai-agentic-context-memory-prototype-super (name : :symbol))
   (cond
    ((eq? name 'memory-store-spec) memory-store-spec)
    ((eq? name 'memory-catalog) memory-catalog)
@@ -139,15 +137,12 @@
              (value specs)
              (slot metadata)))
 
-;; : (-> [POOObject] [POOObject])
-(def (agentic-ai-lab-ai-agentic-context-memory-poo-config-store-specs prototypes)
+(def (agentic-ai-lab-ai-agentic-context-memory-poo-config-store-specs (prototypes : :list))
   (filter agentic-ai-lab-ai-agentic-context-memory-poo-store-spec? prototypes))
 
-;; : (-> [POOObject] [POOObject])
-(def (agentic-ai-lab-ai-agentic-context-memory-poo-config-catalogs prototypes)
+(def (agentic-ai-lab-ai-agentic-context-memory-poo-config-catalogs (prototypes : :list))
   (filter agentic-ai-lab-ai-agentic-context-memory-poo-catalog? prototypes))
 
-;; : (-> PooMemoryStoreSpec Alist)
 (def (agentic-ai-lab-ai-agentic-context-memory-catalog-manifest spec)
   (agentic-ai-lab-memory-handoff-manifest->alist
    (agentic-ai-lab-memory-handoff-manifest
@@ -157,8 +152,7 @@
       (symbol->string (agentic-ai-lab-memory-store-spec-ref spec))))
     spec)))
 
-;; : (-> [PooMemoryStoreSpec] [Alist] [Alist])
-(def (agentic-ai-lab-ai-agentic-context-memory-catalog-manifests/rev specs manifests-rev)
+(def (agentic-ai-lab-ai-agentic-context-memory-catalog-manifests/rev (specs : :list) (manifests-rev : :list))
   (if (null? specs)
     manifests-rev
     (agentic-ai-lab-ai-agentic-context-memory-catalog-manifests/rev
@@ -166,15 +160,13 @@
      (cons (agentic-ai-lab-ai-agentic-context-memory-catalog-manifest (car specs))
            manifests-rev))))
 
-;; : (-> PooMemoryCatalog [Alist])
-(def (agentic-ai-lab-ai-agentic-context-memory-catalog-manifests catalog)
+(def (agentic-ai-lab-ai-agentic-context-memory-catalog-manifests catalog) => :list
   (reverse
    (agentic-ai-lab-ai-agentic-context-memory-catalog-manifests/rev
     (.ref catalog 'stores)
     '())))
 
-;; : (-> [POOObject] Alist [UserModuleFlagEntry])
-(def (memory-config-payload prototypes user-config)
+(def (memory-config-payload (prototypes : :list) (user-config : :list)) => :list
   (let* ((store-specs
           (agentic-ai-lab-ai-agentic-context-memory-poo-store-specs->store-specs
            (agentic-ai-lab-ai-agentic-context-memory-poo-config-store-specs prototypes)))
@@ -200,5 +192,5 @@
    (yuanxu-user-module-bundle
     (agentic ai-agentic-context +memory +catalog +typed-receipts +runtime-manifest))))
 
-(def (agentic-ai-lab-ai-agentic-context-memory-poo-config-flags prototypes user-config)
+(def (agentic-ai-lab-ai-agentic-context-memory-poo-config-flags (prototypes : :list) (user-config : :list))
   (cons '+memory (memory-config-payload prototypes user-config)))

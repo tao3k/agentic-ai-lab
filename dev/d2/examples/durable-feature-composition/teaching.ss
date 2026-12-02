@@ -4,7 +4,7 @@
 (export TeachingItems TeachingMechanism CaseNeeds)
 (def Org "docs/10-19-design/10.06-poo-module-system/agentic-ai-context/18-runtime-durable-source-commands.org")
 (def Root "ContextRepeatedRecovery::compositionDesign")
-(def (depict id-value facet-value referent-value family-value state-value intent-value title-value detail-value action-value quotation-value)
+(def (depict (id-value : :symbol) (facet-value : :symbol) (referent-value : :symbol) (family-value : :symbol) (state-value : :symbol) (intent-value : :symbol) (title-value : :string) (detail-value : :string) (action-value : :string) (quotation-value : :string))
   (.o identity: id-value question: 'how-context-is-extended target: Root referent: referent-value facet: facet-value
     glyph: (if (memq id-value '(restore mismatch)) "" (string-append "dev/d2/examples/durable-feature-composition/assets/" (symbol->string id-value) ".svg"))
     title: title-value explanation: detail-value rationale: action-value
@@ -20,7 +20,7 @@
     "Without an admitted interpretation the original work remains unresolved."
     "If the matching binding is unavailable, the Attempt stays unresolved until an")))
 (def CaseNeeds (map (lambda (p) (.o question: 'how-context-is-extended target: Root facet: (.ref p 'facet))) TeachingItems))
-(def (rel id-value from-value to-value role-value label-value quote-value meaning-value)
+(def (rel (id-value : :symbol) (from-value : :symbol) (to-value : :symbol) (role-value : :symbol) (label-value : :string) (quote-value : :string) meaning-value)
   (.o identity: id-value from: from-value to: to-value role: role-value label: label-value
     meaning: meaning-value propagates?: (not (eq? role-value 'explanation)) style: (if (eq? role-value 'basis) "support" "flow")
     source: Org excerpt: quote-value))

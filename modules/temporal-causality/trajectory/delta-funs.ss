@@ -16,19 +16,19 @@
                  agentic-ai-lab-temporal-trajectory-delta-value))
 (export agentic-ai-lab-temporal-trajectory-delta)
 
-(def (text? value) (and (string? value) (> (string-length value) 0)))
-(def (digest datum)
+(def (text? value) => :boolean (if (and (string? value) (> (string-length value) 0)) #t #f))
+(def (digest datum) => :string
   (string-append "sha256:"
    (hex-encode (sha256 (string->utf8
     (call-with-output-string (lambda (port) (write datum port))))))))
 (def (coordinate sample) (.ref (.ref sample 'instant) 'coordinate))
-(def (sample-row sample)
+(def (sample-row sample) => :list
   (let (instant (.ref sample 'instant))
     (list (.ref instant 'identity) (.ref instant 'domain-identity)
           (.ref instant 'coordinate) (.ref instant 'provenance-identity)
           (.ref instant 'modality) (.ref sample 'outcome))))
 
-(def (coordinate-differences old-samples new-samples)
+(def (coordinate-differences (old-samples : :list) (new-samples : :list))
   (let loop ((old old-samples) (new new-samples)
              (added '()) (removed '()) (changed '()))
     (cond

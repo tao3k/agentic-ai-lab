@@ -6,7 +6,7 @@
 ;;; Boundary: user profile presentation receipts.
 ;;; Invariant: presentation is shallow inspection data and does not activate modules.
 
-(import (only-in :clan/poo/object .ref object<-alist)
+(import (only-in :clan/poo/object .ref object? object<-alist)
         :tao3k/agentic-ai-lab/modules/module-authoring/module-interface
         :tao3k/yuanxu/module-system/selection/objects
         :tao3k/agentic-ai-lab/modules/workflow/scenario/configuration/entrypoints
@@ -19,12 +19,10 @@
 (export agenticAiLabUserProfilePresentation
         agenticAiLabUserProfileSetPresentation)
 
-;; : (-> [PooUserModuleSelection] [Symbol])
-(def (agentic-ai-lab-user-profile-module-keys modules)
+(def (agentic-ai-lab-user-profile-module-keys (modules : :list))
   (map yuanxu-user-module-selection-key modules))
 
-;; : (-> [PooUserProfile] [Alist])
-(def (agentic-ai-lab-user-profile-summaries profiles)
+(def (agentic-ai-lab-user-profile-summaries (profiles : :list))
   (map agentic-ai-lab-user-profile-summary->alist profiles))
 
 ;;; Profile summaries avoid embedding POO profile objects in presentations.
@@ -42,16 +40,14 @@
            (descriptor-realized? #f)
            (runtime-executed #f))))
 
-;; : (-> POOObject [Symbol] Alist)
-(def (agentic-ai-lab-user-profile-presentation-copy-slots source keys)
+(def (agentic-ai-lab-user-profile-presentation-copy-slots (source :~ object?) (keys : :list))
   (map (lambda (key)
          (cons key (.ref source key)))
        keys))
 
 ;;; Profile presentation is the downstream view for the high-level user
 ;;; entrypoint. It keeps config fields shallow to avoid recursive POO printing.
-;; : (-> PooUserProfile POOObject)
-(def (agenticAiLabUserProfilePresentation profile)
+(def (agenticAiLabUserProfilePresentation (profile :~ object?))
   (let* ((config (yuanxuUserConfigFromProfile profile))
          (config-presentation
           (agenticAiLabUserConfigPresentation
@@ -158,8 +154,7 @@
 
 ;;; Profile set presentation is the inspectable registry view. It keeps the
 ;;; selected profile shallow and does not trigger descriptor realization.
-;; : (-> PooUserProfileSet POOObject)
-(def (agenticAiLabUserProfileSetPresentation profile-set)
+(def (agenticAiLabUserProfileSetPresentation (profile-set :~ object?))
   (let ((selected-profile
          (yuanxu-user-profile-set-default-profile profile-set)))
     (object<-alist

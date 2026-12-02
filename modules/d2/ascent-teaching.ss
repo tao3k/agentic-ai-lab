@@ -8,15 +8,16 @@
         (only-in :gerbil-ascent/program/api gerbil-ascent-evaluate-program)
         "ascent-composition.ss" "config.ss")
 (export d2-teaching)
-(def (teaching-rows values slots)
-  (map (lambda (value) (map (lambda (slot) (.ref value slot)) slots)) values))
-(def (quotation-in? text excerpt)
+(def (teaching-rows (vals : :list) (slots : :list)) => :list
+  (map (lambda (value) (map (lambda (slot) (.ref value slot)) slots)) vals))
+(def (quotation-in? (text : :string) (excerpt : :string)) => :boolean
   (def width (string-length excerpt))
-  (let loop ((start 0))
-    (and (<= (+ start width) (string-length text))
-         (or (string=? excerpt (substring text start (+ start width)))
-             (loop (+ start 1))))))
-(def (d2-teaching source-value proposals needs mechanism-value (policy D2Config))
+  (if (let loop ((start 0))
+        (and (<= (+ start width) (string-length text))
+             (or (string=? excerpt (substring text start (+ start width)))
+                 (loop (+ start 1)))))
+    #t #f))
+(def (d2-teaching source-value (proposals : :list) (needs : :list) mechanism-value (policy D2Config))
   (when (and (.slot? mechanism-value 'artwork) (not (equal? (.ref mechanism-value 'artwork) "")))
     (error "whole-scene artwork cannot replace inferred explanatory composition"))
   (def link-values (.ref mechanism-value 'links))
@@ -43,13 +44,13 @@
     (error "invalid teaching proposal identities or bounds"))
   ;; This checks a quotation against captured bytes, not the truth of the
   ;; document or the adequacy of the proposed visual interpretation.
-  (def (located-quotes values)
+  (def (located-quotes (vals : :list))
     (apply append (map (lambda (proposal)
       (filter-map (lambda (document)
         (and (equal? (.ref proposal 'source) (.ref document 'identity))
              (> (string-length (.ref proposal 'excerpt)) 0)
              (quotation-in? (.ref document 'text) (.ref proposal 'excerpt))
-             (list (.ref proposal 'identity)))) (.ref source-value 'documents))) values)))
+             (list (.ref proposal 'identity)))) (.ref source-value 'documents))) vals)))
   (def quotations (located-quotes proposals))
   (def evaluation
     (gerbil-ascent-evaluate-program

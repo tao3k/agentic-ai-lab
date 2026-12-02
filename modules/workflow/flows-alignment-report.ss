@@ -16,8 +16,7 @@
 ;;; Boundary: alignment status count increment is the policy-visible edge for
 ;;; workflow behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> Symbol Alist Alist)
-(def (alignment-status-count-increment status counts)
+(def (alignment-status-count-increment (status : :symbol) (counts : :list))
   (cond
    ((null? counts) (list (cons status 1)))
    ((eq? status (caar counts))
@@ -28,8 +27,7 @@
 
 ;;; Boundary: status counts are report metadata only; they summarize coverage
 ;;; states without changing runtime ownership or proof semantics.
-;; : (-> [PooObject] Alist Alist)
-(def (alignment-status-counts/loop specs counts)
+(def (alignment-status-counts/loop (specs : :list) (counts : :list))
   (if (null? specs)
     counts
     (alignment-status-counts/loop
@@ -38,21 +36,18 @@
       (agentic-ai-lab-funflow-tutorial-alignment-spec-status (car specs))
       counts))))
 
-;; : (-> [PooObject] Alist)
-(def (alignment-status-counts specs)
+(def (alignment-status-counts (specs : :list))
   (alignment-status-counts/loop specs '()))
 
 ;;; Boundary: alignment status count ref is the policy-visible edge for
 ;;; workflow behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> Symbol Alist Integer)
-(def (alignment-status-count-ref status counts)
+(def (alignment-status-count-ref (status : :symbol) (counts : :list))
   (let (entry (assoc status counts))
     (if entry (cdr entry) 0)))
 
 ;;; Boundary: map preserves source row order so report output stays diff-stable.
-;; : (-> [PooObject] [Symbol] [Symbol])
-(def (alignment-spec-ids/rev specs ids-rev)
+(def (alignment-spec-ids/rev (specs : :list) (ids-rev : :list))
   (if (null? specs)
     ids-rev
     (alignment-spec-ids/rev
@@ -60,14 +55,12 @@
      (cons (agentic-ai-lab-funflow-tutorial-alignment-spec-id (car specs))
            ids-rev))))
 
-;; : (-> [PooObject] [Symbol])
-(def (alignment-spec-ids specs)
+(def (alignment-spec-ids (specs : :list))
   (reverse (alignment-spec-ids/rev specs '())))
 
 ;;; Boundary: deferred ids keep runtime-owned gaps visible in diagnostics.
 ;;; Empty deferred slots stay out of the public report projection.
-;; : (-> [PooObject] [Symbol] [Symbol])
-(def (alignment-deferred-ids/rev specs ids-rev)
+(def (alignment-deferred-ids/rev (specs : :list) (ids-rev : :list))
   (cond
    ((null? specs) ids-rev)
    ((null? (.ref (car specs) 'deferred))
@@ -78,41 +71,35 @@
      (cons (agentic-ai-lab-funflow-tutorial-alignment-spec-id (car specs))
            ids-rev)))))
 
-;; : (-> [PooObject] [Symbol])
-(def (alignment-deferred-ids specs)
+(def (alignment-deferred-ids (specs : :list))
   (reverse (alignment-deferred-ids/rev specs '())))
 
 ;;; Boundary: proof counts are observability summaries, not success predicates.
 ;;; The helper counts attached proof strings without interpreting their content.
-;; : (-> [PooObject] Integer Integer)
-(def (alignment-proof-count/loop specs count)
+(def (alignment-proof-count/loop (specs : :list) (count : :fixnum))
   (if (null? specs)
     count
     (alignment-proof-count/loop
      (cdr specs)
-     (+ count (length (.ref (car specs) 'proofs))))))
+     (fx+ count (length (.ref (car specs) 'proofs))))))
 
-;; : (-> [PooObject] Integer)
-(def (alignment-proof-count specs)
+(def (alignment-proof-count (specs : :list))
   (alignment-proof-count/loop specs 0))
 
 ;;; Boundary: gate proof count summarizes local verification coverage only.
 ;;; It does not replace executing the tests listed in the proof catalog.
-;; : (-> [AgenticAILabAlignmentGateProof] Integer Integer)
-(def (alignment-gate-proof-count/loop gate-proofs count)
+(def (alignment-gate-proof-count/loop (gate-proofs : :list) (count : :fixnum))
   (if (null? gate-proofs)
     count
     (alignment-gate-proof-count/loop
      (cdr gate-proofs)
-     (+ count
-        (length (alignment-gate-proof-commands (car gate-proofs)))))))
+     (fx+ count
+          (length (alignment-gate-proof-commands (car gate-proofs)))))))
 
-;; : (-> [AgenticAILabAlignmentGateProof] Integer)
-(def (alignment-gate-proof-count gate-proofs)
+(def (alignment-gate-proof-count (gate-proofs : :list))
   (alignment-gate-proof-count/loop gate-proofs 0))
 
-;; : (-> PooObject Alist)
-(def (alignment-spec-snapshot spec)
+(def (alignment-spec-snapshot spec) => :list
   (list (cons 'id (.ref spec 'id))
         (cons 'source (.ref spec 'source))
         (cons 'observable (.ref spec 'observable))
@@ -124,8 +111,7 @@
 
 ;;; Boundary: source entries are optimized for upstream-to-local lookup.
 ;;; They deliberately omit proof strings so the index stays compact.
-;; : (-> PooObject Alist)
-(def (alignment-source-index-entry spec)
+(def (alignment-source-index-entry spec) => :list
   (list (cons 'source (.ref spec 'source))
         (cons 'id (.ref spec 'id))
         (cons 'status (.ref spec 'status))
@@ -133,22 +119,19 @@
 
 ;;; Boundary: source index preserves tutorial source order from the spec table.
 ;;; This is the fast path for checking which upstream file a report row covers.
-;; : (-> [PooObject] [Alist] [Alist])
-(def (alignment-source-index/rev specs rows-rev)
+(def (alignment-source-index/rev (specs : :list) (rows-rev : :list))
   (if (null? specs)
     rows-rev
     (alignment-source-index/rev
      (cdr specs)
      (cons (alignment-source-index-entry (car specs)) rows-rev))))
 
-;; : (-> [PooObject] [Alist])
-(def (alignment-source-index specs)
+(def (alignment-source-index (specs : :list))
   (reverse (alignment-source-index/rev specs '())))
 
 ;;; Boundary: proof entries are detailed audit rows keyed by upstream source.
 ;;; They keep command receipts inert while linking proof coverage to runtime gaps.
-;; : (-> PooObject Alist)
-(def (alignment-source-proof-entry spec)
+(def (alignment-source-proof-entry spec) => :list
   (let (proofs (.ref spec 'proofs))
     (list (cons 'source (.ref spec 'source))
           (cons 'id (.ref spec 'id))
@@ -160,22 +143,19 @@
 
 ;;; Boundary: source proof index preserves tutorial source order from specs.
 ;;; Use it for diagnostics that need proof strings; keep source-index compact.
-;; : (-> [PooObject] [Alist] [Alist])
-(def (alignment-source-proof-index/rev specs rows-rev)
+(def (alignment-source-proof-index/rev (specs : :list) (rows-rev : :list))
   (if (null? specs)
     rows-rev
     (alignment-source-proof-index/rev
      (cdr specs)
      (cons (alignment-source-proof-entry (car specs)) rows-rev))))
 
-;; : (-> [PooObject] [Alist])
-(def (alignment-source-proof-index specs)
+(def (alignment-source-proof-index (specs : :list))
   (reverse (alignment-source-proof-index/rev specs '())))
 
 ;;; Boundary: owner symbol collection is stable and spec-order preserving.
 ;;; Duplicate runtime owners collapse into the first observed matrix row.
-;; : (-> [PooObject] [Symbol])
-(def (alignment-runtime-owner-symbols specs)
+(def (alignment-runtime-owner-symbols (specs : :list))
   (delete-duplicates/hash
    (append-map (lambda (spec) (.ref spec 'runtime-owned)) specs)
    table: (make-hash-table-eq)
@@ -183,8 +163,7 @@
 
 ;;; Boundary: deferred output aggregation keeps spec order without repeated
 ;;; append growth while preserving each spec's local deferred order.
-;; : (-> [PooObject] [Symbol])
-(def (alignment-deferred-values specs)
+(def (alignment-deferred-values (specs : :list))
   (foldr
    (lambda (spec deferred-values)
      (foldr cons deferred-values (.ref spec 'deferred)))
@@ -193,8 +172,7 @@
 
 ;;; Boundary: status filtering stays over normalized spec rows.
 ;;; It supports coverage matrix projections without changing the source table.
-;; : (-> Symbol [PooObject] [PooObject] [PooObject])
-(def (alignment-specs-with-status/rev status specs specs-rev)
+(def (alignment-specs-with-status/rev (status : :symbol) (specs : :list) (specs-rev : :list))
   (cond
    ((null? specs) specs-rev)
    ((eq? status
@@ -206,12 +184,10 @@
    (else
     (alignment-specs-with-status/rev status (cdr specs) specs-rev))))
 
-;; : (-> Symbol [PooObject] [PooObject])
-(def (alignment-specs-with-status status specs)
+(def (alignment-specs-with-status (status : :symbol) (specs : :list))
   (reverse (alignment-specs-with-status/rev status specs '())))
 
-;; : (-> [PooObject] [Symbol] [Symbol])
-(def (alignment-spec-statuses/rev specs statuses-rev)
+(def (alignment-spec-statuses/rev (specs : :list) (statuses-rev : :list))
   (if (null? specs)
     statuses-rev
     (alignment-spec-statuses/rev
@@ -219,26 +195,22 @@
      (cons (agentic-ai-lab-funflow-tutorial-alignment-spec-status (car specs))
            statuses-rev))))
 
-;; : (-> [PooObject] [Symbol])
-(def (alignment-spec-statuses specs)
+(def (alignment-spec-statuses (specs : :list))
   (reverse (alignment-spec-statuses/rev specs '())))
 
-;; : (-> [PooObject] [String] [String])
-(def (alignment-spec-sources/rev specs sources-rev)
+(def (alignment-spec-sources/rev (specs : :list) (sources-rev : :list))
   (if (null? specs)
     sources-rev
     (alignment-spec-sources/rev
      (cdr specs)
      (cons (.ref (car specs) 'source) sources-rev))))
 
-;; : (-> [PooObject] [String])
-(def (alignment-spec-sources specs)
+(def (alignment-spec-sources (specs : :list))
   (reverse (alignment-spec-sources/rev specs '())))
 
 ;;; Boundary: status matrix rows expose source ids and paths for one status.
 ;;; The row is a report index, not another coverage authority.
-;; : (-> Symbol [PooObject] Alist)
-(def (alignment-status-source-entry status specs)
+(def (alignment-status-source-entry (status : :symbol) (specs : :list)) => :list
   (let (matching-specs (alignment-specs-with-status status specs))
     (list (cons 'status status)
           (cons 'count (length matching-specs))
@@ -247,8 +219,7 @@
 
 ;;; Boundary: matrix order follows status-counts so summary and detail align.
 ;;; Consumers can compare counts without re-scanning the spec snapshots.
-;; : (-> Alist [PooObject] [Alist] [Alist])
-(def (alignment-status-source-matrix/rev status-counts specs rows-rev)
+(def (alignment-status-source-matrix/rev (status-counts : :list) (specs : :list) (rows-rev : :list))
   (if (null? status-counts)
     rows-rev
     (alignment-status-source-matrix/rev
@@ -257,8 +228,7 @@
      (cons (alignment-status-source-entry (caar status-counts) specs)
            rows-rev))))
 
-;; : (-> [PooObject] [Alist])
-(def (alignment-status-source-matrix specs)
+(def (alignment-status-source-matrix (specs : :list))
   (reverse
    (alignment-status-source-matrix/rev
     (alignment-status-counts specs)
@@ -267,14 +237,12 @@
 
 ;;; Boundary: runtime owner matching is structural and data-only.
 ;;; It never executes the runtime operation named by the owner symbol.
-;; : (-> Symbol PooObject Boolean)
-(def (alignment-spec-has-runtime-owner? owner spec)
-  (not (not (member owner (.ref spec 'runtime-owned)))))
+(def (alignment-spec-has-runtime-owner? (owner : :symbol) spec) => :boolean
+  (if (member owner (.ref spec 'runtime-owned)) #t #f))
 
 ;;; Boundary: runtime owner rows show handoff blast radius by backend concern.
 ;;; Statuses and deferred outputs stay attached so runtime readiness is visible.
-;; : (-> Symbol [PooObject] [PooObject] [PooObject])
-(def (alignment-specs-with-runtime-owner/rev owner specs specs-rev)
+(def (alignment-specs-with-runtime-owner/rev (owner : :symbol) (specs : :list) (specs-rev : :list))
   (cond
    ((null? specs) specs-rev)
    ((alignment-spec-has-runtime-owner? owner (car specs))
@@ -285,12 +253,10 @@
    (else
     (alignment-specs-with-runtime-owner/rev owner (cdr specs) specs-rev))))
 
-;; : (-> Symbol [PooObject] [PooObject])
-(def (alignment-specs-with-runtime-owner owner specs)
+(def (alignment-specs-with-runtime-owner (owner : :symbol) (specs : :list))
   (reverse (alignment-specs-with-runtime-owner/rev owner specs '())))
 
-;; : (-> Symbol [PooObject] Alist)
-(def (alignment-runtime-owner-entry owner specs)
+(def (alignment-runtime-owner-entry (owner : :symbol) (specs : :list)) => :list
   (let (matching-specs (alignment-specs-with-runtime-owner owner specs))
     (list (cons 'runtime-owner owner)
           (cons 'count (length matching-specs))
@@ -301,8 +267,7 @@
 
 ;;; Boundary: owner matrix groups runtime gaps by backend concern.
 ;;; It is diagnostic metadata for Marlin handoff, not an execution scheduler.
-;; : (-> [Symbol] [PooObject] [Alist] [Alist])
-(def (alignment-runtime-owner-matrix/rev owners specs rows-rev)
+(def (alignment-runtime-owner-matrix/rev (owners : :list) (specs : :list) (rows-rev : :list))
   (if (null? owners)
     rows-rev
     (alignment-runtime-owner-matrix/rev
@@ -310,8 +275,7 @@
      specs
      (cons (alignment-runtime-owner-entry (car owners) specs) rows-rev))))
 
-;; : (-> [PooObject] [Alist])
-(def (alignment-runtime-owner-matrix specs)
+(def (alignment-runtime-owner-matrix (specs : :list))
   (reverse
    (alignment-runtime-owner-matrix/rev
     (alignment-runtime-owner-symbols specs)
@@ -320,13 +284,12 @@
 
 ;;; Boundary: readiness summary is a CI/user-interface snapshot.
 ;;; It summarizes existing report indexes without becoming a runtime scheduler.
-;; : (-> Integer Alist [Alist] [Alist] Integer Integer Alist)
-(def (alignment-handoff-readiness-summary source-count
-                                          status-counts
-                                          runtime-owner-matrix
-                                          runtime-gap-index
-                                          proof-count
-                                          gate-proof-count)
+(def (alignment-handoff-readiness-summary (source-count : :fixnum)
+                                          (status-counts : :list)
+                                          (runtime-owner-matrix : :list)
+                                          (runtime-gap-index : :list)
+                                          (proof-count : :fixnum)
+                                          (gate-proof-count : :fixnum)) => :list
   (let ((runtime-gap-count (length runtime-gap-index)))
     (list (cons 'runtime-owner "marlin-agent-core")
           (cons 'runtime-executed #f)
@@ -346,8 +309,7 @@
 
 ;;; Boundary: CI receipt manifest is inert user-interface data.
 ;;; It names local proof commands without becoming a command runner.
-;; : (-> Alist Alist)
-(def (alignment-ci-receipt-manifest handoff-readiness-summary)
+(def (alignment-ci-receipt-manifest (handoff-readiness-summary : :list)) => :list
   (list (cons 'schema
               'agentic-ai-lab.modules.funflow.tutorial-alignment.ci-receipts.v1)
         (cons 'expected-status 'pass)
@@ -375,8 +337,7 @@
 ;;; Boundary: this gate describes the user-interface handoff proof introduced
 ;;; after the workflow-owned Marlin ABI. It is metadata only; the actual user
 ;;; config projection is asserted by tests, not executed by this report.
-;; : (-> Unit Alist)
-(def (alignment-user-interface-handoff-result-gate)
+(def (alignment-user-interface-handoff-result-gate) => :list
   (list
    (cons 'schema
          'agentic-ai-lab.modules.funflow.tutorial-alignment.user-interface-handoff-gate.v1)
@@ -398,15 +359,14 @@
 
 ;;; Boundary: runtime-gap detection stays structural and data-only.
 ;;; A gap means the source still delegates real work to Rust/Marlin runtime.
-;; : (-> PooObject Boolean)
-(def (alignment-runtime-gap-spec? spec)
-  (or (not (null? (.ref spec 'runtime-owned)))
-      (not (null? (.ref spec 'deferred)))))
+(def (alignment-runtime-gap-spec? spec) => :boolean
+  (if (or (not (null? (.ref spec 'runtime-owned)))
+          (not (null? (.ref spec 'deferred))))
+    #t #f))
 
 ;;; Boundary: gap entries keep source, owner, and deferred output in one row.
 ;;; This makes Docker/CAS/process/image gaps inspectable without running them.
-;; : (-> PooObject Alist)
-(def (alignment-runtime-gap-entry spec)
+(def (alignment-runtime-gap-entry spec) => :list
   (list (cons 'source (.ref spec 'source))
         (cons 'id (.ref spec 'id))
         (cons 'status (.ref spec 'status))
@@ -415,8 +375,7 @@
 
 ;;; Boundary: runtime gap index is a report-only diagnostic projection.
 ;;; It does not imply the Scheme side can execute the listed runtime work.
-;; : (-> [PooObject] [Alist] [Alist])
-(def (alignment-runtime-gap-index/rev specs rows-rev)
+(def (alignment-runtime-gap-index/rev (specs : :list) (rows-rev : :list))
   (cond
    ((null? specs) rows-rev)
    ((alignment-runtime-gap-spec? (car specs))
@@ -426,37 +385,31 @@
    (else
     (alignment-runtime-gap-index/rev (cdr specs) rows-rev))))
 
-;; : (-> [PooObject] [Alist])
-(def (alignment-runtime-gap-index specs)
+(def (alignment-runtime-gap-index (specs : :list))
   (reverse (alignment-runtime-gap-index/rev specs '())))
 
-;; : (-> [AgenticAILabAlignmentGateProof] [Symbol] [Symbol])
-(def (alignment-gate-proof-ids/rev gate-proofs ids-rev)
+(def (alignment-gate-proof-ids/rev (gate-proofs : :list) (ids-rev : :list))
   (if (null? gate-proofs)
     ids-rev
     (alignment-gate-proof-ids/rev
      (cdr gate-proofs)
      (cons (alignment-gate-proof-id (car gate-proofs)) ids-rev))))
 
-;; : (-> [AgenticAILabAlignmentGateProof] [Symbol])
-(def (alignment-gate-proof-ids gate-proofs)
+(def (alignment-gate-proof-ids (gate-proofs : :list))
   (reverse (alignment-gate-proof-ids/rev gate-proofs '())))
 
-;; : (-> [PooObject] [Alist] [Alist])
-(def (alignment-spec-snapshots/rev specs snapshots-rev)
+(def (alignment-spec-snapshots/rev (specs : :list) (snapshots-rev : :list))
   (if (null? specs)
     snapshots-rev
     (alignment-spec-snapshots/rev
      (cdr specs)
      (cons (alignment-spec-snapshot (car specs)) snapshots-rev))))
 
-;; : (-> [PooObject] [Alist])
-(def (alignment-spec-snapshots specs)
+(def (alignment-spec-snapshots (specs : :list))
   (reverse (alignment-spec-snapshots/rev specs '())))
 
 ;;; Boundary: aggregate observability is derived only from normalized spec rows.
 ;;; The map keeps row snapshots separate from report-level summary metadata.
-;; : (-> [PooObject] PooObject)
 (def (agentic-ai-lab-funflow-tutorial-alignment-report . maybe-specs)
   (let* ((specs (if (null? maybe-specs)
                   (agentic-ai-lab-funflow-tutorial-alignment-specs)

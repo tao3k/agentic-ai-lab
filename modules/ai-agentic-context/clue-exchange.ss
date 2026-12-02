@@ -20,7 +20,7 @@
   (let ((session (gerbil-ascent-open-session
                    (rule-module-program (make-clue-query-evidence))))
         (clues []) (generation 0))
-    (def (field row key)
+    (def (field (row :~ hash-table?) (key : :string))
       (let (value (hash-ref row key #f))
         (unless (and (string? value) (> (string-length value) 0))
           (error "invalid clue field" key))
@@ -34,15 +34,17 @@
               ("sourceIdentity" (hash-ref value "sourceIdentity"))
               ("prefixIdentity" (hash-ref value "prefixIdentity"))
               ("ruleIdentity" (hash-ref value "ruleIdentity")))))
-    (def (same-context? left right)
-      (andmap (lambda (key) (equal? (hash-ref left key) (hash-ref right key)))
-        '("ownerIdentity" "sourceIdentity" "prefixIdentity" "ruleIdentity")))
-    (def (digest row source-identity)
+    (def (same-context? (left :~ hash-table?) (right :~ hash-table?)) => :boolean
+      (if (andmap (lambda (key) (equal? (hash-ref left key) (hash-ref right key)))
+            '("ownerIdentity" "sourceIdentity" "prefixIdentity" "ruleIdentity"))
+        #t
+        #f))
+    (def (digest (row :~ hash-table?) (source-identity : :string))
       (hex-encode (sha256 (string->utf8 (json->string
         [source-identity (field row "id") (field row "claim") (field row "polarity")
          (field row "role") (field row "source")
          (hash-ref row "factors" []) (hash-ref row "links" [])])))))
-    (def (accept row source-identity)
+    (def (accept row (source-identity : :string))
       (unless (hash-table? row) (error "clue must be a record"))
       (unless (member (field row "polarity") '("support" "counter"))
         (error "invalid polarity"))

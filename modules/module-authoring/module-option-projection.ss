@@ -22,7 +22,6 @@
         agentic-ai-lab-module-validation-receipts)
 
 ;;; Boundary: option ids use the public slot name form.
-;; : (-> OptionSlotName OptionId)
 (def (agentic-ai-lab-module-option-id slot-name)
   (if (symbol? slot-name)
     (symbol->string slot-name)
@@ -30,12 +29,12 @@
 
 ;;; Effective runtime Slot descriptors own Type, presence, defaults and constants.
 ;;; The projection adds module identity; diagnostic metadata stays on the Slot.
-(def (agentic-ai-lab-module-schema-from-spec module-id-value option-id-value field-value)
+(def (agentic-ai-lab-module-schema-from-spec module-id-value (option-id-value : :string) field-value)
   (.new/checked ModuleOptionSchema
     id: option-id-value source-module: module-id-value field: field-value))
 
 ;;; Project final POO fields in their runtime order; receipts add source identity.
-(def (agentic-ai-lab-module-option-configs module)
+(def (agentic-ai-lab-module-option-configs (module :~ object?)) => :list
   (def owner (agentic-ai-lab-module-name module))
   (def config (agentic-ai-lab-module-config module))
   (if (object? config)
@@ -53,7 +52,7 @@
                metadata: '()))
          (agentic-ai-lab-module-options module))))
 
-(def (agentic-ai-lab-module-option-schemas module)
+(def (agentic-ai-lab-module-option-schemas (module :~ object?)) => :list
   (def declaration (agentic-ai-lab-module-schemas module))
   ;; A legacy descriptor without an Interface has no declaration, not an
   ;; implicit String contract. Actual declarations must be runtime Records.
@@ -66,8 +65,7 @@
            (.all-slots slots)))
     '()))
 
-;; : (-> PooModuleDescriptor [PooModuleOptionValidationReceipt])
-(def (agentic-ai-lab-module-option-validation-receipts module)
+(def (agentic-ai-lab-module-option-validation-receipts (module :~ object?))
   (def declaration (agentic-ai-lab-module-schemas module))
   (def config (agentic-ai-lab-module-config module))
   (def owner (agentic-ai-lab-module-name module))
@@ -88,8 +86,7 @@
       (agentic-ai-lab-module-option-configs module))))
 
 ;;; Boundary: module validation stays recursive over inline import profiles.
-;; : (-> PooModuleDescriptor [PooModuleOptionValidationReceipt])
-(def (agentic-ai-lab-module-validation-receipts module)
+(def (agentic-ai-lab-module-validation-receipts (module :~ object?)) => :list
   (append
    (foldr append
           '()

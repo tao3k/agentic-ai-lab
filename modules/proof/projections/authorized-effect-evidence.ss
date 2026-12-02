@@ -10,8 +10,7 @@
         agentic-ai-lab-authorized-effect-proof-claim-level
         agentic-ai-lab-authorized-effect-proof-facts->ffi-wire)
 
-;; : (-> AgenticAILabAuthorizedEffectProofFacts AgenticAILabAuthorizedEffectClaimLevel)
-(def (agentic-ai-lab-authorized-effect-proof-claim-level facts)
+(def (agentic-ai-lab-authorized-effect-proof-claim-level facts) => :symbol
   (match (cond
           ((and (.ref facts 'l2-ready?)
                 (.ref facts 'durable-evidence-reference)
@@ -28,11 +27,13 @@
     ('l1 'l1-mediated)
     (else 'unverified)))
 
-;; : (-> AgenticAILabFactId Boolean Boolean Boolean Boolean Boolean Symbol Symbol Object Object Boolean Boolean AgenticAILabAuthorizedEffectProofFacts)
 (def (agentic-ai-lab-authorized-effect-proof-facts
-      identity decision-permit semantic-bound token-consumed root-linked
-      adapter-observed effect-outcome durability-profile evidence-reference
-      kernel-attestation signature-verified inclusion-proof-verified)
+      identity (decision-permit : :boolean) (semantic-bound : :boolean)
+      (token-consumed : :boolean) (root-linked : :boolean)
+      (adapter-observed : :boolean) (effect-outcome : :symbol)
+      (durability-profile : :symbol) evidence-reference
+      kernel-attestation (signature-verified : :boolean)
+      (inclusion-proof-verified : :boolean))
   (let (l2-ready
         (and decision-permit semantic-bound token-consumed root-linked
              adapter-observed (eq? effect-outcome 'committed)
@@ -53,9 +54,7 @@
         (inclusion-proof-verified? inclusion-proof-verified)
         (l2-ready? l2-ready))))
 
-;; : (forall (v) (-> v [(Pair Symbol v)]))
-;; : (-> AgenticAILabAuthorizedEffectProofFacts Alist)
-(def (agentic-ai-lab-authorized-effect-proof-facts->ffi-wire facts)
+(def (agentic-ai-lab-authorized-effect-proof-facts->ffi-wire facts) => :list
   (let (claim-level (agentic-ai-lab-authorized-effect-proof-claim-level facts))
     (map cons
          '(schema

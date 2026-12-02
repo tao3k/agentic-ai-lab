@@ -9,7 +9,7 @@
 (import :tao3k/agentic-ai-lab/modules/funflow/control-plane/graph
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/receipt)
 
-(export make-replay-report
+(export replay-report make-replay-report
         replay-report?
         replay-report-status
         replay-report-reasons
@@ -37,50 +37,47 @@
 ;;; The policy checks root frontier, child count, node order, child frontiers,
 ;;; root status, policy snapshots, and exported summary counts without running
 ;;; any task again.
-;; : (-> ExecutionPlan Receipt ReplayReport)
-(def (validate-replay-report plan receipt)
-  (let* ((summary (receipt->run-summary receipt))
+(def (validate-replay-report (plan :~ execution-plan?) (rcpt :~ receipt?)) => replay-report
+  (let* ((summary (receipt->run-summary rcpt))
          (expected-node-ids (execution-plan-node-ids plan))
-         (observed-node-ids (top-level-receipt-node-ids receipt))
+         (observed-node-ids (top-level-receipt-node-ids rcpt))
          (reasons
-          (append (root-status-reasons receipt)
-                  (root-frontier-reasons plan receipt)
-                  (receipt-policy-reasons receipt 'root)
+          (append (root-status-reasons rcpt)
+                  (root-frontier-reasons plan rcpt)
+                  (receipt-policy-reasons rcpt 'root)
                   (child-count-reasons expected-node-ids
-                                       (receipt-children receipt))
+                                       (receipt-children rcpt))
                   (child-replay-reasons plan
-                                        (receipt-children receipt)
+                                        (receipt-children rcpt)
                                         expected-node-ids
                                         '())
-                  (summary-count-reasons summary receipt))))
+                  (summary-count-reasons summary rcpt))))
     (make-replay-report (if (null? reasons) 'valid 'invalid)
                         reasons
                         summary
                         expected-node-ids
                         observed-node-ids)))
 
-;; : (-> ReplayReport Boolean)
-(def (replay-report-valid? report)
-  (eq? (replay-report-status report) 'valid))
+(def (replay-report-valid? (report : replay-report)) => :boolean
+  (using (report :- replay-report)
+    (eq? (replay-report-status report) 'valid)))
 
-;; : (-> ReplayReport Nat)
-(def (replay-report-reason-count report)
-  (length (replay-report-reasons report)))
+(def (replay-report-reason-count (report : replay-report)) => :fixnum
+  (using (report :- replay-report)
+    (length (replay-report-reasons report))))
 
 ;;; Root status is part of replay policy because failed runs can still be
 ;;; summarized, but they are not valid successful replay baselines.
-;; : (-> Receipt [Reason])
-(def (root-status-reasons receipt)
-  (if (receipt-ok? receipt)
+(def (root-status-reasons (rcpt :~ receipt?)) => :list
+  (if (receipt-ok? rcpt)
     '()
-    (list (list 'root-status-mismatch (receipt-status receipt)))))
+    (list (list 'root-status-mismatch (receipt-status rcpt)))))
 
 ;;; The first frontier must match the graph frontier before any node completes.
 ;;; This catches summaries built from a different plan or strategy policy.
-;; : (-> ExecutionPlan Receipt [Reason])
-(def (root-frontier-reasons plan receipt)
+(def (root-frontier-reasons (plan :~ execution-plan?) (rcpt :~ receipt?)) => :list
   (let ((expected (execution-plan-ready-node-ids plan '()))
-        (observed (receipt-frontier receipt)))
+        (observed (receipt-frontier rcpt)))
     (if (equal? expected observed)
       '()
       (list (list 'root-frontier-mismatch expected observed)))))
@@ -88,8 +85,7 @@
 ;;; Child count is the coarse guard before node-by-node replay checks run.
 ;;; Detailed checks still operate on the common prefix so diagnostics remain
 ;;; useful when the trace is too short or too long.
-;; : (-> [Id] [Receipt] [Reason])
-(def (child-count-reasons expected-node-ids children)
+(def (child-count-reasons (expected-node-ids : :list) (children : :list)) => :list
   (let ((expected (length expected-node-ids))
         (observed (length children)))
     (if (= expected observed)
@@ -99,8 +95,10 @@
 ;;; Node replay checks are ordered by plan node ids and recorded child receipts.
 ;;; Completed ids advance according to the expected plan so one bad receipt does
 ;;; not cascade into unrelated frontier calculations.
-;; : (-> ExecutionPlan [Receipt] [Id] [Id] [Reason])
-(def (child-replay-reasons plan children expected-node-ids completed-node-ids)
+(def (child-replay-reasons (plan :~ execution-plan?)
+                           (children : :list)
+                           (expected-node-ids : :list)
+                           (completed-node-ids : :list)) => :list
   (if (or (null? children) (null? expected-node-ids))
     '()
     (let ((expected-node-id (car expected-node-ids)))
@@ -116,8 +114,10 @@
 
 ;;; A child receipt is replay-valid when it names the expected node and records
 ;;; the exact ready frontier visible before that node ran.
-;; : (-> ExecutionPlan Receipt Id [Id] [Reason])
-(def (child-replay-reason plan child expected-node-id completed-node-ids)
+(def (child-replay-reason (plan :~ execution-plan?)
+                          (child :~ receipt?)
+                          expected-node-id
+                          (completed-node-ids : :list)) => :list
   (append (child-node-id-reasons child expected-node-id)
           (child-frontier-reasons plan
                                   child
@@ -128,8 +128,7 @@
 ;;; Boundary: child node id reasons is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Receipt Id [Reason])
-(def (child-node-id-reasons child expected-node-id)
+(def (child-node-id-reasons (child :~ receipt?) expected-node-id) => :list
   (let ((observed (receipt-node-id child)))
     (if (equal? expected-node-id observed)
       '()
@@ -138,8 +137,10 @@
 ;;; Frontier comparison is deliberately stricter than "expected node is ready":
 ;;; replay traces must preserve the whole ready-set policy, not only the chosen
 ;;; sequential node.
-;; : (-> ExecutionPlan Receipt Id [Id] [Reason])
-(def (child-frontier-reasons plan child expected-node-id completed-node-ids)
+(def (child-frontier-reasons (plan :~ execution-plan?)
+                             (child :~ receipt?)
+                             expected-node-id
+                             (completed-node-ids : :list)) => :list
   (let ((expected (execution-plan-ready-node-ids plan completed-node-ids))
         (observed (receipt-frontier child)))
     (if (equal? expected observed)
@@ -151,40 +152,36 @@
 
 ;;; Policy snapshots are replay evidence. They must agree with the receipt
 ;;; fields that remain first-class for fast audit queries.
-;; : (-> Receipt Label [Reason])
-(def (receipt-policy-reasons receipt label)
-  (let ((policy (receipt-policy receipt)))
+(def (receipt-policy-reasons (rcpt :~ receipt?) label) => :list
+  (let ((policy (receipt-policy rcpt)))
     (append (policy-field-reasons label
                                   'strategy
-                                  (receipt-strategy receipt)
+                                  (receipt-strategy rcpt)
                                   (policy-ref 'strategy policy))
             (policy-field-reasons label
                                   'frontier
-                                  (receipt-frontier receipt)
+                                  (receipt-frontier rcpt)
                                   (policy-ref 'frontier policy)))))
 
 ;;; Boundary: policy field reasons is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Label Symbol Value Value [Reason])
-(def (policy-field-reasons label field expected observed)
+(def (policy-field-reasons label (field : :symbol) expected observed) => :list
   (if (equal? expected observed)
     '()
     (list (list 'policy-mismatch label field expected observed))))
 
 ;;; Summary count validation keeps the export surface honest even though the
 ;;; summary is derived locally today.
-;; : (-> RunSummary Receipt [Reason])
-(def (summary-count-reasons summary receipt)
-  (append (summary-event-count-reasons summary receipt)
-          (summary-adapter-count-reasons summary receipt)))
+(def (summary-count-reasons (summary : :list) (rcpt :~ receipt?)) => :list
+  (append (summary-event-count-reasons summary rcpt)
+          (summary-adapter-count-reasons summary rcpt)))
 
 ;;; Boundary: summary event count reasons is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> RunSummary Receipt [Reason])
-(def (summary-event-count-reasons summary receipt)
-  (let ((expected (receipt-event-count receipt))
+(def (summary-event-count-reasons (summary : :list) (rcpt :~ receipt?)) => :list
+  (let ((expected (receipt-event-count rcpt))
         (observed (alist-ref 'event-count summary)))
     (if (equal? expected observed)
       '()
@@ -193,9 +190,8 @@
 ;;; Boundary: summary adapter count reasons is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> RunSummary Receipt [Reason])
-(def (summary-adapter-count-reasons summary receipt)
-  (let ((expected (receipt-adapter-request-count receipt))
+(def (summary-adapter-count-reasons (summary : :list) (rcpt :~ receipt?)) => :list
+  (let ((expected (receipt-adapter-request-count rcpt))
         (observed (alist-ref 'adapter-request-count summary)))
     (if (equal? expected observed)
       '()
@@ -205,26 +201,22 @@
 ;;; node sequence.
 ;;; Nested flow evidence stays in audit events so this sequence remains aligned
 ;;; with the parent execution plan.
-;; : (-> [Receipt] [Id] [Id])
-(def (top-level-receipt-node-ids/rev receipts ids-rev)
+(def (top-level-receipt-node-ids/rev (receipts : :list) (ids-rev : :list)) => :list
   (if (null? receipts)
     ids-rev
     (top-level-receipt-node-ids/rev
      (cdr receipts)
      (cons (receipt-node-id (car receipts)) ids-rev))))
 
-;; : (-> Receipt [Id])
-(def (top-level-receipt-node-ids receipt)
+(def (top-level-receipt-node-ids (rcpt :~ receipt?)) => :list
   (reverse
    (top-level-receipt-node-ids/rev
-    (receipt-children receipt)
+    (receipt-children rcpt)
     '())))
 
-;; : (-> Symbol Alist Value)
-(def (alist-ref key alist)
+(def (alist-ref (key : :symbol) (alist : :list))
   (let ((entry (assoc key alist)))
     (and entry (cdr entry))))
 
-;; : (-> Symbol Alist Value)
-(def (policy-ref key policy)
+(def (policy-ref (key : :symbol) policy)
   (and policy (alist-ref key policy)))

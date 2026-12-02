@@ -94,62 +94,74 @@
            (ready? ready-value?)))
    (supers agentic-ai-lab-decision-state-capability-prototype)))
 
-(def (qualification-capability-slot/default value slot default)
+(def (qualification-capability-slot/default value (slot : :symbol) default)
   (with-catch (lambda (_failure) default)
               (lambda () (.ref value slot))))
 
-(def (agentic-ai-lab-versioned-capability-valid? value)
-  (and (qualification-capability-slot/default
-        value 'qualification/versioned? #f)
-       (let ((schema-id
-              (qualification-capability-slot/default value 'schema-id #f))
-             (schema-version
-              (qualification-capability-slot/default value 'schema-version #f)))
-         (and (or (symbol? schema-id) (string? schema-id))
-              (exact-integer? schema-version)
-              (> schema-version 0)))))
+(def (agentic-ai-lab-versioned-capability-valid? value) => :boolean
+  (if (and (qualification-capability-slot/default
+            value 'qualification/versioned? #f)
+           (let ((schema-id
+                  (qualification-capability-slot/default value 'schema-id #f))
+                 (schema-version
+                  (qualification-capability-slot/default value 'schema-version #f)))
+             (and (or (symbol? schema-id) (string? schema-id))
+                  (exact-integer? schema-version)
+                  (> schema-version 0))))
+    #t
+    #f))
 
-(def (agentic-ai-lab-revision-bound-capability-valid? value)
-  (and (qualification-capability-slot/default
-        value 'qualification/revision-bound? #f)
-       (let (revision
-             (qualification-capability-slot/default
-              value 'source-revision #f))
-         (and (string? revision) (> (string-length revision) 0)))))
+(def (agentic-ai-lab-revision-bound-capability-valid? value) => :boolean
+  (if (and (qualification-capability-slot/default
+            value 'qualification/revision-bound? #f)
+           (let (revision
+                 (qualification-capability-slot/default
+                  value 'source-revision #f))
+             (and (string? revision) (> (string-length revision) 0))))
+    #t
+    #f))
 
-(def (agentic-ai-lab-owner-bound-capability-valid? value)
-  (and (qualification-capability-slot/default
-        value 'qualification/owner-bound? #f)
-       (let (owners
-             (qualification-capability-slot/default
-              value 'owner-artifacts #f))
-         (and (list? owners) (pair? owners)))))
+(def (agentic-ai-lab-owner-bound-capability-valid? value) => :boolean
+  (if (and (qualification-capability-slot/default
+            value 'qualification/owner-bound? #f)
+           (let (owners
+                 (qualification-capability-slot/default
+                  value 'owner-artifacts #f))
+             (and (list? owners) (pair? owners))))
+    #t
+    #f))
 
-(def (agentic-ai-lab-evidence-bound-capability-valid? value)
-  (and (qualification-capability-slot/default
-        value 'qualification/evidence-bound? #f)
-       (qualification-capability-slot/default value 'symbol-receipt #f)
-       (qualification-capability-slot/default value 'version-receipt #f)
-       (list? (qualification-capability-slot/default
-               value 'legacy-guards #f))
-       (qualification-capability-slot/default value 'external-blocker #f)))
+(def (agentic-ai-lab-evidence-bound-capability-valid? value) => :boolean
+  (if (and (qualification-capability-slot/default
+            value 'qualification/evidence-bound? #f)
+           (qualification-capability-slot/default value 'symbol-receipt #f)
+           (qualification-capability-slot/default value 'version-receipt #f)
+           (list? (qualification-capability-slot/default
+                   value 'legacy-guards #f))
+           (qualification-capability-slot/default value 'external-blocker #f))
+    #t
+    #f))
 
-(def (agentic-ai-lab-decision-state-capability-valid? value)
-  (and (qualification-capability-slot/default
-        value 'qualification/decision-state? #f)
-       (boolean? (qualification-capability-slot/default
-                  value 'decision-required? 'missing))
-       (boolean? (qualification-capability-slot/default
-                  value 'abi-v1-frozen? 'missing))
-       (boolean? (qualification-capability-slot/default
-                  value 'deletion-authorized? 'missing))
-       (boolean? (qualification-capability-slot/default
-                  value 'ready? 'missing))))
+(def (agentic-ai-lab-decision-state-capability-valid? value) => :boolean
+  (if (and (qualification-capability-slot/default
+            value 'qualification/decision-state? #f)
+           (boolean? (qualification-capability-slot/default
+                      value 'decision-required? 'missing))
+           (boolean? (qualification-capability-slot/default
+                      value 'abi-v1-frozen? 'missing))
+           (boolean? (qualification-capability-slot/default
+                      value 'deletion-authorized? 'missing))
+           (boolean? (qualification-capability-slot/default
+                      value 'ready? 'missing)))
+    #t
+    #f))
 
-(def (agentic-ai-lab-qualification-capabilities-valid? value validators)
-  (andmap (lambda (validator) (validator value)) validators))
+(def (agentic-ai-lab-qualification-capabilities-valid? value (validators : :list)) => :boolean
+  (if (andmap (lambda (validator) (validator value)) validators)
+    #t
+    #f))
 
-(def (agentic-ai-lab-qualification-capability-composition-diagnostics descriptors)
+(def (agentic-ai-lab-qualification-capability-composition-diagnostics (descriptors : :list))
   (let loop ((rest descriptors) (ids '()) (owned '()) (diagnostics '()))
     (if (null? rest)
         (reverse diagnostics)
@@ -174,7 +186,7 @@
                 (fold cons owned slots)
                 diagnostics)))))
 
-(def (agentic-ai-lab-qualification-capability-composition-assert! descriptors)
+(def (agentic-ai-lab-qualification-capability-composition-assert! (descriptors : :list)) => :boolean
   (let (diagnostics
         (agentic-ai-lab-qualification-capability-composition-diagnostics descriptors))
     (unless (null? diagnostics)

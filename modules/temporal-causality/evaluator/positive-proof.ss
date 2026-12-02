@@ -26,8 +26,8 @@
 (export AgenticAILabTemporalPositiveProof
         agentic-ai-lab-temporal-positive-proof-from-ascent
         agentic-ai-lab-temporal-positive-proof-replay)
-(def (text? x) (and (string? x) (< 0 (string-length x) 257)))
-(def (digest x) (string-append "sha256:" (hex-encode (sha256 (string->utf8
+(def (text? x) => :boolean (if (and (string? x) (< 0 (string-length x) 257)) #t #f))
+(def (digest x) => :string (string-append "sha256:" (hex-encode (sha256 (string->utf8
   (call-with-output-string (lambda (p) (write x p))))))))
 (def required '(identity evaluator-identity semantic-digest snapshot-identity snapshot-generation
                          snapshot-digest candidate-digest query rows proof-digest node-count
@@ -36,7 +36,7 @@
   .element?: (lambda (v)
     (and (object? v) (.slot? v 'kind) (eq? (.ref v 'kind) 'agentic-ai-lab.temporal-causality.positive-proof.v1)
          (andmap (lambda (s) (.slot? v s)) required))))
-(def (node-row n)
+(def (node-row n) => :list
   (list (proof-node-id n) (proof-node-kind n) (proof-node-relation n)
         (proof-node-row n) (proof-node-label n) (proof-node-inputs n)))
 (def (agentic-ai-lab-temporal-positive-proof-from-ascent id-value snapshot candidate receipt work-steps max-nodes)

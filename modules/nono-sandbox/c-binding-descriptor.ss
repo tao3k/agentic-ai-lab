@@ -149,29 +149,26 @@
   (nono-c-binding-validate-descriptor descriptor))
 
 ;;; Schema validation pins the binding manifest to this ABI contract version.
-;; : (-> NonoCBindingSchemaCandidate Boolean)
-(def (nono-c-binding-schema? value)
+(def (nono-c-binding-schema? value) => :boolean
   (eq? value +nono-c-binding-schema+))
 
 ;;; Presence accepts any non-false descriptor field value because artifact refs
 ;;; may be strings, symbols, or generated backend payloads.
-;; : (-> NonoCBindingRequiredFieldCandidate Boolean)
-(def (nono-c-binding-present? value)
-  (and value #t))
+(def (nono-c-binding-present? value) => :boolean
+  (if value #t #f))
 
 ;;; The current binding owner exposes only the C ABI; Rust-side wrappers remain
 ;;; outside this Scheme contract.
-;; : (-> NonoCBindingAbiCandidate Boolean)
-(def (nono-c-binding-abi? value)
+(def (nono-c-binding-abi? value) => :boolean
   (eq? value 'c))
 
 ;;; Function validation checks for the minimal allocation/apply pair required
 ;;; by every runtime capability plan.
-;; : (-> NonoCBindingFunctionInventoryCandidate Boolean)
-(def (nono-c-binding-functions? value)
-  (and (list? value)
-       (memq 'nono_capability_set_new value)
-       (memq 'nono_sandbox_apply value)))
+(def (nono-c-binding-functions? value) => :boolean
+  (if (and (list? value)
+           (memq 'nono_capability_set_new value)
+           (memq 'nono_sandbox_apply value))
+    #t #f))
 
 ;;; Binding descriptors are POO objects so backend users can override the ABI
 ;;; artifact names or header path without changing runtime manifest projection.
@@ -207,14 +204,12 @@
    (slot-rows (if (null? maybe-overrides) '() (car maybe-overrides)))
    (supers nono-c-binding-descriptor-prototype)))
 
-;; : (-> NonoCBindingDescriptorCandidate Boolean)
-(def (nono-c-binding-descriptor? descriptor)
-  (object? descriptor))
+(def (nono-c-binding-descriptor? descriptor) => :boolean
+  (if (object? descriptor) #t #f))
 
 ;;; Descriptor access deliberately stays dynamic because the POO object carries
 ;;; policy defaults and per-call overrides through the same `.ref` path.
-;; : (-> NonoCBindingDescriptor Symbol Value Value)
-(def (nono-c-binding-descriptor-slot descriptor slot default)
+(def (nono-c-binding-descriptor-slot descriptor (slot : :symbol) default)
   (if (nono-c-binding-descriptor? descriptor)
     (.ref descriptor slot)
     default))
@@ -359,8 +354,7 @@
 
 ;;; Mode lookup is descriptor-scoped so tests and runtime bridges can override
 ;;; constants for a regenerated header while sharing projection code.
-;; : (-> [ModeContract] Symbol MaybeAlist)
-(def (nono-c-binding-mode-info modes scheme-name)
+(def (nono-c-binding-mode-info (modes : :list) scheme-name)
   (if (null? modes)
     #f
     (let (mode (car modes))

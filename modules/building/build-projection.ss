@@ -19,7 +19,7 @@
         agentic-ai-lab-observe-build-projection
         agentic-ai-lab-observe-build-executor-handoff)
 
-(def (agentic-ai-lab-build-elapsed-milliseconds started-jiffy)
+(def (agentic-ai-lab-build-elapsed-milliseconds (started-jiffy : :integer))
   (quotient (* (- (current-jiffy) started-jiffy) 1000)
             (jiffies-per-second)))
 
@@ -59,26 +59,26 @@
          (length roots)
          (agentic-ai-lab-build-policy-ref policy 'id))))))
 
-(def (agentic-ai-lab-build-policy-ref policy slot)
+(def (agentic-ai-lab-build-policy-ref policy (slot : :symbol))
   (unless (object? policy)
     (error "Agentic AI Lab build observation policy must be a POO object" policy))
   (.ref policy slot))
 
-(def (agentic-ai-lab-build-policy-budget policy slot)
+(def (agentic-ai-lab-build-policy-budget policy (slot : :symbol))
   (let (value (agentic-ai-lab-build-policy-ref policy slot))
     (if (or (not value) (and (exact-integer? value) (> value 0)))
       value
       (error "Agentic AI Lab build observation budget must be positive or false"
              (.ref policy 'id) slot value))))
 
-(def (agentic-ai-lab-build-budget-action policy slot)
+(def (agentic-ai-lab-build-budget-action policy (slot : :symbol))
   (let (action (agentic-ai-lab-build-policy-ref policy slot))
     (if (memq action '(observe reject))
       action
       (error "Agentic AI Lab build observation action must be observe or reject"
              (.ref policy 'id) slot action))))
 
-(def (agentic-ai-lab-build-budget-exceeded! policy reason observed budget action)
+(def (agentic-ai-lab-build-budget-exceeded! policy (reason : :string) (observed : :integer) (budget : :integer) (action : :symbol))
   (let (profile-name (agentic-ai-lab-build-policy-ref policy 'profile))
     (yuanxu-write-observation-line!
      "[agentic-ai-lab] phase=spec-budget-exceeded profile=%a reason=%a observed=%a budget=%a action=%a policy=%a owner=observability/build executor=asp-build-api/std-make"
@@ -95,7 +95,7 @@
        "[agentic-ai-lab] phase=spec-start profile=%a policy=%a owner=observability/build executor=asp-build-api/std-make"
        profile-name (agentic-ai-lab-build-policy-ref policy 'id)))))
 
-(def (agentic-ai-lab-observe-build-projection policy target-count elapsed-ms)
+(def (agentic-ai-lab-observe-build-projection policy (target-count : :fixnum) (elapsed-ms : :integer))
   (let* ((profile-name (agentic-ai-lab-build-policy-ref policy 'profile))
          (target-budget (agentic-ai-lab-build-policy-budget policy 'target-budget))
          (projection-budget-ms
@@ -119,7 +119,7 @@
 
 ;;; This observer is available to callers that wrap a projection outside the
 ;;; package being built. A package build must never import its own observer.
-(def (agentic-ai-lab-observe-build-executor-handoff policy target-count)
+(def (agentic-ai-lab-observe-build-executor-handoff policy (target-count : :fixnum))
   (let (emit? (agentic-ai-lab-build-policy-ref policy 'emit-executor-handoff?))
     (unless (boolean? emit?)
       (error "Agentic AI Lab executor handoff emission must be boolean"

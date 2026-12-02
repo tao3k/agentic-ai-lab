@@ -13,7 +13,7 @@
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/failure
         :tao3k/yuanxu/object/role-syntax)
 
-(export TaskContract task-signature ExecutionRequestContract
+(export execution-request TaskContract task-signature ExecutionRequestContract
         (import: :tao3k/agentic-ai-lab/modules/funflow/control-plane/signatures)
         make-task
         task?
@@ -81,7 +81,6 @@
 
 ;;; The request field is symbolic control-plane data; the executor slot is
 ;;; present only for local task kinds.
-;; : (-> Symbol Symbol Request Function Executor Task)
 (def (task-fields signature kind)
   (Record funflow-task?: (list (Exactly #t)) name: (list Symbol)
           kind: (list Symbol) request: (list Any)
@@ -94,8 +93,9 @@
     '.validate (lambda (value)
                  (unless (task? value) (raise-type-error TaskContract value))
                  (validate (task-fields (admit-operation-signature (.get value signature)) (.get value kind)) value))))
-(def (task? value)
-  (and (object? value) (.slot? value 'funflow-task?) (.ref value 'funflow-task?)))
+(def (task? value) => :boolean
+  (if (and (object? value) (.slot? value 'funflow-task?) (.ref value 'funflow-task?))
+    #t #f))
 (def (make-task name kind request signature executor)
   (validate TaskContract
     (.o bind-these: #f funflow-task?: #t name kind request
@@ -121,8 +121,11 @@
            (extension-policy 'descriptor-prototype)))
    (supers task-role)))
 
-;; : (-> Symbol Symbol Symbol Symbol AdapterDispatch TaskFamilyDescriptor)
-(def (make-task-family-descriptor family-name family-capability family-route family-runtime-owner family-adapter-dispatch)
+(def (make-task-family-descriptor (family-name : :symbol)
+                                  (family-capability : :symbol)
+                                  (family-route : :symbol)
+                                  (family-runtime-owner : :symbol)
+                                  family-adapter-dispatch)
   (poo-core-role-object
    (slots ((name family-name)
            (capability family-capability)
@@ -135,10 +138,10 @@
             (list 'task-family family-route family-capability))))
    (supers task-family-descriptor-prototype)))
 
-;; : (-> TaskFamilyDescriptorCandidate Boolean)
-(def (task-family-descriptor? descriptor)
-  (and (object? descriptor)
-       (eq? (.@ descriptor kind) 'task-family)))
+(def (task-family-descriptor? descriptor) => :boolean
+  (if (and (object? descriptor)
+           (eq? (.@ descriptor kind) 'task-family))
+    #t #f))
 
 ;;; Registries are immutable POO policy bundles; extension code gets a new
 ;;; registry value instead of mutating the default control-plane registry.
@@ -150,8 +153,7 @@
            (extension-policy 'immutable-registry)))
    (supers task-role)))
 
-;; : (-> Symbol [TaskFamilyDescriptor] TaskFamilyRegistry)
-(def (make-task-family-registry registry-name registry-descriptors)
+(def (make-task-family-registry (registry-name : :symbol) (registry-descriptors : :list))
   (poo-core-role-object
    (slots ((name registry-name)
            (descriptors registry-descriptors)
@@ -159,21 +161,19 @@
             (list 'task-family-registry registry-name))))
    (supers task-family-registry-prototype)))
 
-;; : (-> TaskFamilyRegistryCandidate Boolean)
-(def (task-family-registry? registry)
-  (and (object? registry)
-       (eq? (.@ registry kind) 'task-family-registry)))
+(def (task-family-registry? registry) => :boolean
+  (if (and (object? registry)
+           (eq? (.@ registry kind) 'task-family-registry))
+    #t #f))
 
-;; : (-> TaskFamilyRegistry Symbol)
-(def (task-family-registry-name registry)
+(def (task-family-registry-name (registry :~ task-family-registry?))
   (.@ registry name))
 
-;; : (-> TaskFamilyRegistry [TaskFamilyDescriptor])
-(def (task-family-registry-descriptors registry)
+(def (task-family-registry-descriptors (registry :~ task-family-registry?))
   (.@ registry descriptors))
 
-;; : (-> TaskFamilyRegistry TaskFamilyDescriptor TaskFamilyRegistry)
-(def (task-family-registry-extend registry descriptor)
+(def (task-family-registry-extend (registry :~ task-family-registry?)
+                                  (descriptor :~ task-family-descriptor?))
   (make-task-family-registry
    (task-family-registry-name registry)
    (append (task-family-registry-descriptors registry)
@@ -203,32 +203,26 @@
 (def task-family-descriptors
   (task-family-registry-descriptors default-task-family-registry))
 
-;; : (-> TaskFamilyDescriptor Symbol)
-(def (task-family-name descriptor)
+(def (task-family-name (descriptor :~ task-family-descriptor?))
   (.@ descriptor name))
 
-;; : (-> TaskFamilyDescriptor Symbol)
-(def (task-family-capability descriptor)
+(def (task-family-capability (descriptor :~ task-family-descriptor?))
   (.@ descriptor capability))
 
-;; : (-> TaskFamilyDescriptor Symbol)
-(def (task-family-route descriptor)
+(def (task-family-route (descriptor :~ task-family-descriptor?))
   (.@ descriptor route))
 
-;; : (-> TaskFamilyDescriptor Symbol)
-(def (task-family-runtime-owner descriptor)
+(def (task-family-runtime-owner (descriptor :~ task-family-descriptor?))
   (.@ descriptor runtime-owner))
 
-;; : (-> TaskFamilyDescriptor AdapterDispatch)
-(def (task-family-adapter-dispatch descriptor)
+(def (task-family-adapter-dispatch (descriptor :~ task-family-descriptor?))
   (validate (OrFalse (Union Symbol (Fun Symbol <- TaskContract)))
             (.@ descriptor adapter-dispatch)))
 
 ;;; Boundary: find task family is the policy-visible edge for core behavior,
 ;;; keeping validation, lookup, or projection responsibilities centralized for
 ;;; callers.
-;; : (-> Symbol [TaskFamilyDescriptor] MaybeTaskFamilyDescriptor)
-(def (find-task-family kind descriptors)
+(def (find-task-family (kind : :symbol) (descriptors : :list))
   (cond
    ((null? descriptors) #f)
    ((eq? kind (task-family-name (car descriptors))) (car descriptors))
@@ -244,8 +238,7 @@
   (fields ((registry (task-family-registry-name registry))
            (kind kind))))
 
-;; : (-> Symbol TaskFamilyDescriptor)
-(def (task-family-for-kind-in registry kind)
+(def (task-family-for-kind-in (registry :~ task-family-registry?) (kind : :symbol))
   (let ((descriptor (find-task-family kind (task-family-registry-descriptors registry))))
     (if descriptor
       descriptor
@@ -255,54 +248,43 @@
        "unknown task family"
        (unknown-task-family-detail registry kind)))))
 
-;; : (-> Symbol TaskFamilyDescriptor)
-(def (task-family-for-kind kind)
+(def (task-family-for-kind (kind : :symbol))
   (task-family-for-kind-in default-task-family-registry kind))
 
-;; : (-> TaskFamilyRegistry Task TaskFamilyDescriptor)
-(def (task-descriptor-in registry task)
+(def (task-descriptor-in (registry :~ task-family-registry?) (task :~ task?))
   (task-family-for-kind-in registry (task-kind task)))
 
-;; : (-> Task TaskFamilyDescriptor)
-(def (task-descriptor task)
+(def (task-descriptor (task :~ task?))
   (task-descriptor-in default-task-family-registry task))
 
-;; : (-> TaskFamilyRegistry Task Symbol)
-(def (task-capability-in registry task)
+(def (task-capability-in (registry :~ task-family-registry?) (task :~ task?))
   (task-family-capability (task-descriptor-in registry task)))
 
-;; : (-> Task Symbol)
-(def (task-capability task)
+(def (task-capability (task :~ task?))
   (task-capability-in default-task-family-registry task))
 
-;; : (-> TaskFamilyRegistry Task Symbol)
-(def (task-route-in registry task)
+(def (task-route-in (registry :~ task-family-registry?) (task :~ task?))
   (task-family-route (task-descriptor-in registry task)))
 
-;; : (-> Task Symbol)
-(def (task-route task)
+(def (task-route (task :~ task?))
   (task-route-in default-task-family-registry task))
 
-;; : (-> TaskFamilyRegistry Task Symbol)
-(def (task-runtime-owner-in registry task)
+(def (task-runtime-owner-in (registry :~ task-family-registry?) (task :~ task?))
   (task-family-runtime-owner (task-descriptor-in registry task)))
 
-;; : (-> Task Symbol)
-(def (task-runtime-owner task)
+(def (task-runtime-owner (task :~ task?))
   (task-runtime-owner-in default-task-family-registry task))
 
 ;;; Adapter operations translate descriptor-level dispatch into runtime adapter
 ;;; slots. Extensions may install a procedure dispatch hook when an operation
 ;;; must be derived from extension-owned task request data.
-;; : (-> TaskFamilyRegistry Task AdapterOperation)
-(def (task-adapter-operation-in registry task)
+(def (task-adapter-operation-in (registry :~ task-family-registry?) (task :~ task?))
   (let ((dispatch (task-family-adapter-dispatch (task-descriptor-in registry task))))
     (if (procedure? dispatch)
       (dispatch task)
       dispatch)))
 
-;; : (-> Task AdapterOperation)
-(def (task-adapter-operation task)
+(def (task-adapter-operation (task :~ task?))
   (task-adapter-operation-in default-task-family-registry task))
 
 ;;; Normalized requests are the adapter boundary format shared by store and
@@ -330,18 +312,15 @@
 (def ExecutionRequestContract
   (.cc Type. sexp: 'ExecutionRequest '.element? execution-request?))
 
-;; : (-> Symbol Function Procedure Task)
 (def (make-pure-task name signature proc)
   (make-task name 'pure (list 'pure name) signature proc))
 
-;; : (-> Symbol Function Procedure Task)
 (def (make-scheme-task name signature proc)
   (make-task name 'scheme (list 'scheme name) signature proc))
 
 ;;; Request operation and payload are generic helpers for extension-owned task
 ;;; families that use the conventional =(family operation payload)= shape.
-;; : (-> Task (U Symbol #f))
-(def (task-request-operation task)
+(def (task-request-operation (task :~ task?))
   (if (and (pair? (task-request task))
            (pair? (cdr (task-request task))))
     (cadr (task-request task))
@@ -350,42 +329,34 @@
 ;;; Boundary: task request payload is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Task (U Payload #f))
-(def (task-request-payload task)
+(def (task-request-payload (task :~ task?))
   (if (and (pair? (task-request task))
            (pair? (cdr (task-request task)))
            (pair? (cddr (task-request task))))
     (caddr (task-request task))
     #f))
 
-;; : (-> Symbol Symbol Payload Function Task)
 (def (make-external-task name operation payload signature)
   (make-task name 'external (list 'external operation payload) signature #f))
 
-;; : (-> TaskFamilyRegistry Task Boolean)
-(def (task-local?-in registry task)
+(def (task-local?-in (registry :~ task-family-registry?) (task :~ task?)) => :boolean
   (eq? (task-route-in registry task) 'local))
 
-;; : (-> Task Boolean)
-(def (task-local? task)
+(def (task-local? (task :~ task?)) => :boolean
   (task-local?-in default-task-family-registry task))
 
-;; : (-> TaskFamilyRegistry Task Boolean)
-(def (task-adapter-routed?-in registry task)
+(def (task-adapter-routed?-in (registry :~ task-family-registry?) (task :~ task?)) => :boolean
   (eq? (task-route-in registry task) 'adapter))
 
-;; : (-> Task Boolean)
-(def (task-adapter-routed? task)
+(def (task-adapter-routed? (task :~ task?)) => :boolean
   (task-adapter-routed?-in default-task-family-registry task))
 
-;; : (-> Task Value ExecutionRequest)
-(def (task-normalized-request task input)
+(def (task-normalized-request (task :~ task?) input) => execution-request
   (task-adapter-request task input #f #f '() #f #f))
 
 ;;; Runner-owned request enrichment keeps task constructors pure while still
 ;;; giving runtime adapters the graph and strategy evidence they need.
-;; : (-> Task Value PlanId NodeId [Id] Strategy Policy ExecutionRequest)
-(def (task-adapter-request task input plan-id node-id frontier strategy policy)
+(def (task-adapter-request (task :~ task?) input plan-id node-id (frontier : :list) strategy policy) => execution-request
   (make-execution-request (task-name task)
                           (task-kind task)
                           (task-request task)

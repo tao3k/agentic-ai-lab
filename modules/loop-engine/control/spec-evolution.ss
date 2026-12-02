@@ -164,38 +164,31 @@
            (metadata '())))
    (supers spec-evolution-review-role)))
 
-;; : (-> Alist Alist Alist)
-(def (spec-evolution-slot-rows/tail rows tail)
+(def (spec-evolution-slot-rows/tail (rows : :list) (tail : :list))
   (append rows tail))
 
-;; : (-> Object Symbol Value Value)
-(def (spec-evolution-slot object slot default)
+(def (spec-evolution-slot object (slot : :symbol) default)
   (role-slot/default object slot default))
 
-;; : (-> Object Boolean)
-(def (spec-evolution-stable-id? value)
+(def (spec-evolution-stable-id? value) => :boolean
   (symbol? value))
 
-;; : (-> Object Boolean)
-(def (spec-evolution-string? value)
+(def (spec-evolution-string? value) => :boolean
   (string? value))
 
-;; : (-> Object [Object] Boolean)
-(def (spec-evolution-member? value values)
+(def (spec-evolution-member? value (vals : :list)) => :boolean
   (cond
-   ((null? values) #f)
-   ((equal? value (car values)) #t)
-   (else (spec-evolution-member? value (cdr values)))))
+   ((null? vals) #f)
+   ((equal? value (car vals)) #t)
+   (else (spec-evolution-member? value (cdr vals)))))
 
-;; : (-> Predicate [Object] Boolean)
-(def (spec-evolution-every? predicate values)
+(def (spec-evolution-every? (predicate : :procedure) (vals : :list)) => :boolean
   (cond
-   ((null? values) #t)
-   ((predicate (car values))
-    (spec-evolution-every? predicate (cdr values)))
+   ((null? vals) #t)
+   ((predicate (car vals))
+    (spec-evolution-every? predicate (cdr vals)))
    (else #f)))
 
-;; : (-> Symbol Source [Alist] String [Alist] ExternalFeedbackReceipt)
 (def (make-external-feedback-receipt receipt-id
                                      source
                                      signals
@@ -212,29 +205,24 @@
                  (if (null? maybe-metadata) '() (car maybe-metadata))))))
    (supers external-feedback-receipt-prototype)))
 
-;; : (-> Object Boolean)
-(def (external-feedback-receipt? receipt)
-  (and (object? receipt)
-       (eq? (external-feedback-receipt-slot receipt 'kind #f)
-            'external-feedback-receipt)))
+(def (external-feedback-receipt? receipt) => :boolean
+  (if (and (object? receipt)
+           (eq? (external-feedback-receipt-slot receipt 'kind #f)
+                'external-feedback-receipt))
+    #t #f))
 
-;; : (-> ExternalFeedbackReceipt Symbol Value Value)
-(def (external-feedback-receipt-slot receipt slot default)
+(def (external-feedback-receipt-slot receipt (slot : :symbol) default)
   (spec-evolution-slot receipt slot default))
 
-;; : (-> ExternalFeedbackReceipt Symbol)
 (def (external-feedback-receipt-id receipt)
   (external-feedback-receipt-slot receipt 'receipt-id #f))
 
-;; : (-> ExternalFeedbackReceipt Symbol)
 (def (external-feedback-receipt-source receipt)
   (external-feedback-receipt-slot receipt 'source #f))
 
-;; : (-> ExternalFeedbackReceipt [Alist])
 (def (external-feedback-receipt-signals receipt)
   (external-feedback-receipt-slot receipt 'signals '()))
 
-;; : (-> SpecChangeProposal Symbol Symbol Symbol String [ExternalFeedbackReceipt] SpecChangeProposal)
 (def (make-spec-change-proposal proposal-id
                                 target-kind
                                 target-ref
@@ -255,41 +243,33 @@
                  (if (null? maybe-metadata) '() (car maybe-metadata))))))
    (supers spec-change-proposal-prototype)))
 
-;; : (-> Object Boolean)
-(def (spec-change-proposal? proposal)
-  (and (object? proposal)
-       (eq? (spec-change-proposal-slot proposal 'kind #f)
-            'spec-change-proposal)))
+(def (spec-change-proposal? proposal) => :boolean
+  (if (and (object? proposal)
+           (eq? (spec-change-proposal-slot proposal 'kind #f)
+                'spec-change-proposal))
+    #t #f))
 
-;; : (-> SpecChangeProposal Symbol Value Value)
-(def (spec-change-proposal-slot proposal slot default)
+(def (spec-change-proposal-slot proposal (slot : :symbol) default)
   (spec-evolution-slot proposal slot default))
 
-;; : (-> SpecChangeProposal Symbol)
 (def (spec-change-proposal-id proposal)
   (spec-change-proposal-slot proposal 'proposal-id #f))
 
-;; : (-> SpecChangeProposal Symbol)
 (def (spec-change-proposal-target-kind proposal)
   (spec-change-proposal-slot proposal 'target-kind #f))
 
-;; : (-> SpecChangeProposal Symbol)
 (def (spec-change-proposal-target-ref proposal)
   (spec-change-proposal-slot proposal 'target-ref #f))
 
-;; : (-> SpecChangeProposal Symbol)
 (def (spec-change-proposal-change-kind proposal)
   (spec-change-proposal-slot proposal 'change-kind #f))
 
-;; : (-> SpecChangeProposal [ExternalFeedbackReceipt])
 (def (spec-change-proposal-feedback-receipts proposal)
   (spec-change-proposal-slot proposal 'feedback-receipts '()))
 
-;; : (-> SpecChangeProposal Boolean)
 (def (spec-change-proposal-direct-mutation? proposal)
   (spec-change-proposal-slot proposal 'direct-mutation #f))
 
-;; : (-> SpecChangeProposal Symbol SpecEvolutionReviewItem)
 (def (make-spec-evolution-review-item proposal decision . maybe-metadata)
   (poo-core-role-object
    (slot-rows
@@ -300,21 +280,18 @@
                  (if (null? maybe-metadata) '() (car maybe-metadata))))))
    (supers spec-evolution-review-item-prototype)))
 
-;; : (-> Object Boolean)
-(def (spec-evolution-review-item? item)
-  (and (object? item)
-       (eq? (spec-evolution-review-item-slot item 'kind #f)
-            'spec-evolution-review-item)))
+(def (spec-evolution-review-item? item) => :boolean
+  (if (and (object? item)
+           (eq? (spec-evolution-review-item-slot item 'kind #f)
+                'spec-evolution-review-item))
+    #t #f))
 
-;; : (-> SpecEvolutionReviewItem Symbol Value Value)
-(def (spec-evolution-review-item-slot item slot default)
+(def (spec-evolution-review-item-slot item (slot : :symbol) default)
   (spec-evolution-slot item slot default))
 
-;; : (-> SpecEvolutionReviewItem Symbol)
 (def (spec-evolution-review-item-decision item)
   (spec-evolution-review-item-slot item 'decision 'pending))
 
-;; : (-> ExternalFeedbackReceipt [ValidationError])
 (def (external-feedback-receipt-validation-errors receipt)
   (if (external-feedback-receipt? receipt)
     (spec-evolution-field-error/unless/tail
@@ -335,7 +312,6 @@
        '())))
     (list '((field . receipt) (code . not-external-feedback-receipt)))))
 
-;; : (-> SpecChangeProposal [ValidationError])
 (def (spec-change-proposal-validation-errors proposal)
   (if (spec-change-proposal? proposal)
     (spec-evolution-field-error/unless/tail
@@ -380,7 +356,6 @@
            '())))))))
     (list '((field . proposal) (code . not-spec-change-proposal)))))
 
-;; : (-> SpecEvolutionReviewItem [ValidationError])
 (def (spec-evolution-review-item-validation-errors item)
   (if (spec-evolution-review-item? item)
     (let ((proposal (spec-evolution-review-item-slot item 'proposal #f))
@@ -400,8 +375,7 @@
          '()))))
     (list '((field . review-item) (code . not-spec-evolution-review-item)))))
 
-;; : (-> Boolean Symbol Symbol FieldValue [ValidationError] [ValidationError])
-(def (spec-evolution-field-error/unless/tail valid? field code value tail)
+(def (spec-evolution-field-error/unless/tail valid? (field : :symbol) (code : :symbol) value (tail : :list))
   (if valid?
     tail
     (cons (list (cons 'field field)
@@ -409,14 +383,12 @@
                 (cons 'value value))
           tail)))
 
-;; : (-> [ValidationError] [ValidationError] [ValidationError])
-(def (spec-evolution-errors/tail errors tail)
+(def (spec-evolution-errors/tail (errors : :list) (tail : :list))
   (if (null? errors)
     tail
     (cons (car errors)
           (spec-evolution-errors/tail (cdr errors) tail))))
 
-;; : (-> ExternalFeedbackReceipt ExternalFeedbackReceipt)
 (def (validate-external-feedback-receipt receipt)
   (let (errors (external-feedback-receipt-validation-errors receipt))
     (if (null? errors)
@@ -427,7 +399,6 @@
        "invalid external feedback receipt"
        (list (cons 'errors errors))))))
 
-;; : (-> SpecChangeProposal SpecChangeProposal)
 (def (validate-spec-change-proposal proposal)
   (let (errors (spec-change-proposal-validation-errors proposal))
     (if (null? errors)
@@ -438,7 +409,6 @@
        "invalid spec change proposal"
        (list (cons 'errors errors))))))
 
-;; : (-> SpecEvolutionReviewItem SpecEvolutionReviewItem)
 (def (validate-spec-evolution-review-item item)
   (let (errors (spec-evolution-review-item-validation-errors item))
     (if (null? errors)
@@ -449,7 +419,6 @@
        "invalid spec evolution review item"
        (list (cons 'errors errors))))))
 
-;; : (-> ExternalFeedbackReceipt Alist)
 (def (external-feedback-receipt->alist receipt)
   (let (valid-receipt (validate-external-feedback-receipt receipt))
     (spec-evolution-field-rows
@@ -465,8 +434,6 @@
                         'runtime-executed
                         #f)))))
 
-;; : (forall (receipt) (-> [receipt] [Alist]))
-;; : (-> SpecChangeProposal Alist)
 (def (spec-change-proposal->alist proposal)
   (let (valid-proposal (validate-spec-change-proposal proposal))
     (spec-evolution-field-rows
@@ -493,7 +460,6 @@
                                                   #f))
      (metadata (spec-change-proposal-slot valid-proposal 'metadata '())))))
 
-;; : (-> SpecEvolutionReviewItem Alist)
 (def (spec-evolution-review-item->alist item)
   (let* ((valid-item (validate-spec-evolution-review-item item))
          (proposal (spec-evolution-review-item-slot valid-item 'proposal #f)))
@@ -520,7 +486,6 @@
                                                         #f))
      (metadata (spec-evolution-review-item-slot valid-item 'metadata '())))))
 
-;; : (-> SpecChangeProposal Alist)
 (def (spec-change-proposal->human-audit-review-item proposal)
   (let (valid-proposal (validate-spec-change-proposal proposal))
     (spec-evolution-field-rows
@@ -533,7 +498,6 @@
      (direct-mutation #f)
      (runtime-executed #f))))
 
-;; : (-> SpecEvolutionReviewItem Alist)
 (def (spec-evolution-review-item->human-audit-review-item item)
   (let* ((valid-item (validate-spec-evolution-review-item item))
          (proposal (spec-evolution-review-item-slot valid-item 'proposal #f))
@@ -548,7 +512,6 @@
      (direct-mutation #f)
      (runtime-executed #f))))
 
-;; : (-> SpecEvolutionReviewItem Alist)
 (def (spec-evolution-review-item->runtime-manifest-row item)
   (let* ((valid-item (validate-spec-evolution-review-item item))
          (proposal (spec-evolution-review-item-slot valid-item 'proposal #f))

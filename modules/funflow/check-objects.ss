@@ -30,7 +30,7 @@
         yuanxu-cicd-check-map-name
         yuanxu-cicd-check-map-checks)
 
-(def (yuanxu-cicd-require-list field value)
+(def (yuanxu-cicd-require-list (field : :string) value)
   (yuanxu-cicd-require
    (string-append "cicd check " field " must be a list")
    (list? value)
@@ -69,32 +69,33 @@
     (runtime-executed #f)
     (metadata (if (null? maybe-metadata) '() (car maybe-metadata))))))
 
-(def (yuanxu-cicd-check? value)
-  (and (object? value)
-       (eq? (.ref value 'kind) (yuanxu-cicd-check-kind))))
-(def (yuanxu-cicd-check-name check) (.ref check 'check-name))
-(def (yuanxu-cicd-check-profile check) (.ref check 'profile-ref))
-(def (yuanxu-cicd-check-command check) (.ref check 'command-vector))
+(def (yuanxu-cicd-check? value) => :boolean
+  (if (and (object? value)
+           (eq? (.ref value 'kind) (yuanxu-cicd-check-kind)))
+    #t #f))
+(def (yuanxu-cicd-check-name (check :~ object?)) (.ref check 'check-name))
+(def (yuanxu-cicd-check-profile (check :~ object?)) (.ref check 'profile-ref))
+(def (yuanxu-cicd-check-command (check :~ object?)) (.ref check 'command-vector))
 
-(def (yuanxu-cicd-check-metadata-ref check key default)
+(def (yuanxu-cicd-check-metadata-ref (check :~ object?) (key : :symbol) default)
   (let (entry (assoc key (.ref check 'metadata)))
     (if entry (cdr entry) default)))
 
-(def (yuanxu-cicd-check-dependency-refs check)
+(def (yuanxu-cicd-check-dependency-refs (check :~ object?))
   (let (refs (yuanxu-cicd-check-metadata-ref check 'dependency-refs '()))
     (yuanxu-cicd-require
      "cicd check dependency-refs must be a list of symbols"
      (yuanxu-cicd-symbol-list? refs) refs)
     refs))
 
-(def (yuanxu-cicd-check-durable-task-id check)
+(def (yuanxu-cicd-check-durable-task-id (check :~ object?))
   (let (task-id (yuanxu-cicd-check-metadata-ref
                  check 'durable-task-id (yuanxu-cicd-check-name check)))
     (yuanxu-cicd-require "cicd check durable-task-id must be a symbol"
                            (symbol? task-id) task-id)
     task-id))
 
-(def (yuanxu-cicd-check-action-class check)
+(def (yuanxu-cicd-check-action-class (check :~ object?))
   (let (action-class
         (yuanxu-cicd-check-metadata-ref check 'action-class 'idempotent))
     (yuanxu-cicd-require
@@ -104,14 +105,14 @@
      action-class)
     action-class))
 
-(def (yuanxu-cicd-check-compensation-refs check)
+(def (yuanxu-cicd-check-compensation-refs (check :~ object?))
   (let (refs (yuanxu-cicd-check-metadata-ref check 'compensation-refs '()))
     (yuanxu-cicd-require
      "cicd check compensation-refs must be a list of symbols"
      (yuanxu-cicd-symbol-list? refs) refs)
     refs))
 
-(def (yuanxu-cicd-check-artifact-retention check)
+(def (yuanxu-cicd-check-artifact-retention (check :~ object?))
   (let (retention
         (yuanxu-cicd-check-metadata-ref
          check 'artifact-retention 'workflow-retained))
@@ -119,10 +120,10 @@
                            (symbol? retention) retention)
     retention))
 
-(def (yuanxu-cicd-check-artifacts check) (.ref check 'artifact-outputs))
-(def (yuanxu-cicd-check-cache check) (.ref check 'cache-intents))
-(def (yuanxu-cicd-check-secrets check) (.ref check 'secret-requirements))
-(def (yuanxu-cicd-check-runtime check) (.ref check 'runtime-mode))
+(def (yuanxu-cicd-check-artifacts (check :~ object?)) (.ref check 'artifact-outputs))
+(def (yuanxu-cicd-check-cache (check :~ object?)) (.ref check 'cache-intents))
+(def (yuanxu-cicd-check-secrets (check :~ object?)) (.ref check 'secret-requirements))
+(def (yuanxu-cicd-check-runtime (check :~ object?)) (.ref check 'runtime-mode))
 
 (def (yuanxu-cicd-check-map name checks . maybe-metadata)
   (yuanxu-cicd-require "cicd check-map name must be a symbol"
@@ -138,8 +139,9 @@
       runtime-executed: #f
       metadata: (if (null? maybe-metadata) '() (car maybe-metadata))))
 
-(def (yuanxu-cicd-check-map? value)
-  (and (object? value)
-       (eq? (.ref value 'kind) (yuanxu-cicd-check-map-kind))))
-(def (yuanxu-cicd-check-map-name check-map) (.ref check-map 'map-name))
-(def (yuanxu-cicd-check-map-checks check-map) (.ref check-map 'check-objects))
+(def (yuanxu-cicd-check-map? value) => :boolean
+  (if (and (object? value)
+           (eq? (.ref value 'kind) (yuanxu-cicd-check-map-kind)))
+    #t #f))
+(def (yuanxu-cicd-check-map-name (check-map :~ object?)) (.ref check-map 'map-name))
+(def (yuanxu-cicd-check-map-checks (check-map :~ object?)) (.ref check-map 'check-objects))

@@ -21,12 +21,12 @@
                  agentic-ai-lab-temporal-impact-refresh-value))
 (export agentic-ai-lab-temporal-impact-refresh)
 
-(def (text? value) (and (string? value) (> (string-length value) 0)))
-(def (digest datum)
+(def (text? value) => :boolean (if (and (string? value) (> (string-length value) 0)) #t #f))
+(def (digest datum) => :string
   (string-append "sha256:"
    (hex-encode (sha256 (string->utf8
     (call-with-output-string (lambda (port) (write datum port))))))))
-(def (coordinates series)
+(def (coordinates series) => :list
   (map (lambda (sample) (.ref (.ref sample 'instant) 'coordinate))
        (.ref series 'samples)))
 

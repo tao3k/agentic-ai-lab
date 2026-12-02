@@ -14,15 +14,13 @@
 ;;; Boundary: user loop engine policy extension optional row is the policy-
 ;;; visible edge for module-system, loop behavior, keeping validation, lookup,
 ;;; or projection responsibilities centralized for callers.
-;; : (-> Symbol Value AgenticAILabPolicyExtensionReceiptRows)
-(def (agentic-ai-lab-user-loop-engine-policy-extension-optional-row key value)
+(def (agentic-ai-lab-user-loop-engine-policy-extension-optional-row (key : :symbol) value) => :list
   (if value (list (cons key value)) '()))
 
 ;;; Boundary: user loop engine policy extension optional list row is the
 ;;; policy-visible edge for module-system, loop behavior, keeping validation,
 ;;; lookup, or projection responsibilities centralized for callers.
-;; : (-> Symbol Value AgenticAILabPolicyExtensionReceiptRows)
-(def (agentic-ai-lab-user-loop-engine-policy-extension-optional-list-row key value)
+(def (agentic-ai-lab-user-loop-engine-policy-extension-optional-list-row (key : :symbol) value) => :list
   (if (null? value) '() (list (cons key value))))
 
 ;;; This slot table is the projection whitelist for all concrete policy
@@ -51,26 +49,25 @@
     auto-merge
     max-attempts))
 
-;; : (-> Symbol Boolean)
-(def (agentic-ai-lab-user-loop-engine-policy-extension-list-slot? slot)
-  (or (eq? slot 'priority)
-      (eq? slot 'state-files)
-      (eq? slot 'run-log-schema)
-      (eq? slot 'metric-keys)
-      (eq? slot 'slow-signals)
-      (eq? slot 'pause-signals)
-      (eq? slot 'kill-signals)
-      (eq? slot 'denylist-paths)
-      (eq? slot 'allowlist-paths)
-      (eq? slot 'human-gates)
-      (eq? slot 'connector-scopes)))
+(def (agentic-ai-lab-user-loop-engine-policy-extension-list-slot? (slot : :symbol)) => :boolean
+  (if (or (eq? slot 'priority)
+          (eq? slot 'state-files)
+          (eq? slot 'run-log-schema)
+          (eq? slot 'metric-keys)
+          (eq? slot 'slow-signals)
+          (eq? slot 'pause-signals)
+          (eq? slot 'kill-signals)
+          (eq? slot 'denylist-paths)
+          (eq? slot 'allowlist-paths)
+          (eq? slot 'human-gates)
+          (eq? slot 'connector-scopes))
+    #t #f))
 
 ;;; Slot dispatch is grouped by contract family so concrete extensions can
 ;;; compose the same validator surface without duplicating per-family code.
-;; : (-> AgenticAILabLoopEnginePolicyExtensionPrototype Symbol Value Unit)
 (def (agentic-ai-lab-user-loop-engine-require-policy-extension-slot
       policy-extension
-      slot
+      (slot : :symbol)
       value)
   (cond
    ((or (eq? slot 'priority)
@@ -123,10 +120,9 @@
 ;;; Boundary: user loop engine policy extension slot to row is the policy-
 ;;; visible edge for module-system, loop behavior, keeping validation, lookup,
 ;;; or projection responsibilities centralized for callers.
-;; : (-> AgenticAILabLoopEnginePolicyExtensionPrototype Symbol AgenticAILabPolicyExtensionReceiptRows)
 (def (agentic-ai-lab-user-loop-engine-policy-extension-slot->row
       policy-extension
-      slot)
+      (slot : :symbol)) => :list
   (if (.slot? policy-extension slot)
     (let (value (.ref policy-extension slot))
       (agentic-ai-lab-user-loop-engine-require-policy-extension-slot
@@ -145,10 +141,9 @@
 ;;; Boundary: user loop engine policy extension slots to rows is the policy-
 ;;; visible edge for module-system, loop behavior, keeping validation, lookup,
 ;;; or projection responsibilities centralized for callers.
-;; : (-> AgenticAILabLoopEnginePolicyExtensionPrototype [Symbol] AgenticAILabPolicyExtensionReceiptRows)
 (def (agentic-ai-lab-user-loop-engine-policy-extension-slots->rows
       policy-extension
-      slots)
+      (slots : :list))
   (cond
    ((null? slots) '())
    ((pair? slots)
@@ -163,7 +158,6 @@
 
 ;;; Receipt lowering is intentionally generic: Scheme preserves POO extension
 ;;; inheritance, while Marlin only receives typed report-only receipt rows.
-;; : (-> Value Alist)
 (def (agentic-ai-lab-user-loop-engine-poo-policy-extension->receipt
       policy-extension)
   (cond
@@ -212,7 +206,6 @@
 ;;; Boundary: user loop engine poo policy extensions to receipts is the policy-
 ;;; visible edge for module-system, loop behavior, keeping validation, lookup,
 ;;; or projection responsibilities centralized for callers.
-;; : (-> [Value] [Alist])
 (def (agentic-ai-lab-user-loop-engine-poo-policy-extensions->receipts
       policy-extensions)
   (cond

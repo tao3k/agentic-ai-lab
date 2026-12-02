@@ -48,7 +48,7 @@
 (defrules agentic-ai-lab-memory-field-rows ()
   ((_ (field value) ...)
    (list (cons 'field value) ...)))
-(def (agentic-ai-lab-memory-runtime-object fields)
+(def (agentic-ai-lab-memory-runtime-object (fields : :list))
   (object<-alist fields))
 
 ;; : Symbol
@@ -79,25 +79,23 @@
 (def +agentic-ai-lab-memory-durable-job-states+
   '(planned claimable claimed completed failed stale repair-required))
 
-;; : (-> POOObject Symbol Object Object)
-(def (agentic-ai-lab-memory-slot object key default-value)
+(def (agentic-ai-lab-memory-slot object (key : :symbol) default-value)
   (with-catch
    (lambda (_failure) default-value)
    (lambda ()
      (.ref object key))))
 
-;; : (-> Alist Symbol Object Object)
-(def (agentic-ai-lab-memory-option options key default-value)
+(def (agentic-ai-lab-memory-option (options : :list) (key : :symbol) default-value)
   (let (entry (assoc key options))
     (if entry (cdr entry) default-value)))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-memory-symbol-list? values)
-  (and (list? values)
-       (agentic-ai-lab-session-every? symbol? values)))
+(def (agentic-ai-lab-memory-symbol-list? value) => :boolean
+  (if (and (list? value)
+           (agentic-ai-lab-session-every? symbol? value))
+    #t
+    #f))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-memory-alist? value)
+(def (agentic-ai-lab-memory-alist? value) => :boolean
   (list? value))
 
 ;; : (-> Symbol Symbol Symbol [Symbol] [Symbol] [Symbol] String Symbol Boolean Symbol [Alist] PooMemoryStoreSpec)
@@ -161,26 +159,23 @@
                       '()
                       (car maybe-metadata))))))
 
-;; : (-> POOObject Boolean)
-(def (agentic-ai-lab-memory-store-spec? value)
-  (and (object? value)
-       (eq? (agentic-ai-lab-memory-slot value 'kind #f)
-            +agentic-ai-lab-ai-agentic-context-memory-store-spec-kind+)))
+(def (agentic-ai-lab-memory-store-spec? value) => :boolean
+  (if (and (object? value)
+           (eq? (agentic-ai-lab-memory-slot value 'kind #f)
+                +agentic-ai-lab-ai-agentic-context-memory-store-spec-kind+))
+    #t
+    #f))
 
-;; : (-> PooMemoryStoreSpec Symbol)
-(def (agentic-ai-lab-memory-store-spec-ref spec)
+(def (agentic-ai-lab-memory-store-spec-ref (spec :~ object?))
   (.ref spec 'store-ref))
 
-;; : (-> PooMemoryStoreSpec [Symbol])
-(def (agentic-ai-lab-memory-store-spec-scopes spec)
+(def (agentic-ai-lab-memory-store-spec-scopes (spec :~ object?))
   (.ref spec 'scopes))
 
-;; : (-> PooMemoryStoreSpec [Symbol])
-(def (agentic-ai-lab-memory-store-spec-commit-policies spec)
+(def (agentic-ai-lab-memory-store-spec-commit-policies (spec :~ object?))
   (.ref spec 'commit-policies))
 
-;; : (-> PooMemoryStoreSpec [Symbol])
-(def (agentic-ai-lab-memory-store-spec-recall-policies spec)
+(def (agentic-ai-lab-memory-store-spec-recall-policies (spec :~ object?))
   (.ref spec 'recall-policies))
 
 ;; : (-> PooMemoryStoreSpec Alist)
@@ -211,9 +206,9 @@
   agentic-ai-lab-memory-store-specs->alists (specs)
   (projector agentic-ai-lab-memory-store-spec->alist)
   (error-message "memory store serialization requires a list"))
-(def (agentic-ai-lab-memory-reverse-onto values tail)
-  (if (null? values)
+(def (agentic-ai-lab-memory-reverse-onto (vals : :list) (tail : :list))
+  (if (null? vals)
     tail
     (agentic-ai-lab-memory-reverse-onto
-     (cdr values)
-     (cons (car values) tail))))
+     (cdr vals)
+     (cons (car vals) tail))))

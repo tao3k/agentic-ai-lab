@@ -18,78 +18,90 @@
 (def +agentic-ai-lab-assurance-tcb-families+
   '(bundle-semantic authorization actual-effect evidence-history lean-claim))
 
-(def (assurance-any? required present)
-  (ormap (lambda (value) (member value present)) required))
+(def (assurance-any? (required : :list) (present : :list)) => :boolean
+  (if (ormap (lambda (value) (member value present)) required)
+    #t
+    #f))
 
-(def (assurance-level-family? level family)
-  (case level
-    ((l0-interface) (memq family +agentic-ai-lab-assurance-tcb-families+))
-    ((l1-conformant)
-     (memq family '(bundle-semantic authorization actual-effect
-                                    evidence-history)))
-    ((l2-evidenced)
-     (memq family '(bundle-semantic authorization evidence-history)))
-    ((l3-mediated) (eq? family 'actual-effect))
-    ((l4-formally-linked) (eq? family 'lean-claim))
-    (else #f)))
+(def (assurance-level-family? level family) => :boolean
+  (if (case level
+        ((l0-interface) (memq family +agentic-ai-lab-assurance-tcb-families+))
+        ((l1-conformant)
+         (memq family '(bundle-semantic authorization actual-effect
+                                        evidence-history)))
+        ((l2-evidenced)
+         (memq family '(bundle-semantic authorization evidence-history)))
+        ((l3-mediated) (eq? family 'actual-effect))
+        ((l4-formally-linked) (eq? family 'lean-claim))
+        (else #f))
+    #t
+    #f))
 
-(def (assurance-tcb-components-valid? family components)
-  (case family
-    ((bundle-semantic)
-     (yuanxu-set-subset? '(canonical-schema bundle-validator digest)
-                           components))
-    ((authorization)
-     (yuanxu-set-subset?
-      '(bundle-to-cedar-projector cedar-evaluator token-issuer digest
-                                  revocation-state)
-      components))
-    ((actual-effect)
-     (and (yuanxu-set-subset? '(c-abi-transition-engine runtime adapter)
-                                components)
-          (assurance-any? '(isolation independent-observation measurement
-                                      attestation)
-                          components)))
-    ((evidence-history)
-     (yuanxu-set-subset?
-      '(canonical-event-hashing replay-protection batch-root)
-      components))
-    ((lean-claim)
-     (yuanxu-set-subset?
-      '(lean-kernel theorem-statement typed-decoder locked-import-environment
-                    digest-binding)
-      components))
-    (else #f)))
+(def (assurance-tcb-components-valid? family (components : :list)) => :boolean
+  (if (case family
+        ((bundle-semantic)
+         (yuanxu-set-subset? '(canonical-schema bundle-validator digest)
+                             components))
+        ((authorization)
+         (yuanxu-set-subset?
+          '(bundle-to-cedar-projector cedar-evaluator token-issuer digest
+                                      revocation-state)
+          components))
+        ((actual-effect)
+         (and (yuanxu-set-subset? '(c-abi-transition-engine runtime adapter)
+                                  components)
+              (assurance-any? '(isolation independent-observation measurement
+                                          attestation)
+                              components)))
+        ((evidence-history)
+         (yuanxu-set-subset?
+          '(canonical-event-hashing replay-protection batch-root)
+          components))
+        ((lean-claim)
+         (yuanxu-set-subset?
+          '(lean-kernel theorem-statement typed-decoder locked-import-environment
+                        digest-binding)
+          components))
+        (else #f))
+    #t
+    #f))
 
-(def (assurance-nonempty? value)
-  (or (symbol? value)
-      (and (string? value) (> (string-length value) 0))))
+(def (assurance-nonempty? value) => :boolean
+  (if (or (symbol? value)
+          (and (string? value) (> (string-length value) 0)))
+    #t
+    #f))
 
-(def (assurance-evidence-valid? evidence)
-  (and (agentic-ai-lab-assurance-evidence-reference? evidence)
-       (assurance-nonempty?
-        (agentic-ai-lab-assurance-evidence-reference-owner evidence))
-       (assurance-nonempty?
-        (agentic-ai-lab-assurance-evidence-reference-artifact evidence))
-       (let (digest (agentic-ai-lab-assurance-evidence-reference-digest evidence))
-         (and (string? digest) (> (string-length digest) 0)))))
+(def (assurance-evidence-valid? evidence) => :boolean
+  (if (and (agentic-ai-lab-assurance-evidence-reference? evidence)
+           (assurance-nonempty?
+            (agentic-ai-lab-assurance-evidence-reference-owner evidence))
+           (assurance-nonempty?
+            (agentic-ai-lab-assurance-evidence-reference-artifact evidence))
+           (let (digest (agentic-ai-lab-assurance-evidence-reference-digest evidence))
+             (and (string? digest) (> (string-length digest) 0))))
+    #t
+    #f))
 
-(def (assurance-evidence-owner? owner evidence)
-  (ormap (lambda (reference)
-           (equal? owner
-                   (agentic-ai-lab-assurance-evidence-reference-owner reference)))
-         evidence))
+(def (assurance-evidence-owner? owner (evidence : :list)) => :boolean
+  (if (ormap (lambda (reference)
+               (equal? owner
+                       (agentic-ai-lab-assurance-evidence-reference-owner reference)))
+             evidence)
+    #t
+    #f))
 
-(def (assurance-diagnostic code expected observed)
+(def (assurance-diagnostic (code : :symbol) expected observed) => :list
   (list (cons 'code code)
         (cons 'expected expected)
         (cons 'observed observed)))
 
-(def (agentic-ai-lab-assurance-claim-verify claim)
+(def (agentic-ai-lab-assurance-claim-verify (claim :~ agentic-ai-lab-assurance-claim?))
   (let ((diagnostics '())
         (level (agentic-ai-lab-assurance-claim-level claim))
         (tcb (agentic-ai-lab-assurance-claim-tcb claim))
         (evidence (agentic-ai-lab-assurance-claim-evidence claim)))
-    (def (reject! code expected observed)
+    (def (reject! (code : :symbol) expected observed)
       (set! diagnostics
             (cons (assurance-diagnostic code expected observed) diagnostics)))
     (unless (memq level +agentic-ai-lab-assurance-levels+)

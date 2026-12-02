@@ -102,46 +102,43 @@
      (list (cons 'field predicate) ...))))
 
 ;; | AgentSandboxPresenceCandidate = (U Symbol String Pair Object Procedure Boolean)
-;; : (-> AgentSandboxPresenceCandidate Boolean)
-(def (agent-sandbox-profile-candidate-present? value)
-  (and value #t))
+(def (agent-sandbox-profile-candidate-present? value) => :boolean
+  (if value #t #f))
 
 ;; | AgentSandboxProfileCandidateSchemaCandidate = Symbol
-;; : (-> AgentSandboxProfileCandidateSchemaCandidate Boolean)
-(def (agent-sandbox-profile-candidate-schema? value)
+(def (agent-sandbox-profile-candidate-schema? value) => :boolean
   (eq? value +agent-sandbox-profile-candidate-schema+))
 
 ;; | AgentSandboxProfileCandidatePatchSchemaCandidate = Symbol
-;; : (-> AgentSandboxProfileCandidatePatchSchemaCandidate Boolean)
-(def (agent-sandbox-profile-candidate-patch-schema? value)
+(def (agent-sandbox-profile-candidate-patch-schema? value) => :boolean
   (eq? value +agent-sandbox-profile-candidate-patch-schema+))
 
 ;; | AgentSandboxPromotionRequestSchemaCandidate = Symbol
-;; : (-> AgentSandboxPromotionRequestSchemaCandidate Boolean)
-(def (agent-sandbox-profile-promotion-request-schema? value)
+(def (agent-sandbox-profile-promotion-request-schema? value) => :boolean
   (eq? value +agent-sandbox-profile-promotion-request-schema+))
 
 ;; | AgentSandboxProfileCandidateChoiceActionCandidate = Symbol
-;; : (-> AgentSandboxProfileCandidateChoiceActionCandidate Boolean)
-(def (agent-sandbox-profile-candidate-choice-action? value)
-  (or (eq? value 'grant)
-      (eq? value 'suppress)
-      (eq? value 'skip)))
+(def (agent-sandbox-profile-candidate-choice-action? value) => :boolean
+  (if (or (eq? value 'grant)
+          (eq? value 'suppress)
+          (eq? value 'skip))
+    #t
+    #f))
 
 ;; | AgentSandboxProfileCandidateChoiceCandidate = Alist
-;; : (-> AgentSandboxProfileCandidateChoiceCandidate Boolean)
-(def (agent-sandbox-profile-candidate-choice? choice)
-  (and (list? choice)
-       (agent-sandbox-profile-candidate-choice-action?
-        (agent-sandbox-alist-ref choice 'action #f))
-       (agent-sandbox-profile-candidate-present?
-        (agent-sandbox-alist-ref choice 'section #f))
-       (agent-sandbox-profile-candidate-present?
-        (agent-sandbox-alist-ref choice 'value #f))))
+(def (agent-sandbox-profile-candidate-choice? choice) => :boolean
+  (if (and (list? choice)
+           (agent-sandbox-profile-candidate-choice-action?
+            (agent-sandbox-alist-ref choice 'action #f))
+           (agent-sandbox-profile-candidate-present?
+            (agent-sandbox-alist-ref choice 'section #f))
+           (agent-sandbox-profile-candidate-present?
+            (agent-sandbox-alist-ref choice 'value #f)))
+    #t
+    #f))
 
 ;;; Boundary: agent sandbox profile candidate choice list tail predicate is the policy-visible edge for sandbox behavior, keeping validation, lookup, or projection responsibilities centralized for callers.
-;; : (-> (List ProfileCandidateChoice) Boolean)
-(def (agent-sandbox-profile-candidate-choice-list-tail? choices)
+(def (agent-sandbox-profile-candidate-choice-list-tail? choices) => :boolean
   (cond
    ((null? choices) #t)
    ((not (pair? choices)) #f)
@@ -152,10 +149,11 @@
 ;; | AgentSandboxProfileCandidateChoiceListCandidate = (List ProfileCandidateChoice)
 ;;; Boundary: make agent sandbox profile candidate is the policy-visible edge for sandbox behavior, keeping validation, lookup, or projection responsibilities centralized for callers.
 ;;; Boundary: make agent sandbox profile candidate choice is the policy-visible edge for sandbox behavior, keeping validation, lookup, or projection responsibilities centralized for callers.
-;; : (-> AgentSandboxProfileCandidateChoiceListCandidate Boolean)
-(def (agent-sandbox-profile-candidate-choice-list? choices)
-  (and (pair? choices)
-       (agent-sandbox-profile-candidate-choice-list-tail? choices)))
+(def (agent-sandbox-profile-candidate-choice-list? choices) => :boolean
+  (if (and (pair? choices)
+           (agent-sandbox-profile-candidate-choice-list-tail? choices))
+    #t
+    #f))
 
 (defagent-sandbox-profile-candidate-contract
   +agent-sandbox-profile-candidate-required-fields+
@@ -300,36 +298,28 @@
    (supers agent-sandbox-profile-candidate-descriptor-prototype)))
 
 ;; | AgentSandboxProfileCandidateDescriptorCandidate = Object
-;; : (-> AgentSandboxProfileCandidateDescriptorCandidate Boolean)
-(def (agent-sandbox-profile-candidate-descriptor? descriptor)
-  (object? descriptor))
+(def (agent-sandbox-profile-candidate-descriptor? descriptor) => :boolean
+  (if (object? descriptor) #t #f))
 
-;; : (-> AgentSandboxProfileCandidateDescriptor Symbol)
-(def (agent-sandbox-profile-candidate-descriptor-name descriptor)
+(def (agent-sandbox-profile-candidate-descriptor-name (descriptor :~ object?))
   (.@ descriptor name))
 
-;; : (-> AgentSandboxProfileCandidateDescriptor Symbol)
-(def (agent-sandbox-profile-candidate-descriptor-backend-kind descriptor)
+(def (agent-sandbox-profile-candidate-descriptor-backend-kind (descriptor :~ object?))
   (.@ descriptor backend-kind))
 
-;; : (-> AgentSandboxProfileCandidateDescriptor Symbol)
-(def (agent-sandbox-profile-candidate-descriptor-source descriptor)
+(def (agent-sandbox-profile-candidate-descriptor-source (descriptor :~ object?))
   (.@ descriptor source))
 
-;; : (-> AgentSandboxProfileCandidateDescriptor Alist)
-(def (agent-sandbox-profile-candidate-descriptor-metadata descriptor)
+(def (agent-sandbox-profile-candidate-descriptor-metadata (descriptor :~ object?))
   (.@ descriptor metadata))
 
-;; : (-> AgentSandboxProfileCandidateDescriptor Procedure)
-(def (agent-sandbox-profile-candidate-descriptor-validator descriptor)
+(def (agent-sandbox-profile-candidate-descriptor-validator (descriptor :~ object?))
   (.@ descriptor validator))
 
-;; : (-> AgentSandboxProfileCandidateDescriptor Procedure)
-(def (agent-sandbox-profile-candidate-descriptor-patch-projector descriptor)
+(def (agent-sandbox-profile-candidate-descriptor-patch-projector (descriptor :~ object?))
   (.@ descriptor patch-projector))
 
-;; : (-> AgentSandboxProfileCandidateDescriptor Procedure)
-(def (agent-sandbox-profile-candidate-descriptor-promotion-projector descriptor)
+(def (agent-sandbox-profile-candidate-descriptor-promotion-projector (descriptor :~ object?))
   (.@ descriptor promotion-projector))
 
 ;; : (-> Alist Alist Alist)
@@ -346,18 +336,19 @@
 (def (agent-sandbox-profile-candidate-descriptor->candidate descriptor
                                                             choices
                                                             . maybe-options)
-  (let* ((options (if (null? maybe-options) '() (car maybe-options)))
-         (candidate
-          (make-agent-sandbox-profile-candidate
-           (agent-sandbox-profile-candidate-descriptor-backend-kind descriptor)
-           (agent-sandbox-profile-candidate-descriptor-source descriptor)
-           choices
-           (agent-sandbox-profile-candidate-descriptor-options
-            options
-            (agent-sandbox-profile-candidate-descriptor-metadata
-             descriptor)))))
-    ((agent-sandbox-profile-candidate-descriptor-validator descriptor)
-     candidate)))
+  (using ((descriptor :~ object?))
+    (let* ((options (if (null? maybe-options) '() (car maybe-options)))
+           (candidate
+            (make-agent-sandbox-profile-candidate
+             (agent-sandbox-profile-candidate-descriptor-backend-kind descriptor)
+             (agent-sandbox-profile-candidate-descriptor-source descriptor)
+             choices
+             (agent-sandbox-profile-candidate-descriptor-options
+              options
+              (agent-sandbox-profile-candidate-descriptor-metadata
+               descriptor)))))
+      ((agent-sandbox-profile-candidate-descriptor-validator descriptor)
+       candidate))))
 
 ;;; Boundary: make agent sandbox profile candidate is the policy-visible edge for sandbox behavior, keeping validation, lookup, or projection responsibilities centralized for callers.
 ;; : (-> Symbol Symbol (List ProfileCandidateChoice) (List Alist) ProfileCandidate)
@@ -381,25 +372,28 @@
                  (agent-sandbox-option options 'metadata '()))))))
 
 ;; | AgentSandboxProfileCandidateCandidate = Alist
-;; : (-> AgentSandboxProfileCandidateCandidate Boolean)
-(def (agent-sandbox-profile-candidate? value)
-  (and (list? value)
-       (agent-sandbox-profile-candidate-schema?
-        (agent-sandbox-alist-ref value 'schema #f))))
+(def (agent-sandbox-profile-candidate? value) => :boolean
+  (if (and (list? value)
+           (agent-sandbox-profile-candidate-schema?
+            (agent-sandbox-alist-ref value 'schema #f)))
+    #t
+    #f))
 
 ;; | AgentSandboxProfileCandidatePatchCandidate = Alist
-;; : (-> AgentSandboxProfileCandidatePatchCandidate Boolean)
-(def (agent-sandbox-profile-candidate-patch? value)
-  (and (list? value)
-       (agent-sandbox-profile-candidate-patch-schema?
-        (agent-sandbox-alist-ref value 'schema #f))))
+(def (agent-sandbox-profile-candidate-patch? value) => :boolean
+  (if (and (list? value)
+           (agent-sandbox-profile-candidate-patch-schema?
+            (agent-sandbox-alist-ref value 'schema #f)))
+    #t
+    #f))
 
 ;; | AgentSandboxProfilePromotionRequestCandidate = Alist
-;; : (-> AgentSandboxProfilePromotionRequestCandidate Boolean)
-(def (agent-sandbox-profile-promotion-request? value)
-  (and (list? value)
-       (agent-sandbox-profile-promotion-request-schema?
-        (agent-sandbox-alist-ref value 'schema #f))))
+(def (agent-sandbox-profile-promotion-request? value) => :boolean
+  (if (and (list? value)
+           (agent-sandbox-profile-promotion-request-schema?
+            (agent-sandbox-alist-ref value 'schema #f)))
+    #t
+    #f))
 
 (defagent-sandbox-profile-candidate-contract
   +agent-sandbox-profile-promotion-request-required-fields+
@@ -407,13 +401,11 @@
   (mode agent-sandbox-profile-candidate-present?)
   (patch agent-sandbox-profile-candidate-patch?))
 
-;; : (-> ProfileCandidateChoice Value Boolean)
-(def (agent-sandbox-profile-candidate-choice-action-is? choice action)
+(def (agent-sandbox-profile-candidate-choice-action-is? choice (action : :symbol)) => :boolean
   (eq? (agent-sandbox-alist-ref choice 'action #f) action))
 
 ;;; Boundary: agent sandbox profile candidate choices with action is the policy-visible edge for sandbox behavior, keeping validation, lookup, or projection responsibilities centralized for callers.
-;; : (-> (List ProfileCandidateChoice) Symbol (List ProfileCandidateChoice))
-(def (agent-sandbox-profile-candidate-choices-with-action choices action)
+(def (agent-sandbox-profile-candidate-choices-with-action choices (action : :symbol)) => :list
   (cond
    ((null? choices) '())
    ((not (pair? choices)) '())
@@ -428,8 +420,7 @@
 ;;; Boundary: agent sandbox profile candidate choice errors is the policy-
 ;;; visible edge for sandbox behavior, keeping validation, lookup, or
 ;;; projection responsibilities centralized for callers.
-;; : (-> (List ProfileCandidateChoice) Fixnum (List ValidationError))
-(def (agent-sandbox-profile-candidate-choice-errors choices index)
+(def (agent-sandbox-profile-candidate-choice-errors choices (index : :fixnum))
   (cond
    ((null? choices) '())
    ((not (pair? choices))
@@ -505,8 +496,7 @@
        (list (cons 'errors errors)
              (cons 'request request))))))
 
-;; : (-> ProfileCandidate Symbol Value Value)
-(def (agent-sandbox-profile-candidate-ref candidate key default)
+(def (agent-sandbox-profile-candidate-ref candidate (key : :symbol) default)
   (agent-sandbox-alist-ref candidate key default))
 
 ;; : (-> ProfileCandidate Symbol)

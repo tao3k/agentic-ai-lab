@@ -178,26 +178,23 @@
                 '()
                 (car maybe-metadata))))))
 
-;; : (-> POOObject Boolean)
-(def (agentic-ai-lab-session-agent-node? value)
-  (and (object? value)
-       (eq? (.ref value 'kind)
-            'agentic-ai-lab.session.agent-node)))
+(def (agentic-ai-lab-session-agent-node? value) => :boolean
+  (if (and (object? value)
+           (eq? (.ref value 'kind)
+                'agentic-ai-lab.session.agent-node))
+    #t
+    #f))
 
-;; : (-> PooSessionAgentNode Symbol)
-(def (agentic-ai-lab-session-agent-node-agent-id node)
+(def (agentic-ai-lab-session-agent-node-agent-id (node :~ object?))
   (.ref node 'agent-id))
 
-;; : (-> PooSessionAgentNode Symbol)
-(def (agentic-ai-lab-session-agent-node-output-session-ref node)
+(def (agentic-ai-lab-session-agent-node-output-session-ref (node :~ object?))
   (.ref node 'output-session-ref))
 
-;; : (-> PooSessionAgentNode Symbol)
-(def (agentic-ai-lab-session-agent-node-parent-session-ref node)
+(def (agentic-ai-lab-session-agent-node-parent-session-ref (node :~ object?))
   (.ref node 'parent-session-ref))
 
-;; : (-> PooSessionAgentNode Symbol)
-(def (agentic-ai-lab-session-agent-node-durable-policy-ref node)
+(def (agentic-ai-lab-session-agent-node-durable-policy-ref (node :~ object?))
   (.ref node 'durable-policy-ref))
 
 ;; agentic-ai-lab-session-agent-node->alist
@@ -281,8 +278,7 @@
 ;;       A session registry entry whose metadata records the agent-node source
 ;;       and role for downstream handoff checks.
 ;;     %
-;; : (-> PooSessionAgentNode PooSession PooSessionRegistryEntry)
-(def (agentic-ai-lab-session-agent-node->registry-entry node session)
+(def (agentic-ai-lab-session-agent-node->registry-entry (node :~ object?) session)
   (agentic-ai-lab-session-registry-entry
    session
    (agentic-ai-lab-session-agent-node-agent-id node)
@@ -311,8 +307,7 @@
 ;;       A three-part topology summary: agent ids, parent/output edge pairs, and
 ;;       durable policy refs.
 ;;     %
-;; : (-> [PooSessionAgentNode] [Symbol])
-(def (agentic-ai-lab-session-agent-node-topology-summary nodes)
+(def (agentic-ai-lab-session-agent-node-topology-summary (nodes : :list))
   (let loop ((remaining-nodes nodes)
              (agent-ids-rev '())
              (edge-pairs-rev '())
@@ -333,25 +328,20 @@
          (cons (agentic-ai-lab-session-agent-node-durable-policy-ref node)
                durable-policy-refs-rev))))))
 
-;; : (-> [PooSessionAgentNode] [Symbol])
-(def (agentic-ai-lab-session-agent-node-ids nodes)
+(def (agentic-ai-lab-session-agent-node-ids (nodes : :list))
   (car (agentic-ai-lab-session-agent-node-topology-summary nodes)))
 
-;; : (-> [PooSessionAgentNode] [Pair])
-(def (agentic-ai-lab-session-agent-node-edge-pairs nodes)
+(def (agentic-ai-lab-session-agent-node-edge-pairs (nodes : :list))
   (cadr (agentic-ai-lab-session-agent-node-topology-summary nodes)))
 
-;; : (-> [PooSessionAgentNode] [Symbol])
-(def (agentic-ai-lab-session-agent-node-durable-policy-refs nodes)
+(def (agentic-ai-lab-session-agent-node-durable-policy-refs (nodes : :list))
   (caddr (agentic-ai-lab-session-agent-node-topology-summary nodes)))
 
-;; : (-> [PooSession] (Cons [Symbol] Integer))
-(def (agentic-ai-lab-session-agent-graph-session-summary sessions)
+(def (agentic-ai-lab-session-agent-graph-session-summary (sessions : :list)) => :pair
   (cons (map agentic-ai-lab-session-id sessions)
         (length sessions)))
 
-;; : (-> Alist Symbol Value Value)
-(def (agentic-ai-lab-session-agent-graph-metadata-ref metadata key default-value)
+(def (agentic-ai-lab-session-agent-graph-metadata-ref metadata (key : :symbol) default-value)
   (if (list? metadata)
     (let (entry (assoc key metadata))
       (if entry (cdr entry) default-value))
@@ -364,8 +354,7 @@
    'communication-channel-receipts
    '()))
 
-;; : (-> PooSessionCommunicationChannelReceipt [Symbol] Boolean)
-(def (agentic-ai-lab-session-agent-channel-receipt-authorized? receipt agent-ids)
+(def (agentic-ai-lab-session-agent-channel-receipt-authorized? receipt (agent-ids : :list)) => :boolean
   (let* ((row
           (and
            (agentic-ai-lab-session-communication-channel-receipt? receipt)
@@ -374,22 +363,25 @@
          (target-cell (and row (assoc 'target-agent-id row)))
          (source-agent-id (and source-cell (cdr source-cell)))
          (target-agent-id (and target-cell (cdr target-cell))))
-    (and
-     (or (memq source-agent-id agent-ids)
-         (eq? source-agent-id 'loop-engine))
-     (or (memq target-agent-id agent-ids)
-         (eq? target-agent-id 'loop-engine))
-     (or (memq source-agent-id agent-ids)
-         (memq target-agent-id agent-ids)))))
+    (if (and
+         (or (memq source-agent-id agent-ids)
+             (eq? source-agent-id 'loop-engine))
+         (or (memq target-agent-id agent-ids)
+             (eq? target-agent-id 'loop-engine))
+         (or (memq source-agent-id agent-ids)
+             (memq target-agent-id agent-ids)))
+      #t
+      #f)))
 
-;; : (-> [PooSessionCommunicationChannelReceipt] [Symbol] Boolean)
-(def (agentic-ai-lab-session-agent-channel-receipts-authorized? receipts agent-ids)
-  (and
-   (pair? receipts)
-   (andmap
-    (lambda (receipt)
-      (agentic-ai-lab-session-agent-channel-receipt-authorized? receipt agent-ids))
-    receipts)))
+(def (agentic-ai-lab-session-agent-channel-receipts-authorized? receipts (agent-ids : :list)) => :boolean
+  (if (and
+       (pair? receipts)
+       (andmap
+        (lambda (receipt)
+          (agentic-ai-lab-session-agent-channel-receipt-authorized? receipt agent-ids))
+        receipts))
+    #t
+    #f))
 
 ;;; Boundary: session agent graphs join nodes, registry, and communication
 ;;; receipts without sharing mutable runtime context.
@@ -500,30 +492,26 @@
       (cons 'runtime-executed #f)
       (cons 'metadata handoff-metadata)))))
 
-;; : (-> POOObject Boolean)
-(def (agentic-ai-lab-session-agent-graph? value)
-  (and (object? value)
-       (eq? (.ref value 'kind)
-            'agentic-ai-lab.session.agent-graph)))
+(def (agentic-ai-lab-session-agent-graph? value) => :boolean
+  (if (and (object? value)
+           (eq? (.ref value 'kind)
+                'agentic-ai-lab.session.agent-graph))
+    #t
+    #f))
 
-;; : (-> PooSessionAgentGraph [Symbol])
-(def (agentic-ai-lab-session-agent-graph-agent-ids graph)
+(def (agentic-ai-lab-session-agent-graph-agent-ids (graph :~ object?))
   (.ref graph 'agent-ids))
 
-;; : (-> PooSessionAgentGraph [Symbol])
-(def (agentic-ai-lab-session-agent-graph-session-ids graph)
+(def (agentic-ai-lab-session-agent-graph-session-ids (graph :~ object?))
   (.ref graph 'session-ids))
 
-;; : (-> PooSessionAgentGraph [PooSessionCommunicationChannelReceipt])
-(def (agentic-ai-lab-session-agent-graph-communication-channel-receipts graph)
+(def (agentic-ai-lab-session-agent-graph-communication-channel-receipts (graph :~ object?))
   (.ref graph 'communication-channel-receipts))
 
-;; : (-> PooSessionAgentGraph [PooSessionCommunicationReceipt])
-(def (agentic-ai-lab-session-agent-graph-communication-receipts graph)
+(def (agentic-ai-lab-session-agent-graph-communication-receipts (graph :~ object?))
   (.ref graph 'communication-receipts))
 
-;; : (-> PooSessionAgentGraph PooSessionRegistryReceipt)
-(def (agentic-ai-lab-session-agent-graph-registry-receipt graph)
+(def (agentic-ai-lab-session-agent-graph-registry-receipt (graph :~ object?))
   (.ref graph 'registry-receipt))
 
 ;; : (-> PooSessionAgentGraph Alist)

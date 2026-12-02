@@ -6,15 +6,17 @@
         (only-in :std/text/pregexp pregexp-match)
         (only-in :tao3k/yuanxu/types/contracts yuanxu-predicate-contract))
 (export NixSourceContract NixFlakeSourceContract NixScopeContract)
-(def (nix-arguments? value)
-  (and (object? value)
-       (every (lambda (key)
-                (and (symbol? key) (pregexp-match "^[A-Za-z][A-Za-z0-9_-]*$" (symbol->string key))
-                     (string? (.ref value key)))) (.all-slots value))))
-(def (source-inputs? value)
-  (and (list? value)
-       (every (lambda (row) (and (pair? row) (string? (car row))
-                                 (or (not (cdr row)) (string? (cdr row))))) value)))
+(def (nix-arguments? value) => :boolean
+  (if (and (object? value)
+           (every (lambda (key)
+                    (and (symbol? key) (pregexp-match "^[A-Za-z][A-Za-z0-9_-]*$" (symbol->string key))
+                         (string? (.ref value key)))) (.all-slots value)))
+    #t #f))
+(def (source-inputs? value) => :boolean
+  (if (and (list? value)
+           (every (lambda (row) (and (pair? row) (string? (car row))
+                                     (or (not (cdr row)) (string? (cdr row))))) value))
+    #t #f))
 (def NixSourceContract
   (yuanxu-predicate-contract 'nix/source
     (lambda (value)

@@ -99,7 +99,7 @@
       (semantic-root root) (binding expected-binding) (now current-time)
       (revocation-epoch current-revocation) (consumed-nonces spent-nonces)))
 
-(def (binding-projection binding)
+(def (binding-projection binding) => :list
   (list (.ref binding 'bundle-digest) (.ref binding 'bundle-epoch)
         (.ref binding 'policy-digest) (.ref binding 'entity-digest)
         (.ref binding 'decision-digest) (.ref binding 'intent-digest)
@@ -110,7 +110,7 @@
         (.ref binding 'payload-offset) (.ref binding 'payload-length)
         (.ref binding 'payload-digest) (.ref binding 'lease-id)))
 
-(def (binding-equal? left right)
+(def (binding-equal? left right) => :boolean
   (equal? (binding-projection left) (binding-projection right)))
 
 (def (rejection-code token context)

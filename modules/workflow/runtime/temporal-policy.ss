@@ -2,7 +2,7 @@
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 ;;; Dedicated host control state; ordinary queries supply neither policy nor clock.
-(import (only-in :clan/poo/object .ref)
+(import (only-in :clan/poo/object .ref object?)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/objects agentic-ai-lab-temporal-instant)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/policy agentic-ai-lab-temporal-support-policy agentic-ai-lab-temporal-support-claim)
         :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/policy-host
@@ -10,9 +10,9 @@
 (export temporal-policy-refresh temporal-policy-guard-call temporal-policy-host-host temporal-policy-claim-call)
 (def (temporal-policy-host-host) host)
 (def host (agentic-ai-lab-temporal-support-policy-host))
-(def (field x key)
+(def (field x (key : :string))
   (unless (and (hash-table? x) (hash-key? x key)) (error "missing policy field" key)) (hash-ref x key))
-(def (fields x names)
+(def (fields x (names : :list))
   (unless (and (hash-table? x) (= (hash-length x) (length names))) (error "unexpected policy fields"))
   (for-each (lambda (name) (field x name)) names))
 (def (instant x)
@@ -20,7 +20,7 @@
   (unless (and (equal? (field x "modality") "observed") (exact-integer? (field x "coordinate")))
     (error "host policy requires observed integer instant"))
   (agentic-ai-lab-temporal-instant (field x "identity") (field x "domain") (field x "coordinate") (field x "provenance") 'observed))
-(def (wire-instant x)
+(def (wire-instant (x :~ object?))
   (hash (identity (.ref x 'identity)) (domain (.ref x 'domain-identity)) (coordinate (.ref x 'coordinate))
         (provenance (.ref x 'provenance-identity)) (modality (symbol->string (.ref x 'modality)))))
 (def (temporal-policy-refresh x)
@@ -42,7 +42,7 @@
   (apply agentic-ai-lab-temporal-support-policy-host-guard
     host (field x "expectedGeneration") (field x "expectedPolicyDigest")
     (temporal-support-input (field x "task"))))
-(def (wire-guard result)
+(def (wire-guard (result :~ object?))
   (hash (schema "agentic-ai-lab.temporal-support-guard-result.v1") (abiVersion 1)
     (bindingDigest (.ref result 'semantic-digest)) (policyDigest (.ref result 'policy-digest))
     (expectedPolicyDigest (.ref result 'expected-policy-digest))

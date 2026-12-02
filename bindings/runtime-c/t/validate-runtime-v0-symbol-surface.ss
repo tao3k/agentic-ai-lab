@@ -16,8 +16,7 @@
 
 ;;; File boundary: the actual symbol surface is read once into an immutable
 ;;; list before the manifest verifier receives it.
-;; : (-> Path [String])
-(def (read-lines path)
+(def (read-lines (path : :string))
   (call-with-input-file
    path
    (lambda (port)
@@ -28,7 +27,6 @@
 
 ;;; Command boundary: one explicit entrypoint owns argument validation,
 ;;; verification receipt rendering, and the final process decision.
-;; : (-> [String] Void)
 (def (main . args)
   (unless (= (length args) 2)
       (displayln "usage: gxi bindings/runtime-c/t/validate-runtime-v0-symbol-surface.ss MANIFEST.json ACTUAL.txt")

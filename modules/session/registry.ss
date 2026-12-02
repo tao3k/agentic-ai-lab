@@ -22,13 +22,11 @@
         agentic-ai-lab-session-registry-receipt-entries
         agentic-ai-lab-session-registry-receipt->alist)
 
-;; : (-> Alist Symbol Value Value)
-(def (agentic-ai-lab-session-registry-policy-ref summaries key default)
+(def (agentic-ai-lab-session-registry-policy-ref (summaries : :list) (key : :symbol) default)
   (let (entry (assoc key summaries))
     (if entry (cdr entry) default)))
 
-;; : (-> Alist Symbol Value Value)
-(def (agentic-ai-lab-session-registry-alist-ref row key default)
+(def (agentic-ai-lab-session-registry-alist-ref row (key : :symbol) default)
   (let (entry (and (list? row) (assoc key row)))
     (if entry (cdr entry) default)))
 
@@ -38,8 +36,7 @@
 (def (agentic-ai-lab-session-registry-field-rows . rows)
   rows)
 
-;; : (-> Alist MaybeSymbol)
-(def (agentic-ai-lab-session-registry-durable-policy-ref policy-summaries)
+(def (agentic-ai-lab-session-registry-durable-policy-ref (policy-summaries : :list))
   (let (durable-summary
         (agentic-ai-lab-session-registry-policy-ref
          policy-summaries
@@ -50,8 +47,7 @@
      'policy-id
      #f)))
 
-;; : (-> [PooSessionRegistryEntry] SessionRegistryEntrySummary)
-(def (agentic-ai-lab-session-registry-entry-summary entries)
+(def (agentic-ai-lab-session-registry-entry-summary (entries : :list)) => :list
   (list
    (map agentic-ai-lab-session-registry-entry-session-id entries)
    (filter-map
@@ -140,22 +136,20 @@
                  '()
                  (car maybe-metadata))))))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-session-registry-entry? value)
-  (and (list? value)
-       (eq? (agentic-ai-lab-session-alist-ref value 'kind #f)
-            'agentic-ai-lab.session.registry-entry)))
+(def (agentic-ai-lab-session-registry-entry? value) => :boolean
+  (if (and (list? value)
+           (eq? (agentic-ai-lab-session-alist-ref value 'kind #f)
+                'agentic-ai-lab.session.registry-entry))
+    #t
+    #f))
 
-;; : (-> PooSessionRegistryEntry Symbol)
-(def (agentic-ai-lab-session-registry-entry-session-id entry)
+(def (agentic-ai-lab-session-registry-entry-session-id (entry : :list))
   (agentic-ai-lab-session-alist-ref entry 'session-id #f))
 
-;; : (-> PooSessionRegistryEntry Symbol)
-(def (agentic-ai-lab-session-registry-entry-agent-id entry)
+(def (agentic-ai-lab-session-registry-entry-agent-id (entry : :list))
   (agentic-ai-lab-session-alist-ref entry 'agent-id #f))
 
-;; : (-> PooSessionRegistryEntry [Symbol])
-(def (agentic-ai-lab-session-registry-entry-parent-session-ids entry)
+(def (agentic-ai-lab-session-registry-entry-parent-session-ids (entry : :list))
   (agentic-ai-lab-session-alist-ref entry 'parent-session-ids '()))
 
 ;; : (-> Symbol [Symbol] [Symbol] Symbol [PooSessionRegistryEntry] [Alist] PooSessionRegistryReceipt)
@@ -214,26 +208,23 @@
         (runtime-executed #f)
         (metadata metadata-value))))
 
-;; : (-> POOObject Boolean)
-(def (agentic-ai-lab-session-registry-receipt? value)
-  (and (object? value)
-       (eq? (.ref value 'kind)
-            'agentic-ai-lab.session.registry-receipt)))
+(def (agentic-ai-lab-session-registry-receipt? value) => :boolean
+  (if (and (object? value)
+           (eq? (.ref value 'kind)
+                'agentic-ai-lab.session.registry-receipt))
+    #t
+    #f))
 
-;; : (-> PooSessionRegistryReceipt Symbol)
-(def (agentic-ai-lab-session-registry-receipt-project-id receipt)
+(def (agentic-ai-lab-session-registry-receipt-project-id (receipt :~ object?))
   (.ref receipt 'project-id))
 
-;; : (-> PooSessionRegistryReceipt [Symbol])
-(def (agentic-ai-lab-session-registry-receipt-session-ids receipt)
+(def (agentic-ai-lab-session-registry-receipt-session-ids (receipt :~ object?))
   (.ref receipt 'session-ids))
 
-;; : (-> PooSessionRegistryReceipt [PooSessionRegistryEntry])
-(def (agentic-ai-lab-session-registry-receipt-entries receipt)
+(def (agentic-ai-lab-session-registry-receipt-entries (receipt :~ object?))
   (.ref receipt 'entries))
 
-;; : (-> PooSessionRegistryReceipt Alist)
-(def (agentic-ai-lab-session-registry-receipt->alist receipt)
+(def (agentic-ai-lab-session-registry-receipt->alist receipt) => :list
   (agentic-ai-lab-session-require
    "session registry projection requires a receipt"
    (agentic-ai-lab-session-registry-receipt? receipt)

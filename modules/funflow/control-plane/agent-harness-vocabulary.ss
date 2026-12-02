@@ -23,10 +23,8 @@
 (def +yuanxu-runtime-snapshot-statuses+
   '(idle admitted connecting running blocked waiting-human completed errored disconnected))
 
-;; : (-> Symbol Boolean)
-(def (yuanxu-agent-operation-kind? kind)
-  (and (member kind +yuanxu-agent-operation-kinds+) #t))
+(def (yuanxu-agent-operation-kind? kind) => :boolean
+  (if (member kind +yuanxu-agent-operation-kinds+) #t #f))
 
-;; : (-> Symbol Boolean)
-(def (yuanxu-runtime-snapshot-status? status)
-  (and (member status +yuanxu-runtime-snapshot-statuses+) #t))
+(def (yuanxu-runtime-snapshot-status? status) => :boolean
+  (if (member status +yuanxu-runtime-snapshot-statuses+) #t #f))

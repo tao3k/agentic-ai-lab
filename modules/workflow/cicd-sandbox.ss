@@ -22,8 +22,7 @@
 
 ;;; Profile refs are an inheritance surface, not graph edges. This collector
 ;;; flattens symbol refs and inline profile objects into runtime catalog names.
-;; : (-> AgenticAILabCicdProfileRef [Symbol] [Symbol])
-(def (agentic-ai-lab-cicd-profile-refs/rev profile refs-rev)
+(def (agentic-ai-lab-cicd-profile-refs/rev profile (refs-rev : :list))
   (cond
    ((symbol? profile)
     (cons profile refs-rev))
@@ -35,7 +34,6 @@
 
 ;;; Nested profile-ref lists preserve left-to-right inheritance order while
 ;;; flattening the runtime-facing catalog refs.
-;; : (-> [AgenticAILabCicdProfileRef] [Symbol] [Symbol])
 (def (agentic-ai-lab-cicd-check-profile-refs check)
   (delete-duplicates/hash
    (reverse
@@ -44,7 +42,6 @@
 
 ;;; Sandbox profile lookup accepts inline POO profiles and catalog symbols. It
 ;;; never constructs fallback profiles, so unresolved refs remain visible.
-;; : (-> AgenticAILabCicdProfileRef [PooSandboxProfile] MaybePooSandboxProfile)
 (def (agentic-ai-lab-cicd-profile-ref->sandbox-profile profile profile-catalog)
   (cond
    ((agentic-ai-lab-sandbox-profile? profile) profile)
@@ -53,7 +50,6 @@
    (else #f)))
 
 ;; agentic-ai-lab-cicd-profile-projection-values/rev
-;;   : (-> [RuntimeProjectionRow] [RuntimeProjectionRow] [RuntimeProjectionRow])
 ;;   | contract: prepend projected profile rows into a reversed accumulator
 ;;   | result: reversed projection rows with existing accumulator tail preserved
 ;;   | doc m%
@@ -66,14 +62,13 @@
 ;;       ;; => ((handoff . required) (runtime . nono) (tail))
 ;;       ```
 ;;     %
-(def (agentic-ai-lab-cicd-profile-projection-values/rev values results)
-  (foldl cons results values))
+(def (agentic-ai-lab-cicd-profile-projection-values/rev (vals : :list) (results : :list))
+  (foldl cons results vals))
 
-;; : (-> Procedure [AgenticAILabCicdProfileRef] [PooSandboxProfile] [Value] [Value])
-(def (agentic-ai-lab-cicd-profile-projections/list-rev projector
-                                                    profiles
+(def (agentic-ai-lab-cicd-profile-projections/list-rev (projector : :procedure)
+                                                    (profiles : :list)
                                                     profile-catalog
-                                                    results)
+                                                    (results : :list))
   (cond
    ((null? profiles) results)
    (else
@@ -87,11 +82,10 @@
       profile-catalog
       results)))))
 
-;; : (-> Procedure AgenticAILabCicdProfileRef [PooSandboxProfile] [Value] [Value])
-(def (agentic-ai-lab-cicd-profile-projections/rev projector
+(def (agentic-ai-lab-cicd-profile-projections/rev (projector : :procedure)
                                             profile
                                             profile-catalog
-                                            results)
+                                            (results : :list))
   (if (and (pair? profile) (list? profile))
     (agentic-ai-lab-cicd-profile-projections/list-rev
      projector
@@ -102,8 +96,7 @@
      (projector profile profile-catalog)
      results)))
 
-;; : (-> Procedure AgenticAILabCicdProfileRef [PooSandboxProfile] [Value])
-(def (agentic-ai-lab-cicd-profile-projections projector profile profile-catalog)
+(def (agentic-ai-lab-cicd-profile-projections (projector : :procedure) profile profile-catalog)
   (reverse
    (agentic-ai-lab-cicd-profile-projections/rev
     projector
@@ -111,8 +104,7 @@
     profile-catalog
     '())))
 
-;; : (-> AgenticAILabCicdProfileRef [PooSandboxProfile] [Alist])
-(def (agentic-ai-lab-cicd-profile-runtime-summary-values profile profile-catalog)
+(def (agentic-ai-lab-cicd-profile-runtime-summary-values profile profile-catalog) => :list
   (cond
    ((agentic-ai-lab-cicd-profile-ref->sandbox-profile profile profile-catalog)
     => (lambda (sandbox-profile)
@@ -121,7 +113,6 @@
 
 ;;; Runtime summaries follow profile inheritance recursively. Missing catalog
 ;;; refs are skipped here and reported by the unresolved-ref projection.
-;; : (-> AgenticAILabCicdProfileRef [PooSandboxProfile] [Alist])
 (def (agentic-ai-lab-cicd-profile-runtime-summaries profile profile-catalog)
   (agentic-ai-lab-cicd-profile-projections
    agentic-ai-lab-cicd-profile-runtime-summary-values
@@ -131,7 +122,6 @@
 ;;; Boundary: cicd check sandbox runtime summaries is the policy-visible edge
 ;;; for sandbox, workflow behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> YuanxuCicdCheck [PooSandboxProfile] [Alist])
 (def (agentic-ai-lab-cicd-check-sandbox-runtime-summaries check
                                                     . maybe-profile-catalog)
   (agentic-ai-lab-cicd-profile-runtime-summaries
@@ -140,15 +130,13 @@
 
 ;;; Handoff summaries mirror runtime summaries so both report paths preserve
 ;;; the same inherited profile order.
-;; : (-> AgenticAILabCicdProfileRef [PooSandboxProfile] [Alist])
-(def (agentic-ai-lab-cicd-profile-handoff-summary-values profile profile-catalog)
+(def (agentic-ai-lab-cicd-profile-handoff-summary-values profile profile-catalog) => :list
   (cond
    ((agentic-ai-lab-cicd-profile-ref->sandbox-profile profile profile-catalog)
     => (lambda (sandbox-profile)
          (list (agentic-ai-lab-sandbox-profile-handoff-summary sandbox-profile))))
    (else '())))
 
-;; : (-> AgenticAILabCicdProfileRef [PooSandboxProfile] [Alist])
 (def (agentic-ai-lab-cicd-profile-handoff-summaries profile profile-catalog)
   (agentic-ai-lab-cicd-profile-projections
    agentic-ai-lab-cicd-profile-handoff-summary-values
@@ -158,7 +146,6 @@
 ;;; Boundary: cicd check sandbox handoff summaries is the policy-visible edge
 ;;; for sandbox, workflow behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> YuanxuCicdCheck [PooSandboxProfile] [Alist])
 (def (agentic-ai-lab-cicd-check-sandbox-handoff-summaries check
                                                     . maybe-profile-catalog)
   (agentic-ai-lab-cicd-profile-handoff-summaries
@@ -167,8 +154,7 @@
 
 ;;; Unresolved profile refs are the safety signal for fake or incomplete CI
 ;;; profiles. Inline POO profiles are already resolved and never reported.
-;; : (-> AgenticAILabCicdProfileRef [PooSandboxProfile] [Symbol])
-(def (agentic-ai-lab-cicd-profile-unresolved-ref-values profile profile-catalog)
+(def (agentic-ai-lab-cicd-profile-unresolved-ref-values profile profile-catalog) => :list
   (cond
    ((symbol? profile)
     (if (agentic-ai-lab-sandbox-profile-by-name profile-catalog profile)
@@ -177,7 +163,6 @@
    ((agentic-ai-lab-sandbox-profile? profile) '())
    (else '())))
 
-;; : (-> AgenticAILabCicdProfileRef [PooSandboxProfile] [Symbol])
 (def (agentic-ai-lab-cicd-profile-unresolved-refs profile profile-catalog)
   (agentic-ai-lab-cicd-profile-projections
    agentic-ai-lab-cicd-profile-unresolved-ref-values
@@ -187,7 +172,6 @@
 ;;; Boundary: cicd check sandbox unresolved profile refs is the policy-visible
 ;;; edge for sandbox, workflow behavior, keeping validation, lookup, or
 ;;; projection responsibilities centralized for callers.
-;; : (-> YuanxuCicdCheck [PooSandboxProfile] [Symbol])
 (def (agentic-ai-lab-cicd-check-sandbox-unresolved-profile-refs
       check
       . maybe-profile-catalog)
@@ -200,7 +184,6 @@
 ;;; to materialize the command envelope.
 ;;; The field list is intentionally explicit because these keys are the stable
 ;;; ABI contract consumed by the runtime handoff tests.
-;; : (-> YuanxuCicdCheck [PooSandboxProfile] Alist)
 ;; | contract: project a CI check and sandbox catalog into readiness rows
 ;; | result: an ordered runtime-readiness alist with no command execution
 ;; | doc m%
@@ -214,7 +197,6 @@
 ;;       ;;     (handoff-required . #t))
 ;;       ```
 ;;   %
-;; : (-> YuanxuCicdCheck [PooSandboxProfile] Alist)
 (def (agentic-ai-lab-cicd-runtime-manifest-readiness-fields check profile-catalog)
   (yuanxu-product-field-rows
    (schema +yuanxu-cicd-runtime-manifest-readiness-schema+)
@@ -263,7 +245,6 @@
    (secrets (yuanxu-cicd-check-secrets check))
    (result (.ref check 'result-protocol))))
 
-;; : (-> YuanxuCicdCheck [PooSandboxProfile] Alist)
 ;; | contract: validate a CI check and emit report-only readiness rows
 ;; | result: runtime manifest readiness alist for Marlin handoff planning
 ;; | doc m%
@@ -274,7 +255,6 @@
 ;;       ;; => ((kind . agentic-ai-lab.cicd.runtime-manifest-readiness.v1) ...)
 ;;       ```
 ;;   %
-;; : (-> YuanxuCicdCheck [PooSandboxProfile] Alist)
 (def (agentic-ai-lab-cicd-check->runtime-manifest-readiness check
                                                         . maybe-profile-catalog)
   (yuanxu-cicd-require "runtime manifest readiness requires a cicd check"

@@ -70,60 +70,61 @@
                       '()
                       (car maybe-metadata))))))
 
-;; : (-> POOObject Boolean)
-(def (agentic-ai-lab-memory-handoff-manifest? value)
-  (or (agentic-ai-lab-memory-handoff-manifest-receipt? value)
-      (and (object? value)
-           (eq? (agentic-ai-lab-memory-slot value 'kind #f)
-                +agentic-ai-lab-ai-agentic-context-memory-handoff-manifest-kind+))))
+(def (agentic-ai-lab-memory-handoff-manifest? value) => :boolean
+  (if (or (agentic-ai-lab-memory-handoff-manifest-receipt? value)
+          (and (object? value)
+               (eq? (agentic-ai-lab-memory-slot value 'kind #f)
+                    +agentic-ai-lab-ai-agentic-context-memory-handoff-manifest-kind+)))
+    #t
+    #f))
 
 ;;; Boundary: handoff manifest serialization is the bounded ABI between memory
 ;;; policy objects and Marlin/runtime transfer.
-;; : (-> PooMemoryHandoffManifest Alist)
-(def (agentic-ai-lab-memory-handoff-manifest->alist manifest)
+(def (agentic-ai-lab-memory-handoff-manifest->alist manifest) => :list
   (let (checked-manifest
         (agentic-ai-lab-session-require
          "memory handoff projection requires a memory handoff manifest"
          (agentic-ai-lab-memory-handoff-manifest? manifest)
          manifest))
     (if (agentic-ai-lab-memory-handoff-manifest-receipt? checked-manifest)
-      (list
-       (cons 'kind
-             (agentic-ai-lab-memory-handoff-manifest-receipt-kind checked-manifest))
-       (cons 'schema
-             (agentic-ai-lab-memory-handoff-manifest-receipt-schema checked-manifest))
-       (cons 'request-id
-             (agentic-ai-lab-memory-handoff-manifest-receipt-request-id checked-manifest))
-       (cons 'store-ref
-             (agentic-ai-lab-memory-handoff-manifest-receipt-store-ref checked-manifest))
-       (cons 'store-kind
-             (agentic-ai-lab-memory-handoff-manifest-receipt-store-kind checked-manifest))
-       (cons 'namespace
-             (agentic-ai-lab-memory-handoff-manifest-receipt-namespace checked-manifest))
-       (cons 'scopes
-             (agentic-ai-lab-memory-handoff-manifest-receipt-scopes checked-manifest))
-       (cons 'recall-policies
-             (agentic-ai-lab-memory-handoff-manifest-receipt-recall-policies checked-manifest))
-       (cons 'commit-policies
-             (agentic-ai-lab-memory-handoff-manifest-receipt-commit-policies checked-manifest))
-       (cons 'operation
-             (agentic-ai-lab-memory-handoff-manifest-receipt-operation checked-manifest))
-       (cons 'runtime-owner
-             (agentic-ai-lab-memory-handoff-manifest-receipt-runtime-owner checked-manifest))
-       (cons 'runtime-backend
-             (agentic-ai-lab-memory-handoff-manifest-receipt-runtime-backend checked-manifest))
-       (cons 'durable?
-             (agentic-ai-lab-memory-handoff-manifest-receipt-durable? checked-manifest))
-       (cons 'handoff-ready?
-             (agentic-ai-lab-memory-handoff-manifest-receipt-handoff-ready? checked-manifest))
-       (cons 'diagnostic-count
-             (agentic-ai-lab-memory-handoff-manifest-receipt-diagnostic-count checked-manifest))
-       (cons 'diagnostics
-             (agentic-ai-lab-memory-handoff-manifest-receipt-diagnostics checked-manifest))
-       (cons 'runtime-executed
-             (agentic-ai-lab-memory-handoff-manifest-receipt-runtime-executed checked-manifest))
-       (cons 'metadata
-             (agentic-ai-lab-memory-handoff-manifest-receipt-metadata checked-manifest)))
+      (using (checked-manifest :- agentic-ai-lab-memory-handoff-manifest-receipt)
+        (list
+         (cons 'kind
+               (agentic-ai-lab-memory-handoff-manifest-receipt-kind checked-manifest))
+         (cons 'schema
+               (agentic-ai-lab-memory-handoff-manifest-receipt-schema checked-manifest))
+         (cons 'request-id
+               (agentic-ai-lab-memory-handoff-manifest-receipt-request-id checked-manifest))
+         (cons 'store-ref
+               (agentic-ai-lab-memory-handoff-manifest-receipt-store-ref checked-manifest))
+         (cons 'store-kind
+               (agentic-ai-lab-memory-handoff-manifest-receipt-store-kind checked-manifest))
+         (cons 'namespace
+               (agentic-ai-lab-memory-handoff-manifest-receipt-namespace checked-manifest))
+         (cons 'scopes
+               (agentic-ai-lab-memory-handoff-manifest-receipt-scopes checked-manifest))
+         (cons 'recall-policies
+               (agentic-ai-lab-memory-handoff-manifest-receipt-recall-policies checked-manifest))
+         (cons 'commit-policies
+               (agentic-ai-lab-memory-handoff-manifest-receipt-commit-policies checked-manifest))
+         (cons 'operation
+               (agentic-ai-lab-memory-handoff-manifest-receipt-operation checked-manifest))
+         (cons 'runtime-owner
+               (agentic-ai-lab-memory-handoff-manifest-receipt-runtime-owner checked-manifest))
+         (cons 'runtime-backend
+               (agentic-ai-lab-memory-handoff-manifest-receipt-runtime-backend checked-manifest))
+         (cons 'durable?
+               (agentic-ai-lab-memory-handoff-manifest-receipt-durable? checked-manifest))
+         (cons 'handoff-ready?
+               (agentic-ai-lab-memory-handoff-manifest-receipt-handoff-ready? checked-manifest))
+         (cons 'diagnostic-count
+               (agentic-ai-lab-memory-handoff-manifest-receipt-diagnostic-count checked-manifest))
+         (cons 'diagnostics
+               (agentic-ai-lab-memory-handoff-manifest-receipt-diagnostics checked-manifest))
+         (cons 'runtime-executed
+               (agentic-ai-lab-memory-handoff-manifest-receipt-runtime-executed checked-manifest))
+         (cons 'metadata
+               (agentic-ai-lab-memory-handoff-manifest-receipt-metadata checked-manifest))))
       (list
        (cons 'kind (.ref checked-manifest 'kind))
        (cons 'schema (.ref checked-manifest 'schema))

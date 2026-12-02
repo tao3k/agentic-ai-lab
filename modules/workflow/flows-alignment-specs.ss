@@ -25,34 +25,37 @@
 ;;; Boundary: this schema symbol is the stable POO report envelope identity.
 ;;; Tests and docs compare this value directly, so it must not drift with paths.
 ;; | AgenticAILabFunflowTutorialAlignmentSchema = Symbol
-;; : (-> Unit AgenticAILabFunflowTutorialAlignmentSchema)
-(def (agentic-ai-lab-funflow-tutorial-alignment-schema)
+(def (agentic-ai-lab-funflow-tutorial-alignment-schema) => :symbol
   'agentic-ai-lab.modules.funflow.tutorial-alignment.v1)
 
 ;;; Boundary: spec kind tags individual tutorial evidence rows inside the report.
 ;;; It separates row objects from the aggregate report without runtime loading.
 ;; | AgenticAILabFunflowTutorialAlignmentKind = String
-;; : (-> Unit AgenticAILabFunflowTutorialAlignmentKind)
-(def (agentic-ai-lab-funflow-tutorial-alignment-spec-kind)
+(def (agentic-ai-lab-funflow-tutorial-alignment-spec-kind) => :string
   "agentic-ai-lab.modules.funflow.tutorial-alignment.spec.v1")
 
 ;;; Boundary: report kind tags the aggregate alignment object consumed by tests.
 ;;; The string is external evidence metadata, not an executable workflow handle.
 ;; | AgenticAILabFunflowTutorialAlignmentKind = String
-;; : (-> Unit AgenticAILabFunflowTutorialAlignmentKind)
-(def (agentic-ai-lab-funflow-tutorial-alignment-report-kind)
+(def (agentic-ai-lab-funflow-tutorial-alignment-report-kind) => :string
   "agentic-ai-lab.modules.funflow.tutorial-alignment.report.v1")
 
-;; : (-> PooObject AgenticAILabFunflowTutorialAlignmentKind Boolean)
-(def (agentic-ai-lab-funflow-alignment-kind? value kind)
-  (and (object? value)
-       (equal? (.ref value 'kind) kind)
-       (equal? (.ref value 'schema)
-               (agentic-ai-lab-funflow-tutorial-alignment-schema))))
+(def (agentic-ai-lab-funflow-alignment-kind? value (kind : :string)) => :boolean
+  (if (and (object? value)
+           (equal? (.ref value 'kind) kind)
+           (equal? (.ref value 'schema)
+                   (agentic-ai-lab-funflow-tutorial-alignment-schema)))
+    #t #f))
 
-;; : (-> Symbol String String Symbol [Symbol] [String] [Symbol] [Symbol] PooObject)
 (def (agentic-ai-lab-funflow-tutorial-alignment-spec
-      id source observable status coverage proofs runtime-owned deferred)
+      (id : :symbol)
+      (source : :string)
+      (observable : :string)
+      (status : :symbol)
+      (coverage : :list)
+      (proofs : :list)
+      (runtime-owned : :list)
+      (deferred : :list))
   (let ((id-value id)
         (source-value source)
         (observable-value observable)
@@ -72,30 +75,25 @@
         runtime-owned: runtime-owned-value
         deferred: deferred-value)))
 
-;; : (-> PooObject Boolean)
-(def (agentic-ai-lab-funflow-tutorial-alignment-spec? value)
+(def (agentic-ai-lab-funflow-tutorial-alignment-spec? value) => :boolean
   (agentic-ai-lab-funflow-alignment-kind?
    value
    (agentic-ai-lab-funflow-tutorial-alignment-spec-kind)))
 
-;; : (-> PooObject Boolean)
-(def (agentic-ai-lab-funflow-tutorial-alignment-report? value)
+(def (agentic-ai-lab-funflow-tutorial-alignment-report? value) => :boolean
   (agentic-ai-lab-funflow-alignment-kind?
    value
    (agentic-ai-lab-funflow-tutorial-alignment-report-kind)))
 
-;; : (-> PooObject Symbol)
 (def (agentic-ai-lab-funflow-tutorial-alignment-spec-id spec)
   (.ref spec 'id))
 
-;; : (-> PooObject Symbol)
 (def (agentic-ai-lab-funflow-tutorial-alignment-spec-status spec)
   (.ref spec 'status))
 
 ;;; Boundary: this table is the canonical Funflow tutorial alignment corpus.
 ;;; Keep row construction centralized so report tests can detect drift in coverage.
-;; : (-> Unit [PooObject])
-(def (agentic-ai-lab-funflow-tutorial-alignment-specs)
+(def (agentic-ai-lab-funflow-tutorial-alignment-specs) => :list
   (list
    (agentic-ai-lab-funflow-tutorial-alignment-spec
     'tutorial1
@@ -193,15 +191,13 @@
 
 ;;; Boundary: gate proofs are report metadata, not test execution directives.
 ;;; Keeping proof strings inert lets downstream tooling audit coverage safely.
-;; : (-> Symbol [String] AgenticAILabAlignmentGateProof)
-(def (alignment-gate-proof id proofs)
+(def (alignment-gate-proof (id : :symbol) (proofs : :list)) => :list
   (list (cons 'id id)
         (cons 'proofs proofs)))
 
 ;;; Boundary: result gates track the repository proof ladder, not upstream files.
 ;;; The catalog connects tutorial parity to concrete local verification commands.
-;; : (-> Unit [AgenticAILabAlignmentGateProof])
-(def (agentic-ai-lab-funflow-tutorial-alignment-gate-proofs)
+(def (agentic-ai-lab-funflow-tutorial-alignment-gate-proofs) => :list
   (list
    (alignment-gate-proof
     'stage-1-minimal-flow
@@ -284,17 +280,14 @@
     '("gxtest t/library/workflow/user-interface-cicd-test.ss: projects user config into Marlin runtime handoff ABI"
       "gxtest t/integration/lab/funflow/funflow-tutorial-alignment-report-test.ss: user-interface Marlin handoff result gate"))))
 
-;; : (-> AgenticAILabAlignmentGateProof Symbol)
-(def (alignment-gate-proof-id gate-proof)
+(def (alignment-gate-proof-id (gate-proof : :list))
   (cdr (assoc 'id gate-proof)))
 
-;; : (-> AgenticAILabAlignmentGateProof [String])
-(def (alignment-gate-proof-commands gate-proof)
+(def (alignment-gate-proof-commands (gate-proof : :list))
   (cdr (assoc 'proofs gate-proof)))
 
 ;;; Boundary: ids are projected from the proof catalog to prevent drift.
 ;;; Downstream code should consume ids and proofs from the same source.
-;; : (-> Unit [Symbol])
 (def (agentic-ai-lab-funflow-tutorial-alignment-gate-ids)
   (map alignment-gate-proof-id
        (agentic-ai-lab-funflow-tutorial-alignment-gate-proofs)))

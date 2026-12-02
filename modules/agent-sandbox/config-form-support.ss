@@ -25,8 +25,7 @@
 
 ;;; Form lookup stays textual and inert: unknown rows are ignored here because
 ;;; runtime/profile validation happens after projection to the sandbox contract.
-;; : (-> Symbol [SandboxProfileForm] SandboxProfileForm SandboxProfileForm)
-(def (agentic-ai-lab-sandbox-profile-form key forms default-value)
+(def (agentic-ai-lab-sandbox-profile-form (key : :symbol) (forms : :list) default-value)
   (cond
    ((null? forms) default-value)
    ((and (pair? (car forms))
@@ -43,8 +42,7 @@
 
 ;;; A one-symbol backend row such as `(backend nono)` means both backend kind
 ;;; and backend ref are `nono`; explicit refs let cubeSandbox name a profile.
-;; : (-> [SandboxProfileForm] (Values Symbol Symbol))
-(def (agentic-ai-lab-sandbox-profile-backend-values forms)
+(def (agentic-ai-lab-sandbox-profile-backend-values (forms : :list))
   (let* ((backend-form
           (agentic-ai-lab-sandbox-profile-form 'backend
                                          forms
@@ -61,8 +59,7 @@
 
 ;;; List-form projection preserves user order and avoids inventing defaults
 ;;; for rows that should remain owned by upstream sandbox policy.
-;; : (-> Symbol [SandboxProfileForm] [Value] [Value])
-(def (agentic-ai-lab-sandbox-profile-list-form key forms default-value)
+(def (agentic-ai-lab-sandbox-profile-list-form (key : :symbol) (forms : :list) default-value)
   (let (form (agentic-ai-lab-sandbox-profile-form key forms #f))
     (if form
       (agentic-ai-lab-sandbox-profile-tail form)
@@ -70,8 +67,7 @@
 
 ;;; Profile config construction keeps parsing shallow: it only projects rows
 ;;; into POO slots and leaves descriptor validation to the bridge boundary.
-;; : (-> Symbol [SandboxProfileForm] POOObject)
-(def (agentic-ai-lab-sandbox-profile-config name-value forms)
+(def (agentic-ai-lab-sandbox-profile-config (name-value : :symbol) (forms : :list))
   (call-with-values
     (lambda () (agentic-ai-lab-sandbox-profile-backend-values forms))
     (lambda (backend-kind-value backend-ref-value)

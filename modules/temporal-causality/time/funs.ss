@@ -12,7 +12,7 @@
 (export agentic-ai-lab-temporal-compare agentic-ai-lab-temporal-interval-contains?
         agentic-ai-lab-temporal-interval-extent-relation)
 
-(def (agentic-ai-lab-temporal-compare left right)
+(def (agentic-ai-lab-temporal-compare left right) => :symbol
   (unless (and (agentic-ai-lab-temporal-instant? left)
                (agentic-ai-lab-temporal-instant? right))
     (error "temporal comparison requires two instants"))
@@ -48,7 +48,7 @@
 ;;; Allen's thirteen endpoint relations apply only to proper, observed
 ;;; intervals. Endpoint closure is a separate membership concern. A point or
 ;;; empty interval has no Allen extent and is reported as 'degenerate.
-(def (agentic-ai-lab-temporal-interval-extent-relation left right)
+(def (agentic-ai-lab-temporal-interval-extent-relation left right) => :symbol
   (unless (and (agentic-ai-lab-temporal-interval? left)
                (agentic-ai-lab-temporal-interval? right))
     (error "interval relation requires two intervals"))

@@ -16,13 +16,14 @@
                  org-source-element-graph org-source-element-field)
         (only-in "funs-scope.ss" agentic-ai-lab-ai-agentic-context-digest)
         "types.ss" "objects.ss")
-(export agentic-ai-lab-ai-agentic-context-render-progressive-bundle
+(export progressive-render-item
+        agentic-ai-lab-ai-agentic-context-render-progressive-bundle
         agentic-ai-lab-ai-agentic-context-render-progressive-org)
 
-(def (utf8-slice (bytes : :u8vector) (start : :fixnum) (end : :fixnum)) => :string
+(def (utf8-slice (bytes :- :u8vector) (start :- :fixnum) (end :- :fixnum)) => :string
   (utf8->string (subu8vector bytes start end)))
 
-(def (opt-ref opts key default)
+(def (opt-ref opts (key : :symbol) default)
   (if (and (object? opts) (.slot? opts key))
     (.ref opts key)
     default))
@@ -32,7 +33,7 @@
 ;;;    (Orgize Parser-Owned Thinking-Block Spans + Lean 4 Slice 70)
 ;;; ---------------------------------------------------------------------------
 
-(def (format-l0-headline h (depth-sym : :symbol)) => :string
+(def (format-l0-headline (h :~ object?) (depth-sym : :symbol)) => :string
   (let ((stars (make-string (.ref h 'level) #\*))
         (kw (if (string-empty? (.ref h 'todoKeyword)) ""
               (string-append " " (.ref h 'todoKeyword))))
@@ -99,7 +100,7 @@
      ((equal? p "C") 2)
      (else 3))))
 
-(def (format-l1-stub h (frole : :symbol) (owner-actor : :string) (deps-csv : :string)
+(def (format-l1-stub (h :~ object?) (frole : :symbol) (owner-actor : :string) (deps-csv : :string)
                      (items : :list) (budget-note : :string)) => :string
   (let* ((wait-line
           (cond

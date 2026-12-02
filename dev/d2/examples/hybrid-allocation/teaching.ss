@@ -8,7 +8,7 @@
 (def Sysml "docs/10-19-design/10.06-poo-module-system/agentic-ai-context/28-hybrid-allocation.sysml")
 (def Authority "The Scheme POO contract is the semantic owner. ASCENT proof admission,\ntemporal-causality, source/policy versions, support edges, Context views and\nSession's actual terminal CAS remain Scheme operations.")
 (def NoTerminal "Neither a Rust enum, async completion, routing handle nor Tokio cancellation\nbecomes evidence authority or an Attempt terminal.")
-(def (depiction id-value q-value facet-value suffix art title-value explanation-value rationale-value source-value excerpt-value (encoding-value (.o family: #f state: #f intent: 'object)))
+(def (depiction (id-value : :symbol) (q-value : :symbol) (facet-value : :symbol) (suffix : :string) (art : :string) (title-value : :string) (explanation-value : :string) (rationale-value : :string) (source-value : :string) (excerpt-value : :string) (encoding-value (.o family: #f state: #f intent: 'object)))
   (.o identity: id-value question: q-value facet: facet-value
       target: (string-append "ContextHybridAllocation::HybridNode" suffix)
       glyph: (if (string=? art "") "" (string-append "dev/d2/examples/hybrid-allocation/assets/" art ".svg"))
@@ -65,10 +65,10 @@
       "Memory limit before start" "That limit is still missing."
       "Attach the missing pre-start limit to the VM home, rather than arranging all caveats as a separate row."
       Sysml "attribute preSetupHeapPolicyImplemented : Boolean := false;")))
-(def (link id-value from-value to-value role-value label-value style-value trace-value source-value excerpt-value)
+(def (link (id-value : :symbol) (from-value : :symbol) (to-value : :symbol) (role-value : :symbol) (label-value : :string) (style-value : :string) (trace-value : :boolean) (source-value : :string) (excerpt-value : :string))
   (.o identity: id-value from: from-value to: to-value role: role-value label: label-value
       style: style-value propagates?: trace-value source: source-value excerpt: excerpt-value))
-(def (need-link q-value from-value to-value role-value)
+(def (need-link (q-value : :symbol) (from-value : :symbol) (to-value : :symbol) (role-value : :symbol))
   (.o question: q-value from: from-value to: to-value role: role-value))
 (def TeachingMechanism
   (.o links:

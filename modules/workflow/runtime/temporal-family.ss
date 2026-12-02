@@ -4,7 +4,7 @@
 
 ;;; Inert wire projection onto the existing POO finite family engine.
 (import (only-in :std/list/list every)
-        (only-in :clan/poo/object .ref)
+        (only-in :clan/poo/object .ref object?)
         (only-in :std/crypto/digest sha256)
         (only-in :std/encoding/hex hex-encode)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/objects
@@ -17,7 +17,7 @@
                  agentic-ai-lab-temporal-model-classify))
 (export temporal-family-values temporal-family-task temporal-family-call temporal-family-observe)
 
-(def (field object key)
+(def (field object (key : :string))
   (unless (and (hash-table? object) (hash-key? object key))
     (error "missing temporal family field" key))
   (hash-ref object key))
@@ -25,15 +25,15 @@
   (unless (and (string? value) (< 0 (string-length value) 129))
     (error "invalid temporal family identity"))
   value)
-(def (choice value allowed)
+(def (choice value (allowed : :list))
   (unless (and (string? value) (member value allowed))
     (error "unsupported temporal family enumeration" value))
   (string->symbol value))
-(def (inventory value maximum)
+(def (inventory value (maximum : :fixnum))
   (unless (and (list? value) (<= (length value) maximum))
     (error "temporal family inventory exceeds bounds"))
   value)
-(def (exact-fields object keys)
+(def (exact-fields object (keys : :list))
   (unless (and (hash-table? object) (= (hash-length object) (length keys)))
     (error "invalid temporal family fields"))
   (for-each (lambda (key) (field object key)) keys)
@@ -139,7 +139,7 @@
           (sourceAuthenticated #f) (actionAuthorized #f))))
 
 ;;; Reify the original runtime premises, never a derived classification DTO.
-(def (temporal-family-task model query)
+(def (temporal-family-task (model :~ object?) (query :~ object?))
   (hash (profile "finite-hypothesis-family")
         (model (hash (identity (.ref model 'identity))
           (mode (symbol->string (.ref model 'family-semantics)))

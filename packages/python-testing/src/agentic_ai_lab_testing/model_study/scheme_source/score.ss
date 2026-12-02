@@ -6,25 +6,26 @@
 ;;; S-expression alphabet; this program never evaluates it.
 (export main)
 
-(def (read-one path)
+(def (read-one (path : :string))
   (call-with-input-file path
     (lambda (port)
       (let ((datum (read port)))
         (if (eof-object? (read port)) datum #f)))))
 
-(def (row-set=? left right)
-  (and (list? left) (list? right)
-       (= (length left) (length right))
-       (andmap (lambda (row) (and (list? row) (member row right equal?))) left)
-       (andmap (lambda (row) (and (list? row) (member row left equal?))) right)))
+(def (row-set=? left right) => :boolean
+  (if (and (list? left) (list? right)
+           (= (length left) (length right))
+           (andmap (lambda (row) (and (list? row) (member row right equal?))) left)
+           (andmap (lambda (row) (and (list? row) (member row left equal?))) right))
+    #t #f))
 
-(def (answer-field=? left right)
+(def (answer-field=? left right) => :boolean
   (if (and (pair? left) (pair? right)
            (andmap list? left) (andmap list? right))
     (row-set=? left right)
     (equal? left right)))
 
-(def (score expected-path answer-path)
+(def (score (expected-path : :string) (answer-path : :string))
   (let* ((expected (read-one expected-path))
          (answer (read-one answer-path))
          (valid (and (list? answer)

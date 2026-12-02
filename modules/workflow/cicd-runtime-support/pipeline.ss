@@ -33,8 +33,7 @@
 
 ;; A step is admitted only when the declarative graph accepts its dependency
 ;; path and sandbox profile refs are resolved. This is not execution state.
-;; : (-> Alist Alist Symbol Symbol)
-(def (agentic-ai-lab-cicd-pipeline-run-step-status graph readiness check-name)
+(def (agentic-ai-lab-cicd-pipeline-run-step-status (graph : :list) (readiness : :list) (check-name : :symbol)) => :symbol
   (cond
    ((not (yuanxu-cicd-alist-ref graph 'valid? #f)) 'blocked)
    ((not (null? (yuanxu-cicd-alist-ref
@@ -50,8 +49,7 @@
 
 ;; Pipeline-run diagnostics keep graph errors and sandbox errors distinct.
 ;; Agents can decide whether to edit dependencies or profile bindings first.
-;; : (-> Alist Alist Symbol [Symbol])
-(def (agentic-ai-lab-cicd-pipeline-run-step-diagnostics graph readiness check-name)
+(def (agentic-ai-lab-cicd-pipeline-run-step-diagnostics (graph : :list) (readiness : :list) (check-name : :symbol))
   (let* ((diagnostics0
           (if (yuanxu-cicd-alist-ref graph 'valid? #f)
             '()
@@ -72,13 +70,12 @@
             (cons 'blocked-dependency-order diagnostics1))))
     (reverse diagnostics2)))
 
-;; : (-> YuanxuCicdCheck Symbol Symbol [Symbol] [Symbol] Alist Alist)
 (def (agentic-ai-lab-cicd-pipeline-run-step-fields check
-                                              check-name
-                                              status
-                                              unresolved-profile-refs
-                                              diagnostics
-                                              readiness)
+                                              (check-name : :symbol)
+                                              (status : :symbol)
+                                              (unresolved-profile-refs : :list)
+                                              (diagnostics : :list)
+                                              (readiness : :list))
   (yuanxu-cicd-field-rows/tail
    (agentic-ai-lab-cicd-check-durable-fields check)
    (schema +yuanxu-cicd-pipeline-run-schema+)
@@ -105,7 +102,6 @@
    (runtime-owner +yuanxu-cicd-marlin-runtime-owner+)
    (runtime-executed #f)))
 
-;; : (-> YuanxuCicdCheck Alist [PooSandboxProfile] Alist)
 (def (agentic-ai-lab-cicd-check->pipeline-run-step check
                                              graph
                                              . maybe-profile-catalog)
@@ -142,9 +138,7 @@
                                             diagnostics
                                             readiness)))
 
-;; : (forall (c p) (-> [c] Alist [p] Alist))
-;; : (-> [YuanxuCicdCheck] Alist [PooSandboxProfile] Alist)
-(def (agentic-ai-lab-cicd-pipeline-run-step-summary checks graph profile-catalog)
+(def (agentic-ai-lab-cicd-pipeline-run-step-summary (checks : :list) (graph : :list) profile-catalog) => :list
   (let* ((steps
           (map (lambda (check)
                  (agentic-ai-lab-cicd-check->pipeline-run-step
@@ -169,21 +163,18 @@
      (cons 'steps steps)
      (cons 'blocked-steps (reverse blocked-steps-rev)))))
 
-;; : (-> [Symbol] [Symbol])
-(def (agentic-ai-lab-cicd-symbol-list-unique values)
-  (delete-duplicates/hash values from-end?: #t))
+(def (agentic-ai-lab-cicd-symbol-list-unique (vals : :list))
+  (delete-duplicates/hash vals from-end?: #t))
 
-;; : (-> [Symbol] [Symbol] [Symbol])
-(def (agentic-ai-lab-cicd-symbols-into/rev values result)
+(def (agentic-ai-lab-cicd-symbols-into/rev (vals : :list) (result : :list))
   (cond
-   ((null? values) result)
+   ((null? vals) result)
    (else
     (agentic-ai-lab-cicd-symbols-into/rev
-     (cdr values)
-     (cons (car values) result)))))
+     (cdr vals)
+     (cons (car vals) result)))))
 
-;; : (-> [Alist] [Symbol] [Symbol])
-(def (agentic-ai-lab-cicd-pipeline-run-steps-diagnostics/rev steps diagnostics-rev)
+(def (agentic-ai-lab-cicd-pipeline-run-steps-diagnostics/rev (steps : :list) (diagnostics-rev : :list))
   (cond
    ((null? steps) diagnostics-rev)
    (else
@@ -195,14 +186,12 @@
 
 ;; Step diagnostics are aggregated at the pipeline level so result rows can be
 ;; audited without traversing every step.
-;; : (-> [Alist] [Symbol])
-(def (agentic-ai-lab-cicd-pipeline-run-steps-diagnostics steps)
+(def (agentic-ai-lab-cicd-pipeline-run-steps-diagnostics (steps : :list))
   (reverse (agentic-ai-lab-cicd-pipeline-run-steps-diagnostics/rev steps '())))
 
 ;; Pipeline diagnostics merge graph, step, and blocked-step facts into a
 ;; stable report-only list for user-interface and agent editing loops.
-;; : (-> Alist [Alist] [Symbol] [Symbol])
-(def (agentic-ai-lab-cicd-pipeline-run-diagnostics graph steps blocked-steps)
+(def (agentic-ai-lab-cicd-pipeline-run-diagnostics (graph : :list) (steps : :list) (blocked-steps : :list))
   (let* ((diagnostics0
           (agentic-ai-lab-cicd-symbols-into/rev
            (yuanxu-cicd-alist-ref graph 'diagnostics '())
@@ -219,8 +208,7 @@
 
 ;; Pipeline run status is a control-plane admission result. It stays blocked
 ;; when graph diagnostics or sandbox refs prevent a clean Marlin handoff.
-;; : (-> [Alist] Boolean)
-(def (agentic-ai-lab-cicd-pipeline-run-steps-admitted? steps)
+(def (agentic-ai-lab-cicd-pipeline-run-steps-admitted? (steps : :list)) => :boolean
   (cond
    ((null? steps) #t)
    ((eq? (yuanxu-cicd-alist-ref (car steps) 'status 'blocked)
@@ -228,8 +216,7 @@
     (agentic-ai-lab-cicd-pipeline-run-steps-admitted? (cdr steps)))
    (else #f)))
 
-;; : (-> Alist [Alist] Symbol)
-(def (agentic-ai-lab-cicd-pipeline-run-status graph steps)
+(def (agentic-ai-lab-cicd-pipeline-run-status (graph : :list) (steps : :list)) => :symbol
   (if (and (yuanxu-cicd-alist-ref graph 'valid? #f)
            (agentic-ai-lab-cicd-pipeline-run-steps-admitted? steps))
     'admitted
@@ -237,7 +224,6 @@
 
 ;; The pipeline run is the concrete, inspectable plan produced from a
 ;; check-map. It includes DAG order, steps, and handoff status but no output.
-;; : (-> YuanxuCicdCheckMap [PooSandboxProfile] Alist)
 (def (agentic-ai-lab-cicd-check-map->pipeline-run check-map . maybe-profile-catalog)
   (yuanxu-cicd-require "pipeline run requires a cicd check-map"
                          (yuanxu-cicd-check-map? check-map)
@@ -282,8 +268,7 @@
 
 ;; Pipeline results summarize the projected run. They are the tutorial-facing
 ;; "what would this produce" surface before a runtime returns real outputs.
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-cicd-pipeline-run->result run)
+(def (agentic-ai-lab-cicd-pipeline-run->result (run : :list))
   (let* ((blocked-steps
           (yuanxu-cicd-alist-ref run 'blocked-steps '()))
          (diagnostics
@@ -311,7 +296,6 @@
 
 ;; The check-map shortcut keeps callers on the public object surface when they
 ;; only need the result projection rather than the full run step payload.
-;; : (-> YuanxuCicdCheckMap [PooSandboxProfile] Alist)
 (def (agentic-ai-lab-cicd-check-map->pipeline-result check-map
                                                 . maybe-profile-catalog)
   (let (profile-catalog (if (null? maybe-profile-catalog)

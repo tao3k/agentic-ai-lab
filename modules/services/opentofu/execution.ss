@@ -28,10 +28,10 @@
         (else value)))
 
 ;; Construct one field at the JSON boundary; configuration remains a POO value.
-(def (json-field key value) (list->hash-table (list (cons key value))))
+(def (json-field (key : :string) value) (list->hash-table (list (cons key value))))
 
 ;; Render the admitted receiver using the selected Provider's resource metadata.
-(def (configuration job checked local?)
+(def (configuration (job :~ object?) (checked :~ object?) (local? : :boolean))
   (let* ((provider (.get job provider))
          (kind (.get job resource-kind))
          (resource (.ref (.get provider types resources) kind))
@@ -68,7 +68,7 @@
 ;; even when Schema/source freshness was lost after apply started.
 ;; The engine belongs to the immutable output that produced this Schema.
 ;; Missing engines refuse before workspace writes; PATH is never a fallback.
-(def (provider-command provider)
+(def (provider-command (provider :~ object?)) => :list
   (let (command (path-expand "engine/bin/tofu" (.get provider source value)))
     (unless (file-exists? command)
       (error "build-required: selected Provider artifact has no OpenTofu engine" command))
@@ -86,12 +86,12 @@
 
 ;; Recheck package identity and source metadata at every forward-effect boundary.
 ;; Cleanup bypasses this guard and retains this execution's admitted command.
-(def (execution-current! job)
+(def (execution-current! (job :~ object?))
   (when (.get job package-current) ((.get job package-current)))
   ((.get job publication context admit-current)))
 
 ;; Interpret one guarded Task through the existing Ops process boundary.
-(def (run-opentofu-task task)
+(def (run-opentofu-task (task :~ object?))
   (when (.get task guard-current?) (execution-current! (.get task owner)))
   (let (result (run-script task))
     (when (.get task guard-current?) (execution-current! (.get task owner)))
@@ -105,13 +105,13 @@
   environment: (.+ (.o TF_IN_AUTOMATION: "1" CHECKPOINT_DISABLE: "1") (.get owner environment))
   .run: (lambda () (run-opentofu-task task)))
 ;; Specialize Funflow's Task without introducing another execution protocol.
-(def (execution-task owner-value arguments-value dependencies)
+(def (execution-task (owner-value :~ object?) (arguments-value : :list) (dependencies : :list))
   (.cc OpenTofuTask. 'owner owner-value 'arguments arguments-value 'needs dependencies))
 
 ;; Check the selected closure, including exceptional cleanup, before writes.
 ;; Arguments may be refined, but Task command/owner overrides cannot silently
 ;; detach execution from the Provider artifact admitted for this receiver.
-(def (admit-execution-tasks! job projection)
+(def (admit-execution-tasks! (job :~ object?) (projection :~ object?))
   (def program (provider-timeout-program (.get job provider)))
   (for-each
     (lambda (name)
@@ -175,7 +175,7 @@
   provider-name: 'null resource-kind: 'null_resource resource-name: "hello")
 
 ;; Check the final task graph before starting the evaluator or admitting effects.
-(def (run-execution job work-directory)
+(def (run-execution (job :~ object?) work-directory)
   (def publication (.get job publication))
   (unless publication (error "selected publication must be bound before execution"))
   (def baseline (.get publication value))
@@ -193,7 +193,7 @@
       (lambda () (run-published-execution publication job input-projection work-directory))))
   (finish))
 
-(def (run-published-execution publication job input-projection work-directory)
+(def (run-published-execution (publication :~ object?) (job :~ object?) (input-projection :~ object?) work-directory)
   ;; Publication validates the candidate and can return a different receiver.
   (defvalues (admission-evidence checked failure)
     (.call publication .publish (.get job previous) job))
@@ -230,7 +230,7 @@
 (def selected-publication
   (module-binding-action "tao3k/yuanxu/admission/publication" 'selected-export-publication))
 
-(def (opentofu-execution selection owner name)
+(def (opentofu-execution (selection :~ object?) owner name)
   (let (publication (selected-publication (list selection owner name)))
     (.cc (.get publication value) 'publication publication
          'package-current (.get selection package-current))))

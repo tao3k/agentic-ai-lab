@@ -31,23 +31,25 @@
         agentic-ai-lab-search-node-output-domain
         agentic-ai-lab-search-node-flow)
 
-(def (agentic-ai-lab-search-kind? value expected)
-  (and (object? value)
-       (with-catch
-        (lambda (_) #f)
-        (lambda () (eq? (.ref value 'kind) expected)))))
+(def (agentic-ai-lab-search-kind? value (expected : :symbol)) => :boolean
+  (if (and (object? value)
+           (with-catch
+            (lambda (_) #f)
+            (lambda () (eq? (.ref value 'kind) expected))))
+    #t #f))
 
-(def (agentic-ai-lab-search-stage? value)
+(def (agentic-ai-lab-search-stage? value) => :boolean
   (agentic-ai-lab-search-kind? value 'search-stage))
 
-(def (agentic-ai-lab-search-composition? value)
+(def (agentic-ai-lab-search-composition? value) => :boolean
   (agentic-ai-lab-search-kind? value 'search-composition))
 
-(def (agentic-ai-lab-search-strategy? value)
+(def (agentic-ai-lab-search-strategy? value) => :boolean
   (agentic-ai-lab-search-kind? value 'search-strategy))
 
-(def (agentic-ai-lab-search-node? value)
-  (or (agentic-ai-lab-search-stage? value) (agentic-ai-lab-search-composition? value)))
+(def (agentic-ai-lab-search-node? value) => :boolean
+  (if (or (agentic-ai-lab-search-stage? value) (agentic-ai-lab-search-composition? value))
+    #t #f))
 
 (def (agentic-ai-lab-search-node-input-domain node)
   (unless (agentic-ai-lab-search-node? node)
@@ -64,12 +66,13 @@
     (error "expected a POO Search node" node))
   (.ref node 'flow))
 
-(def (agentic-ai-lab-valid-search-stage-role? role)
-  (and (object? role)
-       (with-catch
-        (lambda (_) #f)
-        (lambda () (memq (.ref role 'search/stage-role)
-                         '(acquisition refinement reasoning projection))))))
+(def (agentic-ai-lab-valid-search-stage-role? role) => :boolean
+  (if (and (object? role)
+           (with-catch
+            (lambda (_) #f)
+            (lambda () (memq (.ref role 'search/stage-role)
+                             '(acquisition refinement reasoning projection)))))
+    #t #f))
 
 (def (agentic-ai-lab-search-stage name operation arguments input-domain output-domain role
                         . maybe-metadata)
@@ -100,7 +103,7 @@
              (metadata (if (null? maybe-metadata) '() (car maybe-metadata)))))
      (supers role agentic-ai-lab-search-stage-prototype))))
 
-(def (agentic-ai-lab-search-composition name mode children flow metadata)
+(def (agentic-ai-lab-search-composition (name : :symbol) (mode : :symbol) (children : :pair) flow (metadata : :list))
   (poo-core-role-object
    (slots ((name name)
            (mode mode)
@@ -184,7 +187,7 @@
 ;;; Search observations reuse Agentic AI Lab's temporal-causality authority.  The
 ;;; factor name is the event kind; the candidate identity is the payload.
 (def (agentic-ai-lab-search-factor-observation
-      identity subject factor candidate-identity logical-position
+      (identity : :string) subject factor candidate-identity logical-position
       provenance-identity causal-parent-identities modality committed?)
   (unless (agentic-ai-lab-search-stage? factor)
     (error "Search factor observation requires a POO Search stage" factor))

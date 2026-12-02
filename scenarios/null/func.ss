@@ -3,7 +3,7 @@
 (import :clan/poo/object "./types.ss" "./objects.ss"
         (only-in :tao3k/agentic-ai-lab/modules/services/opentofu/objects agentic-ai-lab-opentofu-provider-from-directory))
 (export null-scope)
-(def (null-scope directory)
+(def (null-scope (directory : :string))
   (def selected-provider (agentic-ai-lab-opentofu-provider-from-directory directory))
   (unless (eq? (.get selected-provider status) 'ready)
     (error "Null provider package build required" directory))

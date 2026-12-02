@@ -30,16 +30,13 @@
            (capability capability)
            (task-kind (task-kind task)))))
 
-;; : (-> TaskFamilyRegistry Strategy RuntimeAdapter PlanNode Boolean)
-(def (validate-plan-node task-registry strategy adapter node)
+(def (validate-plan-node task-registry strategy adapter (node :~ plan-node?))
   (validate-step task-registry strategy adapter (plan-node-step node)))
 
-;; : (-> TaskFamilyRegistry Strategy RuntimeAdapter Step Boolean)
 (def (validate-step task-registry strategy adapter step)
   (when (task? step)
     (validate-task task-registry strategy adapter step)))
 
-;; : (-> TaskFamilyRegistry Strategy RuntimeAdapter Task Boolean)
 (def (validate-task task-registry strategy adapter task)
   (let ((capability (task-capability-in task-registry task)))
     (unless (memq capability (strategy-capabilities strategy))

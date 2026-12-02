@@ -28,8 +28,7 @@
 (def executable-transition-receipt-schema
   'agentic-ai-lab.ai-security.executable-transition-receipt.v1)
 
-;; : (-> Object String)
-(def (canonical-digest value)
+(def (canonical-digest value) => :string
   (string-append
    "sha256:"
    (hex-encode
@@ -38,11 +37,13 @@
       (call-with-output-string
        (lambda (port) (write value port))))))))
 
-;; : (-> Symbol MaybeSymbol Symbol Symbol Symbol Symbol Symbol Symbol String String [Symbol] [Symbol] PooAgentActionEvidenceEnvelope)
 (def (agentic-ai-lab-agent-action-evidence-envelope
-      action-id parent-action-id observation-event-id recovery-decision-id
-      actor-identity tool-identity capability-id effect-domain evidence-root
-      trace-parent-root requested-effects allowed-effects)
+      action-id parent-action-id observation-event-id
+      recovery-decision-id actor-identity
+      tool-identity capability-id
+      effect-domain (evidence-root : :string)
+      (trace-parent-root : :string) (requested-effects : :list)
+      (allowed-effects : :list))
   (let ((action-id-value action-id)
         (parent-action-id-value parent-action-id)
         (observation-event-id-value observation-event-id)
@@ -71,8 +72,7 @@
         (requested-effects requested-effect-values)
         (allowed-effects allowed-effect-values))))
 
-;; : (-> PooAgentActionEvidenceEnvelope Alist)
-(def (agentic-ai-lab-agent-action-evidence-envelope->projection envelope)
+(def (agentic-ai-lab-agent-action-evidence-envelope->projection envelope) => :list
   (unless (eq? (.ref envelope 'kind)
                'agentic-ai-lab-agent-action-evidence-envelope)
     (error "projection requires AgentActionEvidenceEnvelope" envelope))
@@ -92,10 +92,10 @@
    (cons 'requestedEffects (.ref envelope 'requested-effects))
    (cons 'allowedEffects (.ref envelope 'allowed-effects))))
 
-;; : (-> [Symbol] Symbol [Symbol] MaybeSymbol String PooAiSecurityTransitionPolicy)
 (def (agentic-ai-lab-ai-security-transition-policy
-      granted-capabilities expected-tool-identity allowed-effect-domains
-      expected-parent-action-id expected-trace-parent-root)
+      (granted-capabilities : :list) expected-tool-identity
+      (allowed-effect-domains : :list) expected-parent-action-id
+      (expected-trace-parent-root : :string))
   (let ((granted-capability-values granted-capabilities)
         (expected-tool-identity-value expected-tool-identity)
         (allowed-effect-domain-values allowed-effect-domains)
@@ -110,8 +110,7 @@
         (expected-parent-action-id expected-parent-action-id-value)
         (expected-trace-parent-root expected-trace-parent-root-value))))
 
-;; : (-> PooAgentActionEvidenceEnvelope List)
-(def (envelope-identity envelope)
+(def (envelope-identity envelope) => :list
   (list action-evidence-envelope-schema
         "1"
         (.ref envelope 'action-id)
@@ -127,36 +126,32 @@
         (.ref envelope 'requested-effects)
         (.ref envelope 'allowed-effects)))
 
-;; : (-> Symbol Boolean String PooAiSecurityInvariantEvidence)
-(def (invariant-receipt name satisfied reason)
+(def (invariant-receipt (name : :symbol) (satisfied : :boolean) (reason : :string))
   (let (reason-value reason)
     (.o (kind 'agentic-ai-lab-ai-security-invariant-evidence)
         (invariant name)
         (satisfied? satisfied)
         (reason reason-value))))
 
-;; : (-> PooAiSecurityInvariantEvidence List)
-(def (invariant-identity invariant)
+(def (invariant-identity invariant) => :list
   (list (.ref invariant 'invariant)
         (.ref invariant 'satisfied?)
         (.ref invariant 'reason)))
 
-;; : (-> [PooAiSecurityInvariantEvidence] [Symbol])
-(def (failed-invariants invariants)
+(def (failed-invariants (invariants : :list))
   (filter-map
    (lambda (invariant)
      (and (not (.ref invariant 'satisfied?))
           (.ref invariant 'invariant)))
    invariants))
 
-;; : (-> Symbol Boolean String String POOObject)
-(def (described-invariant name accepted? accepted-reason rejected-reason)
+(def (described-invariant (name : :symbol) (accepted? : :boolean)
+                          (accepted-reason : :string) (rejected-reason : :string))
   (invariant-receipt name
                      accepted?
                      (if accepted? accepted-reason rejected-reason)))
 
 ;;; Reference transition: evaluate the full invariant set and return an auditable denial or acceptance receipt.
-;; : (-> PooAgentActionEvidenceEnvelope PooAiSecurityTransitionPolicy PooAiSecurityTransitionReceipt)
 (def (agentic-ai-lab-ai-security-reference-transition envelope policy)
   (unless (eq? (.ref envelope 'kind)
                'agentic-ai-lab-agent-action-evidence-envelope)
@@ -165,22 +160,27 @@
                'agentic-ai-lab-ai-security-transition-policy)
     (error "reference transition requires TransitionPolicy" policy))
   (let* ((capability-ok
-          (and (member (.ref envelope 'capability-id)
-                       (.ref policy 'granted-capabilities))
-               #t))
+          (if (member (.ref envelope 'capability-id)
+                      (.ref policy 'granted-capabilities))
+            #t
+            #f))
          (tool-ok
           (equal? (.ref envelope 'tool-identity)
                   (.ref policy 'expected-tool-identity)))
          (effect-ok
-          (and (member (.ref envelope 'effect-domain)
-                       (.ref policy 'allowed-effect-domains))
-               (yuanxu-set-subset? (.ref envelope 'requested-effects)
-                                     (.ref envelope 'allowed-effects))))
+          (if (and (member (.ref envelope 'effect-domain)
+                           (.ref policy 'allowed-effect-domains))
+                   (yuanxu-set-subset? (.ref envelope 'requested-effects)
+                                       (.ref envelope 'allowed-effects)))
+            #t
+            #f))
          (causal-ok
-          (and (equal? (.ref envelope 'parent-action-id)
-                       (.ref policy 'expected-parent-action-id))
-               (equal? (.ref envelope 'trace-parent-root)
-                       (.ref policy 'expected-trace-parent-root))))
+          (if (and (equal? (.ref envelope 'parent-action-id)
+                           (.ref policy 'expected-parent-action-id))
+                   (equal? (.ref envelope 'trace-parent-root)
+                           (.ref policy 'expected-trace-parent-root)))
+            #t
+            #f))
          (invariants
           (list
            (described-invariant
@@ -225,8 +225,7 @@
         (output-digest output-digest-value)
         (trace-root trace-root-value)))))
 
-;; : (-> PooAiSecurityTransitionReceipt List)
-(def (receipt-identity receipt)
+(def (receipt-identity receipt) => :list
   (list (.ref receipt 'schema)
         (.ref receipt 'schema-version)
         (.ref receipt 'envelope-digest)
@@ -236,8 +235,7 @@
         (.ref receipt 'output-digest)
         (.ref receipt 'trace-root)))
 
-;; : (-> PooAgentActionEvidenceEnvelope PooAiSecurityTransitionPolicy PooAiSecurityTransitionReceipt Boolean)
-(def (agentic-ai-lab-ai-security-transition-replay-valid? envelope policy receipt)
+(def (agentic-ai-lab-ai-security-transition-replay-valid? envelope policy receipt) => :boolean
   (equal? (receipt-identity
            (agentic-ai-lab-ai-security-reference-transition envelope policy))
           (receipt-identity receipt)))
@@ -251,6 +249,5 @@
   (execute agentic-ai-lab-ai-security-reference-transition)
   (replay-valid? agentic-ai-lab-ai-security-transition-replay-valid?))
 
-;; : (-> [POOObject] PooAiSecurityTransitionEngine)
 (def (agentic-ai-lab-ai-security-transition-engine . policy-prototypes)
   (.mix policy-prototypes agentic-ai-lab-ai-security-transition-prototype))

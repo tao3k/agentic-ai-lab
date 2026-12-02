@@ -12,7 +12,7 @@
 (def Match "The matching content does not complete the Task.")
 (def Explore "The model can\nadd another hypothesis without changing its program.")
 (def Duties "Reading =mode: fast= narrows the current-content question. It does not resolve\nwhether the original Attempt wrote the file, whether every planned path changed,\nwhether another writer can still act, or whether the Task's acceptance checks hold.")
-(def (depict id-value facet-value referent-value family-value state-value intent-value title-value detail-value action-value quotation-value)
+(def (depict (id-value : :symbol) (facet-value : :symbol) (referent-value : :symbol) (family-value : :symbol) (state-value : :symbol) (intent-value : :symbol) (title-value : :string) (detail-value : :string) (action-value : :string) (quotation-value : :string))
   (.o identity: id-value question: 'what-can-we-know target: Fixture facet: facet-value referent: referent-value
     glyph: (string-append "dev/d2/examples/recovery-first-observation/assets/" (symbol->string id-value) ".svg")
     title: title-value explanation: detail-value
@@ -39,7 +39,7 @@
       "Task / keep it open" "Do not repeat the edit yet."
       "An open folder retains questions about origin, the whole change and acceptance; it is not a progress score." Duties)))
 (def RecoveryNeeds (map (lambda (p) (.o question: 'what-can-we-know target: Fixture facet: (.ref p 'facet))) TeachingItems))
-(def (rel id-value from-value to-value role-value label-value quotation-value (meaning-value (.o)))
+(def (rel (id-value : :symbol) (from-value : :symbol) (to-value : :symbol) (role-value : :symbol) (label-value : :string) (quotation-value : :string) (meaning-value (.o)))
   (.o identity: id-value from: from-value to: to-value role: role-value label: label-value
     meaning: meaning-value style: (if (memq role-value '(basis uncertainty)) "support" "flow")
     propagates?: #t source: Org excerpt: quotation-value))

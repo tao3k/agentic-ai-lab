@@ -18,7 +18,7 @@
 (def root (getenv "AGENTIC_AI_LAB_NIX_C_API_ROOT"))
 (def nix (getenv "AGENTIC_AI_LAB_NIX_C_API_CLI"))
 (def cli-calls 0)
-(def (runtime-cli expression (registration? #f))
+(def (runtime-cli (expression : :string) (registration? : :boolean := #f))
   (set! cli-calls (1+ cli-calls))
   ;; Match the existing expression Source's nix-instantiate evaluation mode.
   ;; `nix eval` defaults to pure evaluation and is a different protocol.
@@ -27,18 +27,19 @@
                       (if registration? '("--read-write-mode") '()))
     stdin-redirection: #f stderr-redirection: #f
     coprocess: read-all-as-string check-status: #t))
-(def (write-input path text)
+(def (write-input (path : :string) (text : :string))
   (call-with-output-file (list path: path truncate: #t) (cut display text <>)))
-(def (assert label condition)
+(def (assert (label : :symbol) condition)
   (unless condition (error "Nix C API qualification failed" label))
   (displayln "ASSERT-OK " label))
-(def (rejected? thunk)
-  (with-catch
-    (lambda (failure)
-      (let (message (call-with-output-string (cut display-exception failure <>)))
-        (and (string-contains message "stale selected build input") #t)))
-    (lambda () (thunk) #f)))
-(def (timed backend round phase thunk)
+(def (rejected? (thunk : :procedure)) => :boolean
+  (if (with-catch
+        (lambda (failure)
+          (let (message (call-with-output-string (cut display-exception failure <>)))
+            (and (string-contains message "stale selected build input") #t)))
+        (lambda () (thunk) #f))
+    #t #f))
+(def (timed (backend : :symbol) (round : :fixnum) phase (thunk : :procedure))
   (let* ((start (real-time)) (result (thunk)) (seconds (- (real-time) start)))
     (displayln "NIX-API-TIMING " backend " round=" round
                " phase=" phase " seconds=" seconds)
@@ -59,8 +60,8 @@
                       (.get (.call OpenTofuScope. .build-inputs candidate) providers))))))
 (def read-options
   (JSONReadOptions key-as-symbol: #t object-as-hash: #t array-as-vector: #t))
-(def (field json name) (hash-ref (string->json json read-options) name))
-(def (admit candidate evaluated)
+(def (field (json : :string) (name : :symbol)) (hash-ref (string->json json read-options) name))
+(def (admit candidate (evaluated : :string))
   ;; Same generated Contracts and lazy artifact reader as the current CLI route.
   (.def (Module @ OpenTofuScope.)
     config: =>.+ (.o artifact: (field evaluated 'output)))
@@ -70,7 +71,7 @@
     (assert 'awscc-not-selected (not (.has? (.get Module modules) awscc)))
     evidence))
 
-(def (provider-environment directory (package-set #f))
+(def (provider-environment (directory : :string) (package-set #f))
   (string-append
     (if package-set
       (string-append "let pkgs = import " package-set " {}; ")
@@ -87,14 +88,14 @@
     "providers = selection.providers; version = builtins.nixVersion; "
     "stamp = import " (path-expand "stamp.nix" directory) "; }; "))
 
-(def (provider-expression directory)
+(def (provider-expression (directory : :string)) => :string
   (string-append (provider-environment directory)
     "in input: let selection = builtins.fromJSON input; "
     "in receipt selection (makePackage selection)"))
 
 ;; Both exports share the exact same environment, constructor and receipt.
 ;; WHNF probes are explicit force points, not a claim to exhaust lazy imports.
-(def (provider-exports directory (package-set #f))
+(def (provider-exports (directory : :string) (package-set #f)) => :string
   (string-append (provider-environment directory package-set)
     "in { providerArtifacts = input: let selection = builtins.fromJSON input; "
     "in receipt selection (makePackage selection); "
@@ -108,7 +109,7 @@
 ;; This bounded expression fixture has an explicit complete import closure.
 ;; Reuse the production currentness checker; do not claim automatic FFI input
 ;; discovery or flake fingerprint support from this experiment.
-(def (observe-inputs directory)
+(def (observe-inputs (directory : :string)) => :list
   (map (lambda (path) (cons path (module-source-read path)))
     (cons (path-expand "stamp.nix" directory)
       (map (cut path-expand <> root)
@@ -118,13 +119,13 @@
           "t/fixtures/opentofu/aws-5.100.0/package.nix"
           "modules/services/opentofu/nix/provider-schema.nix"
           "modules/services/opentofu/nix/provider-artifacts.nix")))))
-(def (checked-query observations query)
+(def (checked-query (observations : :list) (query : :procedure))
   (module-source-admit-current! observations)
   (let (result (query))
     (module-source-admit-current! observations)
     result))
 
-(def (nix-api-suite call-with-nix-session session-query session-calls)
+(def (nix-api-suite (call-with-nix-session : :procedure) (session-query : :procedure) (session-calls : :procedure))
   (test-suite "Installed Gerbil / matched Nix C API and CLI"
     (test-case "minimum-version compatibility, not equality with the receipt version"
       (assert 'older-version-refused (not (supported-version? "2.33.99")))
@@ -154,10 +155,10 @@
           (def observations (observe-inputs directory))
           (def aws (demand AwsOnly))
           (def aws-null (demand AwsNull))
-          (def (cli input (registration? #f))
+          (def (cli (input : :string) (registration? : :boolean := #f))
             (checked-query observations
               (lambda () (runtime-cli (string-append "(" expression ") " (json->string input)) registration?))))
-          (def (measure-cli number)
+          (def (measure-cli (number : :fixnum))
             (let* ((parent (timed 'cli number 'aws-cold (cut cli aws)))
                    (parent-hot (timed 'cli number 'aws-hot (cut cli aws)))
                    (child (timed 'cli number 'null-cold (cut cli aws-null)))
@@ -165,7 +166,7 @@
               (assert 'cli-aws-hot-equal (equal? parent parent-hot))
               (assert 'cli-null-hot-equal (equal? child child-hot))
               (cons parent child)))
-          (def (round number)
+          (def (round (number : :fixnum))
             (displayln "NIX-API-PHASE round=" number) (force-output)
             ;; Alternate backend order without clearing shared Nix/OS caches.
             (def early-cli (and (even? number) (measure-cli number)))
@@ -175,7 +176,7 @@
                 (displayln "NIX-API-TIMING c-api round=" number
                            " phase=session-open seconds=" (- (real-time) started))
                 (force-output)
-                (def (query input)
+                (def (query (input : :string))
                   (checked-query observations (lambda () (session-query session input))))
                 (.def (Parent receiver [])
                   candidate: AwsOnly

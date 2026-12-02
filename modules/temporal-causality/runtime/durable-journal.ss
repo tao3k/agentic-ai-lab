@@ -7,20 +7,20 @@
         :std/db/interface
         (only-in :std/crypto/digest sha256) (only-in :std/encoding/hex hex-encode)
         (only-in :tao3k/agentic-ai-lab/modules/workflow/runtime/scheme-wire scheme-wire-read))
-(export journal-open journal-close! journal-closed? journal-input journal-get journal-put! journal-evidence!
+(export journal-state journal-open journal-close! journal-closed? journal-input journal-get journal-put! journal-evidence!
         journal-receive! journal-begin! journal-commit! journal-abort! journal-rows
         journal-terminal! journal-verify! journal-epoch journal-active? journal-pack journal-unpack journal-hash journal-cut!)
-(def (journal-hash value) (string-append "sha256:" (hex-encode (sha256 (string->utf8 value)))))
+(def (journal-hash (value : :string)) => :string (string-append "sha256:" (hex-encode (sha256 (string->utf8 value)))))
 ;;; Emit the existing v1 wire bytes directly instead of allocating an encoded
 ;;; tree and traversing it again. All values use ONE output port: no fragment
 ;;; ports, retained object caches, or repeated copies through ancestor strings.
 ;;; The original depth bound applies independently to every visited occurrence.
 (def (journal-pack value)
-  (def (emit x depth port)
+  (def (emit x (depth : :fixnum) port)
     (when (> depth 40) (error "Journal value depth"))
     (def (next v) (emit v (+ depth 1) port))
-    (def (sequence values)
-      (for-each (lambda (v) (display " " port) (next v)) values))
+    (def (sequence (items : :list))
+      (for-each (lambda (v) (display " " port) (next v)) items))
     (cond
      ((object? x)
       (display "(list \"poo\" (list" port)
@@ -63,21 +63,26 @@
     ((list) (map decode (cadr x))) ((vector) (list->vector (map decode (cadr x))))
     ((pair) (cons (decode (cadr x)) (decode (caddr x))))
     (else (error "Unknown inert journal tag"))))
-(def (journal-unpack value) (decode (scheme-wire-read value)))
+(def (journal-unpack (value : :string)) (decode (scheme-wire-read value)))
 (defstruct journal-state (db owner epoch active key poisoned? cut closed?) final: #t)
 (def (state host (allow-closed? #f))
   (let (s (.ref host 'private-journal))
     (unless (journal-state? s) (error "Invalid durable journal"))
-    (when (and (journal-state-closed? s) (not allow-closed?)) (error "Journal is closed"))
-    (unless (or (journal-state-closed? s) (eq? (journal-state-owner s) (current-thread)))
-      (error "Journal requires serialized owner")) s))
-(def (exec s text . args) (DB-exec! (journal-state-db s) text args))
+    (using (s :- journal-state)
+      (when (and (journal-state-closed? s) (not allow-closed?)) (error "Journal is closed"))
+      (unless (or (journal-state-closed? s) (eq? (journal-state-owner s) (current-thread)))
+        (error "Journal requires serialized owner"))
+      s)))
+(def (exec s text . args)
+  (using ((s :- journal-state) (text : :string))
+    (DB-exec! (journal-state-db s) text args)))
 (def (query s text . args)
-  (map (lambda (row) (if (vector? row) row (vector row))) (DB-query (journal-state-db s) text args)))
-(def (fence! s)
+  (using ((s :- journal-state) (text : :string))
+    (map (lambda (row) (if (vector? row) row (vector row))) (DB-query (journal-state-db s) text args))))
+(def (fence! (s : journal-state))
   (unless (= (journal-state-epoch s) (vector-ref (car (query s "SELECT epoch FROM owner WHERE id=1")) 0))
     (error "Durable owner epoch superseded")))
-(def (journal-open path)
+(def (journal-open (path : :string))
   (let* ((db (new-db (sqlite-open path))) (s (make-journal-state db (current-thread) 0 #f #f #f #f #f)))
     (exec s "PRAGMA journal_mode=WAL") (exec s "PRAGMA synchronous=FULL")
     (exec s "PRAGMA busy_timeout=5000")
@@ -93,9 +98,9 @@
     (set! (journal-state-epoch s) (vector-ref (car (query s "SELECT epoch FROM owner WHERE id=1")) 0))
     (exec s "COMMIT")
     (.o kind: 'temporal.durable-journal.v1 private-journal: s)))
-(def (journal-closed? host)
-  (journal-state-closed? (.ref host 'private-journal)))
-(def (journal-close! host)
+(def (journal-closed? host) => :boolean
+  (if (journal-state-closed? (.ref host 'private-journal)) #t #f))
+(def (journal-close! host) => :boolean
   (let (s (state host #t))
     (unless (journal-state-closed? s)
       (dynamic-wind void
@@ -111,7 +116,8 @@
           (set! (journal-state-cut s) #f))))
     #t))
 (def (journal-epoch host) (journal-state-epoch (state host)))
-(def (journal-active? host) (journal-state-active (state host)))
+(def (journal-active? host) => :boolean
+  (if (journal-state-active (state host)) #t #f))
 (def (journal-cut! host hook) (set! (journal-state-cut (state host)) hook))
 (def (cut! s stage (id (journal-state-key s))) (when (journal-state-cut s) ((journal-state-cut s) stage id)))
 (def (journal-get host key (evidence? #f))
@@ -119,14 +125,14 @@
     (and (pair? rows) (let* ((row (car rows)) (bytes (vector-ref row 0)))
       (unless (equal? (journal-hash bytes) (vector-ref row 1)) (error "Journal payload digest mismatch"))
       (journal-unpack bytes)))))
-(def (journal-put! host key value)
+(def (journal-put! host (key : :string) value)
   (let* ((s (state host)) (bytes (journal-pack value)))
     (unless (journal-state-active s) (error "Durable state requires fenced transaction"))
     (fence! s)
     (exec s "INSERT INTO state VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET payload=excluded.payload,digest=excluded.digest"
       key bytes (journal-hash bytes))
     (exec s "INSERT INTO versions(event,k,payload,digest) VALUES(?,?,?,?)" (journal-state-key s) key bytes (journal-hash bytes))))
-(def (journal-evidence! host key value)
+(def (journal-evidence! host (key : :string) value)
   (let* ((s (state host)) (bytes (journal-pack value)) (old (journal-get host key #t)))
     (when (and old (not (equal? (journal-pack old) bytes))) (error "Original evidence cannot be replaced"))
     (unless old
@@ -141,7 +147,7 @@
           (exec s "INSERT INTO evidence VALUES(?,?,?)" key bytes (journal-hash bytes))
           (exec s "COMMIT"))))
     value))
-(def (journal-receive! host id value)
+(def (journal-receive! host (id : :string) value)
   (let* ((s (state host)) (bytes (journal-pack value)) (dg (journal-hash bytes)))
     (when (journal-state-active s) (error "Inbox admission must precede decision transaction"))
     (exec s "BEGIN IMMEDIATE")
@@ -151,7 +157,7 @@
           (when (and (pair? old) (not (equal? dg (vector-ref (car old) 0)))) (error "Inbox identity substitution"))
           (exec s "INSERT OR IGNORE INTO inbox VALUES(?,?,?,'pending',?)" id bytes dg (journal-state-epoch s)))
         (exec s "COMMIT") (cut! s 'after-receive id)))))
-(def (journal-begin! host id)
+(def (journal-begin! host (id : :string))
   (let (s (state host))
     (when (or (journal-state-active s) (journal-state-poisoned? s)) (error "Restart poisoned/nested journal owner"))
     (exec s "BEGIN IMMEDIATE")
@@ -177,7 +183,7 @@
     (set! (journal-state-active s) #f) (set! (journal-state-poisoned? s) #t)))
 ;;; Normal command admission needs one identity, not decoded copies of every
 ;;; historical input. Verify the selected original bytes before exposing them.
-(def (journal-input host id)
+(def (journal-input host (id : :string))
   (let* ((s (state host))
          (rows (query s "SELECT id,payload,digest,status,epoch FROM inbox WHERE id=?" id)))
     (and (pair? rows)
@@ -186,7 +192,7 @@
         (.o id: (vector-ref row 0) payload: (journal-unpack bytes)
             status: (vector-ref row 3) epoch: (vector-ref row 4))))))
 
-(def (journal-rows host)
+(def (journal-rows host) => :list
   (let (s (state host))
     (map (lambda (row)
       (let (payload-bytes (vector-ref row 1))

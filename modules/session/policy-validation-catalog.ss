@@ -31,23 +31,24 @@
         agentic-ai-lab-session-communication-target-diagnostics/rev
         agentic-ai-lab-session-hook-inheritance-diagnostics/rev)
 
-;; : (-> PooSessionPolicy PooSessionToolAttempt Boolean)
-(def (agentic-ai-lab-session-agent-tool-attempt-allowed? policy attempt)
-  (agentic-ai-lab-session-tool-permission-policy-allows?
-   policy
-   (agentic-ai-lab-session-policy-tool-attempt-tool-ref attempt)
-   (agentic-ai-lab-session-policy-tool-attempt-action attempt)))
+(def (agentic-ai-lab-session-agent-tool-attempt-allowed? policy (attempt : :list)) => :boolean
+  (if (agentic-ai-lab-session-tool-permission-policy-allows?
+       policy
+       (agentic-ai-lab-session-policy-tool-attempt-tool-ref attempt)
+       (agentic-ai-lab-session-policy-tool-attempt-action attempt))
+    #t
+    #f))
 
-;; : (-> PooSessionPolicy PooSessionToolAttempt Boolean)
-(def (agentic-ai-lab-session-hook-tool-attempt-allowed? policy attempt)
-  (agentic-ai-lab-session-hook-tool-permission-policy-allows?
-   policy
-   (agentic-ai-lab-session-policy-tool-attempt-trigger-ref attempt)
-   (agentic-ai-lab-session-policy-tool-attempt-tool-ref attempt)
-   (agentic-ai-lab-session-policy-tool-attempt-action attempt)))
+(def (agentic-ai-lab-session-hook-tool-attempt-allowed? policy (attempt : :list)) => :boolean
+  (if (agentic-ai-lab-session-hook-tool-permission-policy-allows?
+       policy
+       (agentic-ai-lab-session-policy-tool-attempt-trigger-ref attempt)
+       (agentic-ai-lab-session-policy-tool-attempt-tool-ref attempt)
+       (agentic-ai-lab-session-policy-tool-attempt-action attempt))
+    #t
+    #f))
 
-;; : (-> Symbol PooSessionToolAttempt Alist)
-(def (agentic-ai-lab-session-tool-attempt-diagnostic code attempt)
+(def (agentic-ai-lab-session-tool-attempt-diagnostic (code : :symbol) (attempt : :list))
   (agentic-ai-lab-session-policy-diagnostic
    code
    (agentic-ai-lab-session-policy-tool-attempt-principal-ref attempt)
@@ -62,22 +63,18 @@
          (cons 'resource-ref
                (agentic-ai-lab-session-policy-tool-attempt-resource-ref attempt)))))
 
-;; : (-> Alist MaybeToolCatalogValidationRow)
-(def (agentic-ai-lab-session-tool-catalog-validation metadata)
+(def (agentic-ai-lab-session-tool-catalog-validation (metadata : :list))
   (agentic-ai-lab-session-validation-alist-ref metadata 'tool-catalog-validation #f))
 
-;; : (-> MaybeToolCatalogValidationRow Boolean)
-(def (agentic-ai-lab-session-tool-catalog-validation-present? validation-row)
+(def (agentic-ai-lab-session-tool-catalog-validation-present? validation-row) => :boolean
   (if validation-row #t #f))
 
-;; : (-> MaybeToolCatalogValidationRow Symbol Object)
-(def (agentic-ai-lab-session-tool-catalog-validation-ref validation-row key default)
+(def (agentic-ai-lab-session-tool-catalog-validation-ref validation-row (key : :symbol) default)
   (if (agentic-ai-lab-session-tool-catalog-validation-present? validation-row)
     (agentic-ai-lab-session-validation-row-ref validation-row key default)
     default))
 
-;; : (-> [PooSessionToolAttempt] [Symbol] [Symbol])
-(def (agentic-ai-lab-session-policy-attempt-tool-refs/rev attempts refs-rev)
+(def (agentic-ai-lab-session-policy-attempt-tool-refs/rev (attempts : :list) (refs-rev : :list))
   (cond
    ((null? attempts) refs-rev)
    (else
@@ -89,18 +86,16 @@
          refs-rev
          (cons tool-ref refs-rev)))))))
 
-;; : (-> [PooSessionToolAttempt] [PooSessionToolAttempt] [Symbol])
-(def (agentic-ai-lab-session-policy-attempt-tool-refs agent-attempts
-                                                hook-attempts)
+(def (agentic-ai-lab-session-policy-attempt-tool-refs (agent-attempts : :list)
+                                                (hook-attempts : :list)) => :list
   (reverse
    (agentic-ai-lab-session-policy-attempt-tool-refs/rev
     hook-attempts
     (agentic-ai-lab-session-policy-attempt-tool-refs/rev agent-attempts '()))))
 
-;; : (-> MaybeToolCatalogValidationRow [Symbol] SessionValidationPartition)
 (def (agentic-ai-lab-session-policy-catalog-attempt-ref-partition
       tool-catalog-validation
-      attempt-tool-refs)
+      (attempt-tool-refs : :list))
   (if (agentic-ai-lab-session-tool-catalog-validation-present?
        tool-catalog-validation)
     (agentic-ai-lab-session-policy-partition-refs
@@ -111,26 +106,21 @@
       '()))
     (list '() '())))
 
-;; : (-> Alist MaybeMemoryCatalogValidationRow)
-(def (agentic-ai-lab-session-memory-catalog-validation metadata)
+(def (agentic-ai-lab-session-memory-catalog-validation (metadata : :list))
   (agentic-ai-lab-session-validation-alist-ref metadata 'memory-catalog-validation #f))
 
-;; : (-> MaybeMemoryCatalogValidationRow Boolean)
-(def (agentic-ai-lab-session-memory-catalog-validation-present? validation-row)
+(def (agentic-ai-lab-session-memory-catalog-validation-present? validation-row) => :boolean
   (if validation-row #t #f))
 
-;; : (-> MaybeMemoryCatalogValidationRow Symbol Object)
-(def (agentic-ai-lab-session-memory-catalog-validation-ref validation-row key default)
+(def (agentic-ai-lab-session-memory-catalog-validation-ref validation-row (key : :symbol) default)
   (if (agentic-ai-lab-session-memory-catalog-validation-present? validation-row)
     (agentic-ai-lab-session-validation-row-ref validation-row key default)
     default))
 
-;; : (forall (r d) (-> Symbol Symbol [r] [d] [d]))
-;; : (-> Symbol Symbol [Symbol] [Alist] [Alist])
-(def (agentic-ai-lab-session-denied-ref-diagnostics/rev code
-                                                   scope-ref
-                                                   refs
-                                                   diagnostics-rev)
+(def (agentic-ai-lab-session-denied-ref-diagnostics/rev (code : :symbol)
+                                                   (scope-ref : :symbol)
+                                                   (refs : :list)
+                                                   (diagnostics-rev : :list))
   (fold
    (lambda (ref diagnostics)
      (cons (agentic-ai-lab-session-policy-diagnostic
@@ -141,11 +131,9 @@
    diagnostics-rev
    refs))
 
-;; : (forall (a d) (-> Symbol [a] [d] [d]))
-;; : (-> Symbol [PooSessionToolAttempt] [Alist] [Alist])
-(def (agentic-ai-lab-session-tool-attempt-diagnostics/rev code
-                                                     attempts
-                                                     diagnostics-rev)
+(def (agentic-ai-lab-session-tool-attempt-diagnostics/rev (code : :symbol)
+                                                     (attempts : :list)
+                                                     (diagnostics-rev : :list))
   (fold
    (lambda (attempt diagnostics)
      (cons (agentic-ai-lab-session-tool-attempt-diagnostic code attempt)
@@ -153,9 +141,8 @@
    diagnostics-rev
    attempts))
 
-;; : (-> Symbol Symbol Alist Alist)
-(def (agentic-ai-lab-session-communication-receipt-diagnostic code
-                                                        scope-ref
+(def (agentic-ai-lab-session-communication-receipt-diagnostic (code : :symbol)
+                                                        (scope-ref : :symbol)
                                                         row)
   (agentic-ai-lab-session-policy-diagnostic
    code
@@ -175,9 +162,8 @@
          (cons 'message-kind
                (agentic-ai-lab-session-validation-row-ref row 'message-kind #f)))))
 
-;; : (-> Symbol Symbol Alist Alist)
-(def (agentic-ai-lab-session-communication-channel-receipt-diagnostic code
-                                                                scope-ref
+(def (agentic-ai-lab-session-communication-channel-receipt-diagnostic (code : :symbol)
+                                                                (scope-ref : :symbol)
                                                                 row)
   (agentic-ai-lab-session-policy-diagnostic
    code
@@ -195,13 +181,11 @@
          (cons 'channel-id
                (agentic-ai-lab-session-validation-row-ref row 'channel-id #f)))))
 
-;; : (forall (r d) (-> Symbol PooSessionPolicy [r] [d] [d]))
-;; : (-> Symbol PooSessionPolicy [Alist] [Alist] [Alist])
 (def (agentic-ai-lab-session-communication-channel-receipt-diagnostics/rev
-      scope-ref
+      (scope-ref : :symbol)
       policy
-      rows
-      diagnostics-rev)
+      (rows : :list)
+      (diagnostics-rev : :list))
   (fold
    (lambda (row diagnostics)
      (if (agentic-ai-lab-session-policy-communication-channel-receipt-allowed?
@@ -216,12 +200,10 @@
    diagnostics-rev
    rows))
 
-;; : (forall (r d) (-> Symbol PooSessionPolicy [r] [d] [d]))
-;; : (-> Symbol PooSessionPolicy [Alist] [Alist] [Alist])
-(def (agentic-ai-lab-session-communication-channel-diagnostics/rev scope-ref
+(def (agentic-ai-lab-session-communication-channel-diagnostics/rev (scope-ref : :symbol)
                                                              policy
-                                                             rows
-                                                             diagnostics-rev)
+                                                             (rows : :list)
+                                                             (diagnostics-rev : :list))
   (fold
    (lambda (row diagnostics)
      (if (agentic-ai-lab-session-policy-communication-receipt-channel-allowed?
@@ -236,12 +218,10 @@
    diagnostics-rev
    rows))
 
-;; : (forall (r d) (-> Symbol PooSessionPolicy [r] [d] [d]))
-;; : (-> Symbol PooSessionPolicy [Alist] [Alist] [Alist])
-(def (agentic-ai-lab-session-communication-target-diagnostics/rev scope-ref
+(def (agentic-ai-lab-session-communication-target-diagnostics/rev (scope-ref : :symbol)
                                                             policy
-                                                            rows
-                                                            diagnostics-rev)
+                                                            (rows : :list)
+                                                            (diagnostics-rev : :list))
   (fold
    (lambda (row diagnostics)
      (if (agentic-ai-lab-session-policy-communication-receipt-target-allowed?
@@ -256,11 +236,9 @@
    diagnostics-rev
    rows))
 
-;; : (forall (a d) (-> PooSessionPolicy [a] [d] [d]))
-;; : (-> PooSessionPolicy [PooSessionToolAttempt] [Alist] [Alist])
 (def (agentic-ai-lab-session-hook-inheritance-diagnostics/rev agent-tool-policy
-                                                        denied-hook-attempts
-                                                        diagnostics-rev)
+                                                        (denied-hook-attempts : :list)
+                                                        (diagnostics-rev : :list))
   (fold
    (lambda (attempt diagnostics)
      (if (agentic-ai-lab-session-agent-tool-attempt-allowed?

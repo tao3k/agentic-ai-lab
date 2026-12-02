@@ -35,7 +35,7 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
@@ -56,7 +56,9 @@
       node-id
       depends-on: (depends-on '())
       execute-fn: (execute-fn #f))
-  (.o (:: @ GraphNodeSpec.) (node-id) (depends-on) (execute-fn)))
+  (using ((node-id : :string)
+          (depends-on : :list))
+    (.o (:: @ GraphNodeSpec.) (node-id) (depends-on) (execute-fn))))
 
 (def (make-cycle-termination-contract
       scc-member-ids
@@ -64,15 +66,20 @@
       exit-predicate: (exit-predicate (lambda (_st) #t))
       step-fn: (step-fn (lambda (st _iter) st))
       state-digest-fn: (state-digest-fn (lambda (st) (digest (list 'scc-state.v1 st)))))
-  (.o (:: @ CycleTerminationContract.)
-      (scc-member-ids)
-      (max-iterations := (max 1 max-iterations))
-      (exit-predicate) (step-fn) (state-digest-fn)))
+  (using ((scc-member-ids : :list)
+          (max-iterations : :fixnum)
+          (exit-predicate : :procedure)
+          (step-fn : :procedure)
+          (state-digest-fn : :procedure))
+    (.o (:: @ CycleTerminationContract.)
+        (scc-member-ids)
+        (max-iterations := (max 1 max-iterations))
+        (exit-predicate) (step-fn) (state-digest-fn))))
 
 ;;; Pure Tarjan SCC condensation over arbitrary directed graph nodes (`depends-on`
 ;;; edges: `node` depends on each `dep` in `depends-on`, so DFS walks `dep` first
 ;;; and Tarjan naturally emits SCCs in dependency-first Condensation DAG order!).
-(def (condense-graph-sccs nodes)
+(def (condense-graph-sccs (nodes : :list)) => :list
   (let ((node-map (make-hash-table))
         (dep-map (make-hash-table))
         (ids (map (lambda (n) (.ref n 'node-id)) nodes))
@@ -88,7 +95,7 @@
          (hash-put! node-map id n)
          (hash-put! dep-map id (.ref n 'depends-on))))
      nodes)
-    (def (strongconnect v)
+    (def (strongconnect (v : :string))
       (hash-put! indices v index-counter)
       (hash-put! lowlinks v index-counter)
       (set! index-counter (+ index-counter 1))
@@ -130,7 +137,7 @@
     ;; so `(reverse sccs-rev)` is already a valid topological Condensation DAG order!
     (reverse sccs-rev)))
 
-(def (find-contract-for-scc scc contracts)
+(def (find-contract-for-scc (scc :~ object?) (contracts : :list))
   (let ((members (.ref scc 'members)))
     (find (lambda (c)
             (let ((cm (.ref c 'scc-member-ids)))
@@ -138,8 +145,10 @@
                    (every (lambda (m) (and (member m cm) #t)) members))))
           contracts)))
 
-(def (make-exec-receipt admitted? status reason condensation-sccs acyclic-nodes-executed
-                        cyclic-sccs-converged total-cycle-iterations final-state halted-scc-id)
+(def (make-exec-receipt (admitted? : :boolean) (status : :symbol) (reason : :symbol)
+                        (condensation-sccs : :list) (acyclic-nodes-executed : :list)
+                        (cyclic-sccs-converged : :list) (total-cycle-iterations : :fixnum)
+                        final-state halted-scc-id)
   (.o (:: @ UnifiedGraphExecutionReceipt.)
       (admitted?) (status) (reason) (condensation-sccs)
       (acyclic-nodes-executed) (cyclic-sccs-converged)
@@ -153,52 +162,55 @@
       initial-state
       cycle-contracts: (cycle-contracts '())
       cedar-grant-live?: (cedar-grant-live? #t))
-  (let ((sccs (condense-graph-sccs nodes))
-        (node-map (make-hash-table)))
-    (for-each (lambda (n) (hash-put! node-map (.ref n 'node-id) n)) nodes)
-    (if (not cedar-grant-live?)
-      (make-exec-receipt #f 'blocked-on-governance 'cedar-grant-revoked
-                         sccs '() '() 0 initial-state #f)
-      (let loop-sccs ((rest sccs)
-                      (cur-state initial-state)
-                      (acyclic-rev '())
-                      (cyclic-rev '())
-                      (cycle-iters 0))
-        (if (null? rest)
-          (make-exec-receipt #t 'graph-converged 'unified-graph-condensation-completed
-                             sccs (reverse acyclic-rev) (reverse cyclic-rev) cycle-iters cur-state #f)
-          (let* ((scc (car rest))
-                 (scc-id (.ref scc 'scc-id)))
-            (if (not (.ref scc 'cyclic?))
-              ;; Trivial SCC: execute deterministically once as an acyclic DAG node
-              (let* ((nid (car (.ref scc 'members)))
-                     (node (hash-ref node-map nid))
-                     (fn (.ref node 'execute-fn))
-                     (next-st (if (procedure? fn) (fn cur-state) cur-state)))
-                (loop-sccs (cdr rest) next-st (cons nid acyclic-rev) cyclic-rev cycle-iters))
-              ;; Non-trivial SCC: Bounded Cyclic Feedback Subgraph!
-              (let ((contract (find-contract-for-scc scc cycle-contracts)))
-                (if (not contract)
-                  (make-exec-receipt #f 'halted-ungoverned-cycle 'ungoverned-cycle-forbidden
-                                     sccs (reverse acyclic-rev) (reverse cyclic-rev)
-                                     cycle-iters cur-state scc-id)
-                  (let ((max-it (.ref contract 'max-iterations))
-                        (exit? (.ref contract 'exit-predicate))
-                        (step-fn (.ref contract 'step-fn))
-                        (dig-fn (.ref contract 'state-digest-fn)))
-                    (let loop-cycle ((iter 0) (st cur-state) (visited '()))
-                      (let ((sd (dig-fn st)))
-                        (cond
-                         ((member sd visited)
-                          (make-exec-receipt #f 'halted-cycle-oscillation 'cycle-oscillation-detected
-                                             sccs (reverse acyclic-rev) (reverse cyclic-rev)
-                                             (+ cycle-iters iter) st scc-id))
-                         ((exit? st)
-                          (loop-sccs (cdr rest) st acyclic-rev (cons scc-id cyclic-rev)
-                                     (+ cycle-iters iter)))
-                         ((>= iter max-it)
-                          (make-exec-receipt #f 'halted-cycle-budget 'cycle-budget-exhausted
-                                             sccs (reverse acyclic-rev) (reverse cyclic-rev)
-                                             (+ cycle-iters iter) st scc-id))
-                         (else
-                          (loop-cycle (+ iter 1) (step-fn st iter) (cons sd visited))))))))))))))))
+  (using ((nodes : :list)
+          (cycle-contracts : :list)
+          (cedar-grant-live? : :boolean))
+    (let ((sccs (condense-graph-sccs nodes))
+          (node-map (make-hash-table)))
+      (for-each (lambda (n) (hash-put! node-map (.ref n 'node-id) n)) nodes)
+      (if (not cedar-grant-live?)
+        (make-exec-receipt #f 'blocked-on-governance 'cedar-grant-revoked
+                           sccs '() '() 0 initial-state #f)
+        (let loop-sccs ((rest sccs)
+                        (cur-state initial-state)
+                        (acyclic-rev '())
+                        (cyclic-rev '())
+                        (cycle-iters 0))
+          (if (null? rest)
+            (make-exec-receipt #t 'graph-converged 'unified-graph-condensation-completed
+                               sccs (reverse acyclic-rev) (reverse cyclic-rev) cycle-iters cur-state #f)
+            (let* ((scc (car rest))
+                   (scc-id (.ref scc 'scc-id)))
+              (if (not (.ref scc 'cyclic?))
+                ;; Trivial SCC: execute deterministically once as an acyclic DAG node
+                (let* ((nid (car (.ref scc 'members)))
+                       (node (hash-ref node-map nid))
+                       (fn (.ref node 'execute-fn))
+                       (next-st (if (procedure? fn) (fn cur-state) cur-state)))
+                  (loop-sccs (cdr rest) next-st (cons nid acyclic-rev) cyclic-rev cycle-iters))
+                ;; Non-trivial SCC: Bounded Cyclic Feedback Subgraph!
+                (let ((contract (find-contract-for-scc scc cycle-contracts)))
+                  (if (not contract)
+                    (make-exec-receipt #f 'halted-ungoverned-cycle 'ungoverned-cycle-forbidden
+                                       sccs (reverse acyclic-rev) (reverse cyclic-rev)
+                                       cycle-iters cur-state scc-id)
+                    (let ((max-it (.ref contract 'max-iterations))
+                          (exit? (.ref contract 'exit-predicate))
+                          (step-fn (.ref contract 'step-fn))
+                          (dig-fn (.ref contract 'state-digest-fn)))
+                      (let loop-cycle ((iter 0) (st cur-state) (visited '()))
+                        (let ((sd (dig-fn st)))
+                          (cond
+                           ((member sd visited)
+                            (make-exec-receipt #f 'halted-cycle-oscillation 'cycle-oscillation-detected
+                                               sccs (reverse acyclic-rev) (reverse cyclic-rev)
+                                               (+ cycle-iters iter) st scc-id))
+                           ((exit? st)
+                            (loop-sccs (cdr rest) st acyclic-rev (cons scc-id cyclic-rev)
+                                       (+ cycle-iters iter)))
+                           ((>= iter max-it)
+                            (make-exec-receipt #f 'halted-cycle-budget 'cycle-budget-exhausted
+                                               sccs (reverse acyclic-rev) (reverse cyclic-rev)
+                                               (+ cycle-iters iter) st scc-id))
+                           (else
+                            (loop-cycle (+ iter 1) (step-fn st iter) (cons sd visited)))))))))))))))))

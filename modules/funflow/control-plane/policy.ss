@@ -9,7 +9,7 @@
 (import :tao3k/agentic-ai-lab/modules/funflow/control-plane/strategy
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/projection-syntax)
 
-(export make-execution-policy
+(export execution-policy make-execution-policy
         execution-policy?
         execution-policy-strategy
         execution-policy-cache-policy
@@ -35,8 +35,7 @@
 
 ;;; Strategy-owned metadata is frozen at the runner boundary before an adapter
 ;;; receives a request, so host runtimes do not need to inspect Scheme objects.
-;; : (-> Strategy [Id] ExecutionPolicy)
-(def (strategy-execution-policy strategy frontier)
+(def (strategy-execution-policy strategy (frontier : :list)) => execution-policy
   (make-execution-policy (strategy-name strategy)
                          (strategy-cache-policy strategy)
                          (strategy-failure-policy strategy)
@@ -55,10 +54,10 @@
            (capabilities (execution-policy-capabilities policy))
            (frontier (execution-policy-frontier policy)))))
 
-;; : (-> ExecutionPolicy Symbol Boolean)
-(def (execution-policy-allows? policy capability)
-  (and (memq capability (execution-policy-capabilities policy)) #t))
+(def (execution-policy-allows? (policy : execution-policy) (capability : :symbol)) => :boolean
+  (using (policy :- execution-policy)
+    (if (memq capability (execution-policy-capabilities policy)) #t #f)))
 
-;; : (-> ExecutionPolicy Boolean)
-(def (execution-policy-cache-enabled? policy)
-  (not (eq? (execution-policy-cache-policy policy) 'no-cache)))
+(def (execution-policy-cache-enabled? (policy : execution-policy)) => :boolean
+  (using (policy :- execution-policy)
+    (not (eq? (execution-policy-cache-policy policy) 'no-cache))))

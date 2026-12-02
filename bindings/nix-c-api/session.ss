@@ -3,9 +3,9 @@
 ;;; One explicit worker per bounded session; no process starts on import.
 (import (only-in :std/misc/process run-process) "./compatibility.ss")
 (export call-with-nix-session session-query session-calls session-version)
-(defstruct session (port calls version))
+(defstruct session (port calls version) final: #t)
 
-(def (call-with-nix-session expression directory procedure)
+(def (call-with-nix-session (expression : :string) (directory : :string) (procedure : :procedure))
   (let (file (path-expand "session-expression.nix" directory))
     (call-with-output-file (list path: file truncate: #t) (cut display expression <>))
     (run-process
@@ -22,7 +22,7 @@
           (try (procedure session)
             (finally (close-output-port port)))))))))
 
-(def (session-query session input)
+(def (session-query (session : session) (input : :string))
   (let (port (session-port session))
     (display input port)
     (newline port)

@@ -9,8 +9,7 @@
 
 (export defpoo-session-policy-family)
 
-;; : (-> List List List)
-(def (agentic-ai-lab-session-policy-rows/tail rows tail)
+(def (agentic-ai-lab-session-policy-rows/tail (rows : :list) (tail : :list))
   (foldr cons tail rows))
 
 ;; defpoo-session-policy-family

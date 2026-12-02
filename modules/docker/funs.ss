@@ -38,7 +38,7 @@
                  sandbox-volume-bindings->request
                  sandbox-volume-bindings-merge))
 
-(export docker-task-family-descriptor
+(export docker-task-input docker-task-input-receipt docker-task-family-descriptor
         +docker-task-input-receipt-schema+
         make-docker-task-family-registry
         docker-enable-strategy
@@ -75,19 +75,16 @@
         docker-task-input-receipt-runtime-executed
         docker-flow->task-input-receipt)
 
-;; : (forall (a) (-> [a] [a] [a]))
-(def (docker-values/tail values tail)
-  (foldr cons tail values))
+(def (docker-values/tail (vals : :list) (tail : :list))
+  (foldr cons tail vals))
 
 ;;; Boundary: DockerTaskInput receipts use an explicit schema symbol so Marlin
 ;;; can discover report-only handoff data without guessing task entrypoints.
-;; : (-> Unit Symbol)
 (def +docker-task-input-receipt-schema+
   'agentic-ai-lab.extensions.docker-task-input-receipt.v1)
 
 ;;; Docker task input mirrors Funflow's DockerTaskInput: inputBindings plus
 ;;; placeholder argument values. It is input data to the flow, not task config.
-;; : (-> [SandboxVolumeBinding] Alist DockerTaskInput)
 (defstruct docker-task-input
   (input-bindings
    args-vals)
@@ -98,7 +95,6 @@
 
 ;;; Report-only evidence for the Docker input/config boundary. It does not mean
 ;;; a container ran, an image was pulled, or a CAS output was written.
-;; : (-> Symbol Symbol Image Command [Arg] [VolumeBinding] Alist OutputPolicy Boolean DockerTaskInputReceipt)
 (defstruct docker-task-input-receipt
   (schema
    flow
@@ -112,14 +108,12 @@
   transparent: #t
   final: #t)
 
-;; : (-> Unit TaskFamilyDescriptor)
 (def docker-task-family-descriptor
   (make-task-family-descriptor 'docker 'docker 'adapter 'rust-or-external-runtime 'submit))
 
 ;;; Boundary: make docker task family registry is the policy-visible edge for
 ;;; policy behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> [TaskFamilyRegistry] TaskFamilyRegistry)
 (def (make-docker-task-family-registry . maybe-registry)
   (task-family-registry-extend (if (null? maybe-registry)
                                  default-task-family-registry
@@ -128,7 +122,6 @@
 
 ;;; Docker-aware strategies are opt-in wrappers over core strategy policy. Core
 ;;; stays unaware of Docker while extension users still get normal validation.
-;; : (-> Strategy Strategy)
 (def (docker-enable-strategy strategy)
   (make-strategy (strategy-name strategy)
                  (docker-values/tail
@@ -140,13 +133,11 @@
 
 ;;; The default constructor starts from local eager policy; composition helpers
 ;;; can reuse docker-enable-strategy when Docker is only one workflow capability.
-;; : (-> Unit Strategy)
 (def (make-docker-enabled-strategy)
   (docker-enable-strategy (make-local-eager-strategy)))
 
 ;;; Adapter extension is structural: it preserves submit/fetch/store handlers and
 ;;; only advertises Docker capability to strategy validation.
-;; : (-> RuntimeAdapter RuntimeAdapter)
 (def (make-docker-enabled-adapter adapter)
   (make-runtime-adapter (runtime-adapter-name adapter)
                         (docker-values/tail
@@ -159,8 +150,7 @@
 
 ;;; Option lookup is intentionally local to the extension so Docker defaults do
 ;;; not leak into core run-config construction.
-;; : (-> Alist Symbol Value Value)
-(def (docker-option options key default)
+(def (docker-option (options : :list) (key : :symbol) default)
   (let (entry (assoc key options))
     (if entry
       (cdr entry)
@@ -168,14 +158,12 @@
 
 ;;; Boundary: empty Docker inputs are the monoidal zero for composition tests
 ;;; and config-only tasks before a runtime supplies CAS mounts.
-;; : (-> Unit DockerTaskInput)
-(def (make-empty-docker-task-input)
+(def (make-empty-docker-task-input) => docker-task-input
   (make-docker-task-input '() '()))
 
 ;;; Boundary: request projection is local to Docker options. Shared sandbox
 ;;; resource projection lives in =:extensions/sandbox-resource=.
-;; : (-> Alist Symbol Value Value)
-(def (docker-alist-ref alist key default)
+(def (docker-alist-ref (alist : :list) key default)
   (let (entry (assoc key alist))
     (if entry
       (cdr entry)
@@ -184,27 +172,23 @@
 ;;; Boundary: docker arg key seen predicate is the policy-visible edge for
 ;;; policy behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Symbol Alist Boolean)
-(def (docker-arg-key-seen? key args)
+(def (docker-arg-key-seen? key (args : :list)) => :boolean
   (if (assoc key args) #t #f))
 
-;; : (-> Pair Symbol)
-(def (docker-arg-key entry)
+(def (docker-arg-key (entry : :pair))
   (car entry))
 
 ;;; Boundary: docker args vals append left biased is the policy-visible edge
 ;;; for policy behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> Alist Alist Alist)
-(def (docker-args-vals-copy-left/rev remaining result-rev)
+(def (docker-args-vals-copy-left/rev (remaining : :list) (result-rev : :list)) => :list
   (if (null? remaining)
     result-rev
     (docker-args-vals-copy-left/rev
      (cdr remaining)
      (cons (car remaining) result-rev))))
 
-;; : (-> Alist Alist Alist)
-(def (docker-args-vals-append-left-biased/rev remaining result-rev)
+(def (docker-args-vals-append-left-biased/rev (remaining : :list) (result-rev : :list)) => :list
   (cond
    ((null? remaining)
     (reverse result-rev))
@@ -217,16 +201,14 @@
      (cdr remaining)
      (cons (car remaining) result-rev)))))
 
-;; : (-> Alist Alist Alist)
-(def (docker-args-vals-append-left-biased left right)
+(def (docker-args-vals-append-left-biased (left : :list) (right : :list)) => :list
   (docker-args-vals-append-left-biased/rev
    right
    (docker-args-vals-copy-left/rev left '())))
 
 ;;; Boundary: Funflow's DockerTaskInput semigroup is left-biased for duplicate
 ;;; mounts and placeholder values, so earlier composition layers keep priority.
-;; : (-> DockerTaskInput DockerTaskInput DockerTaskInput)
-(def (docker-task-input-merge left right)
+(def (docker-task-input-merge (left : docker-task-input) (right : docker-task-input)) => docker-task-input
   (make-docker-task-input
    (sandbox-volume-bindings-merge
     (docker-task-input-input-bindings left)
@@ -237,8 +219,7 @@
 
 ;;; Boundary: runtime request shape is data-only; Rust/Marlin chooses Docker
 ;;; flags, resolves store items, and writes CAS outputs.
-;; : (-> DockerTaskInput Alist)
-(def (docker-task-input->request input)
+(def (docker-task-input->request (input : docker-task-input)) => :list
   (list
    (cons 'input-bindings
          (sandbox-volume-bindings->request
@@ -247,7 +228,6 @@
 
 ;;; The configured Docker run entrypoint installs the extension task registry
 ;;; and adapter capability while preserving core run-config behavior.
-;; : (-> [Alist] RunConfig)
 (def (make-docker-run-config . maybe-options)
   (let* ((options (if (null? maybe-options) '() (car maybe-options)))
          (command (docker-option options 'runtime-command #f)))
@@ -262,8 +242,7 @@
 
 ;;; Docker tasks are first-class extension request data for the runtime
 ;;; boundary. Rust owns image pulls, mounts, process control, and CAS output.
-;; : (-> Symbol Image Command [Arg] [SandboxVolumeBinding] OutputPolicy Function Task)
-(def (make-docker-task name image command args volumes output-policy signature)
+(def (make-docker-task (name : :symbol) image command (args : :list) (volumes : :list) output-policy signature)
   (make-task
    name
    'docker
@@ -278,7 +257,6 @@
 
 ;;; Task config extraction refuses non-Docker tasks instead of assuming the
 ;;; request payload shape belongs to this extension.
-;; : (-> Task (U DockerConfig #f))
 (def (task-docker-config task)
   (if (eq? (task-kind task) 'docker)
     (cadr (task-request task))
@@ -287,8 +265,7 @@
 ;;; Boundary: task docker config ref is the policy-visible edge for policy
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Task Symbol Value Value)
-(def (task-docker-config-ref task key default)
+(def (task-docker-config-ref task (key : :symbol) default)
   (let ((config (task-docker-config task)))
     (if config
       (let (entry (assoc key config))
@@ -297,28 +274,22 @@
           default))
       default)))
 
-;; : (-> Task (U Image #f))
 (def (task-docker-image task)
   (task-docker-config-ref task 'image #f))
 
-;; : (-> Task (U Command #f))
 (def (task-docker-command task)
   (task-docker-config-ref task 'command #f))
 
-;; : (-> Task [Arg])
 (def (task-docker-args task)
   (task-docker-config-ref task 'args '()))
 
-;; : (-> Task [SandboxVolumeBinding])
 (def (task-docker-volumes task)
   (task-docker-config-ref task 'volumes '()))
 
-;; : (-> Task (U OutputPolicy #f))
 (def (task-docker-output-policy task)
   (task-docker-config-ref task 'output-policy #f))
 
-;; : (-> Symbol Image Command [Arg] [SandboxVolumeBinding] OutputPolicy Function Flow)
-(def (docker-flow name image command args volumes output-policy signature)
+(def (docker-flow (name : :symbol) image command (args : :list) (volumes : :list) output-policy signature)
   (task-flow name
              (make-docker-task
 	      name
@@ -331,8 +302,7 @@
 
 ;;; The input is the actual DockerTaskInput value. The runtime adapter returns
 ;;; an AdapterResult carrying the CAS reference; Scheme does not execute Docker.
-;; : (-> Symbol Image Command [Arg] Flow)
-(def (docker-task-flow name image command args)
+(def (docker-task-flow (name : :symbol) image command (args : :list))
   (docker-flow
    name
    image
@@ -344,7 +314,6 @@
 
 ;;; Boundary: receipt helpers validate that the flow is backed by a Docker task
 ;;; before projecting report-only handoff data.
-;; : (-> Flow Task)
 (def (docker-flow-primary-task flow)
   (let (steps (flow-steps flow))
     (if (and (pair? steps)
@@ -359,8 +328,7 @@
 
 ;;; Project the Funflow DockerTaskConfig + DockerTaskInput boundary into a
 ;;; receipt that Marlin/Rust can consume before any container execution exists.
-;; : (-> Flow DockerTaskInput DockerTaskInputReceipt)
-(def (docker-flow->task-input-receipt flow input)
+(def (docker-flow->task-input-receipt flow (input : docker-task-input)) => docker-task-input-receipt
   (let (task (docker-flow-primary-task flow))
     (make-docker-task-input-receipt
      +docker-task-input-receipt-schema+

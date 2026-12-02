@@ -48,78 +48,76 @@
         agentic-ai-lab-session-policy-check-slot!
         agentic-ai-lab-session-policy-require-slots!)
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-session-tool-grant->alist grant)
+(def (agentic-ai-lab-session-tool-grant->alist (grant :~ object?)) => :list
   (map (lambda (name) (cons name (.ref grant name)))
        '(kind schema grant-id tool-ref actions resource-refs trigger-refs metadata runtime-executed)))
 
-(def (agentic-ai-lab-session-policy-ref? value)
-  (or (symbol? value) (string? value)))
+(def (agentic-ai-lab-session-policy-ref? value) => :boolean
+  (if (or (symbol? value) (string? value)) #t #f))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-session-policy-alist? value)
-  (and (list? value)
-       (andmap pair? value)))
+(def (agentic-ai-lab-session-policy-alist? value) => :boolean
+  (if (and (list? value)
+           (andmap pair? value))
+    #t
+    #f))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-session-policy-ref-list? values)
-  (and (list? values)
-       (agentic-ai-lab-session-every? agentic-ai-lab-session-policy-ref? values)))
+(def (agentic-ai-lab-session-policy-ref-list? vals) => :boolean
+  (if (and (list? vals)
+           (agentic-ai-lab-session-every? agentic-ai-lab-session-policy-ref? vals))
+    #t
+    #f))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-session-symbol-list? values)
-  (and (list? values)
-       (agentic-ai-lab-session-every? symbol? values)))
+(def (agentic-ai-lab-session-symbol-list? vals) => :boolean
+  (if (and (list? vals)
+           (agentic-ai-lab-session-every? symbol? vals))
+    #t
+    #f))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-session-policy-kind-value? value)
+(def (agentic-ai-lab-session-policy-kind-value? value) => :boolean
   (eq? value 'agentic-ai-lab.session.policy))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-session-tool-grant-kind-value? value)
+(def (agentic-ai-lab-session-tool-grant-kind-value? value) => :boolean
   (eq? value 'agentic-ai-lab.session.tool-grant))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-session-policy-runtime-owner? value)
-  (or (string? value) (symbol? value)))
+(def (agentic-ai-lab-session-policy-runtime-owner? value) => :boolean
+  (if (or (string? value) (symbol? value)) #t #f))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-session-policy-boolean? value)
+(def (agentic-ai-lab-session-policy-boolean? value) => :boolean
   (boolean? value))
 
-;; : (-> Datum List Boolean)
-(def (agentic-ai-lab-session-policy-member? value values)
-  (if (member value values) #t #f))
+(def (agentic-ai-lab-session-policy-member? value (vals : :list)) => :boolean
+  (if (member value vals) #t #f))
 
-;; : (-> Datum List Boolean)
-(def (agentic-ai-lab-session-policy-match? value values)
-  (or (agentic-ai-lab-session-policy-member? value values)
-      (agentic-ai-lab-session-policy-member? '* values)))
+(def (agentic-ai-lab-session-policy-match? value (vals : :list)) => :boolean
+  (if (or (agentic-ai-lab-session-policy-member? value vals)
+          (agentic-ai-lab-session-policy-member? '* vals))
+    #t
+    #f))
 
-;; : (-> POOObject Symbol Value Value)
-(def (agentic-ai-lab-session-policy-slot policy key default)
+(def (agentic-ai-lab-session-policy-slot policy (key : :symbol) default)
   (with-catch
    (lambda (_failure) default)
    (lambda ()
      (.ref policy key))))
 
-;; : (-> POOObject Boolean)
-(def (agentic-ai-lab-session-policy? value)
-  (and (object? value)
-       (eq? (agentic-ai-lab-session-policy-slot value 'kind #f)
-            'agentic-ai-lab.session.policy)))
+(def (agentic-ai-lab-session-policy? value) => :boolean
+  (if (and (object? value)
+           (eq? (agentic-ai-lab-session-policy-slot value 'kind #f)
+                'agentic-ai-lab.session.policy))
+    #t
+    #f))
 
 ;;; Generated slot accessors for the stable POO session policy shape.
-(def (agentic-ai-lab-session-policy-kind policy)
+(def (agentic-ai-lab-session-policy-kind (policy :~ object?))
   (agentic-ai-lab-session-policy-slot policy 'policy-kind #f))
 
-(def (agentic-ai-lab-session-policy-name policy)
+(def (agentic-ai-lab-session-policy-name (policy :~ object?))
   (agentic-ai-lab-session-policy-slot policy 'policy-name #f))
 
-(def (agentic-ai-lab-session-policy-scope-ref policy)
+(def (agentic-ai-lab-session-policy-scope-ref (policy :~ object?))
   (agentic-ai-lab-session-policy-slot policy 'scope-ref #f))
 
-(def (agentic-ai-lab-session-policy-default-action policy)
+(def (agentic-ai-lab-session-policy-default-action (policy :~ object?))
   (agentic-ai-lab-session-policy-slot policy 'default-action 'deny))
 
 ;; : (-> PooSessionPolicy PooDurablePolicy PooSessionPolicy)
@@ -145,8 +143,7 @@
     (durable-valid? . #f)
     (durable-diagnostic-count . 0)))
 
-;; : (-> PooSessionPolicy Alist)
-(def (agentic-ai-lab-session-policy-durable-rows policy)
+(def (agentic-ai-lab-session-policy-durable-rows (policy :~ object?))
   (let (receipt (agentic-ai-lab-session-policy-durable-receipt policy))
     (if receipt
       (list
@@ -161,14 +158,14 @@
               (agentic-ai-lab-durable-policy-receipt-diagnostics receipt))))
       +agentic-ai-lab-session-policy-no-durable-rows+)))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-session-policy-fast-policy? value)
-  (and (object? value)
-       (.slot? value 'kind)
-       (eq? (.ref value 'kind) 'agentic-ai-lab.session.policy)))
+(def (agentic-ai-lab-session-policy-fast-policy? value) => :boolean
+  (if (and (object? value)
+           (.slot? value 'kind)
+           (eq? (.ref value 'kind) 'agentic-ai-lab.session.policy))
+    #t
+    #f))
 
-;; : (-> Alist Symbol Value Value)
-(def (agentic-ai-lab-session-policy-slot-row policy-slots key default)
+(def (agentic-ai-lab-session-policy-slot-row (policy-slots : :list) (key : :symbol) default)
   (agentic-ai-lab-session-alist-ref policy-slots key default))
 
 ;;; Boundary: session policy serialization is the bounded projection from POO
@@ -274,23 +271,19 @@
       (cons 'runtime-executed (.ref policy 'runtime-executed)))
      (agentic-ai-lab-session-policy-durable-rows policy))))
 
-;; : (forall (a) (-> (List a) (List a) (List a)))
-;; : (-> Alist Alist Alist)
-(def (agentic-ai-lab-session-policy-rows/tail rows tail)
+(def (agentic-ai-lab-session-policy-rows/tail (rows : :list) (tail : :list))
   (foldr cons tail rows))
 
-;; : (-> Alist Alist Alist)
-(def (agentic-ai-lab-session-policy-slots/tail policy-slots tail)
+(def (agentic-ai-lab-session-policy-slots/tail (policy-slots : :list) (tail : :list))
   (agentic-ai-lab-session-policy-rows/tail policy-slots tail))
 
-;; : (-> Symbol Symbol Symbol Symbol Symbol Alist Alist Alist)
-(def (agentic-ai-lab-session-policy-object-rows policy-kind
-                                          schema
-                                          policy-name
-                                          scope-ref
-                                          default-action
-                                          policy-slots
-                                          metadata)
+(def (agentic-ai-lab-session-policy-object-rows (policy-kind : :symbol)
+                                          (schema : :symbol)
+                                          (policy-name : :symbol)
+                                          (scope-ref : :symbol)
+                                          (default-action : :symbol)
+                                          (policy-slots : :list)
+                                          (metadata : :list))
   (agentic-ai-lab-session-policy-rows/tail
    (list
     (cons 'kind 'agentic-ai-lab.session.policy)
@@ -372,7 +365,7 @@
   (yuanxu-contract-value-type
    'Boolean agentic-ai-lab-session-policy-boolean? 'Boolean))
 
-(def (agentic-ai-lab-session-policy-slot-contract key slot value-type)
+(def (agentic-ai-lab-session-policy-slot-contract (key : :symbol) (slot : :symbol) value-type)
   (yuanxu-contract-slot key slot value-type #t '()))
 
 (def AgenticAILabSessionPolicyKindSlot
@@ -457,7 +450,6 @@
 ;;       # Result
 ;;       #t when every slot satisfies its contract.
 ;;     %
-;; : (-> Symbol Symbol Symbol Symbol Symbol Symbol Alist Alist PooRuntimeOwner Boolean Boolean)
 (def (agentic-ai-lab-session-policy-require-slots! kind
                                              schema
                                              policy-kind
@@ -467,7 +459,7 @@
                                              policy-slots
                                              metadata
                                              runtime-owner
-                                             runtime-executed?)
+                                             runtime-executed?) => :boolean
   (agentic-ai-lab-session-policy-check-slot!
    AgenticAILabSessionPolicyKindSlot
    kind)

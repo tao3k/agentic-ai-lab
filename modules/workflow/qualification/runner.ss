@@ -9,7 +9,7 @@
 
 (export #t)
 
-(import (only-in :clan/poo/object .o .ref object<-alist)
+(import (only-in :clan/poo/object .o .ref object? object<-alist)
         (only-in :std/crypto/digest sha256)
         (only-in :std/encoding/hex hex-encode))
 
@@ -20,8 +20,9 @@
     runtime-c-functional runtime-c-sanitizers runtime-c-leaks
     python-proof-functional performance-matrix))
 
-(def (agentic-ai-lab-qualification-gate gate-id owner installed-consumer?
-                                  artifact modes)
+(def (agentic-ai-lab-qualification-gate (gate-id : :symbol) (owner : :symbol)
+                                        (installed-consumer? : :boolean)
+                                        (artifact : :string) (modes : :list))
   (object<-alist
    (list (cons 'kind 'agentic-ai-lab.qualification-gate.v1)
          (cons 'gate-id gate-id)
@@ -30,7 +31,7 @@
          (cons 'artifact artifact)
          (cons 'modes modes))))
 
-(def (gate-canonical gate)
+(def (gate-canonical (gate :~ object?)) => :list
   (list 'agentic-ai-lab.qualification-gate.v1
         (.ref gate 'gate-id)
         (.ref gate 'owner)
@@ -38,14 +39,14 @@
         (.ref gate 'artifact)
         (.ref gate 'modes)))
 
-(def (agentic-ai-lab-qualification-gate-digest gate)
+(def (agentic-ai-lab-qualification-gate-digest (gate :~ object?))
   (hex-encode
    (sha256
     (string->utf8
      (call-with-output-string
       (lambda (port) (write (gate-canonical gate) port)))))))
 
-(def (agentic-ai-lab-agentic-control-plane-gate-registry)
+(def (agentic-ai-lab-agentic-control-plane-gate-registry) => :list
   (list
    (agentic-ai-lab-qualification-gate
     'scheme-canonical-fixture 'scheme #f "canonical-fixture"
@@ -79,8 +80,8 @@
     'performance-matrix 'scheme #f
     "supported-performance-cartesian-matrix" '(release))))
 
-(def (agentic-ai-lab-qualification-gate-receipt gate source-revision accepted?
-                                          evidence)
+(def (agentic-ai-lab-qualification-gate-receipt (gate :~ object?) source-revision
+                                                (accepted? : :boolean) evidence)
   (let ((source-revision-value source-revision)
         (accepted-value accepted?)
         (evidence-value evidence))
@@ -94,7 +95,8 @@
       (accepted? accepted-value)
       (evidence evidence-value))))
 
-(def (agentic-ai-lab-qualification-run-receipt mode source-revision gate-receipts)
+(def (agentic-ai-lab-qualification-run-receipt (mode : :symbol) source-revision
+                                               (gate-receipts : :list))
   (let ((mode-value mode)
         (source-revision-value source-revision)
         (gate-receipt-values gate-receipts))
@@ -106,20 +108,20 @@
        (andmap (lambda (receipt) (.ref receipt 'accepted?))
                gate-receipt-values)))))
 
-(def (find-gate id gates)
+(def (find-gate (id : :symbol) (gates : :list))
   (find (lambda (gate) (eq? id (.ref gate 'gate-id))) gates))
 
-(def (find-receipt id receipts)
+(def (find-receipt (id : :symbol) (receipts : :list))
   (find (lambda (receipt) (eq? id (.ref receipt 'gate-id))) receipts))
 
-(def (agentic-ai-lab-qualification-verify-run registry run-receipt)
+(def (agentic-ai-lab-qualification-verify-run (registry : :list) (run-receipt :~ object?))
   (let* ((receipts (.ref run-receipt 'gate-receipts))
          (revision (.ref run-receipt 'source-revision))
          (release? (eq? (.ref run-receipt 'mode) 'release))
          (required (if release? +agentic-ai-lab-ac10-release-gates+
                        '(scheme-canonical-fixture)))
          (diagnostics '()))
-    (def (reject! code gate-id)
+    (def (reject! (code : :symbol) (gate-id : :symbol))
       (set! diagnostics
             (cons (list (cons 'code code) (cons 'gate-id gate-id))
                   diagnostics)))
@@ -149,7 +151,7 @@
           (code (if (null? diagnostic-values) 'verified 'rejected))
           (diagnostics diagnostic-values)))))
 
-(def (agentic-ai-lab-qualification-run-receipt->alist receipt)
+(def (agentic-ai-lab-qualification-run-receipt->alist (receipt :~ object?)) => :list
   (list
    (cons 'schema 'agentic-ai-lab.qualification-run-receipt.v1)
    (cons 'mode (.ref receipt 'mode))
@@ -170,7 +172,7 @@
              (cons 'evidence (.ref gate-receipt 'evidence))))
           (.ref receipt 'gate-receipts)))))
 
-(def (agentic-ai-lab-qualification-verification-receipt->alist receipt)
+(def (agentic-ai-lab-qualification-verification-receipt->alist (receipt :~ object?)) => :list
   (list (cons 'schema 'agentic-ai-lab.qualification-verification-receipt.v1)
         (cons 'accepted? (.ref receipt 'accepted?))
         (cons 'code (.ref receipt 'code))

@@ -3,7 +3,7 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 ;; Private source fragment included by governor-core.ss.
-(def (loop-governor-slot-rows name strategy overrides)
+(def (loop-governor-slot-rows name strategy (overrides : :list))
   (loop-governor-slot-rows/tail
    (list
     (cons 'name name)
@@ -19,20 +19,21 @@
      (if (null? maybe-overrides) '() (car maybe-overrides))))
    (supers loop-governor-prototype)))
 
-(def (loop-governor? governor)
-  (and (object? governor)
-       (eq? (loop-governor-slot governor 'kind #f)
-            'loop-governor)))
+(def (loop-governor? governor) => :boolean
+  (if (and (object? governor)
+           (eq? (loop-governor-slot governor 'kind #f)
+                'loop-governor))
+    #t #f))
 
-(def (loop-governor-slot governor slot default)
+(def (loop-governor-slot governor (slot : :symbol) default)
   (role-slot/default governor slot default))
 
-(def (loop-governor-node? node)
-  (and (object? node)
-       (loop-governor-node-kind node)
-       #t))
+(def (loop-governor-node? node) => :boolean
+  (if (and (object? node)
+           (loop-governor-node-kind node))
+    #t #f))
 
-(def (loop-governor-node-slot node slot default)
+(def (loop-governor-node-slot node (slot : :symbol) default)
   (role-slot/default node slot default))
 
 (def (loop-governor-node-name node)
@@ -60,7 +61,7 @@
 (def (loop-governor-node-metadata node)
   (loop-governor-node-slot node 'metadata '()))
 
-(def (loop-governor-require-slots/validated! name strategy priority-table shared-denylist state-key collision-policy aggregate-budget agent-judges agent-judge-nodes human-inbox handoff control-owner execution-owner metadata)
+(def (loop-governor-require-slots/validated! name strategy priority-table shared-denylist state-key collision-policy aggregate-budget agent-judges agent-judge-nodes human-inbox handoff control-owner execution-owner metadata) => :boolean
   (loop-governor-check-slot! +loop-governor-name-contract+ name)
   (loop-governor-check-slot! +loop-governor-strategy-contract+ strategy)
   (loop-governor-check-slot!
@@ -90,7 +91,7 @@
   (loop-governor-check-slot! +loop-governor-metadata-contract+ metadata)
   #t)
 
-(def (loop-governor-node->contract node)
+(def (loop-governor-node->contract node) => :list
   (list (cons 'schema +loop-governor-node-schema+)
         (cons 'kind 'loop-governance-node)
         (cons 'name (loop-governor-node-name node))
@@ -103,36 +104,37 @@
         (cons 'execution-owner (loop-governor-node-execution-owner node))
         (cons 'metadata (loop-governor-node-metadata node))))
 
-(def (loop-governor-node-contracts nodes)
+(def (loop-governor-node-contracts (nodes : :list))
   (cond
    ((null? nodes) '())
    (else
     (cons (loop-governor-node->contract (car nodes))
           (loop-governor-node-contracts (cdr nodes))))))
 
-(def (loop-governor-alist-ref alist key default)
+(def (loop-governor-alist-ref (alist : :list) (key : :symbol) default)
   (cond
    ((assoc key alist) => cdr)
    (else default)))
 
-(def (loop-governor-alist? value)
-  (and (list? value) (andmap pair? value)))
+(def (loop-governor-alist? value) => :boolean
+  (if (and (list? value) (andmap pair? value)) #t #f))
 
-(def (loop-governor-list-of? predicate values)
-  (and (list? values) (andmap predicate values)))
+(def (loop-governor-list-of? (predicate : :procedure) vals) => :boolean
+  (if (and (list? vals) (andmap predicate vals)) #t #f))
 
-(def (loop-governor-action-key? value)
-  (or (symbol? value)
-      (string? value)))
+(def (loop-governor-action-key? value) => :boolean
+  (if (or (symbol? value)
+          (string? value))
+    #t #f))
 
-(def (loop-governor-action-key-list? value)
+(def (loop-governor-action-key-list? value) => :boolean
   (loop-governor-list-of? loop-governor-action-key? value))
 
-(def (loop-governor-node-list? value)
+(def (loop-governor-node-list? value) => :boolean
   (loop-governor-list-of? loop-governor-node? value))
 
-(def (loop-governor-strategy-plan-slot? value)
-  (loop-strategy-plan? value))
+(def (loop-governor-strategy-plan-slot? value) => :boolean
+  (if (loop-strategy-plan? value) #t #f))
 
 (def (loop-governor-node-type-contract->alist)
   (yuanxu-object-contract->alist +loop-governor-node-type-contract+))
@@ -143,7 +145,7 @@
 (def (loop-governor-check-slot! contract value)
   (yuanxu-contract-check-slot! contract value))
 
-(def (loop-governor-require-node-slots! name governance-node-kind responsibility human-intervention? control-owner execution-owner metadata)
+(def (loop-governor-require-node-slots! name governance-node-kind responsibility human-intervention? control-owner execution-owner metadata) => :boolean
   (loop-governor-check-slot! +loop-governor-node-name-contract+ name)
   (loop-governor-check-slot!
    +loop-governor-node-governance-node-kind-contract+

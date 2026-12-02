@@ -10,23 +10,20 @@
 ;;; Boundary: loop human audit alist ref is the policy-visible edge for loop
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Alist Symbol Value Value)
-(def (loop-human-audit-alist-ref alist key default)
+(def (loop-human-audit-alist-ref (alist : :list) (key : :symbol) default)
   (cond
    ((assoc key alist) => cdr)
    (else default)))
 
 ;; | LoopHumanAuditDecisionCandidate = Symbol
-;; : (-> LoopHumanAuditDecisionCandidate (List LoopHumanAuditDecisionCandidate) Boolean)
-(def (loop-human-audit-member? value values)
+(def (loop-human-audit-member? value (vals : :list)) => :boolean
   (cond
-   ((null? values) #f)
-   ((equal? value (car values)) #t)
+   ((null? vals) #f)
+   ((equal? value (car vals)) #t)
    (else
-    (loop-human-audit-member? value (cdr values)))))
+    (loop-human-audit-member? value (cdr vals)))))
 
 ;; loop-human-audit-alist?
-;;   : (-> AgenticAILabValue Boolean)
 ;;   | doc m%
 ;;       Recognize proper alist values used by audit review projections.
 ;;       # Examples
@@ -34,11 +31,10 @@
 ;;       # Result
 ;;       #t for proper association lists.
 ;;     %
-(def (loop-human-audit-alist? value)
-  (and (list? value) (andmap pair? value)))
+(def (loop-human-audit-alist? value) => :boolean
+  (if (and (list? value) (andmap pair? value)) #t #f))
 
 ;; loop-human-audit-list-of?
-;;   : (-> (-> AgenticAILabValue Boolean) AgenticAILabValue Boolean)
 ;;   | doc m%
 ;;       Recognize proper human-audit lists whose elements satisfy a predicate.
 ;;       # Examples
@@ -46,14 +42,13 @@
 ;;       # Result
 ;;       #t when every element satisfies the supplied predicate.
 ;;     %
-(def (loop-human-audit-list-of? predicate values)
-  (and (list? values) (andmap predicate values)))
+(def (loop-human-audit-list-of? (predicate : :procedure) vals) => :boolean
+  (if (and (list? vals) (andmap predicate vals)) #t #f))
 
-;; : (-> AgenticAILabValue Boolean)
-(def (loop-human-audit-state-fact-list? value)
+(def (loop-human-audit-state-fact-list? value) => :boolean
   (loop-human-audit-list-of? loop-human-audit-alist? value))
 
-;; : (-> AgenticAILabValue Boolean)
-(def (loop-human-audit-governor-contract? value)
-  (or (not value)
-      (loop-human-audit-alist? value)))
+(def (loop-human-audit-governor-contract? value) => :boolean
+  (if (or (not value)
+          (loop-human-audit-alist? value))
+    #t #f))

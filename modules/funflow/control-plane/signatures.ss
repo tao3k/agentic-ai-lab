@@ -33,19 +33,20 @@
 
 ;; Runtime finite relations own supported structural subtyping. Opaque domain
 ;; Types compose by identity; an unsupported relation never becomes approval.
-(def (type-flows? actual expected)
-  (or (eq? actual expected)
-      (with-catch
-        (lambda (cause)
-          (if (and (type-refusal? cause) (eq? (type-refusal-kind cause) 'unsupported))
-            ;; The runtime catalog represents opaque Types by actual identity.
-            ;; In particular it proves an opaque source may flow to runtime Any;
-            ;; it does not infer inclusion between unrelated predicates.
-            (let (directory (capture-type-catalog (.o Source: actual Target: expected) '(Source Target)))
-              (subtype-expression? (cdr (assq 'Source directory))
-                (if (eq? expected Any) 'Any (cdr (assq 'Target directory)))))
-            (raise cause)))
-        (lambda () (subtype-expression? (.get actual sexp) (.get expected sexp))))))
+(def (type-flows? actual expected) => :boolean
+  (if (or (eq? actual expected)
+          (with-catch
+            (lambda (cause)
+              (if (and (type-refusal? cause) (eq? (type-refusal-kind cause) 'unsupported))
+                ;; The runtime catalog represents opaque Types by actual identity.
+                ;; In particular it proves an opaque source may flow to runtime Any;
+                ;; it does not infer inclusion between unrelated predicates.
+                (let (directory (capture-type-catalog (.o Source: actual Target: expected) '(Source Target)))
+                  (subtype-expression? (cdr (assq 'Source directory))
+                    (if (eq? expected Any) 'Any (cdr (assq 'Target directory)))))
+                (raise cause)))
+            (lambda () (subtype-expression? (.get actual sexp) (.get expected sexp)))))
+    #t #f))
 (def (require-type-flow! actual expected)
   (unless (type-flows? actual expected)
     (error "incompatible Flow edge" actual expected)))

@@ -58,7 +58,7 @@
       (let (count load-count)
         (mutex-unlock! lock)
         count))
-    (def (receipt identity artifact outcome load-receipt failures-value executed?)
+    (def (receipt (identity : :string) artifact (outcome : :symbol) load-receipt (failures-value : :list) (executed? : :boolean))
       (let* ((artifact-ref (hash-get artifact-index identity))
              (generation
               (if artifact-ref (.ref artifact-ref 'generation)
@@ -66,9 +66,9 @@
         (agentic-ai-lab-standard-materialization-receipt
          identity artifact outcome generation load-receipt failures-value
          (current-load-count) executed?)))
-    (def (terminal-failure identity code detail path)
+    (def (terminal-failure (identity : :string) (code : :symbol) detail (path : :list))
       (agentic-ai-lab-standard-failure code identity detail path))
-    (def (publish-source! cache-key source load-receipt state)
+    (def (publish-source! (cache-key : :string) source load-receipt (state : :symbol))
       (mutex-lock! lock)
       (when source
         (hash-put! sources cache-key source))
@@ -77,7 +77,7 @@
       (condition-variable-broadcast! changed)
       (mutex-unlock! lock)
       load-receipt)
-    (def (load-source-one identity)
+    (def (load-source-one (identity : :string))
       (let loop ()
         (mutex-lock! lock)
         (let* ((artifact-ref (hash-get artifact-index identity))
@@ -154,7 +154,7 @@
                             (list failure) #t)))
                      (publish-source!
                       cache-key #f load-receipt 'failed)))))))))))
-    (def (publish-failure! identity failure load-receipt)
+    (def (publish-failure! (identity : :string) failure load-receipt)
       (let* ((artifact-ref (hash-get artifact-index identity))
              (cache-key (and artifact-ref (.ref artifact-ref 'cache-key))))
       (mutex-lock! lock)
@@ -166,7 +166,7 @@
       (condition-variable-broadcast! changed)
       (mutex-unlock! lock)
       (receipt identity #f 'failed load-receipt (list failure) #t)))
-    (def (load-one/unchecked identity path)
+    (def (load-one/unchecked (identity : :string) (path : :list))
       (if (member identity path)
         (receipt
          identity #f 'failed #f
@@ -276,7 +276,7 @@
                                    "materializer result identity, digest, or representation mismatch"
                                    (reverse (cons identity path)))
                                   load-receipt)))))))))))))))))
-    (def (load-one identity path)
+    (def (load-one (identity : :string) (path : :list))
       (if (member identity (active-materializations))
         (receipt
          identity #f 'failed #f
@@ -287,7 +287,7 @@
            (reverse (cons identity (active-materializations)))))
          #f)
         (load-one/unchecked identity path)))
-    (def (evict-one! identity)
+    (def (evict-one! (identity : :string)) => :boolean
       (mutex-lock! lock)
       (let* ((artifact-ref (hash-get artifact-index identity))
              (cache-key (and artifact-ref (.ref artifact-ref 'cache-key)))
@@ -340,17 +340,17 @@
         evict!: evict-one!
         stats: stats-value)))
 
-(def (agentic-ai-lab-standard-load-source context artifact-identity)
+(def (agentic-ai-lab-standard-load-source context (artifact-identity : :string))
   (unless (agentic-ai-lab-standard-materialization-context? context)
     (error "invalid Standard materialization context" context))
   ((.ref context 'load-source) artifact-identity))
 
-(def (agentic-ai-lab-standard-materialize context artifact-identity)
+(def (agentic-ai-lab-standard-materialize context (artifact-identity : :string))
   (unless (agentic-ai-lab-standard-materialization-context? context)
     (error "invalid Standard materialization context" context))
   ((.ref context 'materialize) artifact-identity '()))
 
-(def (agentic-ai-lab-standard-evict! context artifact-identity)
+(def (agentic-ai-lab-standard-evict! context (artifact-identity : :string))
   (unless (agentic-ai-lab-standard-materialization-context? context)
     (error "invalid Standard materialization context" context))
   ((.ref context 'evict!) artifact-identity))

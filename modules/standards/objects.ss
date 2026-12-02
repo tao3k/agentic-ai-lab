@@ -63,7 +63,7 @@
         agentic-ai-lab-standard-conformance-receipt-valid?
         agentic-ai-lab-standard-comparison-receipt-valid?)
 
-(def (governance-digest value)
+(def (governance-digest value) => :string
   (string-append
    "sha256:"
    (hex-encode
@@ -206,10 +206,10 @@
        license: license-value
        metadata: metadata-value)))
 
-(def (agentic-ai-lab-standard-artifact-ref identity-value canonical-uri-value
-                                     exact-version-value
+(def (agentic-ai-lab-standard-artifact-ref identity-value (canonical-uri-value : :string)
+                                     (exact-version-value : :string)
                                      artifact-kind-value representation-value
-                                     digest-value dependency-values
+                                     (digest-value : :string) dependency-values
                                      size-bytes-value source-loader-value
                                      materializer-value
                                      metadata-value)
@@ -261,7 +261,7 @@
 (def (agentic-ai-lab-standard-edition-ref
       identity-value family-value canonical-uri-value version-value
       specification-release-value jurisdiction-value digest-value
-      source-ref-value dependency-values artifact-values root-artifact-values
+      source-ref-value dependency-values (artifact-values : :list) (root-artifact-values : :list)
       status-value validity-value metadata-value)
   ;; Build the identity set once.  Scanning ARTIFACT-VALUES independently for
   ;; every root makes edition construction O(roots * artifacts), which is
@@ -311,7 +311,7 @@
        provenance: provenance-value
        qualification-state: qualification-state-value)))
 
-(def (agentic-ai-lab-standard-catalog identity-value edition-values metadata-value)
+(def (agentic-ai-lab-standard-catalog identity-value (edition-values : :list) metadata-value)
   (let ((edition-index-value (make-hash-table))
         (canonical-version-index-value (make-hash-table))
         (artifact-index-value (make-hash-table))
@@ -422,7 +422,7 @@
 
 (def (agentic-ai-lab-standard-profile-composition-receipt
       case-identity-value profile-values profile-identity-values
-      base-edition-values constraint-values artifact-dependency-values
+      base-edition-values (constraint-values : :list) artifact-dependency-values
       terminology-dependency-values resolution-receipt-value failure-values
       composition-digest-value)
   (validate

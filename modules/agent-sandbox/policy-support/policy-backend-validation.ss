@@ -14,7 +14,7 @@
         :tao3k/agentic-ai-lab/modules/agent-sandbox/policy-support/policy-backend-capability
         :tao3k/agentic-ai-lab/modules/agent-sandbox/policy-support/projection-syntax)
 
-(export agentic-ai-lab-sandbox-backend-capability-registry-diagnostic
+(export agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry agentic-ai-lab-sandbox-backend-capability-registry-diagnostic
         agentic-ai-lab-sandbox-backend-capability-registry-diagnostic?
         agentic-ai-lab-sandbox-backend-capability-registry-validation
         agentic-ai-lab-sandbox-backend-capability-registries-validation
@@ -45,61 +45,24 @@
   (kind schema code phase slot severity payload)
   final: #t)
 
-;; agentic-ai-lab-sandbox-backend-capability-registry-diagnostic->alist
-;;   : (-> PooSandboxBackendCapabilityRegistryDiagnostic Alist)
-;;   | contract: project one fixed backend registry diagnostic to receipt rows
-;;   | result: ordered alist preserving payload rows after fixed diagnostic keys
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic->alist diagnostic)
-;;       ;; => ((kind . "agentic-ai-lab.sandbox.backend-capability-registry.diagnostic.v1") ...)
-;;       ```
-;;     %
-(def (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic->alist diagnostic)
-  (agentic-ai-lab-sandbox-profile-field-rows/tail
-   (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry-payload
-    diagnostic)
-   (kind
-    (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry-kind
-     diagnostic))
-   (schema
-    (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry-schema
-     diagnostic))
-   (code
-    (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry-code
-     diagnostic))
-   (phase
-    (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry-phase
-     diagnostic))
-   (slot
-    (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry-slot
-     diagnostic))
-   (severity
-    (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry-severity
-     diagnostic))
-   (payload
-    (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry-payload
-     diagnostic))))
+(def (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic->alist
+      (diagnostic : agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry))
+  (using ((diagnostic :- agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry))
+    (agentic-ai-lab-sandbox-profile-field-rows/tail
+     diagnostic.payload
+     (kind diagnostic.kind)
+     (schema diagnostic.schema)
+     (code diagnostic.code)
+     (phase diagnostic.phase)
+     (slot diagnostic.slot)
+     (severity diagnostic.severity)
+     (payload diagnostic.payload))))
 
-;; agentic-ai-lab-sandbox-backend-capability-registry-diagnostic
-;;   : (-> Symbol Symbol Symbol Alist PooSandboxBackendCapabilityRegistryDiagnostic)
-;;   | contract: construct an inert backend registry diagnostic struct
-;;   | result: fixed diagnostic value; callers project with ->alist at boundary
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic
-;;        'missing-entry 'capabilities 'error '())
-;;       ;; => backend capability registry diagnostic struct
-;;       ```
-;;     %
-(def (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic code
-                                                              slot
-                                                              severity
-                                                              payload)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic (code : :symbol)
+                                                              (slot : :symbol)
+                                                              (severity : :symbol)
+                                                              (payload : :list))
+  => agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry
   (make-agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry
    agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-kind
    agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-kind
@@ -109,36 +72,11 @@
    severity
    payload))
 
-;; agentic-ai-lab-sandbox-backend-capability-registry-diagnostic?
-;;   : (-> Datum Boolean)
-;;   | contract: recognize fixed backend capability diagnostic structs
-;;   | result: #t only for backend capability registry diagnostic struct values
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic? '())
-;;       ;; => #f
-;;       ```
-;;     %
-(def (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic? value)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic? value) => :boolean
   (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry? value))
 
-;; agentic-ai-lab-sandbox-backend-capability-registry-invalid-diagnostics
-;;   : (-> SandboxBackendCapabilityRegistryCandidate Fixnum [PooSandboxBackendCapabilityRegistryDiagnostic])
-;;   | contract: emit invalid-registry diagnostics for non-registry candidates
-;;   | result: empty list for valid registries, otherwise one diagnostic struct
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-backend-capability-registry-invalid-diagnostics '() 0)
-;;       ;; => (backend capability registry diagnostic struct)
-;;       ```
-;;     %
-;; : (-> SandboxBackendCapabilityRegistryCandidate Fixnum [PooSandboxBackendCapabilityRegistryDiagnostic])
 (def (agentic-ai-lab-sandbox-backend-capability-registry-invalid-diagnostics registry
-                                                                       index)
+                                                                       (index : :integer)) => :list
   (if (agentic-ai-lab-sandbox-backend-capability-registry? registry)
     '()
     (list
@@ -150,22 +88,9 @@
        (registry-index index)
        (recoverable? #t))))))
 
-;; agentic-ai-lab-sandbox-backend-capability-registries-invalid-diagnostics
-;;   : (-> [SandboxBackendCapabilityRegistryCandidate] Fixnum [PooSandboxBackendCapabilityRegistryDiagnostic])
-;;   | contract: scan registry candidates and collect invalid-registry diagnostics
-;;   | result: diagnostic structs in traversal order
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-backend-capability-registries-invalid-diagnostics '() 0)
-;;       ;; => ()
-;;       ```
-;;     %
-;; : (-> [SandboxBackendCapabilityRegistryCandidate] Fixnum [PooSandboxBackendCapabilityRegistryDiagnostic])
 (def (agentic-ai-lab-sandbox-backend-capability-registries-invalid-diagnostics
-      registries
-      index)
+      (registries : :list)
+      (index : :integer))
   (cond
    ((null? registries) '())
    (else
@@ -177,15 +102,13 @@
       (cdr registries)
       (+ index 1))))))
 
-;; : (-> [PooSandboxBackendCapabilityRegistry] [Alist])
-(def (agentic-ai-lab-sandbox-backend-capability-registries-entries registries)
+(def (agentic-ai-lab-sandbox-backend-capability-registries-entries (registries : :list))
   (agentic-ai-lab-sandbox-backend-capability-registries-entries/add
    registries
    '()))
 
-;; : (-> [PooSandboxBackendCapabilityRegistry] [Alist] [Alist])
-(def (agentic-ai-lab-sandbox-backend-capability-registries-entries/add registries
-                                                                 entries)
+(def (agentic-ai-lab-sandbox-backend-capability-registries-entries/add (registries : :list)
+                                                                 (entries : :list))
   (cond
    ((null? registries) (reverse entries))
    ((agentic-ai-lab-sandbox-backend-capability-registry? (car registries))
@@ -199,24 +122,21 @@
      (cdr registries)
      entries))))
 
-;; : (-> [Alist] [Alist] [Alist])
-(def (agentic-ai-lab-sandbox-backend-capability-registry-prepend values result)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-prepend (vals : :list) (result : :list)) => :list
   (cond
-   ((null? values) result)
+   ((null? vals) result)
    (else
     (agentic-ai-lab-sandbox-backend-capability-registry-prepend
-     (cdr values)
-     (cons (car values) result)))))
+     (cdr vals)
+     (cons (car vals) result)))))
 
-;; : (-> [PooSandboxBackendCapabilityRegistry] [Alist])
-(def (agentic-ai-lab-sandbox-backend-capability-registries-aliases registries)
+(def (agentic-ai-lab-sandbox-backend-capability-registries-aliases (registries : :list))
   (agentic-ai-lab-sandbox-backend-capability-registries-aliases/add
    registries
    '()))
 
-;; : (-> [PooSandboxBackendCapabilityRegistry] [Alist] [Alist])
-(def (agentic-ai-lab-sandbox-backend-capability-registries-aliases/add registries
-                                                                 aliases)
+(def (agentic-ai-lab-sandbox-backend-capability-registries-aliases/add (registries : :list)
+                                                                 (aliases : :list))
   (cond
    ((null? registries) (reverse aliases))
    ((agentic-ai-lab-sandbox-backend-capability-registry? (car registries))
@@ -230,39 +150,13 @@
      (cdr registries)
      aliases))))
 
-;; agentic-ai-lab-sandbox-backend-capability-registry-member?
-;;   : (-> SandboxPolicySlotValue [SandboxPolicySlotValue] Boolean)
-;;   | contract: test value membership in a registry validation collection
-;;   | result: #t when the value is present, otherwise #f
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-backend-capability-registry-member? 'read '(read))
-;;       ;; => #t
-;;       ```
-;;     %
-(def (agentic-ai-lab-sandbox-backend-capability-registry-member? value values)
-  (and (member value values) #t))
+(def (agentic-ai-lab-sandbox-backend-capability-registry-member? value (vals : :list)) => :boolean
+  (if (member value vals) #t #f))
 
-;; agentic-ai-lab-sandbox-backend-capability-registry-duplicate-keys/add
-;;   : (-> [Alist] SandboxPolicyIndex SandboxPolicyIndex [Symbol] [Symbol])
-;;   | contract: update duplicate tracking indexes while preserving duplicate keys
-;;   | result: duplicate key list accumulated in reverse traversal order
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-backend-capability-registry-duplicate-keys/add
-;;        '() (make-hash-table) (make-hash-table) '())
-;;       ;; => ()
-;;       ```
-;;     %
-;; : (-> [Alist] SandboxPolicyIndex SandboxPolicyIndex [Symbol] [Symbol])
-(def (agentic-ai-lab-sandbox-backend-capability-registry-duplicate-keys/add entries
-                                                                       seen
-                                                                       duplicate-index
-                                                                       result)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-duplicate-keys/add (entries : :list)
+                                                                       (seen :~ hash-table?)
+                                                                       (duplicate-index :~ hash-table?)
+                                                                       (result : :list)) => :list
   (cond
    ((null? entries) result)
    ((not (pair? (car entries)))
@@ -289,8 +183,7 @@
      duplicate-index
      result))))
 
-;; : (-> [Alist] [Symbol])
-(def (agentic-ai-lab-sandbox-backend-capability-registry-duplicate-keys entries)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-duplicate-keys (entries : :list))
   (reverse
    (agentic-ai-lab-sandbox-backend-capability-registry-duplicate-keys/add
     entries
@@ -298,10 +191,9 @@
     (make-hash-table)
     '())))
 
-;; : (-> Symbol Symbol [Symbol] [POOObject])
-(def (agentic-ai-lab-sandbox-backend-capability-registry-duplicate-diagnostics code
-                                                                         slot
-                                                                         keys)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-duplicate-diagnostics (code : :symbol)
+                                                                         (slot : :symbol)
+                                                                         (keys : :list)) => :list
   (cond
    ((null? keys) '())
    (else
@@ -318,8 +210,7 @@
       slot
       (cdr keys))))))
 
-;; : (-> [Alist] [POOObject])
-(def (agentic-ai-lab-sandbox-backend-capability-registry-entry-diagnostics entries)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-entry-diagnostics (entries : :list)) => :list
   (cond
    ((null? entries) '())
    ((not (pair? (car entries)))
@@ -364,9 +255,8 @@
     (agentic-ai-lab-sandbox-backend-capability-registry-entry-diagnostics
      (cdr entries)))))
 
-;; : (-> [Alist] [Symbol] [Symbol])
-(def (agentic-ai-lab-sandbox-backend-capability-registry-entry-keys/rev entries
-                                                                 keys-rev)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-entry-keys/rev (entries : :list)
+                                                                 (keys-rev : :list)) => :list
   (cond
    ((null? entries) keys-rev)
    ((pair? (car entries))
@@ -378,28 +268,14 @@
      (cdr entries)
      keys-rev))))
 
-;; : (-> [Alist] [Symbol])
-(def (agentic-ai-lab-sandbox-backend-capability-registry-entry-keys entries)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-entry-keys (entries : :list))
   (reverse
    (agentic-ai-lab-sandbox-backend-capability-registry-entry-keys/rev
     entries
     '())))
 
-;; agentic-ai-lab-sandbox-backend-capability-registry-alias-diagnostics
-;;   : (-> [Alist] [Symbol] [PooSandboxBackendCapabilityRegistryDiagnostic])
-;;   | contract: validate alias rows against the backend capability entry index
-;;   | result: backend capability registry diagnostic structs
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-backend-capability-registry-alias-diagnostics
-;;        '() '())
-;;       ;; => ()
-;;       ```
-;;     %
-(def (agentic-ai-lab-sandbox-backend-capability-registry-alias-diagnostics aliases
-                                                                      entry-index)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-alias-diagnostics (aliases : :list)
+                                                                      (entry-index :~ hash-table?)) => :list
   (cond
    ((null? aliases) '())
    ((not (and (pair? (car aliases))
@@ -438,8 +314,7 @@
 (def (agentic-ai-lab-sandbox-backend-capability-registry-validation registry)
   (agentic-ai-lab-sandbox-backend-capability-registries-validation (list registry)))
 
-;; : (-> [PooSandboxBackendCapabilityRegistry] PooSandboxBackendCapabilityRegistryValidation)
-(def (agentic-ai-lab-sandbox-backend-capability-registries-validation registries)
+(def (agentic-ai-lab-sandbox-backend-capability-registries-validation (registries : :list))
   (let* ((entries
           (agentic-ai-lab-sandbox-backend-capability-registries-entries registries))
          (aliases
@@ -485,17 +360,18 @@
       (diagnostic-count (length diagnostics))
       (runtime-executed #f)))))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-sandbox-backend-capability-registry-validation? value)
-  (agentic-ai-lab-sandbox-policy-object-kind?
-   value
-   agentic-ai-lab-sandbox-backend-capability-registry-validation-kind))
+(def (agentic-ai-lab-sandbox-backend-capability-registry-validation? value) => :boolean
+  (if (agentic-ai-lab-sandbox-policy-object-kind?
+       value
+       agentic-ai-lab-sandbox-backend-capability-registry-validation-kind)
+    #t
+    #f))
 
-;; : (-> PooSandboxBackendCapabilityRegistryValidation Boolean)
-(def (agentic-ai-lab-sandbox-backend-capability-registry-validation-valid? validation)
-  (and (object? validation)
-       (.slot? validation 'valid?)
-       (.ref validation 'valid?)))
+(def (agentic-ai-lab-sandbox-backend-capability-registry-validation-valid? validation) => :boolean
+  (if (and (object? validation)
+           (.slot? validation 'valid?)
+           (.ref validation 'valid?))
+    #t #f))
 
 ;; : (-> PooSandboxBackendCapabilityRegistryValidation [PooSandboxBackendCapabilityRegistryDiagnostic])
 (def (agentic-ai-lab-sandbox-backend-capability-registry-validation-diagnostics

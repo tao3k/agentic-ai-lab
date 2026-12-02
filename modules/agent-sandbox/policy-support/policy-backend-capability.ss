@@ -94,37 +94,23 @@
       (metadata
        (agentic-ai-lab-sandbox-profile-policy-option options 'metadata '()))))))
 
-;; agentic-ai-lab-sandbox-backend-capability?
-;;   : (-> SandboxPolicyCandidate Boolean)
-;;   | contract: recognize POO backend capability policy objects
-;;   | result: #t only for values carrying the backend capability kind id
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-backend-capability? '())
-;;       ;; => #f
-;;       ```
-;;     %
-;; : (-> SandboxPolicyCandidate Boolean)
-(def (agentic-ai-lab-sandbox-backend-capability? value)
-  (agentic-ai-lab-sandbox-policy-object-kind?
-   value
-   agentic-ai-lab-sandbox-backend-capability-kind))
+(def (agentic-ai-lab-sandbox-backend-capability? value) => :boolean
+  (if (agentic-ai-lab-sandbox-policy-object-kind?
+       value
+       agentic-ai-lab-sandbox-backend-capability-kind)
+    #t
+    #f))
 
-;; : (-> PooSandboxBackendCapability Symbol)
-(def (agentic-ai-lab-sandbox-backend-capability/backend-kind capability)
+(def (agentic-ai-lab-sandbox-backend-capability/backend-kind (capability :~ agentic-ai-lab-sandbox-backend-capability?))
   (.ref capability 'backend-kind))
 
-;; : (-> PooSandboxBackendCapability [Symbol])
-(def (agentic-ai-lab-sandbox-backend-capability/capabilities capability)
+(def (agentic-ai-lab-sandbox-backend-capability/capabilities (capability :~ agentic-ai-lab-sandbox-backend-capability?))
   (.ref capability 'capabilities))
 
-;; : (-> PooSandboxBackendCapability Symbol Boolean)
-(def (agentic-ai-lab-sandbox-backend-capability-supports? capability required)
-  (and (member required
-               (agentic-ai-lab-sandbox-backend-capability/capabilities capability))
-       #t))
+(def (agentic-ai-lab-sandbox-backend-capability-supports? (capability :~ agentic-ai-lab-sandbox-backend-capability?) required) => :boolean
+  (if (member required
+              (agentic-ai-lab-sandbox-backend-capability/capabilities capability))
+    #t #f))
 
 ;; : (-> [Alist] [Alist] POOObject)
 (def (agentic-ai-lab-sandbox-backend-capability-registry entries . maybe-options)
@@ -143,23 +129,12 @@
       (cons 'metadata
             (agentic-ai-lab-sandbox-profile-policy-option options 'metadata '()))))))
 
-;; agentic-ai-lab-sandbox-backend-capability-registry?
-;;   : (-> SandboxBackendCapabilityRegistryCandidate Boolean)
-;;   | contract: recognize POO backend capability registry objects
-;;   | result: #t only for registry objects with the registry kind id
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-backend-capability-registry? '())
-;;       ;; => #f
-;;       ```
-;;     %
-;; : (-> SandboxBackendCapabilityRegistryCandidate Boolean)
-(def (agentic-ai-lab-sandbox-backend-capability-registry? value)
-  (agentic-ai-lab-sandbox-policy-object-kind?
-   value
-   agentic-ai-lab-sandbox-backend-capability-registry-kind))
+(def (agentic-ai-lab-sandbox-backend-capability-registry? value) => :boolean
+  (if (agentic-ai-lab-sandbox-policy-object-kind?
+       value
+       agentic-ai-lab-sandbox-backend-capability-registry-kind)
+    #t
+    #f))
 
 ;; : (-> PooSandboxBackendCapabilityRegistry [Alist])
 (def (agentic-ai-lab-sandbox-backend-capability-registry-entries registry)
@@ -207,8 +182,7 @@
     (.ref registry 'metadata)
     '()))
 
-;; : (-> Alist Alist Alist)
-(def (agentic-ai-lab-sandbox-backend-capability-registry-put-entries entries extra)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-put-entries (entries : :list) (extra : :list))
   (if (null? extra)
     entries
     (let* ((latest (make-hash-table))
@@ -230,19 +204,16 @@
         latest
 	       '())))))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-sandbox-backend-capability-registry-entry? entry)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-entry? entry) => :boolean
   (pair? entry))
 
-;; : (-> Pair Symbol)
-(def (agentic-ai-lab-sandbox-backend-capability-registry-entry-key entry)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-entry-key (entry : :pair))
   (car entry))
 
-;; : (-> Alist HashTable HashTable [Symbol] [Symbol])
-(def (agentic-ai-lab-sandbox-backend-capability-registry-put-entries/index reversed-extra
-                                                                     latest
-                                                                     seen
-                                                                     ordered)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-put-entries/index (reversed-extra : :list)
+                                                                     (latest :~ hash-table?)
+                                                                     (seen :~ hash-table?)
+                                                                     (ordered : :list)) => :list
   (cond
    ((null? reversed-extra) ordered)
    ((not (agentic-ai-lab-sandbox-backend-capability-registry-entry?
@@ -270,11 +241,9 @@
 	           seen
 	           (cons entry-key ordered))))))))
 
-;; : (forall (e) (-> [e] HashTable [e] [e]))
-;; : (-> Alist HashTable Alist Alist)
-(def (agentic-ai-lab-sandbox-backend-capability-registry-put-entries/kept entries
-                                                                  latest
-                                                                  result)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-put-entries/kept (entries : :list)
+                                                                  (latest :~ hash-table?)
+                                                                  (result : :list))
   (agentic-ai-lab-sandbox-profile-rows/tail
    result
    (filter
@@ -286,11 +255,9 @@
              (agentic-ai-lab-sandbox-backend-capability-registry-entry-key entry)))))
     entries)))
 
-;; : (forall (k e) (-> [k] HashTable [e] [e]))
-;; : (-> [Symbol] HashTable Alist Alist)
-(def (agentic-ai-lab-sandbox-backend-capability-registry-put-entries/materialize keys
-                                                                          latest
-                                                                          result)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-put-entries/materialize (keys : :list)
+                                                                          (latest :~ hash-table?)
+                                                                          (result : :list))
   (agentic-ai-lab-sandbox-profile-rows/tail
    result
    (map (lambda (key) (hash-get latest key)) keys)))
@@ -352,41 +319,15 @@
        (agentic-ai-lab-sandbox-backend-capability-registry-metadata
         extension))))))
 
-;; agentic-ai-lab-sandbox-backend-capability-registry-canonical-kind
-;;   : (-> PooSandboxBackendCapabilityRegistry Symbol Symbol)
-;;   | contract: resolve backend capability aliases to canonical registry keys
-;;   | result: canonical backend kind when an alias exists, otherwise input kind
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-backend-capability-registry-canonical-kind registry 'nono)
-;;       ;; => nono
-;;       ```
-;;     %
-;; : (-> PooSandboxBackendCapabilityRegistry Symbol Symbol)
 (def (agentic-ai-lab-sandbox-backend-capability-registry-canonical-kind registry
-                                                                  backend-kind)
+                                                                  (backend-kind : :symbol))
   (let (entry
         (assoc backend-kind
                (agentic-ai-lab-sandbox-backend-capability-registry-aliases
                 registry)))
     (if entry (cdr entry) backend-kind)))
 
-;; agentic-ai-lab-sandbox-backend-capability-registry-ref
-;;   : (-> PooSandboxBackendCapabilityRegistry Symbol PooSandboxBackendCapability)
-;;   | contract: resolve a backend capability through aliases and defaults
-;;   | result: matched capability object or the registry default capability
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-backend-capability-registry-ref registry 'nono)
-;;       ;; => sandbox backend capability object
-;;       ```
-;;     %
-;; : (-> PooSandboxBackendCapabilityRegistry Symbol PooSandboxBackendCapability)
-(def (agentic-ai-lab-sandbox-backend-capability-registry-ref registry backend-kind)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-ref registry (backend-kind : :symbol))
   (let* ((canonical-kind
           (agentic-ai-lab-sandbox-backend-capability-registry-canonical-kind
            registry
@@ -527,20 +468,7 @@
      (metadata . ((scope . sandbox-core)
                   (runtime-executed . #f))))))
 
-;; agentic-ai-lab-sandbox-backend-capability-ref
-;;   : (-> Symbol PooSandboxBackendCapability)
-;;   | contract: resolve a backend capability from the default registry
-;;   | result: backend capability object for the requested backend kind
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-backend-capability-ref 'nono)
-;;       ;; => sandbox backend capability object
-;;       ```
-;;     %
-;; : (-> Symbol PooSandboxBackendCapability)
-(def (agentic-ai-lab-sandbox-backend-capability-ref backend-kind)
+(def (agentic-ai-lab-sandbox-backend-capability-ref (backend-kind : :symbol))
   (agentic-ai-lab-sandbox-backend-capability-registry-ref
    agentic-ai-lab-sandbox-backend-capability-registry/default
    backend-kind))

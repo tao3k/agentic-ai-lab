@@ -22,22 +22,20 @@
 
 ;;; Config rows may mix profile objects with other declarations. Filtering keeps
 ;;; only validated POO sandbox profiles for downstream runtime handoff catalogs.
-;; : (-> [Value] [PooSandboxProfile])
-(def (agentic-ai-lab-user-module-selection-sandbox-profiles/filter values)
+(def (agentic-ai-lab-user-module-selection-sandbox-profiles/filter (vals : :list)) => :list
   (cond
-   ((null? values) '())
-   ((agentic-ai-lab-sandbox-profile? (car values))
-    (cons (car values)
+   ((null? vals) '())
+   ((agentic-ai-lab-sandbox-profile? (car vals))
+    (cons (car vals)
           (agentic-ai-lab-user-module-selection-sandbox-profiles/filter
-           (cdr values))))
+           (cdr vals))))
    (else
-    (agentic-ai-lab-user-module-selection-sandbox-profiles/filter (cdr values)))))
+    (agentic-ai-lab-user-module-selection-sandbox-profiles/filter (cdr vals)))))
 
 ;;; Boundary: user module selection sandbox profiles is the policy-visible edge
 ;;; for sandbox, module-system behavior, keeping validation, lookup, or
 ;;; projection responsibilities centralized for callers.
-;; : (-> PooUserModuleSelection [PooSandboxProfile])
-(def (agentic-ai-lab-user-module-selection-sandbox-profiles selection)
+(def (agentic-ai-lab-user-module-selection-sandbox-profiles selection) => :list
   (let (entry (yuanxu-user-module-selection-flag-entry selection ':config))
     (if (and entry (pair? entry))
       (agentic-ai-lab-user-module-selection-sandbox-profiles/filter (cdr entry))
@@ -46,8 +44,7 @@
 ;;; Boundary: user config sandbox profile catalog add is the policy-visible
 ;;; edge for sandbox, module-system behavior, keeping validation, lookup, or
 ;;; projection responsibilities centralized for callers.
-;; : (-> [PooUserModuleSelection] [PooSandboxProfile])
-(def (agentic-ai-lab-user-config-sandbox-profile-catalog/add selected-modules)
+(def (agentic-ai-lab-user-config-sandbox-profile-catalog/add (selected-modules : :list))
   (cond
    ((null? selected-modules) '())
    (else
@@ -59,7 +56,6 @@
 ;;; The catalog includes selected module config first, then upstream defaults.
 ;;; This lets project/session profiles override names while keeping built-ins
 ;;; available for simple loop-engine profile refs.
-;; : (-> [PooUserModuleSelection] [PooSandboxProfile])
-(def (agentic-ai-lab-user-config-sandbox-profile-catalog selected-modules)
+(def (agentic-ai-lab-user-config-sandbox-profile-catalog (selected-modules : :list))
   (append (agentic-ai-lab-user-config-sandbox-profile-catalog/add selected-modules)
           agentic-ai-lab-sandbox-profile-catalog-defaults))

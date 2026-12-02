@@ -27,23 +27,20 @@
         agentic-ai-lab-user-loop-engine-intent-agent-harness
         agentic-ai-lab-user-loop-engine-intent-agent-harness/node)
 
-;; : (-> Alist [Alist])
 (def (agentic-ai-lab-user-loop-engine-intent-session-agent-graph-agent-nodes
-      intent)
+      (intent : :list))
   (agentic-ai-lab-user-loop-engine-intent-ref
    (agentic-ai-lab-loop-engine-session-agent-graph/projection intent)
    'agent-nodes
    '()))
 
-;; : (-> Alist Symbol Datum Datum)
-(def (agentic-ai-lab-loop-engine-session-agent-node-ref node key default)
+(def (agentic-ai-lab-loop-engine-session-agent-node-ref (node : :list) (key : :symbol) default)
   (agentic-ai-lab-user-loop-engine-intent-ref node key default))
 
 ;;; Agent profiles are shallow policy rows. They name the selected reviewer or
 ;;; governor role but leave model choice, tool execution, and sandbox startup to
 ;;; the runtime handoff.
-;; : (-> Alist Pair Alist)
-(def (agentic-ai-lab-user-loop-engine-intent-agent-profile intent role-ref)
+(def (agentic-ai-lab-user-loop-engine-intent-agent-profile (intent : :list) (role-ref : :pair))
   (let ((role (car role-ref))
         (profile-name (cdr role-ref)))
     (yuanxu-agent-profile->alist
@@ -76,8 +73,7 @@
 
 ;;; The runtime-facing profile view is derived from the shared session-agent
 ;;; graph node so loop-engine no longer maintains a parallel profile topology.
-;; : (-> Alist Alist Alist)
-(def (agentic-ai-lab-user-loop-engine-intent-agent-profile/node intent node)
+(def (agentic-ai-lab-user-loop-engine-intent-agent-profile/node (intent : :list) (node : :list))
   (let ((role (agentic-ai-lab-loop-engine-session-agent-node-ref node 'role #f))
         (profile-name
          (agentic-ai-lab-loop-engine-session-agent-node-ref
@@ -124,12 +120,10 @@
 
 ;;; Profile projection preserves user declaration order so presentation output
 ;;; and runtime manifests can be compared without sorting.
-;; : (forall (a) (-> Alist [a] [Alist] [Alist]))
-;; : (-> Alist [Alist] [Alist] [Alist])
 (def (agentic-ai-lab-user-loop-engine-intent-agent-profiles-from-nodes/rev
-      intent
-      agent-nodes
-      profiles-rev)
+      (intent : :list)
+      (agent-nodes : :list)
+      (profiles-rev : :list))
   (foldl (lambda (node profiles)
            (cons (agentic-ai-lab-user-loop-engine-intent-agent-profile/node
                   intent
@@ -138,8 +132,7 @@
          profiles-rev
          agent-nodes))
 
-;; : (-> Alist [Alist])
-(def (agentic-ai-lab-user-loop-engine-intent-agent-profiles intent)
+(def (agentic-ai-lab-user-loop-engine-intent-agent-profiles (intent : :list))
   (reverse
    (agentic-ai-lab-user-loop-engine-intent-agent-profiles-from-nodes/rev
     intent
@@ -149,8 +142,7 @@
 
 ;;; Harness rows describe an initialized-agent boundary without constructing
 ;;; it. They carry runtime intent and sandbox policy references as receipt data.
-;; : (-> Alist Pair Alist)
-(def (agentic-ai-lab-user-loop-engine-intent-agent-harness intent role-ref)
+(def (agentic-ai-lab-user-loop-engine-intent-agent-harness (intent : :list) (role-ref : :pair))
   (let* ((use-case-name
           (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
          (role (car role-ref))
@@ -176,8 +168,7 @@
 
 ;;; Harness rows are also graph-derived. The node role still determines the
 ;;; stable harness id, while the profile ref comes from the graph agent id.
-;; : (-> Alist Alist Alist)
-(def (agentic-ai-lab-user-loop-engine-intent-agent-harness/node intent node)
+(def (agentic-ai-lab-user-loop-engine-intent-agent-harness/node (intent : :list) (node : :list))
   (let* ((use-case-name
           (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
          (role

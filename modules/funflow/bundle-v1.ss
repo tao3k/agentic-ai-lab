@@ -15,27 +15,23 @@
         :tao3k/yuanxu/module-system/feature/bundle-v1-foreign-arena
         :tao3k/yuanxu/module-system/feature/bundle-v1-writer)
 
-;; : (-> PooPlanNode String)
-(def (plan-node-semantic-id node)
+(def (plan-node-semantic-id (node :~ plan-node?))
   (format "%s" (plan-node-id node)))
 
 ;;; Guard declarations are data. Agentic AI Lab compiles them into Bundle v1
 ;;; policy metadata; an admitted receipt is supplied by the execution runtime.
 (def +bundle-v1-guard-symbol-kind+ 2)
 
-;; : (-> Object String)
 (def (guard->string guard)
   (if (string? guard)
     guard
     (call-with-output-string (lambda (port) (write guard port)))))
 
-;; : (-> PooCompositionStage MaybeString)
 (def (stage-guard stage)
   (and (.slot? stage 'guard)
        (guard->string (.ref stage 'guard))))
 
-;; : (-> PooComposition Symbol MaybeString)
-(def (profile-guard composition profile-name)
+(def (profile-guard composition (profile-name : :symbol))
   (let loop ((profiles (.ref composition 'profiles)))
     (cond
      ((null? profiles) #f)
@@ -48,19 +44,16 @@
           #f)))
      (else (loop (cdr profiles))))))
 
-;; : (-> PooComposition PooPlanNode MaybeString)
-(def (plan-node-guard composition node)
+(def (plan-node-guard composition (node :~ plan-node?))
   (case (plan-node-kind node)
     ((case) (stage-guard (plan-node-step node)))
     ((profile-instance) (profile-guard composition (plan-node-name node)))
     (else #f)))
 
-;; : (-> PooPlanNode String)
-(def (plan-node-policy-id node)
+(def (plan-node-policy-id (node :~ plan-node?)) => :string
   (string-append (plan-node-semantic-id node) ".guard"))
 
-;; : (-> PooExecutionPlan PooComposition [PooFeatureBundleV1Component])
-(def (plan-components plan composition)
+(def (plan-components (plan :~ execution-plan?) composition) => :list
   (map
    (lambda (node)
      (let* ((semantic-id (plan-node-semantic-id node))
@@ -81,8 +74,7 @@
         (plan-node-ordinal node))))
    (execution-plan-nodes plan)))
 
-;; : (-> PooExecutionPlan PooComposition [PooFeatureBundleV1Symbol])
-(def (plan-symbols plan composition)
+(def (plan-symbols (plan :~ execution-plan?) composition) => :list
   (append
    (map
     (lambda (node)
@@ -103,8 +95,7 @@
               +bundle-v1-guard-symbol-kind+))))
     (execution-plan-nodes plan))))
 
-;; : (-> PooExecutionPlan [PooFeatureBundleV1Edge])
-(def (plan-edges plan)
+(def (plan-edges (plan :~ execution-plan?)) => :list
   (let (order+edges-reversed
         (foldl
          (lambda (edge state)
@@ -123,8 +114,7 @@
          (execution-plan-dependency-edges plan)))
     (reverse (cdr order+edges-reversed))))
 
-;; : (-> PooComposition Symbol Integer (Values PooExecutionPlan PooFeatureBundleV1ForeignArenaImage))
-(def (scenario->bundle-v1-image composition bundle-id bundle-epoch)
+(def (scenario->bundle-v1-image composition (bundle-id : :symbol) (bundle-epoch : :integer))
   (let* ((plan (.ref composition 'execution-plan))
          (lowering
           (require-feature-bundle-v1-lowering-plan
@@ -140,23 +130,20 @@
            (feature-bundle-v1-write-foreign-arena lowering))))
     (values plan image)))
 
-;; : (-> PooComposition Symbol Integer String String PooExecutionPlan)
 (def (write-scenario-bundle-v1!
-      composition bundle-id bundle-epoch descriptor-path arena-path)
+      composition (bundle-id : :symbol) (bundle-epoch : :integer) (descriptor-path : :string) (arena-path : :string))
   (let-values (((plan image)
                 (scenario->bundle-v1-image
                  composition bundle-id bundle-epoch)))
     (write-feature-bundle-v1-image! image descriptor-path arena-path)
     plan))
 
-;; : (-> String String)
-(def (required-environment-value name)
+(def (required-environment-value (name : :string)) => :string
   (let (value (getenv name))
     (unless (and value (> (string-length value) 0))
       (error "Bundle v1 composition environment value is required" name))
-    value))
+    (using (value : :string) value)))
 
-;; : (-> PooComposition PooExecutionPlan)
 (def (agentic-ai-lab-write-composition-bundle-v1/from-environment! composition)
   (let* ((bundle-id
           (string->symbol

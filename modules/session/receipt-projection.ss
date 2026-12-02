@@ -9,8 +9,7 @@
 
 (export agentic-ai-lab-session-receipt-projection-batch)
 
-;; : (-> List Procedure String List)
-(def (agentic-ai-lab-session-receipt-projection-batch items projector error-message)
+(def (agentic-ai-lab-session-receipt-projection-batch items (projector : :procedure) (error-message : :string)) => :list
   (if (list? items)
     (map projector items)
     (error error-message items)))

@@ -16,24 +16,22 @@
         agentic-ai-lab-langgraph-runtime-owner-rejected-bundle
         agentic-ai-lab-langgraph-missing-capability-rejected-bundle)
 
-;; : (-> Symbol Alist Object)
-(def (agentic-ai-lab-proof-wire-field-ref key wire)
+(def (agentic-ai-lab-proof-wire-field-ref (key : :symbol) (wire : :list))
   (let ((entry (assq key (agentic-ai-lab-proof-fact-ref 'fields wire))))
     (if entry
       (cdr entry)
       (error "missing proof wire field" key wire))))
 
-;; : (-> Alist Boolean)
-(def (agentic-ai-lab-proof-wire-accepted? wire)
-  (agentic-ai-lab-proof-fact-ref 'accepted? wire))
+(def (agentic-ai-lab-proof-wire-accepted? (wire : :list)) => :boolean
+  (if (agentic-ai-lab-proof-fact-ref 'accepted? wire) #t #f))
 
-;; : (-> Alist Boolean)
-(def (agentic-ai-lab-proof-gate-runtime-boundary-ok? handoff-wire)
-  (and (agentic-ai-lab-proof-wire-field-ref 'runtime-owner-external handoff-wire)
-       (agentic-ai-lab-proof-wire-field-ref 'execution-deferred handoff-wire)))
+(def (agentic-ai-lab-proof-gate-runtime-boundary-ok? (handoff-wire : :list)) => :boolean
+  (if (and (agentic-ai-lab-proof-wire-field-ref 'runtime-owner-external handoff-wire)
+           (agentic-ai-lab-proof-wire-field-ref 'execution-deferred handoff-wire))
+    #t
+    #f))
 
-;; : (-> Alist Alist Alist Alist)
-(def (agentic-ai-lab-proof-gate-bundle composition-facts scenario-facts handoff-facts)
+(def (agentic-ai-lab-proof-gate-bundle (composition-facts : :list) (scenario-facts : :list) (handoff-facts : :list)) => :list
   (let* ((composition-wire (agentic-ai-lab-proof-facts->ffi-wire composition-facts))
          (scenario-wire (agentic-ai-lab-proof-facts->ffi-wire scenario-facts))
          (handoff-wire (agentic-ai-lab-proof-facts->ffi-wire handoff-facts))
@@ -52,45 +50,41 @@
           (cons 'runtime-boundary-ok? runtime-boundary-ok?)
           (cons 'accepted? accepted?))))
 
-;; : (-> Alist Boolean)
-(def (agentic-ai-lab-proof-gate-bundle-valid? bundle)
-  (and (eq? (agentic-ai-lab-proof-fact-ref 'schema bundle)
-            'agentic-ai-lab.proof.gate.bundle)
-       (equal? (agentic-ai-lab-proof-fact-ref 'version bundle) 1)
-       (agentic-ai-lab-proof-facts-ffi-wire-valid?
-        (agentic-ai-lab-proof-fact-ref 'composition bundle))
-       (agentic-ai-lab-proof-facts-ffi-wire-valid?
-        (agentic-ai-lab-proof-fact-ref 'scenario bundle))
-       (agentic-ai-lab-proof-facts-ffi-wire-valid?
-        (agentic-ai-lab-proof-fact-ref 'handoff bundle))))
+(def (agentic-ai-lab-proof-gate-bundle-valid? (bundle : :list)) => :boolean
+  (if (and (eq? (agentic-ai-lab-proof-fact-ref 'schema bundle)
+                'agentic-ai-lab.proof.gate.bundle)
+           (equal? (agentic-ai-lab-proof-fact-ref 'version bundle) 1)
+           (agentic-ai-lab-proof-facts-ffi-wire-valid?
+            (agentic-ai-lab-proof-fact-ref 'composition bundle))
+           (agentic-ai-lab-proof-facts-ffi-wire-valid?
+            (agentic-ai-lab-proof-fact-ref 'scenario bundle))
+           (agentic-ai-lab-proof-facts-ffi-wire-valid?
+            (agentic-ai-lab-proof-fact-ref 'handoff bundle)))
+    #t
+    #f))
 
-;; : (-> Alist)
 (def (agentic-ai-lab-langgraph-composition-facts)
   (agentic-ai-lab-composition-contract->proof-facts
    'langgraph-composition
    #t #t #t #t #t #f))
 
-;; : (-> Alist)
 (def (agentic-ai-lab-langgraph-scenario-facts)
   (agentic-ai-lab-scenario-gap-runtime-contract->proof-facts
    'langgraph-scenario-gap
    #t #t #t #f))
 
-;; : (-> Alist)
 (def (agentic-ai-lab-langgraph-handoff-facts)
   (agentic-ai-lab-control-plane-handoff-contract->proof-facts
    'langgraph-control-plane-handoff
    #t #t #t #t #t #t #f))
 
-;; : (-> Alist)
-(def (agentic-ai-lab-langgraph-proof-gate-bundle)
+(def (agentic-ai-lab-langgraph-proof-gate-bundle) => :list
   (agentic-ai-lab-proof-gate-bundle
    (agentic-ai-lab-langgraph-composition-facts)
    (agentic-ai-lab-langgraph-scenario-facts)
    (agentic-ai-lab-langgraph-handoff-facts)))
 
-;; : (-> Alist)
-(def (agentic-ai-lab-langgraph-runtime-owner-rejected-bundle)
+(def (agentic-ai-lab-langgraph-runtime-owner-rejected-bundle) => :list
   (agentic-ai-lab-proof-gate-bundle
    (agentic-ai-lab-langgraph-composition-facts)
    (agentic-ai-lab-langgraph-scenario-facts)
@@ -98,8 +92,7 @@
     'langgraph-runtime-owned-here
     #t #t #t #f #t #t 'runtime-owner)))
 
-;; : (-> Alist)
-(def (agentic-ai-lab-langgraph-missing-capability-rejected-bundle)
+(def (agentic-ai-lab-langgraph-missing-capability-rejected-bundle) => :list
   (agentic-ai-lab-proof-gate-bundle
    (agentic-ai-lab-langgraph-composition-facts)
    (agentic-ai-lab-scenario-gap-runtime-contract->proof-facts

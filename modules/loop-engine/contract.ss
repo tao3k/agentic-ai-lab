@@ -16,7 +16,6 @@
         agentic-ai-lab-user-loop-engine-require-maybe-symbol-or-string-slot)
 
 ;; agentic-ai-lab-user-loop-engine-require
-;;   : (-> LoopEngineContractMessage Boolean LoopEngineRejectedValue Unit)
 ;;   | contract: raises a loop-engine declaration error when the supplied
 ;;       predicate result is false
 ;;   | result: returns void when the slot check succeeds
@@ -28,13 +27,12 @@
 ;;       ;; => (void)
 ;;       ```
 ;;     %
-(def (agentic-ai-lab-user-loop-engine-require message ok? value)
+(def (agentic-ai-lab-user-loop-engine-require (message : :string) ok? value)
   (if ok? (void) (error message value)))
 
 ;;; Slot failures carry object and slot names so user-interface fixtures can
 ;;; point agents back to the declaration that must be fixed.
-;; : (-> Symbol Symbol Symbol Boolean Value Unit)
-(def (agentic-ai-lab-user-loop-engine-require-slot object slot expected ok? value)
+(def (agentic-ai-lab-user-loop-engine-require-slot (object : :symbol) (slot : :symbol) expected ok? value)
   (agentic-ai-lab-user-loop-engine-require
    "loop-engine POO object slot contract failed"
    ok?
@@ -45,8 +43,7 @@
 
 ;;; Alist slots are the common extension channel for metadata and family-owned
 ;;; rows. Requiring a proper alist keeps later append-based projection total.
-;; : (-> Symbol Symbol Value Unit)
-(def (agentic-ai-lab-user-loop-engine-require-alist-slot object slot value)
+(def (agentic-ai-lab-user-loop-engine-require-alist-slot (object : :symbol) (slot : :symbol) value)
   (agentic-ai-lab-user-loop-engine-require-slot
    object
    slot
@@ -56,8 +53,7 @@
 
 ;;; Symbol-list slots model enum-like policy knobs. They are data declarations,
 ;;; not command selectors or runtime callbacks.
-;; : (-> Symbol Symbol Value Unit)
-(def (agentic-ai-lab-user-loop-engine-require-symbol-list-slot object slot value)
+(def (agentic-ai-lab-user-loop-engine-require-symbol-list-slot (object : :symbol) (slot : :symbol) value)
   (agentic-ai-lab-user-loop-engine-require-slot
    object
    slot
@@ -67,8 +63,7 @@
 
 ;;; Optional symbol slots use `#f` for no declaration and symbols for report
 ;;; vocabulary that Marlin can later interpret.
-;; : (-> Symbol Symbol Value Unit)
-(def (agentic-ai-lab-user-loop-engine-require-maybe-symbol-slot object slot value)
+(def (agentic-ai-lab-user-loop-engine-require-maybe-symbol-slot (object : :symbol) (slot : :symbol) value)
   (agentic-ai-lab-user-loop-engine-require-slot
    object
    slot
@@ -78,8 +73,7 @@
 
 ;;; Optional string slots carry user-facing paths or labels while keeping the
 ;;; Scheme side out of filesystem/runtime interpretation.
-;; : (-> Symbol Symbol Value Unit)
-(def (agentic-ai-lab-user-loop-engine-require-maybe-string-slot object slot value)
+(def (agentic-ai-lab-user-loop-engine-require-maybe-string-slot (object : :symbol) (slot : :symbol) value)
   (agentic-ai-lab-user-loop-engine-require-slot
    object
    slot
@@ -89,8 +83,7 @@
 
 ;;; Optional integer slots describe bounded counts such as attempts or budgets;
 ;;; runtime scheduling remains outside Scheme.
-;; : (-> Symbol Symbol Value Unit)
-(def (agentic-ai-lab-user-loop-engine-require-maybe-integer-slot object slot value)
+(def (agentic-ai-lab-user-loop-engine-require-maybe-integer-slot (object : :symbol) (slot : :symbol) value)
   (agentic-ai-lab-user-loop-engine-require-slot
    object
    slot
@@ -100,10 +93,9 @@
 
 ;;; Goal slots may be symbolic workflow vocabulary or readable strings. Both
 ;;; remain declarative facts.
-;; : (-> Symbol Symbol Value Unit)
 (def (agentic-ai-lab-user-loop-engine-require-maybe-symbol-or-string-slot
-      object
-      slot
+      (object : :symbol)
+      (slot : :symbol)
       value)
   (agentic-ai-lab-user-loop-engine-require-slot
    object

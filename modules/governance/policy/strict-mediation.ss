@@ -12,7 +12,7 @@
         agentic-ai-lab-strict-mediation-result-state
         agentic-ai-lab-strict-mediation-result-receipt)
 
-(def (agentic-ai-lab-strict-mediation-state root seq spent revocation)
+(def (agentic-ai-lab-strict-mediation-state root (seq : :integer) (spent : :list) (revocation : :integer))
   (.o (kind 'agentic-ai-lab-strict-mediation-state)
       (execution-root root) (sequence seq)
       (consumed-nonces spent) (revocation-epoch revocation)
@@ -22,7 +22,7 @@
   (.o (kind 'agentic-ai-lab-strict-mediation-result)
       (state current-state) (receipt receipt-value)))
 
-(def (negative-receipt reason current-state effect-token)
+(def (negative-receipt (reason : :symbol) current-state effect-token)
   (.o (kind 'agentic-ai-lab-strict-mediation-receipt)
       (accepted? #f) (outcome 'rejected) (code reason)
       (token-id (.ref effect-token 'token-id)) (nonce (.ref effect-token 'nonce))

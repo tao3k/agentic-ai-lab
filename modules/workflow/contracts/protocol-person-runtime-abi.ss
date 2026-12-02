@@ -71,14 +71,18 @@
 (def +agentic-ai-lab-runtime-language-admission-outcomes+
   '(admitted rejected))
 
-(def (runtime-language-identity-present? value)
-  (and value
-       (not (equal? value ""))
-       (not (equal? value '()))))
+(def (runtime-language-identity-present? value) => :boolean
+  (if (and value
+           (not (equal? value ""))
+           (not (equal? value '())))
+    #t
+    #f))
 
-(def (runtime-language-version-present? value)
-  (and (string? value)
-       (runtime-language-identity-present? value)))
+(def (runtime-language-version-present? value) => :boolean
+  (if (and (string? value)
+           (runtime-language-identity-present? value))
+    #t
+    #f))
 
 (def (agentic-ai-lab-runtime-language-source-query-receipt
       source-language-value
@@ -107,7 +111,7 @@
 
 (def (agentic-ai-lab-runtime-language-source-query-receipt-failures receipt)
   (let ((failures '()))
-    (def (fail! code)
+    (def (fail! (code : :symbol))
       (set! failures (cons code failures)))
     (unless (and (object? receipt)
                  (eq? (.ref receipt 'kind)
@@ -146,10 +150,10 @@
         (fail! 'missing-query-result-digest)))
     (reverse failures)))
 
-(def (agentic-ai-lab-runtime-language-source-query-receipt-valid? receipt)
+(def (agentic-ai-lab-runtime-language-source-query-receipt-valid? receipt) => :boolean
   (null? (agentic-ai-lab-runtime-language-source-query-receipt-failures receipt)))
 
-(def (agentic-ai-lab-runtime-language-source-query-receipt->alist receipt)
+(def (agentic-ai-lab-runtime-language-source-query-receipt->alist (receipt :~ object?)) => :list
   (list
    (cons 'kind (.ref receipt 'kind))
    (cons 'source-language (.ref receipt 'source-language))
@@ -195,7 +199,7 @@
 
 (def (agentic-ai-lab-runtime-language-admission-receipt-failures receipt)
   (let ((failures '()))
-    (def (fail! code)
+    (def (fail! (code : :symbol))
       (set! failures (cons code failures)))
     (unless (and (object? receipt)
                  (eq? (.ref receipt 'kind)
@@ -232,14 +236,16 @@
           (fail! 'rejected-projection-missing-failures))))
     (reverse failures)))
 
-(def (agentic-ai-lab-runtime-language-admission-receipt-valid? receipt)
+(def (agentic-ai-lab-runtime-language-admission-receipt-valid? receipt) => :boolean
   (null? (agentic-ai-lab-runtime-language-admission-receipt-failures receipt)))
 
-(def (agentic-ai-lab-runtime-language-admission-receipt-admitted? receipt)
-  (and (agentic-ai-lab-runtime-language-admission-receipt-valid? receipt)
-       (eq? (.ref receipt 'admission-outcome) 'admitted)))
+(def (agentic-ai-lab-runtime-language-admission-receipt-admitted? receipt) => :boolean
+  (if (and (agentic-ai-lab-runtime-language-admission-receipt-valid? receipt)
+           (eq? (.ref receipt 'admission-outcome) 'admitted))
+    #t
+    #f))
 
-(def (agentic-ai-lab-runtime-language-admission-receipt->alist receipt)
+(def (agentic-ai-lab-runtime-language-admission-receipt->alist (receipt :~ object?)) => :list
   (list
    (cons 'kind (.ref receipt 'kind))
    (cons 'source-query-result-digest
@@ -259,6 +265,7 @@
          (agentic-ai-lab-runtime-language-admission-receipt-admitted? receipt))
    (cons 'failures
          (agentic-ai-lab-runtime-language-admission-receipt-failures receipt))))
+
 (def (agentic-ai-lab-contract-artifact-projection-receipt
       projection-id-value
       contract-id-value
@@ -282,7 +289,7 @@
 
 (def (agentic-ai-lab-contract-artifact-projection-receipt-failures receipt)
   (let ((failures '()))
-    (def (fail! code)
+    (def (fail! (code : :symbol))
       (set! failures (cons code failures)))
     (unless (and (object? receipt)
                  (eq? (.ref receipt 'kind)
@@ -314,10 +321,10 @@
         (fail! 'missing-output-digest)))
     (reverse failures)))
 
-(def (agentic-ai-lab-contract-artifact-projection-receipt-valid? receipt)
+(def (agentic-ai-lab-contract-artifact-projection-receipt-valid? receipt) => :boolean
   (null? (agentic-ai-lab-contract-artifact-projection-receipt-failures receipt)))
 
-(def (agentic-ai-lab-contract-artifact-projection-receipt->alist receipt)
+(def (agentic-ai-lab-contract-artifact-projection-receipt->alist (receipt :~ object?)) => :list
   (list
    (cons 'kind (.ref receipt 'kind))
    (cons 'projection-id (.ref receipt 'projection-id))

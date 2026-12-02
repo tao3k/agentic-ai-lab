@@ -139,94 +139,31 @@
 (defconst agentic-ai-lab-sandbox-profile-policy-projection-kind
   "agentic-ai-lab.sandbox.profile-policy.projection.v1")
 
-;; agentic-ai-lab-sandbox-profile-policy-option
-;;   : (-> Alist Symbol Value Value)
-;;   | contract: read one optional profile policy setting with a default
-;;   | result: option value when present, otherwise the caller-supplied default
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile-policy-option
-;;        '((network . deny)) 'network 'allow)
-;;       ;; => deny
-;;       ```
-;;     %
 ;;; Profile policy options share the same row shape across sandbox backends.
 ;;; - Keep kind/value/default metadata construction centralized for backend and profile helpers.
-;; : (-> Alist Symbol Object Object)
-(def (agentic-ai-lab-sandbox-profile-policy-option options key default-value)
+(def (agentic-ai-lab-sandbox-profile-policy-option (options : :list) (key : :symbol) default-value)
   (let (entry (assoc key options))
     (if entry (cdr entry) default-value)))
 
-;; agentic-ai-lab-sandbox-profile-policy-option?
-;;   : (-> Alist Symbol Boolean)
-;;   | contract: test whether a profile policy option key is present
-;;   | result: #t when the key has an entry, otherwise #f
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile-policy-option?
-;;        '((network . deny)) 'network)
-;;       ;; => #t
-;;       ```
-;;     %
-(def (agentic-ai-lab-sandbox-profile-policy-option? options key)
-  (and (assoc key options) #t))
+(def (agentic-ai-lab-sandbox-profile-policy-option? (options : :list) (key : :symbol)) => :boolean
+  (if (assoc key options) #t #f))
 
-;; agentic-ai-lab-sandbox-policy-value-index
-;;   : (-> [Value] HashTable)
-;;   | contract: build a membership index for policy validation values
-;;   | result: hash table mapping every input value to #t
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (hash-get (agentic-ai-lab-sandbox-policy-value-index '(read write)) 'read)
-;;       ;; => #t
-;;       ```
-;;     %
-(def (agentic-ai-lab-sandbox-policy-value-index values)
+(def (agentic-ai-lab-sandbox-policy-value-index (vals : :list))
   (let (index (make-hash-table))
     (for-each
      (lambda (value)
        (hash-put! index value #t))
-     values)
+     vals)
     index))
 
-;; agentic-ai-lab-sandbox-policy-object-kind?
-;;   : (-> SandboxPolicyCandidate SandboxPolicyKindId Boolean)
-;;   | contract: recognize POO policy objects carrying the expected kind slot
-;;   | result: #t when value is a POO object whose kind equals the expected id
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-policy-object-kind? '() "kind")
-;;       ;; => #f
-;;       ```
-;;     %
-;; : (-> SandboxPolicyCandidate SandboxPolicyKindId Boolean)
-(def (agentic-ai-lab-sandbox-policy-object-kind? value kind)
-  (and (object? value)
-       (.slot? value 'kind)
-       (equal? (.ref value 'kind) kind)))
+(def (agentic-ai-lab-sandbox-policy-object-kind? value (kind : :string)) => :boolean
+  (if (and (object? value)
+           (.slot? value 'kind)
+           (equal? (.ref value 'kind) kind))
+    #t #f))
 
-;; agentic-ai-lab-sandbox-profile-policy-object-slot/default
-;;   : (-> AgenticAILabProfileObject Symbol Value Value)
-;;   | contract: read one optional policy object slot with a default value
-;;   | result: slot value when available, otherwise default
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile-policy-object-slot/default '() 'network-policy 'deny)
-;;       ;; => deny
-;;       ```
-;;     %
 (def (agentic-ai-lab-sandbox-profile-policy-object-slot/default object
-                                                           key
+                                                           (key : :symbol)
                                                            default-value)
   (if (and (object? object) (.slot? object key))
     (.ref object key)

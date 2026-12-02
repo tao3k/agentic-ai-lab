@@ -7,24 +7,24 @@
 
 (export #t)
 
-(import (only-in :clan/poo/object .ref object<-alist)
+(import (only-in :clan/poo/object .ref object? object<-alist)
         :tao3k/agentic-ai-lab/modules/workflow/contracts/release-assurance-manifest
         :tao3k/agentic-ai-lab/modules/workflow/contracts/release-assurance-claim-verifier
         :tao3k/agentic-ai-lab/modules/workflow/qualification/agentic-control-plane-fixture
         :tao3k/agentic-ai-lab/modules/workflow/qualification/runner)
 
-(def (release-gate-receipt run gate-id)
+(def (release-gate-receipt (run :~ object?) (gate-id : :symbol))
   (find (lambda (receipt) (eq? gate-id (.ref receipt 'gate-id)))
         (.ref run 'gate-receipts)))
 
-(def (release-evidence run gate-id evidence-owner)
+(def (release-evidence (run :~ object?) (gate-id : :symbol) (evidence-owner : :symbol))
   (let (receipt (release-gate-receipt run gate-id))
     (unless receipt (error "missing release gate receipt" gate-id))
     (agentic-ai-lab-assurance-evidence-reference
      gate-id evidence-owner (.ref receipt 'artifact)
      (.ref receipt 'declaration-digest))))
 
-(def (release-tcbs)
+(def (release-tcbs) => :list
   (list
    (agentic-ai-lab-assurance-tcb
     'bundle-tcb 'bundle-semantic
@@ -44,10 +44,10 @@
     '(lean-kernel theorem-statement typed-decoder locked-import-environment
                   digest-binding))))
 
-(def (tcb-ref tcbs id)
+(def (tcb-ref (tcbs : :list) (id : :symbol))
   (find (lambda (tcb) (eq? id (agentic-ai-lab-assurance-tcb-id tcb))) tcbs))
 
-(def (release-claims run tcbs)
+(def (release-claims (run :~ object?) (tcbs : :list)) => :list
   (list
    (agentic-ai-lab-assurance-claim
     'canonical-bundle 'l1-conformant 'scheme
@@ -78,7 +78,7 @@
           (release-evidence run 'lean-ffi-smoke 'lean))
     '(unnamed-claims actual-effect-mediation) 'reject-proof)))
 
-(def (release-gate-results run)
+(def (release-gate-results (run :~ object?))
   (map
    (lambda (receipt)
      (let (evidence
@@ -90,7 +90,7 @@
         (if (.ref receipt 'accepted?) 'passed 'failed) evidence)))
    (.ref run 'gate-receipts)))
 
-(def (agentic-ai-lab-ac10-release-assurance-assemble run fixture host toolchains)
+(def (agentic-ai-lab-ac10-release-assurance-assemble (run :~ object?) (fixture :~ object?) host (toolchains : :list))
   (let* ((registry (agentic-ai-lab-agentic-control-plane-gate-registry))
          (run-verification (agentic-ai-lab-qualification-verify-run registry run)))
     (unless (and (eq? (.ref run 'mode) 'release)

@@ -19,18 +19,6 @@ prelude: :gerbil/polydactyl
 ;;; Measurement boundary:
 ;;; - This executable measures the conversion-heavy control path only.
 ;;; - It does not claim a production payload fast path or a frozen ABI.
-;; main
-;;   : (-> [String] Void)
-;;   | doc m%
-;;       Run the fixed-size Gerbil FFI status-name conversion benchmark.
-;;
-;;       # Examples
-;;
-;;       ```scheme
-;;       (main)
-;;       ;; => writes a benchmark receipt and returns Void
-;;       ```
-;;     %
 (def (main . _args)
   (let* ((iterations 100000)
          (started (real-time)))

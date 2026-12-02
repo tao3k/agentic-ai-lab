@@ -155,16 +155,14 @@
            loop-human-review-role
            loop-human-audit-role)))
 
-;; : (-> Alist Alist Alist)
-(def (loop-human-audit-slot-rows/tail rows tail)
+(def (loop-human-audit-slot-rows/tail (rows : :list) (tail : :list))
   (foldr cons tail rows))
 
-;; : (-> Symbol LoopGovernor [Alist] [Alist] Alist Alist)
 (def (loop-human-audit-slot-rows name
                                  governor
                                  state-facts
                                  decisions
-                                 overrides)
+                                 (overrides : :list))
   (loop-human-audit-slot-rows/tail
    (list
     (cons 'name name)
@@ -175,7 +173,6 @@
 
 ;;; Constructor binds one governor view to human decisions.
 ;;; Decisions are alists of =(pattern . decision)=.
-;; : (-> Symbol LoopGovernor [Alist] [Alist] [Alist] LoopHumanAudit)
 (def (make-loop-human-audit name governor state-facts decisions . maybe-overrides)
   (poo-core-role-object
    (slot-rows
@@ -187,28 +184,25 @@
      (if (null? maybe-overrides) '() (car maybe-overrides))))
    (supers loop-human-audit-prototype)))
 
-;; : (-> LoopHumanAuditCandidate Boolean)
-(def (loop-human-audit? audit)
-  (and (object? audit)
-       (eq? (loop-human-audit-slot audit 'kind #f)
-            'loop-human-audit)))
+(def (loop-human-audit? audit) => :boolean
+  (if (and (object? audit)
+           (eq? (loop-human-audit-slot audit 'kind #f)
+                'loop-human-audit))
+    #t #f))
 
-;; : (-> LoopHumanAudit Symbol Value Value)
-(def (loop-human-audit-slot audit slot default)
+(def (loop-human-audit-slot audit (slot : :symbol) default)
   (role-slot/default audit slot default))
 
-;; : (-> AgenticAILabValue Boolean)
-(def (loop-human-audit-decision-entry? value)
-  (and (pair? value)
-       (symbol? (car value))
-       (loop-human-audit-decision? (cdr value))))
+(def (loop-human-audit-decision-entry? value) => :boolean
+  (if (and (pair? value)
+           (symbol? (car value))
+           (loop-human-audit-decision? (cdr value)))
+    #t #f))
 
-;; : (-> AgenticAILabValue Boolean)
-(def (loop-human-audit-decision-list? value)
+(def (loop-human-audit-decision-list? value) => :boolean
   (loop-human-audit-list-of? loop-human-audit-decision-entry? value))
 
 ;; loop-human-audit-type-contract->alist
-;;   : (-> Unit Alist)
 ;;   | doc m%
 ;;       Project the structured contract for human audit loop POO objects.
 ;;       # Examples
@@ -220,7 +214,6 @@
   (yuanxu-object-contract->alist +loop-human-audit-type-contract+))
 
 ;; loop-human-audit-check-slot!
-;;   : (-> YuanxuSlotContract AgenticAILabValue AgenticAILabValue)
 ;;   | doc m%
 ;;       Execute one human-audit slot contract through utilities.
 ;;       # Examples
@@ -232,7 +225,6 @@
   (yuanxu-contract-check-slot! contract value))
 
 ;; loop-human-audit-require-slots!
-;;   : (-> Symbol LoopGovernor MaybeAlist [Alist] [Alist] Alist Boolean Symbol Boolean Symbol Symbol Symbol Alist Boolean)
 ;;   | doc m%
 ;;       Enforce generated slot contracts for the human audit loop boundary.
 ;;       # Examples
@@ -241,7 +233,7 @@
 ;;       # Result
 ;;       #t when every human audit slot satisfies its generated contract.
 ;;     %
-(def (loop-human-audit-require-slots! name governor governor-contract state-facts decisions review-policy governor-derived governance-node-kind human-intervention control-owner decision-owner execution-owner metadata)
+(def (loop-human-audit-require-slots! name governor governor-contract state-facts decisions review-policy governor-derived governance-node-kind human-intervention control-owner decision-owner execution-owner metadata) => :boolean
   (loop-human-audit-check-slot! +loop-human-audit-name-contract+ name)
   (loop-human-audit-check-slot! +loop-human-audit-governor-contract+ governor)
   (loop-human-audit-check-slot!
@@ -275,93 +267,36 @@
   (loop-human-audit-check-slot! +loop-human-audit-metadata-contract+ metadata)
   #t)
 
-;;; Boundary: loop human audit filter is the policy-visible edge for loop
-;;; behavior, keeping validation, lookup, or projection responsibilities
-;;; centralized for callers.
-;; : (-> Predicate [Value] [Value])
-
-;; : (-> LoopHumanAudit Symbol)
-
-;; : (-> LoopHumanAudit LoopGovernor)
-
-;; : (-> LoopHumanAudit MaybeAlist)
-
-;; : (-> LoopHumanAudit [Alist])
-
-;; : (-> LoopHumanAudit [Alist])
-
-;; : (-> LoopHumanAudit Alist)
-
-;; : (-> LoopHumanAudit Boolean)
-
-;; : (-> LoopHumanAudit Symbol)
-
-;; : (-> LoopHumanAudit Boolean)
-
-;; : (-> LoopHumanAudit Symbol)
-
-;; : (-> LoopHumanAudit Symbol)
 (def (loop-human-audit-decision-owner audit)
   (loop-human-audit-slot audit 'decision-owner #f))
 
-;; : (-> LoopHumanAudit Symbol)
 (def (loop-human-audit-execution-owner audit)
   (loop-human-audit-slot audit 'execution-owner #f))
 
-;; : (-> LoopHumanAudit Alist)
 (def (loop-human-audit-metadata audit)
   (loop-human-audit-slot audit 'metadata '()))
-
-;; : (-> Symbol Boolean)
-
-;;; Boundary: loop human audit decision ref is the policy-visible edge for loop
-;;; behavior, keeping validation, lookup, or projection responsibilities
-;;; centralized for callers.
-;; : (-> LoopHumanAudit Symbol Symbol Symbol)
-
-;; : (-> Symbol Symbol Value Symbol Alist)
-
-;; : (-> LoopHumanAudit Alist Symbol Alist)
-
-;; : (-> LoopHumanAudit Symbol Alist)
-
-;;; Review items combine actionable recommendations and blocked inbox facts.
-;;; This is the human loop surface; it does not mutate config or state.
-;; : (-> LoopHumanAudit [Alist])
-
-;;; Boundary: loop human audit review items from governor contract is the
-;;; policy-visible edge for loop behavior, keeping validation, lookup, or
-;;; projection responsibilities centralized for callers.
-;; : (-> LoopHumanAudit Alist [Alist])
-
-;; : (-> LoopHumanAudit [Symbol] [Alist] [Alist])
-
-;; : (-> LoopHumanAudit [Alist] [Alist] [Alist])
 
 ;;; Boundary: loop human audit required field error is the policy-visible edge
 ;;; for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> Symbol Value [ValidationError])
-(def (loop-human-audit-required-field-error/tail field value tail)
+(def (loop-human-audit-required-field-error/tail (field : :symbol) value (tail : :list))
   (if value
     tail
     (cons (list (cons 'field field)
                 (cons 'code 'required))
           tail)))
 
-;; : (-> Symbol Value [ValidationError])
-(def (loop-human-audit-required-field-error field value)
+(def (loop-human-audit-required-field-error (field : :symbol) value)
   (loop-human-audit-required-field-error/tail field value '()))
 
 ;;; Boundary: loop human audit field validation error unless is the policy-
 ;;; visible edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> Boolean Symbol Symbol FieldValue [ValidationError])
 (def (loop-human-audit-field-validation-error/unless/tail valid?
-                                                        field
-                                                        code
+                                                        (field : :symbol)
+                                                        (code : :symbol)
                                                         value
-                                                        tail)
+                                                        (tail : :list))
   (if valid?
     tail
     (cons (list (cons 'field field)
@@ -369,8 +304,7 @@
                 (cons 'value value))
           tail)))
 
-;; : (-> Boolean Symbol Symbol FieldValue [ValidationError])
-(def (loop-human-audit-field-validation-error/unless valid? field code value)
+(def (loop-human-audit-field-validation-error/unless valid? (field : :symbol) (code : :symbol) value)
   (loop-human-audit-field-validation-error/unless/tail
    valid?
    field
@@ -381,7 +315,6 @@
 ;;; Boundary: loop human audit governor validation errors is the policy-visible
 ;;; edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> LoopGovernor [ValidationError])
 (def (loop-human-audit-governor-validation-errors governor)
   (if (loop-governor? governor)
     (loop-governor-validation-errors governor)
@@ -391,8 +324,7 @@
 ;;; Boundary: loop human audit governor contract validation errors is the
 ;;; policy-visible edge for loop behavior, keeping validation, lookup, or
 ;;; projection responsibilities centralized for callers.
-;; : (-> LoopGovernor [ValidationError])
-(def (loop-human-audit-governor-contract-validation-errors governor)
+(def (loop-human-audit-governor-contract-validation-errors governor) => :list
   (if (loop-governor? governor)
     '()
     (list (list (cons 'field 'governor)
@@ -401,8 +333,7 @@
 ;;; Boundary: loop human audit governor contract field validation errors is the
 ;;; policy-visible edge for loop behavior, keeping validation, lookup, or
 ;;; projection responsibilities centralized for callers.
-;; : (-> MaybeAlist [ValidationError])
-(def (loop-human-audit-governor-contract-field-validation-errors contract)
+(def (loop-human-audit-governor-contract-field-validation-errors contract) => :list
   (if (or (not contract) (list? contract))
     '()
     (list (list (cons 'field 'governor-contract)
@@ -415,7 +346,6 @@
 ;;; Boundary: loop human audit decisions field validation errors is the policy-
 ;;; visible edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> [Alist] [ValidationError])
 (def (loop-human-audit-decisions-field-validation-errors decisions)
   (if (list? decisions)
     (loop-human-audit-decision-validation-errors decisions)
@@ -426,8 +356,7 @@
 ;;; Boundary: loop human audit decision validation errors is the policy-visible
 ;;; edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> [Alist] [ValidationError])
-(def (loop-human-audit-decision-validation-errors decisions)
+(def (loop-human-audit-decision-validation-errors (decisions : :list))
   (cond
    ((null? decisions) '())
    ((and (pair? (car decisions))
@@ -439,15 +368,13 @@
                 (cons 'value (car decisions)))
           (loop-human-audit-decision-validation-errors (cdr decisions))))))
 
-;; : (-> [ValidationError] [ValidationError] [ValidationError])
-(def (loop-human-audit-errors/tail errors tail)
+(def (loop-human-audit-errors/tail (errors : :list) (tail : :list))
   (if (null? errors)
     tail
     (cons (car errors)
           (loop-human-audit-errors/tail (cdr errors) tail))))
 
 ;;; Boundary: validation keeps audit contracts typed before review projection.
-;; : (-> LoopHumanAudit [ValidationError])
 (def (loop-human-audit-validation-errors audit)
   (if (loop-human-audit? audit)
     (loop-human-audit-required-field-error/tail
@@ -468,20 +395,9 @@
          (loop-human-audit-decisions audit))))))
     (list '((field . audit) (code . not-loop-human-audit)))))
 
-;;; Boundary: loop human audit validation errors contract facts is the policy-
-;;; visible edge for loop behavior, keeping validation, lookup, or projection
-;;; responsibilities centralized for callers.
-;; : (-> LoopHumanAudit [ValidationError])
-
-;;; Boundary: validate loop human audit is the policy-visible edge for loop
-;;; behavior, keeping validation, lookup, or projection responsibilities
-;;; centralized for callers.
-;; : (-> LoopHumanAudit LoopHumanAudit)
-
 ;;; Boundary: validate loop human audit contract facts is the policy-visible
 ;;; edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> LoopHumanAudit LoopHumanAudit)
 (def (validate-loop-human-audit/contract-facts audit)
   (let (errors (loop-human-audit-validation-errors/contract-facts audit))
     (if (null? errors)
@@ -492,44 +408,7 @@
        "invalid loop human audit"
        (list (cons 'errors errors))))))
 
-;;; Decision projection keeps review filtering as data-flow over the policy
-;;; table, so adding a decision does not change the contract writer.
-;; : (-> LoopHumanAudit Symbol [Symbol])
 (include "human-audit-projection-implementation.inc")
-
-;; : (-> [Alist] Symbol [Symbol])
-
-;;; Boundary: loop human audit review items pending predicate is the policy-
-;;; visible edge for loop behavior, keeping validation, lookup, or projection
-;;; responsibilities centralized for callers.
-;; : (-> [Alist] Boolean)
-
-;;; Boundary: loop human audit operation status is the policy-visible edge for
-;;; loop behavior, keeping validation, lookup, or projection responsibilities
-;;; centralized for callers.
-;; : (-> [Alist] Symbol)
-
-;; : (-> LoopHumanAudit Symbol)
-
-;;; Human audit is projected as an agent operation so loop cases can hand the
-;;; same inert object family to CLI, UI, or runtime adapters. It is still
-;;; review-only data: no runtime work is submitted here.
-;; : (-> LoopHumanAudit [Alist] YuanxuAgentOperation)
-
-;; : (-> LoopHumanAudit YuanxuAgentOperation)
-
-;; : (-> LoopHumanAudit [Alist] YuanxuRuntimeSnapshot)
-
-;; : (-> LoopHumanAudit YuanxuRuntimeSnapshot)
-
-;;; Contract projection is the human audit loop review surface.
-;;; It records review state without writing config, state, or runtime effects.
-;; : (-> LoopHumanAudit Alist Alist)
-
-;;; Boundary: loop human audit to contract is the policy-visible edge for loop
-;;; behavior, keeping validation, lookup, or projection responsibilities
-;;; centralized for callers.
-;; : (-> LoopHumanAudit Alist)
 
 (def LoopHumanAuditSymbolType
   (yuanxu-contract-value-type 'Symbol symbol? 'Symbol))
@@ -552,7 +431,7 @@
    loop-human-audit-decision-list?
    '[LoopHumanAuditDecision]))
 
-(def (loop-human-audit-required-slot key slot value-type)
+(def (loop-human-audit-required-slot (key : :symbol) (slot : :symbol) value-type)
   (yuanxu-contract-slot key slot value-type #t '()))
 
 (def +loop-human-audit-name-contract+

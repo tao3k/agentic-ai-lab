@@ -29,11 +29,11 @@
         agentic-ai-lab-temporal-selection-prepare
         agentic-ai-lab-temporal-selection-plan-replay)
 
-(def (text? value)
-  (and (string? value) (> (string-length value) 0)))
-(def (natural? value)
-  (and (integer? value) (exact? value) (>= value 0)))
-(def (digest datum)
+(def (text? value) => :boolean
+  (if (and (string? value) (> (string-length value) 0)) #t #f))
+(def (natural? value) => :boolean
+  (if (and (integer? value) (exact? value) (>= value 0)) #t #f))
+(def (digest datum) => :string
   (string-append
    "sha256:"
    (hex-encode
@@ -80,7 +80,7 @@
    policy generation operation
    (.ref previous 'identity) result proof (.ref plan 'index-digest)))
 
-(def (revision-row revision)
+(def (revision-row revision) => :list
   (map (lambda (slot) (.ref revision slot))
        '(identity subject-identity scope-identity cut-digest projection-digest
          policy-identity
@@ -203,7 +203,7 @@
 ;;; A runtime consumer can replay the whole proposal against fresh, explicit
 ;;; inputs before attempting its own authorized atomic compare-and-swap.
 ;;; Replay does not establish authority or commit the pointer.
-(def (selection-plan-row plan)
+(def (selection-plan-row plan) => :list
   (map (lambda (slot) (.ref plan slot))
        '(journal-digest observation-identity subject-identity scope-identity
          expected-version expected-revision-identity proposed-version

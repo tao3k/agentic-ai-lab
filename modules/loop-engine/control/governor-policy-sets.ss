@@ -23,34 +23,36 @@
                            'acting_on
                            (loop-pattern-name descriptor)))
 
-(def (loop-governor-member? value values)
+(def (loop-governor-member? value (vals : :list)) => :boolean
   (cond
-   ((null? values) #f)
-   ((equal? value (car values)) #t)
+   ((null? vals) #f)
+   ((equal? value (car vals)) #t)
    (else
-    (loop-governor-member? value (cdr values)))))
+    (loop-governor-member? value (cdr vals)))))
 
-(def (loop-governor-value-set values)
+(def (loop-governor-value-set (vals : :list))
   (let (table (make-hash-table))
     (for-each
      (lambda (value)
        (hash-put! table value #t))
-     values)
+     vals)
     table))
 
-(def (loop-governor-set-member? table value)
-  (and value (hash-get table value)))
+(def (loop-governor-set-member? (table :~ hash-table?) value) => :boolean
+  (if (and value (hash-get table value)) #t #f))
 
-(def (loop-governor-pattern-denied-by-set? descriptor denylist-set)
+(def (loop-governor-pattern-denied-by-set? descriptor (denylist-set :~ hash-table?)) => :boolean
   (let ((action-key (loop-governor-pattern-action-key descriptor))
         (pattern-name (loop-pattern-name descriptor)))
-    (or (loop-governor-set-member? denylist-set action-key)
-        (loop-governor-set-member? denylist-set pattern-name))))
+    (if (or (loop-governor-set-member? denylist-set action-key)
+            (loop-governor-set-member? denylist-set pattern-name))
+      #t #f)))
 
-(def (loop-governor-pattern-conflicted-by-set? descriptor state-action-key-set)
+(def (loop-governor-pattern-conflicted-by-set? descriptor (state-action-key-set :~ hash-table?)) => :boolean
   (let (action-key (loop-governor-pattern-action-key descriptor))
-    (and action-key
-         (loop-governor-set-member? state-action-key-set action-key))))
+    (if (and action-key
+             (loop-governor-set-member? state-action-key-set action-key))
+      #t #f)))
 
-(def (loop-governor-pattern-open? denied? conflicted?)
-  (and (not denied?) (not conflicted?)))
+(def (loop-governor-pattern-open? denied? conflicted?) => :boolean
+  (if (and (not denied?) (not conflicted?)) #t #f))

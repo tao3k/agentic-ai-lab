@@ -52,10 +52,11 @@
 ;;   ;; => workflow-config? accepts objects whose kind is workflow
 ;;   ```
 (defrule (defpoo-module-config-kind-predicate predicate kind-expr)
-  (def (predicate value)
-    (and (object? value)
-         (.slot? value 'kind)
-         (eq? (.ref value 'kind) kind-expr))))
+  (def (predicate value) => :boolean
+    (if (and (object? value)
+             (.slot? value 'kind)
+             (eq? (.ref value 'kind) kind-expr))
+      #t #f)))
 
 ;;; Converter macros project prototype slots and literals into constructors.
 ;; defpoo-module-config-converter

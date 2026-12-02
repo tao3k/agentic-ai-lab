@@ -11,7 +11,7 @@
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/objects
                  agentic-ai-lab-temporal-observation agentic-ai-lab-causal-event)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/funs agentic-ai-lab-causal-event-graph))
-(export agentic-ai-lab-search-engine agentic-ai-lab-search-engine-frontier
+(export lowered agentic-ai-lab-search-engine agentic-ai-lab-search-engine-frontier
         agentic-ai-lab-search-engine-evidence
         agentic-ai-lab-search-engine-issue agentic-ai-lab-search-engine-complete
         agentic-ai-lab-search-engine-revise agentic-ai-lab-search-engine-node
@@ -21,7 +21,7 @@
 
 ;;; Private lowering protocol; the public engine and nodes are POO objects.
 (defstruct lowered (nodes terminals) final: #t)
-(def (lower-search node parents generation configuration source-cut)
+(def (lower-search node (parents : :list) generation configuration source-cut)
   (cond
    ((agentic-ai-lab-search-stage? node)
     (let (name (.ref node 'name))
@@ -42,13 +42,15 @@
         (let loop ((remaining children) (nodes '()) (terminals '()))
           (if (null? remaining) (make-lowered nodes terminals)
             (let (part (lower-search (car remaining) parents generation configuration source-cut))
-              (loop (cdr remaining) (append nodes (lowered-nodes part))
-                    (append terminals (lowered-terminals part))))))
+              (using ((part :- lowered))
+                (loop (cdr remaining) (append nodes part.nodes)
+                      (append terminals part.terminals))))))
         (let loop ((remaining children) (nodes '()) (previous parents))
           (if (null? remaining) (make-lowered nodes previous)
             (let (part (lower-search (car remaining) previous generation configuration source-cut))
-              (loop (cdr remaining) (append nodes (lowered-nodes part))
-                    (lowered-terminals part))))))))
+              (using ((part :- lowered))
+                (loop (cdr remaining) (append nodes part.nodes)
+                      part.terminals))))))))
    (else (error "expected a Search stage or composition"))))
 
 (def (agentic-ai-lab-search-engine strategy generation configuration source-cut)
@@ -76,24 +78,25 @@
              (if (eq? name (.ref (car nodes) 'name)) (car nodes) (loop (cdr nodes)))))
       (error "unknown Search stage" name)))
 
-(def (node-ready? engine node)
+(def (node-ready? (engine :~ object?) (node :~ object?)) => :boolean
   (let* ((state (.ref node 'state))
          (parents (map (lambda (name) (agentic-ai-lab-search-engine-node engine name))
                        (.ref node 'dependencies))))
-    (and (not (.ref state 'retired?)) (not (.ref state 'active))
-         (not (.ref node 'completion))
-         (or (not (.ref engine 'evidence-required?))
-             (every (lambda (parent) (.ref parent 'evidence)) parents))
-         (agentic-ai-lab-search-attempt-ready? state
-           (map (lambda (parent) (.ref parent 'request)) parents)
-           (map (lambda (parent) (.ref parent 'completion)) parents)))))
+    (if (and (not (.ref state 'retired?)) (not (.ref state 'active))
+             (not (.ref node 'completion))
+             (or (not (.ref engine 'evidence-required?))
+                 (every (lambda (parent) (.ref parent 'evidence)) parents))
+             (agentic-ai-lab-search-attempt-ready? state
+               (map (lambda (parent) (.ref parent 'request)) parents)
+               (map (lambda (parent) (.ref parent 'completion)) parents)))
+      #t #f)))
 
-(def (agentic-ai-lab-search-engine-frontier engine)
+(def (agentic-ai-lab-search-engine-frontier engine) => :list
   (require-engine engine)
   (map (lambda (node) (.ref node 'name))
        (filter (lambda (node) (node-ready? engine node)) (.ref engine 'nodes))))
 
-(def (replace-node engine replacement)
+(def (replace-node (engine :~ object?) (replacement :~ object?))
   (poo-core-role-object
    (slots ((nodes (map (lambda (node)
                         (if (eq? (.ref node 'name) (.ref replacement 'name))
@@ -111,7 +114,7 @@
        (slots ((kind 'search-engine-issue) (engine (replace-node engine next))
                (request request))) (supers)))))
 
-(def (complete-node engine name request)
+(def (complete-node (engine :~ object?) name request)
   (let* ((node (agentic-ai-lab-search-engine-node engine name))
          (completion (agentic-ai-lab-search-attempt-complete (.ref node 'state) request))
          (next (poo-core-role-object
@@ -132,7 +135,7 @@
   (complete-node engine name request))
 
 ;;; Snapshot text identities so later mutation of caller-owned strings cannot change evidence.
-(def (snapshot-event event)
+(def (snapshot-event (event :~ object?))
   (let (observation (.ref event 'observation))
     (agentic-ai-lab-causal-event
      (string-copy (.ref event 'identity)) (string-copy (.ref event 'subject))
@@ -212,7 +215,7 @@
 
 ;;; Same finite reverse-edge propagation as LeanPoo invalidatedNodes:
 ;;; changed identities plus structural descendants, bounded by node count.
-(def (affected-names nodes changed)
+(def (affected-names (nodes : :list) (changed : :list))
   (let loop ((fuel (length nodes)) (affected changed))
     (if (= fuel 0) affected
       (loop (- fuel 1)

@@ -24,9 +24,9 @@
         "session-host-state.ss")
 (export #t)
 
-(def (agentic-ai-lab-ai-agentic-context-session-host-enable-propagation! host)
+(def (agentic-ai-lab-ai-agentic-context-session-host-enable-propagation! host) => :boolean
   (let ((s (state host)) (seen (make-hash-table-eq)))
-    (def (visit binding)
+    (def (visit (binding :- proof-binding))
       (unless (hash-get seen binding)
         (hash-put! seen binding #t)
         (ensure-source-observer! host (proof-binding-host binding))
@@ -49,7 +49,7 @@
                .prepare: (lambda (self event) (prepare-propagation host proof-host event))))
         (agentic-ai-lab-temporal-proof-host-watch! proof-host observer)
         (hash-put! (session-owner-state-watchers s) proof-host observer)))))
-(def (prepare-propagation host proof-host event)
+(def (prepare-propagation host proof-host (event :~ object?))
   (let* ((s (state host)) (ids (list-sort string<? (hash-keys (session-owner-state-entries s))))
          (event-proofs (.ref event 'proof-identities))
          (old-cut (.ref event 'previous-cut)) (new-cut (.ref event 'revised-cut))
@@ -57,10 +57,11 @@
          (versions (make-hash-table)) (nodes '()) (bindings '()) (seen-bindings (make-hash-table-eq)))
     (unless (and (eq? (.ref event 'kind) 'temporal.source-change.v1) (.ref event 'inventory-complete?))
       (error "Context propagation requires complete selected support inventory"))
-    (def (related? binding)
-      (and (eq? proof-host (proof-binding-host binding))
-           (member (proof-binding-registration binding) event-proofs)))
-    (def (version! binding parents)
+    (def (related? (binding :- proof-binding)) => :boolean
+      (if (and (eq? proof-host (proof-binding-host binding))
+               (member (proof-binding-registration binding) event-proofs))
+        #t #f))
+    (def (version! (binding :- proof-binding) (parents :- :list)) => :string
       (let (id (string-append "version:" (proof-binding-digest binding)))
         (unless (hash-get versions id)
           (hash-put! versions id #t)
@@ -69,7 +70,7 @@
               (if (related? binding) (list (proof-binding-registration binding)) '()) parent-ids) nodes)))
           (when (and (related? binding) (not (hash-get seen-bindings binding)))
             (hash-put! seen-bindings binding #t) (set! bindings (cons binding bindings)))) id))
-    (def (consumer-id id) (string-append "consumer:" id))
+    (def (consumer-id (id :- :string)) => :string (string-append "consumer:" id))
     (for-each (lambda (id)
       (let* ((binding (hash-get (session-owner-state-proofs s) id))
              (parents (if binding (proof-binding-parents binding)
@@ -91,7 +92,7 @@
         (error "Context propagation receipt capacity"))
       (.o kind: 'temporal.source-propagation-batch.v1
         .publish!: (lambda (self) (publish-propagation! host event related affected (.ref index 'semantic-digest) bindings))))))
-(def (publish-propagation! host event-value related affected index-digest bindings)
+(def (publish-propagation! host (event-value :~ object?) (related : :list) (affected : :list) (index-digest : :string) (bindings : :list)) => :boolean
   (let* ((s (state host)) (event-id (.ref event-value 'semantic-digest))
          (ids (list-sort string<? (delete-duplicates/hash (append related affected))))
          (plans (map (lambda (id)
@@ -125,7 +126,7 @@
       (set! (session-owner-state-propagation-log s)
         (append (map (lambda (plan) (list-ref plan 4)) plans) (session-owner-state-propagation-log s))))
     #t))
-(def (agentic-ai-lab-ai-agentic-context-session-host-propagations host)
+(def (agentic-ai-lab-ai-agentic-context-session-host-propagations host) => :list
   (map copy-value (reverse (session-owner-state-propagation-log (state host)))))
 (def (ensure-authority-observers! host)
   (let* ((s (state host)) (owner (session-owner-state-grants s)))
@@ -142,13 +143,13 @@
           .prepare: (lambda (self event) (prepare-authority-propagation host owner event))))
         (agentic-ai-lab-temporal-support-policy-host-watch! owner observer)
         (hash-put! (session-owner-state-watchers s) owner observer)))))
-(def (prepare-authority-propagation host authority-owner event-value)
+(def (prepare-authority-propagation host authority-owner (event-value :~ object?))
   (let* ((s (state host)) (ids (list-sort string<? (hash-keys (session-owner-state-entries s))))
          (old-cut (.ref event-value 'previous-cut)) (projection (.ref event-value 'previous-program))
          (kind-value (.ref event-value 'authority-kind)) (identity-value (.ref event-value 'identity))
          (revised (.ref event-value 'revised)) (versions (make-hash-table)) (nodes '()))
     (unless (eq? (.ref event-value 'kind) 'temporal.authority-change.v1) (error "Invalid authority event"))
-    (def (use-hit? captured)
+    (def (use-hit? (captured :- :list))
       (case kind-value
         ((grant) (and (eq? authority-owner (session-owner-state-grants s))
                       (equal? identity-value (car captured))
@@ -158,13 +159,14 @@
                        (not (eq? (agentic-ai-lab-temporal-support-policy-status
                          (.ref revised 'policy) (list-ref captured 3) (.ref revised 'effective-at)) 'applicable))))
         (else (error "Unknown authority event kind"))))
-    (def (proof-hit? binding)
-      (and (eq? kind-value 'policy)
-        (let-values (((policy-owner policy-id) (agentic-ai-lab-temporal-proof-host-policy
-                       (proof-binding-host binding) (proof-binding-registration binding))))
-          (and (eq? policy-owner authority-owner) (equal? policy-id identity-value)
-               (not (= (proof-binding-policy-generation binding) (.ref revised 'generation)))))))
-    (def (version! binding)
+    (def (proof-hit? (binding :- proof-binding)) => :boolean
+      (if (and (eq? kind-value 'policy)
+               (let-values (((policy-owner policy-id) (agentic-ai-lab-temporal-proof-host-policy
+                              (proof-binding-host binding) (proof-binding-registration binding))))
+                 (and (eq? policy-owner authority-owner) (equal? policy-id identity-value)
+                      (not (= (proof-binding-policy-generation binding) (.ref revised 'generation))))))
+        #t #f))
+    (def (version! (binding :- proof-binding)) => :string
       (let (id (string-append "version:" (proof-binding-digest binding)))
         (unless (hash-get versions id)
           (hash-put! versions id #t)
@@ -204,7 +206,7 @@
 ;;; Build the real reverse-dependency inventory over captured Context versions,
 ;;; not merely over current Session labels. A consumer of a recalled parent
 ;;; version stays linked to that version even when its own source is different.
-(def (prepare-query-propagation host provider event)
+(def (prepare-query-propagation host provider (event :~ object?))
   (let* ((s (state host))
          (ids (list-sort string<? (hash-keys (session-owner-state-entries s))))
          (old-cut (.ref event 'previous-cut))
@@ -214,12 +216,13 @@
          (nodes '()))
     (unless (eq? (.ref event 'authority-kind) 'org-source)
       (error "Expected an Org source event"))
-    (def (hit? q)
-      (and q
-           (eq? provider (query-binding-owner q))
-           (equal? source-id
-             (.ref (.ref (query-binding-observation q) 'source-cut) 'identity))))
-    (def (version! binding)
+    (def (hit? q) => :boolean
+      (if (and q
+               (eq? provider (query-binding-owner q))
+               (equal? source-id
+                 (.ref (.ref (query-binding-observation q) 'source-cut) 'identity)))
+        #t #f))
+    (def (version! (binding :- proof-binding)) => :string
       (let (id (string-append "version:" (proof-binding-digest binding)))
         (unless (hash-get versions id)
           (hash-put! versions id #t)

@@ -61,7 +61,7 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
@@ -72,7 +72,7 @@
 ;;;   untrusted-data (0) < model-proposal (1) < observed-fact (2)
 ;;;                      < user-intent (3) < system-policy (4)
 (def (disclosure-floor? v) => :boolean
-  (and (exact-integer? v) (<= 0 v 3)))
+  (if (and (exact-integer? v) (<= 0 v 3)) #t #f))
 
 (def (evidence-authority-rank (role : :symbol)) => :fixnum
   (case role
@@ -88,12 +88,13 @@
       (evidence-authority-rank actual)))
 
 (def (evidence-satisfies-obligation-authority? ob ev) => :boolean
-  (and (obligation? ob)
-       (evidence-fact? ev)
-       (eq? (.ref ev 'endorsed?) #t)
-       (not (.ref ev 'retracted?))
-       (evidence-authority<=? (opt-ref ob 'min-trust-role 'observed-fact)
-                              (.ref ev 'origin-tier))))
+  (if (and (obligation? ob)
+           (evidence-fact? ev)
+           (eq? (.ref ev 'endorsed?) #t)
+           (not (.ref ev 'retracted?))
+           (evidence-authority<=? (opt-ref ob 'min-trust-role 'observed-fact)
+                                  (.ref ev 'origin-tier)))
+    #t #f))
 
 (.def Obligation.
   kind: 'agentic-ai-lab.loop-engine.obligation.v1)
@@ -114,56 +115,79 @@
   kind: 'agentic-ai-lab.loop-engine.obligation-graph.v1)
 
 (def (make-obligation
-      (obligation-id : :string)
-      title: (title : :string := "")
-      required-evidence-ids: (required-evidence-ids :~ list? := '())
-      depends-on: (depends-on :~ list? := '())
-      active-defeaters: (active-defeaters :~ list? := '())
-      premise-ids: (premise-ids :~ list? := '())
-      min-trust-role: (min-trust-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
-      org-node-id: (org-node-id :? :string := #f)
-      disclosure-floor: (disclosure-floor :~ disclosure-floor? := 2))
-  (.o (:: @ Obligation.)
-      (obligation-id) (title) (required-evidence-ids)
-      (depends-on) (active-defeaters) (premise-ids)
-      (min-trust-role) (org-node-id) (disclosure-floor)))
+      obligation-id
+      title: (title "")
+      required-evidence-ids: (required-evidence-ids '())
+      depends-on: (depends-on '())
+      active-defeaters: (active-defeaters '())
+      premise-ids: (premise-ids '())
+      min-trust-role: (min-trust-role 'observed-fact)
+      org-node-id: (org-node-id #f)
+      disclosure-floor: (disclosure-floor 2))
+  (using ((obligation-id : :string)
+          (title : :string)
+          (required-evidence-ids : :list)
+          (depends-on : :list)
+          (active-defeaters : :list)
+          (premise-ids : :list)
+          (min-trust-role :~ agentic-ai-lab-ai-agentic-context-trust-role?)
+          (disclosure-floor :~ disclosure-floor?))
+    (.o (:: @ Obligation.)
+        (obligation-id) (title) (required-evidence-ids)
+        (depends-on) (active-defeaters) (premise-ids)
+        (min-trust-role) (org-node-id) (disclosure-floor))))
 
 (def (obligation? v) => :boolean
-  (and (object? v) (.slot? v 'kind)
-       (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.obligation.v1)))
+  (if (and (object? v) (.slot? v 'kind)
+           (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.obligation.v1))
+    #t #f))
 
 (def (make-hypothesis
-      (hypothesis-id : :string)
-      (claim : :string)
-      supporting-evidence-ids: (supporting-evidence-ids :~ list? := '())
-      contradicting-evidence-ids: (contradicting-evidence-ids :~ list? := '())
-      active-defeaters: (active-defeaters :~ list? := '())
-      open-questions: (open-questions :~ list? := '()))
-  (.o (:: @ Hypothesis.)
-      (hypothesis-id) (claim) (supporting-evidence-ids)
-      (contradicting-evidence-ids) (active-defeaters) (open-questions)))
+      hypothesis-id
+      claim
+      supporting-evidence-ids: (supporting-evidence-ids '())
+      contradicting-evidence-ids: (contradicting-evidence-ids '())
+      active-defeaters: (active-defeaters '())
+      open-questions: (open-questions '()))
+  (using ((hypothesis-id : :string)
+          (claim : :string)
+          (supporting-evidence-ids : :list)
+          (contradicting-evidence-ids : :list)
+          (active-defeaters : :list)
+          (open-questions : :list))
+    (.o (:: @ Hypothesis.)
+        (hypothesis-id) (claim) (supporting-evidence-ids)
+        (contradicting-evidence-ids) (active-defeaters) (open-questions))))
 
 (def (hypothesis? v) => :boolean
-  (and (object? v) (.slot? v 'kind)
-       (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.hypothesis.v1)))
+  (if (and (object? v) (.slot? v 'kind)
+           (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.hypothesis.v1))
+    #t #f))
 
 (def (make-evidence-fact
-      (evidence-id : :string)
+      evidence-id
       payload
-      cut: (cut : :fixnum := 1)
-      premise-ids: (premise-ids :~ list? := '())
-      origin-tier: (origin-tier :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
-      endorsed?: (endorsed? : :boolean := #t)
-      retracted?: (retracted? : :boolean := #f))
-  (.o (:: @ EvidenceFact.)
-      (evidence-id) (payload)
-      (payload-digest := (digest (list 'evidence-payload.v1 evidence-id payload)))
-      (cut) (premise-ids) (origin-tier)
-      (endorsed?) (retracted?)))
+      cut: (cut 1)
+      premise-ids: (premise-ids '())
+      origin-tier: (origin-tier 'observed-fact)
+      endorsed?: (endorsed? #t)
+      retracted?: (retracted? #f))
+  (using ((evidence-id : :string)
+          (cut : :fixnum)
+          (premise-ids : :list)
+          (origin-tier :~ agentic-ai-lab-ai-agentic-context-trust-role?)
+          (endorsed? : :boolean)
+          (retracted? : :boolean))
+    (.o (:: @ EvidenceFact.)
+        (evidence-id) (payload)
+        (payload-digest := (digest (list 'evidence-payload.v1 evidence-id payload)))
+        (cut) (premise-ids) (origin-tier)
+        (endorsed?) (retracted?))))
 
 (def (evidence-fact? v) => :boolean
-  (and (object? v) (.slot? v 'kind)
-       (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.evidence-fact.v1)))
+  (if (and (object? v) (.slot? v 'kind)
+           (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.evidence-fact.v1))
+    #t #f))
 
 (def (make-deterministic-task-node
       task-id
@@ -182,15 +206,27 @@
       env-digest: (env-digest "sha256:default-env")
       idempotency-key: (idempotency-key #f)
       idempotency-commits: (idempotency-commits '()))
-  (.o (:: @ DeterministicTaskNode.)
-      (task-id) (obligation-id) (produces-evidence-id) (flow) (input)
-      (required-evidence-ids) (premise-ids) (depends-on-tasks)
-      (read-footprint) (write-footprint) (span) (effect-class)
-      (sandbox-profile) (env-digest) (idempotency-key) (idempotency-commits)))
+  (using ((task-id : :string)
+          (obligation-id : :string)
+          (produces-evidence-id : :string)
+          (required-evidence-ids : :list)
+          (premise-ids : :list)
+          (depends-on-tasks : :list)
+          (read-footprint : :list)
+          (write-footprint : :list)
+          (effect-class : :symbol)
+          (env-digest : :string)
+          (idempotency-commits : :list))
+    (.o (:: @ DeterministicTaskNode.)
+        (task-id) (obligation-id) (produces-evidence-id) (flow) (input)
+        (required-evidence-ids) (premise-ids) (depends-on-tasks)
+        (read-footprint) (write-footprint) (span) (effect-class)
+        (sandbox-profile) (env-digest) (idempotency-key) (idempotency-commits))))
 
 (def (deterministic-task-node? v) => :boolean
-  (and (object? v) (.slot? v 'kind)
-       (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.deterministic-task-node.v1)))
+  (if (and (object? v) (.slot? v 'kind)
+           (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.deterministic-task-node.v1))
+    #t #f))
 
 (def (make-synthesis-hole
       hole-id
@@ -198,13 +234,19 @@
       description: (description "")
       premise-ids: (premise-ids '())
       max-branches: (max-branches 4))
-  (.o (:: @ SynthesisHole.)
-      (hole-id) (obligation-id) (description) (premise-ids)
-      (max-branches := (max 1 max-branches))))
+  (using ((hole-id : :string)
+          (obligation-id : :string)
+          (description : :string)
+          (premise-ids : :list)
+          (max-branches : :fixnum))
+    (.o (:: @ SynthesisHole.)
+        (hole-id) (obligation-id) (description) (premise-ids)
+        (max-branches := (max 1 max-branches)))))
 
 (def (synthesis-hole? v) => :boolean
-  (and (object? v) (.slot? v 'kind)
-       (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.synthesis-hole.v1)))
+  (if (and (object? v) (.slot? v 'kind)
+           (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.synthesis-hole.v1))
+    #t #f))
 
 (def (make-obligation-graph
       graph-id
@@ -222,17 +264,31 @@
       cedar-grant-live?: (cedar-grant-live? #t)
       mcp-manifest-healthy?: (mcp-manifest-healthy? #t)
       max-reconcile-steps: (max-reconcile-steps 32))
-  (.o (:: @ ObligationGraph.)
-      (graph-id) (cut) (obligations) (hypotheses) (evidence) (det-tasks)
-      (synthesis-holes) (attempted-holes) (completed-tasks) (branch-matrices)
-      (human-inbox) (audit-capsules)
-      (cedar-grant-live? := (and cedar-grant-live? #t))
-      (mcp-manifest-healthy? := (and mcp-manifest-healthy? #t))
-      (max-reconcile-steps := (max 1 max-reconcile-steps))))
+  (using ((graph-id : :string)
+          (cut : :fixnum)
+          (obligations : :list)
+          (hypotheses : :list)
+          (evidence : :list)
+          (det-tasks : :list)
+          (synthesis-holes : :list)
+          (attempted-holes : :list)
+          (completed-tasks : :list)
+          (branch-matrices : :list)
+          (human-inbox : :list)
+          (audit-capsules : :list)
+          (max-reconcile-steps : :fixnum))
+    (.o (:: @ ObligationGraph.)
+        (graph-id) (cut) (obligations) (hypotheses) (evidence) (det-tasks)
+        (synthesis-holes) (attempted-holes) (completed-tasks) (branch-matrices)
+        (human-inbox) (audit-capsules)
+        (cedar-grant-live? := (and cedar-grant-live? #t))
+        (mcp-manifest-healthy? := (and mcp-manifest-healthy? #t))
+        (max-reconcile-steps := (max 1 max-reconcile-steps)))))
 
 (def (obligation-graph? v) => :boolean
-  (and (object? v) (.slot? v 'kind)
-       (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.obligation-graph.v1)))
+  (if (and (object? v) (.slot? v 'kind)
+           (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.obligation-graph.v1))
+    #t #f))
 
 (def (clone-graph g
                   cut: (cut #f)
@@ -248,26 +304,27 @@
                   audit-capsules: (audit-capsules #f)
                   cedar-grant-live?: (cedar-grant-live? 'keep)
                   mcp-manifest-healthy?: (mcp-manifest-healthy? 'keep))
-  (make-obligation-graph
-   (.ref g 'graph-id)
-   cut: (or cut (.ref g 'cut))
-   obligations: (or obligations (.ref g 'obligations))
-   hypotheses: (or hypotheses (.ref g 'hypotheses))
-   evidence: (or evidence (.ref g 'evidence))
-   det-tasks: (or det-tasks (.ref g 'det-tasks))
-   synthesis-holes: (or synthesis-holes (.ref g 'synthesis-holes))
-   attempted-holes: (or attempted-holes (.ref g 'attempted-holes))
-   completed-tasks: (or completed-tasks (.ref g 'completed-tasks))
-   branch-matrices: (or branch-matrices (.ref g 'branch-matrices))
-   human-inbox: (or human-inbox (.ref g 'human-inbox))
-   audit-capsules: (or audit-capsules (.ref g 'audit-capsules))
-   cedar-grant-live?: (if (eq? cedar-grant-live? 'keep) (.ref g 'cedar-grant-live?) cedar-grant-live?)
-   mcp-manifest-healthy?: (if (eq? mcp-manifest-healthy? 'keep) (.ref g 'mcp-manifest-healthy?) mcp-manifest-healthy?)
-   max-reconcile-steps: (.ref g 'max-reconcile-steps)))
+  (using ((g :~ obligation-graph?))
+    (make-obligation-graph
+     (.ref g 'graph-id)
+     cut: (or cut (.ref g 'cut))
+     obligations: (or obligations (.ref g 'obligations))
+     hypotheses: (or hypotheses (.ref g 'hypotheses))
+     evidence: (or evidence (.ref g 'evidence))
+     det-tasks: (or det-tasks (.ref g 'det-tasks))
+     synthesis-holes: (or synthesis-holes (.ref g 'synthesis-holes))
+     attempted-holes: (or attempted-holes (.ref g 'attempted-holes))
+     completed-tasks: (or completed-tasks (.ref g 'completed-tasks))
+     branch-matrices: (or branch-matrices (.ref g 'branch-matrices))
+     human-inbox: (or human-inbox (.ref g 'human-inbox))
+     audit-capsules: (or audit-capsules (.ref g 'audit-capsules))
+     cedar-grant-live?: (if (eq? cedar-grant-live? 'keep) (.ref g 'cedar-grant-live?) cedar-grant-live?)
+     mcp-manifest-healthy?: (if (eq? mcp-manifest-healthy? 'keep) (.ref g 'mcp-manifest-healthy?) mcp-manifest-healthy?)
+     max-reconcile-steps: (.ref g 'max-reconcile-steps))))
 
 ;;; Computes the full transitive retraction closure over `evidence` via `premise-ids`
 ;;; starting from already-retracted facts plus any extra seed IDs.
-(def (transitive-retracted-ids evidence-list (seed-ids '()))
+(def (transitive-retracted-ids (evidence-list : :list) (seed-ids : :list := '()))
   (let loop ((retracted
               (append seed-ids
                       (map (lambda (ev) (.ref ev 'evidence-id))
@@ -300,7 +357,7 @@
 ;;; plus any active defeaters on `obligation-id`. Any new evidence, retraction,
 ;;; or defeater touching those premises strictly changes the resulting SHA-256;
 ;;; unrelated graph changes leave it bit-for-bit identical!
-(def (obligation-graph-premise-digest g obligation-id premise-ids)
+(def (obligation-graph-premise-digest (g :~ obligation-graph?) (obligation-id : :string) (premise-ids : :list))
   (let* ((live-ev (obligation-graph-live-evidence g))
          (relevant-ev
           (filter (lambda (ev)
@@ -324,40 +381,40 @@
 (def (obligation-graph-hole-attempted? (g :~ obligation-graph?) (hole :~ synthesis-hole?)) => :boolean
   (let* ((hid (.ref hole 'hole-id))
          (pdig (obligation-graph-premise-digest g (.ref hole 'obligation-id) (.ref hole 'premise-ids))))
-    (and (member (cons hid pdig) (.ref g 'attempted-holes)) #t)))
+    (if (member (cons hid pdig) (.ref g 'attempted-holes)) #t #f)))
 
-(def (obligation-graph-with-evidence g new-ev)
+(def (obligation-graph-with-evidence (g :~ obligation-graph?) (new-ev :~ evidence-fact?))
   (let* ((eid (.ref new-ev 'evidence-id))
          (kept (filter (lambda (e) (not (equal? (.ref e 'evidence-id) eid)))
                        (.ref g 'evidence))))
     (clone-graph g evidence: (append kept (list new-ev)))))
 
-(def (obligation-graph-with-obligations (g :~ obligation-graph?) (new-obs :~ list?))
+(def (obligation-graph-with-obligations (g :~ obligation-graph?) (new-obs : :list))
   (let* ((new-ids (map (lambda (o) (.ref o 'obligation-id)) new-obs))
          (kept (filter (lambda (o) (not (member (.ref o 'obligation-id) new-ids)))
                        (.ref g 'obligations))))
     (clone-graph g obligations: (append kept new-obs))))
 
-(def (obligation-graph-with-tasks g new-tasks)
+(def (obligation-graph-with-tasks (g :~ obligation-graph?) (new-tasks : :list))
   (let* ((new-ids (map (lambda (t) (.ref t 'task-id)) new-tasks))
          (kept (filter (lambda (t) (not (member (.ref t 'task-id) new-ids)))
                        (.ref g 'det-tasks))))
     (clone-graph g det-tasks: (append kept new-tasks))))
 
-(def (obligation-graph-with-hypotheses g new-hyps)
+(def (obligation-graph-with-hypotheses (g :~ obligation-graph?) (new-hyps : :list))
   (let* ((new-ids (map (lambda (h) (.ref h 'hypothesis-id)) new-hyps))
          (kept (filter (lambda (h) (not (member (.ref h 'hypothesis-id) new-ids)))
                        (.ref g 'hypotheses))))
     (clone-graph g hypotheses: (append kept new-hyps))))
 
-(def (obligation-graph-mark-task-completed g task-id premise-digest)
+(def (obligation-graph-mark-task-completed (g :~ obligation-graph?) (task-id : :string) (premise-digest : :string))
   (let* ((key (cons task-id premise-digest))
          (prior (.ref g 'completed-tasks)))
     (if (member key prior)
       g
       (clone-graph g completed-tasks: (append prior (list key))))))
 
-(def (obligation-graph-mark-hole-attempted g hole)
+(def (obligation-graph-mark-hole-attempted (g :~ obligation-graph?) (hole :~ synthesis-hole?))
   (let* ((hid (.ref hole 'hole-id))
          (pdig (obligation-graph-premise-digest g (.ref hole 'obligation-id) (.ref hole 'premise-ids)))
          (key (cons hid pdig))
@@ -366,13 +423,13 @@
       g
       (clone-graph g attempted-holes: (append prior (list key))))))
 
-(def (obligation-graph-record-branch-matrix g matrix)
+(def (obligation-graph-record-branch-matrix (g :~ obligation-graph?) matrix)
   (clone-graph g branch-matrices: (append (.ref g 'branch-matrices) (list matrix))))
 
-(def (obligation-graph-add-human-inbox g item)
+(def (obligation-graph-add-human-inbox (g :~ obligation-graph?) item)
   (clone-graph g human-inbox: (append (.ref g 'human-inbox) (list item))))
 
-(def (obligation-graph-append-capsule g capsule)
+(def (obligation-graph-append-capsule (g :~ obligation-graph?) capsule)
   (clone-graph g audit-capsules: (append (.ref g 'audit-capsules) (list capsule))))
 
 ;;; Bitemporal Selective Event Application (Slice 57 + Temporal Causality):
@@ -381,7 +438,7 @@
 ;;; `mcp-manifest-mutated`, `mcp-manifest-repinned`, `human-approved`) by
 ;;; advancing `cut` and selectively invalidating ONLY dependent evidence/tasks/holes,
 ;;; leaving all independent discharged obligations and CAS artifacts untouched!
-(def (obligation-graph-apply-event g event)
+(def (obligation-graph-apply-event (g :~ obligation-graph?) (event :~ object?))
   (let ((ekind (.ref event 'event-kind))
         (next-cut (+ 1 (.ref g 'cut))))
     (cond

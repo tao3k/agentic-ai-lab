@@ -34,24 +34,21 @@
 
 ;;; Option lookup is scoped to derivation/config helper options. User profile
 ;;; rows still pass through field-contract validation before POO extension.
-;; : (-> Alist Symbol Value Value)
-(def (agentic-ai-lab-sandbox-profile-object-option options key default-value)
+(def (agentic-ai-lab-sandbox-profile-object-option (options : :list) (key : :symbol) default-value)
   (let (entry (assoc key options))
     (if entry (cdr entry) default-value)))
 
 ;;; Metadata removal is deliberately key based so derivations can replace
 ;;; lineage/runtime facts without dropping backend-provided metadata rows.
-;; : (-> Symbol [Symbol] Boolean)
-(def (agentic-ai-lab-sandbox-profile-object-metadata-key? key keys)
-  (and (member key keys) #t))
+(def (agentic-ai-lab-sandbox-profile-object-metadata-key? (key : :symbol) (keys : :list)) => :boolean
+  (if (member key keys) #t #f))
 
 ;;; Metadata pruning is used only while deriving child profiles. It removes
 ;;; fields that must be recomputed for the child, while leaving unrelated
 ;;; policy annotations untouched.
-;; : (-> Alist [Symbol] Alist Alist)
-(def (agentic-ai-lab-sandbox-profile-object-metadata-without/rev metadata
-                                                           keys
-                                                           result-rev)
+(def (agentic-ai-lab-sandbox-profile-object-metadata-without/rev (metadata : :list)
+                                                           (keys : :list)
+                                                           (result-rev : :list))
   (fold
    (lambda (entry result)
      (if (and (pair? entry)
@@ -63,8 +60,7 @@
    result-rev
    metadata))
 
-;; : (-> Alist [Symbol] Alist)
-(def (agentic-ai-lab-sandbox-profile-object-metadata-without metadata keys)
+(def (agentic-ai-lab-sandbox-profile-object-metadata-without (metadata : :list) (keys : :list))
   (reverse
    (agentic-ai-lab-sandbox-profile-object-metadata-without/rev
     metadata
@@ -73,18 +69,16 @@
 
 ;;; Parent profiles that do not carry lineage remain valid roots; they simply
 ;;; start the derivation path at the first child profile.
-;; : (-> Alist [Alist])
-(def (agentic-ai-lab-sandbox-profile-object-derivation-path metadata)
+(def (agentic-ai-lab-sandbox-profile-object-derivation-path (metadata : :list))
   (let (entry (assoc 'derivation-path metadata))
     (if (and entry (list? (cdr entry))) (cdr entry) '())))
 
 ;;; Each derivation step is an audit row, not runtime metadata. The child
 ;;; profile name is recorded separately from the parent so composition lineage
 ;;; can be inspected after multiple project/session/task hops.
-;; : (-> Symbol Symbol Symbol Value Alist)
-(def (agentic-ai-lab-sandbox-profile-object-derivation-step name-value
-                                                      parent-name
-                                                      scope
+(def (agentic-ai-lab-sandbox-profile-object-derivation-step (name-value : :symbol)
+                                                      (parent-name : :symbol)
+                                                      (scope : :symbol)
                                                       scope-ref)
   (agentic-ai-lab-sandbox-profile-field-rows/tail
    (if scope-ref
@@ -98,10 +92,9 @@
 ;;; Derived metadata replaces lineage/runtime facts while preserving ordinary
 ;;; parent metadata. This keeps inheritance visible without letting stale
 ;;; `runtime-executed` state leak into child profiles.
-;; : (-> PooSandboxProfile Symbol Alist Alist)
-(def (agentic-ai-lab-sandbox-profile-object-derived-metadata parent-profile
-                                                       name-value
-                                                       options)
+(def (agentic-ai-lab-sandbox-profile-object-derived-metadata (parent-profile :~ object?)
+                                                       (name-value : :symbol)
+                                                       (options : :list))
   (let* ((parent-metadata (agentic-ai-lab-sandbox-profile-metadata parent-profile))
          (scope
           (agentic-ai-lab-sandbox-profile-object-option options 'scope 'profile))
@@ -130,25 +123,22 @@
 ;;; fragments from becoming partial profiles. The recursive scan is
 ;;; deliberately narrow: only filesystem resource rows can fail the extra
 ;;; project-workspace/path safety checks.
-;; : (-> [AgentSandboxResourcePolicyEntry] Boolean)
-(def (agentic-ai-lab-sandbox-profile-object-unsafe-filesystem-resource? resources)
-  (and (list? resources)
-       (if (any
+(def (agentic-ai-lab-sandbox-profile-object-unsafe-filesystem-resource? resources) => :boolean
+  (if (and (list? resources)
+           (any
             (lambda (resource)
               (and (agent-sandbox-profile-resource-policy-filesystem-entry?
                     resource)
                    (not (null?
                          (agent-sandbox-profile-resource-policy-filesystem-diagnostics
                           resources)))))
-            resources)
-         #t
-         #f)))
+            resources))
+    #t #f))
 
 ;;; Resource-policy rows get an extra semantic safety check after the structural
 ;;; field contract accepts the list shape. Other fields are already fully
 ;;; covered by their POO field contract.
-;; : (-> PooModuleFieldContract [Value] Boolean)
-(def (agentic-ai-lab-sandbox-profile-object-field-value-safe? field value)
+(def (agentic-ai-lab-sandbox-profile-object-field-value-safe? (field :~ object?) value) => :boolean
   (if (eq? (yuanxu-module-field-contract-identity field) 'resource-policy)
     (not (agentic-ai-lab-sandbox-profile-object-unsafe-filesystem-resource? value))
     #t))
@@ -156,8 +146,7 @@
 ;;; Row validation is the last user-interface gate before profile rows extend
 ;;; the POO prototype, so backend inheritance and unsafe filesystem policy
 ;;; are rejected here with the original row preserved in the diagnostic.
-;; : (-> PooModuleObject SandboxProfileForm SandboxProfileForm)
-(def (agentic-ai-lab-sandbox-profile-object-validate-row profile-object row)
+(def (agentic-ai-lab-sandbox-profile-object-validate-row (profile-object :~ object?) row)
   (cond
    ((not (pair? row))
     (error "sandbox profile config rows must be lists"))
@@ -198,8 +187,7 @@
 
 ;;; Batch validation preserves declaration order for the POO extension fold
 ;;; after all rows have passed the contract gate.
-;; : (-> PooModuleObject [SandboxProfileForm] [SandboxProfileForm])
-(def (agentic-ai-lab-sandbox-profile-object-validate-rows profile-object forms)
+(def (agentic-ai-lab-sandbox-profile-object-validate-rows (profile-object :~ object?) (forms : :list)) => :list
   (for-each (lambda (row)
               (agentic-ai-lab-sandbox-profile-object-validate-row
                profile-object

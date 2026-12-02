@@ -22,7 +22,7 @@
     (+ (* (PreciseTime-seconds now) 1000000000)
        (PreciseTime-nseconds now))))
 
-(def (source generation edges blocks)
+(def (source (generation : :fixnum) (edges : :list) (blocks : :list))
   (reasoning-source-snapshot
    'study-negation-count generation
    (list (list 'edge 2 edges)
@@ -30,7 +30,7 @@
          '(weight 2 ((2 4) (3 6)))
          '(root 1 ((1))))))
 
-(def (probe name source datum)
+(def (probe (name : :symbol) source datum) => :list
   (let* ((receipt (reasoning-attempt source datum 100000 20000))
          (evidence (reasoning-receipt-stratified receipt)))
     (list name

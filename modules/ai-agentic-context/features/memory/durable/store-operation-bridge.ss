@@ -13,15 +13,13 @@
 (export agentic-ai-lab-durable-runtime-store-operations-from-rows
         agentic-ai-lab-durable-runtime-store-rows->marlin-handoff)
 
-;; : (-> Alist Symbol Object Object)
-(def (bridge-ref row key default-value)
+(def (bridge-ref row (key : :symbol) default-value)
   (if (list? row)
     (let (entry (assoc key row))
       (if entry (cdr entry) default-value))
     default-value))
 
-;; : (-> Object [Symbol] [Symbol])
-(def (bridge-symbols/rev value symbols-rev)
+(def (bridge-symbols/rev value (symbols-rev : :list))
   (cond
    ((symbol? value) (cons value symbols-rev))
    ((pair? value)
@@ -30,12 +28,10 @@
      (bridge-symbols/rev (car value) symbols-rev)))
    (else symbols-rev)))
 
-;; : (-> Object [Symbol])
-(def (bridge-symbols value)
+(def (bridge-symbols value) => :list
   (reverse (bridge-symbols/rev value '())))
 
-;; : (-> [Symbol] [Symbol] [Symbol])
-(def (bridge-unique symbols seen)
+(def (bridge-unique (symbols : :list) (seen : :list))
   (cond
    ((null? symbols) '())
    ((member (car symbols) seen)
@@ -45,11 +41,9 @@
           (bridge-unique (cdr symbols)
                          (cons (car symbols) seen))))))
 
-;; : (-> Object [Symbol])
 (def (bridge-symbol-refs value)
   (bridge-unique (bridge-symbols value) '()))
 
-;; : (-> Object [Symbol] Alist)
 (def (bridge-options target-ref causal-refs)
   (if target-ref
     (yuanxu-product-field-rows
@@ -58,12 +52,11 @@
     (yuanxu-product-field-rows
      (causal-refs (bridge-symbol-refs causal-refs)))))
 
-;; : (-> Alist Symbol Symbol Symbol Alist Object [Symbol] Object)
 (def (bridge-operation negotiation
                        operation-id
-                       operation-kind
-                       source-kind
-                       row
+                       (operation-kind : :symbol)
+                       (source-kind : :symbol)
+                       (row : :list)
                        target-ref
                        causal-refs)
   (agentic-ai-lab-durable-runtime-store-operation
@@ -129,8 +122,7 @@
          (bridge-ref row 'checkpoint-ref #f)
          (bridge-ref row 'sandbox-refs '()))))
 
-;; : (-> Alist Symbol Object)
-(def (bridge-artifact-operation negotiation artifact-ref)
+(def (bridge-artifact-operation negotiation (artifact-ref : :symbol))
   (bridge-operation
    negotiation
    artifact-ref
@@ -141,8 +133,7 @@
    #f
    (list artifact-ref)))
 
-;; : (-> Alist Symbol Object)
-(def (bridge-sandbox-operation negotiation sandbox-ref)
+(def (bridge-sandbox-operation negotiation (sandbox-ref : :symbol))
   (bridge-operation
    negotiation
    sandbox-ref
@@ -153,14 +144,12 @@
    #f
    (list sandbox-ref)))
 
-;; : (-> [Object] [Object] [Object])
-(def (bridge-reverse-onto values tail)
-  (if (null? values)
+(def (bridge-reverse-onto (vals : :list) (tail : :list))
+  (if (null? vals)
     tail
-    (bridge-reverse-onto (cdr values) (cons (car values) tail))))
+    (bridge-reverse-onto (cdr vals) (cons (car vals) tail))))
 
-;; : (-> [Alist] Symbol [Symbol] [Symbol])
-(def (bridge-row-symbol-refs/rev rows key refs-rev)
+(def (bridge-row-symbol-refs/rev (rows : :list) (key : :symbol) (refs-rev : :list))
   (if (pair? rows)
     (bridge-row-symbol-refs/rev
      (cdr rows)
@@ -170,12 +159,10 @@
       refs-rev))
     refs-rev))
 
-;; : (-> [Alist] Symbol [Symbol])
-(def (bridge-row-symbol-refs rows key)
+(def (bridge-row-symbol-refs (rows : :list) (key : :symbol)) => :list
   (reverse (bridge-row-symbol-refs/rev rows key '())))
 
-;; : (-> Alist [Alist] [Object] [Object])
-(def (bridge-communication-operations/rev negotiation rows operations-rev)
+(def (bridge-communication-operations/rev negotiation (rows : :list) (operations-rev : :list))
   (if (null? rows)
     operations-rev
     (bridge-communication-operations/rev
@@ -184,8 +171,7 @@
      (cons (bridge-communication-operation negotiation (car rows))
            operations-rev))))
 
-;; : (-> Alist [Alist] [Object] [Object])
-(def (bridge-memory-job-operations/rev negotiation rows operations-rev)
+(def (bridge-memory-job-operations/rev negotiation (rows : :list) (operations-rev : :list))
   (if (null? rows)
     operations-rev
     (bridge-memory-job-operations/rev
@@ -194,8 +180,7 @@
      (cons (bridge-memory-job-operation negotiation (car rows))
            operations-rev))))
 
-;; : (-> Alist [Alist] [Object] [Object])
-(def (bridge-workflow-task-operations/rev negotiation rows operations-rev)
+(def (bridge-workflow-task-operations/rev negotiation (rows : :list) (operations-rev : :list))
   (if (null? rows)
     operations-rev
     (bridge-workflow-task-operations/rev
@@ -204,8 +189,7 @@
      (cons (bridge-workflow-task-operation negotiation (car rows))
            operations-rev))))
 
-;; : (-> Alist [Symbol] [Object] [Object])
-(def (bridge-artifact-operations/rev negotiation artifact-refs operations-rev)
+(def (bridge-artifact-operations/rev negotiation (artifact-refs : :list) (operations-rev : :list))
   (if (null? artifact-refs)
     operations-rev
     (bridge-artifact-operations/rev
@@ -214,8 +198,7 @@
      (cons (bridge-artifact-operation negotiation (car artifact-refs))
            operations-rev))))
 
-;; : (-> Alist [Symbol] [Object] [Object])
-(def (bridge-sandbox-operations/rev negotiation sandbox-refs operations-rev)
+(def (bridge-sandbox-operations/rev negotiation (sandbox-refs : :list) (operations-rev : :list))
   (if (null? sandbox-refs)
     operations-rev
     (bridge-sandbox-operations/rev
@@ -224,17 +207,15 @@
      (cons (bridge-sandbox-operation negotiation (car sandbox-refs))
            operations-rev))))
 
-;; : (-> Object [Object] [Object])
-(def (bridge-session-graph-operation/rev operation operations-rev)
+(def (bridge-session-graph-operation/rev operation (operations-rev : :list))
   (if operation (cons operation operations-rev) operations-rev))
 
-;; : (-> Alist Alist [Alist] [Alist] [Alist] [Symbol] [Object])
 (def (agentic-ai-lab-durable-runtime-store-operations-from-rows negotiation
                                                           session-graph-row
-                                                          communication-rows
-                                                          memory-job-rows
-                                                          workflow-task-rows
-                                                          sandbox-refs)
+                                                          (communication-rows : :list)
+                                                          (memory-job-rows : :list)
+                                                          (workflow-task-rows : :list)
+                                                          (sandbox-refs : :list)) => :list
   (let* ((session-graph-operation
           (bridge-session-graph-operation negotiation session-graph-row))
          (artifact-refs
@@ -265,13 +246,12 @@
           (bridge-session-graph-operation/rev session-graph-operation
                                              '())))))))))
 
-;; : (-> Alist Alist [Alist] [Alist] [Alist] [Symbol] Alist)
 (def (agentic-ai-lab-durable-runtime-store-rows->marlin-handoff negotiation
                                                           session-graph-row
-                                                          communication-rows
-                                                          memory-job-rows
-                                                          workflow-task-rows
-                                                          sandbox-refs)
+                                                          (communication-rows : :list)
+                                                          (memory-job-rows : :list)
+                                                          (workflow-task-rows : :list)
+                                                          (sandbox-refs : :list))
   (agentic-ai-lab-durable-runtime-store-operations->marlin-handoff
    negotiation
    (agentic-ai-lab-durable-runtime-store-operations-from-rows

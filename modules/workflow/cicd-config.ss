@@ -50,60 +50,11 @@
         agentic-ai-lab-user-workflow-cicd-checks-field-values)
 
 
-;;; CI/CD payload predicates recognize the nested flag shape emitted by init.ss.
-;;; They avoid descriptor lookup so user tools can inspect declared intent first.
-;; : (-> UserCicdPayloadCandidate Boolean)
 (import :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime-command-config)
 
-;;; Payload section reads are deliberately lossy: missing sections become empty
-;;; lists, which keeps partial user declarations presentable before validation.
-;; : (-> UserCicdPayload Symbol [Symbol])
-;;; CI/CD intent facts are user-interface presentation data. They describe the
-;;; Funflow vocabulary selected by init.ss and never imply adapter execution.
-;; : (-> PooUserModuleSelection MaybeAlist)
-;;; CI/CD intent accumulation is a report-only filter over selected modules. It
-;;; preserves init.ss declaration order and never asks the resolver for descriptors.
-;; : (-> [PooUserModuleSelection] [Alist])
-;;; Config-level CI/CD intents are the stable downstream presentation surface
-;;; for the Bass-inspired Funflow CI/CD payload.
-;; : (-> PooUserConfig [Alist])
-;;; Workflow CI/CD check-maps are the typed pipeline objects attached by the
-;;; Funflow module. Presentation consumes them, but still performs no runtime
-;;; descriptor realization or provider execution.
-;; : (-> PooUserModuleSelection MaybeYuanxuCicdCheckMap)
-;;; Check-map accumulation filters selected modules without losing declaration
-;;; order. Invalid or absent CI/CD maps are skipped so presentation can stay
-;;; inspectable before runtime validation.
-;; : (-> [PooUserModuleSelection] [YuanxuCicdCheckMap])
-;;; Config-level check-map discovery keeps the user interface on the declared
-;;; POO object graph: sandbox profile resolution happens against selected
-;;; module config plus standard defaults, not by probing the filesystem.
-;; : (-> PooUserConfig [YuanxuCicdCheckMap])
-;;; Functional DAG discovery stays in the Funflow owner. This layer only
-;;; projects check-map values into POO DAG objects and final presentation rows.
-;; : (-> [YuanxuCicdCheckMap] [YuanxuFunflowFunctionalDag])
-;; : (-> [YuanxuCicdCheckMap] [Alist])
-;; : (-> PooUserConfig [Alist])
-;;; Boundary: user workflow cicd runtime readiness add is the policy-visible
-;;; edge for module-system, workflow behavior, keeping validation, lookup, or
-;;; projection responsibilities centralized for callers.
-;; : (-> [YuanxuCicdCheckMap] [PooSandboxProfile] [Alist])
-;; : (-> PooUserConfig [Alist])
-;;; Boundary: user workflow cicd runtime command manifests add is the policy-
-;;; visible edge for module-system, workflow behavior, keeping validation,
-;;; lookup, or projection responsibilities centralized for callers.
-;; : (-> [YuanxuCicdCheckMap] [PooSandboxProfile] [Alist])
-;;; Runtime command manifests use the same configured profile catalog as
-;;; readiness, so user/project overrides are visible before Marlin consumes the
-;;; handoff data.
-;; : (-> PooUserConfig [Alist])
-;;; Manifest maps stay grouped by pipeline in the full presentation; summaries
-;;; flatten them only for audit rows, preserving the full map as source data.
-;; : (-> [Alist] [Alist])
 ;;; Compact summaries are the agent-facing audit rows for runtime handoff. The
 ;;; full manifest remains available, but presentation code and docs can inspect
 ;;; these rows without traversing nested sandbox summaries.
-;; : (-> Alist Alist)
 (defpoo-runtime-receipt-projection
   agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-summary
   (manifest)
@@ -166,10 +117,9 @@
 ;;; Marlin ABI projections reuse the already validated manifest maps. The user
 ;;; interface sees a stable handoff payload without learning workflow object
 ;;; internals or executing any runtime adapter.
-;; : (-> [Alist] [Alist] [Alist])
 (def (agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abis/rev
-      manifest-maps
-      abis-rev)
+      (manifest-maps : :list)
+      (abis-rev : :list))
   (cond
    ((null? manifest-maps) abis-rev)
    (else
@@ -180,14 +130,12 @@
        (car manifest-maps))
       abis-rev)))))
 
-;; : (-> [Alist] [Alist])
-(def (agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abis manifest-maps)
+(def (agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abis (manifest-maps : :list))
   (reverse
    (agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abis/rev
     manifest-maps
     '())))
 
-;; : (-> PooUserConfig [Alist])
 (def (agentic-ai-lab-user-config-workflow-cicd-marlin-runtime-handoff-abis config)
   (agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abis
    (agentic-ai-lab-user-config-workflow-cicd-runtime-command-manifests config)))
@@ -195,7 +143,6 @@
 ;;; ABI summaries are the receipt-sized view used by user-interface tests and
 ;;; handoff diagnostics; they keep the full per-check entries available only in
 ;;; the ABI payload.
-;; : (-> MarlinRuntimeHandoffAbi MarlinRuntimeHandoffAbiSummary)
 (defpoo-runtime-receipt-projection
   agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abi-summary
   (abi)
@@ -225,10 +172,9 @@
       'scheme-manufactures-runtime-handlers
       #f)))))
 
-;; : (-> [MarlinRuntimeHandoffAbi] [MarlinRuntimeHandoffAbiSummary])
 (def (agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abi-summaries/rev
-      abi-rows
-      summaries-rev)
+      (abi-rows : :list)
+      (summaries-rev : :list))
   (cond
    ((null? abi-rows) summaries-rev)
    (else
@@ -239,16 +185,14 @@
        (car abi-rows))
       summaries-rev)))))
 
-;; : (-> [MarlinRuntimeHandoffAbi] [MarlinRuntimeHandoffAbiSummary])
 (def (agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abi-summaries
-      abi-rows)
+      (abi-rows : :list))
   (reverse
    (agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abi-summaries/rev
     abi-rows
     '())))
 
-;; : (-> [MarlinRuntimeHandoffAbiSummary] Integer)
-(def (agentic-ai-lab-user-workflow-cicd-marlin-handoff-entry-count summaries)
+(def (agentic-ai-lab-user-workflow-cicd-marlin-handoff-entry-count (summaries : :list))
   (cond
    ((null? summaries) 0)
    (else
@@ -260,7 +204,6 @@
 ;;; Marlin handoff. It keeps the full ABI payload available while giving agents
 ;;; one stable object to inspect for agreement, proof gate, and non-execution
 ;;; evidence.
-;; : (-> [Alist] [Alist] Alist [Alist] [Alist] [Alist] Alist)
 (defpoo-runtime-receipt-projection
   agentic-ai-lab-user-workflow-cicd-marlin-handoff-receipt-bundle
   (manifest-maps
@@ -311,7 +254,6 @@
 
 ;;; Config-level bundle construction reuses the same projection path as the
 ;;; presentation layer so tests can compare one receipt shape across surfaces.
-;; : (-> PooUserConfig Alist)
 (def (agentic-ai-lab-user-config-workflow-cicd-marlin-handoff-receipt-bundle
       config)
   (let* ((manifest-maps
@@ -342,10 +284,9 @@
 
 ;;; Receipt accumulation preserves check-map declaration order while flattening
 ;;; per-check receipts into the presentation contract.
-;; : (-> [YuanxuCicdCheckMap] [PooSandboxProfile] [Alist] [Alist])
-(def (agentic-ai-lab-user-workflow-cicd-receipts/add/rev check-maps
+(def (agentic-ai-lab-user-workflow-cicd-receipts/add/rev (check-maps : :list)
                                                        profile-catalog
-                                                       receipts-rev)
+                                                       (receipts-rev : :list))
   (cond
    ((null? check-maps) receipts-rev)
    (else
@@ -356,8 +297,7 @@
       (agentic-ai-lab-cicd-check-map->receipts (car check-maps) profile-catalog)
       receipts-rev)))))
 
-;; : (-> [YuanxuCicdCheckMap] [PooSandboxProfile] [Alist])
-(def (agentic-ai-lab-user-workflow-cicd-receipts/add check-maps profile-catalog)
+(def (agentic-ai-lab-user-workflow-cicd-receipts/add (check-maps : :list) profile-catalog)
   (reverse
    (agentic-ai-lab-user-workflow-cicd-receipts/add/rev
     check-maps
@@ -366,7 +306,6 @@
 
 ;;; Config-level receipts resolve sandbox profiles through selected modules,
 ;;; preserving user overrides before Marlin receives check receipts.
-;; : (-> PooUserConfig [Alist])
 (def (agentic-ai-lab-user-config-workflow-cicd-receipts config)
   (let* ((selected-modules (yuanxu-user-config-modules config))
          (profile-catalog
@@ -376,7 +315,6 @@
      profile-catalog)))
 
 ;; agentic-ai-lab-user-workflow-cicd-check-map-names
-;;   : (forall (k v) (-> [(Pair k v)] [k]))
 ;;   | contract: Project declared CI/CD check identities without resolving them.
 ;;   | doc m%
 ;;       # Examples
@@ -386,8 +324,7 @@
 ;;       ;; => '(build test)
 ;;       ```
 ;;     %
-;; : (-> [YuanxuCicdCheckMap] [Symbol])
-(def (agentic-ai-lab-user-workflow-cicd-check-map-names check-maps)
+(def (agentic-ai-lab-user-workflow-cicd-check-map-names (check-maps : :list))
   (cond
    ((null? check-maps) '())
    (else
@@ -415,7 +352,6 @@
     marlin-handoff-receipt-bundle
     runtime-executed))
 
-;; : (-> PooUserConfig POOObject)
 (def (agentic-ai-lab-user-config-workflow-cicd-runtime-projection-object config)
   (let* ((selected-modules (yuanxu-user-config-modules config))
          (profile-catalog/promise
@@ -520,32 +456,26 @@
 
 ;;; Alist materialization remains an explicit outer adapter for existing report
 ;;; surfaces. New POO consumers use the object projection above.
-;; : (-> PooUserConfig Alist)
-(def (agentic-ai-lab-user-config-workflow-cicd-runtime-projection config)
+(def (agentic-ai-lab-user-config-workflow-cicd-runtime-projection config) => :list
   (let (projection
         (agentic-ai-lab-user-config-workflow-cicd-runtime-projection-object config))
     (map (lambda (key) (cons key (.ref projection key)))
          +agentic-ai-lab-user-workflow-cicd-runtime-projection-keys+)))
 
-;;; Shared alist lookup is total by design: presentation and agreement checks
-;;; need to report partial payloads instead of failing on the first missing key.
-;; : (-> Alist Symbol Value Value)
-;; : (-> [WorkflowCicdProjectionValue] [WorkflowCicdProjectionValue] [WorkflowCicdProjectionValue])
-(def (agentic-ai-lab-user-workflow-cicd-reverse-prepend values values-rev)
+(def (agentic-ai-lab-user-workflow-cicd-reverse-prepend (vals : :list) (values-rev : :list))
   (cond
-   ((null? values) values-rev)
+   ((null? vals) values-rev)
    (else
     (agentic-ai-lab-user-workflow-cicd-reverse-prepend
-     (cdr values)
-     (cons (car values) values-rev)))))
+     (cdr vals)
+     (cons (car vals) values-rev)))))
 
-;; : (-> [Alist] [Alist] [Alist] [Alist] [Alist] Values)
 (def (agentic-ai-lab-user-workflow-cicd-readiness-check-summary/add-checks
-      checks
-      checks-rev
-      runtime-summaries-rev
-      handoff-summaries-rev
-      unresolved-profile-refs-rev)
+      (checks : :list)
+      (checks-rev : :list)
+      (runtime-summaries-rev : :list)
+      (handoff-summaries-rev : :list)
+      (unresolved-profile-refs-rev : :list))
   (cond
    ((null? checks)
     (values checks-rev
@@ -567,13 +497,12 @@
         (agentic-ai-lab-user-alist-ref check 'sandbox-unresolved-profile-refs '())
         unresolved-profile-refs-rev))))))
 
-;; : (-> [Alist] [Alist] [Alist] [Alist] [Alist] Values)
 (def (agentic-ai-lab-user-workflow-cicd-readiness-check-summary/add
-      readiness-rows
-      checks-rev
-      runtime-summaries-rev
-      handoff-summaries-rev
-      unresolved-profile-refs-rev)
+      (readiness-rows : :list)
+      (checks-rev : :list)
+      (runtime-summaries-rev : :list)
+      (handoff-summaries-rev : :list)
+      (unresolved-profile-refs-rev : :list))
   (cond
    ((null? readiness-rows)
     (values checks-rev
@@ -603,8 +532,7 @@
 
 ;;; Readiness check summary flattens the nested per-pipeline check rows and the
 ;;; three sandbox presentation columns in one owner-local pass.
-;; : (-> [Alist] Alist)
-(def (agentic-ai-lab-user-workflow-cicd-readiness-check-summary readiness-rows)
+(def (agentic-ai-lab-user-workflow-cicd-readiness-check-summary (readiness-rows : :list)) => :list
   (let-values (((checks-rev
                  runtime-summaries-rev
                  handoff-summaries-rev
@@ -624,8 +552,7 @@
 
 ;;; Readiness rows are nested by pipeline. This helper exposes the per-check
 ;;; rows that presentation uses for sandbox summary columns.
-;; : (-> [Alist] [Alist])
-(def (agentic-ai-lab-user-workflow-cicd-readiness-checks readiness-rows)
+(def (agentic-ai-lab-user-workflow-cicd-readiness-checks (readiness-rows : :list))
   (agentic-ai-lab-user-alist-ref
    (agentic-ai-lab-user-workflow-cicd-readiness-check-summary readiness-rows)
    'checks
@@ -634,8 +561,6 @@
 ;;; Field collection keeps repeated sandbox summary fields in declaration
 ;;; order; empty fields stay absent rather than fabricated.
 ;; agentic-ai-lab-user-workflow-cicd-checks-field-values
-;; : (forall (v) (-> [Alist] Symbol [v]))
-;; : (-> [Alist] Symbol [Value])
 ;; | doc m%
 ;;   Collect one repeated check field in declaration order without fabricating
 ;;   values for checks where the field is absent.
@@ -646,11 +571,11 @@
 ;;    'tags)
 ;;   ;; => (fast unit)
 ;;   ```
-(def (agentic-ai-lab-user-workflow-cicd-checks-field-values checks field)
+(def (agentic-ai-lab-user-workflow-cicd-checks-field-values (checks : :list) (field : :symbol))
   (foldr
-   (lambda (check values)
+   (lambda (check vals)
      (foldr cons
-            values
+            vals
             (agentic-ai-lab-user-alist-ref check field '())))
    '()
    checks))

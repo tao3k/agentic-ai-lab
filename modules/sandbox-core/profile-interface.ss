@@ -13,8 +13,7 @@
 (export #t
         (import: :clan/poo/object))
 
-;; : (-> Unit NetworkPolicy)
-(def (deny-network)
+(def (deny-network) => :list
   '(deny-by-default))
 
 ;; : (-> String... NetworkPolicy)
@@ -82,12 +81,10 @@
   metadata: '((declared-by . agentic-ai-lab-poo-prototype)
               (runtime-executed . #f))))
 
-;; : (-> Symbol [Symbol] Boolean)
-(def (profile-metadata-remove-key? key keys)
-  (and (member key keys) #t))
+(def (profile-metadata-remove-key? (key : :symbol) (keys : :list)) => :boolean
+  (if (member key keys) #t #f))
 
-;; : (-> Alist [Symbol] Alist)
-(def (profile-metadata-without/filter metadata keys)
+(def (profile-metadata-without/filter (metadata : :list) (keys : :list))
   (filter (lambda (entry)
             (not (and (pair? entry)
                       (profile-metadata-remove-key? (car entry) keys))))
@@ -96,28 +93,24 @@
 ;;; Boundary: profile metadata without is the policy-visible edge for sandbox,
 ;;; core behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Alist [Symbol] Alist Alist)
-(def (profile-metadata-without/rev metadata keys result-rev)
+(def (profile-metadata-without/rev (metadata : :list) (keys : :list) (result-rev : :list))
   (append (reverse (profile-metadata-without/filter metadata keys))
           result-rev))
 
-;; : (-> Alist [Symbol] Alist)
-(def (profile-metadata-without metadata keys)
+(def (profile-metadata-without (metadata : :list) (keys : :list))
   (profile-metadata-without/filter metadata keys))
 
 ;;; Boundary: profile derivation path is the policy-visible edge for sandbox,
 ;;; core behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Alist [Alist])
-(def (profile-derivation-path metadata)
+(def (profile-derivation-path (metadata : :list))
   (let (entry (assoc 'derivation-path metadata))
     (if (and entry (list? (cdr entry))) (cdr entry) '())))
 
 ;;; Boundary: profile derivation step is the policy-visible edge for sandbox,
 ;;; core behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Symbol Symbol Symbol Value Alist)
-(def (profile-derivation-step profile-name parent-profile scope scope-ref)
+(def (profile-derivation-step (profile-name : :symbol) (parent-profile : :symbol) (scope : :symbol) scope-ref)
   (agentic-ai-lab-sandbox-profile-field-rows/tail
    (if scope-ref
      (agentic-ai-lab-sandbox-profile-field-rows (scope-ref scope-ref))

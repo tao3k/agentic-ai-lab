@@ -54,8 +54,9 @@
   (validate RuntimeAdapterContract
     (.o bind-these: #f runtime-adapter?: #t name capabilities
         submitter fetcher store-putter store-getter)))
-(def (runtime-adapter? value)
-  (and (object? value) (.slot? value 'runtime-adapter?) (.ref value 'runtime-adapter?)))
+(def (runtime-adapter? value) => :boolean
+  (if (and (object? value) (.slot? value 'runtime-adapter?) (.ref value 'runtime-adapter?))
+    #t #f))
 (def (runtime-adapter-name value) (.ref value 'name))
 (def (runtime-adapter-capabilities value) (.ref value 'capabilities))
 (def (runtime-adapter-submitter value) (.ref value 'submitter))
@@ -65,7 +66,6 @@
 
 ;;; The request-only adapter is deterministic evidence plumbing for tests and
 ;;; early control-plane validation.
-;; : (-> Unit RuntimeAdapter)
 (def (make-request-only-adapter)
   (make-runtime-adapter 'request-only
                         '(external)
@@ -76,7 +76,6 @@
 
 ;;; The Rust adapter is a Scheme-side handoff stub. It proves the request shape
 ;;; can cross the boundary without embedding the heavy runtime implementation.
-;; : (-> [RuntimeCommand] RuntimeAdapter)
 (def (make-rust-adapter . maybe-command)
   (if (or (null? maybe-command) (not (car maybe-command)))
     (make-runtime-adapter 'rust
@@ -95,43 +94,34 @@
                               (rust-command-store-put command request))
                             rust-store-get))))
 
-;; : (-> RuntimeAdapter Symbol Boolean)
-(def (adapter-supports? adapter capability)
-  (and (memq capability (runtime-adapter-capabilities adapter)) #t))
+(def (adapter-supports? (adapter :~ runtime-adapter?) (capability : :symbol)) => :boolean
+  (if (memq capability (runtime-adapter-capabilities adapter)) #t #f))
 
-;; : (-> RuntimeAdapter ExecutionRequest AdapterResult)
-(def (adapter-submit adapter request)
+(def (adapter-submit adapter (request :~ execution-request?))
   ((runtime-adapter-submitter (validate RuntimeAdapterContract adapter)) request))
 
-;; : (-> RuntimeAdapter RequestId AdapterResult)
 (def (adapter-fetch adapter request-id)
   ((runtime-adapter-fetcher (validate RuntimeAdapterContract adapter)) request-id))
 
-;; : (-> RuntimeAdapter ExecutionRequest AdapterResult)
-(def (adapter-store-put adapter request)
+(def (adapter-store-put adapter (request :~ execution-request?))
   ((runtime-adapter-store-putter (validate RuntimeAdapterContract adapter)) request))
 
-;; : (-> RuntimeAdapter ArtifactHandle AdapterResult)
 (def (adapter-store-get adapter handle)
   ((runtime-adapter-store-getter (validate RuntimeAdapterContract adapter)) handle))
 
-;; : (-> ExecutionRequest RequestId)
-(def (request-id request)
+(def (request-id (request :~ execution-request?)) => :list
   (list 'request (execution-request-name request) (execution-request-kind request)))
 
-;; : (-> ExecutionRequest RequestId)
-(def (rust-request-id request)
+(def (rust-request-id (request :~ execution-request?)) => :list
   (list 'rust-request (execution-request-name request) (execution-request-kind request)))
 
-;; : (-> ExecutionRequest ArtifactHandle)
-(def (rust-artifact-handle request)
+(def (rust-artifact-handle (request :~ execution-request?)) => :list
   (list 'rust-artifact
         (execution-request-plan-id request)
         (execution-request-node-id request)))
 
 ;;; The envelope is intentionally alist-shaped so Rust can deserialize the same
 ;;; data without understanding Gerbil structs.
-;; : (-> ExecutionRequest [Symbol] Alist)
 (def (rust-request-envelope request . maybe-operation)
   (let ((operation (if (null? maybe-operation) 'submit (car maybe-operation))))
     (list (cons 'schema +runtime-request-schema+)
@@ -145,52 +135,42 @@
           (cons 'node-id (execution-request-node-id request))
           (cons 'frontier (execution-request-frontier request)))))
 
-;; : (-> ExecutionRequest AdapterResult)
-(def (request-only-submit request)
+(def (request-only-submit (request :~ execution-request?))
   (make-adapter-result (request-id request) 'requested request #f #f))
 
-;; : (-> RequestId AdapterResult)
 (def (request-only-fetch request-id)
   (make-adapter-result request-id 'requested #f #f #f))
 
-;; : (-> ExecutionRequest AdapterResult)
-(def (request-only-store-put request)
+(def (request-only-store-put (request :~ execution-request?))
   (make-adapter-result (request-id request) 'requested request #f #f))
 
-;; : (-> ArtifactHandle AdapterResult)
 (def (request-only-store-get handle)
   (make-adapter-result (list 'store-get handle) 'requested #f handle #f))
 
-;; : (-> ExecutionRequest AdapterResult)
-(def (rust-submit request)
+(def (rust-submit (request :~ execution-request?))
   (make-adapter-result (rust-request-id request)
                        'submitted
                        (rust-request-envelope request)
                        (rust-artifact-handle request)
                        #f))
 
-;; : (-> RequestId AdapterResult)
 (def (rust-fetch request-id)
   (make-adapter-result request-id 'submitted #f #f #f))
 
-;; : (-> ExecutionRequest AdapterResult)
-(def (rust-store-put request)
+(def (rust-store-put (request :~ execution-request?))
   (make-adapter-result (rust-request-id request)
                        'submitted
                        (rust-request-envelope request 'store-put)
                        (rust-artifact-handle request)
                        #f))
 
-;; : (-> ArtifactHandle AdapterResult)
 (def (rust-store-get handle)
   (make-adapter-result (list 'rust-store-get handle) 'submitted #f handle #f))
 
-;; : (-> RuntimeCommand ExecutionRequest AdapterResult)
-(def (rust-command-submit command request)
+(def (rust-command-submit command (request :~ execution-request?))
   ((.get command-adapter invocation runtime-command-result)
    command (rust-request-envelope request)))
 
-;; : (-> RuntimeCommand ExecutionRequest AdapterResult)
-(def (rust-command-store-put command request)
+(def (rust-command-store-put command (request :~ execution-request?))
   ((.get command-adapter invocation runtime-command-result)
    command (rust-request-envelope request 'store-put)))

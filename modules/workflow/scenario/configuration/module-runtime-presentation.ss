@@ -6,7 +6,7 @@
 ;;; Boundary: module runtime-facing projections and presentation receipts.
 ;;; Invariant: projection returns inspectable Scheme values, not runtime handles.
 
-(import (only-in :clan/poo/object .@ .get .o .ref)
+(import (only-in :clan/poo/object .@ .get .o .ref object?)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/objects FunflowModule.)
         :tao3k/agentic-ai-lab/modules/module-authoring/module-interface
         :tao3k/agentic-ai-lab/modules/module-authoring/module-descriptor
@@ -31,7 +31,6 @@
         agentic-ai-lab-module-system-presentation)
 
 ;;; Boundary: runtime imports unwrap structured imports but preserve payloads.
-;; : (-> ModuleImportValue RuntimeImport)
 (def (agentic-ai-lab-module-runtime-import import-value)
   (let (profile (agentic-ai-lab-module-import-profile import-value))
     (cond
@@ -40,8 +39,7 @@
      (else profile))))
 
 ;;; Boundary: apply creates an inspectable runtime-module value, not a handle.
-;; : (-> PooModuleDescriptor POOObject)
-(def (agentic-ai-lab-module-apply module)
+(def (agentic-ai-lab-module-apply (module :~ object?))
   (.o kind: "agentic-ai-lab.modules.runtime-module.v1"
       id: (agentic-ai-lab-module-name module)
       group: (agentic-ai-lab-module-group module)
@@ -58,13 +56,11 @@
       metadata: (agentic-ai-lab-module-metadata module)))
 
 ;;; Boundary: projection append preserves closure module order.
-;; : (-> [PooModuleDescriptor] (-> PooModuleDescriptor ProjectionValueList) [ProjectionValue])
-(def (agentic-ai-lab-module-append-projection modules projector)
+(def (agentic-ai-lab-module-append-projection (modules : :list) (projector : :procedure))
   (foldr append '() (map projector modules)))
 
 ;;; Boundary: evaluation folds the import closure into one receipt object.
-;; : (-> PooModuleDescriptor POOObject)
-(def (agentic-ai-lab-module-evaluate module)
+(def (agentic-ai-lab-module-evaluate (module :~ object?))
     (.o kind: "agentic-ai-lab.modules.runtime-evaluation.v1"
         config: module
         modules: (agentic-ai-lab-module-closure (list config))
@@ -97,7 +93,6 @@
              (agentic-ai-lab-module-option-validation-receipts current))))))
 
 ;;; Boundary: workflow groups root projections and validation receipts.
-;; : (-> PooModuleDescriptor [AllowedHookId] POOObject)
 (def (agentic-ai-lab-module-workflow module . maybe-allowed-hook-id-values)
   (let ((allowed-hook-id-values
           (if (null? maybe-allowed-hook-id-values)
@@ -117,7 +112,6 @@
 
 ;;; Boundary: this projection reports runtime-facing object family capability.
 ;;; It does not construct runtime handles, start sessions, or submit dispatches.
-;; : (-> POOObject)
 (def (agentic-ai-lab-module-runtime-capability-projection)
   (.o kind: "agentic-ai-lab.modules.runtime-capability-projection.v1"
       owner: agentic-ai-lab-module-system-owner
@@ -147,20 +141,17 @@
         (projection-only . #t))))
 
 ;;; Boundary: value catalog lookup is by module id only.
-;; : (-> PooModuleValueCatalog ModuleName MaybePooModuleDescriptor)
-(def (agentic-ai-lab-module-value-catalog-find catalog module-id-value)
+(def (agentic-ai-lab-module-value-catalog-find (catalog :~ object?) module-id-value)
   (find (lambda (module)
           (equal? (agentic-ai-lab-module-name module) module-id-value))
         (.ref catalog 'modules)))
 
 ;;; Boundary: catalog active checks make Doom's modulep behavior data-driven.
-;; : (-> PooModuleValueCatalog ModuleName [ModuleFlag] Boolean)
 (def (agentic-ai-lab-module-value-catalog-active? catalog module-id-value . required-flags)
   (let (module (agentic-ai-lab-module-value-catalog-find catalog module-id-value))
     (and module
          (apply agentic-ai-lab-module-active? module required-flags))))
 
-;; : (-> PooModuleValueCatalog ModuleName [ModuleFlag] Boolean)
 (def (agenticAiLabModuleActive? catalog module-id-value . required-flags)
   (apply agentic-ai-lab-module-value-catalog-active?
          catalog
@@ -168,8 +159,7 @@
          required-flags))
 
 ;;; Boundary: missing root id falls back to the first catalog module.
-;; : (-> PooModuleValueCatalog MaybeModuleName PooModuleDescriptor)
-(def (agentic-ai-lab-module-value-catalog-root catalog module-id-value)
+(def (agentic-ai-lab-module-value-catalog-root (catalog :~ object?) module-id-value)
   (cond
    (module-id-value
     (or (agentic-ai-lab-module-value-catalog-find catalog module-id-value)
@@ -182,7 +172,6 @@
 ;;; Boundary: evalModules mirrors Marlin without entering runtime execution.
 ;; | AgenticAILabEvalModuleOptions = [MaybeModuleName [AllowedHookId]]
 ;; agenticAiLabEvalModules
-;;   : (-> PooModuleValueCatalog AgenticAILabEvalModuleOptions POOObject)
 ;;   | contract: returns branded Agentic AI Lab evaluation data, never runtime handles
 ;;   | doc m%
 ;;   | # Examples
@@ -190,7 +179,6 @@
 ;;   | (agenticAiLabEvalModules catalog 'root '("after-config"))
 ;;   | ```
 ;;   | result: replayable module evaluation receipt with brand and owner fields.
-;; : (-> PooModuleValueCatalog AgenticAILabEvalModuleOptions POOObject)
 (def (agentic-ai-lab-eval-modules catalog . eval-options)
   (let* ((root-module-id-value
           (if (null? eval-options) #f (car eval-options)))
@@ -240,14 +228,12 @@
         runtime-executed: #f
         replayable: #t)))
 
-;; : (-> PooModuleValueCatalog AgenticAILabEvalModuleOptions POOObject)
 (def (agenticAiLabEvalModules catalog . eval-options)
   (apply agentic-ai-lab-eval-modules catalog eval-options))
 
 ;;; Boundary: presentation is the debug/doctor scalar summary of evalModules.
 ;; | AgenticAILabModulePresentationOptions = [MaybeModuleName [AllowedHookId]]
 ;; agenticAiLabModuleSystemPresentation
-;;   : (-> PooModuleValueCatalog AgenticAILabModulePresentationOptions POOObject)
 ;;   | contract: presents Agentic AI Lab brand, module counts, and owner boundaries
 ;;   | doc m%
 ;;   | # Examples
@@ -255,7 +241,6 @@
 ;;   | (agenticAiLabModuleSystemPresentation catalog 'root)
 ;;   | ```
 ;;   | result: user-facing presentation object with runtime-executed set to #f.
-;; : (-> PooModuleValueCatalog AgenticAILabModulePresentationOptions POOObject)
 (def (agentic-ai-lab-module-system-presentation catalog . eval-options)
   (let* ((root-module-id-value
           (if (null? eval-options) #f (car eval-options)))
@@ -335,6 +320,5 @@
         scheme-manufactures-runtime-handlers: #f
         replayable: (.ref eval-result 'replayable))))
 
-;; : (-> PooModuleValueCatalog AgenticAILabModulePresentationOptions POOObject)
 (def (agenticAiLabModuleSystemPresentation catalog . eval-options)
   (apply agentic-ai-lab-module-system-presentation catalog eval-options))

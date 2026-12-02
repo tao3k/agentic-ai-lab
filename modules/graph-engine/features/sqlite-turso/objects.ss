@@ -76,6 +76,6 @@
          (.slot? scope 'sqlite-turso)
          (object? (.ref scope 'sqlite-turso)))))
 
-(def (EnableGraphEngineSqliteTurso inherited)
+(def (EnableGraphEngineSqliteTurso (inherited :~ object?))
   (.o (:: self inherited)
       sqlite-turso: GraphEngineSqliteTursoExports))

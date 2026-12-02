@@ -2,19 +2,19 @@
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 ;;; Read-only inert v1 projection into the original POO support/evidence owners.
-(import (only-in :clan/poo/object .ref)
+(import (only-in :clan/poo/object .ref object?)
         :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/interface
         :tao3k/agentic-ai-lab/modules/temporal-causality/revisions/interface
         :tao3k/agentic-ai-lab/modules/temporal-causality/time/objects)
 (export temporal-support-call temporal-support-input temporal-support-result temporal-support-journal-input temporal-support-revise-call)
-(def (field x key)
+(def (field x (key : :string))
   (unless (and (hash-table? x) (hash-key? x key)) (error "missing support field" key))
   (hash-ref x key))
-(def (fields x names)
+(def (fields x (names : :list))
   (unless (and (hash-table? x) (= (hash-length x) (length names)))
     (error "unexpected support fields"))
   (for-each (lambda (key) (field x key)) names))
-(def (bounded-list x limit)
+(def (bounded-list x (limit : :fixnum))
   (unless (and (list? x) (<= (length x) limit)) (error "support inventory bound")) x)
 (def (instant domain position)
   (unless (and (integer? position) (exact? position)) (error "support clock coordinate"))
@@ -64,7 +64,7 @@
     (agentic-ai-lab-temporal-evidence-journal (field j "identity") (field j "admissionDomain") revisions)))
 (def (temporal-support-call x)
   (temporal-support-result (apply agentic-ai-lab-temporal-support-evaluate (temporal-support-input x))))
-(def (temporal-support-result result)
+(def (temporal-support-result (result :~ object?))
       (hash (schema "agentic-ai-lab.temporal-support-result.v1") (abiVersion 1)
             (programDigest (.ref result 'program-digest)) (bindingDigest (.ref result 'semantic-digest))
             (cutDigest (.ref result 'cut-digest)) (projectionDigest (.ref result 'projection-digest))

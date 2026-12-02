@@ -3,7 +3,7 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 ;;; Effectful host registration is separate from pure semantic admission.
-(import (only-in :clan/poo/object .ref)
+(import (only-in :clan/poo/object .ref object?)
         (only-in :tao3k/agentic-ai-lab/modules/workflow/runtime/temporal-family temporal-family-values)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/admission/interface
                  agentic-ai-lab-temporal-source-snapshot agentic-ai-lab-temporal-family-admit)
@@ -23,11 +23,11 @@
 (def sources (make-hash-table))
 (def admissions (make-hash-table))
 (def revisions (make-hash-table))
-(def (field object key)
+(def (field object (key : :string))
   (unless (and (hash-table? object) (hash-key? object key))
     (error "missing admission field" key))
   (hash-ref object key))
-(def (fields object names)
+(def (fields object (names : :list))
   (unless (and (hash-table? object) (= (hash-length object) (length names)))
     (error "invalid admission fields"))
   (for-each (lambda (key) (field object key)) names))
@@ -109,14 +109,16 @@
           (sourceAuthenticated #f) (actionAuthorized #f))))
 
 ;;; In-process immutable handles only. No journal persistence/current-pointer CAS.
-(def (known table id)
+(def (known (table :~ hash-table?) id)
   (or (hash-get table id) (error "unknown runtime history handle")))
-(def (bounded-text? value)
-  (and (string? value) (< 0 (string-length value) 129)))
-(def (bounded-identities? values)
-  (and (list? values) (<= (length values) 128)
-       (andmap bounded-text? values)))
-(def (revision-wire revision)
+(def (bounded-text? value) => :boolean
+  (if (and (string? value) (< 0 (string-length value) 129)) #t #f))
+(def (bounded-identities? vals) => :boolean
+  (if (and (list? vals) (<= (length vals) 128)
+           (andmap bounded-text? vals))
+    #t
+    #f))
+(def (revision-wire (revision :~ object?))
   (hash (identity (.ref revision 'identity))
         (subject (.ref revision 'subject-identity)) (scope (.ref revision 'scope-identity))
         (cut (.ref revision 'cut-digest)) (projection (.ref revision 'projection-digest))
@@ -132,7 +134,7 @@
       (error "revision history capacity exceeded"))
     (hash-put! revisions id canonical)
     (temporal-revision-receipt canonical)))
-(def (temporal-revision-receipt canonical)
+(def (temporal-revision-receipt (canonical :~ object?))
   (hash (schema "agentic-ai-lab.temporal-family-revision.v1")
         (revisionDigest (.ref canonical 'semantic-digest))
         (admissionDigest (.ref (.ref canonical 'admission) 'semantic-digest))
@@ -175,13 +177,13 @@
 (def (temporal-family-revisions ids)
   (unless (and (bounded-identities? ids) (pair? ids)) (error "journal inventory bound"))
   (map (lambda (id) (known revisions id)) ids))
-(def (temporal-journal-receipt identity values)
-  (let (journal (agentic-ai-lab-temporal-family-revision-journal identity values))
+(def (temporal-journal-receipt (identity : :string) (vals : :list))
+  (let (journal (agentic-ai-lab-temporal-family-revision-journal identity vals))
     (hash (schema "agentic-ai-lab.temporal-family-journal.v1")
           (identity (.ref journal 'identity)) (journalDigest (.ref journal 'semantic-digest))
           (revisions (map revision-wire (.ref journal 'revisions)))
           (entries (map (lambda (value) (temporal-revision-receipt
-                         (agentic-ai-lab-temporal-family-revision-replay value))) values))
+                         (agentic-ai-lab-temporal-family-revision-replay value))) vals))
           (sourceAuthenticated #f) (runtimeExecuted #f) (actionAuthorized #f) (durable #f))))
 (def (temporal-family-journal-call object)
   (fields object ["identity" "revisionDigests"])

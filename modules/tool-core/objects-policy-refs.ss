@@ -17,8 +17,7 @@
         agentic-ai-lab-tool-merge-policy-tool-refs
         agentic-ai-lab-tool-policy-tool-refs)
 
-;; : (-> [PooSessionToolGrant] [Symbol])
-(def (agentic-ai-lab-tool-policy-grant-tool-refs grants)
+(def (agentic-ai-lab-tool-policy-grant-tool-refs (grants : :list)) => :list
   (map agentic-ai-lab-session-tool-grant-tool-ref grants))
 
 ;; : (-> PooSessionPolicy [PooSessionToolGrant])
@@ -29,17 +28,15 @@
    policy)
   (if (.slot? policy 'tool-grants) (.ref policy 'tool-grants) '()))
 
-;; : (-> [Symbol] [Symbol] [Symbol])
-(def (agentic-ai-lab-tool-unique-symbols values seen)
+(def (agentic-ai-lab-tool-unique-symbols (vals : :list) (seen : :list))
   (let (seen-table (make-hash-table-eq))
     (for-each (lambda (value) (hash-put! seen-table value #t)) seen)
     (delete-duplicates/hash
-     (filter (lambda (value) (not (eq? value '*))) values)
+     (filter (lambda (value) (not (eq? value '*))) vals)
      table: seen-table
      from-end?: #t)))
 
-;; : (-> [Symbol] [Symbol] [Symbol])
-(def (agentic-ai-lab-tool-merge-policy-tool-refs agent-tool-refs hook-tool-refs)
+(def (agentic-ai-lab-tool-merge-policy-tool-refs (agent-tool-refs : :list) (hook-tool-refs : :list))
   (agentic-ai-lab-tool-unique-symbols
    (append agent-tool-refs hook-tool-refs)
    '()))

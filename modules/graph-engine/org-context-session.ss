@@ -52,7 +52,7 @@
         org-context-session->turn-packet
         org-context-session->json-string)
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
@@ -62,23 +62,24 @@
   (action-authorized? := #f))
 
 (def (org-context-session? v) => :boolean
-  (and (object? v)
-       (every (lambda (k) (.slot? v k))
-              '(kind entry-path entry-org-text entry-doc-digest
-                import-graph compiled-context-graph fused-disclosure
-                source-resolver catalog extra-contract-definitions
-                evidence case-signals focus-property-ids
-                defeater-property-ids drill-downs cut generation
-                action-authorized?))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-context-session.v1)
-       (string? (.ref v 'entry-path))
-       (string? (.ref v 'entry-org-text))
-       (string? (.ref v 'entry-doc-digest))
-       (org-compiled-context-graph? (.ref v 'compiled-context-graph))
-       (fused-reconcile-disclosure? (.ref v 'fused-disclosure))
-       (exact-integer? (.ref v 'cut))
-       (exact-integer? (.ref v 'generation))
-       (eq? (.ref v 'action-authorized?) #f)))
+  (if (and (object? v)
+           (every (lambda (k) (.slot? v k))
+                  '(kind entry-path entry-org-text entry-doc-digest
+                    import-graph compiled-context-graph fused-disclosure
+                    source-resolver catalog extra-contract-definitions
+                    evidence case-signals focus-property-ids
+                    defeater-property-ids drill-downs cut generation
+                    action-authorized?))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-context-session.v1)
+           (string? (.ref v 'entry-path))
+           (string? (.ref v 'entry-org-text))
+           (string? (.ref v 'entry-doc-digest))
+           (org-compiled-context-graph? (.ref v 'compiled-context-graph))
+           (fused-reconcile-disclosure? (.ref v 'fused-disclosure))
+           (exact-integer? (.ref v 'cut))
+           (exact-integer? (.ref v 'generation))
+           (eq? (.ref v 'action-authorized?) #f))
+    #t #f))
 
 (define-type (OrgContextSessionType @ Type.)
   .element?: org-context-session?)
@@ -95,28 +96,28 @@
 ;;; or `(entry-path, entry-org-text, source-resolver:)`, executing full contract
 ;;; confirmation, `ObligationGraph.` compilation, and fused `gerbil-ascent` solve.
 (def (open-org-context-session
-      (entry-path : :string)
-      entry-org-text: (entry-org-text :? :string := #f)
-      import-graph: (import-graph : :t := #f)
-      source-resolver: (source-resolver : :t := #f)
-      catalog: (catalog : :t := DefaultOrgContractCatalog)
-      extra-contract-definitions: (extra-contract-definitions :~ list? := '())
-      evidence: (evidence :~ list? := '())
-      case-signals: (case-signals :~ list? := '())
-      focus-property-ids: (focus-property-ids :~ list? := '())
-      defeater-property-ids: (defeater-property-ids :~ list? := '())
-      drill-downs: (drill-downs :~ list? := '())
-      viewer-actor-id: (viewer-actor-id :? :string := #f)
-      max-disclosed-bytes: (max-disclosed-bytes :? :fixnum := #f)
-      external-attestations: (external-attestations :~ list? := '())
-      query-valid-time: (query-valid-time :? :fixnum := #f)
-      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
-      bitemporal-mutations: (bitemporal-mutations :~ list? := '())
-      ledger-mode: (ledger-mode : :symbol := 'inline)
-      cut: (cut : :fixnum := 1)
-      generation: (generation : :fixnum := 1)
-      cedar-grant-live?: (cedar-grant-live? : :boolean := #t)
-      mcp-manifest-healthy?: (mcp-manifest-healthy? : :boolean := #t))
+      entry-path
+      entry-org-text: (entry-org-text #f)
+      import-graph: (import-graph #f)
+      source-resolver: (source-resolver #f)
+      catalog: (catalog DefaultOrgContractCatalog)
+      extra-contract-definitions: (extra-contract-definitions '())
+      evidence: (evidence '())
+      case-signals: (case-signals '())
+      focus-property-ids: (focus-property-ids '())
+      defeater-property-ids: (defeater-property-ids '())
+      drill-downs: (drill-downs '())
+      viewer-actor-id: (viewer-actor-id #f)
+      max-disclosed-bytes: (max-disclosed-bytes #f)
+      external-attestations: (external-attestations '())
+      query-valid-time: (query-valid-time #f)
+      query-knowledge-time: (query-knowledge-time #f)
+      bitemporal-mutations: (bitemporal-mutations '())
+      ledger-mode: (ledger-mode 'inline)
+      cut: (cut 1)
+      generation: (generation 1)
+      cedar-grant-live?: (cedar-grant-live? #t)
+      mcp-manifest-healthy?: (mcp-manifest-healthy? #t))
   (let* ((canonical-entry (normalize-confined-org-path "" entry-path))
          (input-source
           (cond
@@ -188,16 +189,16 @@
         (generation))))
 
 (def (re-solve-session
-      (session :~ org-context-session?)
+      session
       next-og
       next-evidence
       next-signals
       next-focus
       next-defeaters
       next-drills
-      (next-cut : :fixnum)
-      viewer-actor-id: (viewer-actor-id : :t := 'keep)
-      max-disclosed-bytes: (max-disclosed-bytes : :t := 'keep))
+      next-cut
+      viewer-actor-id: (viewer-actor-id 'keep)
+      max-disclosed-bytes: (max-disclosed-bytes 'keep))
   (let* ((ccg (.ref session 'compiled-context-graph))
          (eff-viewer (if (eq? viewer-actor-id 'keep)
                        (opt-ref session 'viewer-actor-id #f)
@@ -231,7 +232,7 @@
 ;;; re-solves the fused `gerbil-ascent` `ObligationGraph × DisclosureGraph`.
 (def (org-context-session-with-evidence
       (session :~ org-context-session?)
-      (new-evidence :~ list?))
+      (new-evidence : :list))
   (let* ((next-cut (+ (.ref session 'cut) 1))
          (cur-og (.ref (.ref session 'fused-disclosure) 'obligation-graph))
          (next-og
@@ -252,11 +253,11 @@
 ;;; Updates progressive disclosure focus, drill-downs, or symbolic `case-signals`
 ;;; and re-solves the fused `gerbil-ascent` `DisclosureGraph`.
 (def (org-context-session-with-signals
-      (session :~ org-context-session?)
-      case-signals: (case-signals : :t := 'keep)
-      focus-property-ids: (focus-property-ids : :t := 'keep)
-      defeater-property-ids: (defeater-property-ids : :t := 'keep)
-      drill-downs: (drill-downs : :t := 'keep))
+      session
+      case-signals: (case-signals 'keep)
+      focus-property-ids: (focus-property-ids 'keep)
+      defeater-property-ids: (defeater-property-ids 'keep)
+      drill-downs: (drill-downs 'keep))
   (let ((next-signals (if (eq? case-signals 'keep) (.ref session 'case-signals) case-signals))
         (next-focus (if (eq? focus-property-ids 'keep) (.ref session 'focus-property-ids) focus-property-ids))
         (next-defeaters (if (eq? defeater-property-ids 'keep) (.ref session 'defeater-property-ids) defeater-property-ids))
@@ -317,9 +318,9 @@
 ;;; Applies official Orgize `org-edit-op?` operations to `session` via
 ;;; `apply-governed-org-edits` (enforcing full contracts + Slice 62 + Slice 63).
 (def (org-context-session-apply-edits
-      (session :~ org-context-session?)
-      (edit-ops :~ list?)
-      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'model-proposal))
+      session
+      edit-ops
+      proposer-role: (proposer-role 'model-proposal))
   (let* ((wb (apply-governed-org-edits
               (.ref session 'entry-path)
               (.ref session 'entry-org-text)
@@ -348,11 +349,11 @@
 ;;; Idempotently projects `session`'s solved frontier onto its owned entry Org
 ;;; document via `project-frontier-to-org-edits` (Slices 63, 71–73).
 (def (org-context-session-project-frontier
-      (session :~ org-context-session?)
-      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
-      ledger-mode: (ledger-mode : :symbol := 'keep)
-      sealed-valid-time: (sealed-valid-time :? :fixnum := #f)
-      sealed-knowledge-time: (sealed-knowledge-time :? :fixnum := #f))
+      session
+      proposer-role: (proposer-role 'observed-fact)
+      ledger-mode: (ledger-mode 'keep)
+      sealed-valid-time: (sealed-valid-time #f)
+      sealed-knowledge-time: (sealed-knowledge-time #f))
   (let* ((eff-mode (if (eq? ledger-mode 'keep)
                      (opt-ref session 'ledger-mode 'inline)
                      ledger-mode))
@@ -390,7 +391,7 @@
         (marlin-handoff := handoff)
         (action-authorized? := #f))))
 
-(def (compute-actionable-obligations-wire fused dg) => :list
+(def (compute-actionable-obligations-wire (fused :~ object?) (dg :~ object?)) => :list
   (let* ((og (.ref fused 'obligation-graph))
          (frontier (.ref fused 'frontier))
          (active-obs (opt-ref frontier 'active-frontier-obligations '()))
@@ -440,7 +441,7 @@
       (using (res : :list) res))))
 
 ;;; Flat, POO-free wire alist projection for CLI, IDE, and Marlin C-ABI consumers.
-(def (org-context-session->wire-alist (session :~ org-context-session?))
+(def (org-context-session->wire-alist (session :~ org-context-session?)) => :list
   (let* ((ig (.ref session 'import-graph))
          (fused (.ref session 'fused-disclosure))
          (frontier (.ref fused 'frontier))

@@ -4,7 +4,7 @@
 ;;; Open model-authored lesson facts; no ASCENT rules or execution policy.
 (import :clan/poo/object "./history.ss")
 (export illustration-context)
-(def (illustration-context scope-value revision-id)
+(def (illustration-context scope-value (revision-id : :symbol))
   (def Context. (.get scope-value prototypes AuthoringContext))
   (def current-view (.o identity: 'context-lesson revision: revision-id source-cut: 'window-example-v1 audience: 'beginner))
   (def plan-input

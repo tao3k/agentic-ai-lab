@@ -18,32 +18,33 @@
         agentic-ai-lab-model-supports-capabilities?
         agentic-ai-lab-model-select)
 
-(def (agentic-ai-lab-model-spec-find model-ref models)
+(def (agentic-ai-lab-model-spec-find (model-ref : :symbol) (models : :list))
   (cond
    ((null? models) #f)
    ((eq? model-ref (agentic-ai-lab-model-spec-ref (car models))) (car models))
    (else (agentic-ai-lab-model-spec-find model-ref (cdr models)))))
 
-(def (agentic-ai-lab-model-catalog-find catalog model-ref)
+(def (agentic-ai-lab-model-catalog-find catalog (model-ref : :symbol))
   (agentic-ai-lab-model-spec-find model-ref (.ref catalog 'models)))
 
-(def (agentic-ai-lab-model-supports-capability? spec capability)
-  (and (memq capability (agentic-ai-lab-model-spec-capabilities spec)) #t))
+(def (agentic-ai-lab-model-supports-capability? spec (capability : :symbol)) => :boolean
+  (if (memq capability (agentic-ai-lab-model-spec-capabilities spec)) #t #f))
 
-(def (agentic-ai-lab-model-supports-capabilities? spec capabilities)
-  (agentic-ai-lab-session-every?
-   (lambda (capability)
-     (agentic-ai-lab-model-supports-capability? spec capability))
-   capabilities))
+(def (agentic-ai-lab-model-supports-capabilities? spec (capabilities : :list)) => :boolean
+  (if (agentic-ai-lab-session-every?
+       (lambda (capability)
+         (agentic-ai-lab-model-supports-capability? spec capability))
+       capabilities)
+    #t #f))
 
-(def (agentic-ai-lab-model-selection-diagnostic model-ref reason)
+(def (agentic-ai-lab-model-selection-diagnostic model-ref (reason : :symbol)) => :list
   (agentic-ai-lab-model-field-rows
    (model-ref model-ref)
    (reason reason)))
 
 (def (agentic-ai-lab-model-selection-fallback-receipt policy catalog fallback-ref
-                                                fallback-model fallback-valid?
-                                                diagnostics)
+                                                      fallback-model fallback-valid?
+                                                      (diagnostics : :list))
   (agentic-ai-lab-model-selection-receipt
    policy catalog
    (if fallback-valid? #t #f)
@@ -54,8 +55,8 @@
             fallback-ref 'no-model-selected)
            diagnostics))))
 
-(def (agentic-ai-lab-model-select-candidates catalog candidate-model-refs
-                                       capabilities diagnostics)
+(def (agentic-ai-lab-model-select-candidates catalog (candidate-model-refs : :list)
+                                             (capabilities : :list) (diagnostics : :list))
   (cond
    ((null? candidate-model-refs) (values #f (reverse diagnostics)))
    (else

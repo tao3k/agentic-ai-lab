@@ -33,8 +33,7 @@
 
 ;;; Profile row aliases keep the authoring surface small while the backend
 ;;; object uses canonical sandbox-core field names.
-;; : (-> Symbol MaybeSymbol)
-(def (agentic-ai-lab-sandbox-profile-object-row-slot row-key)
+(def (agentic-ai-lab-sandbox-profile-object-row-slot (row-key : :symbol))
   (cond
    ((eq? row-key 'network) 'network-policy)
    ((eq? row-key 'capabilities) 'capabilities)
@@ -44,13 +43,12 @@
 
 ;;; Merge operators are explicit row modifiers, not field names. They are
 ;;; parsed before slot lookup so remove/append can reuse the same field object.
-;; : (-> SandboxProfileRowOperatorCandidate Boolean)
-;; | SandboxProfileRowOperatorCandidate = Symbol
-(def (agentic-ai-lab-sandbox-profile-object-row-operator? value)
-  (or (eq? value ':override)
-      (eq? value ':append)
-      (eq? value ':prepend)
-      (eq? value ':remove)))
+(def (agentic-ai-lab-sandbox-profile-object-row-operator? value) => :boolean
+  (if (or (eq? value ':override)
+          (eq? value ':append)
+          (eq? value ':prepend)
+          (eq? value ':remove))
+    #t #f))
 
 ;;; Operator lookup is intentionally shallow: it reads only the second cell of
 ;;; a user row and leaves field validity to object-contract validation.
@@ -64,8 +62,7 @@
 
 ;;; Row payload extraction strips the optional merge operator but preserves
 ;;; declaration order for append/prepend/remove semantics.
-;; : (-> SandboxProfileForm [Value])
-(def (agentic-ai-lab-sandbox-profile-object-row-value row)
+(def (agentic-ai-lab-sandbox-profile-object-row-value (row : :pair))
   (let* ((tail (cdr row))
          (operator (agentic-ai-lab-sandbox-profile-object-row-operator row)))
     (if operator (cdr tail) tail)))
@@ -73,8 +70,7 @@
 ;;; Authoring diagnostics are report-only facts for enforcing the POO
 ;;; programming contract. They do not reject rows; structural validation below
 ;;; remains the hard gate before POO extension.
-;; : (-> Symbol SandboxProfileForm Alist ValidationError)
-(def (agentic-ai-lab-sandbox-profile-object-authoring-diagnostic code row payload)
+(def (agentic-ai-lab-sandbox-profile-object-authoring-diagnostic (code : :symbol) row (payload : :list))
   (agentic-ai-lab-sandbox-profile-field-rows/tail
    payload
    (field 'profile-row)
@@ -84,20 +80,18 @@
 ;;; Boundary: sandbox profile object row contains symbol predicate is the
 ;;; policy-visible edge for sandbox, core behavior, keeping validation, lookup,
 ;;; or projection responsibilities centralized for callers.
-;; : (-> Value Symbol Boolean)
-(def (agentic-ai-lab-sandbox-profile-object-row-contains-symbol? value target)
+(def (agentic-ai-lab-sandbox-profile-object-row-contains-symbol? value (target : :symbol)) => :boolean
   (cond
    ((eq? value target) #t)
    ((pair? value)
-    (or (agentic-ai-lab-sandbox-profile-object-row-contains-symbol? (car value)
+    (if (or (agentic-ai-lab-sandbox-profile-object-row-contains-symbol? (car value)
                                                               target)
-        (agentic-ai-lab-sandbox-profile-object-row-contains-symbol? (cdr value)
-                                                              target)))
+            (agentic-ai-lab-sandbox-profile-object-row-contains-symbol? (cdr value)
+                                                              target))
+      #t #f))
    (else #f)))
 
-;; : (-> SandboxProfileDatum Boolean)
-;; | type SandboxProfileDatum = (U Pair Symbol Boolean String Integer)
-(def (agentic-ai-lab-sandbox-profile-object-runtime-executed-true? value)
+(def (agentic-ai-lab-sandbox-profile-object-runtime-executed-true? value) => :boolean
   (cond
    ((not (pair? value)) #f)
    ((and (pair? (car value))
@@ -105,8 +99,9 @@
          (eq? (cdar value) #t))
     #t)
    (else
-    (or (agentic-ai-lab-sandbox-profile-object-runtime-executed-true? (car value))
-        (agentic-ai-lab-sandbox-profile-object-runtime-executed-true? (cdr value))))))
+    (if (or (agentic-ai-lab-sandbox-profile-object-runtime-executed-true? (car value))
+            (agentic-ai-lab-sandbox-profile-object-runtime-executed-true? (cdr value)))
+      #t #f))))
 
 ;;; Row authoring diagnostics turn gerbil-poo best practices into inspectable
 ;;; facts: row operators are advanced escape hatches, raw compute hooks are not
@@ -120,9 +115,8 @@
 ;;; Boundary: sandbox profile object row authoring diagnostics is the policy-
 ;;; visible edge for sandbox, core behavior, keeping validation, lookup, or
 ;;; projection responsibilities centralized for callers.
-;; : (-> PooModuleObject SandboxProfileForm [ValidationError])
 (def (agentic-ai-lab-sandbox-profile-object-row-authoring-diagnostics
-      profile-object
+      (profile-object :~ object?)
       row)
   (let* ((field (agentic-ai-lab-sandbox-profile-object-row-field profile-object row))
          (slot (and field (yuanxu-module-field-contract-identity field)))
@@ -168,8 +162,7 @@
 ;;; Boundary: sandbox profile object authoring diagnostics is the policy-
 ;;; visible edge for sandbox, core behavior, keeping validation, lookup, or
 ;;; projection responsibilities centralized for callers.
-;; : (-> PooModuleObject [SandboxProfileForm] [ValidationError])
-(def (agentic-ai-lab-sandbox-profile-object-authoring-diagnostics profile-object
+(def (agentic-ai-lab-sandbox-profile-object-authoring-diagnostics (profile-object :~ object?)
                                                             forms)
   (cond
    ((null? forms) '())
@@ -185,15 +178,14 @@
 
 ;;; Backend rows are rejected here because backend kind/ref come from the
 ;;; selected module object, not from user profile rows.
-;; : (-> SandboxProfileForm Boolean)
-(def (agentic-ai-lab-sandbox-profile-object-backend-row? row)
-  (and (pair? row)
-       (eq? (car row) 'backend)))
+(def (agentic-ai-lab-sandbox-profile-object-backend-row? row) => :boolean
+  (if (and (pair? row)
+           (eq? (car row) 'backend))
+    #t #f))
 
 ;;; Row-field resolution is the contract gate: unknown row names never become
 ;;; POO prototype slots, even if their payload shape looks list-like.
-;; : (-> PooModuleObject SandboxProfileForm MaybePooModuleFieldContract)
-(def (agentic-ai-lab-sandbox-profile-object-row-field profile-object row)
+(def (agentic-ai-lab-sandbox-profile-object-row-field (profile-object :~ object?) row)
   (if (and (pair? row) (symbol? (car row)))
     (let (slot (agentic-ai-lab-sandbox-profile-object-row-slot (car row)))
       (and slot
@@ -202,8 +194,7 @@
 
 ;;; User-supplied merge operators override the field default only for this row;
 ;;; backend objects keep their declared merge strategy for later rows.
-;; : (-> MaybeSymbol PooModuleFieldContract Symbol)
-(def (agentic-ai-lab-sandbox-profile-object-row-merge operator field)
+(def (agentic-ai-lab-sandbox-profile-object-row-merge operator (field :~ object?))
   (cond
    ((eq? operator ':override) 'override)
    ((eq? operator ':append) 'append)

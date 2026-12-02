@@ -18,26 +18,14 @@
 
 ;;; Run-config and profile options stay alist-shaped so bridge commands can pass
 ;;; metadata without adding Scheme structs at every extension boundary.
-;; : (-> AgentSandboxOptionRows Symbol DefaultOptionValue AgentSandboxOptionValue)
-(def (agent-sandbox-option options key default)
+(def (agent-sandbox-option options (key : :symbol) default)
   (agent-sandbox-alist-ref options key default))
 
 ;;; Optional extension metadata sometimes crosses owner boundaries as `#f`,
 ;;; symbolic policy names, or partial rows before a validator normalizes it.
 ;;; Lookup treats those values as absent so validators can report field-level
 ;;; errors instead of leaking a generic `assoc` exception from this helper.
-;; agent-sandbox-alist-ref
-;;   : (-> MaybeAgentSandboxOptionRows Symbol DefaultOptionValue AgentSandboxOptionValue)
-;;   | contract: lookup a key in optional alist-shaped extension metadata
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agent-sandbox-alist-ref '((network . blocked)) 'network 'missing)
-;;       ;; => blocked
-;;       ```
-;;     %
-(def (agent-sandbox-alist-ref alist key default)
+(def (agent-sandbox-alist-ref alist (key : :symbol) default)
   (yuanxu-alist-ref/default
    (agent-sandbox-normalize-alist alist)
    key

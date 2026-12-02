@@ -23,7 +23,7 @@
                   byte (iota 8)))
          (iota 256))))
 
-(def (agentic-ai-lab-opentofu-aws-string-hash text)
+(def (agentic-ai-lab-opentofu-aws-string-hash (text : :string))
   (bitwise-xor #xffffffff
     (foldl (lambda (byte crc)
              (bitwise-xor (arithmetic-shift crc -8)
@@ -32,19 +32,19 @@
 
 ;; SDK Set.add keeps the first value for a hash key, even on CRC collisions.
 ;; Set.List sorts the DECIMAL STRING keys, not numerically or by element text.
-(def (agentic-ai-lab-opentofu-aws-string-set values)
+(def (agentic-ai-lab-opentofu-aws-string-set (vals : :list))
   (list-sort
     (lambda (left right)
       (string<? (number->string (agentic-ai-lab-opentofu-aws-string-hash left))
                 (number->string (agentic-ai-lab-opentofu-aws-string-hash right))))
-    (delete-duplicates/hash values key: agentic-ai-lab-opentofu-aws-string-hash from-end?: #t)))
+    (delete-duplicates/hash vals key: agentic-ai-lab-opentofu-aws-string-hash from-end?: #t)))
 
-(def (agentic-ai-lab-opentofu-aws-string-collision? values)
-  (not (= (length (delete-duplicates/hash values from-end?: #t))
-          (length (agentic-ai-lab-opentofu-aws-string-set values)))))
+(def (agentic-ai-lab-opentofu-aws-string-collision? (vals : :list)) => :boolean
+  (not (= (length (delete-duplicates/hash vals from-end?: #t))
+          (length (agentic-ai-lab-opentofu-aws-string-set vals)))))
 
 (def protocols '(("icmpv6" . 58) ("udp" . 17) ("tcp" . 6) ("icmp" . 1) ("all" . -1)))
-(def (protocol-name text)
+(def (protocol-name (text : :string))
   (let* ((name (string-downcase text)) (number (and (pregexp-match "^[+-]?[0-9]+$" name) (string->number name))))
     (cond ((member name '("all" "-1")) "-1")
           ((assoc name protocols) name)

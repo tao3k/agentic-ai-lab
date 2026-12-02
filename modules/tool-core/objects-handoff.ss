@@ -68,11 +68,11 @@
         (runtime-executed #f)
         (metadata metadata-value))))
 
-;; : (-> POOObject Boolean)
-(def (agentic-ai-lab-tool-handoff-manifest? value)
-  (and (object? value)
-       (eq? (.ref value 'kind)
-            +agentic-ai-lab-tool-core-handoff-manifest-kind+)))
+(def (agentic-ai-lab-tool-handoff-manifest? value) => :boolean
+  (if (and (object? value)
+           (eq? (.ref value 'kind)
+                +agentic-ai-lab-tool-core-handoff-manifest-kind+))
+    #t #f))
 
 ;; : (-> PooToolHandoffManifest Alist)
 (defpoo-final-projection

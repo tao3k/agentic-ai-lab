@@ -24,12 +24,12 @@
         agentic-ai-lab-temporal-monotonic-duration
         agentic-ai-lab-temporal-duration-assessment-replay)
 
-(def (instant-row instant)
+(def (instant-row instant) => :list
   (list (.ref instant 'identity) (.ref instant 'domain-identity)
         (.ref instant 'coordinate) (.ref instant 'provenance-identity)
         (.ref instant 'modality)))
 
-(def (digest datum)
+(def (digest datum) => :string
   (string-append
    "sha256:"
    (hex-encode
@@ -75,7 +75,7 @@
       (error "temporal observation digest mismatch"))
     canonical))
 
-(def (agentic-ai-lab-temporal-bounded-observation-compare left right)
+(def (agentic-ai-lab-temporal-bounded-observation-compare left right) => :symbol
   (agentic-ai-lab-temporal-bounded-observation-replay left)
   (agentic-ai-lab-temporal-bounded-observation-replay right)
   (let ((left-start (.ref left 'earliest))
@@ -97,7 +97,7 @@
               (.ref right-start 'coordinate))) 'equal)
      (else 'unknown))))
 
-(def (agentic-ai-lab-temporal-bounded-observation-boundary observation boundary)
+(def (agentic-ai-lab-temporal-bounded-observation-boundary observation boundary) => :symbol
   (unless (and (agentic-ai-lab-temporal-instant? boundary)
                (eq? (.ref boundary 'modality) 'observed))
     (error "temporal boundary requires an observed instant"))

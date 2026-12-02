@@ -6,7 +6,7 @@
 ;;; Scheme workflow intent and runtime tool execution.
 ;;; Invariant: validation proof facts must stay deterministic and independent
 ;;; from provider transport side effects.
-(import (only-in :clan/poo/object .o .ref))
+(import (only-in :clan/poo/object .o .ref object?))
 
 (export agentic-ai-lab-tool-call-plan
         agentic-ai-lab-tool-call-runtime-receipt
@@ -17,9 +17,9 @@
         agentic-ai-lab-tool-call-mediated-receipt
         agentic-ai-lab-tool-call-fact-ref)
 
-;; : (-> PooObject PooObject PooObject PooObject)
-(def (agentic-ai-lab-tool-call-mediated-receipt runtime token-validation
-                                          token-consumption)
+(def (agentic-ai-lab-tool-call-mediated-receipt (runtime :~ object?)
+                                                (token-validation :~ object?)
+                                                (token-consumption :~ object?))
   (unless (.ref token-validation 'accepted?)
     (error "tool call requires an accepted AuthorizedEffectToken"))
   (unless (eq? (.ref token-consumption 'outcome) 'committed)
@@ -33,22 +33,18 @@
       (durability (.ref token-consumption 'durability))
       (status 'committed)))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-truthy? value)
+(def (agentic-ai-lab-truthy? value) => :boolean
   (if value #t #f))
 
-;; : (-> [Symbol] [Symbol] Boolean)
-(def (agentic-ai-lab-list-subset? expected actual)
-  (andmap (lambda (value) (memq value actual)) expected))
+(def (agentic-ai-lab-list-subset? (expected : :list) (actual : :list)) => :boolean
+  (if (andmap (lambda (value) (memq value actual)) expected) #t #f))
 
-;; : (-> Symbol Object PooObject)
-(def (agentic-ai-lab-tool-call-entry entry-key entry-value)
+(def (agentic-ai-lab-tool-call-entry (entry-key : :symbol) entry-value)
   (.o (kind 'agentic-ai-lab-tool-call-entry)
       (key entry-key)
       (value entry-value)))
 
-;; : (-> [PooObject] Alist)
-(def (agentic-ai-lab-tool-call-entry-index entry-list)
+(def (agentic-ai-lab-tool-call-entry-index (entry-list : :list))
   (foldl
    (lambda (entry index-cache)
      (cons (cons (.ref entry 'key) (.ref entry 'value))
@@ -56,19 +52,16 @@
    '()
    entry-list))
 
-;; : (-> PooObject Symbol Object)
-(def (agentic-ai-lab-tool-call-index-ref object key)
+(def (agentic-ai-lab-tool-call-index-ref (object :~ object?) (key : :symbol))
   (let ((cell (assq key (.ref object 'index))))
     (and cell (cdr cell))))
 
-;; : (-> Symbol Symbol PooObject)
-(def (agentic-ai-lab-tool-call-fact-family family-name source-tag)
+(def (agentic-ai-lab-tool-call-fact-family (family-name : :symbol) source-tag)
   (.o (kind 'agentic-ai-lab-tool-call-fact-family)
       (name family-name)
       (source source-tag)))
 
-;; : (-> PooObject Alist Alist)
-(def (agentic-ai-lab-tool-call-fact-family-pairs family fact-pair-list)
+(def (agentic-ai-lab-tool-call-fact-family-pairs (family :~ object?) (fact-pair-list : :list)) => :list
   (let* ((family-name (.ref family 'name))
          (source-tag (.ref family 'source))
          (family-pairs
@@ -79,9 +72,7 @@
       family-pairs
       (cons (cons 'source source-tag) family-pairs))))
 
-;; : (forall (v) (-> PooObject [(Pair Symbol v)] PooObject))
-;; : (-> PooObject Alist PooObject)
-(def (agentic-ai-lab-tool-call-fact-family-build family fact-pair-list)
+(def (agentic-ai-lab-tool-call-fact-family-build (family :~ object?) (fact-pair-list : :list))
   (let* ((pairs (agentic-ai-lab-tool-call-fact-family-pairs
                  family
                  fact-pair-list))
@@ -98,18 +89,15 @@
         (entries entry-values)
         (index index-cache)))))
 
-;; : (-> Symbol Alist PooObject)
-(def (agentic-ai-lab-tool-call-fact-set fact-set-name fact-pair-list)
+(def (agentic-ai-lab-tool-call-fact-set (fact-set-name : :symbol) (fact-pair-list : :list))
   (agentic-ai-lab-tool-call-fact-family-build
    (agentic-ai-lab-tool-call-fact-family fact-set-name #f)
    fact-pair-list))
 
-;; : (-> PooObject Symbol Object)
-(def (agentic-ai-lab-tool-call-fact-ref facts key)
+(def (agentic-ai-lab-tool-call-fact-ref (facts :~ object?) (key : :symbol))
   (agentic-ai-lab-tool-call-index-ref facts key))
 
-;; : (-> PooObject PooObject Symbol Object)
-(def (agentic-ai-lab-tool-call-fact-family-ref family facts key)
+(def (agentic-ai-lab-tool-call-fact-family-ref (family :~ object?) (facts :~ object?) (key : :symbol))
   (and (equal? (.ref family 'name)
                (agentic-ai-lab-tool-call-fact-ref facts 'fact-family))
        (agentic-ai-lab-tool-call-fact-ref facts key)))
@@ -120,18 +108,17 @@
    'agentic-ai-lab-tool-call-runtime-validation-proof-facts
    'agentic-ai-lab.tool-calling.control.runtime))
 
-;; : (-> Symbol Symbol Symbol [Symbol] [Symbol] Symbol Symbol Symbol Symbol Symbol [Symbol] PooObject)
-(def (agentic-ai-lab-tool-call-plan plan-name
+(def (agentic-ai-lab-tool-call-plan (plan-name : :symbol)
                               owner-session
                               tool
-                              schema-keys
-                              required-keys
+                              (schema-keys : :list)
+                              (required-keys : :list)
                               permission
                               sandbox-scope
                               cooldown
                               result-contract
                               runtime-binding
-                              trace-obligations)
+                              (trace-obligations : :list))
   (let* ((plan-entry-list
           (list
            (agentic-ai-lab-tool-call-entry 'name plan-name)
@@ -152,20 +139,19 @@
         (entries plan-entry-list)
         (index plan-index-cache))))
 
-;; : (-> Symbol Symbol Symbol [Symbol] Boolean Boolean Boolean Boolean Boolean Symbol [Symbol] Boolean Symbol PooObject)
-(def (agentic-ai-lab-tool-call-runtime-receipt receipt-name
+(def (agentic-ai-lab-tool-call-runtime-receipt (receipt-name : :symbol)
                                          owner-session
                                          tool
-                                         argument-keys
-                                         permission-granted?
-                                         sandbox-contained?
-                                         arguments-valid?
-                                         cooldown-satisfied?
-                                         result-accepted?
+                                         (argument-keys : :list)
+                                         (permission-granted? : :boolean)
+                                         (sandbox-contained? : :boolean)
+                                         (arguments-valid? : :boolean)
+                                         (cooldown-satisfied? : :boolean)
+                                         (result-accepted? : :boolean)
                                          runtime-binding
-                                         trace
-                                         output-authorizes-policy?
-                                         status)
+                                         (trace : :list)
+                                         (output-authorizes-policy? : :boolean)
+                                         (status : :symbol))
   (let* ((receipt-entry-list
           (list
            (agentic-ai-lab-tool-call-entry 'name receipt-name)
@@ -194,8 +180,7 @@
 
 ;;; Boundary: validation proof facts expose tool-call runtime decisions without
 ;;; calling provider execution again or mutating receipt state.
-;; : (-> PooObject PooObject PooObject)
-(def (agentic-ai-lab-tool-call-runtime-validation-proof-facts plan receipt)
+(def (agentic-ai-lab-tool-call-runtime-validation-proof-facts (plan :~ object?) (receipt :~ object?))
   (let* ((plan-owner-session
           (agentic-ai-lab-tool-call-index-ref plan 'owner-session))
          (plan-tool

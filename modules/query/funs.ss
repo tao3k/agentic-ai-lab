@@ -17,7 +17,7 @@
 
 (export agentic-ai-lab-query-admit)
 
-(def (query-element-index element-identities)
+(def (query-element-index (element-identities : :list))
   (let (index (make-hash-table))
     (for-each (lambda (identity) (hash-put! index identity #t))
               element-identities)
@@ -28,7 +28,7 @@
     (filter (lambda (identity) (not (hash-get index identity)))
             (.ref query 'selected-element-identities))))
 
-(def (query-admission-diagnostics query element-space)
+(def (query-admission-diagnostics query element-space) => :list
   (let ((diagnostics '()))
     (unless (equal? (.ref query 'element-space-identity)
                     (.ref element-space 'identity))

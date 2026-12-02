@@ -22,17 +22,19 @@
         (only-in :gerbil-ascent/candidate/provenance candidate-verify-positive-proof positive-proof? positive-proof-status positive-proof-nodes positive-proof-roots
                  proof-node-id proof-node-kind proof-node-relation proof-node-row proof-node-label proof-node-inputs)
         (only-in :gerbil-ascent/candidate/finite-evidence finite-evidence-closure))
-(export reasoning-open-evidence-store reasoning-resolve-evidence reasoning-evidence-claim
+(export evidence-entry reasoning-open-evidence-store reasoning-resolve-evidence reasoning-evidence-claim
         reasoning-evidence-fact reasoning-evidence-fragment
         reasoning-evidence-certificate reasoning-evidence-store-stats reasoning-evidence-store-clear!
         reasoning-evidence-partition AgenticAILabComputationalEvidenceStoreContract)
 
 ;;; The entry is private. The POO owner is the public procedure protocol.
 (defstruct evidence-entry (snapshot candidate receipt handle) final: #t)
-(def (evidence-operations? owner)
-  (and (object? owner)
-       (andmap (lambda (slot) (and (.slot? owner slot) (procedure? (.ref owner slot))))
-               '(.resolve .claim .fact .fragment .certificate .partition .stats .clear))))
+(def (evidence-operations? owner) => :boolean
+  (if (and (object? owner)
+           (andmap (lambda (slot) (and (.slot? owner slot) (procedure? (.ref owner slot))))
+                   '(.resolve .claim .fact .fragment .certificate .partition .stats .clear)))
+    #t
+    #f))
 (define-type (AgenticAILabComputationalEvidenceStoreContract @ YuanxuObjectContract.)
   identity: 'agentic-ai-lab/computational-evidence-store
   proto: (.o)
@@ -53,19 +55,19 @@
          (and digest (list (reasoning-snapshot-identity snapshot)
                            (reasoning-snapshot-generation snapshot)
                            (reasoning-snapshot-digest snapshot) digest)))))
-(def (scope-description entry)
+(def (scope-description (entry : evidence-entry)) => :list
   (let ((snapshot (evidence-entry-snapshot entry)) (receipt (evidence-entry-receipt entry)))
     (list (list 'source-identity (reasoning-snapshot-identity snapshot))
           (list 'generation (reasoning-snapshot-generation snapshot))
           (list 'source-digest (reasoning-snapshot-digest snapshot))
           (list 'candidate-digest (reasoning-receipt-candidate-digest receipt))
           (list 'query (reasoning-receipt-query receipt)))))
-(def (describe-entry entry reused?)
+(def (describe-entry (entry : evidence-entry) (reused? : :boolean))
   (detached (list (list 'status 'verified) (list 'finite-complete #t)
                  (list 'handle (evidence-entry-handle entry)) (list 'reused reused?)
                  (list 'scope (scope-description entry))
                  (list 'rows (reasoning-receipt-rows (evidence-entry-receipt entry))))))
-(def (unknown reason)
+(def (unknown reason) => :list
   (list (list 'status 'unknown) (list 'reason reason)))
 
 ;;; One bounded serialized owner. Budgets are part of its contract, not hints
@@ -77,7 +79,7 @@
   (let ((entries (make-hash-table)) (handles (make-hash-table)) (order [])
         (serial 0) (builds 0) (hits 0) (attempts 0) (evictions 0)
         (gate (make-mutex 'ascent-evidence-owner)))
-    (def (serialized call)
+    (def (serialized (call : :procedure))
       (when (eq? (mutex-state gate) (current-thread)) (error "reentrant evidence owner call"))
       (with-dynamic-lock gate call))
     (def (bound-entry snapshot candidate handle)
@@ -210,7 +212,7 @@
                     (set! entries (make-hash-table)) (set! handles (make-hash-table))
                     (set! order []) #t))))))))
 
-(def (operation store name) (.ref (.ref store '.operations) name))
+(def (operation store (name : :symbol)) (.ref (.ref store '.operations) name))
 (def (reasoning-resolve-evidence store snapshot candidate) ((operation store '.resolve) snapshot candidate))
 (def (reasoning-evidence-claim store snapshot candidate handle row) ((operation store '.claim) snapshot candidate handle row))
 (def (reasoning-evidence-fact store snapshot candidate handle atom) ((operation store '.fact) snapshot candidate handle atom))
@@ -224,7 +226,7 @@
 ;;; An alternative is (caller-id required-ground-atoms). Only verified finite
 ;;; absence prunes. Unknown, stale and out-of-query obligations remain open.
 ;;; This does not rank alternatives, evaluate their value, or expose an optimum.
-(def (partition-obligations fact alternatives)
+(def (partition-obligations (fact : :procedure) alternatives) => :list
   (unless (and (reasoning-bounded-data? alternatives 16384 128) (list? alternatives)
                (andmap (lambda (a) (and (list? a) (= (length a) 2) (scalar? (car a)) (list? (cadr a)))) alternatives))
     (error "invalid branch obligations"))

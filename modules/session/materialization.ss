@@ -45,19 +45,16 @@
 (def +agentic-ai-lab-session-materialization-states+
   '(pending materialized failed dropped))
 
-;; : (-> Symbol Boolean)
-(def (agentic-ai-lab-session-materialization-state? value)
-  (and (symbol? value)
-       (if (member value +agentic-ai-lab-session-materialization-states+)
-         #t
-         #f)))
+(def (agentic-ai-lab-session-materialization-state? value) => :boolean
+  (if (and (symbol? value)
+           (member value +agentic-ai-lab-session-materialization-states+))
+    #t
+    #f))
 
-;; : (-> Alist Symbol Object)
-(def (agentic-ai-lab-session-materialization-metadata-ref metadata key)
+(def (agentic-ai-lab-session-materialization-metadata-ref (metadata : :list) (key : :symbol))
   (agentic-ai-lab-session-alist-ref metadata key #f))
 
-;; : (-> [Alist] Alist)
-(def (agentic-ai-lab-session-materialization-request-metadata maybe-metadata)
+(def (agentic-ai-lab-session-materialization-request-metadata (maybe-metadata : :list))
   (if (null? maybe-metadata) '() (car maybe-metadata)))
 
 ;; : (-> Object Object Object)
@@ -68,21 +65,19 @@
 (def (agentic-ai-lab-session-materialization-required-refs refs)
   (if refs refs '()))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-session-materialization-declaration-checked? refs)
+(def (agentic-ai-lab-session-materialization-declaration-checked? refs) => :boolean
   (if refs #t #f))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-session-materialization-maybe-symbol-list? value)
-  (or (not value)
-      (agentic-ai-lab-session-every? symbol? value)))
+(def (agentic-ai-lab-session-materialization-maybe-symbol-list? value) => :boolean
+  (if (or (not value)
+          (agentic-ai-lab-session-every? symbol? value))
+    #t
+    #f))
 
-;; : (-> Symbol [Symbol] Boolean)
-(def (agentic-ai-lab-session-materialization-member? value declared-refs)
+(def (agentic-ai-lab-session-materialization-member? (value : :symbol) (declared-refs : :list)) => :boolean
   (if (member value declared-refs) #t #f))
 
-;; : (-> Alist Alist Alist)
-(def (agentic-ai-lab-session-materialization-rows/tail rows tail)
+(def (agentic-ai-lab-session-materialization-rows/tail (rows : :list) (tail : :list))
   (foldr cons tail rows))
 
 ;;; Boundary: materialization callers construct explicit receipt field pairs.
@@ -90,8 +85,7 @@
 (def (agentic-ai-lab-session-materialization-field-rows . rows)
   rows)
 
-;; : (-> [Symbol] Object [Symbol])
-(def (agentic-ai-lab-session-materialization-undeclared-refs refs declared-refs)
+(def (agentic-ai-lab-session-materialization-undeclared-refs (refs : :list) declared-refs)
   (if declared-refs
     (filter
      (lambda (ref)
@@ -99,8 +93,7 @@
      refs)
     '()))
 
-;; : (-> Symbol Symbol Object Alist)
-(def (agentic-ai-lab-session-materialization-diagnostic code request-id detail)
+(def (agentic-ai-lab-session-materialization-diagnostic (code : :symbol) (request-id : :symbol) detail)
   (agentic-ai-lab-session-materialization-field-rows
    (cons 'kind 'agentic-ai-lab.session.materialization.diagnostic)
    (cons 'schema 'agentic-ai-lab.modules.session.materialization.diagnostic.v1)
@@ -110,11 +103,10 @@
    (cons 'severity 'error)
    (cons 'runtime-executed #f)))
 
-;; : (-> Symbol Symbol [Symbol] [Alist] [Alist])
-(def (agentic-ai-lab-session-materialization-session-diagnostics/rev request-id
-                                                               code
-                                                               session-refs
-                                                               diagnostics-rev)
+(def (agentic-ai-lab-session-materialization-session-diagnostics/rev (request-id : :symbol)
+                                                               (code : :symbol)
+                                                               (session-refs : :list)
+                                                               (diagnostics-rev : :list))
   (if (null? session-refs)
     diagnostics-rev
     (agentic-ai-lab-session-materialization-session-diagnostics/rev
@@ -128,10 +120,9 @@
              (cons 'session-ref (car session-refs))))
            diagnostics-rev))))
 
-;; : (-> Symbol Symbol [Symbol] [Alist])
-(def (agentic-ai-lab-session-materialization-session-diagnostics request-id
-                                                           code
-                                                           session-refs)
+(def (agentic-ai-lab-session-materialization-session-diagnostics (request-id : :symbol)
+                                                           (code : :symbol)
+                                                           (session-refs : :list)) => :list
   (reverse
    (agentic-ai-lab-session-materialization-session-diagnostics/rev
     request-id
@@ -139,10 +130,9 @@
     session-refs
     '())))
 
-;; : (-> Symbol Symbol Object [Alist])
-(def (agentic-ai-lab-session-materialization-sandbox-diagnostics request-id
+(def (agentic-ai-lab-session-materialization-sandbox-diagnostics (request-id : :symbol)
                                                            sandbox-handle-ref
-                                                           declared-refs)
+                                                           declared-refs) => :list
   (if (and declared-refs
            sandbox-handle-ref
            (not (agentic-ai-lab-session-materialization-member?
@@ -156,9 +146,8 @@
        (cons 'sandbox-handle-ref sandbox-handle-ref))))
     '()))
 
-;; : (-> Symbol Symbol Object Object [Alist])
-(def (agentic-ai-lab-session-materialization-state-diagnostics request-id
-                                                         state
+(def (agentic-ai-lab-session-materialization-state-diagnostics (request-id : :symbol)
+                                                         (state : :symbol)
                                                          sandbox-handle-ref
                                                          error-summary)
   (agentic-ai-lab-session-materialization-rows/tail

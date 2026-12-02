@@ -33,62 +33,54 @@
         agentic-ai-lab-user-loop-engine-intent-agent-operation
         agentic-ai-lab-user-loop-engine-intent-delegated-operation)
 
-;; : (-> Alist Symbol [Datum])
 (def (agentic-ai-lab-loop-engine-session-agent-graph-agent-node-field-values
-      graph
-      key)
+      (graph : :list)
+      (key : :symbol))
   (agentic-ai-lab-loop-engine-runtime-agent-field-values
    (agentic-ai-lab-user-loop-engine-intent-ref graph 'agent-nodes '())
    key))
 
-;; : (-> Alist Symbol [Datum])
 (def (agentic-ai-lab-loop-engine-session-agent-graph-agent-node-flat-field-values
-      graph
-      key)
+      (graph : :list)
+      (key : :symbol))
   (agentic-ai-lab-loop-engine-runtime-agent-flat-field-values
    (agentic-ai-lab-user-loop-engine-intent-ref graph 'agent-nodes '())
    key))
 
-;; : (-> Alist [Symbol])
-(def (agentic-ai-lab-loop-engine-session-agent-graph-output-session-refs graph)
+(def (agentic-ai-lab-loop-engine-session-agent-graph-output-session-refs (graph : :list))
   (agentic-ai-lab-loop-engine-session-agent-graph-agent-node-field-values
    graph
    'output-session-ref))
 
-;; : (-> Alist [Symbol])
-(def (agentic-ai-lab-loop-engine-session-agent-graph-channel-refs graph)
+(def (agentic-ai-lab-loop-engine-session-agent-graph-channel-refs (graph : :list))
   (agentic-ai-lab-loop-engine-runtime-agent-unique
    (agentic-ai-lab-loop-engine-session-agent-graph-agent-node-flat-field-values
     graph
     'communication-channels)))
 
-;; : (-> Alist [Symbol])
 (def (agentic-ai-lab-loop-engine-session-agent-graph-communication-channel-refs
-      graph)
+      (graph : :list))
   (agentic-ai-lab-loop-engine-runtime-agent-unique
    (agentic-ai-lab-loop-engine-runtime-agent-field-values
     (agentic-ai-lab-user-loop-engine-intent-ref graph 'communication-receipts '())
     'channel-id)))
 
-;; : (-> Alist Symbol Datum Datum)
-(def (agentic-ai-lab-loop-engine-session-agent-graph-registry-ref graph
-                                                            key
+(def (agentic-ai-lab-loop-engine-session-agent-graph-registry-ref (graph : :list)
+                                                            (key : :symbol)
                                                             default)
   (agentic-ai-lab-user-loop-engine-intent-ref
    (agentic-ai-lab-user-loop-engine-intent-ref graph 'registry-receipt '())
    key
    default))
 
-;; : (-> Alist Symbol)
-(def (agentic-ai-lab-loop-engine-session-agent-topology-loop-session-ref intent)
+(def (agentic-ai-lab-loop-engine-session-agent-topology-loop-session-ref (intent : :list))
   (agentic-ai-lab-user-loop-engine-runtime-id
    (agentic-ai-lab-user-loop-engine-intent-use-case-name intent)
    "session"))
 
-;; : (-> Symbol [Datum] [Datum] Alist)
-(def (agentic-ai-lab-loop-engine-session-agent-topology-diagnostic code
+(def (agentic-ai-lab-loop-engine-session-agent-topology-diagnostic (code : :symbol)
                                                              expected
-                                                             actual)
+                                                             actual) => :list
   (list (cons 'kind 'agentic-ai-lab.loop-engine.session-agent-topology.diagnostic)
         (cons 'code code)
         (cons 'expected expected)
@@ -96,10 +88,9 @@
         (cons 'severity 'error)
         (cons 'runtime-executed #f)))
 
-;; : (-> Symbol [Datum] [Datum] [Alist])
-(def (agentic-ai-lab-loop-engine-session-agent-topology-diagnostics/one code
+(def (agentic-ai-lab-loop-engine-session-agent-topology-diagnostics/one (code : :symbol)
                                                                  expected
-                                                                 actual)
+                                                                 actual) => :list
   (if (equal? expected actual)
     '()
     (list
@@ -110,12 +101,11 @@
 
 ;;; Boundary: topology diagnostics compare agent, harness, session, registry,
 ;;; and communication views without mutating loop-engine intent.
-;; : (-> Alist [Alist] [Alist] [Alist] Alist [Alist])
-(def (agentic-ai-lab-loop-engine-session-agent-topology-diagnostics intent
-                                                              profiles
-                                                              harnesses
-                                                              sessions
-                                                              graph)
+(def (agentic-ai-lab-loop-engine-session-agent-topology-diagnostics (intent : :list)
+                                                              (profiles : :list)
+                                                              (harnesses : :list)
+                                                              (sessions : :list)
+                                                              (graph : :list))
   (let ((profile-names
          (agentic-ai-lab-loop-engine-runtime-agent-field-values profiles 'name))
         (harness-profiles
@@ -196,8 +186,7 @@
 
 ;;; Boundary: topology trace is the bounded observability projection for
 ;;; multi-agent session graph validation.
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-user-loop-engine-intent-session-agent-topology-trace intent)
+(def (agentic-ai-lab-user-loop-engine-intent-session-agent-topology-trace (intent : :list)) => :list
   (let* ((profiles
           (agentic-ai-lab-user-loop-engine-intent-agent-profiles intent))
          (harnesses
@@ -296,8 +285,7 @@
 
 ;;; The workflow-run projection is an admission plan for runtime lowering. It
 ;;; is not evidence that a workflow has started.
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-user-loop-engine-intent-workflow-run intent)
+(def (agentic-ai-lab-user-loop-engine-intent-workflow-run (intent : :list))
   (let* ((use-case-name
           (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
          (run-id
@@ -323,8 +311,7 @@
 
 ;;; Dispatch receipts are projected separately from workflow runs so async
 ;;; agent input does not pretend to be a terminal workflow result.
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-user-loop-engine-intent-dispatch-receipt intent)
+(def (agentic-ai-lab-user-loop-engine-intent-dispatch-receipt (intent : :list))
   (let* ((use-case-name
           (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
          (target-agent
@@ -346,8 +333,7 @@
 
 ;;; Agent operations capture the node-level action: governor judge by default,
 ;;; or human-audit when the user declares a manual loop gate.
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-user-loop-engine-intent-agent-operation intent)
+(def (agentic-ai-lab-user-loop-engine-intent-agent-operation (intent : :list))
   (let* ((use-case-name
           (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
          (operation-kind
@@ -377,8 +363,7 @@
 ;;; Delegated operations are the Flue-style readable view over the canonical
 ;;; agent-operation row. They name the governor, reviewer, and human audit gate
 ;;; without claiming Scheme has executed the node.
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-user-loop-engine-intent-delegated-operation intent)
+(def (agentic-ai-lab-user-loop-engine-intent-delegated-operation (intent : :list)) => :list
   (let* ((use-case-name
           (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
          (agent-judges

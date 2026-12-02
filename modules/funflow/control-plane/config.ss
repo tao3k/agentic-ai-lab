@@ -14,7 +14,7 @@
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/runner
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/projection-syntax)
 
-(export make-config-requirement
+(export config-requirement config-preflight config-argument run-config-state make-config-requirement
         config-requirement?
         config-requirement-source
         config-requirement-key
@@ -68,9 +68,9 @@
   transparent: #t
   final: #t)
 
-;; : (-> ConfigRequirement Boolean)
-(def (config-requirement-secret? requirement)
-  (config-requirement-secret requirement))
+(def (config-requirement-secret? (requirement : config-requirement)) => :boolean
+  (using (requirement :- config-requirement)
+    (if (config-requirement-secret requirement) #t #f)))
 
 ;; : (-> ConfigRequirement Alist)
 (defpoo-core-receipt-projection
@@ -92,14 +92,13 @@
 ;;; Boundary: config preflight status is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> ConfigPreflight Symbol)
-(def (config-preflight-status preflight)
-  (if (null? (config-preflight-missing preflight))
-    'ok
-    'missing))
+(def (config-preflight-status (preflight : config-preflight)) => :symbol
+  (using (preflight :- config-preflight)
+    (if (null? (config-preflight-missing preflight))
+      'ok
+      'missing)))
 
-;; : (-> ConfigPreflight Boolean)
-(def (config-preflight-ok? preflight)
+(def (config-preflight-ok? (preflight : config-preflight)) => :boolean
   (eq? (config-preflight-status preflight) 'ok))
 
 ;;; Boundary: config requirements to alist is the policy-visible edge for core
@@ -128,62 +127,58 @@
   transparent: #t
   final: #t)
 
-;; : (-> ConfigArgument Boolean)
-(def (config-argument-secret? argument)
-  (config-argument-secret argument))
+(def (config-argument-secret? (argument : config-argument)) => :boolean
+  (using (argument :- config-argument)
+    (if (config-argument-secret argument) #t #f)))
 
 ;;; Only env/file arguments produce key requirements; literal and placeholder
 ;;; arguments are already representable without config source lookup.
-;; : (-> ConfigArgument MaybeConfigRequirement)
-(def (config-argument->requirement argument)
-  (let ((kind (config-argument-kind argument))
-        (value (config-argument-value argument)))
-    (cond
-     ((or (eq? kind 'env) (eq? kind 'file))
-      (make-config-requirement kind value (config-argument-secret? argument)))
-     (else #f))))
+(def (config-argument->requirement (argument : config-argument))
+  (using (argument :- config-argument)
+    (let ((kind (config-argument-kind argument))
+          (value (config-argument-value argument)))
+      (cond
+       ((or (eq? kind 'env) (eq? kind 'file))
+        (make-config-requirement kind value (config-argument-secret? argument)))
+       (else #f)))))
 
 ;;; Requirement derivation keeps env/file ordering stable while dropping
 ;;; literals and placeholders that do not require caller-supplied config keys.
-;; : (-> [ConfigArgument] [ConfigRequirement])
-(def (config-arguments->requirements arguments)
+(def (config-arguments->requirements (arguments : :list))
   (filter-map config-argument->requirement arguments))
 
 ;;; Rendering keeps placeholder arguments as symbolic runtime references.
 ;;; Secret source-backed arguments render as redacted references so receipts and
 ;;; request envelopes do not persist raw secret values.
-;; : (-> Alist ConfigArgument Value)
-(def (render-config-argument source argument)
-  (let ((kind (config-argument-kind argument))
-        (value (config-argument-value argument)))
-    (cond
-     ((eq? kind 'literal) value)
-     ((eq? kind 'placeholder)
-      (yuanxu-product-field-rows
-       (placeholder value)))
-     ((or (eq? kind 'env) (eq? kind 'file))
-      (if (config-argument-secret? argument)
+(def (render-config-argument (source : :list) (argument : config-argument))
+  (using (argument :- config-argument)
+    (let ((kind (config-argument-kind argument))
+          (value (config-argument-value argument)))
+      (cond
+       ((eq? kind 'literal) value)
+       ((eq? kind 'placeholder)
         (yuanxu-product-field-rows
-         (source kind)
-         (key value)
-         (secret #t))
-        (config-source-ref source kind value)))
-     (else
-      (raise-control-plane-failure
-       'config
-       'unsupported-config-argument
-       "unsupported config argument kind"
-       (yuanxu-product-field-rows
-        (kind kind)
-        (value value)))))))
+         (placeholder value)))
+       ((or (eq? kind 'env) (eq? kind 'file))
+        (if (config-argument-secret? argument)
+          (yuanxu-product-field-rows
+           (source kind)
+           (key value)
+           (secret #t))
+          (config-source-ref source kind value)))
+       (else
+        (raise-control-plane-failure
+         'config
+         'unsupported-config-argument
+         "unsupported config argument kind"
+         (yuanxu-product-field-rows
+          (kind kind)
+          (value value))))))))
 
 ;;; Boundary: render config arguments is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (forall (source argument value) (-> source [argument] [value]))
-;; : (-> Alist List List)
-;; : (-> Alist [ConfigArgument] [Value])
-(def (render-config-arguments source arguments)
+(def (render-config-arguments (source : :list) (arguments : :list)) => :list
   (map (lambda (argument) (render-config-argument source argument))
        arguments))
 
@@ -202,7 +197,6 @@
 
 ;;; Public config construction keeps existing callers on default POO registries
 ;;; while allowing extensions to install descriptor bundles at the run boundary.
-;; : (-> Symbol Strategy RuntimeAdapter Alist [TaskFamilyRegistry] [FlowDeclarationRegistry] RunConfig)
 (def (make-run-config name strategy adapter options . registries)
   (make-run-config-state name
                          strategy
@@ -215,42 +209,40 @@
                            default-flow-declaration-registry
                            (cadr registries))))
 
-;; : (-> RunConfigCandidate Boolean)
-(def (run-config? config)
+(def (run-config? config) => :boolean
   (run-config-state? config))
 
-;; : (-> RunConfig Symbol)
-(def (run-config-name config)
-  (run-config-state-name config))
+(def (run-config-name (config : run-config-state))
+  (using (config :- run-config-state)
+    (run-config-state-name config)))
 
-;; : (-> RunConfig Strategy)
-(def (run-config-strategy config)
-  (run-config-state-strategy config))
+(def (run-config-strategy (config : run-config-state))
+  (using (config :- run-config-state)
+    (run-config-state-strategy config)))
 
-;; : (-> RunConfig RuntimeAdapter)
-(def (run-config-adapter config)
-  (run-config-state-adapter config))
+(def (run-config-adapter (config : run-config-state))
+  (using (config :- run-config-state)
+    (run-config-state-adapter config)))
 
 ;;; Boundary: run config option is the policy-visible edge for core behavior,
 ;;; keeping validation, lookup, or projection responsibilities centralized for
 ;;; callers.
-;; : (-> RunConfig Alist)
-(def (run-config-options config)
-  (run-config-state-options config))
+(def (run-config-options (config : run-config-state))
+  (using (config :- run-config-state)
+    (run-config-state-options config)))
 
-;; : (-> RunConfig TaskFamilyRegistry)
-(def (run-config-task-registry config)
-  (run-config-state-task-registry config))
+(def (run-config-task-registry (config : run-config-state))
+  (using (config :- run-config-state)
+    (run-config-state-task-registry config)))
 
-;; : (-> RunConfig FlowDeclarationRegistry)
-(def (run-config-flow-registry config)
-  (run-config-state-flow-registry config))
+(def (run-config-flow-registry (config : run-config-state))
+  (using (config :- run-config-state)
+    (run-config-state-flow-registry config)))
 
 ;;; Registry policy is the configured handoff receipt for descriptor bundles.
 ;;; It is report-only data, so callers can inspect extension boundaries before
 ;;; creating runtime adapter requests.
-;; : (-> RunConfig Alist)
-(def (run-config-registry-policy config)
+(def (run-config-registry-policy (config : run-config-state))
   (yuanxu-product-field-rows
    (task-registry
     (task-family-registry-name
@@ -262,25 +254,21 @@
 ;;; Boundary: run config option is the policy-visible edge for core behavior,
 ;;; keeping validation, lookup, or projection responsibilities centralized for
 ;;; callers.
-;; : (-> Alist Symbol Value Value)
-(def (run-config-option options key default)
+(def (run-config-option (options : :list) (key : :symbol) default)
   (let (entry (assoc key options))
     (if entry
       (cdr entry)
       default)))
 
-;; : (-> RunConfig [ConfigRequirement])
-(def (run-config-config-requirements config)
+(def (run-config-config-requirements (config : run-config-state))
   (run-config-option (run-config-options config) 'config-requirements '()))
 
-;; : (-> RunConfig Alist)
-(def (run-config-config-source config)
+(def (run-config-config-source (config : run-config-state))
   (run-config-option (run-config-options config) 'config-source '()))
 
 ;;; Preflight keeps the Funflow-style missing-input check before execution.
 ;;; It checks caller-supplied source keys but does not read files or env vars.
-;; : (-> RunConfig ConfigPreflight)
-(def (run-config-preflight config)
+(def (run-config-preflight (config : run-config-state)) => config-preflight
   (let ((requirements (run-config-config-requirements config))
         (source (run-config-config-source config)))
     (make-config-preflight
@@ -290,8 +278,7 @@
 ;;; Boundary: run config validate preflight is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> RunConfig Boolean)
-(def (run-config-validate-preflight config)
+(def (run-config-validate-preflight (config : run-config-state))
   (let (preflight (run-config-preflight config))
     (if (config-preflight-ok? preflight)
       #t
@@ -305,13 +292,11 @@
 ;;; Registry validation lowers through the runner but stops before execution.
 ;;; Missing task-family or flow-declaration descriptors therefore fail while
 ;;; the system is still in the Scheme control plane.
-;; : (-> RunConfig Flow Boolean)
-(def (run-config-validate-registries config flow)
+(def (run-config-validate-registries (config : run-config-state) flow)
   (runner-validate (run-config->runner config) flow))
 
 ;;; The request-only config records adapter envelopes for tests without claiming
 ;;; to run store or external work.
-;; : (-> Unit RunConfig)
 (def (make-request-only-run-config)
   (make-run-config 'request-only
                    (make-local-eager-strategy)
@@ -320,7 +305,6 @@
 
 ;;; The Rust config selects the handoff adapter while Scheme keeps ownership of
 ;;; declaration, planning, and audit evidence.
-;; : (-> [Alist] RunConfig)
 (def (make-rust-run-config . maybe-options)
   (let* ((options (if (null? maybe-options) '() (car maybe-options)))
          (command (run-config-option options 'runtime-command #f)))
@@ -333,8 +317,7 @@
 
 ;;; Lowering config through the existing runner keeps validation behavior
 ;;; identical for configured and direct execution.
-;; : (-> RunConfig Runner)
-(def (run-config->runner config)
+(def (run-config->runner (config : run-config-state))
   (make-runner (run-config-strategy config)
                (run-config-adapter config)
                (run-config-task-registry config)
@@ -342,14 +325,12 @@
 
 ;;; Runtime ownership is derived from the selected adapter instead of copied
 ;;; into config options.
-;; : (-> RunConfig Symbol)
-(def (run-config-runtime-owner config)
+(def (run-config-runtime-owner (config : run-config-state))
   (runtime-adapter-name (run-config-adapter config)))
 
 ;;; The configured entrypoint mirrors Funflow's run-with-config shape while
 ;;; reusing the normal runner interpreter and receipt schema.
-;; : (-> RunConfig Flow Input RunResult)
-(def (run-flow-with-config config flow input)
+(def (run-flow-with-config (config : run-config-state) flow input)
   (run-config-validate-preflight config)
   (run-config-validate-registries config flow)
   (runner-run (run-config->runner config) flow input))
@@ -370,57 +351,50 @@
 ;;       ;; => ()
 ;;       ```
 ;;     %
-(def (config-requirement-alists requirements)
+(def (config-requirement-alists (requirements : :list)) => :list
   (map config-requirement->alist requirements))
 
-;; : (-> [ConfigRequirement] Alist [ConfigRequirement])
-(def (missing-config-requirements requirements source)
+(def (missing-config-requirements (requirements : :list) (source : :list))
   (filter (lambda (requirement)
             (not (config-source-satisfies? source requirement)))
           requirements))
 
 ;;; Literal requirements are already satisfied; file/env requirements are
 ;;; satisfied only by key presence in their source bucket.
-;; : (-> Alist ConfigRequirement Boolean)
-(def (config-source-satisfies? source requirement)
-  (let ((source-kind (config-requirement-source requirement))
-        (key (config-requirement-key requirement)))
-    (if (eq? source-kind 'literal)
-      #t
-      (let (bucket (config-source-bucket source source-kind))
-        (and bucket
-             (config-source-entry bucket key)
-             #t)))))
+(def (config-source-satisfies? (source : :list) (requirement : config-requirement)) => :boolean
+  (using (requirement :- config-requirement)
+    (let ((source-kind (config-requirement-source requirement))
+          (key (config-requirement-key requirement)))
+      (if (eq? source-kind 'literal)
+        #t
+        (let (bucket (config-source-bucket source source-kind))
+          (if (and bucket
+                   (config-source-entry bucket key))
+            #t #f))))))
 
 ;;; Boundary: config source ref is the policy-visible edge for core behavior,
 ;;; keeping validation, lookup, or projection responsibilities centralized for
 ;;; callers.
-;; : (-> Alist Symbol Symbol Value)
-(def (config-source-ref source source-kind key)
+(def (config-source-ref (source : :list) (source-kind : :symbol) key)
   (let* ((bucket (config-source-bucket source source-kind))
          (entry (and bucket (config-source-entry bucket key))))
     (if entry
       (config-source-entry-value entry)
       (raise-missing-config-value source-kind key))))
 
-;; : (-> Alist Symbol Pair)
-(def (config-source-bucket source source-kind)
+(def (config-source-bucket (source : :list) (source-kind : :symbol))
   (assoc source-kind source))
 
-;; : (-> Pair Alist)
-(def (config-source-bucket-entries bucket)
+(def (config-source-bucket-entries (bucket : :pair))
   (cdr bucket))
 
-;; : (-> Pair Symbol Pair)
-(def (config-source-entry bucket key)
+(def (config-source-entry (bucket : :pair) key)
   (assoc key (config-source-bucket-entries bucket)))
 
-;; : (-> Pair Value)
-(def (config-source-entry-value entry)
+(def (config-source-entry-value (entry : :pair))
   (cdr entry))
 
-;; : (-> Symbol Symbol Never)
-(def (raise-missing-config-value source-kind key)
+(def (raise-missing-config-value (source-kind : :symbol) key)
   (raise-control-plane-failure
    'config
    'missing-config-keys

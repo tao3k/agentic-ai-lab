@@ -36,29 +36,25 @@
                  agentic-ai-lab-user-alist-ref)
         :tao3k/yuanxu/module-system/observability/presentation)
 
-;; : (-> CicdCheckMaps SymbolList SymbolList)
 (def (agentic-ai-lab-user-config-presentation-workflow-cicd-check-map-names/rev
-      check-maps
-      names-rev)
+      (check-maps : :list)
+      (names-rev : :list))
   (if (null? check-maps)
     names-rev
     (agentic-ai-lab-user-config-presentation-workflow-cicd-check-map-names/rev
      (cdr check-maps)
      (cons (yuanxu-cicd-check-map-name (car check-maps)) names-rev))))
 
-;; : (-> CicdCheckMaps SymbolList)
 (def (agentic-ai-lab-user-config-presentation-workflow-cicd-check-map-names
-      check-maps)
+      (check-maps : :list))
   (map yuanxu-cicd-check-map-name check-maps))
 
-;; : (-> DerivationPath DerivationStep)
-(def (agentic-ai-lab-user-sandbox-profile-derivation-last-step derivation-path)
+(def (agentic-ai-lab-user-sandbox-profile-derivation-last-step (derivation-path : :list))
   (if (null? derivation-path)
     #f
     (car (reverse derivation-path))))
 
-;; : (-> SandboxProfile DerivationPath)
-(def (agentic-ai-lab-user-sandbox-profile-derivation-path profile)
+(def (agentic-ai-lab-user-sandbox-profile-derivation-path (profile :~ agentic-ai-lab-sandbox-profile?))
   (let ((derivation-path
          (agentic-ai-lab-user-alist-ref
           (agentic-ai-lab-sandbox-profile-metadata profile)
@@ -66,8 +62,8 @@
           '())))
     (if (list? derivation-path) derivation-path '())))
 
-;; : (-> ModuleSelection SandboxProfile DerivationRow)
-(def (agentic-ai-lab-user-sandbox-profile-derivation-row selection profile)
+(def (agentic-ai-lab-user-sandbox-profile-derivation-row (selection :~ yuanxu-user-module-selection?)
+                                                         (profile :~ agentic-ai-lab-sandbox-profile?))
   (let* ((module-key (yuanxu-user-module-selection-key selection))
          (derivation-path
           (agentic-ai-lab-user-sandbox-profile-derivation-path profile))
@@ -93,18 +89,16 @@
        (cons 'runtime-executed #f))
       #f)))
 
-;; : (-> ModuleSelection SandboxProfiles)
-(def (agentic-ai-lab-user-module-selection-sandbox-config-profiles selection)
+(def (agentic-ai-lab-user-module-selection-sandbox-config-profiles (selection :~ yuanxu-user-module-selection?))
   (let ((entry (yuanxu-user-module-selection-flag-entry selection ':config)))
     (if (and entry (pair? entry))
       (filter agentic-ai-lab-sandbox-profile? (cdr entry))
       '())))
 
-;; : (-> ModuleSelection SandboxProfiles DerivationRows DerivationRows)
 (def (agentic-ai-lab-user-module-selection-sandbox-profile-derivations/rev
-      selection
-      profiles
-      results)
+      (selection :~ yuanxu-user-module-selection?)
+      (profiles : :list)
+      (results : :list))
   (cond
    ((null? profiles) results)
    (else
@@ -121,8 +115,7 @@
          (cdr profiles)
          results))))))
 
-;; : (-> ModuleSelection DerivationRows)
-(def (agentic-ai-lab-user-module-selection-sandbox-profile-derivations selection)
+(def (agentic-ai-lab-user-module-selection-sandbox-profile-derivations (selection :~ yuanxu-user-module-selection?))
   (filter (lambda (row) row)
           (map (lambda (profile)
                  (agentic-ai-lab-user-sandbox-profile-derivation-row
@@ -131,9 +124,8 @@
                (agentic-ai-lab-user-module-selection-sandbox-config-profiles
                 selection))))
 
-;; : (-> ModuleSelections DerivationRows DerivationRows)
-(def (agentic-ai-lab-user-config-sandbox-profile-derivations/rev selected-modules
-                                                           results)
+(def (agentic-ai-lab-user-config-sandbox-profile-derivations/rev (selected-modules : :list)
+                                                                 (results : :list))
   (cond
    ((null? selected-modules) results)
    (else
@@ -145,8 +137,7 @@
        (car selected-modules))
       results)))))
 
-;; : (-> ModuleSelections DerivationRows)
-(def (agentic-ai-lab-user-config-sandbox-profile-derivations selected-modules)
+(def (agentic-ai-lab-user-config-sandbox-profile-derivations (selected-modules : :list))
   (if (null? selected-modules)
     '()
     (apply append
@@ -155,26 +146,25 @@
 
 ;; Engineering note: trace construction is a count-only projection so presentation
 ;; callers can observe large configs without retaining the source rows again.
-;; : (-> ModuleSelections FeatureFacts DerivationRows SessionIntents CicdIntents CicdCheckMaps FunctionalDagRows PipelineRunRows PipelineResultRows RuntimeReadinessRows RuntimeCommandRows RuntimeCommandSummaryRows RuntimeAgreementReport HandoffAbiRows ReceiptRows HandoffBundle LoopIntentRows SettingKeys PresentationTrace)
 (def (agentic-ai-lab-user-config-presentation-trace
-      selected-modules
-      feature-fact-rows
-      sandbox-profile-derivation-rows
-      session-intent-rows
-      cicd-intent-rows
-      workflow-cicd-check-maps
-      workflow-cicd-functional-dag-rows
-      workflow-cicd-pipeline-run-rows
-      workflow-cicd-pipeline-result-rows
-      workflow-cicd-readiness-rows
-      workflow-cicd-runtime-command-manifest-rows
-      workflow-cicd-runtime-command-manifest-summary-rows
-      workflow-cicd-runtime-command-manifest-agreement-report
-      workflow-cicd-marlin-runtime-handoff-abi-rows
-      workflow-cicd-receipt-rows
-      workflow-cicd-marlin-handoff-receipt-bundle
-      loop-engine-intent-rows
-      public-setting-keys)
+      (selected-modules : :list)
+      (feature-fact-rows : :list)
+      (sandbox-profile-derivation-rows : :list)
+      (session-intent-rows : :list)
+      (cicd-intent-rows : :list)
+      (workflow-cicd-check-maps : :list)
+      (workflow-cicd-functional-dag-rows : :list)
+      (workflow-cicd-pipeline-run-rows : :list)
+      (workflow-cicd-pipeline-result-rows : :list)
+      (workflow-cicd-readiness-rows : :list)
+      (workflow-cicd-runtime-command-manifest-rows : :list)
+      (workflow-cicd-runtime-command-manifest-summary-rows : :list)
+      (workflow-cicd-runtime-command-manifest-agreement-report : :list)
+      (workflow-cicd-marlin-runtime-handoff-abi-rows : :list)
+      (workflow-cicd-receipt-rows : :list)
+      (workflow-cicd-marlin-handoff-receipt-bundle : :list)
+      (loop-engine-intent-rows : :list)
+      (public-setting-keys : :list))
   (yuanxu-module-presentation-trace
    'user-config-presentation
    (list (cons 'selected-modules (length selected-modules))
@@ -218,26 +208,23 @@
          (cons 'loop-engine-intents (length loop-engine-intent-rows))
          (cons 'settings (length public-setting-keys)))))
 
-;; : (-> List List)
-(def (agentic-ai-lab-user-config-presentation-empty-field-values fields)
+(def (agentic-ai-lab-user-config-presentation-empty-field-values (fields : :list))
   (map (lambda (field) (cons field '())) fields))
 
-;; : (-> ProjectionRow FieldValues RowRef FieldValues)
 (def (agentic-ai-lab-user-config-presentation-accumulate-field-values
       row
-      field-values
-      row-ref)
+      (field-values : :list)
+      (row-ref : :procedure))
   (map (lambda (field-value)
          (let ((field (car field-value))
                (values (cdr field-value)))
            (cons field (cons (row-ref row field #f) values))))
        field-values))
 
-;; : (-> ProjectionRows FieldValues RowRef FieldValues)
 (def (agentic-ai-lab-user-config-presentation-accumulate-rows
-      rows
-      field-values
-      row-ref)
+      (rows : :list)
+      (field-values : :list)
+      (row-ref : :procedure))
   (cond
    ((null? rows) field-values)
    (else
@@ -249,33 +236,29 @@
       row-ref)
      row-ref))))
 
-;; : (-> List List)
-(def (agentic-ai-lab-user-config-presentation-reverse-field-values field-values)
+(def (agentic-ai-lab-user-config-presentation-reverse-field-values (field-values : :list))
   (map (lambda (field-value)
          (cons (car field-value) (reverse (cdr field-value))))
        field-values))
 
-;; : (-> ProjectionRows FieldNames RowRef FieldValues)
-(def (agentic-ai-lab-user-config-presentation-field-values rows fields row-ref)
+(def (agentic-ai-lab-user-config-presentation-field-values (rows : :list) (fields : :list) (row-ref : :procedure))
   (agentic-ai-lab-user-config-presentation-reverse-field-values
    (agentic-ai-lab-user-config-presentation-accumulate-rows
     rows
     (agentic-ai-lab-user-config-presentation-empty-field-values fields)
     row-ref)))
 
-;; : (-> FieldValues Symbol FieldValues)
-(def (agentic-ai-lab-user-config-presentation-field-values-ref field-values field)
+(def (agentic-ai-lab-user-config-presentation-field-values-ref (field-values : :list) (field : :symbol))
   (agentic-ai-lab-user-alist-ref field-values field '()))
 
 ;; Engineering note: loop-engine slots are centralized because the mixed facade
 ;; and loop-only summary must expose the same field vocabulary.
-;; : (-> LoopFieldValues LoopIntentRows PresentationSlots)
 (def (agentic-ai-lab-user-config-presentation-loop-engine-slots
-      loop-engine-field-values
-      loop-engine-intent-rows)
+      (loop-engine-field-values : :list)
+      (loop-engine-intent-rows : :list)) => :list
   ;; Engineering note: keeping the vocabulary as one alist builder prevents the
   ;; mixed and summary presentations from drifting field-by-field.
-  (def (field key)
+  (def (field (key : :symbol))
     (agentic-ai-lab-user-config-presentation-field-values-ref
      loop-engine-field-values
      key))

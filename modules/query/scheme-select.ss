@@ -14,7 +14,7 @@
 
 (export agentic-ai-lab-query-select-scheme-nodes)
 
-(def (projection-expressions projection)
+(def (projection-expressions projection) => :list
   (if projection
     (cons (.ref projection 'expression)
           (projection-expressions (.ref projection 'next)))

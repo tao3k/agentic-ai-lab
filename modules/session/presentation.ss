@@ -13,13 +13,11 @@
         agentic-ai-lab-user-module-selection-session-intent
         agentic-ai-lab-user-config-session-intents)
 
-;; : (-> PooUserModuleSelection Boolean)
-(def (agentic-ai-lab-user-module-selection-session? selection)
+(def (agentic-ai-lab-user-module-selection-session? selection) => :boolean
   (equal? (yuanxu-user-module-selection-key selection)
           '(session . session)))
 
-;; : (-> PooUserModuleSelection Alist)
-(def (agentic-ai-lab-user-module-selection-session-intent selection)
+(def (agentic-ai-lab-user-module-selection-session-intent selection) => :list
   (let (flags (yuanxu-user-module-selection-flags selection))
     (list (cons 'kind 'agentic-ai-lab.session.intent)
           (cons 'key (yuanxu-user-module-selection-key selection))
@@ -44,9 +42,8 @@
 ;;; Boundary: user config session core intents add is the policy-visible edge
 ;;; for module-system, core behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> [PooUserModuleSelection] [Alist] [Alist])
-(def (agentic-ai-lab-user-config-session-intents/add-rev selections
-                                                           intents-rev)
+(def (agentic-ai-lab-user-config-session-intents/add-rev (selections : :list)
+                                                           (intents-rev : :list))
   (if (null? selections)
     intents-rev
     (let (intent
@@ -57,8 +54,7 @@
          (cons intent intents-rev)
          intents-rev)))))
 
-;; : (-> [PooUserModuleSelection] [Alist])
-(def (agentic-ai-lab-user-config-session-intents/add selections)
+(def (agentic-ai-lab-user-config-session-intents/add (selections : :list)) => :list
   (reverse
    (agentic-ai-lab-user-config-session-intents/add-rev selections '())))
 
@@ -67,7 +63,6 @@
   (and (agentic-ai-lab-user-module-selection-session? selection)
        (agentic-ai-lab-user-module-selection-session-intent selection)))
 
-;; : (-> PooUserConfig [Alist])
-(def (agentic-ai-lab-user-config-session-intents config)
+(def (agentic-ai-lab-user-config-session-intents config) => :list
   (agentic-ai-lab-user-config-session-intents/add
    (yuanxu-user-config-modules config)))

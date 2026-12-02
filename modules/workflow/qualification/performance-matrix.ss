@@ -18,7 +18,7 @@
 (def +runtime-dispositions+
   '(allow deny success runtime-failure timeout cancel indeterminate))
 
-(def (receipt-lines path)
+(def (receipt-lines (path : :string))
   (call-with-input-file
    path
    (lambda (port)
@@ -27,20 +27,18 @@
          (if (eof-object? line) (reverse lines)
              (loop (cons line lines))))))))
 
-(def (line-field line)
+(def (line-field (line : :string))
   (let (separator (string-index line #\=))
     (and separator
          (cons (substring line 0 separator)
                (substring line (+ separator 1) (string-length line))))))
 
-;; : (-> Alist [Alist] [Alist])
-(def (receipt-flush-current current blocks)
+(def (receipt-flush-current (current : :list) (blocks : :list))
   (if (pair? current)
     (cons (reverse current) blocks)
     blocks))
 
-;; : (-> String (Pair Alist [Alist]) (Pair Alist [Alist]))
-(def (receipt-block-step line state)
+(def (receipt-block-step (line : :string) (state : :pair))
   (let ((current (car state))
         (blocks (cdr state)))
     (if (string=? line "--")
@@ -48,18 +46,17 @@
       (let (field (line-field line))
         (cons (if field (cons field current) current) blocks)))))
 
-;; : (-> [String] [Alist])
-(def (receipt-blocks lines)
+(def (receipt-blocks (lines : :list))
   (let* ((state (foldl receipt-block-step (cons '() '()) lines))
          (current (car state))
          (blocks (cdr state)))
     (reverse (receipt-flush-current current blocks))))
 
-(def (block-ref block key)
+(def (block-ref (block : :list) (key : :string))
   (let (entry (assoc key block))
     (and entry (cdr entry))))
 
-(def (runtime-block-signature block)
+(def (runtime-block-signature (block : :list)) => :list
   (list (string->number (block-ref block "batch"))
         (string->number (block-ref block "payload-bytes"))
         (string->symbol (block-ref block "disposition"))))
@@ -75,25 +72,30 @@
                             +runtime-payloads+)))
               +runtime-batches+)))
 
-(def (proof-profile-row? line profile batch)
-  (string-prefix? (string-append (symbol->string profile) ","
-                                 (number->string batch) ",")
-                  line))
+(def (proof-profile-row? (line : :string) (profile : :symbol) (batch : :fixnum)) => :boolean
+  (if (string-prefix? (string-append (symbol->string profile) ","
+                                     (number->string batch) ",")
+                      line)
+    #t
+    #f))
 
-(def (proof-profile-complete? lines)
-  (andmap
-   (lambda (profile)
-     (andmap (lambda (batch)
-               (ormap (lambda (line) (proof-profile-row? line profile batch))
-                      lines))
-             +runtime-batches+))
-   '(strict batched)))
+(def (proof-profile-complete? (lines : :list)) => :boolean
+  (if (andmap
+       (lambda (profile)
+         (andmap (lambda (batch)
+                   (ormap (lambda (line) (proof-profile-row? line profile batch))
+                          lines))
+                 +runtime-batches+))
+       '(strict batched))
+    #t
+    #f))
 
-(def (line-present? lines expected)
-  (member expected lines))
+(def (line-present? (lines : :list) (expected : :string)) => :boolean
+  (if (member expected lines) #t #f))
 
-(def (agentic-ai-lab-performance-matrix-verify runtime-path runtime-proof-path
-                                         python-proof-path)
+(def (agentic-ai-lab-performance-matrix-verify (runtime-path : :string)
+                                               (runtime-proof-path : :string)
+                                               (python-proof-path : :string))
   (let* ((runtime-lines (receipt-lines runtime-path))
          (runtime-blocks-value (receipt-blocks runtime-lines))
          (observed (map runtime-block-signature runtime-blocks-value))
@@ -101,7 +103,7 @@
          (runtime-lines (receipt-lines runtime-proof-path))
          (python-lines (receipt-lines python-proof-path))
          (diagnostics '()))
-    (def (reject! code observed-value)
+    (def (reject! (code : :symbol) observed-value)
       (set! diagnostics
             (cons (list (cons 'code code) (cons 'observed observed-value))
                   diagnostics)))

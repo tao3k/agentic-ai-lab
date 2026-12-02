@@ -9,9 +9,9 @@ prelude: :gerbil/polydactyl
 ;;; Invariant: numeric capability bits and symbolic names remain a stable bijection.
 (export #t)
 
-(import (only-in :clan/poo/object .o .ref))
+(import (only-in :clan/poo/object .o .ref object?))
 
-(def (runtime-v0-capability name-value bit-value)
+(def (runtime-v0-capability (name-value : :string) (bit-value : :fixnum))
   (.o (kind 'agentic-ai-lab.runtime-v0.abi-capability.1)
       (name name-value) (bit bit-value)))
 
@@ -61,7 +61,7 @@ prelude: :gerbil/polydactyl
   (for-each (lambda (value) (display value port)) values)
   (newline port))
 
-(def (agentic-ai-lab-runtime-v0-abi-schema->c-header schema)
+(def (agentic-ai-lab-runtime-v0-abi-schema->c-header (schema :~ object?))
   (let (port (open-output-string))
     (emit-line port "// SPDX-FileCopyrightText: 2026 tao3k team and Contributors")
     (emit-line port "//")
@@ -110,7 +110,7 @@ prelude: :gerbil/polydactyl
     (emit-line port "#endif")
     (get-output-string port)))
 
-(def (agentic-ai-lab-runtime-v0-abi-schema->vector schema)
+(def (agentic-ai-lab-runtime-v0-abi-schema->vector (schema :~ object?))
   (let (port (open-output-string))
     (emit-line port "schema=agentic-ai-lab.runtime-v0.contract-vector.1")
     (emit-line port "abi-major=" (.ref schema 'abi-major))
@@ -145,7 +145,7 @@ prelude: :gerbil/polydactyl
      (.ref schema 'capabilities))
     (get-output-string port)))
 
-(def (agentic-ai-lab-runtime-v0-abi-schema->event-vector schema)
+(def (agentic-ai-lab-runtime-v0-abi-schema->event-vector (schema :~ object?))
   (let (port (open-output-string))
     (emit-line port "schema=agentic-ai-lab.runtime-v0.runtime-event-vector.1")
     (emit-line port "layout-version=" (.ref schema 'hot-layout-version))

@@ -15,7 +15,7 @@
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/memory/durable/artifact-object
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/memory/durable/artifact-validation)
 
-(export +agentic-ai-lab-durable-artifact-profile-kind+
+(export agentic-ai-lab-durable-artifact-manifest-receipt +agentic-ai-lab-durable-artifact-profile-kind+
         +agentic-ai-lab-durable-artifact-profile-schema+
         +agentic-ai-lab-durable-artifact-database-profile-kind+
         +agentic-ai-lab-durable-artifact-database-profile-schema+
@@ -84,13 +84,11 @@
   transparent: #t
   final: #t)
 
-;; : (-> Alist Symbol Datum Datum)
-(def (agentic-ai-lab-artifact-option-ref options key default-value)
+(def (agentic-ai-lab-artifact-option-ref (options : :list) (key : :symbol) default-value)
   (let (entry (assoc key options))
     (if entry (cdr entry) default-value)))
 
-;; : (-> Datum Alist [Symbol])
-(def (agentic-ai-lab-artifact-manifest-diagnostics manifest-id policy-row)
+(def (agentic-ai-lab-artifact-manifest-diagnostics manifest-id (policy-row : :list)) => :list
   (append
    (if (symbol? manifest-id)
      '()
@@ -148,8 +146,7 @@
      #t
      #f)))
 
-;; : (-> PooDurableArtifactManifestReceipt Alist)
-(def (agentic-ai-lab-durable-artifact-manifest-receipt->alist receipt)
+(def (agentic-ai-lab-durable-artifact-manifest-receipt->alist (receipt : agentic-ai-lab-durable-artifact-manifest-receipt)) => :list
   (list
    (cons 'kind +agentic-ai-lab-durable-artifact-manifest-receipt-kind+)
    (cons 'schema +agentic-ai-lab-durable-artifact-manifest-receipt-schema+)

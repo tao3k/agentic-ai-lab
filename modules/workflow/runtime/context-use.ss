@@ -2,7 +2,7 @@
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 ;;; Strict inert projection into POO-owned Host values; no query-controlled state.
-(import (only-in :clan/poo/object .ref)
+(import (only-in :clan/poo/object .ref object?)
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/use-host
         (only-in :tao3k/agentic-ai-lab/modules/workflow/runtime/temporal-policy temporal-policy-host-host)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/policy-host
@@ -10,16 +10,16 @@
         (only-in :tao3k/agentic-ai-lab/modules/workflow/runtime/temporal-admission temporal-family-current-call))
 (export context-use-refresh context-use-observe)
 (def host (agentic-ai-lab-context-use-host))
-(def (field x key)
+(def (field x (key : :string))
   (unless (and (hash-table? x) (hash-key? x key)) (error "missing Context use field" key)) (hash-ref x key))
-(def (fields x names)
+(def (fields x (names : :list))
   (unless (and (hash-table? x) (= (hash-length x) (length names))) (error "unexpected Context use fields"))
   (for-each (lambda (name) (field x name)) names))
 (def (contract x)
   (fields x ["actor" "task" "policyDigest" "required" "temporalReceipts" "requireComplete"])
   (agentic-ai-lab-context-use-contract (field x "actor") (field x "task") (field x "policyDigest")
     (field x "required") (field x "temporalReceipts") (field x "requireComplete")))
-(def (wire-contract x)
+(def (wire-contract (x :~ object?))
   (hash (actor (.ref x 'actor)) (task (.ref x 'task)) (policyDigest (.ref x 'policy-digest))
         (required (.ref x 'required)) (temporalReceipts (.ref x 'temporal-receipts))
         (requireComplete (.ref x 'require-complete?))))

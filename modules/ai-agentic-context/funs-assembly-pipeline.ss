@@ -26,7 +26,7 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))

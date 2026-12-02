@@ -33,7 +33,7 @@
         task-node->funflow-dag-node
         plan-funflow-c4-frontier)
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
@@ -41,23 +41,24 @@
 (.def FunflowFrontierPlan.
   kind: 'agentic-ai-lab.loop-engine.funflow-frontier-plan.v1)
 
-(def (as-sym id)
+(def (as-sym id) => :symbol
   (cond
-   ((symbol? id) id)
+   ((symbol? id) (using (id :- :symbol) id))
    ((string? id) (string->symbol id))
    (else 'unnamed-task)))
 
-(def (lists-overlap? xs ys)
-  (and (pair? xs) (pair? ys)
-       (any (lambda (x) (and (member x ys) #t)) xs)))
+(def (lists-overlap? (xs : :list) (ys : :list)) => :boolean
+  (if (and (pair? xs) (pair? ys)
+           (any (lambda (x) (and (member x ys) #t)) xs))
+    #t #f))
 
-(def (spans-compatible? sa sb)
+(def (spans-compatible? sa sb) => :boolean
   (cond
    ((or (not sa) (not sb)) #t)
    ((and (pair? sa) (pair? sb)
          (exact-integer? (car sa)) (exact-integer? (cdr sa))
          (exact-integer? (car sb)) (exact-integer? (cdr sb)))
-    (or (<= (cdr sa) (car sb)) (<= (cdr sb) (car sa))))
+    (if (or (<= (cdr sa) (car sb)) (<= (cdr sb) (car sa))) #t #f))
    (else #t)))
 
 ;;; Classic Bernstein disjoint-footprint gate for parallel FunFlow DAG admission:
@@ -66,7 +67,7 @@
 ;;; - Overlapping numeric spans -> NOT compatible
 ;;; - Read-only tasks (`write-footprint: '()`) with disjoint/unconstrained spans
 ;;;   are 100% compatible and fan out in a single DAG wave with ZERO Subagents!
-(def (footprints-compatible? node-a node-b)
+(def (footprints-compatible? node-a node-b) => :boolean
   (let* ((ma (opt-ref node-a 'metadata #f))
          (mb (opt-ref node-b 'metadata #f))
          (ra (if (object? ma) (opt-ref ma 'read-footprint '()) (opt-ref node-a 'read-footprint '())))
@@ -75,12 +76,13 @@
          (wb (if (object? mb) (opt-ref mb 'write-footprint '()) (opt-ref node-b 'write-footprint '())))
          (sa (opt-ref node-a 'span #f))
          (sb (opt-ref node-b 'span #f)))
-    (and (not (lists-overlap? wa wb))
-         (not (lists-overlap? wa rb))
-         (not (lists-overlap? ra wb))
-         (spans-compatible? sa sb))))
+    (if (and (not (lists-overlap? wa wb))
+             (not (lists-overlap? wa rb))
+             (not (lists-overlap? ra wb))
+             (spans-compatible? sa sb))
+      #t #f)))
 
-(def (effect-symbol->class sym)
+(def (effect-symbol->class (sym : :symbol))
   (cond
    ((eq? sym 'fenced-effect) FencedEffect.)
    ((eq? sym 'verified-epistemic) VerifiedEpistemic.)
@@ -89,7 +91,7 @@
 ;;; Project a LoopEngine DeterministicTaskNode into a FunFlow CAS DAG node,
 ;;; resolving both explicit `depends-on-tasks` and implicit causal edges where
 ;;; Task B's `required-evidence-ids` matches Task A's `produces-evidence-id`.
-(def (task-node->funflow-dag-node task all-tasks cut)
+(def (task-node->funflow-dag-node (task :~ object?) (all-tasks : :list) (cut : :fixnum))
   (let* ((tid (.ref task 'task-id))
          (tid-sym (as-sym tid))
          (explicit-deps (map as-sym (opt-ref task 'depends-on-tasks '())))
@@ -138,72 +140,74 @@
       ready-tasks
       strategy: (strategy ParallelFrontierStrategy.)
       completed-cas: (completed-cas #f))
-  (let* ((all-tasks (.ref graph 'det-tasks))
-         (cut (.ref graph 'cut))
-         (dag-nodes (map (lambda (t) (task-node->funflow-dag-node t all-tasks cut))
-                         all-tasks))
-         (dag (funflow-dag-build dag-nodes strategy: strategy))
-         (valid? (.ref dag 'valid?)))
-    (if (not valid?)
-      (.o (:: @ FunflowFrontierPlan.)
-          (valid? := #f)
-          (reason := (if (pair? (.ref dag 'cycle-nodes))
-                       'funflow-dag-cycle-detected
-                       'funflow-dag-invalid-edges))
-          (dag)
-          (strategy-name := (.ref strategy 'name))
-          (parallel-batch := '())
-          (deferred-tasks := ready-tasks)
-          (cas-skipped-ids := '())
-          (subagents-spawned := 0)
-          (llm-calls-used := 0))
-      (let* ((ready-syms (map (lambda (t) (as-sym (.ref t 'task-id))) ready-tasks))
-             ;; Preserve topological order across ready tasks
-             (topo-ready-syms
-              (filter (lambda (id) (memq id ready-syms))
-                      (.ref dag 'topological-order)))
-             ;; Restrict to tasks whose DAG `needs` are already completed in graph!
-             (completed-tids (map car (.ref graph 'completed-tasks)))
-             (completed-syms (map as-sym completed-tids))
-             (node-map (.ref dag 'node-map))
-             (dag-unblocked-nodes
-              (filter
-               (lambda (n)
-                 (every (lambda (dep) (memq dep completed-syms))
-                        (.ref n 'needs)))
-               (map (lambda (id) (hash-ref node-map id)) topo-ready-syms)))
-             (resume (if completed-cas
-                       (funflow-resume-plan dag completed-cas-table: completed-cas)
-                       #f))
-             (skipped-syms (if resume (.ref resume 'skipped-ids) '()))
-             (exec-candidates
-              (filter (lambda (n) (not (memq (.ref n 'id) skipped-syms)))
-                      dag-unblocked-nodes))
-             (admission (strategy-admit-frontier
-                         strategy
-                         exec-candidates
-                         (.o (pair-compatible? := footprints-compatible?))))
-             (selected-tasks
-              (map (lambda (n) (.ref (.ref n 'metadata) 'task-node))
-                   (.ref admission 'selected)))
-             (selected-ids (map (lambda (t) (.ref t 'task-id)) selected-tasks))
-             (deferred-tasks
-              (filter (lambda (t)
-                        (and (not (member (.ref t 'task-id) selected-ids))
-                             (not (memq (as-sym (.ref t 'task-id)) skipped-syms))))
-                      ready-tasks))
-             (cas-skipped-ids
-              (map symbol->string
-                   (filter (lambda (id) (memq id ready-syms)) skipped-syms))))
+  (using ((graph :~ obligation-graph?)
+          (ready-tasks : :list))
+    (let* ((all-tasks (.ref graph 'det-tasks))
+           (cut (.ref graph 'cut))
+           (dag-nodes (map (lambda (t) (task-node->funflow-dag-node t all-tasks cut))
+                           all-tasks))
+           (dag (funflow-dag-build dag-nodes strategy: strategy))
+           (valid? (.ref dag 'valid?)))
+      (if (not valid?)
         (.o (:: @ FunflowFrontierPlan.)
-            (valid? := #t)
-            (reason := 'funflow-c4-frontier-planned)
+            (valid? := #f)
+            (reason := (if (pair? (.ref dag 'cycle-nodes))
+                         'funflow-dag-cycle-detected
+                         'funflow-dag-invalid-edges))
             (dag)
-            (dag-digest := (.ref dag 'dag-digest))
             (strategy-name := (.ref strategy 'name))
-            (max-concurrency := (.ref strategy 'max-concurrency))
-            (parallel-batch := selected-tasks)
-            (deferred-tasks)
-            (cas-skipped-ids)
+            (parallel-batch := '())
+            (deferred-tasks := ready-tasks)
+            (cas-skipped-ids := '())
             (subagents-spawned := 0)
-            (llm-calls-used := 0))))))
+            (llm-calls-used := 0))
+        (let* ((ready-syms (map (lambda (t) (as-sym (.ref t 'task-id))) ready-tasks))
+               ;; Preserve topological order across ready tasks
+               (topo-ready-syms
+                (filter (lambda (id) (memq id ready-syms))
+                        (.ref dag 'topological-order)))
+               ;; Restrict to tasks whose DAG `needs` are already completed in graph!
+               (completed-tids (map car (.ref graph 'completed-tasks)))
+               (completed-syms (map as-sym completed-tids))
+               (node-map (.ref dag 'node-map))
+               (dag-unblocked-nodes
+                (filter
+                 (lambda (n)
+                   (every (lambda (dep) (memq dep completed-syms))
+                          (.ref n 'needs)))
+                 (map (lambda (id) (hash-ref node-map id)) topo-ready-syms)))
+               (resume (if completed-cas
+                         (funflow-resume-plan dag completed-cas-table: completed-cas)
+                         #f))
+               (skipped-syms (if resume (.ref resume 'skipped-ids) '()))
+               (exec-candidates
+                (filter (lambda (n) (not (memq (.ref n 'id) skipped-syms)))
+                        dag-unblocked-nodes))
+               (admission (strategy-admit-frontier
+                           strategy
+                           exec-candidates
+                           (.o (pair-compatible? := footprints-compatible?))))
+               (selected-tasks
+                (map (lambda (n) (.ref (.ref n 'metadata) 'task-node))
+                     (.ref admission 'selected)))
+               (selected-ids (map (lambda (t) (.ref t 'task-id)) selected-tasks))
+               (deferred-tasks
+                (filter (lambda (t)
+                          (and (not (member (.ref t 'task-id) selected-ids))
+                               (not (memq (as-sym (.ref t 'task-id)) skipped-syms))))
+                        ready-tasks))
+               (cas-skipped-ids
+                (map symbol->string
+                     (filter (lambda (id) (memq id ready-syms)) skipped-syms))))
+          (.o (:: @ FunflowFrontierPlan.)
+              (valid? := #t)
+              (reason := 'funflow-c4-frontier-planned)
+              (dag)
+              (dag-digest := (.ref dag 'dag-digest))
+              (strategy-name := (.ref strategy 'name))
+              (max-concurrency := (.ref strategy 'max-concurrency))
+              (parallel-batch := selected-tasks)
+              (deferred-tasks)
+              (cas-skipped-ids)
+              (subagents-spawned := 0)
+              (llm-calls-used := 0)))))))

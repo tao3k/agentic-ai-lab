@@ -8,7 +8,7 @@
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
                  parse-org-events)
         "objects.ss")
-(export agentic-ai-lab-ai-agentic-context-org-properties
+(export frame agentic-ai-lab-ai-agentic-context-org-properties
         agentic-ai-lab-ai-agentic-context-org-property-key?
         agentic-ai-lab-ai-agentic-context-org-property-disjoint?
         agentic-ai-lab-ai-agentic-context-org-property-contains?)
@@ -18,17 +18,17 @@
 ;; enclosing `OrgFile` / `OrgSection` finishes at `container-end`.
 (defstruct frame (kind start key value owned) final: #t)
 
-(def (frame-with-span f token span)
+(def (frame-with-span (f : frame) (token : :symbol) span) => frame
   (case token
     ((PropertyKey) (make-frame (frame-kind f) (frame-start f) span (frame-value f) (frame-owned f)))
     ((PropertyValue) (make-frame (frame-kind f) (frame-start f) (frame-key f) span (frame-owned f)))
     (else f)))
 
-(def (frame-prepend-owned f items)
+(def (frame-prepend-owned (f : frame) (items : :list)) => frame
   (make-frame (frame-kind f) (frame-start f) (frame-key f) (frame-value f)
               (append items (frame-owned f))))
 
-(def (stack-with-property-span stack token span)
+(def (stack-with-property-span (stack : :list) (token : :symbol) span)
   (let loop ((rest stack) (above '()))
     (cond
      ((null? rest) stack)
@@ -36,14 +36,16 @@
       (foldl cons (cons (frame-with-span (car rest) token span) (cdr rest)) above))
      (else (loop (cdr rest) (cons (car rest) above))))))
 
-(def (drawer-property? f enclosing)
-  (and (eq? (frame-kind f) 'OrgNodeProperty)
-       (frame-key f)
-       (pair? enclosing) (pair? (cdr enclosing))
-       (eq? (frame-kind (car enclosing)) 'OrgPropertyDrawer)
-       (memq (frame-kind (cadr enclosing)) '(OrgFile OrgSection))))
+(def (drawer-property? (f : frame) (enclosing : :list)) => :boolean
+  (if (and (eq? (frame-kind f) 'OrgNodeProperty)
+           (frame-key f)
+           (pair? enclosing) (pair? (cdr enclosing))
+           (eq? (frame-kind (car enclosing)) 'OrgPropertyDrawer)
+           (memq (frame-kind (cadr enclosing)) '(OrgFile OrgSection)))
+    #t
+    #f))
 
-(def (drawer-property-frames events size)
+(def (drawer-property-frames (events : :list) (size : :fixnum))
   (let loop ((events events) (stack '()) (offset 0) (roots 0) (ordinal 0) (completed '()))
     (if (null? events)
       (begin
@@ -98,7 +100,7 @@
                (loop (cdr events) enclosing offset roots ordinal completed)))))
           (else (error "Unknown Orgize structural event")))))))
 
-(def (property-object bytes entry)
+(def (property-object (bytes : :u8vector) (entry : :list))
   (with ([_ container-kind container-start container-end drawer-end f] entry)
     (let* ((slice (lambda (span) (utf8->string (subu8vector bytes (car span) (cdr span)))))
            (key-span (frame-key f))
@@ -113,19 +115,23 @@
           container-kind container-start container-end drawer-end
           key key-start key-end value value-start value-end))))
 
-(def (agentic-ai-lab-ai-agentic-context-org-properties source)
+(def (agentic-ai-lab-ai-agentic-context-org-properties source) => :list
   (unless (string? source) (error "Org property projection requires source text"))
   (let (bytes (string->utf8 source))
     (map (cut property-object bytes <>)
          (drawer-property-frames (parse-org-events source) (u8vector-length bytes)))))
 
-(def (agentic-ai-lab-ai-agentic-context-org-property-key? property key)
+(def (agentic-ai-lab-ai-agentic-context-org-property-key? property (key : :string)) => :boolean
   (string-ci=? (.ref property 'key) key))
 
-(def (agentic-ai-lab-ai-agentic-context-org-property-disjoint? left right)
-  (or (<= (.ref left 'container-end) (.ref right 'container-start))
-      (<= (.ref right 'container-end) (.ref left 'container-start))))
+(def (agentic-ai-lab-ai-agentic-context-org-property-disjoint? left right) => :boolean
+  (if (or (<= (.ref left 'container-end) (.ref right 'container-start))
+          (<= (.ref right 'container-end) (.ref left 'container-start)))
+    #t
+    #f))
 
-(def (agentic-ai-lab-ai-agentic-context-org-property-contains? outer inner)
-  (and (<= (.ref outer 'container-start) (.ref inner 'container-start))
-       (<= (.ref inner 'container-end) (.ref outer 'container-end))))
+(def (agentic-ai-lab-ai-agentic-context-org-property-contains? outer inner) => :boolean
+  (if (and (<= (.ref outer 'container-start) (.ref inner 'container-start))
+           (<= (.ref inner 'container-end) (.ref outer 'container-end)))
+    #t
+    #f))

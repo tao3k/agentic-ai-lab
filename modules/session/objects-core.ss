@@ -39,39 +39,36 @@
 
 ;;; Validation returns the original value so constructors can keep compact
 ;;; sequential guard clauses before building report-only session rows.
-;; : (forall (a) (-> String Boolean a a))
-(def (agentic-ai-lab-session-require message condition value)
+(def (agentic-ai-lab-session-require (message : :string) condition value)
   (if condition
     value
     (error message value)))
 
 ;;; Local list validation avoids bringing a heavier contract layer into the
 ;;; user-interface session declaration path.
-;; : (-> Procedure List Boolean)
-(def (agentic-ai-lab-session-every? predicate values)
-  (cond
-   ((null? values) #t)
-   ((predicate (car values))
-    (agentic-ai-lab-session-every? predicate (cdr values)))
-   (else #f)))
+(def (agentic-ai-lab-session-every? (predicate : :procedure) (vals : :list)) => :boolean
+  (if (let loop ((xs vals))
+        (cond
+         ((null? xs) #t)
+         ((predicate (car xs)) (loop (cdr xs)))
+         (else #f)))
+    #t
+    #f))
 
 ;;; Alist lookup is shared by chunk rows and tests because chunks remain simple
 ;;; wire data while session values are POO objects.
-;; : (forall (a) (-> Alist Symbol a a))
-(def (agentic-ai-lab-session-alist-ref entries key default)
+(def (agentic-ai-lab-session-alist-ref (entries : :list) (key : :symbol) default)
   (let (entry (assoc key entries))
     (if entry (cdr entry) default)))
 
 ;;; Compact optional diagnostic rows without depending on a broader list
 ;;; library in this low-level user-interface module.
-;; : (forall (a) (-> (List (U #f a)) (List a)))
-(def (agentic-ai-lab-session-compact values)
-  (filter (lambda (value) value) values))
+(def (agentic-ai-lab-session-compact (vals : :list))
+  (filter (lambda (value) value) vals))
 
 ;;; Session row assembly is projection-only. It preserves field order without
 ;;; creating another declaration or runtime adapter language.
 ;; agentic-ai-lab-session-rows/tail
-;;   : (-> Alist Alist Alist)
 ;;   | contract: ordered session projection rows followed by tail rows
 ;;   | doc m%
 ;;       # Examples
@@ -81,7 +78,7 @@
 ;;       ;; => ((kind . session) (metadata))
 ;;       ```
 ;;     %
-(def (agentic-ai-lab-session-rows/tail rows tail)
+(def (agentic-ai-lab-session-rows/tail (rows : :list) (tail : :list)) => :list
   (append rows tail))
 
 ;; agentic-ai-lab-session-field-rows/tail
@@ -123,23 +120,20 @@
 
 ;;; Chunk predicates stay alist-based by design: a session may contain many
 ;;; chunks, so each row must be cheap to validate inside graph traversals.
-;; : (-> SessionDatum Boolean)
-;; | type SessionDatum = Any
-(def (agentic-ai-lab-session-chunk? value)
-  (and (list? value)
-       (eq? (agentic-ai-lab-session-alist-ref value 'kind #f)
-            'agentic-ai-lab.session.chunk)))
+(def (agentic-ai-lab-session-chunk? value) => :boolean
+  (if (and (list? value)
+           (eq? (agentic-ai-lab-session-alist-ref value 'kind #f)
+                'agentic-ai-lab.session.chunk))
+    #t
+    #f))
 
-;; : (-> PooSessionChunk Symbol)
-(def (agentic-ai-lab-session-chunk-id chunk)
+(def (agentic-ai-lab-session-chunk-id (chunk : :list))
   (agentic-ai-lab-session-alist-ref chunk 'chunk-id #f))
 
-;; : (-> PooSessionChunk Symbol)
-(def (agentic-ai-lab-session-chunk-role chunk)
+(def (agentic-ai-lab-session-chunk-role (chunk : :list))
   (agentic-ai-lab-session-alist-ref chunk 'role #f))
 
-;; : (-> PooSessionChunk String)
-(def (agentic-ai-lab-session-chunk-content chunk)
+(def (agentic-ai-lab-session-chunk-content (chunk : :list))
   (agentic-ai-lab-session-alist-ref chunk 'content #f))
 
 ;;; Lineage is a mixin prototype. Its slots are inherited by the final session
@@ -174,21 +168,19 @@
         lineage-metadata: lineage-metadata-value
         lineage-runtime-executed: #f)))
 
-;; : (-> SessionDatum Boolean)
-;; | type SessionDatum = Any
-(def (agentic-ai-lab-session-lineage? value)
-  (and (object? value)
-       (eq? (.ref value 'lineage-kind)
-            'agentic-ai-lab.session.lineage)))
+(def (agentic-ai-lab-session-lineage? value) => :boolean
+  (if (and (object? value)
+           (eq? (.ref value 'lineage-kind)
+                'agentic-ai-lab.session.lineage))
+    #t
+    #f))
 
 ;;; The lineage id accessor is used before composition to prove the mixin
 ;;; belongs to the session being built.
-;; : (-> PooSessionLineage Symbol)
-(def (agentic-ai-lab-session-lineage-session-id lineage)
+(def (agentic-ai-lab-session-lineage-session-id (lineage :~ object?))
   (.ref lineage 'lineage-session-id))
 
-;; : (-> PooSessionLineage [Symbol])
-(def (agentic-ai-lab-session-lineage-parent-session-ids lineage)
+(def (agentic-ai-lab-session-lineage-parent-session-ids (lineage :~ object?))
   (.ref lineage 'parent-session-ids))
 
 ;;; Placement is also a mixin prototype. Backend resolution remains report-only
@@ -211,37 +203,32 @@
         placement-metadata: placement-metadata-value
         placement-runtime-executed: #f)))
 
-;; : (-> POOObject Boolean)
-(def (agentic-ai-lab-session-placement? value)
-  (and (object? value)
-       (eq? (.ref value 'placement-kind)
-            'agentic-ai-lab.session.placement)))
+(def (agentic-ai-lab-session-placement? value) => :boolean
+  (if (and (object? value)
+           (eq? (.ref value 'placement-kind)
+                'agentic-ai-lab.session.placement))
+    #t
+    #f))
 
-;; : (-> PooSessionPlacement Symbol)
-(def (agentic-ai-lab-session-placement-profile-ref placement)
+(def (agentic-ai-lab-session-placement-profile-ref (placement :~ object?))
   (.ref placement 'placement-profile-ref))
 
-;; : (-> PooSessionPlacement Boolean)
-(def (agentic-ai-lab-session-placement-resolved? placement)
+(def (agentic-ai-lab-session-placement-resolved? (placement :~ object?))
   (.ref placement 'placement-resolved?))
 
-;; : (-> PooSessionPlacement [Alist])
-(def (agentic-ai-lab-session-placement-diagnostics placement)
+(def (agentic-ai-lab-session-placement-diagnostics (placement :~ object?))
   (.ref placement 'placement-diagnostics))
 
-;; : (-> PooSessionPlacement Alist)
-(def (agentic-ai-lab-session-placement-runtime-summary placement)
+(def (agentic-ai-lab-session-placement-runtime-summary (placement :~ object?))
   (.ref placement 'placement-runtime-summary))
 
-;; : (-> PooSessionPlacement Alist)
-(def (agentic-ai-lab-session-placement-handoff-summary placement)
+(def (agentic-ai-lab-session-placement-handoff-summary (placement :~ object?))
   (.ref placement 'placement-handoff-summary))
 
 ;;; Project the placement slots out of a composed session before reusing them as
 ;;; a prototype. Re-inheriting a full session object would recursively drag the
 ;;; source session graph into derived sessions.
-;; : (-> PooSessionPlacement PooSessionPlacement)
-(def (agentic-ai-lab-session-placement-copy placement)
+(def (agentic-ai-lab-session-placement-copy (placement :~ object?))
   (.o placement-kind: (.ref placement 'placement-kind)
       placement-schema: (.ref placement 'placement-schema)
       placement-profile-ref: (.ref placement 'placement-profile-ref)
@@ -255,8 +242,7 @@
 ;;; Session placement resolves against POO profile recipes without importing the
 ;;; full sandbox config layer. Strict descriptor validation stays at the sandbox
 ;;; owner; this object layer only records catalog linkage and report-only slots.
-;; : (-> POOObject Symbol Value Value)
-(def (agentic-ai-lab-session-profile-slot profile key default-value)
+(def (agentic-ai-lab-session-profile-slot profile (key : :symbol) default-value)
   (with-catch
    (lambda (_failure) default-value)
    (lambda ()
@@ -269,8 +255,7 @@
 ;;; Boundary: session profile by name is the policy-visible edge for object
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> [POOObject] Symbol MaybePOOObject)
-(def (agentic-ai-lab-session-profile-by-name profiles name)
+(def (agentic-ai-lab-session-profile-by-name (profiles : :list) (name : :symbol))
   (cond
    ((null? profiles) #f)
    ((eq? (agentic-ai-lab-session-profile-name (car profiles)) name)
@@ -278,8 +263,7 @@
    (else
     (agentic-ai-lab-session-profile-by-name (cdr profiles) name))))
 
-;; : (-> Symbol POOObject Alist Alist)
-(def (agentic-ai-lab-session-profile-runtime-summary/tail profile-ref profile tail)
+(def (agentic-ai-lab-session-profile-runtime-summary/tail (profile-ref : :symbol) profile (tail : :list)) => :list
   (agentic-ai-lab-session-rows/tail
    (list
     (cons 'profile-name (agentic-ai-lab-session-profile-name profile))
@@ -300,27 +284,23 @@
     (cons 'runtime-executed #f))
    tail))
 
-;; : (-> Symbol POOObject Alist)
-(def (agentic-ai-lab-session-profile-runtime-summary profile-ref profile)
+(def (agentic-ai-lab-session-profile-runtime-summary (profile-ref : :symbol) profile) => :list
   (agentic-ai-lab-session-profile-runtime-summary/tail profile-ref profile '()))
 
-;; : (-> Symbol POOObject Alist)
-(def (agentic-ai-lab-session-profile-handoff-summary profile-ref profile)
+(def (agentic-ai-lab-session-profile-handoff-summary (profile-ref : :symbol) profile) => :list
   (agentic-ai-lab-session-profile-runtime-summary/tail
    profile-ref
    profile
    '((handoff-required . #t))))
 
-;; : (-> Symbol Symbol POOObject Alist)
-(def (agentic-ai-lab-session-placement-summary-failure profile-ref phase failure)
+(def (agentic-ai-lab-session-placement-summary-failure (profile-ref : :symbol) (phase : :symbol) failure) => :list
   (list (cons 'kind 'agentic-ai-lab.session.placement.diagnostic)
         (cons 'status 'summary-failed)
         (cons 'profile-ref profile-ref)
         (cons 'phase phase)
         (cons 'message (object->string failure))))
 
-;; : (-> Symbol Alist)
-(def (agentic-ai-lab-session-placement-missing-diagnostic profile-ref)
+(def (agentic-ai-lab-session-placement-missing-diagnostic (profile-ref : :symbol)) => :list
   (list (cons 'kind 'agentic-ai-lab.session.placement.diagnostic)
         (cons 'status 'missing-profile)
         (cons 'profile-ref profile-ref)
@@ -328,8 +308,7 @@
 
 ;;; Summary projection is report-only. A malformed sandbox profile becomes a
 ;;; diagnostic row instead of aborting session graph construction.
-;; : (-> Symbol Symbol Procedure POOObject Pair)
-(def (agentic-ai-lab-session-placement-summary profile-ref phase summarizer profile)
+(def (agentic-ai-lab-session-placement-summary (profile-ref : :symbol) (phase : :symbol) (summarizer : :procedure) profile)
   (with-catch
    (lambda (failure)
      (cons '()
@@ -442,27 +421,23 @@
         metadata: session-metadata-value
         runtime-executed: #f)))
 
-;; : (-> POOObject Boolean)
-(def (agentic-ai-lab-session? value)
-  (and (object? value)
-       (eq? (.ref value 'kind) 'agentic-ai-lab.session.value)))
+(def (agentic-ai-lab-session? value) => :boolean
+  (if (and (object? value)
+           (eq? (.ref value 'kind) 'agentic-ai-lab.session.value))
+    #t
+    #f))
 
-;; : (-> PooSession Symbol)
-(def (agentic-ai-lab-session-id session)
+(def (agentic-ai-lab-session-id (session :~ object?))
   (.ref session 'session-id))
 
-;; : (-> PooSession [PooSessionChunk])
-(def (agentic-ai-lab-session-chunks session)
+(def (agentic-ai-lab-session-chunks (session :~ object?))
   (.ref session 'chunks))
 
-;; : (-> PooSession PooSessionLineage)
-(def (agentic-ai-lab-session-value-lineage session)
+(def (agentic-ai-lab-session-value-lineage (session :~ object?))
   session)
 
-;; : (-> PooSession PooSessionPlacement)
-(def (agentic-ai-lab-session-value-placement session)
+(def (agentic-ai-lab-session-value-placement (session :~ object?))
   (agentic-ai-lab-session-placement-copy session))
 
-;; : (-> PooSession Alist)
-(def (agentic-ai-lab-session-metadata session)
+(def (agentic-ai-lab-session-metadata (session :~ object?))
   (.ref session 'metadata))

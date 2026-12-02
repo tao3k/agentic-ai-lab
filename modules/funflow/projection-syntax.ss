@@ -12,12 +12,10 @@
         yuanxu-cicd-field-rows
         yuanxu-cicd-field-rows/tail)
 
-;; : (-> List List List)
-(def (yuanxu-cicd-rows/tail rows tail)
+(def (yuanxu-cicd-rows/tail (rows : :list) (tail : :list))
   (foldr cons tail rows))
 
-;; : (-> List List List)
-(def (yuanxu-cicd-rows-into/rev rows rows-rev)
+(def (yuanxu-cicd-rows-into/rev (rows : :list) (rows-rev : :list))
   (if (null? rows)
     rows-rev
     (yuanxu-cicd-rows-into/rev

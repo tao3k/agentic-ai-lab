@@ -17,17 +17,17 @@
         :tao3k/agentic-ai-lab/modules/funflow/check-objects
         :tao3k/agentic-ai-lab/modules/funflow/projection-syntax)
 
-(export yuanxu-cicd-check-map->dependency-graph)
+(export yuanxu-cicd-graph-index yuanxu-cicd-check-map->dependency-graph)
 
 (defstruct yuanxu-cicd-graph-index
   (node-names node-index dependents indegrees edges unresolved-rev)
   transparent: #t
   final: #t)
 
-(def (yuanxu-cicd-checks-names checks)
+(def (yuanxu-cicd-checks-names (checks : :list)) => :list
   (map yuanxu-cicd-check-name checks))
 
-(def (yuanxu-cicd-index-checks checks)
+(def (yuanxu-cicd-index-checks (checks : :list)) => yuanxu-cicd-graph-index
   (let ((node-names (yuanxu-cicd-checks-names checks))
         (node-index (make-hash-table-eq))
         (dependents (make-hash-table-eq))
@@ -54,7 +54,7 @@
                 (begin
                   (hash-ensure-modify!
                    dependents source (lambda () '())
-                   (lambda (values) (cons target values))))
+                   (lambda (vals) (cons target vals))))
                 (set! unresolved-rev (cons source unresolved-rev))))
             (yuanxu-cicd-check-dependency-refs check))))
        checks)
@@ -62,98 +62,103 @@
        node-names node-index dependents indegrees
        (reverse edges-rev) unresolved-rev))))
 
-(def (yuanxu-cicd-index-ready-order index)
-  (let ((pending (make-Queue))
-        (indegrees (yuanxu-cicd-graph-index-indegrees index))
-        (dependents (yuanxu-cicd-graph-index-dependents index)))
-    (for-each
-     (lambda (name)
-       (when (zero? (hash-get indegrees name)) (enqueue! pending name)))
-     (yuanxu-cicd-graph-index-node-names index))
-    (let loop ((order-rev '()))
-      (if (queue-empty? pending)
-        (reverse order-rev)
-        (let (name (dequeue! pending))
-          (for-each
-           (lambda (dependent)
-             (let (next (- (hash-get indegrees dependent) 1))
-               (hash-put! indegrees dependent next)
-               (when (zero? next) (enqueue! pending dependent))))
-           ;; Edges were indexed by cons; one reverse restores declaration order.
-           (reverse (or (hash-get dependents name) '())))
-          (loop (cons name order-rev)))))))
+(def (yuanxu-cicd-index-ready-order (index : yuanxu-cicd-graph-index))
+  (using (index :- yuanxu-cicd-graph-index)
+    (let ((pending (make-Queue))
+          (indegrees (yuanxu-cicd-graph-index-indegrees index))
+          (dependents (yuanxu-cicd-graph-index-dependents index)))
+      (for-each
+       (lambda (name)
+         (when (zero? (hash-get indegrees name)) (enqueue! pending name)))
+       (yuanxu-cicd-graph-index-node-names index))
+      (let loop ((order-rev '()))
+        (if (queue-empty? pending)
+          (reverse order-rev)
+          (let (name (dequeue! pending))
+            (for-each
+             (lambda (dependent)
+               (let (next (- (hash-get indegrees dependent) 1))
+                 (hash-put! indegrees dependent next)
+                 (when (zero? next) (enqueue! pending dependent))))
+             ;; Edges were indexed by cons; one reverse restores declaration order.
+             (reverse (or (hash-get dependents name) '())))
+            (loop (cons name order-rev))))))))
 
-(def (yuanxu-cicd-index-cycle-nodes index)
+(def (yuanxu-cicd-index-cycle-nodes (index : yuanxu-cicd-graph-index))
   ;; Reuse the declared dependency rows. There is no second Yuanxu graph,
   ;; node/edge allocation or generic analysis receipt on this path.
-  (def names (yuanxu-cicd-graph-index-node-names index))
-  (def dependents (yuanxu-cicd-graph-index-dependents index))
-  (def partition
-    (scc.partition
-      (.o keys: names
-        .code: (lambda (name)
-                 (let (row (hash-get dependents name))
-                   (and (pair? row) (.o reads: row)))))))
-  (def reads (scc.partition-reads partition))
-  (filter
-    (lambda (name)
-      (or (> (scc.partition-group-size partition name) 1)
-          (memq name (reads name))))
-    names))
+  (using (index :- yuanxu-cicd-graph-index)
+    (def names (yuanxu-cicd-graph-index-node-names index))
+    (def dependents (yuanxu-cicd-graph-index-dependents index))
+    (def partition
+      (scc.partition
+        (.o keys: names
+          .code: (lambda (name)
+                   (let (row (hash-get dependents name))
+                     (and (pair? row) (.o reads: row)))))))
+    (def reads (scc.partition-reads partition))
+    (filter
+      (lambda (name)
+        (or (> (scc.partition-group-size partition name) 1)
+            (memq name (reads name))))
+      names)))
 
-(def (yuanxu-cicd-index-edge-rows index)
-  (map (lambda (edge)
-         (yuanxu-cicd-field-rows (from (car edge)) (to (cdr edge))))
-       (yuanxu-cicd-graph-index-edges index)))
+(def (yuanxu-cicd-index-edge-rows (index : yuanxu-cicd-graph-index)) => :list
+  (using (index :- yuanxu-cicd-graph-index)
+    (map (lambda (edge)
+           (yuanxu-cicd-field-rows (from (car edge)) (to (cdr edge))))
+         (yuanxu-cicd-graph-index-edges index))))
 
-(def (yuanxu-cicd-index-unordered-nodes index ready-order)
-  (let (ready-index (make-hash-table-eq))
-    (for-each (lambda (name) (hash-put! ready-index name #t)) ready-order)
-    (filter-map
-     (lambda (name) (and (not (hash-key? ready-index name)) name))
-     (yuanxu-cicd-graph-index-node-names index))))
+(def (yuanxu-cicd-index-unordered-nodes (index : yuanxu-cicd-graph-index) (ready-order : :list))
+  (using (index :- yuanxu-cicd-graph-index)
+    (let (ready-index (make-hash-table-eq))
+      (for-each (lambda (name) (hash-put! ready-index name #t)) ready-order)
+      (filter-map
+       (lambda (name) (and (not (hash-key? ready-index name)) name))
+       (yuanxu-cicd-graph-index-node-names index)))))
 
-(def (yuanxu-cicd-dependency-graph-diagnostics duplicate-nodes unresolved cycle-nodes)
+(def (yuanxu-cicd-dependency-graph-diagnostics (duplicate-nodes : :list) (unresolved : :list) (cycle-nodes : :list))
   (filter-map
    (lambda (row) (and (pair? (car row)) (cdr row)))
    (list (cons duplicate-nodes 'duplicate-nodes)
          (cons unresolved 'unresolved-dependency-refs)
          (cons cycle-nodes 'cycle-detected))))
 
-(def (yuanxu-cicd-check-map->dependency-graph check-map)
+(def (yuanxu-cicd-check-map->dependency-graph check-map) => :list
   (yuanxu-cicd-require "cicd dependency graph requires a cicd check-map"
                          (yuanxu-cicd-check-map? check-map) check-map)
   (let* ((checks (yuanxu-cicd-check-map-checks check-map))
-         (index (yuanxu-cicd-index-checks checks))
-         (node-names (yuanxu-cicd-graph-index-node-names index))
-         (duplicate-nodes (yuanxu-stable-duplicates node-names))
-         (unresolved (reverse (yuanxu-cicd-graph-index-unresolved-rev index)))
-         (ready-order
-          (if (null? duplicate-nodes)
-            (yuanxu-cicd-index-ready-order index)
-            '()))
-         (cycle-nodes
-          (if (and (null? duplicate-nodes)
-                   (< (length ready-order) (length node-names)))
-            (yuanxu-cicd-index-cycle-nodes index)
-            '()))
-         (diagnostics
-          (yuanxu-cicd-dependency-graph-diagnostics
-           duplicate-nodes unresolved cycle-nodes))
-         (unordered (yuanxu-cicd-index-unordered-nodes index ready-order)))
-    (yuanxu-cicd-field-rows
-     (kind 'yuanxu.workflow.cicd.dependency-graph)
-     (check-map (yuanxu-cicd-check-map-name check-map))
-     (order-policy 'declaration-topological-report)
-     (nodes node-names)
-     (duplicate-nodes duplicate-nodes)
-     (edges (yuanxu-cicd-index-edge-rows index))
-     (unresolved-dependency-refs unresolved)
-     (cycle-nodes cycle-nodes)
-     (ready-order ready-order)
-     (unordered-nodes unordered)
-     (blocked-order? (or (pair? diagnostics)
-                         (not (= (length ready-order) (length node-names)))))
-     (diagnostics diagnostics)
-     (valid? (null? diagnostics))
-     (runtime-executed #f))))
+         (index (yuanxu-cicd-index-checks checks)))
+    (using (index :- yuanxu-cicd-graph-index)
+      (let* ((node-names (yuanxu-cicd-graph-index-node-names index))
+             (duplicate-nodes (yuanxu-stable-duplicates node-names))
+             (unresolved (reverse (yuanxu-cicd-graph-index-unresolved-rev index)))
+             (ready-order
+              (if (null? duplicate-nodes)
+                (yuanxu-cicd-index-ready-order index)
+                '()))
+             (cycle-nodes
+              (if (and (null? duplicate-nodes)
+                       (< (length ready-order) (length node-names)))
+                (yuanxu-cicd-index-cycle-nodes index)
+                '()))
+             (diagnostics
+              (yuanxu-cicd-dependency-graph-diagnostics
+               duplicate-nodes unresolved cycle-nodes))
+             (unordered (yuanxu-cicd-index-unordered-nodes index ready-order)))
+        (yuanxu-cicd-field-rows
+         (kind 'yuanxu.workflow.cicd.dependency-graph)
+         (check-map (yuanxu-cicd-check-map-name check-map))
+         (order-policy 'declaration-topological-report)
+         (nodes node-names)
+         (duplicate-nodes duplicate-nodes)
+         (edges (yuanxu-cicd-index-edge-rows index))
+         (unresolved-dependency-refs unresolved)
+         (cycle-nodes cycle-nodes)
+         (ready-order ready-order)
+         (unordered-nodes unordered)
+         (blocked-order? (or (pair? diagnostics)
+                             (not (= (length ready-order) (length node-names)))))
+         (diagnostics diagnostics)
+         (valid? (null? diagnostics))
+         (runtime-executed #f))))))

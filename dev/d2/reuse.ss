@@ -15,12 +15,12 @@
 (def Context. (.get Scope prototypes AuthoringContext))
 (def (s value) (if (symbol? value) (symbol->string value) value))
 (def (emit value) (display (json->string value)) (newline) (force-output))
-(def (wire-object pairs)
+(def (wire-object (pairs : :list))
   (def table (make-hash-table))
   (for-each (lambda (pair) (hash-put! table (car pair) (cdr pair))) pairs) table)
-(def (wire-rows objects slots)
+(def (wire-rows (objects : :list) (slots : :list)) => :list
   (map (lambda (value) (map (lambda (slot) (s (.ref value slot))) slots)) objects))
-(def (main (mode "describe"))
+(def (main (mode : :string := "describe"))
   (.get tao3k/agentic-ai-lab/dev/d2.init.exports std-make-spec)
   (if (equal? mode "describe")
     (emit (wire-object

@@ -9,7 +9,7 @@
         "funs-governance-graph.ss"
         "funs-subtree-mediation.ss"
         "org-contract/imports.ss")
-(export context-governance-host
+(export gov-owner-state context-governance-host
         context-governance-enroll-source!
         context-governance-enroll-import-graph!
         context-governance-resolve-source
@@ -21,18 +21,19 @@
 
 (defstruct gov-owner-state (owner query-host graph-id source-ids policy-digest mediation-state) final: #t)
 
-(def (text? v) (and (string? v) (< 0 (string-length v) 257)))
+(def (text? v) => :boolean (if (and (string? v) (< 0 (string-length v) 257)) #t #f))
 
-(def (state host)
+(def (state host) => gov-owner-state
   (unless (and (object? host) (.slot? host 'kind)
                (eq? (.ref host 'kind) 'context.governance-host.v1)
                (.slot? host 'private-runtime-state)
                (gov-owner-state? (.ref host 'private-runtime-state)))
     (error "Invalid Context Governance Host"))
   (let (s (.ref host 'private-runtime-state))
-    (unless (eq? (gov-owner-state-owner s) (current-thread))
-      (error "Context Governance Host requires its serialized owner thread"))
-    s))
+    (using (s :- gov-owner-state)
+      (unless (eq? (gov-owner-state-owner s) (current-thread))
+        (error "Context Governance Host requires its serialized owner thread"))
+      s)))
 
 (def (context-governance-host query-host seed policy-digest
                               (source-ids '()) (graph-id 'context/governance-live)
@@ -63,7 +64,7 @@
         (append (gov-owner-state-source-ids s) (list (string-copy sid)))))
     admitted))
 
-(def (context-governance-enroll-import-graph! host (import-graph :~ org-import-graph?))
+(def (context-governance-enroll-import-graph! host (import-graph :~ org-import-graph?)) => :list
   (unless (.ref import-graph 'contracts-passed?)
     (error "Cannot enroll OrgImportGraph whose contracts did not pass"
            (.ref import-graph 'entry-path)))
@@ -71,14 +72,14 @@
          (context-governance-enroll-source! host cut))
        (.ref import-graph 'ordered-cuts)))
 
-(def (context-governance-resolve-source host (source-id : :string)) => :string
+(def (context-governance-resolve-source host (source-id : :string))
   (let* ((s (state host))
          (qhost (gov-owner-state-query-host s))
          (canonical (normalize-confined-org-path "" source-id))
          (cut (context-query-current-source qhost canonical)))
     (.ref cut 'source)))
 
-(def (context-governance-source-resolver host)
+(def (context-governance-source-resolver host) => :procedure
   (state host)
   (lambda (path)
     (context-governance-resolve-source host path)))

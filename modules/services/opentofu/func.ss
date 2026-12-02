@@ -34,10 +34,10 @@
         (.o resource: (.o null_resource:
           (.o hello: (.o triggers: (.o message: (.get settings message))))))))))
 
-(def (ref value key (default #f))
+(def (ref value (key : :symbol) (default #f))
   (yuanxu-contract-object-ref value key default))
-(def (nullable schema) `((anyOf . (((type . "null")) ,schema))))
-(def (array-schema item declaration)
+(def (nullable (schema : :list)) => :list `((anyOf . (((type . "null")) ,schema))))
+(def (array-schema (item : :list) declaration)
   (append `((type . "array") (items . ,item))
           (filter-map (lambda (keys)
                         (let (bound (ref declaration (car keys)))
@@ -55,7 +55,8 @@
          `((type . "object") (additionalProperties . ,schema)))
         (else (error "unsupported nesting mode" mode))))
 
-(def (input-attribute? attr) (or (ref attr 'required) (ref attr 'optional)))
+(def (input-attribute? attr) => :boolean
+  (if (or (ref attr 'required) (ref attr 'optional)) #t #f))
 (def (attribute-schema attr)
   (when (ref attr 'write_only) (error "write-only semantics unsupported" attr))
   (let* ((nested (ref attr 'nested_type))
@@ -82,14 +83,14 @@
                  (collection-schema (ref (cdr row) 'nesting_mode)
                    (agentic-ai-lab-opentofu-block->schema (ref (cdr row) 'block)) (cdr row)))) blocks))))))
 
-(def (issue code location)
+(def (issue (code : :symbol) (location : :list))
   (.o reason: code path: location))
-(def (literal-string? value)
-  (and (string? value) (not (pregexp-match "[$%][{]" value))))
+(def (literal-string? value) => :boolean
+  (if (and (string? value) (not (pregexp-match "[$%][{]" value))) #t #f))
 
 ;; Returns (normalized-wire . diagnostics). It never fabricates provider hash
 ;; evidence. The generic JSON Schema Contract owns structural validation first.
-(def (walk-collection mode child value path declaration (literal-policy? #f) (admission? #f) (verify #f) (normalize #f))
+(def (walk-collection mode (child : :procedure) value (path : :list) declaration (literal-policy? #f) (admission? #f) (verify #f) (normalize #f))
   (cond
    ((equal? mode "single") (child value path))
    ((equal? mode "map")
@@ -124,13 +125,13 @@
                     '() (list (issue 'normalized-set-cardinality path)))))))))
    (else (error "unsupported nesting mode" mode))))
 
-(def (walk-rows rows transform)
+(def (walk-rows rows (transform : :procedure)) => :pair
   (let* ((rows (yuanxu-json-schema-candidate-rows rows))
          (parts (map (lambda (row) (cons (car row) (transform (car row) (cdr row)))) rows)))
     (cons (map (lambda (row) (cons (car row) (cadr row))) parts)
           (apply append (cons '() (map cddr parts))))))
 
-(def (walk-type type value path (admission? #f) (verify #f) (normalize #f))
+(def (walk-type type value (path : :list) (admission? #f) (verify #f) (normalize #f))
   (cond
    ((or (string? type) (yuanxu-json-schema-null? value)) (cons value '()))
    (else
@@ -148,7 +149,7 @@
         (walk-rows value (lambda (key item) (walk-type (ref child key) item (append path (list (yuanxu-contract-key->symbol key))) admission? verify normalize))))
        (else (error "unsupported cty constructor" type)))))))
 
-(def (walk-block block candidate path (admission? #f) (verify #f) (normalize #f))
+(def (walk-block block candidate (path : :list) (admission? #f) (verify #f) (normalize #f))
   (walk-rows candidate
     (lambda (key value)
       (let ((attr (ref (ref block 'attributes '()) key))

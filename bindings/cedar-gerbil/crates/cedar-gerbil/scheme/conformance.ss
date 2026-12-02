@@ -13,15 +13,12 @@
 
 (C-ffi-macrology)
 
-;; : (-> [String] Void)
 (def (main . _) (void))
-;; : (-> Char Digest)
-(def (digest digit) (string-append "sha256:" (make-string 64 digit)))
+(def (digest (digit : :char)) => :string (string-append "sha256:" (make-string 64 digit)))
 ;; : CedarSchemaDocument
 (def schema-document
   "{\"\":{\"entityTypes\":{\"User\":{},\"Job\":{}},\"actions\":{\"run\":{\"appliesTo\":{\"principalTypes\":[\"User\"],\"resourceTypes\":[\"Job\"],\"context\":{\"type\":\"Record\",\"attributes\":{\"approved\":{\"type\":\"Boolean\"},\"blocked\":{\"type\":\"Boolean\"}}}}}}}}")
 
-;; : (-> Unit CedarAuthoritySnapshot)
 (def (snapshot)
   (agentic-ai-lab-cedar-authority-snapshot
    (agentic-ai-lab-cedar-authority-context "runtime.authority" "runtime.context" 1 (digest #\2) 7 1 0)
@@ -39,20 +36,17 @@
    (agentic-ai-lab-cedar-entities "[]")
    [(agentic-ai-lab-cedar-runtime-capability "Action::\"run\"" 1)]))
 
-;; : (-> CedarPrincipal Boolean CedarAuthorizationRequest)
-(def (request principal blocked?)
+(def (request (principal : :string) (blocked? : :boolean))
   (agentic-ai-lab-cedar-authorization-request principal "Action::\"run\"" "Job::\"demo\""
    (.o (approved #t) (blocked blocked?)) (digest #\6)
    (agentic-ai-lab-cedar-runtime-handoff 1 #u8(10 20 30) (digest #\7) (digest #\0) (digest #\8) (digest #\9))))
 
-;; : (-> Unit RuntimeRoot)
 (def (project-snapshot)
   (with-catch (lambda (_) 0)
     (lambda ()
       (gerbil-rs-root-string
        (json->string (agentic-ai-lab-cedar-authority-snapshot->runtime (snapshot)))))))
-;; : (-> CedarPrincipal Boolean RuntimeRoot)
-(def (project-request principal blocked?)
+(def (project-request (principal : :string) (blocked? : :boolean))
   (with-catch (lambda (_) 0)
     (lambda ()
       (gerbil-rs-root-string (json->string

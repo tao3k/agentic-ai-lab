@@ -10,7 +10,7 @@
 (import (only-in :clan/poo/object .def .ref object?)
         )
 
-(export agentic-ai-lab-intent-boundary-prototype
+(export agentic-ai-lab-namespace-descriptor agentic-ai-lab-intent-boundary-prototype
         agentic-ai-lab-author-boundary-prototype
         agentic-ai-lab-graph-boundary-prototype
         agentic-ai-lab-semantic-boundary-prototype
@@ -131,52 +131,45 @@
   denies: '(scheme-policy-authorship)
   repairable-by-agent?: #f)
 
-;; : (-> AgenticAILabBoundaryLayerCandidate Boolean)
-(def (agentic-ai-lab-boundary-layer? layer)
-  (and (symbol? layer)
-       (member layer +agentic-ai-lab-boundary-layers+)
-       #t))
+(def (agentic-ai-lab-boundary-layer? layer) => :boolean
+  (if (and (symbol? layer)
+           (member layer +agentic-ai-lab-boundary-layers+))
+    #t #f))
 
-;; : (-> AgenticAILabBoundaryLayerCandidate Boolean)
-(def (agentic-ai-lab-agent-repair-boundary-layer? layer)
-  (and (symbol? layer)
-       (member layer +agentic-ai-lab-agent-repair-boundary-layers+)
-       #t))
+(def (agentic-ai-lab-agent-repair-boundary-layer? layer) => :boolean
+  (if (and (symbol? layer)
+           (member layer +agentic-ai-lab-agent-repair-boundary-layers+))
+    #t #f))
 
-;; : (-> AgenticAILabBoundaryPrototypeCandidate Boolean)
-(def (agentic-ai-lab-boundary-prototype? value)
-  (and (object? value)
-       (with-catch
-        (lambda (_failure) #f)
-        (lambda ()
-          (agentic-ai-lab-boundary-layer? (.ref value 'id))))))
+(def (agentic-ai-lab-boundary-prototype? value) => :boolean
+  (if (and (object? value)
+           (with-catch
+            (lambda (_failure) #f)
+            (lambda ()
+              (agentic-ai-lab-boundary-layer? (.ref value 'id)))))
+    #t #f))
 
-;; : (-> AgenticAILabBoundaryPrototype Symbol)
-(def (agentic-ai-lab-boundary-prototype-id prototype)
+(def (agentic-ai-lab-boundary-prototype-id (prototype :~ object?))
   (.ref prototype 'id))
 
-;; : (-> AgenticAILabBoundaryPrototype Alist)
-(def (agentic-ai-lab-boundary-prototype->alist prototype)
+(def (agentic-ai-lab-boundary-prototype->alist (prototype :~ object?)) => :list
   (list
    (cons 'id (.ref prototype 'id))
    (cons 'owns (.ref prototype 'owns))
    (cons 'denies (.ref prototype 'denies))
    (cons 'repairable-by-agent? (.ref prototype 'repairable-by-agent?))))
 
-;; : (-> Symbol [Symbol])
-(def (agentic-ai-lab-namespace-boundary-segments boundary)
+(def (agentic-ai-lab-namespace-boundary-segments (boundary : :symbol)) => :list
   (list
    (string->symbol +agentic-ai-lab-boundary-namespace-prefix+)
    boundary))
 
-;; : (-> Symbol (Or Symbol False))
-(def (agentic-ai-lab-boundary-default-repair-layer boundary)
+(def (agentic-ai-lab-boundary-default-repair-layer (boundary : :symbol))
   (if (agentic-ai-lab-agent-repair-boundary-layer? boundary)
     boundary
     #f))
 
-;; : (-> [Symbol] Symbol)
-(def (agentic-ai-lab-namespace-segments->symbol segments)
+(def (agentic-ai-lab-namespace-segments->symbol (segments : :list)) => :symbol
   (string->symbol
    (string-join
     (map symbol->string
@@ -203,43 +196,45 @@
   transparent: #t
   final: #t)
 
-;; : (-> AgenticAILabNamespaceDescriptor Symbol)
-(def (agentic-ai-lab-namespace-descriptor->symbol descriptor)
-  (agentic-ai-lab-namespace-segments->symbol
-   (agentic-ai-lab-namespace-descriptor-segments descriptor)))
+(def (agentic-ai-lab-namespace-descriptor->symbol
+      (descriptor : agentic-ai-lab-namespace-descriptor)) => :symbol
+  (using (descriptor :- agentic-ai-lab-namespace-descriptor)
+    (agentic-ai-lab-namespace-segments->symbol
+     (agentic-ai-lab-namespace-descriptor-segments descriptor))))
 
-;; : (-> AgenticAILabNamespaceDescriptor Alist)
-(def (agentic-ai-lab-namespace-descriptor->alist descriptor)
-  (list
-   (cons 'kind (agentic-ai-lab-namespace-descriptor-kind descriptor))
-   (cons 'boundary (agentic-ai-lab-namespace-descriptor-boundary descriptor))
-   (cons 'category (agentic-ai-lab-namespace-descriptor-category descriptor))
-   (cons 'module (agentic-ai-lab-namespace-descriptor-module descriptor))
-   (cons 'segments (agentic-ai-lab-namespace-descriptor-segments descriptor))
-   (cons 'namespace (agentic-ai-lab-namespace-descriptor->symbol descriptor))
-   (cons 'public? (agentic-ai-lab-namespace-descriptor-public? descriptor))
-   (cons 'repair-layer
-         (agentic-ai-lab-namespace-descriptor-repair-layer descriptor))))
+(def (agentic-ai-lab-namespace-descriptor->alist
+      (descriptor : agentic-ai-lab-namespace-descriptor)) => :list
+  (using (descriptor :- agentic-ai-lab-namespace-descriptor)
+    (list
+     (cons 'kind (agentic-ai-lab-namespace-descriptor-kind descriptor))
+     (cons 'boundary (agentic-ai-lab-namespace-descriptor-boundary descriptor))
+     (cons 'category (agentic-ai-lab-namespace-descriptor-category descriptor))
+     (cons 'module (agentic-ai-lab-namespace-descriptor-module descriptor))
+     (cons 'segments (agentic-ai-lab-namespace-descriptor-segments descriptor))
+     (cons 'namespace (agentic-ai-lab-namespace-descriptor->symbol descriptor))
+     (cons 'public? (agentic-ai-lab-namespace-descriptor-public? descriptor))
+     (cons 'repair-layer
+           (agentic-ai-lab-namespace-descriptor-repair-layer descriptor)))))
 
-;; : (-> Symbol Boolean)
-(def (agentic-ai-lab-public-category-allowed? category)
-  (and (symbol? category)
-       (not (member category +agentic-ai-lab-disallowed-public-categories+))))
+(def (agentic-ai-lab-public-category-allowed? category) => :boolean
+  (if (and (symbol? category)
+           (not (member category +agentic-ai-lab-disallowed-public-categories+)))
+    #t #f))
 
-;; : (-> Symbol [Symbol] AgenticAILabNamespaceDescriptor)
 (def (agentic-ai-lab-boundary-namespace boundary . maybe-tail)
-  (let (tail (if (null? maybe-tail) '() (car maybe-tail)))
-    (make-agentic-ai-lab-namespace-descriptor
-     'boundary
-     boundary
-     #f
-     #f
-     (append (agentic-ai-lab-namespace-boundary-segments boundary) tail)
-     #t
-     (agentic-ai-lab-boundary-default-repair-layer boundary))))
+  (using (boundary : :symbol)
+    (let (tail (if (null? maybe-tail) '() (car maybe-tail)))
+      (make-agentic-ai-lab-namespace-descriptor
+       'boundary
+       boundary
+       #f
+       #f
+       (append (agentic-ai-lab-namespace-boundary-segments boundary) tail)
+       #t
+       (agentic-ai-lab-boundary-default-repair-layer boundary)))))
 
-;; : (-> Symbol Symbol AgenticAILabNamespaceDescriptor)
-(def (agentic-ai-lab-category-module-namespace category module)
+(def (agentic-ai-lab-category-module-namespace (category : :symbol) (module : :symbol))
+     => agentic-ai-lab-namespace-descriptor
   (make-agentic-ai-lab-namespace-descriptor
    'category-module
    #f

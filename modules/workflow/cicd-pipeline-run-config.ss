@@ -18,8 +18,7 @@
 
 ;;; Pipeline runs are the tutorial-facing projection over check maps. They use
 ;;; the selected sandbox profile catalog so run status matches user config.
-;; : (-> [YuanxuCicdCheckMap] [PooSandboxProfile] [Alist])
-(def (agentic-ai-lab-user-workflow-cicd-pipeline-runs/add check-maps
+(def (agentic-ai-lab-user-workflow-cicd-pipeline-runs/add (check-maps : :list)
                                                      profile-catalog)
   (cond
    ((null? check-maps) '())
@@ -34,7 +33,6 @@
 
 ;;; Config-level pipeline runs expose "what would run" without duplicating the
 ;;; runtime command manifest or Marlin ABI surfaces.
-;; : (-> PooUserConfig [Alist])
 (def (agentic-ai-lab-user-config-workflow-cicd-pipeline-runs config)
   (let* ((selected-modules (yuanxu-user-config-modules config))
          (profile-catalog
@@ -45,8 +43,7 @@
 
 ;;; Result projections are derived from pipeline runs so presentation and tests
 ;;; see the same admission status that runtime handoff will consume.
-;; : (-> [YuanxuCicdCheckMap] [PooSandboxProfile] [Alist])
-(def (agentic-ai-lab-user-workflow-cicd-pipeline-results check-maps
+(def (agentic-ai-lab-user-workflow-cicd-pipeline-results (check-maps : :list)
                                                     profile-catalog)
   (cond
    ((null? check-maps) '())
@@ -61,7 +58,6 @@
 
 ;;; Config-level results are receipt-sized pipeline summaries. They remain
 ;;; handoff readiness data, not CI execution output.
-;; : (-> PooUserConfig [Alist])
 (def (agentic-ai-lab-user-config-workflow-cicd-pipeline-results config)
   (let* ((selected-modules (yuanxu-user-config-modules config))
          (profile-catalog

@@ -75,7 +75,7 @@
 (.defgeneric reconcile-detour-exit (detour exit-state anchor)
   (protocol DetourExitProtocol))
 
-(def (valid-declass-cert? cert)
+(def (valid-declass-cert? cert) => :boolean
   (cond
    ((eq? cert #t) #t)
    ((and (string? cert) (> (string-length cert) 0)) #t)
@@ -83,13 +83,14 @@
     (let ((p (opt-ref cert 'proposer #f))
           (d (opt-ref cert 'declassifier #f))
           (r (opt-ref cert 'recipient #f)))
-      (and (opt-ref cert 'admitted? #t)
-           (if (and p d r)
-             (and (not (equal? p d)) (not (equal? d r)) (not (equal? p r)))
-             #t))))
+      (if (and (opt-ref cert 'admitted? #t)
+               (if (and p d r)
+                 (and (not (equal? p d)) (not (equal? d r)) (not (equal? p r)))
+                 #t))
+        #t #f)))
    (else #f)))
 
-(def (monotonic-min-nat parent-val overlay-val default-val)
+(def (monotonic-min-nat parent-val overlay-val (default-val : :integer))
   (let* ((p (if (and (exact-integer? parent-val) (>= parent-val 0)) parent-val default-val))
          (o (if (and (exact-integer? overlay-val) (>= overlay-val 0)) overlay-val #f)))
     (if o (min p o) p)))
@@ -195,7 +196,7 @@
 (def (durable-reconcile-detour-exit detour exit-state anchor)
   (clos-call detour-exit-dispatcher detour exit-state anchor))
 
-(def (work-apply-overlay task overlay)
+(def (work-apply-overlay (task :~ object?) overlay)
   (let* ((parent-env (opt-ref task 'restriction-envelope #f))
          (overlay-env (opt-ref overlay 'restriction-envelope #f))
          (next-env (funflow-envelope-meet parent-env overlay-env))

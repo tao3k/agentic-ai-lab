@@ -27,8 +27,7 @@
 
 ;;; The first configured judge is the default runtime target so simple
 ;;; single-agent loops do not need an explicit governor role.
-;; : (-> List Symbol)
-(def (agentic-ai-lab-user-loop-engine-primary-agent agent-judges)
+(def (agentic-ai-lab-user-loop-engine-primary-agent (agent-judges : :list))
   (cond
    ((null? agent-judges) 'loop-governor-agent)
    ((and (pair? (car agent-judges))
@@ -39,24 +38,21 @@
 
 ;;; Human-audit declarations change admission state before any backend runtime
 ;;; receives the request; Scheme only records the waiting state.
-;; : (-> Alist Symbol)
-(def (agentic-ai-lab-user-loop-engine-intent-status intent)
+(def (agentic-ai-lab-user-loop-engine-intent-status (intent : :list)) => :symbol
   (if (null? (agentic-ai-lab-user-loop-engine-intent-ref intent 'human-audit '()))
     'admitted
     'waiting-human))
 
 ;;; Operation kind mirrors the same human gate so downstream receipts can be
 ;;; audited without inspecting the raw user module sections.
-;; : (-> Alist Symbol)
-(def (agentic-ai-lab-user-loop-engine-intent-operation-kind intent)
+(def (agentic-ai-lab-user-loop-engine-intent-operation-kind (intent : :list)) => :symbol
   (if (null? (agentic-ai-lab-user-loop-engine-intent-ref intent 'human-audit '()))
     'governor-judge
     'human-audit))
 
 ;;; Judge rows come from user flags, not a validated schema, so role lookup has
 ;;; to accept both list-shaped and dotted entries while keeping defaults stable.
-;; : (-> [Value] Symbol Value Value)
-(def (agentic-ai-lab-user-loop-engine-agent-judge-ref agent-judges role default-value)
+(def (agentic-ai-lab-user-loop-engine-agent-judge-ref (agent-judges : :list) (role : :symbol) default-value)
   (cond
    ((null? agent-judges) default-value)
    ((and (pair? (car agent-judges))
@@ -74,7 +70,6 @@
 
 ;;; Role/name normalization is shared by profile, harness, and session
 ;;; projection so every downstream row receives the same naming decision.
-;; : (-> Value MaybeAgentJudgeRef)
 (def (agentic-ai-lab-user-loop-engine-agent-judge-pair row)
   (and (pair? row)
        (symbol? (agentic-ai-lab-user-loop-engine-agent-judge-role row))
@@ -83,25 +78,21 @@
               (cons (agentic-ai-lab-user-loop-engine-agent-judge-role row)
                     (agentic-ai-lab-user-loop-engine-agent-judge-value tail))))))
 
-;; : (-> AgentJudgeRow Symbol)
-(def (agentic-ai-lab-user-loop-engine-agent-judge-role row)
+(def (agentic-ai-lab-user-loop-engine-agent-judge-role (row : :pair))
   (car row))
 
-;; : (-> AgentJudgeRow AgentJudgeTail)
-(def (agentic-ai-lab-user-loop-engine-agent-judge-tail row)
+(def (agentic-ai-lab-user-loop-engine-agent-judge-tail (row : :pair))
   (cdr row))
 
 ;;; Boundary: user loop engine agent judge value is the policy-visible edge for
 ;;; module-system, loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> AgentJudgeTail AgentJudgeValue)
 (def (agentic-ai-lab-user-loop-engine-agent-judge-value tail)
   (if (pair? tail) (car tail) tail))
 
 ;;; Invalid judge rows are skipped rather than repaired; malformed user config
 ;;; should stay visible in the original intent while projections remain total.
-;; : (-> [Value] [AgentJudgeRef])
-(def (agentic-ai-lab-user-loop-engine-agent-judge-pairs agent-judges)
+(def (agentic-ai-lab-user-loop-engine-agent-judge-pairs (agent-judges : :list))
   (cond
    ((null? agent-judges) '())
    ((agentic-ai-lab-user-loop-engine-agent-judge-pair (car agent-judges))
@@ -114,8 +105,7 @@
 
 ;;; Loop-engine agent boundaries use the first declared sandbox profile as a
 ;;; policy reference only. Actual sandbox realization remains backend-owned.
-;; : (-> Alist MaybeSymbol)
-(def (agentic-ai-lab-user-loop-engine-intent-primary-sandbox-profile intent)
+(def (agentic-ai-lab-user-loop-engine-intent-primary-sandbox-profile (intent : :list))
   (let (refs (agentic-ai-lab-user-loop-engine-intent-ref
               intent
               'sandbox-profile-refs
@@ -124,8 +114,7 @@
 
 ;;; Human audit is modeled as a named profile beside machine judges so agents
 ;;; can inspect the same profile/harness/session graph for both reviewer types.
-;; : (-> Alist [AgentProfileRef])
-(def (agentic-ai-lab-user-loop-engine-intent-agent-profile-refs intent)
+(def (agentic-ai-lab-user-loop-engine-intent-agent-profile-refs (intent : :list))
   (append
    (agentic-ai-lab-user-loop-engine-agent-judge-pairs
     (agentic-ai-lab-user-loop-engine-intent-ref intent 'agent-judges '()))
@@ -135,8 +124,7 @@
 
 ;;; The operation-level adapter is the only result-contract function that needs
 ;;; operation-kind. The full contract packet lives in loop-engine-result-contract.
-;; : (-> Alist Symbol)
-(def (agentic-ai-lab-user-loop-engine-intent-operation-result-contract intent)
+(def (agentic-ai-lab-user-loop-engine-intent-operation-result-contract (intent : :list))
   (if (eq? (agentic-ai-lab-user-loop-engine-intent-operation-kind intent)
            'human-audit)
     (agentic-ai-lab-user-loop-engine-intent-role-result-contract
@@ -148,8 +136,7 @@
 
 ;;; Workflow agreement is Funflow-owned data cached on the intent. The fallback
 ;;; keeps older loop-engine rows presentable while still using Funflow's rules.
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-user-loop-engine-intent-workflow-agreement intent)
+(def (agentic-ai-lab-user-loop-engine-intent-workflow-agreement (intent : :list))
   (agentic-ai-lab-user-loop-engine-intent-ref
    intent
    'workflow-agreement
@@ -160,8 +147,7 @@
 ;;; Runtime consumers may receive older intent rows without the agreement slot;
 ;;; this accessor makes sandbox readiness total and keeps snapshot/handoff code
 ;;; from re-encoding agreement shape in multiple places.
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-user-loop-engine-intent-sandbox-handoff-agreement intent)
+(def (agentic-ai-lab-user-loop-engine-intent-sandbox-handoff-agreement (intent : :list))
   (agentic-ai-lab-user-loop-engine-intent-ref
    intent
    'sandbox-handoff-agreement
@@ -185,8 +171,7 @@
 
 ;;; Runtime intent is the compact policy pointer embedded in profiles,
 ;;; harnesses, receipts, and operations before a backend materializes them.
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-user-loop-engine-intent-runtime-intent intent)
+(def (agentic-ai-lab-user-loop-engine-intent-runtime-intent (intent : :list)) => :list
   (list
    (cons 'runtime-handoff
          (agentic-ai-lab-user-loop-engine-intent-ref
@@ -267,8 +252,7 @@
 ;;; Policy projection is the loop-engine guardrail packet. It keeps governor,
 ;;; human audit, sandbox, budget, and observability rows together so Marlin sees
 ;;; one coherent handoff policy instead of scattered presentation fields.
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-user-loop-engine-intent-policy intent)
+(def (agentic-ai-lab-user-loop-engine-intent-policy (intent : :list)) => :list
   (list
    (cons 'governor
          (agentic-ai-lab-user-loop-engine-intent-ref intent 'governor '()))

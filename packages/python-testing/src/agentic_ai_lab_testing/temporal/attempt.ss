@@ -10,13 +10,13 @@
 
 (export main)
 
-(def (emit label value)
+(def (emit (label : :string) value)
   (display label)
   (display "\t")
   (write value)
   (newline))
 
-(def (event identity position parents modality committed?)
+(def (event (identity : :string) (position : :fixnum) (parents : :list) (modality : :symbol) (committed? : :boolean))
   (agentic-ai-lab-causal-event
    identity "study-subject" 'study-event
    (agentic-ai-lab-temporal-observation

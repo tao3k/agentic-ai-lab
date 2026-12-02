@@ -229,7 +229,6 @@
 
 ;;; Boundary: constructor accepts only descriptor-policy overrides.
 ;;; Runtime commands, timers, and connector handles belong to marlin-agent-core.
-;; : (-> Symbol String [Alist] LoopPatternDescriptor)
 (def (make-loop-pattern-descriptor name goal . maybe-overrides)
   (poo-core-role-object
    (slot-rows
@@ -239,114 +238,90 @@
      (if (null? maybe-overrides) '() (car maybe-overrides))))
    (supers loop-pattern-descriptor-prototype)))
 
-;; : (-> LoopPatternDescriptorCandidate Boolean)
-(def (loop-pattern-descriptor? descriptor)
-  (and (object? descriptor)
-       (eq? (loop-pattern-descriptor-slot descriptor 'kind #f)
-            'loop-pattern)))
+(def (loop-pattern-descriptor? descriptor) => :boolean
+  (if (and (object? descriptor)
+           (eq? (loop-pattern-descriptor-slot descriptor 'kind #f)
+                'loop-pattern))
+    #t #f))
 
-;; : (-> LoopPatternDescriptor Symbol LoopSlotValue LoopSlotValue)
-(def (loop-pattern-descriptor-slot descriptor slot default)
+(def (loop-pattern-descriptor-slot descriptor (slot : :symbol) default)
   (role-slot/default descriptor slot default))
 
 ;;; Boundary: loop alist ref is the policy-visible edge for loop behavior,
 ;;; keeping validation, lookup, or projection responsibilities centralized for
 ;;; callers.
-;; : (-> Alist Symbol AlistValue AlistValue)
-(def (loop-alist-ref alist key default)
+(def (loop-alist-ref (alist : :list) (key : :symbol) default)
   (cond
    ((assoc key alist) => cdr)
    (else default)))
 
-;; : (-> LoopPatternDescriptor Symbol)
 (def (loop-pattern-name descriptor)
   (loop-pattern-descriptor-slot descriptor 'name #f))
 
-;; : (-> LoopPatternDescriptor String)
 (def (loop-pattern-goal descriptor)
   (loop-pattern-descriptor-slot descriptor 'goal #f))
 
-;; : (-> LoopPatternDescriptor Symbol)
 (def (loop-pattern-level descriptor)
   (loop-pattern-descriptor-slot descriptor 'level #f))
 
-;; : (-> LoopPatternDescriptor Integer)
 (def (loop-pattern-priority descriptor)
   (loop-pattern-descriptor-slot descriptor 'priority #f))
 
-;; : (-> LoopPatternDescriptor [Value])
 (def (loop-pattern-watched-scope descriptor)
   (loop-pattern-descriptor-slot descriptor 'watched-scope '()))
 
-;; : (-> LoopPatternDescriptor [Value])
 (def (loop-pattern-non-goals descriptor)
   (loop-pattern-descriptor-slot descriptor 'non-goals '()))
 
-;; : (-> LoopPatternDescriptor Alist)
 (def (loop-pattern-schedule descriptor)
   (loop-pattern-descriptor-slot descriptor 'schedule '()))
 
-;; : (-> LoopPatternDescriptor Alist)
 (def (loop-pattern-state descriptor)
   (loop-pattern-descriptor-slot descriptor 'state '()))
 
-;; : (-> LoopPatternDescriptor Alist)
 (def (loop-pattern-budget descriptor)
   (loop-pattern-descriptor-slot descriptor 'budget '()))
 
-;; : (-> LoopPatternDescriptor Alist)
 (def (loop-pattern-isolation descriptor)
   (loop-pattern-descriptor-slot descriptor 'isolation '()))
 
-;; : (-> LoopPatternDescriptor [Value])
 (def (loop-pattern-skills descriptor)
   (loop-pattern-descriptor-slot descriptor 'skills '()))
 
-;; : (-> LoopPatternDescriptor [Value])
 (def (loop-pattern-connectors descriptor)
   (loop-pattern-descriptor-slot descriptor 'connectors '()))
 
-;; : (-> LoopPatternDescriptor Alist)
 (def (loop-pattern-maker descriptor)
   (loop-pattern-descriptor-slot descriptor 'maker '()))
 
-;; : (-> LoopPatternDescriptor Alist)
 (def (loop-pattern-checker descriptor)
   (loop-pattern-descriptor-slot descriptor 'checker '()))
 
-;; : (-> LoopPatternDescriptor Alist)
 (def (loop-pattern-safety descriptor)
   (loop-pattern-descriptor-slot descriptor 'safety '()))
 
-;; : (-> LoopPatternDescriptor Alist)
 (def (loop-pattern-observability descriptor)
   (loop-pattern-descriptor-slot descriptor 'observability '()))
 
-;; : (-> LoopPatternDescriptor [Symbol])
 (def (loop-pattern-policy-order descriptor)
   (loop-pattern-descriptor-slot descriptor 'policy-order '()))
 
-;; : (-> LoopPatternDescriptor Symbol)
 (def (loop-pattern-control-owner descriptor)
   (loop-pattern-descriptor-slot descriptor 'control-owner #f))
 
-;; : (-> LoopPatternDescriptor Symbol)
 (def (loop-pattern-execution-owner descriptor)
   (loop-pattern-descriptor-slot descriptor 'execution-owner #f))
 
-;; : (-> LoopPatternDescriptor Alist)
 (def (loop-pattern-metadata descriptor)
   (loop-pattern-descriptor-slot descriptor 'metadata '()))
 
-;; : (-> Symbol Boolean)
-(def (loop-pattern-level? level)
-  (and (memq level +loop-levels+) #t))
+(def (loop-pattern-level? level) => :boolean
+  (if (memq level +loop-levels+) #t #f))
 
 ;;; Boundary: loop pattern level rank is the policy-visible edge for loop
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Symbol Nat)
-(def (loop-pattern-level-rank level)
+(def (loop-pattern-level-rank level) => :fixnum
   (case level
     ((l1) 1)
     ((l2) 2)
@@ -354,31 +329,26 @@
     ((l3) 4)
     (else 0)))
 
-;; : (-> Symbol Symbol Boolean)
-(def (loop-pattern-level<=? lower upper)
+(def (loop-pattern-level<=? lower upper) => :boolean
   (<= (loop-pattern-level-rank lower)
       (loop-pattern-level-rank upper)))
 
-;; : (-> LoopPatternDescriptor Boolean)
-(def (loop-pattern-report-only? descriptor)
+(def (loop-pattern-report-only? descriptor) => :boolean
   (eq? (loop-pattern-level descriptor) 'l1))
 
-;; : (-> LoopPatternDescriptor Boolean)
-(def (loop-pattern-actionable? descriptor)
+(def (loop-pattern-actionable? descriptor) => :boolean
   (let (level (loop-pattern-level descriptor))
-    (and (loop-pattern-level? level)
-         (not (eq? level 'l1)))))
+    (if (and (loop-pattern-level? level)
+             (not (eq? level 'l1)))
+      #t #f)))
 
-;; : (-> LoopPatternDescriptor [Symbol])
 (def (loop-pattern-safety-human-gates descriptor)
   (loop-alist-ref (loop-pattern-safety descriptor) 'human-gates '()))
 
-;; : (-> LoopPatternDescriptor Symbol Boolean)
-(def (loop-pattern-human-gate-required? descriptor gate)
-  (and (memq gate (loop-pattern-safety-human-gates descriptor)) #t))
+(def (loop-pattern-human-gate-required? descriptor (gate : :symbol)) => :boolean
+  (if (memq gate (loop-pattern-safety-human-gates descriptor)) #t #f))
 
-;; : (-> LoopPatternDescriptor Alist)
-(def (loop-pattern-descriptor-projection-slots descriptor)
+(def (loop-pattern-descriptor-projection-slots descriptor) => :list
   (list (cons 'name (loop-pattern-name descriptor))
         (cons 'goal (loop-pattern-goal descriptor))
         (cons 'level (loop-pattern-level descriptor))
@@ -403,8 +373,7 @@
 ;;; Boundary: loop required field error is the policy-visible edge for loop
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Symbol FieldValue [ValidationError])
-(def (loop-required-field-error field value)
+(def (loop-required-field-error (field : :symbol) value) => :list
   (if value
     '()
     (list (list (cons 'field field)
@@ -413,8 +382,7 @@
 ;;; Boundary: loop field validation error unless is the policy-visible edge for
 ;;; loop behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Boolean Symbol Symbol FieldValue [ValidationError])
-(def (loop-field-validation-error/unless valid? field code value)
+(def (loop-field-validation-error/unless valid? (field : :symbol) (code : :symbol) value) => :list
   (if valid?
     '()
     (list (list (cons 'field field)
@@ -424,8 +392,7 @@
 ;;; Boundary: loop pattern validation errors fields is the policy-visible edge
 ;;; for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> LoopPatternDescriptor Alist [ValidationError])
-(def (loop-pattern-validation-errors/slots descriptor slots)
+(def (loop-pattern-validation-errors/slots descriptor (slots : :list))
   (loop-pattern-validation-errors/fields
    descriptor
    (loop-alist-ref slots 'name #f)
@@ -437,7 +404,6 @@
 ;;; Boundary: loop pattern validation errors fields is the policy-visible edge
 ;;; for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> LoopPatternDescriptor Symbol String Symbol Integer [Symbol] [ValidationError])
 (def (loop-pattern-validation-errors/fields descriptor name goal level priority policy-order)
   (if (loop-pattern-descriptor? descriptor)
     (append
@@ -460,7 +426,6 @@
       policy-order))
     (list '((field . descriptor) (code . not-loop-pattern-descriptor)))))
 
-;; : (-> LoopPatternDescriptor [ValidationError])
 (def (loop-pattern-validation-errors descriptor)
   (loop-pattern-validation-errors/slots
    descriptor
@@ -469,8 +434,7 @@
 ;;; Boundary: validate loop pattern descriptor slots is the policy-visible edge
 ;;; for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> LoopPatternDescriptor Alist LoopPatternDescriptor)
-(def (validate-loop-pattern-descriptor/slots descriptor slots)
+(def (validate-loop-pattern-descriptor/slots descriptor (slots : :list))
   (let (errors
         (loop-pattern-validation-errors/slots descriptor slots))
     (if (null? errors)
@@ -484,7 +448,6 @@
 ;;; Boundary: validate loop pattern descriptor fields is the policy-visible
 ;;; edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> LoopPatternDescriptor Symbol String Symbol Integer [Symbol] LoopPatternDescriptor)
 (def (validate-loop-pattern-descriptor/fields descriptor name goal level priority policy-order)
   (let (errors
         (loop-pattern-validation-errors/fields
@@ -497,7 +460,6 @@
        "invalid loop pattern descriptor"
        (list (cons 'errors errors))))))
 
-;; : (-> LoopPatternDescriptor LoopPatternDescriptor)
 (def (validate-loop-pattern-descriptor descriptor)
   (validate-loop-pattern-descriptor/slots
    descriptor
@@ -505,8 +467,7 @@
 
 ;;; Boundary: contract projection is inert data for Marlin.
 ;;; Invariant: no scheduler, connector, or worktree side effect happens here.
-;; : (-> LoopPatternDescriptor Alist)
-(def (loop-pattern-descriptor->contract descriptor)
+(def (loop-pattern-descriptor->contract descriptor) => :list
   (let ((name (loop-pattern-name descriptor))
         (goal (loop-pattern-goal descriptor))
         (level (loop-pattern-level descriptor))

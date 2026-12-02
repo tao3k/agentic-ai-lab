@@ -20,7 +20,7 @@
 (export agentic-ai-lab-module-selection-source-refs
         agentic-ai-lab-module-bundles-source-refs)
 
-(def (agentic-ai-lab-module-source-ref-metadata-ref source-ref key)
+(def (agentic-ai-lab-module-source-ref-metadata-ref source-ref (key : :symbol))
   (let (entry (assq key (yuanxu-module-source-ref-metadata source-ref)))
     (and entry (cdr entry))))
 
@@ -56,7 +56,7 @@
         (cons 'module-key (yuanxu-user-module-selection-key selection))
         (cons 'load-path (yuanxu-module-load-path-identity load-path)))))))
 
-(def (agentic-ai-lab-module-bundles-source-refs load-path module-bundles)
+(def (agentic-ai-lab-module-bundles-source-refs load-path (module-bundles : :list))
   (foldr append
          '()
          (map (lambda (selection)

@@ -23,8 +23,7 @@
 
 (def +agentic-ai-lab-tool-core-catalog-kind+ 'agentic-ai-lab.tool-core.catalog)
 
-;; : (-> [PooToolSpec] (Cons [Symbol] Integer))
-(def (agentic-ai-lab-tool-catalog-summary tools)
+(def (agentic-ai-lab-tool-catalog-summary (tools : :list)) => :pair
   (cons (map agentic-ai-lab-tool-spec-ref tools)
         (length tools)))
 
@@ -54,34 +53,29 @@
                           '()
                           (car maybe-metadata)))))))
 
-;; : (-> POOObject Boolean)
-(def (agentic-ai-lab-tool-catalog? value)
-  (and (object? value)
-       (eq? (agentic-ai-lab-tool-slot value 'kind #f)
-            +agentic-ai-lab-tool-core-catalog-kind+)))
+(def (agentic-ai-lab-tool-catalog? value) => :boolean
+  (if (and (object? value)
+           (eq? (agentic-ai-lab-tool-slot value 'kind #f)
+                +agentic-ai-lab-tool-core-catalog-kind+))
+    #t #f))
 
-;; : (-> PooToolCatalog Symbol)
-(def (agentic-ai-lab-tool-catalog-ref catalog)
+(def (agentic-ai-lab-tool-catalog-ref (catalog :~ agentic-ai-lab-tool-catalog?))
   (.ref catalog 'catalog-ref))
 
-;; : (-> PooToolCatalog [Symbol])
-(def (agentic-ai-lab-tool-catalog-tool-refs catalog)
+(def (agentic-ai-lab-tool-catalog-tool-refs (catalog :~ agentic-ai-lab-tool-catalog?))
   (.ref catalog 'tool-refs))
 
-;; : (-> PooToolCatalog Integer)
-(def (agentic-ai-lab-tool-catalog-tool-count catalog)
+(def (agentic-ai-lab-tool-catalog-tool-count (catalog :~ agentic-ai-lab-tool-catalog?))
   (.ref catalog 'tool-count))
 
-;; : (-> [PooToolSpec] Symbol MaybePooToolSpec)
-(def (agentic-ai-lab-tool-spec-find tools tool-ref)
+(def (agentic-ai-lab-tool-spec-find (tools : :list) (tool-ref : :symbol))
   (cond
    ((null? tools) #f)
    ((eq? (agentic-ai-lab-tool-spec-ref (car tools)) tool-ref) (car tools))
    (else
     (agentic-ai-lab-tool-spec-find (cdr tools) tool-ref))))
 
-;; : (-> PooToolCatalog Symbol MaybePooToolSpec)
-(def (agentic-ai-lab-tool-catalog-find catalog tool-ref)
+(def (agentic-ai-lab-tool-catalog-find (catalog :~ agentic-ai-lab-tool-catalog?) (tool-ref : :symbol))
   (agentic-ai-lab-tool-spec-find (.ref catalog 'tools) tool-ref))
 
 ;; : (-> PooToolCatalog Alist)

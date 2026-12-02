@@ -133,7 +133,7 @@
       (error "Forged Org source cut"))
     fresh))
 
-(def (space source nodes (window #f))
+(def (space source (nodes : :list) (window : :t := #f))
   (agentic-ai-lab-query-element-space
    (if window (digest (list 'context-org-descendant-space.v1 (.ref source 'semantic-digest) window))
        (.ref source 'semantic-digest))
@@ -141,7 +141,7 @@
    (map (lambda (n) (.ref n 'identity)) nodes)
    #t))
 
-(def (projections fields)
+(def (projections (fields : :list))
   (and
    (pair? fields)
    (.o
@@ -181,7 +181,7 @@
                                 version bound #f descendant-columns ContextOrgDescendantContract)))
     (.o (:: @ query) org-depth: max-depth)))
 
-(def (make-org-query sp literal-value key id version-value bound selected fields result-type)
+(def (make-org-query sp literal-value (key : :symbol) (id : :symbol) (version-value : :string) (bound : :fixnum) selected (fields : :list) result-type)
   (validate
      AgenticAILabQuery
      (.o
@@ -296,13 +296,13 @@
       (make-owner
        (current-thread) (make-hash-table) '() '() (make-change-feed) '())))
 
-(def (state host)
+(def (state host) => owner
   (let (s (.ref host 'private-owner))
     (unless (and (owner? s) (eq? (owner-thread s) (current-thread)))
       (error "Query Provider requires serialized owner"))
-    s))
+    (using (s :- owner) s)))
 
-(def (instant n)
+(def (instant (n : :fixnum))
   (agentic-ai-lab-temporal-instant
    (number->string n)
    "context-org"
@@ -310,7 +310,7 @@
    "source-owner"
    'observed))
 
-(def (journal revisions)
+(def (journal (revisions : :list))
   (agentic-ai-lab-temporal-evidence-journal "context-org-sources" "context-org" revisions))
 
 (def (context-query-journal host)
@@ -386,27 +386,27 @@
         (change-feed-drain! (owner-feed s)))
       (canonical-source src))))
 
-(def (context-query-withdraw! host id generation)
+(def (context-query-withdraw! host (id : :string) (generation : :fixnum))
   (let (old (context-query-current-source host id))
     (context-query-source! host (context-org-source id generation (.ref old 'source) #f))))
 
-(def (result-row fields values)
+(def (result-row (fields : :list) (vals : :list))
   (agentic-ai-lab-query-result-row
-   (car values)
+   (car vals)
    (map
     (lambda (field value)
       (agentic-ai-lab-query-result-cell field value))
     fields
-    values)))
+    vals)))
 
-(def (node-row fields n)
+(def (node-row (fields : :list) n)
   (result-row fields (map (lambda (k) (.ref n k)) fields)))
 
 
 ;;; Named Org-to-Fact refinement: each runtime fact binds the actual source digest,
 ;;; version, qualified Element and canonical result-row digest. Strings become
 ;;; symbol atoms because this ASCENT source profile accepts typed scalar atoms.
-(def (fact src row)
+(def (fact src row) => :list
   (list
    (string->symbol (.ref src 'source-digest))
    (.ref src 'generation)
@@ -417,7 +417,7 @@
 ;;; Run real ASCENT for each selected row and replay its positive proof through
 ;;; the existing admission adapter. Membership is proved; external source truth
 ;;; and tool authorization are deliberately separate admission obligations.
-(def (prove src rows source-nodes fields)
+(def (prove src (rows : :list) (source-nodes : :list) (fields : :list)) => :list
   (let (snapshot
         (reasoning-source-snapshot
          (.ref src 'semantic-digest)
@@ -465,7 +465,7 @@
      rows)))
 
 
-(def (path-step coordinates)
+(def (path-step (coordinates : :list))
   (match coordinates
     ([id kind start end]
      (.o identity: id element-kind: kind byte-start: start byte-end: end))))
@@ -473,7 +473,7 @@
 ;;; GQL selection -> runtime membership proof -> support -> Provider receipt.
 ;;; Source-content-identity in Query core hashes GQL text; the separate lineage
 ;;; below binds original Org bytes and its source/Contract revision as well.
-(def (execute src query source-journal seq)
+(def (execute src query source-journal (seq : :fixnum))
   (unless (.ref src 'active?)
     (error "Org source withdrawn"))
   (let* ((depth (and (.slot? query 'org-depth) (.ref query 'org-depth)))
@@ -645,32 +645,34 @@
 
 ;;; Final-use defense is independent of subscription delivery. Even a deliberately
 ;;; disabled subscriber cannot make an obsolete source/support current again.
-(def (context-query-current? host observed)
-  (with-catch
-   (lambda (e)
-     #f)
-   (lambda ()
-     (let* ((source (.ref observed 'source-cut))
-            (live (context-query-current-source host (.ref source 'identity)))
-            (program (.ref observed 'support-program))
-            (evaluation
-             (and
-              program
-              (agentic-ai-lab-temporal-support-evaluate
-               program
-               (context-query-journal host)
-               (instant (length (owner-journal (state host))))
-               #f
-               128))))
-       (and
-        (.ref live 'active?)
-        (equal? (.ref live 'semantic-digest) (.ref source 'semantic-digest))
-        (or
-         (not program)
-         (every
-          (lambda (c)
-            (eq? (.ref c 'status) 'supported))
-          (.ref evaluation 'conclusions))))))))
+(def (context-query-current? host observed) => :boolean
+  (if (with-catch
+       (lambda (e)
+         #f)
+       (lambda ()
+         (let* ((source (.ref observed 'source-cut))
+                (live (context-query-current-source host (.ref source 'identity)))
+                (program (.ref observed 'support-program))
+                (evaluation
+                 (and
+                  program
+                  (agentic-ai-lab-temporal-support-evaluate
+                   program
+                   (context-query-journal host)
+                   (instant (length (owner-journal (state host))))
+                   #f
+                   128))))
+           (and
+            (.ref live 'active?)
+            (equal? (.ref live 'semantic-digest) (.ref source 'semantic-digest))
+            (or
+             (not program)
+             (every
+              (lambda (c)
+                (eq? (.ref c 'status) 'supported))
+              (.ref evaluation 'conclusions)))))))
+    #t
+    #f))
 
 (def (context-query-history host)
   (let (s (state host))
@@ -701,7 +703,7 @@
 
 ;;; Rebuild a historical journal record from original Org bytes and typed Query
 ;;; input. The current source registry is not rolled back during this replay.
-(def (replay-record s recorded)
+(def (replay-record (s : owner) recorded)
   (let* ((cut (canonical-source (.ref recorded 'source-cut)))
          (known
            (find

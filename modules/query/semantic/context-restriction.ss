@@ -11,24 +11,26 @@
         agentic-ai-lab-context-restriction agentic-ai-lab-context-restriction-compose
         agentic-ai-lab-context-restriction-refinement agentic-ai-lab-context-flow-decision
         agentic-ai-lab-context-flow-decision-replay)
-(def (text? x) (and (string? x) (< 0 (string-length x) 257)))
-(def (names xs nonempty?)
+(def (text? x) => :boolean (if (and (string? x) (< 0 (string-length x) 257)) #t #f))
+(def (names xs (nonempty? : :boolean))
   (unless (and (list? xs) (<= (length xs) 128) (every text? xs)
                (or (not nonempty?) (pair? xs))
                (= (length xs) (length (delete-duplicates/hash xs))))
     (error "invalid bounded Context identities"))
   (list-sort string<? (map string-copy xs)))
-(def (digest x)
+(def (digest x) => :string
   (string-append "sha256:" (hex-encode (sha256 (string->utf8
     (call-with-output-string (lambda (p) (write x p))))))))
-(def (digest? x)
-  (and (string? x) (= (string-length x) 71)
-       (equal? (substring x 0 7) "sha256:")
-       (every (lambda (c) (or (char<=? #\0 c #\9) (char<=? #\a c #\f)))
-              (string->list (substring x 7 71)))))
-(def (shape? x k slots)
-  (and (object? x) (.slot? x 'kind) (eq? (.ref x 'kind) k)
-       (every (lambda (s) (.slot? x s)) slots)))
+(def (digest? x) => :boolean
+  (if (and (string? x) (= (string-length x) 71)
+           (equal? (substring x 0 7) "sha256:")
+           (every (lambda (c) (or (char<=? #\0 c #\9) (char<=? #\a c #\f)))
+                  (string->list (substring x 7 71))))
+    #t #f))
+(def (shape? x (k : :symbol) (slots : :list)) => :boolean
+  (if (and (object? x) (.slot? x 'kind) (eq? (.ref x 'kind) k)
+           (every (lambda (s) (.slot? x s)) slots))
+    #t #f))
 (define-type (AgenticAILabContextRestriction @ Type.)
   .element?: (lambda (x) (shape? x 'agentic-ai-lab.context-restriction.v1
     '(domain readers destinations provenance lease-start lease-end semantic-digest))))
@@ -55,7 +57,8 @@
                (.ref x 'destinations) (.ref x 'provenance) (.ref x 'lease-start) (.ref x 'lease-end)))
     (unless (equal? (.ref value 'semantic-digest) (.ref x 'semantic-digest))
       (error "Context restriction digest mismatch")) value))
-(def (subset? a b) (every (lambda (x) (member x b)) a))
+(def (subset? (a : :list) (b : :list)) => :boolean
+  (if (every (lambda (x) (member x b)) a) #t #f))
 (def (same-domain a b)
   (unless (equal? (.ref a 'domain) (.ref b 'domain)) (error "incomparable Context domains")))
 ;;; Reject widening or provenance removal. Declassification needs a separate
@@ -69,7 +72,7 @@
                  (<= (.ref a 'lease-start) (.ref b 'lease-start))
                  (<= (.ref b 'lease-end) (.ref a 'lease-end)))
       (error "Context refinement widens constraints or loses provenance")) b))
-(def (intersection a b) (filter (lambda (x) (member x b)) a))
+(def (intersection (a : :list) (b : :list)) (filter (lambda (x) (member x b)) a))
 (def (compose-two a b)
   (same-domain a b)
   (agentic-ai-lab-context-restriction (.ref a 'domain)

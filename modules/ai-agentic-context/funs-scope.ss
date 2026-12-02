@@ -9,7 +9,7 @@
         "types.ss" "objects.ss")
 (export agentic-ai-lab-ai-agentic-context-scope-admit
         agentic-ai-lab-ai-agentic-context-digest)
-(def (agentic-ai-lab-ai-agentic-context-digest x)
+(def (agentic-ai-lab-ai-agentic-context-digest x) => :string
   (string-append "sha256:" (hex-encode (sha256 (string->utf8
     (call-with-output-string (lambda (port) (write x port))))))))
 (def (freeze-context-scope spec)

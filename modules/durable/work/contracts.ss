@@ -212,12 +212,12 @@
 ;;; 3. Pure Utilities & Fenced Journal Helper
 ;;; ---------------------------------------------------------------------------
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
 
-(def (canonical-sha256 payload)
+(def (canonical-sha256 payload) => :string
   (string-append
    "sha256:"
    (hex-encode
@@ -225,7 +225,7 @@
      (string->utf8
       (call-with-output-string (lambda (port) (write payload port))))))))
 
-(def (journal-put-fenced! journal tx-id key value)
+(def (journal-put-fenced! journal (tx-id : :string) (key : :string) value)
   (if (journal-active? journal)
     (journal-put! journal key value)
     (begin

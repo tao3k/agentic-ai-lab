@@ -26,23 +26,20 @@
         agent-sandbox-request?
         agent-sandbox-request-ref)
 
-;; : (-> Symbol Symbol ValidationError)
-(def (agent-sandbox-request-validation-error field code)
+(def (agent-sandbox-request-validation-error (field : :symbol) (code : :symbol))
   (agent-sandbox-field-rows
    (field field)
    (code code)))
 
 ;;; Schema predicate is intentionally exact: bridge requests must use the
 ;;; normalized request vocabulary before backend-specific validation begins.
-;; : (-> AgentSandboxRequestSchemaCandidate Boolean)
-(def (agent-sandbox-request-schema? value)
+(def (agent-sandbox-request-schema? value) => :boolean
   (eq? value +agent-sandbox-request-schema+))
 
 ;;; Presence accepts any non-false value because backend refs and commands may
 ;;; be symbols, strings, or richer request payloads owned by later adapters.
-;; : (-> AgentSandboxRequiredFieldCandidate Boolean)
-(def (agent-sandbox-present? value)
-  (and value #t))
+(def (agent-sandbox-present? value) => :boolean
+  (if value #t #f))
 
 ;;; Request validation covers the bridge-stable fields that every backend needs
 ;;; before runtime dispatch. Policy payloads stay backend-owned alists.
@@ -82,15 +79,15 @@
 
 ;;; Request predicates keep bridge code honest without making Scheme validate
 ;;; backend-specific policy details that Marlin or Cube/nono integrations own.
-;; : (-> AgentSandboxRequestCandidate Boolean)
-(def (agent-sandbox-request? value)
-  (and (list? value)
-       (let (schema (assoc 'schema value))
-         (and schema
-              (eq? (cdr schema) +agent-sandbox-request-schema+)))))
+(def (agent-sandbox-request? value) => :boolean
+  (if (and (list? value)
+           (let (schema (assoc 'schema value))
+             (and schema
+                  (eq? (cdr schema) +agent-sandbox-request-schema+))))
+    #t
+    #f))
 
 ;;; Public request lookup gives bridge tests and future bindings one stable
 ;;; reader instead of duplicating raw alist access at every integration point.
-;; : (-> AgentSandboxRequest Symbol Value Value)
-(def (agent-sandbox-request-ref request key default)
+(def (agent-sandbox-request-ref request (key : :symbol) default)
   (agent-sandbox-alist-ref request key default))

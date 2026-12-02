@@ -44,12 +44,12 @@
 (def %receipt-kind 'poo-flow.temporal-causality.evidence-calibration-receipt)
 (def %tier-kind    'poo-flow.temporal-causality.causal-tier-receipt)
 
-(def (%text? x) (and (string? x) (> (string-length x) 0)))
-(def (%slots? value names)
-  (and (object? value) (every (lambda (name) (.slot? value name)) names)))
-(def (%bool->bit b) (if b 1 0))
+(def (%text? x) => :boolean (if (and (string? x) (> (string-length x) 0)) #t #f))
+(def (%slots? value (names : :list)) => :boolean
+  (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f))
+(def (%bool->bit (b : :boolean)) => :fixnum (if b 1 0))
 
-(def (%digest datum)
+(def (%digest datum) => :string
   (string-append
     "sha256:"
     (hex-encode
@@ -57,7 +57,7 @@
         (string->utf8
           (call-with-output-string (lambda (port) (write datum port))))))))
 
-(def (%extract-slot0-codes models rel-name)
+(def (%extract-slot0-codes (models : :list) (rel-name : :symbol))
   (let loop ((ms models) (acc '()))
     (if (null? ms)
       (reverse acc)
@@ -66,88 +66,94 @@
         (loop (cdr ms)
               (if (memv code acc) acc (cons code acc)))))))
 
-(def (%spec-shape? value)
-  (and (%slots? value
-                '(kind identity semantic-digest candidate-identity
-                       expected-artifact-digest receipt-artifact-digest
-                       expected-producer-digest receipt-producer-digest
-                       command-receipt-verified? hardware-receipt-verified?
-                       specification-verified? bitemporal-cone-clean?
-                       taint-clean?))
-       (eq? (.ref value 'kind) %spec-kind)
-       (every %text?
-              (list (.ref value 'identity)
-                    (.ref value 'semantic-digest)
-                    (.ref value 'candidate-identity)
-                    (.ref value 'expected-artifact-digest)
-                    (.ref value 'receipt-artifact-digest)
-                    (.ref value 'expected-producer-digest)
-                    (.ref value 'receipt-producer-digest)))
-       (every boolean?
-              (list (.ref value 'command-receipt-verified?)
-                    (.ref value 'hardware-receipt-verified?)
-                    (.ref value 'specification-verified?)
-                    (.ref value 'bitemporal-cone-clean?)
-                    (.ref value 'taint-clean?)))))
+(def (%spec-shape? value) => :boolean
+  (if (and (%slots? value
+                    '(kind identity semantic-digest candidate-identity
+                           expected-artifact-digest receipt-artifact-digest
+                           expected-producer-digest receipt-producer-digest
+                           command-receipt-verified? hardware-receipt-verified?
+                           specification-verified? bitemporal-cone-clean?
+                           taint-clean?))
+           (eq? (.ref value 'kind) %spec-kind)
+           (every %text?
+                  (list (.ref value 'identity)
+                        (.ref value 'semantic-digest)
+                        (.ref value 'candidate-identity)
+                        (.ref value 'expected-artifact-digest)
+                        (.ref value 'receipt-artifact-digest)
+                        (.ref value 'expected-producer-digest)
+                        (.ref value 'receipt-producer-digest)))
+           (every boolean?
+                  (list (.ref value 'command-receipt-verified?)
+                        (.ref value 'hardware-receipt-verified?)
+                        (.ref value 'specification-verified?)
+                        (.ref value 'bitemporal-cone-clean?)
+                        (.ref value 'taint-clean?))))
+    #t
+    #f))
 
 (define-type (PooFlowEvidenceCalibrationSpec @ Type.)
   .element?: %spec-shape?)
 
-(def (agentic-ai-lab-evidence-calibration-spec? value)
-  (element? PooFlowEvidenceCalibrationSpec value))
+(def (agentic-ai-lab-evidence-calibration-spec? value) => :boolean
+  (if (element? PooFlowEvidenceCalibrationSpec value) #t #f))
 
-(def (%receipt-shape? value)
-  (and (%slots? value
-                '(kind identity semantic-digest candidate-identity
-                       verdict admissible-verdicts hallucination-caught?
-                       broken-edges effective-score dusa-provenance
-                       lineage-audit release-authorized? runtime-executed?))
-       (eq? (.ref value 'kind) %receipt-kind)
-       (every %text?
-              (list (.ref value 'identity)
-                    (.ref value 'semantic-digest)
-                    (.ref value 'candidate-identity)))
-       (memq (.ref value 'verdict) '(promote calibrated-reject decline))
-       (list? (.ref value 'admissible-verdicts))
-       (every (lambda (v) (memq v '(promote calibrated-reject decline)))
-              (.ref value 'admissible-verdicts))
-       (boolean? (.ref value 'hallucination-caught?))
-       (list? (.ref value 'broken-edges))
-       (every symbol? (.ref value 'broken-edges))
-       (exact-integer? (.ref value 'effective-score))
-       (>= (.ref value 'effective-score) 0)
-       (list? (.ref value 'dusa-provenance))
-       (agentic-ai-lab-evidence-use-audit? (.ref value 'lineage-audit))
-       (eq? (.ref value 'release-authorized?) #f)
-       (eq? (.ref value 'runtime-executed?) #f)))
+(def (%receipt-shape? value) => :boolean
+  (if (and (%slots? value
+                    '(kind identity semantic-digest candidate-identity
+                           verdict admissible-verdicts hallucination-caught?
+                           broken-edges effective-score dusa-provenance
+                           lineage-audit release-authorized? runtime-executed?))
+           (eq? (.ref value 'kind) %receipt-kind)
+           (every %text?
+                  (list (.ref value 'identity)
+                        (.ref value 'semantic-digest)
+                        (.ref value 'candidate-identity)))
+           (memq (.ref value 'verdict) '(promote calibrated-reject decline))
+           (list? (.ref value 'admissible-verdicts))
+           (every (lambda (v) (memq v '(promote calibrated-reject decline)))
+                  (.ref value 'admissible-verdicts))
+           (boolean? (.ref value 'hallucination-caught?))
+           (list? (.ref value 'broken-edges))
+           (every symbol? (.ref value 'broken-edges))
+           (exact-integer? (.ref value 'effective-score))
+           (>= (.ref value 'effective-score) 0)
+           (list? (.ref value 'dusa-provenance))
+           (agentic-ai-lab-evidence-use-audit? (.ref value 'lineage-audit))
+           (eq? (.ref value 'release-authorized?) #f)
+           (eq? (.ref value 'runtime-executed?) #f))
+    #t
+    #f))
 
 (define-type (PooFlowEvidenceCalibrationReceipt @ Type.)
   .element?: %receipt-shape?)
 
-(def (agentic-ai-lab-evidence-calibration-receipt? value)
-  (element? PooFlowEvidenceCalibrationReceipt value))
+(def (agentic-ai-lab-evidence-calibration-receipt? value) => :boolean
+  (if (element? PooFlowEvidenceCalibrationReceipt value) #t #f))
 
-(def (%tier-receipt-shape? value)
-  (and (%slots? value
-                '(kind identity semantic-digest selected-tier admissible-tiers
-                       cone-dirty? dusa-provenance runtime-executed?))
-       (eq? (.ref value 'kind) %tier-kind)
-       (every %text? (list (.ref value 'identity) (.ref value 'semantic-digest)))
-       (memq (.ref value 'selected-tier)
-             '(tier-bypass tier-linear-delta tier-full-cold tier-decline))
-       (list? (.ref value 'admissible-tiers))
-       (every (lambda (t)
-                (memq t '(tier-bypass tier-linear-delta tier-full-cold tier-decline)))
-              (.ref value 'admissible-tiers))
-       (boolean? (.ref value 'cone-dirty?))
-       (list? (.ref value 'dusa-provenance))
-       (eq? (.ref value 'runtime-executed?) #f)))
+(def (%tier-receipt-shape? value) => :boolean
+  (if (and (%slots? value
+                    '(kind identity semantic-digest selected-tier admissible-tiers
+                           cone-dirty? dusa-provenance runtime-executed?))
+           (eq? (.ref value 'kind) %tier-kind)
+           (every %text? (list (.ref value 'identity) (.ref value 'semantic-digest)))
+           (memq (.ref value 'selected-tier)
+                 '(tier-bypass tier-linear-delta tier-full-cold tier-decline))
+           (list? (.ref value 'admissible-tiers))
+           (every (lambda (t)
+                    (memq t '(tier-bypass tier-linear-delta tier-full-cold tier-decline)))
+                  (.ref value 'admissible-tiers))
+           (boolean? (.ref value 'cone-dirty?))
+           (list? (.ref value 'dusa-provenance))
+           (eq? (.ref value 'runtime-executed?) #f))
+    #t
+    #f))
 
 (define-type (PooFlowCausalTierReceipt @ Type.)
   .element?: %tier-receipt-shape?)
 
-(def (agentic-ai-lab-causal-tier-receipt? value)
-  (element? PooFlowCausalTierReceipt value))
+(def (agentic-ai-lab-causal-tier-receipt? value) => :boolean
+  (if (element? PooFlowCausalTierReceipt value) #t #f))
 
 (def (agentic-ai-lab-evidence-calibration-spec
       id cid
@@ -198,7 +204,7 @@
       (set! acc (cons 'sha-mismatch acc)))
     acc))
 
-(def (%code->verdict code)
+(def (%code->verdict (code : :integer)) => :symbol
   (cond
     ((= code 2) 'promote)
     ((= code 1) 'calibrated-reject)
@@ -326,7 +332,7 @@
             (> sa sb))))
       promoted)))
 
-(def (%code->tier code)
+(def (%code->tier (code : :integer)) => :symbol
   (cond
     ((= code 1) 'tier-bypass)
     ((= code 2) 'tier-linear-delta)

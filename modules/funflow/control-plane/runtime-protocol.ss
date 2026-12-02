@@ -10,7 +10,7 @@
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/signatures
         (only-in :clan/poo/object .cc .get))
 
-(export AdapterResult RuntimeEnvelope RuntimeResponseLike RuntimeMetadata RequestId ArtifactHandle
+(export adapter-result runtime-response AdapterResult RuntimeEnvelope RuntimeResponseLike RuntimeMetadata RequestId ArtifactHandle
         (import: :tao3k/agentic-ai-lab/modules/funflow/control-plane/signatures)
         make-adapter-result
         adapter-result?
@@ -61,8 +61,7 @@
 ;; : (-> Unit Symbol)
 (def +runtime-command-descriptor-schema+ 'yuanxu.runtime-command-descriptor.v1)
 
-;; : (-> Symbol Symbol Alist)
-(def (runtime-response-family family-name schema)
+(def (runtime-response-family (family-name : :symbol) (schema : :symbol)) => :list
   (list (cons 'kind 'yuanxu-runtime-response-family)
         (cons 'name family-name)
         (cons 'schema schema)))
@@ -87,8 +86,7 @@
   transparent: #t
   final: #t)
 
-;; : (-> Alist Alist Alist)
-(def (runtime-response-family-metadata family metadata)
+(def (runtime-response-family-metadata (family : :list) (metadata : :list)) => :list
   (let* ((family-name (runtime-alist-ref family 'name #f))
          (schema (runtime-alist-ref family 'schema #f))
          (with-family
@@ -99,14 +97,13 @@
       with-family
       (cons (cons 'schema schema) with-family))))
 
-;; : (-> Alist RequestId Symbol Value ArtifactHandle Error Alist RuntimeResponse)
-(def (runtime-response-family-build family
+(def (runtime-response-family-build (family : :list)
                                     request-id
-                                    status
+                                    (status : :symbol)
                                     value
                                     artifact-handle
                                     error
-                                    metadata)
+                                    (metadata : :list)) => runtime-response
   (make-runtime-response
    request-id
    status
@@ -115,13 +112,16 @@
    error
    (runtime-response-family-metadata family metadata)))
 
-;; : (-> Alist RuntimeResponse Symbol Value Value)
-(def (runtime-response-family-ref family response key default)
-  (let (metadata (runtime-response-metadata response))
-    (if (eq? (runtime-alist-ref metadata 'response-family #f)
-             (runtime-alist-ref family 'name #f))
-      (runtime-alist-ref (runtime-response->alist response) key default)
-      default)))
+(def (runtime-response-family-ref (family : :list)
+                                  (response : runtime-response)
+                                  (key : :symbol)
+                                  default)
+  (using (response :- runtime-response)
+    (let (metadata (runtime-response-metadata response))
+      (if (eq? (runtime-alist-ref metadata 'response-family #f)
+               (runtime-alist-ref family 'name #f))
+        (runtime-alist-ref (runtime-response->alist response) key default)
+        default))))
 
 ;; : (-> RuntimeResponse Alist)
 (defpoo-core-receipt-projection
@@ -135,16 +135,16 @@
            (error (runtime-response-error response))
            (metadata (runtime-response-metadata response)))))
 
-;; : (-> AdapterResult [Alist] RuntimeResponse)
 (def (adapter-result->runtime-response result . maybe-metadata)
-  (runtime-response-family-build
-   +runtime-response-family+
-   (adapter-result-request-id result)
-   (adapter-result-status result)
-   (adapter-result-value result)
-   (adapter-result-artifact-handle result)
-   (adapter-result-error result)
-   (if (null? maybe-metadata) '() (car maybe-metadata))))
+  (using (result : adapter-result)
+    (runtime-response-family-build
+     +runtime-response-family+
+     (adapter-result-request-id result)
+     (adapter-result-status result)
+     (adapter-result-value result)
+     (adapter-result-artifact-handle result)
+     (adapter-result-error result)
+     (if (null? maybe-metadata) '() (car maybe-metadata)))))
 
 ;; : (-> AdapterResult Alist)
 (defpoo-core-receipt-projection
@@ -161,27 +161,26 @@
 ;;; Boundary: runtime alist ref is the policy-visible edge for core behavior,
 ;;; keeping validation, lookup, or projection responsibilities centralized for
 ;;; callers.
-;; : (-> Alist Symbol Value Value)
-(def (runtime-alist-ref alist key default)
+(def (runtime-alist-ref (alist : :list) (key : :symbol) default)
   (let (entry (assoc key alist))
     (if entry
       (cdr entry)
       default)))
 
-;; : (-> RuntimeResponse AdapterResult)
-(def (runtime-response->adapter-result response)
-  (make-adapter-result
-   (runtime-response-request-id response)
-   (runtime-response-status response)
-   (runtime-response-value response)
-   (runtime-response-artifact-handle response)
-   (runtime-response-error response)))
+(def (runtime-response->adapter-result (response : runtime-response)) => adapter-result
+  (using (response :- runtime-response)
+    (make-adapter-result
+     (runtime-response-request-id response)
+     (runtime-response-status response)
+     (runtime-response-value response)
+     (runtime-response-artifact-handle response)
+     (runtime-response-error response))))
 
-;; : (-> RuntimeResponseAlistCandidate Boolean)
-(def (runtime-response-alist? value)
-  (and (list? value)
-       (let (schema (assoc 'schema value))
-         (and schema (eq? (cdr schema) +runtime-response-schema+)))))
+(def (runtime-response-alist? value) => :boolean
+  (if (and (list? value)
+           (let (schema (assoc 'schema value))
+             (and schema (eq? (cdr schema) +runtime-response-schema+))))
+    #t #f))
 
 ;; : (-> Value Alist)
 (defpoo-core-receipt-projection
@@ -190,8 +189,7 @@
   (fields ((code 'invalid-runtime-response)
            (response response))))
 
-;; : (-> Alist Value AdapterResult)
-(def (invalid-runtime-response envelope response)
+(def (invalid-runtime-response (envelope : :list) response) => adapter-result
   (make-adapter-result
    (runtime-alist-ref envelope 'request-id #f)
    'failed
@@ -201,13 +199,14 @@
 
 ;;; Runtime command responses are normalized before the runner sees them, so
 ;;; callers can return either the durable schema or the internal adapter shape.
-;; : (-> Alist Value AdapterResult)
-(def (normalize-runtime-response envelope response)
+(def (normalize-runtime-response (envelope : :list) response) => adapter-result
   (cond
    ((adapter-result? response)
-    response)
+    (using (response :- adapter-result)
+      response))
    ((runtime-response? response)
-    (runtime-response->adapter-result response))
+    (using (response :- runtime-response)
+      (runtime-response->adapter-result response)))
    ((runtime-response-alist? response)
     (make-adapter-result
      (runtime-alist-ref response
@@ -223,8 +222,8 @@
     (invalid-runtime-response envelope response))))
 
 ;; References are opaque runtime identifiers, not untyped executable operations.
-(def (runtime-reference? value)
-  (or (not value) (symbol? value) (string? value) (pair? value)))
+(def (runtime-reference? value) => :boolean
+  (if (or (not value) (symbol? value) (string? value) (pair? value)) #t #f))
 (def RequestId (.cc Type. sexp: 'RuntimeRequestId '.element? runtime-reference?))
 (def ArtifactHandle (.cc Type. sexp: 'RuntimeArtifactHandle '.element? runtime-reference?))
 (def AdapterResult

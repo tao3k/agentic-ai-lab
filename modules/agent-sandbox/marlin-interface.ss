@@ -31,14 +31,12 @@
         agent-sandbox-execution-request->marlin-interface-manifest
         agent-sandbox-execution-request->marlin-admission-envelope)
 
-;; : (-> Symbol Symbol ValidationError)
-(def (agent-sandbox-marlin-validation-error field code)
+(def (agent-sandbox-marlin-validation-error (field : :symbol) (code : :symbol)) => :list
   (agent-sandbox-field-rows
    (field field)
    (code code)))
 
-;; : (-> Symbol ValidationError)
-(def (agent-sandbox-marlin-unsupported-backend-error backend-kind)
+(def (agent-sandbox-marlin-unsupported-backend-error backend-kind) => :list
   (agent-sandbox-field-rows
    (field 'backend-kind)
    (value backend-kind)
@@ -62,9 +60,8 @@
 (def +agent-sandbox-marlin-supported-backends+
   '(nono cube))
 
-;; : (-> Symbol Boolean)
-(def (agent-sandbox-marlin-supported-backend? backend-kind)
-  (and (memq backend-kind +agent-sandbox-marlin-supported-backends+) #t))
+(def (agent-sandbox-marlin-supported-backend? backend-kind) => :boolean
+  (if (memq backend-kind +agent-sandbox-marlin-supported-backends+) #t #f))
 
 ;; : (-> RuntimeManifest (U Symbol #f))
 (def (agent-sandbox-marlin-runtime-backend-kind runtime-manifest)
@@ -75,19 +72,16 @@
 
 ;;; Validation specs are first-class so runtime and admission validation share
 ;;; the same predicate contract shape instead of repeating anonymous lambdas.
-;; : (-> RequiredManifestField Boolean)
-(def (agent-sandbox-marlin-present? value)
-  (and value #t))
+(def (agent-sandbox-marlin-present? value) => :boolean
+  (if value #t #f))
 
 ;;; Boundary: schema predicates keep manifest version checks declarative.
 ;;; Each field spec can carry the expected symbol without closing over runtime IO.
-;; : (-> Symbol Predicate)
-(def (agent-sandbox-marlin-schema? expected)
+(def (agent-sandbox-marlin-schema? (expected : :symbol)) => :procedure
   (lambda (value)
     (eq? value expected)))
 
-;; : (-> Symbol Predicate FieldSpec)
-(def (agent-sandbox-marlin-field-spec field predicate)
+(def (agent-sandbox-marlin-field-spec (field : :symbol) (predicate : :procedure)) => :pair
   (cons field predicate))
 
 ;;; Marlin dispatch validation checks only the shared handoff envelope. Backend
@@ -156,22 +150,19 @@
 ;;; Boundary: agent sandbox marlin handoff kind is the policy-visible edge for
 ;;; sandbox behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> Symbol Symbol)
-(def (agent-sandbox-marlin-handoff-kind backend-kind)
+(def (agent-sandbox-marlin-handoff-kind backend-kind) => :symbol
   (cond
    ((eq? backend-kind 'nono) 'nono-c-binding)
    ((eq? backend-kind 'cube) 'cube-interface)
    (else 'unknown)))
 
-;; : (-> Symbol Boolean)
-(def (agent-sandbox-marlin-supported-handoff-kind? handoff-kind)
-  (and (memq handoff-kind '(nono-c-binding cube-interface)) #t))
+(def (agent-sandbox-marlin-supported-handoff-kind? handoff-kind) => :boolean
+  (if (memq handoff-kind '(nono-c-binding cube-interface)) #t #f))
 
 ;;; Handoff manifests must be non-empty alists; an empty list would validate the
 ;;; envelope while giving Marlin no backend contract to execute.
-;; : (-> MarlinHandoffManifestCandidate Boolean)
-(def (agent-sandbox-marlin-handoff-manifest? value)
-  (and (pair? value) (list? value)))
+(def (agent-sandbox-marlin-handoff-manifest? value) => :boolean
+  (if (and (pair? value) (list? value)) #t #f))
 
 ;;; Final Marlin handoff wraps the backend-owned manifest with uniform routing
 ;;; fields. Marlin can inspect `handoff-kind` before delegating to a runtime or

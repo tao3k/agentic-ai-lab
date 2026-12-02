@@ -25,7 +25,7 @@
    style-policy: AgenticAILabModuleStylePolicy))
 
 (def (make-agentic-ai-lab-contribution-module-load-path identity-value
-                                                  source-root-value)
+                                                        (source-root-value : :string))
   ;; A selected contribution owns its module names. Its source must win a
   ;; collision with a maintained module of the same name.
   (make-yuanxu-module-load-path

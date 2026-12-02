@@ -93,7 +93,7 @@
 
 ;;; `funflow-cicd` requires at least one declared pipeline/check-map. Plain
 ;;; non-Funflow refs remain valid but explicitly outside Funflow ownership.
-(def (yuanxu-funflow-workflow-agreement-diagnostics workflow-ref (check-maps : :list))
+(def (yuanxu-funflow-workflow-agreement-diagnostics workflow-ref (check-maps : :list)) => :list
   (cond
    ((and (eq? workflow-ref 'funflow-cicd)
          (null? check-maps))
@@ -104,7 +104,7 @@
       (workflow-ref workflow-ref))))
    (else '())))
 
-(def (yuanxu-funflow-workflow-agreement-summary (check-maps : :list))
+(def (yuanxu-funflow-workflow-agreement-summary (check-maps : :list)) => :list
   (yuanxu-product-field-rows
    (pipeline-count (length check-maps))
    (pipeline-names (map yuanxu-cicd-check-map-name check-maps))
@@ -116,7 +116,7 @@
 
 ;;; The agreement is report-only data that lets loop-engine handoff receipts
 ;;; prove whether a workflow ref is backed by a Funflow-owned pipeline.
-(def (yuanxu-funflow-workflow-agreement workflow-ref (check-maps : :list))
+(def (yuanxu-funflow-workflow-agreement workflow-ref (check-maps : :list)) => :list
   (let* ((diagnostics
           (yuanxu-funflow-workflow-agreement-diagnostics
            workflow-ref
@@ -145,19 +145,8 @@
 ;;; POO check and pipeline objects stay shallow: Funflow owns the public
 ;;; prototype surface, while sandbox profile refs and runtime descriptors remain
 ;;; unresolved until later module/object validation.
-;; : (forall (a) (-> String Boolean a Void))
 ;;; Funflow `:needs` names other checks in the same pipeline. Object/profile
 ;;; inheritance stays in `:inherits` so the two extension axes do not blur.
-;; : (-> [FunflowPipelineDependencyRefCandidate] Boolean)
-;;; Boundary: funflow optional metadata is the policy-visible edge for policy
-;;; behavior, keeping validation, lookup, or projection responsibilities
-;;; centralized for callers.
-;; : (forall (a) (-> Symbol a [Pair] [Pair]))
-;;; Boundary: funflow list metadata is the policy-visible edge for policy
-;;; behavior, keeping validation, lookup, or projection responsibilities
-;;; centralized for callers.
-;; : (-> Symbol List [Pair] [Pair])
-;; : (-> Symbol Symbol [Alist] YuanxuFunflowDagEdge)
 (def (yuanxu-funflow-dag-edge from to . maybe-metadata)
   (yuanxu-funflow-require "funflow DAG edge from must be a symbol"
                             (symbol? from)
@@ -176,7 +165,6 @@
                       (car maybe-metadata)))
     (cons 'runtime-executed #f))))
 
-;; : (-> Symbol MaybeSymbol MaybeSymbol MaybeSymbol [Alist] YuanxuFunflowCompositionStep)
 (def (yuanxu-funflow-composition-step step-kind check-name from to . maybe-metadata)
   (yuanxu-funflow-require "funflow composition step kind must be a symbol"
                             (symbol? step-kind)
@@ -250,8 +238,7 @@
   (projector yuanxu-funflow-composition-step->alist)
   (error-message "funflow composition step projection requires a list"))
 
-;; : (-> [YuanxuFunflowDagEdge] [Symbol] [Symbol] Pair)
-(def (yuanxu-funflow-edge-endpoint-summary/rev edges sources-rev targets-rev)
+(def (yuanxu-funflow-edge-endpoint-summary/rev (edges : :list) (sources-rev : :list) (targets-rev : :list))
   (if (null? edges)
     (cons (reverse sources-rev) (reverse targets-rev))
     (yuanxu-funflow-edge-endpoint-summary/rev
@@ -259,16 +246,14 @@
      (cons (.ref (car edges) 'from) sources-rev)
      (cons (.ref (car edges) 'to) targets-rev))))
 
-;; : (-> [YuanxuFunflowDagEdge] Alist)
-(def (yuanxu-funflow-edge-endpoint-summary edges)
+(def (yuanxu-funflow-edge-endpoint-summary (edges : :list)) => :list
   (let (summary
         (yuanxu-funflow-edge-endpoint-summary/rev edges '() '()))
     (list
      (cons 'sources (car summary))
      (cons 'targets (cdr summary)))))
 
-;; : (-> [Symbol] [Symbol] [Symbol])
-(def (yuanxu-funflow-nodes-not-in nodes blocked-nodes)
+(def (yuanxu-funflow-nodes-not-in (nodes : :list) (blocked-nodes : :list))
   (cond
    ((null? nodes) '())
    ((yuanxu-cicd-symbol-member? (car nodes) blocked-nodes)
@@ -277,15 +262,13 @@
     (cons (car nodes)
           (yuanxu-funflow-nodes-not-in (cdr nodes) blocked-nodes)))))
 
-;; : (-> Alist YuanxuFunflowDagEdge)
-(def (yuanxu-funflow-dependency-edge->dag-edge edge)
+(def (yuanxu-funflow-dependency-edge->dag-edge (edge : :list))
   (yuanxu-funflow-dag-edge
    (yuanxu-cicd-alist-ref edge 'from #f)
    (yuanxu-cicd-alist-ref edge 'to #f)
    (yuanxu-product-field-rows
     (source 'workflow-cicd-dependency-graph))))
 
-;; : (-> [Alist] [YuanxuFunflowDagEdge])
 (def (yuanxu-funflow-dependency-edges->dag-edges edges)
   (cond
    ((null? edges) '())
@@ -295,8 +278,7 @@
    (else
     (error "funflow dependency edges must be a list" edges))))
 
-;; : (-> Symbol YuanxuFunflowCompositionStep)
-(def (yuanxu-funflow-node->composition-step node)
+(def (yuanxu-funflow-node->composition-step (node : :symbol))
   (yuanxu-funflow-composition-step
    'arrow-node
    node
@@ -305,8 +287,7 @@
    (yuanxu-product-field-rows
     (source 'funflow-functional-kernel))))
 
-;; : (-> YuanxuFunflowDagEdge YuanxuFunflowCompositionStep)
-(def (yuanxu-funflow-edge->composition-step edge)
+(def (yuanxu-funflow-edge->composition-step (edge :~ yuanxu-funflow-dag-edge?))
   (yuanxu-funflow-composition-step
    'kleisli-bind
    #f
@@ -317,8 +298,7 @@
     (edge-composition-style
      (.ref edge 'composition-style)))))
 
-;; : (-> [Symbol] [YuanxuFunflowCompositionStep] [YuanxuFunflowCompositionStep])
-(def (yuanxu-funflow-node-composition-steps/rev nodes steps-rev)
+(def (yuanxu-funflow-node-composition-steps/rev (nodes : :list) (steps-rev : :list))
   (if (null? nodes)
     steps-rev
     (yuanxu-funflow-node-composition-steps/rev
@@ -326,8 +306,7 @@
      (cons (yuanxu-funflow-node->composition-step (car nodes))
            steps-rev))))
 
-;; : (-> [YuanxuFunflowDagEdge] [YuanxuFunflowCompositionStep] [YuanxuFunflowCompositionStep])
-(def (yuanxu-funflow-edge-composition-steps/rev edges steps-rev)
+(def (yuanxu-funflow-edge-composition-steps/rev (edges : :list) (steps-rev : :list))
   (if (null? edges)
     steps-rev
     (yuanxu-funflow-edge-composition-steps/rev
@@ -335,8 +314,7 @@
      (cons (yuanxu-funflow-edge->composition-step (car edges))
            steps-rev))))
 
-;; : (-> [Symbol] [YuanxuFunflowDagEdge] [YuanxuFunflowCompositionStep])
-(def (yuanxu-funflow-dag-composition-steps nodes edges)
+(def (yuanxu-funflow-dag-composition-steps (nodes : :list) (edges : :list)) => :list
   (reverse
    (yuanxu-funflow-edge-composition-steps/rev
     edges
@@ -424,8 +402,7 @@
            (runtime-owner (.ref plan 'runtime-owner))
            (runtime-executed (.ref plan 'runtime-executed)))))
 
-;; : (-> YuanxuFunflowPlan Alist)
-(def (yuanxu-funflow-plan->runtime-projection plan)
+(def (yuanxu-funflow-plan->runtime-projection plan) => :list
   (yuanxu-funflow-require
    "funflow runtime projection requires a plan"
    (yuanxu-funflow-plan? plan)
@@ -439,17 +416,9 @@
    (plan (yuanxu-funflow-plan->alist plan))
    (runtime-executed #f)))
 
-;; : (-> YuanxuFunflowCheckPrototype Alist)
-;; : (-> YuanxuFunflowCheckPrototype YuanxuCicdCheck)
-;;; Boundary: funflow poo checks to cicd checks is the policy-visible edge for
-;;; policy behavior, keeping validation, lookup, or projection responsibilities
-;;; centralized for callers.
-;; : (-> [YuanxuFunflowCheckPrototype] [YuanxuCicdCheck])
-;; : (-> YuanxuFunflowPipelinePrototype YuanxuCicdCheckMap)
 ;;; Functional DAGs are Funflow-owned POO objects derived from a pipeline. They
 ;;; keep the authoring model functional and inspectable while leaving runtime
 ;;; scheduling to Marlin.
-;; : (-> YuanxuCicdCheckMap YuanxuFunflowFunctionalDag)
 (def (yuanxu-funflow-check-map->functional-dag check-map)
   (yuanxu-funflow-require
    "funflow functional DAG requires a cicd check-map"
@@ -501,13 +470,11 @@
       (cons 'runtime-owner "marlin-agent-core")
       (cons 'runtime-executed #f)))))
 
-;; : (-> YuanxuFunflowPipelinePrototype YuanxuFunflowFunctionalDag)
 (def (yuanxu-funflow-poo-pipeline->functional-dag pipeline)
   (yuanxu-funflow-check-map->functional-dag
    (yuanxu-funflow-poo-pipeline->check-map pipeline)))
 
-;; : (-> Symbol [Symbol] [Alist])
-(def (yuanxu-funflow-source-map-rows flow-name stages)
+(def (yuanxu-funflow-source-map-rows (flow-name : :symbol) stages) => :list
   (cond
    ((null? stages) '())
    ((pair? stages)
@@ -520,8 +487,7 @@
    (else
     (error "funflow normalized-flow stages must be a list" stages))))
 
-;; : (-> YuanxuFunflowFunctionalDag Alist YuanxuFunflowNormalizedFlow)
-(def (yuanxu-funflow-functional-dag->normalized-flow dag metadata)
+(def (yuanxu-funflow-functional-dag->normalized-flow dag (metadata : :list))
   (yuanxu-funflow-require
    "funflow normalized-flow requires a functional DAG"
    (yuanxu-funflow-functional-dag? dag)
@@ -546,7 +512,6 @@
       (cons 'valid? (.ref dag 'valid?))
       (cons 'runtime-executed #f)))))
 
-;; : (-> YuanxuCicdCheckMap YuanxuFunflowNormalizedFlow)
 (def (yuanxu-funflow-check-map->normalized-flow check-map)
   (let* ((dag (yuanxu-funflow-check-map->functional-dag check-map))
          (metadata
@@ -555,12 +520,10 @@
            (check-map (yuanxu-cicd-check-map-name check-map)))))
     (yuanxu-funflow-functional-dag->normalized-flow dag metadata)))
 
-;; : (-> YuanxuFunflowPipelinePrototype YuanxuFunflowNormalizedFlow)
 (def (yuanxu-funflow-poo-pipeline->normalized-flow pipeline)
   (yuanxu-funflow-check-map->normalized-flow
    (yuanxu-funflow-poo-pipeline->check-map pipeline)))
 
-;; : (-> [Symbol] [Alist])
 (def (yuanxu-funflow-node-table-rows nodes)
   (cond
    ((null? nodes) '())
@@ -574,7 +537,6 @@
    (else
     (error "funflow plan nodes must be a list" nodes))))
 
-;; : (-> [YuanxuFunflowDagEdge] [Alist])
 (def (yuanxu-funflow-edge-table-rows edges)
   (cond
    ((null? edges) '())
@@ -584,7 +546,6 @@
    (else
     (error "funflow plan edges must be a list" edges))))
 
-;; : (-> YuanxuFunflowNormalizedFlow YuanxuFunflowPlan)
 (def (yuanxu-funflow-normalized-flow->plan flow)
   (yuanxu-funflow-require
    "funflow plan requires a normalized-flow"
@@ -617,12 +578,10 @@
       (cons 'runtime-owner "python-anyio")
       (cons 'runtime-executed #f)))))
 
-;; : (-> YuanxuCicdCheckMap YuanxuFunflowPlan)
 (def (yuanxu-funflow-check-map->plan check-map)
   (yuanxu-funflow-normalized-flow->plan
    (yuanxu-funflow-check-map->normalized-flow check-map)))
 
-;; : (-> YuanxuFunflowPipelinePrototype YuanxuFunflowPlan)
 (def (yuanxu-funflow-poo-pipeline->plan pipeline)
   (yuanxu-funflow-check-map->plan
    (yuanxu-funflow-poo-pipeline->check-map pipeline)))

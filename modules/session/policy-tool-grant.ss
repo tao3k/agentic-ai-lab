@@ -78,16 +78,18 @@
         runtime-executed: #f)))
 
 ;; The semantic grant is POO; wire rows are produced only by projection.
-(def (session-tool-grant-object? value)
-  (and (object? value) (.slot? value 'kind)
-       (eq? (.ref value 'kind) 'agentic-ai-lab.session.tool-grant)))
-(def (agentic-ai-lab-session-tool-grant? value)
-  (element? AgenticAILabSessionToolGrantContract value))
-(def (agentic-ai-lab-session-tool-grant-id grant) (.ref grant 'grant-id))
-(def (agentic-ai-lab-session-tool-grant-tool-ref grant) (.ref grant 'tool-ref))
-(def (agentic-ai-lab-session-tool-grant-actions grant) (.ref grant 'actions))
-(def (agentic-ai-lab-session-tool-grant-resource-refs grant) (.ref grant 'resource-refs))
-(def (agentic-ai-lab-session-tool-grant-trigger-refs grant) (.ref grant 'trigger-refs))
+(def (session-tool-grant-object? value) => :boolean
+  (if (and (object? value) (.slot? value 'kind)
+           (eq? (.ref value 'kind) 'agentic-ai-lab.session.tool-grant))
+    #t
+    #f))
+(def (agentic-ai-lab-session-tool-grant? value) => :boolean
+  (if (element? AgenticAILabSessionToolGrantContract value) #t #f))
+(def (agentic-ai-lab-session-tool-grant-id (grant :~ object?)) (.ref grant 'grant-id))
+(def (agentic-ai-lab-session-tool-grant-tool-ref (grant :~ object?)) (.ref grant 'tool-ref))
+(def (agentic-ai-lab-session-tool-grant-actions (grant :~ object?)) (.ref grant 'actions))
+(def (agentic-ai-lab-session-tool-grant-resource-refs (grant :~ object?)) (.ref grant 'resource-refs))
+(def (agentic-ai-lab-session-tool-grant-trigger-refs (grant :~ object?)) (.ref grant 'trigger-refs))
 
 (def AgenticAILabSessionToolGrantKindType
   (yuanxu-contract-value-type
@@ -107,7 +109,7 @@
   (yuanxu-contract-value-type
    'Boolean agentic-ai-lab-session-policy-boolean? 'Boolean))
 
-(def (agentic-ai-lab-session-tool-grant-slot-contract key slot value-type)
+(def (agentic-ai-lab-session-tool-grant-slot-contract (key : :symbol) (slot : :symbol) value-type)
   (yuanxu-contract-slot key slot value-type #t '()))
 
 (def AgenticAILabSessionToolGrantKindSlot
@@ -193,7 +195,6 @@
 ;;       # Result
 ;;       #t when every grant slot satisfies its contract.
 ;;     %
-;; : (-> Symbol Symbol Symbol Symbol [Symbol] [Symbol/String] [Symbol] Alist Boolean Boolean)
 (def (agentic-ai-lab-session-tool-grant-require-slots! kind
                                                  schema
                                                  grant-id
@@ -202,7 +203,7 @@
                                                  resource-refs
                                                  trigger-refs
                                                  metadata
-                                                 runtime-executed?)
+                                                 runtime-executed?) => :boolean
   (agentic-ai-lab-session-tool-grant-check-slot!
    AgenticAILabSessionToolGrantKindSlot
    kind)
@@ -232,20 +233,22 @@
    runtime-executed?)
   #t)
 
-;; : (-> PooSessionToolGrant Symbol Symbol Boolean)
-(def (agentic-ai-lab-session-tool-grant-allows? grant tool-ref action)
-  (and (agentic-ai-lab-session-tool-grant? grant)
-       (agentic-ai-lab-session-policy-match?
-        tool-ref
-        (list (agentic-ai-lab-session-tool-grant-tool-ref grant)))
-       (agentic-ai-lab-session-policy-match?
-        action
-        (agentic-ai-lab-session-tool-grant-actions grant))))
+(def (agentic-ai-lab-session-tool-grant-allows? grant tool-ref action) => :boolean
+  (if (and (agentic-ai-lab-session-tool-grant? grant)
+           (agentic-ai-lab-session-policy-match?
+            tool-ref
+            (list (agentic-ai-lab-session-tool-grant-tool-ref grant)))
+           (agentic-ai-lab-session-policy-match?
+            action
+            (agentic-ai-lab-session-tool-grant-actions grant)))
+    #t
+    #f))
 
-;; : (-> [PooSessionToolGrant] Symbol Symbol Boolean)
-(def (agentic-ai-lab-session-tool-grants-allow? grants tool-ref action)
-  (cond
-   ((null? grants) #f)
-   ((agentic-ai-lab-session-tool-grant-allows? (car grants) tool-ref action) #t)
-   (else
-    (agentic-ai-lab-session-tool-grants-allow? (cdr grants) tool-ref action))))
+(def (agentic-ai-lab-session-tool-grants-allow? (grants : :list) tool-ref action) => :boolean
+  (if (let loop ((remaining grants))
+        (cond
+         ((null? remaining) #f)
+         ((agentic-ai-lab-session-tool-grant-allows? (car remaining) tool-ref action) #t)
+         (else (loop (cdr remaining)))))
+    #t
+    #f))

@@ -505,142 +505,126 @@
      #f
      metadata)))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-session-policy-validation-receipt? value)
+(def (agentic-ai-lab-session-policy-validation-receipt? value) => :boolean
   (agentic-ai-lab-session-policy-validation-receipt-record? value))
 
 ;;; Keep these as named definitions so policy reports attach diagnostics to
 ;;; stable runtime bindings rather than a top-level accessor macro call.
-;; : (-> PooSessionPolicyValidationReceipt Symbol)
-(def (agentic-ai-lab-session-policy-validation-receipt-validation-id receipt)
+(def (agentic-ai-lab-session-policy-validation-receipt-validation-id
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-validation-id receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt Object)
-(def (agentic-ai-lab-session-policy-validation-receipt-effective-model-ref receipt)
+(def (agentic-ai-lab-session-policy-validation-receipt-effective-model-ref
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-effective-model-ref
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt Object)
 (def (agentic-ai-lab-session-policy-validation-receipt-effective-prompt-session-ref
-      receipt)
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-effective-prompt-session-ref
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt [Symbol])
 (def (agentic-ai-lab-session-policy-validation-receipt-effective-prompt-chunk-refs
-      receipt)
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-effective-prompt-chunk-refs
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt Object)
 (def (agentic-ai-lab-session-policy-validation-receipt-effective-isolation-mode
-      receipt)
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-effective-isolation-mode
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt Object)
 (def (agentic-ai-lab-session-policy-validation-receipt-effective-sandbox-profile-ref
-      receipt)
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-effective-sandbox-profile-ref
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt Object)
-(def (agentic-ai-lab-session-policy-validation-receipt-tool-catalog-ref receipt)
+(def (agentic-ai-lab-session-policy-validation-receipt-tool-catalog-ref
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-tool-catalog-ref receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt Boolean)
-(def (agentic-ai-lab-session-policy-validation-receipt-tool-catalog-valid? receipt)
+(def (agentic-ai-lab-session-policy-validation-receipt-tool-catalog-valid?
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-tool-catalog-valid?
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt [Symbol])
 (def (agentic-ai-lab-session-policy-validation-receipt-tool-catalog-policy-tool-refs
-      receipt)
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-tool-catalog-policy-tool-refs
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt [Symbol])
 (def (agentic-ai-lab-session-policy-validation-receipt-tool-catalog-resolved-tool-refs
-      receipt)
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-tool-catalog-resolved-tool-refs
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt [Symbol])
 (def (agentic-ai-lab-session-policy-validation-receipt-tool-catalog-unresolved-tool-refs
-      receipt)
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-tool-catalog-unresolved-tool-refs
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt [Symbol])
 (def (agentic-ai-lab-session-policy-validation-receipt-tool-catalog-allowed-attempt-tool-refs
-      receipt)
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-tool-catalog-allowed-attempt-tool-refs
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt [Symbol])
 (def (agentic-ai-lab-session-policy-validation-receipt-tool-catalog-unresolved-attempt-tool-refs
-      receipt)
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-tool-catalog-unresolved-attempt-tool-refs
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt Object)
-(def (agentic-ai-lab-session-policy-validation-receipt-memory-catalog-ref receipt)
+(def (agentic-ai-lab-session-policy-validation-receipt-memory-catalog-ref
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-memory-catalog-ref
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt Boolean)
-(def (agentic-ai-lab-session-policy-validation-receipt-memory-catalog-valid? receipt)
+(def (agentic-ai-lab-session-policy-validation-receipt-memory-catalog-valid?
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-memory-catalog-valid?
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt [Symbol])
 (def (agentic-ai-lab-session-policy-validation-receipt-memory-catalog-resolved-store-refs
-      receipt)
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-memory-catalog-resolved-store-refs
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt [Symbol])
 (def (agentic-ai-lab-session-policy-validation-receipt-memory-catalog-unresolved-store-refs
-      receipt)
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-memory-catalog-unresolved-store-refs
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt [Alist])
 (def (agentic-ai-lab-session-policy-validation-receipt-allowed-communication-channel-receipts
-      receipt)
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-allowed-communication-channel-receipts
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt [Alist])
 (def (agentic-ai-lab-session-policy-validation-receipt-denied-communication-channel-receipts
-      receipt)
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-denied-communication-channel-receipts
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt [Alist])
 (def (agentic-ai-lab-session-policy-validation-receipt-allowed-communication-receipts
-      receipt)
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-allowed-communication-receipts
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt [Alist])
 (def (agentic-ai-lab-session-policy-validation-receipt-denied-communication-receipts
-      receipt)
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-denied-communication-receipts
    receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt Boolean)
-(def (agentic-ai-lab-session-policy-validation-receipt-valid? receipt)
+(def (agentic-ai-lab-session-policy-validation-receipt-valid?
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-valid? receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt Integer)
-(def (agentic-ai-lab-session-policy-validation-receipt-diagnostic-count receipt)
+(def (agentic-ai-lab-session-policy-validation-receipt-diagnostic-count
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-diagnostic-count receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt [Alist])
-(def (agentic-ai-lab-session-policy-validation-receipt-diagnostics receipt)
+(def (agentic-ai-lab-session-policy-validation-receipt-diagnostics
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-diagnostics receipt))
 
-;; : (-> PooSessionPolicyValidationReceipt Boolean)
-(def (agentic-ai-lab-session-policy-validation-receipt-runtime-executed? receipt)
+(def (agentic-ai-lab-session-policy-validation-receipt-runtime-executed?
+      (receipt : agentic-ai-lab-session-policy-validation-receipt-record))
   (agentic-ai-lab-session-policy-validation-receipt-record-runtime-executed? receipt))

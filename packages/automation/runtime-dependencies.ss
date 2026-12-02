@@ -12,26 +12,28 @@
         (only-in :std/misc/process process-error? run-process run-process/batch))
 (export main)
 
-(def (git-revision? revision)
-  (and (string? revision) (= (string-length revision) 40)
-       (andmap (lambda (ch) (or (char<=? #\0 ch #\9) (char<=? #\a ch #\f)))
-               (string->list revision))))
+(def (git-revision? revision) => :boolean
+  (if (and (string? revision) (= (string-length revision) 40)
+           (andmap (lambda (ch) (or (char<=? #\0 ch #\9) (char<=? #\a ch #\f)))
+                   (string->list revision)))
+    #t #f))
 
-(def (missing-pinned-tree? failure directory revision)
-  (and (git-revision? revision)
-       (process-error? failure)
-       (match (Error-irritants failure)
-         (["git" _ settings]
-          (and (equal? (pgetq arguments: settings) (list "checkout" "-q" revision))
-               (equal? (pgetq directory: settings) directory)
-               (let (missing? #f)
-                 (run-process (list "git" "cat-file" "-e" (string-append revision "^{tree}"))
-                   directory: directory stderr-redirection: #t
-                   check-status: (lambda (status _) (set! missing? (not (zero? status)))))
-                 missing?)))
-         (else #f))))
+(def (missing-pinned-tree? failure (directory : :string) revision) => :boolean
+  (if (and (git-revision? revision)
+           (process-error? failure)
+           (match (Error-irritants failure)
+             (["git" _ settings]
+              (and (equal? (pgetq arguments: settings) (list "checkout" "-q" revision))
+                   (equal? (pgetq directory: settings) directory)
+                   (let (missing? #f)
+                     (run-process (list "git" "cat-file" "-e" (string-append revision "^{tree}"))
+                       directory: directory stderr-redirection: #t
+                       check-status: (lambda (status _) (set! missing? (not (zero? status)))))
+                     missing?)))
+             (else #f)))
+    #t #f))
 
-(def (install-pinned operation dependency directory revision)
+(def (install-pinned (operation : :procedure) (dependency : :string) (directory : :string) revision)
   (try (operation dependency)
     (catch (failure)
       (unless (missing-pinned-tree? failure directory revision)
@@ -45,7 +47,7 @@
       (unless (eq? operation pkg-update)
         (operation dependency)))))
 
-(def (prepare-pinned-source dependency package directory revision)
+(def (prepare-pinned-source (dependency : :string) (package : :string) (directory : :string) (revision : :string))
   (unless (file-exists? directory)
     (create-directory* (path-directory directory))
     (run-process/batch
@@ -57,7 +59,7 @@
   (unless (pkg-update dependency)
     (error "cannot bind pinned Gerbil package source" dependency)))
 
-(def (install-dependency! dependency)
+(def (install-dependency! (dependency : :string))
   (def parts (string-split dependency #\@))
   (def directory (path-expand (car parts) (pkg-root-dir)))
   (def revision (and (pair? (cdr parts)) (cadr parts)))
@@ -65,7 +67,7 @@
     (install-pinned pkg-update dependency directory revision))
   (install-pinned pkg-install dependency directory revision))
 
-(def (orgize-scheme-rust-dependency directory)
+(def (orgize-scheme-rust-dependency (directory : :string)) => :string
   ;; Orgize's native build imports Scheme Rust for its ABI check. Its Cargo
   ;; lock owns this build dependency revision.
   (def package "github.com/tao3k/gerbil-scheme-rust")
@@ -88,7 +90,7 @@
     (error "Orgize must lock one Scheme Rust revision" revisions))
   (string-append package "@" (car revisions)))
 
-(def (prepare-orgize-build! dependency package directory revision)
+(def (prepare-orgize-build! (dependency : :string) (package : :string) (directory : :string) revision)
   (if (file-exists? directory)
     (install-pinned pkg-update dependency directory revision)
     (prepare-pinned-source dependency package directory revision))
@@ -116,7 +118,7 @@
         (pkg-build package))
       (list-sort (lambda (left right) (> (car left) (car right))) ranked))))
 
-(def (prepare-dependencies! fetch-only?)
+(def (prepare-dependencies! (fetch-only? : :boolean))
   (def properties (call-with-input-file "gerbil.pkg" read))
   (def dependencies (pgetq depend: properties '()))
   (unless (and (list? dependencies) (andmap string? dependencies))

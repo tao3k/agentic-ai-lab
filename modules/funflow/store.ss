@@ -32,7 +32,7 @@
                  default-flow-declaration-registry flow-name flow-steps
                  flow-input-contract flow-output-contract))
 
-(export store-task-family-descriptor
+(export store-content-address-receipt store-task-family-descriptor
         +store-content-address-receipt-schema+
         make-store-task-family-registry
         store-enable-strategy
@@ -85,8 +85,7 @@
 ;;; Boundary: store task adapter dispatch is the policy-visible edge for
 ;;; workflow behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> Task AdapterOperation)
-(def (store-task-adapter-dispatch task)
+(def (store-task-adapter-dispatch (task :~ task?))
   (cond
    ((task-store-put? task) 'store-put)
    ((task-store-get? task) 'store-get)
@@ -109,7 +108,6 @@
 ;;; Boundary: make store task family registry is the policy-visible edge for
 ;;; workflow behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> [TaskFamilyRegistry] TaskFamilyRegistry)
 (def (make-store-task-family-registry . maybe-registry)
   (task-family-registry-extend
    (if (null? maybe-registry) default-task-family-registry (car maybe-registry))
@@ -118,17 +116,14 @@
 ;;; Boundary: capabilities with is the policy-visible edge for workflow
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (forall (a) (-> [a] [a] [a]))
-(def (store-values/tail values tail)
-  (foldr cons tail values))
+(def (store-values/tail (vals : :list) (tail : :list))
+  (foldr cons tail vals))
 
-;; : (-> [Symbol] Symbol [Symbol])
-(def (capabilities-with capability-set capability)
+(def (capabilities-with (capability-set : :list) (capability : :symbol))
   (if (memq capability capability-set)
     capability-set
     (store-values/tail capability-set (list capability))))
 
-;; : (-> Strategy Strategy)
 (def (store-enable-strategy strategy)
   (make-strategy (strategy-name strategy)
                  (capabilities-with (strategy-capabilities strategy) 'store)
@@ -138,15 +133,12 @@
 
 ;;; Store-aware strategies are opt-in wrappers over core strategy policy. Core
 ;;; stays unaware of Store/CAS while extension users get normal validation.
-;; : (-> Unit Strategy)
 (def (make-store-enabled-strategy)
   (store-enable-strategy (make-local-eager-strategy)))
 
-;; : (-> Unit Strategy)
 (def (make-cached-store-enabled-strategy)
   (store-enable-strategy (make-cached-local-eager-strategy)))
 
-;; : (-> RuntimeAdapter RuntimeAdapter)
 (def (make-store-enabled-adapter adapter)
   (make-runtime-adapter (runtime-adapter-name adapter)
                         (capabilities-with (runtime-adapter-capabilities adapter)
@@ -159,8 +151,7 @@
 ;;; Boundary: store option is the policy-visible edge for workflow behavior,
 ;;; keeping validation, lookup, or projection responsibilities centralized for
 ;;; callers.
-;; : (-> Alist Symbol Value Value)
-(def (store-option options key default)
+(def (store-option (options : :list) (key : :symbol) default)
   (let (entry (assoc key options))
     (if entry
       (cdr entry)
@@ -169,7 +160,6 @@
 ;;; Boundary: make store run config is the policy-visible edge for workflow
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> [Alist] RunConfig)
 (def (make-store-run-config . maybe-options)
   (let (options (if (null? maybe-options) '() (car maybe-options)))
     (make-run-config 'store-request-only
@@ -184,7 +174,6 @@
 ;;; Boundary: make store rust run config is the policy-visible edge for
 ;;; workflow behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> [Alist] RunConfig)
 (def (make-store-rust-run-config . maybe-options)
   (let* ((options (if (null? maybe-options) '() (car maybe-options)))
          (command (store-option options 'runtime-command #f)))
@@ -199,8 +188,7 @@
 
 ;;; Store operation accessors keep CAS semantics explicit at the extension
 ;;; boundary without requiring runners to destructure store request data.
-;; : (-> Task (U Symbol #f))
-(def (task-store-operation task)
+(def (task-store-operation (task :~ task?))
   (if (eq? (task-kind task) 'store)
     (task-request-operation task)
     #f))
@@ -208,24 +196,20 @@
 ;;; Boundary: task store payload is the policy-visible edge for workflow
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Task (U Payload #f))
-(def (task-store-payload task)
+(def (task-store-payload (task :~ task?))
   (if (eq? (task-kind task) 'store)
     (task-request-payload task)
     #f))
 
-;; : (-> Task Boolean)
-(def (task-store-put? task)
+(def (task-store-put? (task :~ task?)) => :boolean
   (eq? (task-store-operation task) 'put))
 
-;; : (-> Task Boolean)
-(def (task-store-get? task)
+(def (task-store-get? (task :~ task?)) => :boolean
   (eq? (task-store-operation task) 'get))
 
 ;;; Boundary: store flow primary task is the policy-visible edge for workflow
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Flow Task)
 (def (store-flow-primary-task flow)
   (let (steps (flow-steps flow))
     (if (and (pair? steps)
@@ -240,8 +224,7 @@
 
 ;;; Content address receipts are discovery artifacts: Rust/Marlin may use them
 ;;; to bind a real CAS store, while Scheme only records the declared hash fact.
-;; : (-> Flow Symbol Value StoreContentAddressReceipt)
-(def (store-flow->content-address-receipt flow address-algorithm content-address)
+(def (store-flow->content-address-receipt flow (address-algorithm : :symbol) content-address) => store-content-address-receipt
   (let (task (store-flow-primary-task flow))
     (make-store-content-address-receipt
      +store-content-address-receipt-schema+

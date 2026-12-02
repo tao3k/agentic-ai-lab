@@ -31,12 +31,12 @@
     (lambda (source visit)
       (for-each visit (vector-ref index source)))))
 
-(def (relation-projection left neighbors-of radix include-source?)
+(def (relation-projection left (neighbors-of : :procedure) (radix : :fixnum) (include-source? : :boolean))
   (let* ((dense? (<= radix 512))
          (bits (and dense? (make-u8vector (* radix radix) 0)))
          (sparse (and (not dense?) (make-hash-table)))
          (unique []))
-    (def (add-pair! pair)
+    (def (add-pair! (pair : :fixnum))
       (if dense?
         (when (= (u8vector-ref bits pair) 0)
           (u8vector-set! bits pair 1)
@@ -63,12 +63,12 @@
                     (hash-get sparse pair)))))
         (pairs (list-sort < unique)))))
 
-(def (relation-compose left neighbors-of radix include-source?)
+(def (relation-compose left (neighbors-of : :procedure) (radix : :fixnum) (include-source? : :boolean))
   (.ref (relation-projection left neighbors-of radix include-source?) 'pairs))
 
 ;;; Compose one frontier and retain only pairs absent from the accumulated
 ;;; relation. The caller owns repetition, bounds, and completion.
-(def (relation-delta-step frontier accumulated neighbors-of radix)
+(def (relation-delta-step frontier accumulated (neighbors-of : :procedure) (radix : :fixnum))
   (let* ((candidates
           (.call UIntTrieSet .<-list
                  (relation-compose frontier neighbors-of radix #f)))
@@ -93,7 +93,7 @@
          (frontier [])
          (all [])
          (count 0))
-    (def (add-pair! pair)
+    (def (add-pair! (pair : :fixnum)) => :boolean
       (if dense?
         (if (= (u8vector-ref bits pair) 1)
           #f
@@ -145,15 +145,15 @@
 ;;; The selected unit-weight Ascent path lattice: Dual<usize> joins competing
 ;;; paths by minimum distance. The frontier contains only newly discovered or
 ;;; improved pairs, and private storage is published through read-only slots.
-(def (relation-shortest-distance-projection source neighbors-of radix)
+(def (relation-shortest-distance-projection source (neighbors-of : :procedure) (radix : :fixnum))
   (let* ((dense? (<= radix 512))
          (distances (and dense? (make-vector (* radix radix) #f)))
          (sparse (and (not dense?) (make-hash-table)))
          (frontier [])
          (discovered []))
-    (def (lookup-distance pair)
+    (def (lookup-distance (pair : :fixnum))
       (if dense? (vector-ref distances pair) (hash-get sparse pair)))
-    (def (improve! pair depth)
+    (def (improve! (pair : :fixnum) (depth : :fixnum)) => :boolean
       (let (previous (lookup-distance pair))
         (if (and previous (<= previous depth))
           #f

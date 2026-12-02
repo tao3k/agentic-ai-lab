@@ -35,14 +35,12 @@
     output-policy
     metadata))
 
-;; : (-> Symbol Boolean)
-(def (agent-sandbox-request-builder-field? field)
-  (and (memq field +agent-sandbox-request-field-names+) #t))
+(def (agent-sandbox-request-builder-field? field) => :boolean
+  (if (memq field +agent-sandbox-request-field-names+) #t #f))
 
 ;;; Field contract errors catch typo-level interface mistakes before request
 ;;; normalization merges profile defaults into the runtime-facing shape.
-;; : (-> FieldAlist [ValidationError] [ValidationError])
-(def (agent-sandbox-request-field-contract-errors/rev fields errors-rev)
+(def (agent-sandbox-request-field-contract-errors/rev (fields : :list) (errors-rev : :list)) => :list
   (if (null? fields)
     errors-rev
     (let (error-row
@@ -53,8 +51,7 @@
          (cons error-row errors-rev)
          errors-rev)))))
 
-;; : (-> FieldAlist [ValidationError])
-(def (agent-sandbox-request-field-contract-errors fields)
+(def (agent-sandbox-request-field-contract-errors (fields : :list))
   (reverse
    (agent-sandbox-request-field-contract-errors/rev fields '())))
 
@@ -74,19 +71,16 @@
      (agent-sandbox-request-field-name field)
      'unsupported-field))))
 
-;; : (-> FieldEntry Symbol)
-(def (agent-sandbox-request-field-name field)
+(def (agent-sandbox-request-field-name (field : :pair))
   (car field))
 
-;; : (-> FieldDatum Symbol ValidationError)
-(def (agent-sandbox-request-field-error field code)
+(def (agent-sandbox-request-field-error field (code : :symbol))
   (list (cons 'field field)
         (cons 'code code)))
 
 ;;; Field validation is the first gate for the higher-level request macro:
 ;;; accepted fields are explicit, but value-level semantics remain request-owned.
-;; : (-> FieldAlist FieldAlist)
-(def (agent-sandbox-validate-request-fields fields)
+(def (agent-sandbox-validate-request-fields (fields : :list))
   (let (errors (agent-sandbox-request-field-contract-errors fields))
     (if (null? errors)
       fields

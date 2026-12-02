@@ -3,14 +3,16 @@
 (import (only-in :clan/poo/object .o .get .ref .slot?))
 (export GitOpsWorkingCopyPolicy gitops-provider-available?)
 
-(def (gitops-provider-available? availability provider)
-  (and (.slot? availability provider)
-       (eq? (.ref availability provider) #t)))
+(def (gitops-provider-available? availability (provider : :symbol)) => :boolean
+  (if (and (.slot? availability provider)
+           (eq? (.ref availability provider) #t))
+    #t #f))
 
 (def (gitops-default-working-copy-provider policy availability)
   (def allowed (.get policy allowed))
   (def preferred (.get policy preferred))
-  (def (available? provider) (gitops-provider-available? availability provider))
+  (def (available? (provider : :symbol)) => :boolean
+    (gitops-provider-available? availability provider))
   (if (and (memq preferred allowed) (available? preferred))
     preferred
     (find available? allowed)))

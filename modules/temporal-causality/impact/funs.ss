@@ -20,14 +20,14 @@
 (export agentic-ai-lab-temporal-impact-contrast
         agentic-ai-lab-temporal-intervention-window-audit)
 
-(def (text? value) (and (string? value) (> (string-length value) 0)))
-(def (digest datum)
+(def (text? value) => :boolean (if (and (string? value) (> (string-length value) 0)) #t #f))
+(def (digest datum) => :string
   (string-append "sha256:"
    (hex-encode (sha256 (string->utf8
     (call-with-output-string (lambda (port) (write datum port))))))))
 (def (sample-time sample) (.ref sample 'instant))
 (def (sample-coordinate sample) (.ref (sample-time sample) 'coordinate))
-(def (instant-row instant)
+(def (instant-row instant) => :list
   (list (.ref instant 'identity) (.ref instant 'domain-identity)
         (.ref instant 'coordinate) (.ref instant 'provenance-identity)
         (.ref instant 'modality)))

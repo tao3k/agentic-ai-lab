@@ -27,8 +27,7 @@
   (fields ((operation operation)
            (task (task-name task)))))
 
-;; : (-> TaskFamilyRegistry RuntimeAdapter Task ExecutionRequest AdapterResult)
-(def (adapter-result-for-task task-registry adapter task request)
+(def (adapter-result-for-task task-registry adapter task (request :~ execution-request?))
   (let ((operation (task-adapter-operation-in task-registry task)))
     (cond
      ((eq? operation 'store-put)
@@ -61,8 +60,7 @@
            (request-id (adapter-result-request-id adapter-result))
            (status (adapter-result-status adapter-result)))))
 
-;; : (-> RuntimeAdapter AdapterResult MaybeExecutionFailure)
-(def (adapter-result-failure adapter adapter-result)
+(def (adapter-result-failure adapter (adapter-result :~ adapter-result?))
   (cond
    ((adapter-result-error adapter-result)
     (control-plane-failure
@@ -81,16 +79,14 @@
    (else #f)))
 
 ;;; Adapter receipt status is the policy-visible edge for runtime handoff.
-;; : (-> MaybeExecutionFailure AdapterResult Symbol)
-(def (adapter-receipt-status failure adapter-result)
+(def (adapter-receipt-status failure (adapter-result :~ adapter-result?))
   (if failure
     'failed
     (adapter-result-status adapter-result)))
 
 ;;; Adapter evidence is derived after runtime handoff because only the adapter
 ;;; result knows the durable request id, status, and artifact handle.
-;; : (-> TaskFamilyRegistry Task AdapterResult AdapterEvidence)
-(def (adapter-result-evidence task-registry task adapter-result)
+(def (adapter-result-evidence task-registry task (adapter-result :~ adapter-result?)) => :list
   (list 'adapter-result
         (task-name task)
         (task-kind task)
@@ -101,8 +97,7 @@
 
 ;;; Local tasks keep strategy-owned cache policy; adapter-routed tasks record
 ;;; generic runtime evidence instead of pretending to know cache semantics.
-;; : (-> TaskFamilyRegistry Strategy Task Input AdapterResult CacheDecision)
-(def (adapter-cache-decision task-registry strategy task input adapter-result)
+(def (adapter-cache-decision task-registry strategy task input (adapter-result :~ adapter-result?))
   (if (task-adapter-routed?-in task-registry task)
     (adapter-result-evidence task-registry task adapter-result)
     (strategy-cache-decision strategy task input adapter-result)))

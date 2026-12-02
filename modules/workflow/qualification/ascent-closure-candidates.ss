@@ -14,21 +14,25 @@
 
 (export agentic-ai-lab-ascent-closure-candidates)
 
-(def (support<? left right)
-  (let loop ((left left) (right right))
-    (cond ((null? left) (pair? right))
-          ((null? right) #f)
-          ((< (car left) (car right)) #t)
-          ((> (car left) (car right)) #f)
-          (else (loop (cdr left) (cdr right))))))
+(def (support<? (left : :list) (right : :list)) => :boolean
+  (if (let loop ((left left) (right right))
+        (cond ((null? left) (pair? right))
+              ((null? right) #f)
+              ((< (car left) (car right)) #t)
+              ((> (car left) (car right)) #f)
+              (else (loop (cdr left) (cdr right)))))
+    #t
+    #f))
 
-(def (better-support? candidate current)
-  (or (not current)
-      (< (length candidate) (length current))
-      (and (= (length candidate) (length current))
-           (support<? candidate current))))
+(def (better-support? (candidate : :list) current) => :boolean
+  (if (or (not current)
+          (< (length candidate) (length current))
+          (and (= (length candidate) (length current))
+               (support<? candidate current)))
+    #t
+    #f))
 
-(def (source-index facts radix)
+(def (source-index (facts : :list) (radix : :fixnum))
   (let ((index (make-vector radix []))
         (nodes (make-hash-table))
         (ids (make-hash-table)))
@@ -51,7 +55,7 @@
       (hash-for-each (lambda (_ __) (set! node-count (+ node-count 1))) nodes)
       (values index node-count))))
 
-(def (shortest-supports index origin radix)
+(def (shortest-supports (index : :vector) (origin : :fixnum) (radix : :fixnum))
   (let ((best (make-vector radix #f)))
     (let loop ((frontier (list (cons origin []))))
       (unless (null? frontier)
@@ -74,7 +78,7 @@
           (loop (reverse next)))))
     best))
 
-(def (closure-candidates facts radix max-input-facts max-derived-pairs max-results)
+(def (closure-candidates (facts : :list) radix max-input-facts max-derived-pairs max-results)
   (unless (and (exact-integer? radix) (> radix 1)
                (exact-integer? max-input-facts) (> max-input-facts 0)
                (exact-integer? max-derived-pairs) (> max-derived-pairs 0)
@@ -121,6 +125,6 @@
           (candidates (if truncated? (take all max-results) all))))))
 
 (def (agentic-ai-lab-ascent-closure-candidates
-      source-facts radix max-input-facts max-derived-pairs max-results)
+      (source-facts : :list) radix max-input-facts max-derived-pairs max-results)
   (closure-candidates source-facts radix
                       max-input-facts max-derived-pairs max-results))

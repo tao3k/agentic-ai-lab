@@ -61,7 +61,6 @@
 ;;; Macro entry point: generated code supplies a thunk that materializes field
 ;;; data once, while the builder owns validation and request assembly.
 ;; | AgentSandboxRequestFieldsThunk = (-> Unit AgentSandboxRequestFields)
-;; : (-> AgentSandboxProfile AgentSandboxRequestFieldsThunk AgentSandboxRequest)
 ;; make-agent-sandbox-request-with
 ;;   : (-> AgentSandboxProfile AgentSandboxRequestFieldsThunk AgentSandboxRequest)
 ;;   | contract: thunk is evaluated once and must return request field data
@@ -72,7 +71,7 @@
 ;;   |   (lambda () '((command . "true"))))
 ;;   | ```
 ;;   | result: validated inert request alist for adapter handoff.
-(def (make-agent-sandbox-request-with profile fields-thunk)
+(def (make-agent-sandbox-request-with profile (fields-thunk : :procedure))
   (agent-sandbox-normalized-request profile (fields-thunk)))
 
 ;;; Named-field construction is the preferred typed contract for callers.

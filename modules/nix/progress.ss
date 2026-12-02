@@ -2,7 +2,7 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 (import (rename-in (only-in :tao3k/yuanxu/ops/progress make-test-progress-reader) (make-test-progress-reader make-core-test-progress-reader)) (only-in :tao3k/yuanxu/ops/progress execution-progress! progress-record))
 (export make-nix-progress-reader make-nix-test-progress-reader)
-(def (field record name) (and (hash-table? record) (hash-get record name)))
+(def (field record (name : :symbol)) (and (hash-table? record) (hash-get record name)))
 (def (make-nix-progress-reader observe: (observe #f))
   (unless (or (not observe) (procedure? observe))
     (error "Nix observation must be a procedure or false"))

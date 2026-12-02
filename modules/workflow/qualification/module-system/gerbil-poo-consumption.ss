@@ -38,7 +38,6 @@
 (def agentic-ai-lab-gerbil-poo-consumption-prototype
   (.o (kind 'gerbil-poo-consumption)))
 
-;; : (-> POOObject)
 (def (agentic-ai-lab-gerbil-poo-consumption-manifest)
   (.o (kind 'gerbil-poo-consumption)
       (provider-label +agentic-ai-lab-gerbil-poo-provider-label+)
@@ -47,7 +46,6 @@
       (required-api +agentic-ai-lab-gerbil-poo-required-api+)))
 
 ;; agentic-ai-lab-gerbil-poo-api-closed?
-;;   : (-> [Symbol] Boolean)
 ;;   | doc m%
 ;;       Verify that the observed Gerbil POO surface is exactly the required API.
 ;;
@@ -58,9 +56,11 @@
 ;;       ;; => #t
 ;;       ```
 ;;     %
-(def (agentic-ai-lab-gerbil-poo-api-closed? observed-api)
-  (and (= (length observed-api)
-          (length +agentic-ai-lab-gerbil-poo-required-api+))
-       (yuanxu-set-subset?
-        +agentic-ai-lab-gerbil-poo-required-api+
-        observed-api)))
+(def (agentic-ai-lab-gerbil-poo-api-closed? (observed-api : :list)) => :boolean
+  (if (and (= (length observed-api)
+              (length +agentic-ai-lab-gerbil-poo-required-api+))
+           (yuanxu-set-subset?
+            +agentic-ai-lab-gerbil-poo-required-api+
+            observed-api))
+    #t
+    #f))

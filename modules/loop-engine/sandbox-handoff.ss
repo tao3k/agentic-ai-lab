@@ -33,8 +33,7 @@
 
 ;;; Sandbox entries accept profile rows and per-use-case shorthand. Returning
 ;;; `#f` keeps malformed rows visible to unresolved-ref diagnostics.
-;; : (-> Value [Symbol] MaybeSymbol)
-(def (agentic-ai-lab-user-loop-engine-sandbox-entry-profile-ref entry use-case-names)
+(def (agentic-ai-lab-user-loop-engine-sandbox-entry-profile-ref entry (use-case-names : :list))
   (cond
    ((symbol? entry) entry)
    ((and (pair? entry)
@@ -51,18 +50,15 @@
 
 ;;; Profile ref membership is Boolean-normalized for deterministic duplicate
 ;;; filtering in profile-ref accumulation.
-;; : (-> Symbol [Symbol] Boolean)
-(def (agentic-ai-lab-user-loop-engine-profile-ref-member? value refs)
-  (and (member value refs) #t))
+(def (agentic-ai-lab-user-loop-engine-profile-ref-member? value (refs : :list)) => :boolean
+  (if (member value refs) #t #f))
 
 ;;; Profile refs preserve first declaration order. Later duplicates do not
 ;;; change the runtime handoff order.
-;; : (forall (a) (-> [a] [a] [a]))
-(def (agentic-ai-lab-user-loop-engine-values/tail values tail)
-  (foldr cons tail values))
+(def (agentic-ai-lab-user-loop-engine-values/tail (vals : :list) (tail : :list))
+  (foldr cons tail vals))
 
-;; : (-> MaybeSymbol [Symbol] [Symbol])
-(def (agentic-ai-lab-user-loop-engine-profile-ref-add value refs)
+(def (agentic-ai-lab-user-loop-engine-profile-ref-add value (refs : :list))
   (if (and value
            (not (agentic-ai-lab-user-loop-engine-profile-ref-member? value refs)))
     (agentic-ai-lab-user-loop-engine-values/tail refs (list value))
@@ -70,10 +66,9 @@
 
 ;;; Sandbox profile refs are collected from user rows without resolving the
 ;;; profile catalog so missing refs can be reported separately.
-;; : (-> [Value] [Symbol] [Symbol] [Symbol])
-(def (agentic-ai-lab-user-loop-engine-sandbox-profile-refs/add entries
-                                                         use-case-names
-                                                         refs)
+(def (agentic-ai-lab-user-loop-engine-sandbox-profile-refs/add (entries : :list)
+                                                         (use-case-names : :list)
+                                                         (refs : :list))
   (cond
    ((null? entries) refs)
    (else
@@ -86,8 +81,7 @@
        use-case-names)
       refs)))))
 
-;; : (-> Alist [Symbol])
-(def (agentic-ai-lab-user-loop-engine-sandbox-profile-refs intent)
+(def (agentic-ai-lab-user-loop-engine-sandbox-profile-refs (intent : :list))
   (agentic-ai-lab-user-loop-engine-sandbox-profile-refs/add
    (agentic-ai-lab-user-loop-engine-intent-ref intent 'sandbox '())
    (agentic-ai-lab-user-loop-engine-use-case-names intent)
@@ -95,16 +89,14 @@
 
 ;;; Sandbox profile lookup is intentionally catalog-only here; loop-engine
 ;;; projection must not construct or repair profiles during presentation.
-;; : (-> Symbol [PooSandboxProfile] MaybePooSandboxProfile)
-(def (agentic-ai-lab-user-loop-engine-sandbox-profile-ref->profile profile-ref
+(def (agentic-ai-lab-user-loop-engine-sandbox-profile-ref->profile (profile-ref : :symbol)
                                                              profile-catalog)
   (agentic-ai-lab-sandbox-profile-by-name profile-catalog profile-ref))
 
 ;;; Runtime summaries are optional evidence rows. Missing profiles are surfaced
 ;;; by the unresolved-ref scan instead of throwing inside this lookup.
-;; : (-> Symbol [PooSandboxProfile] MaybeAlist)
 (def (agentic-ai-lab-user-loop-engine-sandbox-profile-ref->runtime-summary
-      profile-ref
+      (profile-ref : :symbol)
       profile-catalog)
   (let (profile
         (agentic-ai-lab-user-loop-engine-sandbox-profile-ref->profile
@@ -114,9 +106,8 @@
 
 ;;; Handoff summaries follow the same optional lookup path as runtime summaries
 ;;; so presentation can report partial profile catalogs deterministically.
-;; : (-> Symbol [PooSandboxProfile] MaybeAlist)
 (def (agentic-ai-lab-user-loop-engine-sandbox-profile-ref->handoff-summary
-      profile-ref
+      (profile-ref : :symbol)
       profile-catalog)
   (let* ((profile
           (agentic-ai-lab-user-loop-engine-sandbox-profile-ref->profile
@@ -133,9 +124,7 @@
 
 ;;; Runtime summary collection preserves reference order and skips missing
 ;;; profiles; unresolved refs are recorded by a sibling diagnostic pass.
-;; : (forall (a b) (-> [a] [b] [Alist]))
-;; : (-> [Symbol] [PooSandboxProfile] [Alist])
-(def (agentic-ai-lab-user-loop-engine-sandbox-runtime-summaries refs profile-catalog)
+(def (agentic-ai-lab-user-loop-engine-sandbox-runtime-summaries (refs : :list) profile-catalog)
   (cond
    ((null? refs) '())
    ((agentic-ai-lab-user-loop-engine-sandbox-profile-ref->runtime-summary
@@ -153,9 +142,7 @@
 
 ;;; Handoff summary collection mirrors runtime summary collection so the two
 ;;; projections stay comparable in tests and presentation traces.
-;; : (forall (a b) (-> [a] [b] [Alist]))
-;; : (-> [Symbol] [PooSandboxProfile] [Alist])
-(def (agentic-ai-lab-user-loop-engine-sandbox-handoff-summaries refs profile-catalog)
+(def (agentic-ai-lab-user-loop-engine-sandbox-handoff-summaries (refs : :list) profile-catalog)
   (cond
    ((null? refs) '())
    ((agentic-ai-lab-user-loop-engine-sandbox-profile-ref->handoff-summary
@@ -173,8 +160,7 @@
 
 ;;; Unresolved refs are the safety channel for profile catalog holes. This keeps
 ;;; runtime handoff pure while still rejecting fake completeness in tests.
-;; : (-> [Symbol] [PooSandboxProfile] [Symbol])
-(def (agentic-ai-lab-user-loop-engine-sandbox-unresolved-profile-refs refs
+(def (agentic-ai-lab-user-loop-engine-sandbox-unresolved-profile-refs (refs : :list)
                                                                 profile-catalog)
   (cond
    ((null? refs) '())
@@ -192,23 +178,20 @@
 
 ;;; Invalid runtime summaries stay reportable facts. They are not filtered out
 ;;; of the intent because doctor and handoff agreement need the validation rows.
-;; : (-> [Alist] [Alist])
-(def (agentic-ai-lab-user-loop-engine-invalid-sandbox-runtime-summaries summaries)
+(def (agentic-ai-lab-user-loop-engine-invalid-sandbox-runtime-summaries (summaries : :list))
   (filter agentic-ai-lab-user-loop-engine-invalid-sandbox-runtime-summary?
           summaries))
 
-;; : (-> Alist Boolean)
-(def (agentic-ai-lab-user-loop-engine-invalid-sandbox-runtime-summary? summary)
+(def (agentic-ai-lab-user-loop-engine-invalid-sandbox-runtime-summary? (summary : :list)) => :boolean
   (not (agentic-ai-lab-user-loop-engine-intent-ref summary 'valid? #f)))
 
 ;;; Agreement diagnostics are aggregate rows so presentation and Testing Policy
 ;;; can report one actionable sandbox issue per loop intent, not one per mount.
-;; : (-> [Symbol] [Alist] [Alist] [Symbol] [Alist])
 (def (agentic-ai-lab-user-loop-engine-sandbox-handoff-agreement-diagnostics
-      refs
-      runtime-summaries
-      handoff-summaries
-      unresolved-refs)
+      (refs : :list)
+      (runtime-summaries : :list)
+      (handoff-summaries : :list)
+      (unresolved-refs : :list))
   (let ((invalid-runtime-summaries
          (agentic-ai-lab-user-loop-engine-invalid-sandbox-runtime-summaries
           runtime-summaries)))
@@ -243,12 +226,11 @@
 
 ;;; The agreement is the stable loop-engine view over sandbox readiness. It is
 ;;; report-only and total; invalid profiles become diagnostics instead of throws.
-;; : (-> [Symbol] [Alist] [Alist] [Symbol] Alist)
 (def (agentic-ai-lab-user-loop-engine-sandbox-handoff-agreement
-      refs
-      runtime-summaries
-      handoff-summaries
-      unresolved-refs)
+      (refs : :list)
+      (runtime-summaries : :list)
+      (handoff-summaries : :list)
+      (unresolved-refs : :list)) => :list
   (let* ((invalid-runtime-summaries
           (agentic-ai-lab-user-loop-engine-invalid-sandbox-runtime-summaries
            runtime-summaries))

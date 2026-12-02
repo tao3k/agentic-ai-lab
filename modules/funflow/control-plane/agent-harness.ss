@@ -10,7 +10,7 @@
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/receipt
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/projection-syntax)
 
-(export (import: :tao3k/agentic-ai-lab/modules/funflow/control-plane/agent-harness-vocabulary)
+(export yuanxu-agent-session yuanxu-agent-operation yuanxu-workflow-run yuanxu-dispatch-receipt yuanxu-runtime-snapshot (import: :tao3k/agentic-ai-lab/modules/funflow/control-plane/agent-harness-vocabulary)
         make-yuanxu-agent-profile
         yuanxu-agent-profile?
         yuanxu-agent-profile-name
@@ -107,8 +107,7 @@
 ;;; Boundary: agent harness alist ref is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Alist Symbol Value Value)
-(def (yuanxu-agent-harness-alist-ref entries key default-value)
+(def (yuanxu-agent-harness-alist-ref (entries : :list) (key : :symbol) default-value)
   (let (entry (assoc key entries))
     (if entry (cdr entry) default-value)))
 
@@ -276,9 +275,9 @@
            (metadata (yuanxu-agent-session-metadata session))
            (workflow-run? #f))))
 
-;; : (-> YuanxuAgentOperation Boolean)
-(def (yuanxu-agent-operation-delegated-task? operation)
-  (eq? (yuanxu-agent-operation-kind operation) 'task))
+(def (yuanxu-agent-operation-delegated-task? (operation : yuanxu-agent-operation)) => :boolean
+  (using (operation :- yuanxu-agent-operation)
+    (eq? (yuanxu-agent-operation-kind operation) 'task)))
 
 ;; : (-> YuanxuAgentOperation Alist)
 (defpoo-core-receipt-projection
@@ -362,8 +361,7 @@
 ;;; Boundary: receipt workflow status is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Symbol Symbol)
-(def (yuanxu-receipt-workflow-status status)
+(def (yuanxu-receipt-workflow-status (status : :symbol)) => :symbol
   (cond
    ((eq? status 'ok) 'completed)
    ((eq? status 'failed) 'errored)
@@ -384,20 +382,19 @@
            (adapter-request-count
             (receipt-adapter-request-count receipt)))))
 
-;; : (-> Receipt RunId YuanxuWorkflowRun)
-(def (yuanxu-receipt->workflow-run receipt run-id)
+(def (yuanxu-receipt->workflow-run (rcpt :~ receipt?) run-id) => yuanxu-workflow-run
   (make-yuanxu-workflow-run
    run-id
-   (receipt-flow receipt)
-   (receipt-input receipt)
-   (yuanxu-receipt-workflow-status (receipt-status receipt))
+   (receipt-flow rcpt)
+   (receipt-input rcpt)
+   (yuanxu-receipt-workflow-status (receipt-status rcpt))
    '()
    (list 'receipt-events run-id)
    '()
-   (receipt-output receipt)
-   (receipt-error receipt)
-   receipt
-   (yuanxu-receipt-workflow-run-metadata receipt)))
+   (receipt-output rcpt)
+   (receipt-error rcpt)
+   rcpt
+   (yuanxu-receipt-workflow-run-metadata rcpt)))
 
 ;; : (-> YuanxuWorkflowRun YuanxuRuntimeSnapshot)
 (defpoo-core-receipt-projection
@@ -407,21 +404,21 @@
            (event-stream-ref
             (yuanxu-workflow-run-event-stream-ref run)))))
 
-;; : (-> YuanxuWorkflowRun YuanxuRuntimeSnapshot)
-(def (yuanxu-workflow-run->snapshot run)
-  (make-yuanxu-runtime-snapshot
-   'workflow-run
-   (yuanxu-workflow-run-run-id run)
-   (yuanxu-workflow-run-status run)
-   (yuanxu-agent-harness-alist-ref
-    (yuanxu-workflow-run-metadata run)
-    'last-event-index
-    #f)
-   (yuanxu-workflow-run-result run)
-   (yuanxu-workflow-run-error run)
-   '((stage . workflow-run->snapshot)
-     (runtime-executed . #f))
-   (yuanxu-workflow-run-snapshot-details run)))
+(def (yuanxu-workflow-run->snapshot (run : yuanxu-workflow-run)) => yuanxu-runtime-snapshot
+  (using (run :- yuanxu-workflow-run)
+    (make-yuanxu-runtime-snapshot
+     'workflow-run
+     (yuanxu-workflow-run-run-id run)
+     (yuanxu-workflow-run-status run)
+     (yuanxu-agent-harness-alist-ref
+      (yuanxu-workflow-run-metadata run)
+      'last-event-index
+      #f)
+     (yuanxu-workflow-run-result run)
+     (yuanxu-workflow-run-error run)
+     '((stage . workflow-run->snapshot)
+       (runtime-executed . #f))
+     (yuanxu-workflow-run-snapshot-details run))))
 
 ;; : (-> YuanxuAgentSession YuanxuRuntimeSnapshot)
 (defpoo-core-receipt-projection
@@ -431,18 +428,18 @@
            (active-operation-id
             (yuanxu-agent-session-active-operation-id session)))))
 
-;; : (-> YuanxuAgentSession YuanxuRuntimeSnapshot)
-(def (yuanxu-agent-session->snapshot session)
-  (make-yuanxu-runtime-snapshot
-   'agent-session
-   (yuanxu-agent-session-name session)
-   (yuanxu-agent-session-status session)
-   (length (yuanxu-agent-session-operation-history session))
-   #f
-   #f
-   '((stage . agent-session->snapshot)
-     (runtime-executed . #f))
-   (yuanxu-agent-session-snapshot-details session)))
+(def (yuanxu-agent-session->snapshot (session : yuanxu-agent-session)) => yuanxu-runtime-snapshot
+  (using (session :- yuanxu-agent-session)
+    (make-yuanxu-runtime-snapshot
+     'agent-session
+     (yuanxu-agent-session-name session)
+     (yuanxu-agent-session-status session)
+     (length (yuanxu-agent-session-operation-history session))
+     #f
+     #f
+     '((stage . agent-session->snapshot)
+       (runtime-executed . #f))
+     (yuanxu-agent-session-snapshot-details session))))
 
 ;; : (-> YuanxuDispatchReceipt YuanxuRuntimeSnapshot)
 (defpoo-core-receipt-projection
@@ -453,15 +450,15 @@
            (target-session-id
             (yuanxu-dispatch-receipt-target-session-id receipt)))))
 
-;; : (-> YuanxuDispatchReceipt YuanxuRuntimeSnapshot)
-(def (yuanxu-dispatch-receipt->snapshot receipt)
-  (make-yuanxu-runtime-snapshot
-   'dispatch-receipt
-   (yuanxu-dispatch-receipt-dispatch-id receipt)
-   (yuanxu-dispatch-receipt-admission-status receipt)
-   #f
-   #f
-   #f
-   '((stage . dispatch-receipt->snapshot)
-     (runtime-executed . #f))
-   (yuanxu-dispatch-receipt-snapshot-details receipt)))
+(def (yuanxu-dispatch-receipt->snapshot (rcpt : yuanxu-dispatch-receipt)) => yuanxu-runtime-snapshot
+  (using (rcpt :- yuanxu-dispatch-receipt)
+    (make-yuanxu-runtime-snapshot
+     'dispatch-receipt
+     (yuanxu-dispatch-receipt-dispatch-id rcpt)
+     (yuanxu-dispatch-receipt-admission-status rcpt)
+     #f
+     #f
+     #f
+     '((stage . dispatch-receipt->snapshot)
+       (runtime-executed . #f))
+     (yuanxu-dispatch-receipt-snapshot-details rcpt))))

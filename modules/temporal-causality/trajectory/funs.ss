@@ -15,10 +15,10 @@
 (export agentic-ai-lab-temporal-trajectory-series
         agentic-ai-lab-temporal-trajectory-replay)
 
-(def (text? value) (and (string? value) (> (string-length value) 0)))
-(def (unique? values)
-  (= (length values) (length (delete-duplicates/hash values))))
-(def (digest datum)
+(def (text? value) => :boolean (if (and (string? value) (> (string-length value) 0)) #t #f))
+(def (unique? (items : :list)) => :boolean
+  (= (length items) (length (delete-duplicates/hash items))))
+(def (digest datum) => :string
   (string-append
    "sha256:"
    (hex-encode
@@ -29,7 +29,7 @@
 (def (sample-time sample) (.ref sample 'instant))
 (def (sample-coordinate sample)
   (.ref (sample-time sample) 'coordinate))
-(def (sample-row sample)
+(def (sample-row sample) => :list
   (let (instant (sample-time sample))
     (list (.ref instant 'identity) (.ref instant 'domain-identity)
           (.ref instant 'coordinate) (.ref instant 'provenance-identity)

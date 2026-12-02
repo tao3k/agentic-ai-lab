@@ -26,12 +26,14 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (org-source-cut? v)
-  (and (object? v) (.slot? v 'kind)
-       (eq? (.ref v 'kind) 'context.org-source.v1)
-       (eq? (.ref v 'active?) #t)))
+(def (org-source-cut? v) => :boolean
+  (if (and (object? v) (.slot? v 'kind)
+           (eq? (.ref v 'kind) 'context.org-source.v1)
+           (eq? (.ref v 'active?) #t))
+    #t
+    #f))
 
-(def (locate-governed-section source-text target-property-id)
+(def (locate-governed-section (source-text : :string) (target-property-id : :string))
   (let* ((props (agentic-ai-lab-ai-agentic-context-org-properties source-text))
          (bytes (string->utf8 source-text))
          (property (find (lambda (p)
@@ -76,7 +78,7 @@
   (agentic-ai-lab-strict-mediation-state
    (digest (list 'context-subtree-execution-root.v1 seed)) 0 '() revocation-epoch))
 
-(def (replacement-body-safe? header replacement-body target-property-id)
+(def (replacement-body-safe? (header : :string) (replacement-body : :string) (target-property-id : :string))
   (let (normalized (if (or (string-empty? replacement-body)
                            (char=? (string-ref replacement-body (- (string-length replacement-body) 1)) #\newline))
                      replacement-body
@@ -94,7 +96,7 @@
               (equal? (.ref (car sec-ids) 'value) target-property-id)
               normalized))))))
 
-(def (make-proposal-binding source-cut proposal policy-digest)
+(def (make-proposal-binding source-cut proposal (policy-digest : :string))
   (let* ((sid (.ref source-cut 'identity))
          (prop-id (.ref proposal 'target-property-id))
          (body (.ref proposal 'replacement-body))
@@ -110,7 +112,7 @@
      (.ref proposal 'session-id) 0 1 sid (.ref proposal 'base-generation)
      0 (u8vector-length (string->utf8 body)) payload-dig (.ref proposal 'lease-id))))
 
-(def (matched-affinity gov-graph sid proposal)
+(def (matched-affinity gov-graph (sid : :string) proposal)
   (find (lambda (it)
           (and (equal? (.ref it 'source-id) sid)
                (equal? (.ref it 'property-id) (.ref proposal 'target-property-id))
@@ -119,7 +121,7 @@
                gov-graph (.ref proposal 'agent-id) #f #f)
               'affinities)))
 
-(def (reject-token reason)
+(def (reject-token (reason : :symbol))
   (let ((accepted? #f))
     (.o accepted? reason)))
 
@@ -167,7 +169,7 @@
              (reason 'token-issued))
         (.o accepted? reason token semantic-root binding))))))
 
-(def (reject-commit mediation-state proposal reason (mediation-receipt #f))
+(def (reject-commit mediation-state proposal (reason : :symbol) (mediation-receipt : :t := #f))
   (let ((accepted? #f)
         (source-id (.ref proposal 'source-id))
         (target-property-id (.ref proposal 'target-property-id))
@@ -178,7 +180,7 @@
         before-subtree-digest mediation-state mediation-receipt)))
 
 (def (agentic-ai-lab-ai-agentic-context-subtree-commit
-      mediation-state live-gov-graph live-source-cut proposal token policy-digest now-tick)
+      mediation-state live-gov-graph live-source-cut proposal token (policy-digest : :string) (now-tick : :fixnum))
   (unless (and (agentic-ai-lab-ai-agentic-context-governance-graph-shape? live-gov-graph)
                (org-source-cut? live-source-cut)
                (agentic-ai-lab-ai-agentic-context-subtree-proposal-shape? proposal))

@@ -23,7 +23,7 @@
         agentic-ai-lab-temporal-watermark-replay
         agentic-ai-lab-temporal-watermark-cut-claim)
 
-(def (digest datum)
+(def (digest datum) => :string
   (string-append
    "sha256:"
    (hex-encode
@@ -68,7 +68,7 @@
 ;;; coverage identity must be verified separately, and late events may still
 ;;; require correction or reconciliation under the named policy.
 (def (agentic-ai-lab-temporal-watermark-cut-claim
-      watermark source partition sequence boundary)
+      watermark source partition sequence boundary) => :symbol
   (unless (and (string? source) (string? partition)
                (exact-integer? sequence) (>= sequence 0)
                (agentic-ai-lab-temporal-instant? boundary)

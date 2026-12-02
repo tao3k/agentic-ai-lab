@@ -120,7 +120,6 @@
              (slot runtime-backend)
              (slot metadata)))
 
-;; : (-> [PooToolSpecPrototype] [PooToolSpec])
 (def (agentic-ai-lab-tool-core-poo-specs->tool-specs specs)
   (cond
    ((null? specs) '())
@@ -138,16 +137,13 @@
              (value specs)
              (slot metadata)))
 
-;; : (-> [POOObject] [POOObject])
-(def (agentic-ai-lab-tool-core-poo-config-specs prototypes)
+(def (agentic-ai-lab-tool-core-poo-config-specs (prototypes : :list))
   (filter agentic-ai-lab-tool-core-poo-spec? prototypes))
 
-;; : (-> [POOObject] [POOObject])
-(def (agentic-ai-lab-tool-core-poo-config-catalogs prototypes)
+(def (agentic-ai-lab-tool-core-poo-config-catalogs (prototypes : :list))
   (filter agentic-ai-lab-tool-core-poo-catalog? prototypes))
 
-;; : (-> PooToolSpec Alist)
-(def (agentic-ai-lab-tool-core-catalog-manifest spec)
+(def (agentic-ai-lab-tool-core-catalog-manifest (spec :~ agentic-ai-lab-tool-spec?))
   (agentic-ai-lab-tool-handoff-manifest->alist
    (agentic-ai-lab-tool-handoff-manifest
     (string->symbol
@@ -156,8 +152,7 @@
       (symbol->string (agentic-ai-lab-tool-spec-ref spec))))
     spec)))
 
-;; : (-> [PooToolSpec] [Alist] [Alist])
-(def (agentic-ai-lab-tool-core-catalog-manifests/rev specs manifests-rev)
+(def (agentic-ai-lab-tool-core-catalog-manifests/rev (specs : :list) (manifests-rev : :list)) => :list
   (if (null? specs)
     manifests-rev
     (agentic-ai-lab-tool-core-catalog-manifests/rev
@@ -165,15 +160,13 @@
      (cons (agentic-ai-lab-tool-core-catalog-manifest (car specs))
            manifests-rev))))
 
-;; : (-> PooToolCatalog [Alist])
-(def (agentic-ai-lab-tool-core-catalog-manifests catalog)
+(def (agentic-ai-lab-tool-core-catalog-manifests (catalog :~ agentic-ai-lab-tool-catalog?))
   (reverse
    (agentic-ai-lab-tool-core-catalog-manifests/rev
     (.ref catalog 'tools)
     '())))
 
-;; : (-> [POOObject] Alist [UserModuleFlagEntry])
-(def (agentic-ai-lab-tool-core-poo-config-flags prototypes user-config)
+(def (agentic-ai-lab-tool-core-poo-config-flags (prototypes : :list) (user-config : :list)) => :list
   (let* ((specs
           (agentic-ai-lab-tool-core-poo-specs->tool-specs
            (agentic-ai-lab-tool-core-poo-config-specs prototypes)))

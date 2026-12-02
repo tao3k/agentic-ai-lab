@@ -17,7 +17,6 @@
 
 ;;; Boundary: rejection-rule symbols are stable proof atoms consumed by Lean/FFI fact rows.
 ;;; Risk: unknown failures must stop projection instead of silently producing an invalid proof rule.
-;; : (-> ControlPlaneHandoffFailure ControlPlaneHandoffRejectionRule)
 (def (agentic-ai-lab-control-plane-handoff-rejection-rule failure)
   (let (matches
         (filter (lambda (row) (eq? failure (car row)))
@@ -28,34 +27,34 @@
 
 ;;; Invariant: the handoff is accepted only when every boundary gate has accepted.
 ;;; Intent: keep the acceptance predicate separate from rejection-rule attribution.
-;; : (-> PolicyGateReady? CompositionAccepted? GraphContractOk? RuntimeOwnerExternal? ExecutionDeferred? ArtifactsDeclared? HandoffAccepted?)
 (def (agentic-ai-lab-control-plane-handoff-contract-accepted?
-      policy-ready
-      composition-accepted
-      graph-contract-ok
-      runtime-owner-external
-      execution-deferred
-      artifacts-declared)
-  (and policy-ready
-       composition-accepted
-       graph-contract-ok
-       runtime-owner-external
-       (foldr (lambda (gate accepted?)
-                (and gate accepted?))
-              #t
-              (list execution-deferred artifacts-declared))))
+      (policy-ready : :boolean)
+      (composition-accepted : :boolean)
+      (graph-contract-ok : :boolean)
+      (runtime-owner-external : :boolean)
+      (execution-deferred : :boolean)
+      (artifacts-declared : :boolean)) => :boolean
+  (if (and policy-ready
+           composition-accepted
+           graph-contract-ok
+           runtime-owner-external
+           (foldr (lambda (gate accepted?)
+                    (and gate accepted?))
+                  #t
+                  (list execution-deferred artifacts-declared)))
+    #t
+    #f))
 
 ;;; Boundary: this is the bounded alist projection for the external proof/runtime handoff.
 ;;; Optimization: internal control-plane objects stay upstream; only serialized proof fields cross this ABI.
-;; : (-> ProofFactId PolicyGateReady? CompositionAccepted? GraphContractOk? RuntimeOwnerExternal? ExecutionDeferred? ArtifactsDeclared? ControlPlaneHandoffFailure ControlPlaneHandoffProofFacts)
 (def (agentic-ai-lab-control-plane-handoff-contract->proof-facts
       fact-id
-      policy-ready
-      composition-accepted
-      graph-contract-ok
-      runtime-owner-external
-      execution-deferred
-      artifacts-declared
+      (policy-ready : :boolean)
+      (composition-accepted : :boolean)
+      (graph-contract-ok : :boolean)
+      (runtime-owner-external : :boolean)
+      (execution-deferred : :boolean)
+      (artifacts-declared : :boolean)
       rejection)
   (let ((accepted?
          (agentic-ai-lab-control-plane-handoff-contract-accepted?

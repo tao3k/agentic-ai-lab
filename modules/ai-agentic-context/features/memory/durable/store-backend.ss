@@ -101,43 +101,40 @@
     negotiation
     runtime-executed))
 
-;; : (forall (a) (-> Alist Symbol a a))
-(def (agentic-ai-lab-durable-runtime-backend-option options key default-value)
+(def (agentic-ai-lab-durable-runtime-backend-option (options : :list) (key : :symbol) default-value)
   (let (entry (assoc key options))
     (if entry (cdr entry) default-value)))
 
-;; : (forall (a) (-> POOObject Symbol a a))
-(def (agentic-ai-lab-durable-runtime-backend-slot object key default-value)
+(def (agentic-ai-lab-durable-runtime-backend-slot object (key : :symbol) default-value)
   (if (and (object? object) (.slot? object key))
     (.ref object key)
     default-value))
 
-;; : (forall (a) (-> Alist Symbol a a))
-(def (agentic-ai-lab-durable-runtime-backend-alist-ref row key default-value)
+(def (agentic-ai-lab-durable-runtime-backend-alist-ref row (key : :symbol) default-value)
   (if (list? row)
     (let (entry (assoc key row))
       (if entry (cdr entry) default-value))
     default-value))
 
-;; : (-> Procedure List Boolean)
-(def (agentic-ai-lab-durable-runtime-backend-every? predicate values)
-  (cond
-   ((null? values) #t)
-   ((predicate (car values))
-    (agentic-ai-lab-durable-runtime-backend-every? predicate (cdr values)))
-   (else #f)))
+(def (agentic-ai-lab-durable-runtime-backend-every? (predicate : :procedure) (vals : :list)) => :boolean
+  (if (let loop ((xs vals))
+        (cond
+         ((null? xs) #t)
+         ((predicate (car xs)) (loop (cdr xs)))
+         (else #f)))
+    #t
+    #f))
 
-;; : (forall (a) (-> a (List a) Boolean))
-(def (agentic-ai-lab-durable-runtime-backend-member? value values)
-  (if (member value values) #t #f))
+(def (agentic-ai-lab-durable-runtime-backend-member? value (vals : :list)) => :boolean
+  (if (member value vals) #t #f))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-durable-runtime-backend-symbol-list? values)
-  (and (list? values)
-       (agentic-ai-lab-durable-runtime-backend-every? symbol? values)))
+(def (agentic-ai-lab-durable-runtime-backend-symbol-list? value) => :boolean
+  (if (and (list? value)
+           (agentic-ai-lab-durable-runtime-backend-every? symbol? value))
+    #t
+    #f))
 
-;; : (-> Symbol Symbol Symbol Alist Alist)
-(def (agentic-ai-lab-durable-runtime-backend-diagnostic code slot severity payload)
+(def (agentic-ai-lab-durable-runtime-backend-diagnostic (code : :symbol) (slot : :symbol) (severity : :symbol) (payload : :list)) => :list
   (list
    (cons 'kind +agentic-ai-lab-durable-runtime-store-backend-diagnostic-schema+)
    (cons 'schema +agentic-ai-lab-durable-runtime-store-backend-diagnostic-schema+)
@@ -153,8 +150,7 @@
           #t))
    (cons 'runtime-executed #f)))
 
-;; : (-> Symbol Symbol Datum [Alist])
-(def (agentic-ai-lab-durable-runtime-backend-required-symbol-diagnostics code slot value)
+(def (agentic-ai-lab-durable-runtime-backend-required-symbol-diagnostics (code : :symbol) (slot : :symbol) value) => :list
   (if (symbol? value)
     '()
     (list
@@ -166,8 +162,7 @@
             (cons 'expected 'symbol)
             (cons 'recoverable? #t))))))
 
-;; : (-> Symbol Symbol Datum [Alist])
-(def (agentic-ai-lab-durable-runtime-backend-required-string-diagnostics code slot value)
+(def (agentic-ai-lab-durable-runtime-backend-required-string-diagnostics (code : :symbol) (slot : :symbol) value) => :list
   (if (string? value)
     '()
     (list
@@ -179,28 +174,27 @@
             (cons 'expected 'string)
             (cons 'recoverable? #t))))))
 
-;; : (-> Symbol [Symbol] [Symbol] Symbol Symbol [Alist])
-(def (agentic-ai-lab-durable-runtime-backend-symbol-list-diagnostics code
-                                                               values
-                                                               allowed
-                                                               slot
-                                                               owner)
+(def (agentic-ai-lab-durable-runtime-backend-symbol-list-diagnostics (code : :symbol)
+                                                               vals
+                                                               (allowed : :list)
+                                                               (slot : :symbol)
+                                                               owner) => :list
   (cond
-   ((not (agentic-ai-lab-durable-runtime-backend-symbol-list? values))
+   ((not (agentic-ai-lab-durable-runtime-backend-symbol-list? vals))
     (list
      (agentic-ai-lab-durable-runtime-backend-diagnostic
       code
       slot
       'error
       (list (cons 'owner owner)
-            (cons 'value values)
+            (cons 'value vals)
             (cons 'expected 'symbol-list)
             (cons 'allowed allowed)
             (cons 'recoverable? #t)))))
    ((agentic-ai-lab-durable-runtime-backend-every?
      (lambda (value)
        (agentic-ai-lab-durable-runtime-backend-member? value allowed))
-     values)
+     vals)
     '())
    (else
     (list
@@ -209,12 +203,11 @@
       slot
       'error
       (list (cons 'owner owner)
-            (cons 'value values)
+            (cons 'value vals)
             (cons 'allowed allowed)
             (cons 'recoverable? #t)))))))
 
-;; : (-> [Symbol] [Symbol] [Symbol])
-(def (agentic-ai-lab-durable-runtime-backend-missing-symbols required supported)
+(def (agentic-ai-lab-durable-runtime-backend-missing-symbols (required : :list) (supported : :list))
   (cond
    ((null? required) '())
    ((agentic-ai-lab-durable-runtime-backend-member? (car required) supported)
@@ -298,12 +291,13 @@
                   (vector-query . vector_top_k)
                   (runtime-executed . #f))))))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-durable-runtime-store-backend? value)
-  (and (object? value)
-       (.slot? value 'durable-runtime-store-backend-kind)
-       (eq? (.ref value 'durable-runtime-store-backend-kind)
-            +agentic-ai-lab-durable-runtime-store-backend-kind+)))
+(def (agentic-ai-lab-durable-runtime-store-backend? value) => :boolean
+  (if (and (object? value)
+           (.slot? value 'durable-runtime-store-backend-kind)
+           (eq? (.ref value 'durable-runtime-store-backend-kind)
+                +agentic-ai-lab-durable-runtime-store-backend-kind+))
+    #t
+    #f))
 
 ;; : (-> PooDurableRuntimeStoreBackend [Alist])
 (def (agentic-ai-lab-durable-runtime-store-backend-diagnostics backend)
@@ -550,16 +544,15 @@
             (cons 'recoverable? #t)))))
    (else '())))
 
-;; : (-> Symbol [Symbol] Symbol [Alist])
-(def (agentic-ai-lab-durable-runtime-store-missing-diagnostics code values slot)
-  (if (null? values)
+(def (agentic-ai-lab-durable-runtime-store-missing-diagnostics (code : :symbol) (vals : :list) (slot : :symbol)) => :list
+  (if (null? vals)
     '()
     (list
      (agentic-ai-lab-durable-runtime-backend-diagnostic
       code
       slot
       'error
-      (list (cons 'missing values)
+      (list (cons 'missing vals)
             (cons 'recoverable? #t))))))
 
 ;; : PooDurableRuntimeStoreNegotiationReceipt

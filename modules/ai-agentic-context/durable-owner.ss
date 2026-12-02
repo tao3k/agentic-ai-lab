@@ -36,8 +36,8 @@
     (.o kind: 'context.durable-command.v1 identity: id-value operation: 'workspace-effect
       body: (.o attempt: attempt-value effect: effect-value)))))
 
-(def (command-identity? value)
-  (and (string? value) (< 0 (string-length value) 257)))
+(def (command-identity? value) => :boolean
+  (if (and (string? value) (< 0 (string-length value) 257)) #t #f))
 
 ;;; Ordinary callers construct inert POO commands. The existing inbox identity
 ;;; is the retry key; neither the command nor its source allocates a Session.
@@ -120,12 +120,12 @@
   (def closed? #f)
   (def live-retry-handoffs (make-hash-table))
 
-  (def (verify-input! id payload)
+  (def (verify-input! (id : :string) payload)
     (let (old (journal-input journal id))
       (when (and old (not (equal? (journal-pack (.ref old 'payload)) (journal-pack payload))))
         (error "Durable command identity substitution"))))
 
-  (def (require-command! intent operation-value)
+  (def (require-command! intent (operation-value : :symbol))
     ;; All controls use the existing inbox/transaction identity. A closure
     ;; cannot substitute a different operation or body after input admission.
     (unless (and active-input (journal-active? journal)
@@ -137,8 +137,8 @@
     ;; validated, consume only the detached inbox copy owned by this adapter.
     active-input)
 
-  (def (workspace-key id) (string-append "workspace-effect:" id))
-  (def (workspace-state id)
+  (def (workspace-key (id : :string)) => :string (string-append "workspace-effect:" id))
+  (def (workspace-state (id : :string))
     (or (journal-get journal (workspace-key id)) (error "Unknown retained workspace effect" id)))
   (def (workspace-assess! value)
     (let* ((intent (.ref value 'intent)) (id (.ref intent 'identity))

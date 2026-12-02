@@ -99,12 +99,11 @@
 ;;   (agentic-ai-lab-artifact-section-slot ':publish)
 ;;   ;; => publish
 ;;   ```
-(def (agentic-ai-lab-artifact-section-slot key)
+(def (agentic-ai-lab-artifact-section-slot (key : :symbol))
   (let (entry (assq key +agentic-ai-lab-artifact-section-slot-aliases+))
     (if entry (cdr entry) key)))
 
-;; : (-> [ArtifactSectionDatum] Alist)
-(def (agentic-ai-lab-artifact-sections->alist sections)
+(def (agentic-ai-lab-artifact-sections->alist (sections : :list))
   (match sections
     ([] '())
     ([key]
@@ -114,7 +113,6 @@
            (agentic-ai-lab-artifact-sections->alist rest)))))
 
 ;; agentic-ai-lab-artifact-alist-ref
-;; : (-> ArtifactFieldAlist Symbol Datum Datum)
 ;; | doc m%
 ;;   Read an artifact field from normalized section rows.
 ;;   # Examples
@@ -122,12 +120,11 @@
 ;;   (agentic-ai-lab-artifact-alist-ref fields 'scope '())
 ;;   ;; => field value or default
 ;;   ```
-(def (agentic-ai-lab-artifact-alist-ref alist key default-value)
+(def (agentic-ai-lab-artifact-alist-ref (alist : :list) (key : :symbol) default-value)
   (let (entry (assoc key alist))
     (if entry (cdr entry) default-value)))
 
 ;; agentic-ai-lab-artifact-profile/direct
-;; : (-> Symbol ArtifactExtends Symbol [Symbol] [Symbol] [Symbol] [Symbol] [Symbol] [Symbol] [Symbol] [(-> PooArtifactProfile PooArtifactProfile)] PooArtifactProfile)
 ;; | doc m%
 ;;   Build the POO artifact profile object from normalized slots.
 ;;   # Examples
@@ -135,17 +132,17 @@
 ;;   (agentic-ai-lab-artifact-profile/direct 'report #f 'report '() '() '() '() '() '() '() '())
 ;;   ;; => artifact profile object
 ;;   ```
-(def (agentic-ai-lab-artifact-profile/direct profile-name
+(def (agentic-ai-lab-artifact-profile/direct (profile-name : :symbol)
                                        extends-value
-                                       kind-value
-                                       scope-value
-                                       storage-value
-                                       analysis-value
-                                       publish-value
-                                       retention-value
-                                       lifecycle-value
-                                       database-value
-                                       hooks-value)
+                                       (kind-value : :symbol)
+                                       (scope-value : :list)
+                                       (storage-value : :list)
+                                       (analysis-value : :list)
+                                       (publish-value : :list)
+                                       (retention-value : :list)
+                                       (lifecycle-value : :list)
+                                       (database-value : :list)
+                                       (hooks-value : :list))
   (object<-alist
    (list
     (cons 'artifact-profile-kind +agentic-ai-lab-durable-artifact-profile-kind+)
@@ -165,7 +162,6 @@
     (cons 'source 'agentic-ai-lab.durable.artifact.policy))))
 
 ;; agentic-ai-lab-artifact-database-profile/direct
-;; : (-> Symbol ArtifactExtends [Symbol] [Symbol] [Symbol] PooArtifactDatabaseProfile)
 ;; | doc m%
 ;;   Build the POO artifact database profile object from normalized slots.
 ;;   # Examples
@@ -173,11 +169,11 @@
 ;;   (agentic-ai-lab-artifact-database-profile/direct 'turso #f '(sqlite) '(kv) '(file))
 ;;   ;; => artifact database profile object
 ;;   ```
-(def (agentic-ai-lab-artifact-database-profile/direct profile-name
+(def (agentic-ai-lab-artifact-database-profile/direct (profile-name : :symbol)
                                                 extends-value
-                                                classes-value
-                                                capabilities-value
-                                                storage-value)
+                                                (classes-value : :list)
+                                                (capabilities-value : :list)
+                                                (storage-value : :list))
   (object<-alist
    (list
     (cons 'artifact-database-profile-kind
@@ -192,7 +188,6 @@
     (cons 'source 'agentic-ai-lab.durable.artifact.database))))
 
 ;; agentic-ai-lab-artifact-profile-from-alist
-;; : (-> Symbol ArtifactFieldAlist PooArtifactProfile)
 ;; | doc m%
 ;;   Fill artifact profile defaults from normalized section rows.
 ;;   # Examples
@@ -200,7 +195,7 @@
 ;;   (agentic-ai-lab-artifact-profile-from-alist 'report fields)
 ;;   ;; => artifact profile object
 ;;   ```
-(def (agentic-ai-lab-artifact-profile-from-alist profile-name fields)
+(def (agentic-ai-lab-artifact-profile-from-alist (profile-name : :symbol) (fields : :list))
   (agentic-ai-lab-artifact-profile/direct
    profile-name
    (agentic-ai-lab-artifact-alist-ref fields 'extends #f)
@@ -215,7 +210,6 @@
    (agentic-ai-lab-artifact-alist-ref fields 'hooks '())))
 
 ;; agentic-ai-lab-artifact-database-profile-from-alist
-;; : (-> Symbol ArtifactFieldAlist PooArtifactDatabaseProfile)
 ;; | doc m%
 ;;   Fill database profile defaults from normalized section rows.
 ;;   # Examples
@@ -223,7 +217,7 @@
 ;;   (agentic-ai-lab-artifact-database-profile-from-alist 'turso fields)
 ;;   ;; => artifact database profile object
 ;;   ```
-(def (agentic-ai-lab-artifact-database-profile-from-alist profile-name fields)
+(def (agentic-ai-lab-artifact-database-profile-from-alist (profile-name : :symbol) (fields : :list))
   (agentic-ai-lab-artifact-database-profile/direct
    profile-name
    (agentic-ai-lab-artifact-alist-ref fields 'extends #f)
@@ -232,7 +226,6 @@
    (agentic-ai-lab-artifact-alist-ref fields 'storage '())))
 
 ;; agentic-ai-lab-artifact-profile
-;; : (-> Symbol [ArtifactSectionDatum] PooArtifactProfile)
 ;; | doc m%
 ;;   Parse section syntax data and return a reusable POO artifact profile.
 ;;   # Examples
@@ -240,13 +233,12 @@
 ;;   (agentic-ai-lab-artifact-profile 'report '(:scope (session)))
 ;;   ;; => artifact profile object
 ;;   ```
-(def (agentic-ai-lab-artifact-profile name sections)
+(def (agentic-ai-lab-artifact-profile (name : :symbol) (sections : :list))
   (agentic-ai-lab-artifact-profile-from-alist
    name
    (agentic-ai-lab-artifact-sections->alist sections)))
 
 ;; agentic-ai-lab-artifact-database-profile
-;; : (-> Symbol [ArtifactSectionDatum] PooArtifactDatabaseProfile)
 ;; | doc m%
 ;;   Parse section syntax data and return a reusable POO database profile.
 ;;   # Examples
@@ -254,31 +246,25 @@
 ;;   (agentic-ai-lab-artifact-database-profile 'turso '(:storage (file)))
 ;;   ;; => artifact database profile object
 ;;   ```
-(def (agentic-ai-lab-artifact-database-profile name sections)
+(def (agentic-ai-lab-artifact-database-profile (name : :symbol) (sections : :list))
   (agentic-ai-lab-artifact-database-profile-from-alist
    name
    (agentic-ai-lab-artifact-sections->alist sections)))
 
-;; : (forall (v) (-> v [(Pair Symbol Object)]))
-;; : (-> PooArtifactProfile Alist)
-(def (agentic-ai-lab-artifact-profile->alist profile)
+(def (agentic-ai-lab-artifact-profile->alist (profile :~ object?)) => :list
   (map (lambda (field) (cons field (.ref profile field)))
        +agentic-ai-lab-artifact-profile-fields+))
 
-;; : (forall (v) (-> v [(Pair Symbol Object)]))
-;; : (-> PooArtifactDatabaseProfile Alist)
-(def (agentic-ai-lab-artifact-database-profile->alist profile)
+(def (agentic-ai-lab-artifact-database-profile->alist (profile :~ object?)) => :list
   (map (lambda (field) (cons field (.ref profile field)))
        +agentic-ai-lab-artifact-database-profile-fields+))
 
-;; : (-> PooArtifactProfile Symbol Datum Datum)
-(def (agentic-ai-lab-artifact-object-ref/default object field default)
+(def (agentic-ai-lab-artifact-object-ref/default (object :~ object?) (field : :symbol) default)
   (if (.slot? object field)
     (.ref object field)
     default))
 
-;; : (-> Symbol PooArtifactProfile PooArtifactProfile PooArtifactProfile)
-(def (agentic-ai-lab-artifact-profile-override profile-name base override)
+(def (agentic-ai-lab-artifact-profile-override (profile-name : :symbol) (base :~ object?) (override :~ object?))
   (agentic-ai-lab-artifact-profile/direct
    profile-name
    (agentic-ai-lab-artifact-object-ref/default override 'extends (.ref base 'extends))
@@ -292,39 +278,39 @@
    (agentic-ai-lab-artifact-object-ref/default override 'database (.ref base 'database))
    (agentic-ai-lab-artifact-object-ref/default override 'hooks (.ref base 'hooks))))
 
-;; : (-> Symbol PooArtifactProfile PooArtifactProfile PooArtifactProfile)
-(def (agentic-ai-lab-artifact-profile-extend name base override)
+(def (agentic-ai-lab-artifact-profile-extend (name : :symbol) (base :~ object?) (override :~ object?))
   (agentic-ai-lab-artifact-profile-override name base override))
 
-;; : (-> PooArtifactProfile [(-> PooArtifactProfile PooArtifactProfile)] PooArtifactProfile)
-(def (agentic-ai-lab-artifact-profile-apply-hooks profile hooks)
+(def (agentic-ai-lab-artifact-profile-apply-hooks (profile :~ object?) (hooks : :list))
   (foldl (lambda (hook current) (hook current))
          profile
          hooks))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-artifact-profile? profile)
-  (and (object? profile)
-       (.slot? profile 'artifact-profile-kind)
-       (eq? (.ref profile 'artifact-profile-kind)
-            +agentic-ai-lab-durable-artifact-profile-kind+)))
+(def (agentic-ai-lab-artifact-profile? profile) => :boolean
+  (if (and (object? profile)
+           (.slot? profile 'artifact-profile-kind)
+           (eq? (.ref profile 'artifact-profile-kind)
+                +agentic-ai-lab-durable-artifact-profile-kind+))
+    #t
+    #f))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-artifact-database-profile? profile)
-  (and (object? profile)
-       (.slot? profile 'artifact-database-profile-kind)
-       (eq? (.ref profile 'artifact-database-profile-kind)
-            +agentic-ai-lab-durable-artifact-database-profile-kind+)))
+(def (agentic-ai-lab-artifact-database-profile? profile) => :boolean
+  (if (and (object? profile)
+           (.slot? profile 'artifact-database-profile-kind)
+           (eq? (.ref profile 'artifact-database-profile-kind)
+                +agentic-ai-lab-durable-artifact-database-profile-kind+))
+    #t
+    #f))
 
-;; : (-> PooArtifactProfile [Symbol] Boolean)
-(def (agentic-ai-lab-artifact-scope-contained? profile required-scope)
+(def (agentic-ai-lab-artifact-scope-contained? (profile :~ object?) (required-scope : :list)) => :boolean
   (let (scope (.ref profile 'scope))
-    (andmap (lambda (scope-id) (memq scope-id scope)) required-scope)))
+    (if (andmap (lambda (scope-id) (memq scope-id scope)) required-scope) #t #f)))
 
-;; : (-> PooArtifactProfile Boolean)
-(def (agentic-ai-lab-artifact-publish-gated? profile)
+(def (agentic-ai-lab-artifact-publish-gated? (profile :~ object?)) => :boolean
   (let (publish (.ref profile 'publish))
-    (or (null? publish)
-        (and (memq 'human-approved publish)
-             (memq 'proof-gated publish)
-             #t))))
+    (if (or (null? publish)
+            (and (memq 'human-approved publish)
+                 (memq 'proof-gated publish)
+                 #t))
+      #t
+      #f)))

@@ -7,8 +7,8 @@
         (only-in :gerbil-ascent/program/api gerbil-ascent-evaluate-program)
         "config.ss")
 (export d2-compose)
-(def (optional value slot fallback) (if (.slot? value slot) (.ref value slot) fallback))
-(def (d2-compose items links (policy D2Config))
+(def (optional value (slot : :symbol) fallback) (if (.slot? value slot) (.ref value slot) fallback))
+(def (d2-compose (items : :list) (links : :list) (policy D2Config))
   (def expression-values
     (apply append (map (lambda (p)
       (map (lambda (e) (.o (:: @ e) owner: (.ref p 'identity) question: (.ref p 'question)
@@ -17,12 +17,12 @@
         role-label: (optional e 'role-label "") quantity-label: (optional e 'quantity-label "")
         meaning: (optional e 'meaning "") use: (optional e 'use 'unspecified) scale: (optional e 'scale 'unspecified)))
         (optional (optional p 'representation (.o)) 'expressions '()))) items)))
-  (def (expression-rows)
+  (def (expression-rows) => :list
     (map (lambda (e) (list (.ref e 'identity) (.ref e 'owner) (.ref e 'question)
       (optional e 'kind 'unknown) (optional e 'token "") (optional e 'role-label "")
       (optional e 'quantity-label "") (optional e 'meaning "")
       (optional e 'use 'unspecified) (optional e 'scale 'unspecified))) expression-values))
-  (def (item-rows)
+  (def (item-rows) => :list
     (map (lambda (p)
       (let (encoding (optional p 'representation (.o family: #f state: #f intent: 'object)))
         (list (.ref p 'identity) (.ref p 'question)
@@ -30,7 +30,7 @@
           (.ref encoding 'family) (.ref encoding 'state) (.ref encoding 'intent)))) items))
   ;; Link roles are open. A model may describe a new role through the same POO
   ;; qualities; recognized semantic roles supply defaults, not a node registry.
-  (def (meaning-rows key defaults)
+  (def (meaning-rows (key : :symbol) (defaults : :list)) => :list
     (map (lambda (l) (list (.ref l 'identity)))
       (filter (lambda (l)
         (or (member (.ref l 'role) defaults)
@@ -183,8 +183,8 @@
           (Item J Q Ref Glyph Family State Intent) (if (Intent) (not (eq? Intent 'check))))
         (bounds 1024 8192 16384))))
   (def rows (.ref evaluation 'rows-of))
-  (def (ids name) (map car (rows name)))
-  (def (option name-value setting-value) (.o name: name-value value: setting-value))
+  (def (ids (name : :symbol)) => :list (map car (rows name)))
+  (def (option (name-value : :string) setting-value) (.o name: name-value value: setting-value))
   (.o inference: evaluation near: (rows 'Near) comparisons: (rows 'Compare) checks: (rows 'Check)
       ;; Compact a check and its terminal consequence as a causal neighborhood.
       ;; Native nested layout chooses their geometry; other graph structures

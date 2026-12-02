@@ -11,7 +11,6 @@
         agentic-ai-lab-funflow-module-bundles)
 ;;; Funflow owns the public pipeline object, while workflow/cicd owns the
 ;;; runtime-command manifest projection shape.
-;; : (-> YuanxuCicdCheckMap [PooSandboxProfile] Alist)
 (def (agentic-ai-lab-funflow-pipeline-runtime-command-manifests
       pipeline
       . maybe-profile-catalog)
@@ -24,8 +23,7 @@
 ;;; Config flags carry both the normal Funflow feature vocabulary and the POO
 ;;; check-map object. This keeps `use-module` ergonomic while giving downstream
 ;;; tools a typed object to inspect before runtime handoff.
-;; : (-> YuanxuCicdCheckMap Alist [UserModuleFlagEntry])
-(def (agentic-ai-lab-funflow-config-flags pipeline user-config)
+(def (agentic-ai-lab-funflow-config-flags pipeline user-config) => :list
   (let* ((normalized-flow
           (yuanxu-funflow-check-map->normalized-flow pipeline))
          (plan

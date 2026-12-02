@@ -12,15 +12,12 @@
         agentic-ai-lab-sandbox-profile-field-rows
         agentic-ai-lab-sandbox-profile-field-rows/tail)
 
-;; : (-> List List List)
 ;;; Sandbox profile projection helpers build bounded row lists for profile macros.
 ;;; - Keep row-tail helpers pure so module syntax only forwards validated policy rows.
-;; : (-> List List List)
-(def (agentic-ai-lab-sandbox-profile-rows/tail rows tail)
+(def (agentic-ai-lab-sandbox-profile-rows/tail (rows : :list) (tail : :list))
   (foldr cons tail rows))
 
-;; : (-> List List List)
-(def (agentic-ai-lab-sandbox-profile-rows-into/rev rows rows-rev)
+(def (agentic-ai-lab-sandbox-profile-rows-into/rev (rows : :list) (rows-rev : :list)) => :list
   (if (null? rows)
     rows-rev
     (agentic-ai-lab-sandbox-profile-rows-into/rev

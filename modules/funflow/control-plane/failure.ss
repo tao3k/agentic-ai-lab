@@ -10,7 +10,7 @@
         (only-in :clan/poo/type Type. Function Fun Any validate element? Sum)
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/projection-syntax)
 
-(export ExecutionFailureType
+(export execution-failure ExecutionFailureType
         make-execution-failure
         execution-failure?
         execution-failure-owner
@@ -53,47 +53,47 @@
 (def TryResultType (Sum left: ExecutionFailureType right: Any))
 (def (make-try-result side value)
   (validate TryResultType (.call TryResultType make side value)))
-(def (try-result? value) (element? TryResultType value))
+(def (try-result? value) => :boolean
+  (if (element? TryResultType value) #t #f))
 (def (try-result-side value) (.get value tag))
 (def (try-result-value value) (.get value value))
 
-;; : (-> ExecutionFailure Boolean)
-(def (execution-failure-recoverable? failure)
-  (execution-failure-recoverable failure))
+(def (execution-failure-recoverable? (failure : execution-failure)) => :boolean
+  (using (failure :- execution-failure)
+    (if (execution-failure-recoverable failure) #t #f)))
 
-;; : (-> ExecutionFailure TryResult)
 (def (make-try-left failure)
   (make-try-result 'left failure))
 
-;; : (-> Value TryResult)
 (def (make-try-right value)
   (make-try-result 'right value))
 
-;; : (-> TryResult Boolean)
-(def (try-left? result)
-  (and (try-result? result)
-       (eq? (try-result-side result) 'left)))
+(def (try-left? result) => :boolean
+  (if (and (try-result? result)
+           (eq? (try-result-side result) 'left))
+    #t #f))
 
-;; : (-> TryResult Boolean)
-(def (try-right? result)
-  (and (try-result? result)
-       (eq? (try-result-side result) 'right)))
+(def (try-right? result) => :boolean
+  (if (and (try-result? result)
+           (eq? (try-result-side result) 'right))
+    #t #f))
 
-;; : (-> Symbol Symbol String Detail Boolean ExecutionFailure)
-(def (control-plane-failure owner code message detail recoverable?)
+(def (control-plane-failure (owner : :symbol) (code : :symbol) (message : :string) detail (recoverable? : :boolean)) => execution-failure
   (make-execution-failure owner code message detail recoverable?))
 
 ;;; Raising the failure object directly keeps tests and callers tied to the
 ;;; structured payload instead of parsing implementation-specific error text.
-;; : (-> Symbol Symbol String Detail [Boolean] Never)
 (def (raise-control-plane-failure owner code message detail . maybe-recoverable)
-  (raise (control-plane-failure owner
-                                code
-                                message
-                                detail
-                                (if (null? maybe-recoverable)
-                                  #f
-                                  (car maybe-recoverable)))))
+  (using ((owner : :symbol)
+          (code : :symbol)
+          (message : :string))
+    (raise (control-plane-failure owner
+                                  code
+                                  message
+                                  detail
+                                  (if (null? maybe-recoverable)
+                                    #f
+                                    (if (car maybe-recoverable) #t #f))))))
 
 ;;; Alist projection is the durable shape for audit logs and future runtime
 ;;; bridge serialization.
@@ -110,7 +110,6 @@
 ;;; Boundary:
 ;;; - This is the Scheme-side equivalent of Funflow's =tryE= catch boundary.
 ;;; - Non-control-plane exceptions are re-raised instead of being normalized.
-;; : (-> Thunk FailureHandler Value)
 (def (try-control-plane result-type thunk handler)
   (def failure-type ExecutionFailureType)
   (def action (validate (Function (list result-type) '()) thunk))
@@ -131,8 +130,7 @@
   (bindings ())
   (fields ((source 'throw-string-flow))))
 
-;; : (-> String Never)
-(def (throw-string-control-plane-failure message)
+(def (throw-string-control-plane-failure (message : :string))
   (raise-control-plane-failure
    'flow
    'thrown-string

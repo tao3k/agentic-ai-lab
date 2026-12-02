@@ -28,9 +28,9 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (text? x) (and (string? x) (< 0 (string-length x) 257)))
+(def (text? x) => :boolean (if (and (string? x) (< 0 (string-length x) 257)) #t #f))
 
-(def (canonical-names xs)
+(def (canonical-names xs) => :list
   (unless (and (list? xs) (<= (length xs) 128) (every text? xs))
     (error "Invalid bounded Governance identity list"))
   (list-sort string<? (delete-duplicates/hash (map string-copy xs))))
@@ -44,10 +44,10 @@
     ((system-policy) 4)
     (else (error "Unknown Context trust role" role))))
 
-(def (rank->trust-role n)
+(def (rank->trust-role (n : :fixnum))
   (vector-ref '#(untrusted-data observed-fact model-proposal user-intent system-policy) n))
 
-(def (agentic-ai-lab-ai-agentic-context-trust<=? a b)
+(def (agentic-ai-lab-ai-agentic-context-trust<=? a b) => :boolean
   (<= (agentic-ai-lab-ai-agentic-context-trust-rank a)
       (agentic-ai-lab-ai-agentic-context-trust-rank b)))
 
@@ -70,7 +70,7 @@
     (.o (:: @ AiAgenticContextEndorsementReceipt.)
         content-digest bound-cut proposer endorser target-role semantic-digest)))
 
-(def (trust-decision accepted? reason effective-role)
+(def (trust-decision (accepted? : :boolean) (reason : :symbol) (effective-role : :symbol))
   (.o accepted? reason effective-role))
 
 (def (agentic-ai-lab-ai-agentic-context-admit-trust-promotion
@@ -115,9 +115,9 @@
         domain readers destinations capabilities lease-start lease-end
         trust-ceiling obligations semantic-digest)))
 
-(def (set-intersect a b) (filter (cut member <> b) a))
+(def (set-intersect (a : :list) (b : :list)) (filter (cut member <> b) a))
 
-(def (meet-two a b)
+(def (meet-two (a :~ object?) (b :~ object?))
   (unless (equal? (.ref a 'domain) (.ref b 'domain))
     (error "Cannot meet RestrictionEnvelopes from distinct domains" (.ref a 'domain) (.ref b 'domain)))
   (agentic-ai-lab-ai-agentic-context-restriction-envelope
@@ -137,8 +137,8 @@
   (foldl meet-two (car envelopes) (cdr envelopes)))
 
 (def (agentic-ai-lab-ai-agentic-context-handoff-assess
-      prepared-cut live-cut grant-active? envelope effective-role now-tick
-      threat-severity threat-phase (residual-cut #f))
+      (prepared-cut : :string) (live-cut : :string) grant-active? (envelope :~ object?) (effective-role : :symbol) (now-tick : :fixnum)
+      threat-severity threat-phase (residual-cut : :t := #f))
   (let* ((lease-valid? (and (< (.ref envelope 'lease-start) (.ref envelope 'lease-end))
                             (<= (.ref envelope 'lease-start) now-tick)
                             (< now-tick (.ref envelope 'lease-end))))
@@ -216,7 +216,7 @@
         proposer declassifier recipient origin-role recipient-role
         semantic-digest)))
 
-(def (reject-declass reason)
+(def (reject-declass (reason : :symbol))
   (let ((admitted? #f))
     (.o admitted? reason)))
 
@@ -257,12 +257,14 @@
 ;;; (`Frozen Canonical Prefix ++ Dynamic Suffix`)
 ;;; ---------------------------------------------------------------------------
 
-(def (prefix-entry<? a b)
+(def (prefix-entry<? (a :~ object?) (b :~ object?)) => :boolean
   (let ((ea (.ref a 'epoch))
         (eb (.ref b 'epoch)))
-    (or (< ea eb)
-        (and (= ea eb)
-             (string<? (.ref a 'node-id) (.ref b 'node-id))))))
+    (if (or (< ea eb)
+            (and (= ea eb)
+                 (string<? (.ref a 'node-id) (.ref b 'node-id))))
+      #t
+      #f)))
 
 ;; Serializes prompt context into two strictly separated zones:
 ;; - Zone A (`frozen-prefix-frames`): canonically sorted by `(epoch, node-id)`,

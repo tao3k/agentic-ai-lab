@@ -28,7 +28,7 @@
         agentic-ai-lab-standard-make-reference-observation
         agentic-ai-lab-standard-compare-reference-observation)
 
-(def (agentic-ai-lab-standard-digest value)
+(def (agentic-ai-lab-standard-digest value) => :string
   (string-append
    "sha256:"
    (hex-encode
@@ -48,10 +48,10 @@
     (error "invalid Standard catalog" catalog))
   (agentic-ai-lab-standard-catalog-receipt catalog))
 
-(def (standard-resolution-failure code subject detail path)
+(def (standard-resolution-failure (code : :symbol) subject detail (path : :list))
   (agentic-ai-lab-standard-failure code subject detail path))
 
-(def (standard-budget-exceeded subject budget-name actual limit path)
+(def (standard-budget-exceeded subject (budget-name : :symbol) (actual : :integer) (limit : :integer) (path : :list))
   (standard-resolution-failure
    'standard-budget-exceeded subject
    (list (cons 'budget budget-name)
@@ -59,7 +59,7 @@
          (cons 'limit limit))
    path))
 
-(def (standard-resolution-bundle-digest editions artifacts terminology-digest)
+(def (standard-resolution-bundle-digest (editions : :list) (artifacts : :list) (terminology-digest : :string)) => :string
   (agentic-ai-lab-standard-digest
    (list
     'agentic-ai-lab.standard-bundle.v1
@@ -80,19 +80,21 @@
 ;;; these immutable indexes. Repeating the full member-shape traversal for each
 ;;; Case selection is redundant; resolution checks the admitted catalog shell
 ;;; and then reads only indexed members from it.
-(def (standard-resolution-catalog? value)
-  (and (object? value)
-       (.slot? value 'kind)
-       (eq? (.ref value 'kind) +agentic-ai-lab-standard-catalog-kind+)
-       (.slot? value 'edition-index)
-       (hash-table? (.ref value 'edition-index))
-       (.slot? value 'canonical-version-index)
-       (hash-table? (.ref value 'canonical-version-index))
-       (.slot? value 'artifact-index)
-       (hash-table? (.ref value 'artifact-index))
-       (.slot? value 'edition-count)
-       (integer? (.ref value 'edition-count))
-       (>= (.ref value 'edition-count) 0)))
+(def (standard-resolution-catalog? value) => :boolean
+  (if (and (object? value)
+           (.slot? value 'kind)
+           (eq? (.ref value 'kind) +agentic-ai-lab-standard-catalog-kind+)
+           (.slot? value 'edition-index)
+           (hash-table? (.ref value 'edition-index))
+           (.slot? value 'canonical-version-index)
+           (hash-table? (.ref value 'canonical-version-index))
+           (.slot? value 'artifact-index)
+           (hash-table? (.ref value 'artifact-index))
+           (.slot? value 'edition-count)
+           (integer? (.ref value 'edition-count))
+           (>= (.ref value 'edition-count) 0))
+    #t
+    #f))
 
 (def (agentic-ai-lab-standard-resolve catalog root-identities budget
                                 terminology-snapshot-digest)
@@ -124,18 +126,18 @@
         (operation-count 0))
     (def (fail! value)
       (unless failure (set! failure value)))
-    (def (observe-depth! depth subject path)
+    (def (observe-depth! (depth : :fixnum) (subject : :string) (path : :list))
       (set! maximum-depth (max maximum-depth depth))
       (when (> depth max-depth-limit)
         (fail! (standard-budget-exceeded
                 subject 'max-depth depth max-depth-limit path))))
-    (def (consume-operation! subject path)
+    (def (consume-operation! (subject : :string) (path : :list))
       (set! operation-count (+ operation-count 1))
       (when (> operation-count max-operations)
         (fail! (standard-budget-exceeded
                 subject 'max-operations operation-count
                 max-operations path))))
-    (def (visit-edition identity path depth)
+    (def (visit-edition (identity : :string) (path : :list) (depth : :fixnum))
       (unless failure
         (consume-operation! identity path)
         (observe-depth! depth identity path)
@@ -190,7 +192,7 @@
                                       max-editions
                                       (reverse
                                        (cons identity path)))))))))))))))))))
-    (def (visit-artifact identity path depth)
+    (def (visit-artifact (identity : :string) (path : :list) (depth : :fixnum))
       (unless failure
         (consume-operation! identity path)
         (observe-depth! depth identity path)
@@ -276,13 +278,13 @@
         (artifact-dependencies-seen (make-hash-table))
         (terminology-dependencies-seen (make-hash-table))
         (profile-failure #f))
-    (def (collect-unique! values seen set-reversed!)
+    (def (collect-unique! (items : :list) (seen :~ hash-table?) (set-reversed! : :procedure))
       (for-each
        (lambda (value)
          (unless (hash-get seen value)
            (hash-put! seen value #t)
            (set-reversed! value)))
-       values))
+       items))
     (for-each
      (lambda (profile)
        (let* ((identity (.ref profile 'identity))
@@ -463,7 +465,7 @@
     (error "invalid Standard reference comparison input"))
   (let ((discrepancies-rev '())
         (failures-rev '()))
-    (def (disagree! code subject detail)
+    (def (disagree! (code : :symbol) (subject : :string) detail)
       (set! discrepancies-rev (cons code discrepancies-rev))
       (set! failures-rev
             (cons (agentic-ai-lab-standard-failure code subject detail '())

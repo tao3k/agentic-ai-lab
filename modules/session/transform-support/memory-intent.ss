@@ -25,17 +25,19 @@
 
 ;; Boundary: memory-intent accessors and handoff rows are pure projections.
 ;; The declaration constructor stays in transform.ss where metadata validation lives.
-(def (agentic-ai-lab-session-memory-intent-ref intent key default)
+(def (agentic-ai-lab-session-memory-intent-ref intent (key : :symbol) default)
   (if (object? intent)
     (.ref intent key)
     (agentic-ai-lab-session-alist-ref intent key default)))
 
-(def (agentic-ai-lab-session-memory-intent? value)
-  (or (and (object? value)
-           (eq? (.ref value 'kind) 'agentic-ai-lab.session.memory-intent))
-      (and (list? value)
-           (eq? (agentic-ai-lab-session-alist-ref value 'kind #f)
-                'agentic-ai-lab.session.memory-intent))))
+(def (agentic-ai-lab-session-memory-intent? value) => :boolean
+  (if (or (and (object? value)
+               (eq? (.ref value 'kind) 'agentic-ai-lab.session.memory-intent))
+          (and (list? value)
+               (eq? (agentic-ai-lab-session-alist-ref value 'kind #f)
+                    'agentic-ai-lab.session.memory-intent)))
+    #t
+    #f))
 
 (def (agentic-ai-lab-session-memory-intent-name intent)
   (agentic-ai-lab-session-memory-intent-ref intent 'intent-name #f))
@@ -58,7 +60,7 @@
 (def (agentic-ai-lab-session-memory-intent-metadata intent)
   (agentic-ai-lab-session-memory-intent-ref intent 'metadata '()))
 
-(def (agentic-ai-lab-session-memory-intent-handoff intent)
+(def (agentic-ai-lab-session-memory-intent-handoff intent) => :list
   (list
    (cons 'kind 'agentic-ai-lab.session.memory-intent.handoff)
    (cons 'schema 'agentic-ai-lab.modules.session.memory-intent.handoff.v1)
@@ -74,9 +76,9 @@
    (cons 'descriptor-realized? #f)
    (cons 'runtime-executed #f)))
 
-(def (agentic-ai-lab-session-memory-intent-handoff-bundle/rev memory-intents
-                                                        rows-rev
-                                                        count)
+(def (agentic-ai-lab-session-memory-intent-handoff-bundle/rev (memory-intents : :list)
+                                                        (rows-rev : :list)
+                                                        (count : :fixnum))
   (if (null? memory-intents)
     (cons rows-rev count)
     (agentic-ai-lab-session-memory-intent-handoff-bundle/rev
@@ -85,7 +87,7 @@
            rows-rev)
      (fx+ count 1))))
 
-(def (agentic-ai-lab-session-memory-intent-handoff-bundle memory-intents)
+(def (agentic-ai-lab-session-memory-intent-handoff-bundle (memory-intents : :list)) => :pair
   (let (bundle
         (agentic-ai-lab-session-memory-intent-handoff-bundle/rev
          memory-intents
@@ -93,5 +95,5 @@
          0))
     (cons (reverse (car bundle)) (cdr bundle))))
 
-(def (agentic-ai-lab-session-memory-intent-count memory-intents)
+(def (agentic-ai-lab-session-memory-intent-count (memory-intents : :list)) => :fixnum
   (length memory-intents))

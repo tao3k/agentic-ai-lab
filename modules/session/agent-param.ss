@@ -24,8 +24,7 @@
         agentic-ai-lab-session-agent-param-contract->alist
         agentic-ai-lab-session-agent-param-contracts->alists)
 
-;; : (-> POOObject Symbol Value Value)
-(def (agentic-ai-lab-session-agent-param-slot object key default)
+(def (agentic-ai-lab-session-agent-param-slot (object :~ object?) (key : :symbol) default)
   (with-catch
    (lambda (_failure) default)
    (lambda ()
@@ -176,30 +175,26 @@
                 '()
                 (car maybe-metadata))))))
 
-;; : (-> POOObject Boolean)
-(def (agentic-ai-lab-session-agent-param-contract? value)
-  (and (object? value)
-       (eq? (agentic-ai-lab-session-agent-param-slot value 'kind #f)
-            'agentic-ai-lab.session.agent-param-contract)))
+(def (agentic-ai-lab-session-agent-param-contract? value) => :boolean
+  (if (and (object? value)
+           (eq? (agentic-ai-lab-session-agent-param-slot value 'kind #f)
+                'agentic-ai-lab.session.agent-param-contract))
+    #t
+    #f))
 
-;; : (-> PooSessionAgentParamContract Symbol)
-(def (agentic-ai-lab-session-agent-param-contract-id contract)
+(def (agentic-ai-lab-session-agent-param-contract-id (contract :~ object?))
   (.ref contract 'contract-id))
 
-;; : (-> PooSessionAgentParamContract Symbol)
-(def (agentic-ai-lab-session-agent-param-contract-agent-id contract)
+(def (agentic-ai-lab-session-agent-param-contract-agent-id (contract :~ object?))
   (.ref contract 'agent-id))
 
-;; : (-> PooSessionAgentParamContract Symbol)
-(def (agentic-ai-lab-session-agent-param-contract-provider-ref contract)
+(def (agentic-ai-lab-session-agent-param-contract-provider-ref (contract :~ object?))
   (.ref contract 'provider-ref))
 
-;; : (-> PooSessionAgentParamContract Symbol)
-(def (agentic-ai-lab-session-agent-param-contract-effective-model-ref contract)
+(def (agentic-ai-lab-session-agent-param-contract-effective-model-ref (contract :~ object?))
   (.ref contract 'effective-model-ref))
 
-;; : (-> PooSessionAgentParamContract Boolean)
-(def (agentic-ai-lab-session-agent-param-contract-validation-valid? contract)
+(def (agentic-ai-lab-session-agent-param-contract-validation-valid? (contract :~ object?))
   (.ref contract 'validation-valid?))
 
 ;; : (-> PooSessionAgentParamContract Alist)

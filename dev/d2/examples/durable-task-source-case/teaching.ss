@@ -10,7 +10,7 @@
 (def Basis "The candidate patch and the existing architecture must be considered together.")
 (def Open "The model can propose another explanation without changing the rule program.")
 (def Duty "The Task remains open until its own acceptance basis is available.")
-(def (item id-value facet-value title-value detail-value action-value quote-value intent-value)
+(def (item (id-value : :symbol) (facet-value : :symbol) (title-value : :string) (detail-value : :string) (action-value : :string) (quote-value : :string) (intent-value : :symbol))
   (.o identity: id-value question: 'is-the-work-finished target: Fixture facet: facet-value
     glyph: (string-append "dev/d2/examples/durable-task-source-case/assets/" (symbol->string id-value) ".svg")
     title: title-value explanation: detail-value rationale: action-value
@@ -31,7 +31,7 @@
     (item 'duty 'task-responsibility "Task / still open" "What shows the design is met?"
       "An open task folder keeps responsibility visible without a pass count." Duty 'outcome)))
 (def CaseNeeds (map (lambda (p) (.o question: 'is-the-work-finished target: Fixture facet: (.ref p 'facet))) TeachingItems))
-(def (link id-value from-value to-value role-value label-value quote-value meaning-value)
+(def (link (id-value : :symbol) (from-value : :symbol) (to-value : :symbol) (role-value : :symbol) (label-value : :string) (quote-value : :string) meaning-value)
   (.o identity: id-value from: from-value to: to-value role: role-value label: label-value
     meaning: meaning-value propagates?: #t style: (if (eq? role-value 'basis) "support" "flow")
     source: Org excerpt: quote-value))

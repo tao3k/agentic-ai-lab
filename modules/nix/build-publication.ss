@@ -8,7 +8,7 @@
           accept-build-artifact-handoff! read-build-artifact-handoff
           admit-build-artifacts! invalidate-build-artifacts!))
 (export agentic-ai-lab-nix-restore-build-publication!)
-(def (agentic-ai-lab-nix-restore-build-publication! source graph)
+(def (agentic-ai-lab-nix-restore-build-publication! (source :~ object?) (graph :~ object?))
   (with-catch
     (lambda (failure) (invalidate-build-artifacts! graph) (raise failure))
     (lambda ()

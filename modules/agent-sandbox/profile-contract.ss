@@ -24,14 +24,14 @@
 (def agentic-ai-lab-sandbox-profile-kind
   "agentic-ai-lab.agent-sandbox.user-profile.v1")
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-sandbox-profile-object? value)
-  (and (object? value)
-       (.slot? value 'kind)
-       (equal? (.ref value 'kind) agentic-ai-lab-sandbox-profile-kind)))
+(def (agentic-ai-lab-sandbox-profile-object? value) => :boolean
+  (if (and (object? value)
+           (.slot? value 'kind)
+           (equal? (.ref value 'kind) agentic-ai-lab-sandbox-profile-kind))
+    #t
+    #f))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-sandbox-profile-kind-value? value)
+(def (agentic-ai-lab-sandbox-profile-kind-value? value) => :boolean
   (equal? value agentic-ai-lab-sandbox-profile-kind))
 
 (def AgenticAILabSandboxProfileKindType
@@ -47,8 +47,10 @@
 (def AgenticAILabSandboxProfileListType
   (yuanxu-contract-value-type 'List list? 'List))
 
-;; : (-> Symbol Symbol PooContractValueType Alist PooContractSlot)
-(def (agentic-ai-lab-sandbox-profile-slot key slot value-type metadata)
+(def (agentic-ai-lab-sandbox-profile-slot (key : :symbol)
+                                          (slot : :symbol)
+                                          (value-type :~ object?)
+                                          (metadata : :list))
   (yuanxu-contract-slot key slot value-type #t metadata))
 
 (def +agentic-ai-lab-sandbox-profile-slots+
@@ -90,8 +92,8 @@
      (runtime-executed . #f)
      (projection . sandbox-profile-recipe))))
 
-(def (agentic-ai-lab-sandbox-profile-contract-admitted? profile)
-  (element? AgenticAILabSandboxProfileContract profile))
+(def (agentic-ai-lab-sandbox-profile-contract-admitted? profile) => :boolean
+  (if (element? AgenticAILabSandboxProfileContract profile) #t #f))
 
 ;; : (-> Alist)
 (def (agentic-ai-lab-sandbox-profile-type-contract->alist)

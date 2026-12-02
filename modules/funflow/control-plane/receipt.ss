@@ -8,7 +8,7 @@
 
 (import :tao3k/agentic-ai-lab/modules/funflow/control-plane/projection-syntax)
 
-(export make-receipt
+(export receipt make-receipt
         receipt?
         receipt-flow
         receipt-task
@@ -60,21 +60,20 @@
   transparent: #t
   final: #t)
 
-;; : (-> Receipt Boolean)
-(def (receipt-ok? receipt)
-  (eq? (receipt-status receipt) 'ok))
+(def (receipt-ok? (rcpt : receipt)) => :boolean
+  (using (rcpt :- receipt)
+    (eq? (receipt-status rcpt) 'ok)))
 
-;; : (-> Receipt Boolean)
-(def (receipt-failed? receipt)
-  (eq? (receipt-status receipt) 'failed))
+(def (receipt-failed? (rcpt : receipt)) => :boolean
+  (using (rcpt :- receipt)
+    (eq? (receipt-status rcpt) 'failed)))
 
 ;;; Intent: flatten nested receipt trees into a replay-friendly event stream
 ;;; while preserving child order with a stable path.
 ;;; Each event omits raw input/output values so external persistence can store
 ;;; control-plane evidence without capturing potentially large runtime payloads.
-;; : (-> Receipt [AuditEvent])
-(def (receipt->audit-events receipt)
-  (receipt->audit-events-at receipt '()))
+(def (receipt->audit-events (rcpt : receipt)) => :list
+  (receipt->audit-events-at rcpt '()))
 
 ;;; A run summary keeps root status and aggregate counts next to the event log.
 ;;; This is the durable handoff shape for Rust or external storage layers that
@@ -93,31 +92,29 @@
            (adapter-request-count adapter-request-count)
            (events events))))
 
-;; : (-> Receipt RunSummary)
-(def (receipt->run-summary receipt)
+(def (receipt->run-summary (rcpt : receipt))
   (let-values (((events event-count adapter-request-count)
-                (receipt-audit-summary receipt)))
-    (receipt-run-summary receipt events event-count adapter-request-count)))
+                (receipt-audit-summary rcpt)))
+    (receipt-run-summary rcpt events event-count adapter-request-count)))
 
 ;;; Event count is tree cardinality, not step count; the root receipt is counted
 ;;; because it carries run-level frontier and status evidence.
-;; : (-> Receipt Nat)
-(def (receipt-event-count receipt)
-  (+ 1 (receipt-list-event-count (receipt-children receipt))))
+(def (receipt-event-count (rcpt : receipt)) => :fixnum
+  (using (rcpt :- receipt)
+    (fx+ 1 (receipt-list-event-count (receipt-children rcpt)))))
 
 ;;; Adapter request count follows request-id evidence on receipts instead of
 ;;; task kind names, keeping the summary tied to observed adapter decisions.
-;; : (-> Receipt Nat)
-(def (receipt-adapter-request-count receipt)
-  (+ (if (receipt-request-id receipt) 1 0)
-     (receipt-list-adapter-request-count (receipt-children receipt))))
+(def (receipt-adapter-request-count (rcpt : receipt)) => :fixnum
+  (using (rcpt :- receipt)
+    (fx+ (if (receipt-request-id rcpt) 1 0)
+         (receipt-list-adapter-request-count (receipt-children rcpt)))))
 
 ;;; Path construction is separated from event shape so nested subflow receipts
 ;;; can be replayed without flattening away hierarchy.
-;; : (-> Receipt [Nat] [AuditEvent])
-(def (receipt->audit-events-at receipt path)
+(def (receipt->audit-events-at (rcpt : receipt) (path : :list)) => :list
   (let-values (((events _event-count _adapter-request-count)
-                (receipt-audit-summary-at receipt path '() 0 0)))
+                (receipt-audit-summary-at rcpt path '() 0 0)))
     (reverse events)))
 
 ;;; Audit events are intentionally small alists: they describe control-plane
@@ -144,29 +141,35 @@
 ;;; Intent: recursively collect child event streams in child ordinal order.
 ;;; The ordinal path is the replay cursor; it remains stable even if task names
 ;;; repeat inside nested flows.
-;; : (forall (a) (-> [a] [a] [a]))
-(def (receipt-values/tail values tail)
-  (append values tail))
+(def (receipt-values/tail (vals : :list) (tail : :list)) => :list
+  (append vals tail))
 
-;; : (-> Receipt (Values [AuditEvent] Nat Nat))
-(def (receipt-audit-summary receipt)
+(def (receipt-audit-summary (rcpt : receipt))
   (let-values (((events event-count adapter-request-count)
-                (receipt-audit-summary-at receipt '() '() 0 0)))
+                (receipt-audit-summary-at rcpt '() '() 0 0)))
     (values (reverse events) event-count adapter-request-count)))
 
-;; : (-> Receipt [Nat] [AuditEvent] Nat Nat (Values [AuditEvent] Nat Nat))
-(def (receipt-audit-summary-at receipt path events event-count adapter-request-count)
-  (receipt-children-audit-summary
-   (receipt-children receipt)
-   path
-   0
-   (cons (receipt->audit-event receipt path) events)
-   (+ event-count 1)
-   (+ adapter-request-count
-      (if (receipt-request-id receipt) 1 0))))
+(def (receipt-audit-summary-at (rcpt : receipt)
+                               (path : :list)
+                               (events : :list)
+                               (event-count : :fixnum)
+                               (adapter-request-count : :fixnum))
+  (using (rcpt :- receipt)
+    (receipt-children-audit-summary
+     (receipt-children rcpt)
+     path
+     0
+     (cons (receipt->audit-event rcpt path) events)
+     (fx+ event-count 1)
+     (fx+ adapter-request-count
+          (if (receipt-request-id rcpt) 1 0)))))
 
-;; : (-> [Receipt] [Nat] Nat [AuditEvent] Nat Nat (Values [AuditEvent] Nat Nat))
-(def (receipt-children-audit-summary children parent-path ordinal events event-count adapter-request-count)
+(def (receipt-children-audit-summary (children : :list)
+                                     (parent-path : :list)
+                                     (ordinal : :fixnum)
+                                     (events : :list)
+                                     (event-count : :fixnum)
+                                     (adapter-request-count : :fixnum))
   (if (null? children)
     (values events event-count adapter-request-count)
     (let-values (((child-events child-event-count child-adapter-request-count)
@@ -178,7 +181,7 @@
                    adapter-request-count)))
       (receipt-children-audit-summary (cdr children)
                                       parent-path
-                                      (+ ordinal 1)
+                                      (fx+ ordinal 1)
                                       child-events
                                       child-event-count
                                       child-adapter-request-count))))
@@ -186,19 +189,17 @@
 ;;; Boundary: receipt list event count is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> [Receipt] Nat)
-(def (receipt-list-event-count receipts)
+(def (receipt-list-event-count (receipts : :list)) => :fixnum
   (if (null? receipts)
     0
-    (+ (receipt-event-count (car receipts))
-       (receipt-list-event-count (cdr receipts)))))
+    (fx+ (receipt-event-count (car receipts))
+         (receipt-list-event-count (cdr receipts)))))
 
 ;;; Boundary: receipt list adapter request count is the policy-visible edge for
 ;;; core behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> [Receipt] Nat)
-(def (receipt-list-adapter-request-count receipts)
+(def (receipt-list-adapter-request-count (receipts : :list)) => :fixnum
   (if (null? receipts)
     0
-    (+ (receipt-adapter-request-count (car receipts))
-       (receipt-list-adapter-request-count (cdr receipts)))))
+    (fx+ (receipt-adapter-request-count (car receipts))
+         (receipt-list-adapter-request-count (cdr receipts)))))

@@ -45,26 +45,28 @@
     artifact-retention sandbox-refs checkpoint-ref compensation-refs
     runtime-owner handoff-required runtime-executed))
 
-(def (yuanxu-cicd-check-kind) 'yuanxu.workflow.cicd.check)
-(def (yuanxu-cicd-check-map-kind) 'yuanxu.workflow.cicd.check-map)
+(def (yuanxu-cicd-check-kind) => :symbol 'yuanxu.workflow.cicd.check)
+(def (yuanxu-cicd-check-map-kind) => :symbol 'yuanxu.workflow.cicd.check-map)
 
-(def (yuanxu-cicd-require message ok? value)
+(def (yuanxu-cicd-require (message : :string) ok? value)
   (unless ok? (error message value)))
 
-(def (yuanxu-cicd-profile-ref? value)
-  (or (symbol? value)
-      (object? value)
-      (and (pair? value)
+(def (yuanxu-cicd-profile-ref? value) => :boolean
+  (if (or (symbol? value)
+          (object? value)
+          (and (pair? value)
+               (list? value)
+               (every yuanxu-cicd-profile-ref? value)))
+    #t #f))
+
+(def (yuanxu-cicd-command-vector? value) => :boolean
+  (if (and (pair? value)
            (list? value)
-           (every yuanxu-cicd-profile-ref? value))))
+           (every string? value))
+    #t #f))
 
-(def (yuanxu-cicd-command-vector? value)
-  (and (pair? value)
-       (list? value)
-       (every string? value)))
-
-(def (yuanxu-cicd-symbol-list? values)
-  (and (list? values) (every symbol? values)))
+(def (yuanxu-cicd-symbol-list? vals) => :boolean
+  (if (and (list? vals) (every symbol? vals)) #t #f))
 
 (def +yuanxu-durable-action-classes+
   '(replayable idempotent compensatable terminal manual))

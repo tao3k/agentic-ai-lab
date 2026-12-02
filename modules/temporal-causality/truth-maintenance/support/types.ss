@@ -7,9 +7,11 @@
 (export AgenticAILabTemporalSupportPremise AgenticAILabTemporalSupport
         AgenticAILabTemporalSupportProgram AgenticAILabTemporalSupportEvaluation
         AgenticAILabTemporalSupportPolicy AgenticAILabTemporalSupportGuard AgenticAILabTemporalSupportClaim)
-(def (shape? x kind names)
-  (and (object? x) (.slot? x 'kind) (eq? (.ref x 'kind) kind)
-       (every (lambda (name) (.slot? x name)) names)))
+(def (shape? x (kind : :symbol) (names : :list)) => :boolean
+  (if (and (object? x) (.slot? x 'kind) (eq? (.ref x 'kind) kind)
+           (every (lambda (name) (.slot? x name)) names))
+    #t
+    #f))
 (define-type (AgenticAILabTemporalSupportPremise @ Type.)
   .element?: (lambda (x) (shape? x 'agentic-ai-lab.temporal-causality.support-premise
                                 '(subject-identity revision-identity))))

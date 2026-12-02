@@ -20,6 +20,5 @@
            "modules/authorization/providers/cedar/objects.ss"
            "bindings/cedar-gerbil/crates/cedar-gerbil/scheme/conformance.ss"]))
 
-;; : (-> Path Void)
-(def (main output-dir)
+(def (main (output-dir : :string))
   (cedar-conformance-build! (cedar-conformance-spec) output-dir))

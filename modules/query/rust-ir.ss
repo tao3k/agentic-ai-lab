@@ -44,7 +44,7 @@
               (if (equal? provenance-root "") "provenance_root"
                 (if (equal? result-digest "") "result_digest" "")))))))))
 
-(def (agentic-ai-lab-query-execution-candidate-transport-ir-json)
+(def (agentic-ai-lab-query-execution-candidate-transport-ir-json) => :string
   ;; Re-encode with sorted keys so the checked-in build input is byte-stable.
   (string-append
    (json->string

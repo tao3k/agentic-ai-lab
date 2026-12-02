@@ -73,8 +73,8 @@
            (agentic-ai-lab-config-syntax-keyword-slots ctx slot-specs))
          (syntax->list slot-def-groups)))
 
-  (def (agentic-ai-lab-config-syntax-all? values)
-    (not (member #f values)))
+  (def (agentic-ai-lab-config-syntax-all? vals)
+    (not (member #f vals)))
 
   (def (agentic-ai-lab-config-syntax-definition-heads? heads)
     (andmap (lambda (head)

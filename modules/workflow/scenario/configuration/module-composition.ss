@@ -37,8 +37,7 @@
 
 ;;; Boundary: activation validates closure then appends base-first registries.
 ;;; Intent: runtime-visible registries are deterministic snapshots of module data.
-;; : (-> [PooModuleDescriptor] TaskFamilyRegistry FlowDeclarationRegistry ModuleOptionAlist PooModuleActivation)
-(def (activate-agentic-ai-lab-modules-with-base modules base-task-registry base-flow-registry base-options)
+(def (activate-agentic-ai-lab-modules-with-base (modules : :list) base-task-registry base-flow-registry (base-options : :list))
   (let (closed-modules (agentic-ai-lab-module-closure modules))
     ;; Import validation must see the same closure that registry aggregation uses.
     (validate-yuanxu-module-imports closed-modules)
@@ -59,8 +58,7 @@
                          (agentic-ai-lab-module-names closed-modules)))))))
 
 ;;; Boundary: default activation uses project default task and flow registries.
-;; : (-> [PooModuleDescriptor] PooModuleActivation)
-(def (activate-agentic-ai-lab-modules modules)
+(def (activate-agentic-ai-lab-modules (modules : :list))
   (activate-agentic-ai-lab-modules-with-base
    modules
    default-task-family-registry

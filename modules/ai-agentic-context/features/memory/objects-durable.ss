@@ -67,17 +67,19 @@
         agentic-ai-lab-memory-durable-job-receipt->alist
         agentic-ai-lab-memory-durable-job-receipts->alists)
 
-(def (agentic-ai-lab-memory-durable-job-kind? value)
-  (and (symbol? value)
-       (if (member value +agentic-ai-lab-memory-durable-job-kinds+) #t #f)))
+(def (agentic-ai-lab-memory-durable-job-kind? value) => :boolean
+  (if (and (symbol? value)
+           (member value +agentic-ai-lab-memory-durable-job-kinds+))
+    #t
+    #f))
 
-;; : (-> Symbol Boolean)
-(def (agentic-ai-lab-memory-durable-job-state? value)
-  (and (symbol? value)
-       (if (member value +agentic-ai-lab-memory-durable-job-states+) #t #f)))
+(def (agentic-ai-lab-memory-durable-job-state? value) => :boolean
+  (if (and (symbol? value)
+           (member value +agentic-ai-lab-memory-durable-job-states+))
+    #t
+    #f))
 
-;; : (-> Symbol Symbol Value Alist)
-(def (agentic-ai-lab-memory-durable-job-diagnostic code slot value)
+(def (agentic-ai-lab-memory-durable-job-diagnostic (code : :symbol) (slot : :symbol) value) => :list
   (list (cons 'kind 'agentic-ai-lab.memory-core.durable-job.diagnostic)
         (cons 'schema 'agentic-ai-lab.modules.memory-core.durable-job.diagnostic.v1)
         (cons 'code code)
@@ -88,25 +90,22 @@
         (cons 'recoverable? #t)
         (cons 'runtime-executed #f)))
 
-(def (agentic-ai-lab-memory-durable-job-diagnostic-prepend tail ok? code slot value)
+(def (agentic-ai-lab-memory-durable-job-diagnostic-prepend (tail : :list) ok? (code : :symbol) (slot : :symbol) value)
   (if ok?
     tail
     (cons (agentic-ai-lab-memory-durable-job-diagnostic code slot value)
           tail)))
 
-;; : (-> Symbol Symbol Value [Alist])
-(def (agentic-ai-lab-memory-required-symbol-diagnostics/tail code slot value tail)
+(def (agentic-ai-lab-memory-required-symbol-diagnostics/tail (code : :symbol) (slot : :symbol) value (tail : :list))
   (if (symbol? value)
     tail
     (cons (agentic-ai-lab-memory-durable-job-diagnostic code slot value)
           tail)))
 
-;; : (-> Symbol Symbol Value [Alist])
-(def (agentic-ai-lab-memory-required-symbol-diagnostics code slot value)
+(def (agentic-ai-lab-memory-required-symbol-diagnostics (code : :symbol) (slot : :symbol) value)
   (agentic-ai-lab-memory-required-symbol-diagnostics/tail code slot value '()))
 
-;; : (-> Symbol [Alist] MaybeSymbol)
-(def (agentic-ai-lab-memory-durable-policy-ref-from-options options)
+(def (agentic-ai-lab-memory-durable-policy-ref-from-options (options : :list))
   (let (durable-policy (agentic-ai-lab-memory-option options 'durable-policy #f))
     (cond
      ((agentic-ai-lab-durable-policy? durable-policy)
@@ -115,8 +114,7 @@
      (else
       (agentic-ai-lab-memory-option options 'durable-policy-ref #f)))))
 
-;; : (-> PooMemoryStoreSpec PooSessionMemoryIntent [Alist])
-(def (agentic-ai-lab-memory-durable-store-diagnostics spec intent)
+(def (agentic-ai-lab-memory-durable-store-diagnostics (spec :~ object?) (intent :~ object?))
   (agentic-ai-lab-memory-store-intent-diagnostics/tail
    spec
    intent
@@ -125,8 +123,7 @@
      (list (agentic-ai-lab-memory-diagnostic 'memory-store-not-durable
                                        intent)))))
 
-;; : (-> PooMemoryCatalog PooSessionMemoryIntent [Alist])
-(def (agentic-ai-lab-memory-durable-intent-diagnostics catalog intent)
+(def (agentic-ai-lab-memory-durable-intent-diagnostics (catalog :~ object?) (intent :~ object?))
   (let (spec
         (agentic-ai-lab-memory-catalog-find
          catalog
@@ -138,16 +135,15 @@
 
 ;;; Boundary: durable job diagnostics validate session memory intent and catalog
 ;;; evidence before any durable store operation is scheduled.
-;; : (-> Symbol Symbol Symbol Symbol Symbol MaybeSymbol PooMemoryCatalog PooSessionMemoryIntent Alist [Alist])
 (def (agentic-ai-lab-memory-durable-job-diagnostics job-kind
                                               job-state
                                               project-id
                                               root-session-id
                                               session-id
                                               agent-id
-                                              catalog
-                                              intent
-                                              options)
+                                              (catalog :~ object?)
+                                              (intent :~ object?)
+                                              (options : :list))
   (let ((durable-policy-ref
          (agentic-ai-lab-memory-durable-policy-ref-from-options options))
         (job-store-ref

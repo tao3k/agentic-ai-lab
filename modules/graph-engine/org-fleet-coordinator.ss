@@ -78,83 +78,86 @@
 
 
 (def (org-worktree-writeback-proposal? v) => :boolean
-  (and (object? v)
-       (every (lambda (k) (.slot? v k))
-              '(kind actor-id task-id worktree fencing-epoch source-path
-                base-doc-digest base-import-digest proposer-role edit-ops
-                handoff-required? runtime-executed? action-authorized?))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-worktree-writeback-proposal.v1)
-       (string? (.ref v 'actor-id))
-       (string? (.ref v 'task-id))
-       (string? (.ref v 'worktree))
-       (exact-integer? (.ref v 'fencing-epoch))
-       (string? (.ref v 'source-path))
-       (string? (.ref v 'base-doc-digest))
-       (or (string? (.ref v 'base-import-digest)) (not (.ref v 'base-import-digest)))
-       (agentic-ai-lab-ai-agentic-context-trust-role? (.ref v 'proposer-role))
-       (list? (.ref v 'edit-ops))
-       (eq? (.ref v 'handoff-required?) #t)
-       (eq? (.ref v 'runtime-executed?) #f)
-       (eq? (.ref v 'action-authorized?) #f)))
+  (if (and (object? v)
+           (every (lambda (k) (.slot? v k))
+                  '(kind actor-id task-id worktree fencing-epoch source-path
+                    base-doc-digest base-import-digest proposer-role edit-ops
+                    handoff-required? runtime-executed? action-authorized?))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-worktree-writeback-proposal.v1)
+           (string? (.ref v 'actor-id))
+           (string? (.ref v 'task-id))
+           (string? (.ref v 'worktree))
+           (exact-integer? (.ref v 'fencing-epoch))
+           (string? (.ref v 'source-path))
+           (string? (.ref v 'base-doc-digest))
+           (or (string? (.ref v 'base-import-digest)) (not (.ref v 'base-import-digest)))
+           (agentic-ai-lab-ai-agentic-context-trust-role? (.ref v 'proposer-role))
+           (list? (.ref v 'edit-ops))
+           (eq? (.ref v 'handoff-required?) #t)
+           (eq? (.ref v 'runtime-executed?) #f)
+           (eq? (.ref v 'action-authorized?) #f))
+    #t #f))
 
 (define-type (OrgWorktreeWritebackProposalType @ Type.)
   .element?: org-worktree-writeback-proposal?)
 
 (def (org-fleet-conflict-report? v) => :boolean
-  (and (object? v)
-       (every (lambda (k) (.slot? v k))
-              '(kind admissible? source-path proposal-count claim-rejections
-                concurrent-conflicts lease-conflicts actor-targets
-                action-authorized?))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-fleet-conflict-report.v1)
-       (boolean? (.ref v 'admissible?))
-       (string? (.ref v 'source-path))
-       (exact-integer? (.ref v 'proposal-count))
-       (list? (.ref v 'claim-rejections))
-       (list? (.ref v 'concurrent-conflicts))
-       (list? (.ref v 'lease-conflicts))
-       (list? (.ref v 'actor-targets))
-       (eq? (.ref v 'action-authorized?) #f)))
+  (if (and (object? v)
+           (every (lambda (k) (.slot? v k))
+                  '(kind admissible? source-path proposal-count claim-rejections
+                    concurrent-conflicts lease-conflicts actor-targets
+                    action-authorized?))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-fleet-conflict-report.v1)
+           (boolean? (.ref v 'admissible?))
+           (string? (.ref v 'source-path))
+           (exact-integer? (.ref v 'proposal-count))
+           (list? (.ref v 'claim-rejections))
+           (list? (.ref v 'concurrent-conflicts))
+           (list? (.ref v 'lease-conflicts))
+           (list? (.ref v 'actor-targets))
+           (eq? (.ref v 'action-authorized?) #f))
+    #t #f))
 
 (define-type (OrgFleetConflictReportType @ Type.)
   .element?: org-fleet-conflict-report?)
 
 (def (org-fleet-rebase-receipt? v) => :boolean
-  (and (object? v)
-       (every (lambda (k) (.slot? v k))
-              '(kind accepted? reason source-path before-digest after-digest
-                next-org-text applied-actor-ids conflict-report step-receipts
-                final-writeback-receipt marlin-handoff human-inbox-items
-                blocker-escalations handoff-required? runtime-executed?
-                action-authorized?))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-fleet-rebase-receipt.v1)
-       (boolean? (.ref v 'accepted?))
-       (symbol? (.ref v 'reason))
-       (string? (.ref v 'source-path))
-       (string? (.ref v 'before-digest))
-       (list? (.ref v 'applied-actor-ids))
-       (org-fleet-conflict-report? (.ref v 'conflict-report))
-       (list? (.ref v 'step-receipts))
-       (list? (.ref v 'human-inbox-items))
-       (list? (.ref v 'blocker-escalations))
-       (eq? (.ref v 'handoff-required?) #t)
-       (eq? (.ref v 'runtime-executed?) #f)
-       (eq? (.ref v 'action-authorized?) #f)))
+  (if (and (object? v)
+           (every (lambda (k) (.slot? v k))
+                  '(kind accepted? reason source-path before-digest after-digest
+                    next-org-text applied-actor-ids conflict-report step-receipts
+                    final-writeback-receipt marlin-handoff human-inbox-items
+                    blocker-escalations handoff-required? runtime-executed?
+                    action-authorized?))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-fleet-rebase-receipt.v1)
+           (boolean? (.ref v 'accepted?))
+           (symbol? (.ref v 'reason))
+           (string? (.ref v 'source-path))
+           (string? (.ref v 'before-digest))
+           (list? (.ref v 'applied-actor-ids))
+           (org-fleet-conflict-report? (.ref v 'conflict-report))
+           (list? (.ref v 'step-receipts))
+           (list? (.ref v 'human-inbox-items))
+           (list? (.ref v 'blocker-escalations))
+           (eq? (.ref v 'handoff-required?) #t)
+           (eq? (.ref v 'runtime-executed?) #f)
+           (eq? (.ref v 'action-authorized?) #f))
+    #t #f))
 
 (define-type (OrgFleetRebaseReceiptType @ Type.)
   .element?: org-fleet-rebase-receipt?)
 
 
 (def (make-org-worktree-writeback-proposal
-      (actor-id : :string)
-      (task-id : :string)
-      (worktree : :string)
-      (fencing-epoch : :fixnum)
-      (source-path : :string)
-      (base-doc-digest : :string)
-      (edit-ops :~ list?)
-      base-import-digest: (base-import-digest :? :string := #f)
-      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'model-proposal))
+      actor-id
+      task-id
+      worktree
+      fencing-epoch
+      source-path
+      base-doc-digest
+      edit-ops
+      base-import-digest: (base-import-digest #f)
+      proposer-role: (proposer-role 'model-proposal))
   (.o (:: @ OrgWorktreeWritebackProposal.)
       (actor-id)
       (task-id)
@@ -175,13 +178,13 @@
 ;;; `source-path` / `before-org-text` against live `TaskActor.`s, `live-import-digest`,
 ;;; active Orgize leases, and transitive Orgize headline containment via `gerbil-ascent`.
 (def (analyze-concurrent-org-writebacks
-      (source-path : :string)
-      (before-org-text : :string)
-      (proposals :~ list?)
-      live-actors: (live-actors :~ list? := '())
-      live-import-digest: (live-import-digest :? :string := #f)
-      now: (now : :fixnum := 0)
-      max-proposer-role: (max-proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact))
+      source-path
+      before-org-text
+      proposals
+      live-actors: (live-actors '())
+      live-import-digest: (live-import-digest #f)
+      now: (now 0)
+      max-proposer-role: (max-proposer-role 'observed-fact))
   (let* ((canonical-path (normalize-confined-org-path "" source-path))
          (live-doc-digest (compute-org-document-digest canonical-path before-org-text))
          (hierarchy (extract-org-anchor-hierarchy before-org-text))
@@ -215,7 +218,7 @@
                 (p-role (.ref prop 'proposer-role))
                 (ops (.ref prop 'edit-ops))
                 (live-actor (hash-get actor-by-task tid)))
-           (def (reject-claim! why)
+           (def (reject-claim! (why :- :symbol))
              (set! claim-rejections
                (cons (.o (actor-id := aid) (task-id := tid) (worktree := wt)
                          (fencing-epoch := ep) (reason := why))
@@ -388,21 +391,21 @@
 ;;; ---------------------------------------------------------------------------
 
 (def (reconcile-concurrent-org-writebacks
-      (source-path : :string)
-      (before-org-text : :string)
-      (proposals :~ list?)
-      live-actors: (live-actors :~ list? := '())
-      source-resolver: (source-resolver : :t := #f)
-      catalog: (catalog : :t := DefaultOrgContractCatalog)
-      live-import-digest: (live-import-digest :? :string := #f)
-      now: (now : :fixnum := 0)
-      generation: (generation : :fixnum := 1)
-      cut: (cut : :fixnum := 1)
-      evidence: (evidence :~ list? := '())
-      case-signals: (case-signals :~ list? := '())
-      extra-contract-definitions: (extra-contract-definitions :~ list? := '())
-      max-proposer-role: (max-proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
-      before-compiled-graph: (before-compiled-graph : :t := #f))
+      source-path
+      before-org-text
+      proposals
+      live-actors: (live-actors '())
+      source-resolver: (source-resolver #f)
+      catalog: (catalog DefaultOrgContractCatalog)
+      live-import-digest: (live-import-digest #f)
+      now: (now 0)
+      generation: (generation 1)
+      cut: (cut 1)
+      evidence: (evidence '())
+      case-signals: (case-signals '())
+      extra-contract-definitions: (extra-contract-definitions '())
+      max-proposer-role: (max-proposer-role 'observed-fact)
+      before-compiled-graph: (before-compiled-graph #f))
   (let* ((canonical-path (normalize-confined-org-path "" source-path))
          (before-dig (compute-org-document-digest canonical-path before-org-text))
          (report (analyze-concurrent-org-writebacks
@@ -632,19 +635,19 @@
 ;;; `apply-governed-org-edits` + Slice 64 active-lease exclusivity so durable
 ;;; claim writes can NEVER bypass universal Org contracts or Slice 62/63/64!
 (def (governed-durable-org-claim-writeback
-      (source-path : :string)
-      (before-org-text : :string)
-      (node-id : :string)
-      (actor-id : :string)
-      (worktree : :string)
-      (lease-epoch : :fixnum)
-      now: (now : :fixnum := 0)
-      ttl: (ttl : :fixnum := 120)
-      source-resolver: (source-resolver : :t := #f)
-      catalog: (catalog : :t := DefaultOrgContractCatalog)
-      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
-      evidence: (evidence :~ list? := '())
-      before-compiled-graph: (before-compiled-graph : :t := #f))
+      source-path
+      before-org-text
+      node-id
+      actor-id
+      worktree
+      lease-epoch
+      now: (now 0)
+      ttl: (ttl 120)
+      source-resolver: (source-resolver #f)
+      catalog: (catalog DefaultOrgContractCatalog)
+      proposer-role: (proposer-role 'observed-fact)
+      evidence: (evidence '())
+      before-compiled-graph: (before-compiled-graph #f))
   (let* ((canonical-path (normalize-confined-org-path "" source-path))
          (before-dig (compute-org-document-digest canonical-path before-org-text))
          (claim-ops
@@ -699,21 +702,21 @@
 ;;; Applies a custody handover of an actively leased anchor strictly through
 ;;; `apply-governed-org-edits`, verifying current owner or explicit endorsement.
 (def (governed-durable-org-handover-writeback
-      (source-path : :string)
-      (before-org-text : :string)
-      (node-id : :string)
-      (from-actor-id : :string)
-      (next-actor-id : :string)
-      (next-worktree : :string)
-      (next-lease-epoch : :fixnum)
-      custody-oid: (custody-oid : :string := "custody:transfer")
-      now: (now : :fixnum := 0)
-      ttl: (ttl : :fixnum := 120)
-      source-resolver: (source-resolver : :t := #f)
-      catalog: (catalog : :t := DefaultOrgContractCatalog)
-      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
-      evidence: (evidence :~ list? := '())
-      before-compiled-graph: (before-compiled-graph : :t := #f))
+      source-path
+      before-org-text
+      node-id
+      from-actor-id
+      next-actor-id
+      next-worktree
+      next-lease-epoch
+      custody-oid: (custody-oid "custody:transfer")
+      now: (now 0)
+      ttl: (ttl 120)
+      source-resolver: (source-resolver #f)
+      catalog: (catalog DefaultOrgContractCatalog)
+      proposer-role: (proposer-role 'observed-fact)
+      evidence: (evidence '())
+      before-compiled-graph: (before-compiled-graph #f))
   (let* ((canonical-path (normalize-confined-org-path "" source-path))
          (active-leases (extract-org-active-leases before-org-text now))
          (existing (find (lambda (l) (equal? (.ref l 'anchor-id) node-id)) active-leases)))

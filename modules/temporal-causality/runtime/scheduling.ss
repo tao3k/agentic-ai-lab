@@ -7,7 +7,7 @@
 (export context-scheduling-contract context-scheduling-state
         context-scheduling-event context-scheduling-step)
 
-(def (positive? n) (and (exact-integer? n) (> n 0)))
+(def (positive? n) => :boolean (if (and (exact-integer? n) (> n 0)) #t #f))
 
 (def (context-scheduling-contract data-value control-value burst-value)
   (unless (and (positive? data-value) (positive? control-value)
@@ -20,7 +20,7 @@
 
 ;; Construction is centralized so every transition returns an ordinary POO
 ;; value. Active work retains its credit until completion, not dispatch.
-(def (state contract-value data-value controls-value active-value burst-value phase-value)
+(def (state contract-value (data-value : :fixnum) (controls-value : :fixnum) (active-value : :symbol) (burst-value : :fixnum) (phase-value : :symbol))
   (.o kind: 'context.scheduling-state.v1 contract: contract-value
       queued-data: data-value queued-controls: controls-value active: active-value
       consecutive-controls: burst-value phase: phase-value))

@@ -12,39 +12,41 @@
 (export agentic-ai-lab-session-tool-permission-policy-allows?
         agentic-ai-lab-session-hook-tool-permission-policy-allows?)
 
-;; : (-> PooSessionPolicy Symbol Symbol Boolean)
 (def (agentic-ai-lab-session-tool-permission-policy-allows? policy
                                                       tool-ref
-                                                      action)
+                                                      action) => :boolean
   (agentic-ai-lab-session-require "session tool permission requires a policy"
                             (agentic-ai-lab-session-policy? policy)
                             policy)
-  (and (eq? (agentic-ai-lab-session-policy-kind policy)
-            'agent-tool-permission)
-       (not (agentic-ai-lab-session-policy-match?
-             tool-ref
-             (agentic-ai-lab-session-policy-slot policy
-                                           'denied-tool-refs
-                                           '())))
-       (agentic-ai-lab-session-tool-grants-allow?
-        (agentic-ai-lab-session-policy-slot policy 'tool-grants '())
-        tool-ref
-        action)))
+  (if (and (eq? (agentic-ai-lab-session-policy-kind policy)
+                'agent-tool-permission)
+           (not (agentic-ai-lab-session-policy-match?
+                 tool-ref
+                 (agentic-ai-lab-session-policy-slot policy
+                                               'denied-tool-refs
+                                               '())))
+           (agentic-ai-lab-session-tool-grants-allow?
+            (agentic-ai-lab-session-policy-slot policy 'tool-grants '())
+            tool-ref
+            action))
+    #t
+    #f))
 
-;; : (-> PooSessionPolicy Symbol Symbol Symbol Boolean)
 (def (agentic-ai-lab-session-hook-tool-permission-policy-allows? policy
                                                            hook-event
                                                            tool-ref
-                                                           action)
+                                                           action) => :boolean
   (agentic-ai-lab-session-require "session hook tool permission requires a policy"
                             (agentic-ai-lab-session-policy? policy)
                             policy)
-  (and (eq? (agentic-ai-lab-session-policy-kind policy)
-            'hook-tool-permission)
-       (agentic-ai-lab-session-policy-match?
-        hook-event
-        (agentic-ai-lab-session-policy-slot policy 'hook-events '()))
-       (agentic-ai-lab-session-tool-grants-allow?
-        (agentic-ai-lab-session-policy-slot policy 'tool-grants '())
-        tool-ref
-        action)))
+  (if (and (eq? (agentic-ai-lab-session-policy-kind policy)
+                'hook-tool-permission)
+           (agentic-ai-lab-session-policy-match?
+            hook-event
+            (agentic-ai-lab-session-policy-slot policy 'hook-events '()))
+           (agentic-ai-lab-session-tool-grants-allow?
+            (agentic-ai-lab-session-policy-slot policy 'tool-grants '())
+            tool-ref
+            action))
+    #t
+    #f))

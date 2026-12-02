@@ -28,7 +28,7 @@
 (.defgeneric (strategy-archive-guard strategy dag resume-plan journal-state)
   slot: .archive-guard)
 
-(def (canonical-join sep strs)
+(def (canonical-join (sep :- :string) (strs :- :list)) => :string
   (if (null? strs)
     ""
     (let loop ((rest (cdr strs)) (acc (car strs)))
@@ -40,7 +40,7 @@
 ;; Replaces raw `(write payload port)` so hash-tables, pairs, vectors, strings,
 ;; symbols, numbers, booleans, and nested structures hash identically regardless
 ;; of insertion or hash-bucket order.
-(def (canonical-encode value)
+(def (canonical-encode value) => :string
   (cond
    ((null? value) "()")
    ((boolean? value) (if value "#t" "#f"))
@@ -80,7 +80,7 @@
      "opaque:"
      (call-with-output-string (lambda (port) (write value port)))))))
 
-(def (canonical-sha256 payload)
+(def (canonical-sha256 payload) => :string
   (string-append
    "sha256:"
    (hex-encode
@@ -89,7 +89,7 @@
 
 (def funflow-canonical-sha256 canonical-sha256)
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
@@ -169,17 +169,18 @@
         lease-valid?: lease-bounds-ok?
         lethal-trifecta-exposed?: trifecta-exposed?)))
 
-(def (envelope-lease-ok? envelope)
+(def (envelope-lease-ok? envelope) => :boolean
   (let ((flag (opt-ref envelope 'lease-valid? #t))
         (l-start (opt-ref envelope 'lease-start #f))
         (l-end (opt-ref envelope 'lease-end #f))
         (now-tick (opt-ref envelope 'now-tick #f)))
-    (and flag
-         (if (and (exact-integer? l-start) (exact-integer? l-end))
-           (and (<= l-start l-end)
-                (or (not (exact-integer? now-tick))
-                    (and (<= l-start now-tick) (<= now-tick l-end))))
-           #t))))
+    (if (and flag
+             (if (and (exact-integer? l-start) (exact-integer? l-end))
+               (and (<= l-start l-end)
+                    (or (not (exact-integer? now-tick))
+                        (and (<= l-start now-tick) (<= now-tick l-end))))
+               #t))
+      #t #f)))
 
 (def EffectAdmissionProtocol
   (clos-generic-protocol 'funflow/node-effect-admission))
@@ -271,7 +272,7 @@
 
 ;;; Monotonic RestrictionEnvelope Lower-Semilattice Meet (Slice 40 & Slice 49)
 
-(def (list-intersect a b)
+(def (list-intersect (a : :list) (b : :list)) => :list
   (filter (lambda (x) (member x b)) a))
 
 (def (funflow-envelope-meet parent overlay)
@@ -402,7 +403,7 @@
         facets: facets-val
         metadata: meta-val)))
 
-(def (canonical-sort-strings xs)
+(def (canonical-sort-strings (xs : :list)) => :list
   (list-sort string<?
              (map (lambda (x)
                     (cond ((string? x) x)
@@ -410,7 +411,7 @@
                           (else (canonical-encode x))))
                   xs)))
 
-(def (canonical-sort-kv-pairs pairs)
+(def (canonical-sort-kv-pairs (pairs : :list)) => :list
   (list-sort (lambda (a b)
                (or (string<? (car a) (car b))
                    (and (equal? (car a) (car b))
@@ -424,7 +425,7 @@
 ;; Label-free canonical 5-tuple PureCAS content key (Slice 52 / BUG-F3a):
 ;; `(schemaVersion, stepCodeDigest, envDigest, sortedInputHashes, sortedPremiseDigests)`
 ;; Enables cross-DAG pure deduplication independent of node label `id`.
-(def (funflow-pure-cas-content-key node dep-fingerprints)
+(def (funflow-pure-cas-content-key (node :~ object?) (dep-fingerprints : :list)) => :string
   (let ((sorted-inputs (canonical-sort-strings
                         (append (if (> (string-length (opt-ref node 'input-digest "")) 0)
                                   (list (opt-ref node 'input-digest ""))
@@ -439,7 +440,7 @@
            sorted-inputs
            sorted-premises))))
 
-(def (funflow-cas-fingerprint node dep-fingerprints)
+(def (funflow-cas-fingerprint (node :~ object?) (dep-fingerprints : :list)) => :string
   (let ((sorted-deps (canonical-sort-kv-pairs dep-fingerprints))
         (sorted-inputs (canonical-sort-strings (opt-ref node 'input-hashes '())))
         (sorted-premises (canonical-sort-kv-pairs (opt-ref node 'premise-digests '()))))
@@ -460,7 +461,7 @@
              #f)
            sorted-deps))))
 
-(def (spans-disjoint? a b)
+(def (spans-disjoint? a b) => :boolean
   (let ((sa (opt-ref a 'span #f))
         (sb (opt-ref b 'span #f)))
     (cond
@@ -468,10 +469,10 @@
      ((and (pair? sa) (pair? sb)
            (exact-integer? (car sa)) (exact-integer? (cdr sa))
            (exact-integer? (car sb)) (exact-integer? (cdr sb)))
-      (or (<= (cdr sa) (car sb)) (<= (cdr sb) (car sa))))
+      (if (or (<= (cdr sa) (car sb)) (<= (cdr sb) (car sa))) #t #f))
      (else #t))))
 
-(def (funflow-admit-frontier-with frontier node-admit? pair-compatible? max-concurrency)
+(def (funflow-admit-frontier-with (frontier : :list) (node-admit? : :procedure) (pair-compatible? : :procedure) max-concurrency)
   (let ((admitted-candidates
          (filter (lambda (node) (and (node-admit? node) #t)) frontier)))
     (let loop ((rest admitted-candidates) (selected '()) (deferred '()))

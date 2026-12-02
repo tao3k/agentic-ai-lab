@@ -12,7 +12,7 @@
         :tao3k/agentic-ai-lab/modules/session/receipt-syntax
         :tao3k/agentic-ai-lab/modules/session/receipt-projection)
 
-(export +agentic-ai-lab-session-communication-receipt-kind+
+(export agentic-ai-lab-session-communication-channel-receipt-record agentic-ai-lab-session-communication-receipt-record +agentic-ai-lab-session-communication-receipt-kind+
         +agentic-ai-lab-session-communication-receipt-schema+
         +agentic-ai-lab-session-communication-channel-receipt-kind+
         +agentic-ai-lab-session-communication-channel-receipt-schema+
@@ -85,24 +85,23 @@
 (def +agentic-ai-lab-session-communication-relation-kinds+
   '(parent-child child-parent sibling cross-root))
 
-;; : (-> Symbol Boolean)
-(def (agentic-ai-lab-session-communication-relation-kind? value)
-  (and (symbol? value)
-       (and (memq value +agentic-ai-lab-session-communication-relation-kinds+)
-            #t)))
+(def (agentic-ai-lab-session-communication-relation-kind? value) => :boolean
+  (if (and (symbol? value)
+           (memq value +agentic-ai-lab-session-communication-relation-kinds+))
+    #t
+    #f))
 
-;; : (-> Alist Symbol Object Object)
-(def (agentic-ai-lab-session-communication-option options key default-value)
+(def (agentic-ai-lab-session-communication-option (options : :list) (key : :symbol) default-value)
   (let (entry (assoc key options))
     (if entry (cdr entry) default-value)))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-session-communication-symbol-list? values)
-  (and (list? values)
-       (agentic-ai-lab-session-every? symbol? values)))
+(def (agentic-ai-lab-session-communication-symbol-list? vals) => :boolean
+  (if (and (list? vals)
+           (agentic-ai-lab-session-every? symbol? vals))
+    #t
+    #f))
 
-;; : (-> [Alist] Object)
-(def (agentic-ai-lab-session-communication-durable-policy-ref metadata)
+(def (agentic-ai-lab-session-communication-durable-policy-ref (metadata : :list))
   (let (durable-policy
         (agentic-ai-lab-session-communication-option metadata 'durable-policy #f))
     (cond
@@ -211,76 +210,73 @@
      #f
      #f)))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-session-communication-channel-receipt? value)
+(def (agentic-ai-lab-session-communication-channel-receipt? value) => :boolean
   (agentic-ai-lab-session-communication-channel-receipt-record? value))
 
 ;; Public accessors stay as named functions so policy reports point at stable
 ;; definitions rather than a top-level macro expansion site.
-;; : (-> PooSessionCommunicationChannelReceipt Symbol)
-(def (agentic-ai-lab-session-communication-channel-receipt-project-id receipt)
+(def (agentic-ai-lab-session-communication-channel-receipt-project-id
+      (receipt : agentic-ai-lab-session-communication-channel-receipt-record))
   (agentic-ai-lab-session-communication-channel-receipt-record-project-id receipt))
 
-;; : (-> PooSessionCommunicationChannelReceipt Symbol)
-(def (agentic-ai-lab-session-communication-channel-receipt-channel-id receipt)
+(def (agentic-ai-lab-session-communication-channel-receipt-channel-id
+      (receipt : agentic-ai-lab-session-communication-channel-receipt-record))
   (agentic-ai-lab-session-communication-channel-receipt-record-channel-id receipt))
 
-;; : (-> PooSessionCommunicationChannelReceipt Symbol)
-(def (agentic-ai-lab-session-communication-channel-receipt-relation-kind receipt)
+(def (agentic-ai-lab-session-communication-channel-receipt-relation-kind
+      (receipt : agentic-ai-lab-session-communication-channel-receipt-record))
   (agentic-ai-lab-session-communication-channel-receipt-record-relation-kind receipt))
 
-;; : (-> PooSessionCommunicationChannelReceipt Symbol)
-(def (agentic-ai-lab-session-communication-channel-receipt-source-session-id receipt)
+(def (agentic-ai-lab-session-communication-channel-receipt-source-session-id
+      (receipt : agentic-ai-lab-session-communication-channel-receipt-record))
   (agentic-ai-lab-session-communication-channel-receipt-record-source-session-id
    receipt))
 
-;; : (-> PooSessionCommunicationChannelReceipt Symbol)
-(def (agentic-ai-lab-session-communication-channel-receipt-target-session-id receipt)
+(def (agentic-ai-lab-session-communication-channel-receipt-target-session-id
+      (receipt : agentic-ai-lab-session-communication-channel-receipt-record))
   (agentic-ai-lab-session-communication-channel-receipt-record-target-session-id
    receipt))
 
-;; : (-> PooSessionCommunicationChannelReceipt Symbol)
-(def (agentic-ai-lab-session-communication-channel-receipt-source-agent-id receipt)
+(def (agentic-ai-lab-session-communication-channel-receipt-source-agent-id
+      (receipt : agentic-ai-lab-session-communication-channel-receipt-record))
   (agentic-ai-lab-session-communication-channel-receipt-record-source-agent-id
    receipt))
 
-;; : (-> PooSessionCommunicationChannelReceipt Symbol)
-(def (agentic-ai-lab-session-communication-channel-receipt-target-agent-id receipt)
+(def (agentic-ai-lab-session-communication-channel-receipt-target-agent-id
+      (receipt : agentic-ai-lab-session-communication-channel-receipt-record))
   (agentic-ai-lab-session-communication-channel-receipt-record-target-agent-id
    receipt))
 
-;; : (-> PooSessionCommunicationChannelReceipt [Symbol])
 (def (agentic-ai-lab-session-communication-channel-receipt-allowed-message-kinds
-      receipt)
+      (receipt : agentic-ai-lab-session-communication-channel-receipt-record))
   (agentic-ai-lab-session-communication-channel-receipt-record-allowed-message-kinds
    receipt))
 
-;; : (-> PooSessionCommunicationChannelReceipt [Symbol])
-(def (agentic-ai-lab-session-communication-channel-receipt-delivery-policies receipt)
+(def (agentic-ai-lab-session-communication-channel-receipt-delivery-policies
+      (receipt : agentic-ai-lab-session-communication-channel-receipt-record))
   (agentic-ai-lab-session-communication-channel-receipt-record-delivery-policies
    receipt))
 
-;; : (-> PooSessionCommunicationChannelReceipt Symbol)
 (def (agentic-ai-lab-session-communication-channel-receipt-communication-ledger-ref
-      receipt)
+      (receipt : agentic-ai-lab-session-communication-channel-receipt-record))
   (agentic-ai-lab-session-communication-channel-receipt-record-communication-ledger-ref
    receipt))
 
-;; : (-> PooSessionCommunicationChannelReceipt Object)
-(def (agentic-ai-lab-session-communication-channel-receipt-durable-policy-ref receipt)
+(def (agentic-ai-lab-session-communication-channel-receipt-durable-policy-ref
+      (receipt : agentic-ai-lab-session-communication-channel-receipt-record))
   (agentic-ai-lab-session-communication-channel-receipt-record-durable-policy-ref
    receipt))
 
-;; : (-> PooSessionCommunicationChannelReceipt Boolean)
-(def (agentic-ai-lab-session-communication-channel-receipt-valid? receipt)
+(def (agentic-ai-lab-session-communication-channel-receipt-valid?
+      (receipt : agentic-ai-lab-session-communication-channel-receipt-record))
   (agentic-ai-lab-session-communication-channel-receipt-record-valid? receipt))
 
-;; : (-> PooSessionCommunicationChannelReceipt [Alist])
-(def (agentic-ai-lab-session-communication-channel-receipt-diagnostics receipt)
+(def (agentic-ai-lab-session-communication-channel-receipt-diagnostics
+      (receipt : agentic-ai-lab-session-communication-channel-receipt-record))
   (agentic-ai-lab-session-communication-channel-receipt-record-diagnostics receipt))
 
-;; : (-> PooSessionCommunicationChannelReceipt Alist)
-(def (agentic-ai-lab-session-communication-channel-receipt-metadata receipt)
+(def (agentic-ai-lab-session-communication-channel-receipt-metadata
+      (receipt : agentic-ai-lab-session-communication-channel-receipt-record))
   (agentic-ai-lab-session-communication-channel-receipt-record-metadata receipt))
 
 ;; : (-> PooSessionCommunicationChannelReceipt Alist)
@@ -456,79 +452,78 @@
      #f
      #f)))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-session-communication-receipt? value)
+(def (agentic-ai-lab-session-communication-receipt? value) => :boolean
   (agentic-ai-lab-session-communication-receipt-record? value))
 
 ;; Public accessors stay as named functions so policy reports point at stable
 ;; definitions rather than a top-level macro expansion site.
-;; : (-> PooSessionCommunicationReceipt Symbol)
-(def (agentic-ai-lab-session-communication-receipt-project-id receipt)
+(def (agentic-ai-lab-session-communication-receipt-project-id
+      (receipt : agentic-ai-lab-session-communication-receipt-record))
   (agentic-ai-lab-session-communication-receipt-record-project-id receipt))
 
-;; : (-> PooSessionCommunicationReceipt Symbol)
-(def (agentic-ai-lab-session-communication-receipt-relation-kind receipt)
+(def (agentic-ai-lab-session-communication-receipt-relation-kind
+      (receipt : agentic-ai-lab-session-communication-receipt-record))
   (agentic-ai-lab-session-communication-receipt-record-relation-kind receipt))
 
-;; : (-> PooSessionCommunicationReceipt Symbol)
-(def (agentic-ai-lab-session-communication-receipt-source-root-session-id receipt)
+(def (agentic-ai-lab-session-communication-receipt-source-root-session-id
+      (receipt : agentic-ai-lab-session-communication-receipt-record))
   (agentic-ai-lab-session-communication-receipt-record-source-root-session-id receipt))
 
-;; : (-> PooSessionCommunicationReceipt Symbol)
-(def (agentic-ai-lab-session-communication-receipt-target-root-session-id receipt)
+(def (agentic-ai-lab-session-communication-receipt-target-root-session-id
+      (receipt : agentic-ai-lab-session-communication-receipt-record))
   (agentic-ai-lab-session-communication-receipt-record-target-root-session-id receipt))
 
-;; : (-> PooSessionCommunicationReceipt Symbol)
-(def (agentic-ai-lab-session-communication-receipt-channel-id receipt)
+(def (agentic-ai-lab-session-communication-receipt-channel-id
+      (receipt : agentic-ai-lab-session-communication-receipt-record))
   (agentic-ai-lab-session-communication-receipt-record-channel-id receipt))
 
-;; : (-> PooSessionCommunicationReceipt Symbol)
-(def (agentic-ai-lab-session-communication-receipt-source-session-id receipt)
+(def (agentic-ai-lab-session-communication-receipt-source-session-id
+      (receipt : agentic-ai-lab-session-communication-receipt-record))
   (agentic-ai-lab-session-communication-receipt-record-source-session-id receipt))
 
-;; : (-> PooSessionCommunicationReceipt Symbol)
-(def (agentic-ai-lab-session-communication-receipt-target-session-id receipt)
+(def (agentic-ai-lab-session-communication-receipt-target-session-id
+      (receipt : agentic-ai-lab-session-communication-receipt-record))
   (agentic-ai-lab-session-communication-receipt-record-target-session-id receipt))
 
-;; : (-> PooSessionCommunicationReceipt Symbol)
-(def (agentic-ai-lab-session-communication-receipt-source-agent-id receipt)
+(def (agentic-ai-lab-session-communication-receipt-source-agent-id
+      (receipt : agentic-ai-lab-session-communication-receipt-record))
   (agentic-ai-lab-session-communication-receipt-record-source-agent-id receipt))
 
-;; : (-> PooSessionCommunicationReceipt Symbol)
-(def (agentic-ai-lab-session-communication-receipt-target-agent-id receipt)
+(def (agentic-ai-lab-session-communication-receipt-target-agent-id
+      (receipt : agentic-ai-lab-session-communication-receipt-record))
   (agentic-ai-lab-session-communication-receipt-record-target-agent-id receipt))
 
-;; : (-> PooSessionCommunicationReceipt Symbol)
-(def (agentic-ai-lab-session-communication-receipt-message-kind receipt)
+(def (agentic-ai-lab-session-communication-receipt-message-kind
+      (receipt : agentic-ai-lab-session-communication-receipt-record))
   (agentic-ai-lab-session-communication-receipt-record-message-kind receipt))
 
-;; : (-> PooSessionCommunicationReceipt Object)
-(def (agentic-ai-lab-session-communication-receipt-payload-summary receipt)
+(def (agentic-ai-lab-session-communication-receipt-payload-summary
+      (receipt : agentic-ai-lab-session-communication-receipt-record))
   (agentic-ai-lab-session-communication-receipt-record-payload-summary receipt))
 
-;; : (-> PooSessionCommunicationReceipt Symbol)
-(def (agentic-ai-lab-session-communication-receipt-delivery-policy receipt)
+(def (agentic-ai-lab-session-communication-receipt-delivery-policy
+      (receipt : agentic-ai-lab-session-communication-receipt-record))
   (agentic-ai-lab-session-communication-receipt-record-delivery-policy receipt))
 
-;; : (-> PooSessionCommunicationReceipt Symbol)
-(def (agentic-ai-lab-session-communication-receipt-communication-ledger-ref receipt)
+(def (agentic-ai-lab-session-communication-receipt-communication-ledger-ref
+      (receipt : agentic-ai-lab-session-communication-receipt-record))
   (agentic-ai-lab-session-communication-receipt-record-communication-ledger-ref
    receipt))
 
-;; : (-> PooSessionCommunicationReceipt Object)
-(def (agentic-ai-lab-session-communication-receipt-durable-policy-ref receipt)
+(def (agentic-ai-lab-session-communication-receipt-durable-policy-ref
+      (receipt : agentic-ai-lab-session-communication-receipt-record))
   (agentic-ai-lab-session-communication-receipt-record-durable-policy-ref receipt))
 
-;; : (-> PooSessionCommunicationReceipt Boolean)
-(def (agentic-ai-lab-session-communication-receipt-valid? receipt)
+(def (agentic-ai-lab-session-communication-receipt-valid?
+      (receipt : agentic-ai-lab-session-communication-receipt-record))
   (agentic-ai-lab-session-communication-receipt-record-valid? receipt))
 
-;; : (-> PooSessionCommunicationReceipt [Alist])
-(def (agentic-ai-lab-session-communication-receipt-diagnostics receipt)
+(def (agentic-ai-lab-session-communication-receipt-diagnostics
+      (receipt : agentic-ai-lab-session-communication-receipt-record))
   (agentic-ai-lab-session-communication-receipt-record-diagnostics receipt))
 
-;; : (-> PooSessionCommunicationReceipt Alist)
-(def (agentic-ai-lab-session-communication-receipt-metadata receipt)
+(def (agentic-ai-lab-session-communication-receipt-metadata
+      (receipt : agentic-ai-lab-session-communication-receipt-record))
   (agentic-ai-lab-session-communication-receipt-record-metadata receipt))
 
 ;; : (-> PooSessionCommunicationReceipt Alist)

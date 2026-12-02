@@ -61,7 +61,7 @@
 ;;; Minimal Value Decoders (Domain Schema Only — Zero Org Syntax Parsing)
 ;;; ---------------------------------------------------------------------------
 
-(def (parse-org-workflow source-text)
+(def (parse-org-workflow (source-text : :string))
   (org-source-element-graph/todo-profile source-text
                                          +org-edit-default-todo-keywords+
                                          +org-edit-default-done-keywords+))
@@ -93,7 +93,7 @@
      (split-ws-ids raw))
     '()))
 
-(def (status-symbol->org-todo status)
+(def (status-symbol->org-todo status) => :string
   (case status
     ((done) "DONE")
     ((in-progress) "IN_PROGRESS")
@@ -107,7 +107,7 @@
 ;;; Org -> Pure Durable ClaimTable & WorkSnapshot Decoders
 ;;; ---------------------------------------------------------------------------
 
-(def (org->claim-table org-source-text)
+(def (org->claim-table (org-source-text : :string))
   (if (equal? (string-trim org-source-text) "")
     '()
     (let* ((graph (parse-org-workflow org-source-text))
@@ -252,8 +252,8 @@
 ;;; Declarative Org Index Entry Spec Builder (Consumed by `orgize/org-edit`)
 ;;; ---------------------------------------------------------------------------
 
-(def (make-index-section-spec task-id root-id title worktree task-path
-                              status done-count total-count archived? timestamp)
+(def (make-index-section-spec (task-id : :string) (root-id : :string) (title : :string) (worktree : :string) (task-path : :string)
+                              status (done-count : :fixnum) (total-count : :fixnum) (archived? : :boolean) (timestamp : :string))
   (make-org-section-spec
    1 title
    todo: (status-symbol->org-todo status)
@@ -268,8 +268,8 @@
                      (cons "TASK_FILE" task-path))
    body: (string-append "[[file:" task-path "][" title "]]")))
 
-(def (upsert-index-org index-text task-id root-id title worktree task-path
-                       status done-count total-count archived? timestamp)
+(def (upsert-index-org (index-text : :string) (task-id : :string) (root-id : :string) (title : :string) (worktree : :string) (task-path : :string)
+                       status (done-count : :fixnum) (total-count : :fixnum) (archived? : :boolean) (timestamp : :string))
   (org-apply-edit
    index-text
    (upsert-section
@@ -300,7 +300,7 @@
                           mainline-core: mainline-core
                           max-detour-depth: max-detour-depth))
 
-(def (org-work-archive-transition task org-source-text index-source-text timestamp)
+(def (org-work-archive-transition task (org-source-text : :string) (index-source-text : :string) timestamp)
   (let* ((paths (work-artifact-path task))
          (snap (org->work-snapshot task org-source-text))
          (task-id (.ref paths 'task-id))
@@ -330,7 +330,7 @@
                      kind: 'agentic-ai-lab.durable.archive-receipt.v1
                      task-id timestamp: ts digest: receipt-digest))))
 
-(def (org-work-commit-archive! journal task org-source-text index-source-text journal-state timestamp)
+(def (org-work-commit-archive! journal task (org-source-text : :string) (index-source-text : :string) journal-state timestamp)
   (let* ((snap (org->work-snapshot task org-source-text))
          (res (durable-work-commit-archive! journal task snap journal-state timestamp)))
     (if (not (.ref res 'committed?))
@@ -345,7 +345,7 @@
             receipt: (.ref res 'receipt)
             plan: (.ref res 'plan))))))
 
-(def (org-work-reopen! journal task org-source-text index-source-text timestamp)
+(def (org-work-reopen! journal task (org-source-text : :string) (index-source-text : :string) timestamp)
   (let* ((paths (work-artifact-path task))
          (next-task-org
           (org-apply-edits
@@ -378,7 +378,7 @@
                         unclosed-attempts: unclosed-attempts
                         governance-context: governance-context))
 
-(def (org-shared-context-perceive-claims org-source-text)
+(def (org-shared-context-perceive-claims (org-source-text : :string))
   (org->claim-table org-source-text))
 
 (def (org-shared-context-assert-write-owner org-source-text node-id actor

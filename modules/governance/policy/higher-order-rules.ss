@@ -52,50 +52,56 @@
 (def agentic-ai-lab-governance-rule-kind 'agentic-ai-lab.governance-rule)
 (def agentic-ai-lab-governance-rule-result-kind 'agentic-ai-lab.governance-rule-result)
 
-(def (rule-text? value)
-  (and (string? value) (> (string-length value) 0)))
+(def (rule-text? value) => :boolean
+  (if (and (string? value) (> (string-length value) 0)) #t #f))
 
-(def (rule-severity? value)
-  (and (memq value '(low moderate high critical)) #t))
+(def (rule-severity? value) => :boolean
+  (if (memq value '(low moderate high critical)) #t #f))
 
-(def (rule-has-slots? value slots)
-  (and (object? value)
-       (every (lambda (slot) (.slot? value slot)) slots)))
+(def (rule-has-slots? value (slots : :list)) => :boolean
+  (if (and (object? value)
+           (every (lambda (slot) (.slot? value slot)) slots))
+    #t
+    #f))
 
 ;;; Open POO dispatch for rule evaluation.
 (.defgeneric (agentic-ai-lab-governance-evaluate-rule rule context)
   slot: .evaluate-rule)
 
-(def (governance-rule-result-shape? value)
-  (and (rule-has-slots?
-        value '(kind rule-identity allowed? severity code reason mitigations))
-       (eq? (.ref value 'kind) agentic-ai-lab-governance-rule-result-kind)
-       (rule-text? (.ref value 'rule-identity))
-       (boolean? (.ref value 'allowed?))
-       (rule-severity? (.ref value 'severity))
-       (symbol? (.ref value 'code))
-       (rule-text? (.ref value 'reason))
-       (list? (.ref value 'mitigations))
-       (every rule-text? (.ref value 'mitigations))))
+(def (governance-rule-result-shape? value) => :boolean
+  (if (and (rule-has-slots?
+            value '(kind rule-identity allowed? severity code reason mitigations))
+           (eq? (.ref value 'kind) agentic-ai-lab-governance-rule-result-kind)
+           (rule-text? (.ref value 'rule-identity))
+           (boolean? (.ref value 'allowed?))
+           (rule-severity? (.ref value 'severity))
+           (symbol? (.ref value 'code))
+           (rule-text? (.ref value 'reason))
+           (list? (.ref value 'mitigations))
+           (every rule-text? (.ref value 'mitigations)))
+    #t
+    #f))
 
 (define-type (AgenticAILabGovernanceRuleResult @ Type.)
   .element?: governance-rule-result-shape?)
 
-(def (governance-rule-shape? value)
-  (and (rule-has-slots? value '(kind identity severity .evaluate-rule))
-       (eq? (.ref value 'kind) agentic-ai-lab-governance-rule-kind)
-       (rule-text? (.ref value 'identity))
-       (rule-severity? (.ref value 'severity))
-       (procedure? (.ref value '.evaluate-rule))))
+(def (governance-rule-shape? value) => :boolean
+  (if (and (rule-has-slots? value '(kind identity severity .evaluate-rule))
+           (eq? (.ref value 'kind) agentic-ai-lab-governance-rule-kind)
+           (rule-text? (.ref value 'identity))
+           (rule-severity? (.ref value 'severity))
+           (procedure? (.ref value '.evaluate-rule)))
+    #t
+    #f))
 
 (define-type (AgenticAILabGovernanceRule @ Type.)
   .element?: governance-rule-shape?)
 
-(def (agentic-ai-lab-governance-rule-result? value)
-  (element? AgenticAILabGovernanceRuleResult value))
+(def (agentic-ai-lab-governance-rule-result? value) => :boolean
+  (if (element? AgenticAILabGovernanceRuleResult value) #t #f))
 
-(def (agentic-ai-lab-governance-rule? value)
-  (element? AgenticAILabGovernanceRule value))
+(def (agentic-ai-lab-governance-rule? value) => :boolean
+  (if (element? AgenticAILabGovernanceRule value) #t #f))
 
 ;;; Safe slot/hash lookup over either POO objects or Gerbil hash tables.
 (def (agentic-ai-lab-governance-context-ref context key default: (default-value #f))

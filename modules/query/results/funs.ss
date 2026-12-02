@@ -20,24 +20,25 @@
 (export agentic-ai-lab-query-result-cell agentic-ai-lab-query-result-row
         agentic-ai-lab-query-result-set agentic-ai-lab-query-result-set-replay)
 
-(def (identity? value)
-  (or (symbol? value)
-      (and (string? value) (> (string-length value) 0))))
-(def (unique? values)
-  (= (length values) (length (delete-duplicates/hash values))))
-(def (identity-key value)
+(def (identity? value) => :boolean
+  (if (or (symbol? value)
+          (and (string? value) (> (string-length value) 0)))
+    #t #f))
+(def (unique? (vals : :list)) => :boolean
+  (= (length vals) (length (delete-duplicates/hash vals))))
+(def (identity-key value) => :string
   (string-append (if (symbol? value) "symbol:" "string:")
                  (if (symbol? value) (symbol->string value) value)))
-(def (identity<? a b)
+(def (identity<? a b) => :boolean
   (string<? (identity-key a) (identity-key b)))
-(def (digest datum)
+(def (digest datum) => :string
   (string-append
    "sha256:"
    (hex-encode
     (sha256 (string->utf8
              (call-with-output-string
               (lambda (port) (write datum port))))))))
-(def (result-digest datum)
+(def (result-digest datum) => :string
   (string-append "agentic-ai-lab.query.scalar-row-v1:" (digest datum)))
 
 (def (agentic-ai-lab-query-result-cell field value)

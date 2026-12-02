@@ -64,30 +64,31 @@
   (action-authorized? := #f))
 
 (def (org-writeback-receipt? v) => :boolean
-  (and (object? v)
-       (every (lambda (k) (.slot? v k))
-              '(kind accepted? changed? reason source-path proposer-role
-                edit-count before-digest after-digest next-org-text
-                admission-receipt violations handoff-required?
-                runtime-executed? action-authorized?))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-writeback-receipt.v1)
-       (boolean? (.ref v 'accepted?))
-       (boolean? (.ref v 'changed?))
-       (symbol? (.ref v 'reason))
-       (string? (.ref v 'source-path))
-       (agentic-ai-lab-ai-agentic-context-trust-role? (.ref v 'proposer-role))
-       (exact-integer? (.ref v 'edit-count))
-       (>= (.ref v 'edit-count) 0)
-       (string? (.ref v 'before-digest))
-       (list? (.ref v 'violations))
-       (eq? (.ref v 'handoff-required?) #t)
-       (eq? (.ref v 'runtime-executed?) #f)
-       (eq? (.ref v 'action-authorized?) #f)))
+  (if (and (object? v)
+           (every (lambda (k) (.slot? v k))
+                  '(kind accepted? changed? reason source-path proposer-role
+                    edit-count before-digest after-digest next-org-text
+                    admission-receipt violations handoff-required?
+                    runtime-executed? action-authorized?))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-writeback-receipt.v1)
+           (boolean? (.ref v 'accepted?))
+           (boolean? (.ref v 'changed?))
+           (symbol? (.ref v 'reason))
+           (string? (.ref v 'source-path))
+           (agentic-ai-lab-ai-agentic-context-trust-role? (.ref v 'proposer-role))
+           (exact-integer? (.ref v 'edit-count))
+           (>= (.ref v 'edit-count) 0)
+           (string? (.ref v 'before-digest))
+           (list? (.ref v 'violations))
+           (eq? (.ref v 'handoff-required?) #t)
+           (eq? (.ref v 'runtime-executed?) #f)
+           (eq? (.ref v 'action-authorized?) #f))
+    #t #f))
 
 (define-type (OrgWritebackReceiptType @ Type.)
   .element?: org-writeback-receipt?)
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
@@ -96,22 +97,22 @@
 ;;; then gates the result through `admit-agent-org-mutation` (import DAG +
 ;;; universal contract closure + Slice 62 anti-downgrade + Slice 63 discharge-backed DONE).
 (def (apply-governed-org-edits
-      (source-path : :string)
-      (before-org-text : :string)
-      (edit-ops :~ list?)
-      source-resolver: (source-resolver : :t := #f)
-      catalog: (catalog : :t := DefaultOrgContractCatalog)
-      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'model-proposal)
-      generation: (generation : :fixnum := 1)
-      cut: (cut : :fixnum := 1)
-      evidence: (evidence :~ list? := '())
-      case-signals: (case-signals :~ list? := '())
-      extra-contract-definitions: (extra-contract-definitions :~ list? := '())
-      before-compiled-graph: (before-compiled-graph : :t := #f)
-      external-attestations: (external-attestations :~ list? := '())
-      query-valid-time: (query-valid-time :? :fixnum := #f)
-      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
-      bitemporal-mutations: (bitemporal-mutations :~ list? := '()))
+      source-path
+      before-org-text
+      edit-ops
+      source-resolver: (source-resolver #f)
+      catalog: (catalog DefaultOrgContractCatalog)
+      proposer-role: (proposer-role 'model-proposal)
+      generation: (generation 1)
+      cut: (cut 1)
+      evidence: (evidence '())
+      case-signals: (case-signals '())
+      extra-contract-definitions: (extra-contract-definitions '())
+      before-compiled-graph: (before-compiled-graph #f)
+      external-attestations: (external-attestations '())
+      query-valid-time: (query-valid-time #f)
+      query-knowledge-time: (query-knowledge-time #f)
+      bitemporal-mutations: (bitemporal-mutations '()))
   (let ((before-dig (digest (list 'org-writeback-doc.v1 source-path before-org-text))))
     (cond
      ((not (every org-edit-op? edit-ops))
@@ -228,7 +229,7 @@
                (violations := (.ref adm 'violations))
                (diagnostics := (.ref adm 'diagnostics))))))))))
 
-(def (obligation-discharge-attestation ob (live-ev : :list))
+(def (obligation-discharge-attestation (ob :~ object?) (live-ev : :list))
   (let* ((pid (.ref ob 'obligation-id))
          (req-ev (.ref ob 'required-evidence-ids))
          (min-role (opt-ref ob 'min-trust-role 'observed-fact))
@@ -275,23 +276,23 @@
 ;;;   - All cryptographic discharge attestations + bitemporal seal coordinates
 ;;;     are emitted as pure `journal-attestations` for atomic SQLite WAL storage.
 (def (project-frontier-to-org-edits
-      (fused-disclosure :~ fused-reconcile-disclosure?)
-      (entry-path : :string)
-      (entry-org-text : :string)
-      source-resolver: (source-resolver : :t := #f)
-      catalog: (catalog : :t := DefaultOrgContractCatalog)
-      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
-      generation: (generation : :fixnum := 1)
-      case-signals: (case-signals :~ list? := '())
-      extra-contract-definitions: (extra-contract-definitions :~ list? := '())
-      before-compiled-graph: (before-compiled-graph : :t := #f)
-      ledger-mode: (ledger-mode : :symbol := 'inline)
-      sealed-valid-time: (sealed-valid-time : :fixnum := 0)
-      sealed-knowledge-time: (sealed-knowledge-time : :fixnum := 0)
-      external-attestations: (external-attestations :~ list? := '())
-      query-valid-time: (query-valid-time :? :fixnum := #f)
-      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
-      bitemporal-mutations: (bitemporal-mutations :~ list? := '()))
+      fused-disclosure
+      entry-path
+      entry-org-text
+      source-resolver: (source-resolver #f)
+      catalog: (catalog DefaultOrgContractCatalog)
+      proposer-role: (proposer-role 'observed-fact)
+      generation: (generation 1)
+      case-signals: (case-signals '())
+      extra-contract-definitions: (extra-contract-definitions '())
+      before-compiled-graph: (before-compiled-graph #f)
+      ledger-mode: (ledger-mode 'inline)
+      sealed-valid-time: (sealed-valid-time 0)
+      sealed-knowledge-time: (sealed-knowledge-time 0)
+      external-attestations: (external-attestations '())
+      query-valid-time: (query-valid-time #f)
+      query-knowledge-time: (query-knowledge-time #f)
+      bitemporal-mutations: (bitemporal-mutations '()))
   (unless (memq ledger-mode '(inline journal))
     (error "Unsupported ledger-mode (expected 'inline or 'journal)" ledger-mode))
   (let* ((canonical-entry (normalize-confined-org-path "" entry-path))

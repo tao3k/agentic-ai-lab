@@ -12,11 +12,13 @@
         agentic-ai-lab-search-attempt-ready? agentic-ai-lab-search-attempt-issue-ready
         agentic-ai-lab-search-attempt-request agentic-ai-lab-search-attempt-current?)
 
-(def (kind? value expected)
-  (and (object? value)
-       (with-catch (lambda (_) #f)
-         (lambda () (eq? (.ref value 'kind) expected)))))
-(def (text? value) (and (string? value) (> (string-length value) 0)))
+(def (kind? value (expected : :symbol)) => :boolean
+  (if (and (object? value)
+           (with-catch (lambda (_) #f)
+             (lambda () (eq? (.ref value 'kind) expected))))
+    #t #f))
+(def (text? value) => :boolean
+  (if (and (string? value) (> (string-length value) 0)) #t #f))
 
 (def (agentic-ai-lab-search-attempt-state stage generation configuration source-cut)
   (unless (and (agentic-ai-lab-search-stage? stage) (text? generation)
@@ -66,19 +68,21 @@
      (slots ((kind 'search-attempt-issue) (state next) (request request)))
      (supers))))
 
-(def (same-request? left right)
-  (and (kind? left 'search-attempt-request)
-       (kind? right 'search-attempt-request)
-       (every (lambda (slot) (equal? (.ref left slot) (.ref right slot)))
-              '(stage generation configuration source-cut revision attempt))))
+(def (same-request? left right) => :boolean
+  (if (and (kind? left 'search-attempt-request)
+           (kind? right 'search-attempt-request)
+           (every (lambda (slot) (equal? (.ref left slot) (.ref right slot)))
+                  '(stage generation configuration source-cut revision attempt)))
+    #t #f))
 
 ;;; Settlement carries identity admission only, not a candidate or truth guarantee.
-(def (agentic-ai-lab-search-attempt-current? state request)
+(def (agentic-ai-lab-search-attempt-current? state request) => :boolean
   (require-state state)
-  (and (not (.ref state 'retired?))
-       (same-request? (.ref state 'active) request)
-       (every (lambda (slot) (equal? (.ref state slot) (.ref request slot)))
-              '(stage generation configuration source-cut revision))))
+  (if (and (not (.ref state 'retired?))
+           (same-request? (.ref state 'active) request)
+           (every (lambda (slot) (equal? (.ref state slot) (.ref request slot)))
+                  '(stage generation configuration source-cut revision)))
+    #t #f))
 
 (def (agentic-ai-lab-search-attempt-settle state request)
   (unless (agentic-ai-lab-search-attempt-current? state request)
@@ -113,19 +117,20 @@
 
 ;;; The DAG owner supplies the exact current predecessor requests. Empty means root.
 ;;; Receipts from a prior generation/configuration cannot satisfy prerequisites.
-(def (agentic-ai-lab-search-attempt-ready? state prerequisites completions)
+(def (agentic-ai-lab-search-attempt-ready? state prerequisites completions) => :boolean
   (require-state state)
-  (and (list? prerequisites) (list? completions)
-       (every
-        (lambda (request)
-          (and (kind? request 'search-attempt-request)
-               (equal? (.ref request 'generation) (.ref state 'generation))
-               (equal? (.ref request 'configuration) (.ref state 'configuration))
-               (ormap (lambda (completion)
-                        (and (kind? completion 'search-attempt-completion)
-                             (same-request? request (.ref completion 'request))))
-                      completions)))
-        prerequisites)))
+  (if (and (list? prerequisites) (list? completions)
+           (every
+            (lambda (request)
+              (and (kind? request 'search-attempt-request)
+                   (equal? (.ref request 'generation) (.ref state 'generation))
+                   (equal? (.ref request 'configuration) (.ref state 'configuration))
+                   (ormap (lambda (completion)
+                            (and (kind? completion 'search-attempt-completion)
+                                 (same-request? request (.ref completion 'request))))
+                          completions)))
+            prerequisites))
+    #t #f))
 
 (def (agentic-ai-lab-search-attempt-issue-ready state prerequisites completions)
   (unless (agentic-ai-lab-search-attempt-ready? state prerequisites completions)

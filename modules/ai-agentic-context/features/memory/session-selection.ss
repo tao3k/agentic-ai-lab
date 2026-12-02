@@ -32,8 +32,8 @@
         agentic-ai-lab-session-org-memory-selection-intent-eligible?
         agentic-ai-lab-session-org-memory-selection-intent-diagnostics)
 
-(def (agentic-ai-lab-session-org-nonempty-string? value)
-  (and (string? value) (> (string-length value) 0)))
+(def (agentic-ai-lab-session-org-nonempty-string? value) => :boolean
+  (if (and (string? value) (> (string-length value) 0)) #t #f))
 
 (def (agentic-ai-lab-session-org-memory-selection-context project-id
                                                     worktree-id
@@ -87,11 +87,13 @@
         (read-granted? grant-value)
         (session-active? active-value))))
 
-(def (agentic-ai-lab-session-org-memory-selection-context? value)
-  (and (object? value)
-       (eq? (.ref value 'kind) 'agentic-ai-lab.session.org-memory-selection-context)))
+(def (agentic-ai-lab-session-org-memory-selection-context? value) => :boolean
+  (if (and (object? value)
+           (eq? (.ref value 'kind) 'agentic-ai-lab.session.org-memory-selection-context))
+    #t
+    #f))
 
-(def (agentic-ai-lab-session-org-memory-selection-diagnostics selection intent store context)
+(def (agentic-ai-lab-session-org-memory-selection-diagnostics (selection :~ object?) (intent :~ object?) (store :~ object?) (context :~ object?))
   (filter
    (lambda (diagnostic) diagnostic)
    (list
@@ -159,15 +161,17 @@
         (semantic-admitted? #f)
         (memory-published? #f))))
 
-(def (agentic-ai-lab-session-org-memory-selection-intent? value)
-  (and (object? value)
-       (eq? (.ref value 'kind) 'agentic-ai-lab.session.org-memory-selection-intent)))
+(def (agentic-ai-lab-session-org-memory-selection-intent? value) => :boolean
+  (if (and (object? value)
+           (eq? (.ref value 'kind) 'agentic-ai-lab.session.org-memory-selection-intent))
+    #t
+    #f))
 
-(def (agentic-ai-lab-session-org-memory-selection-intent-eligible? value)
+(def (agentic-ai-lab-session-org-memory-selection-intent-eligible? (value :~ object?))
   (.ref value 'eligible?))
 
-(def (agentic-ai-lab-session-org-memory-selection-intent-policy-eligible? value)
+(def (agentic-ai-lab-session-org-memory-selection-intent-policy-eligible? (value :~ object?))
   (.ref value 'policy-eligible?))
 
-(def (agentic-ai-lab-session-org-memory-selection-intent-diagnostics value)
+(def (agentic-ai-lab-session-org-memory-selection-intent-diagnostics (value :~ object?))
   (.ref value 'diagnostics))

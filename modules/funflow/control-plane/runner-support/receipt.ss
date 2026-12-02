@@ -11,17 +11,15 @@
 
 ;;; Receipt trees preserve nested subflow and adapter evidence. The first
 ;;; failed receipt is the recovery target closest to execution.
-;; : (-> Receipt MaybeReceipt)
-(def (first-failed-receipt receipt)
-  (if (receipt-failed? receipt)
-    receipt
-    (first-failed-receipt-in (receipt-children receipt))))
+(def (first-failed-receipt (rcpt :~ receipt?))
+  (if (receipt-failed? rcpt)
+    rcpt
+    (first-failed-receipt-in (receipt-children rcpt))))
 
 ;;; Boundary: first failed receipt in is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> [Receipt] MaybeReceipt)
-(def (first-failed-receipt-in receipts)
+(def (first-failed-receipt-in (receipts : :list))
   (if (null? receipts)
     #f
     (let (failed (first-failed-receipt (car receipts)))

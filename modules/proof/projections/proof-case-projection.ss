@@ -26,7 +26,7 @@
     (diagnostic-non-executable . 6)
     (l3-chain-complete . 7)))
 
-(def (agentic-ai-lab-proof-obligation obligation-name obligation-bit
+(def (agentic-ai-lab-proof-obligation (obligation-name : :symbol) (obligation-bit : :fixnum)
                                 obligation-satisfied?)
   (.o (kind 'agentic-ai-lab-proof-obligation)
       (schema 'agentic-ai-lab.proof-obligation.v1)
@@ -34,20 +34,22 @@
       (bit obligation-bit)
       (satisfied? (and obligation-satisfied? #t))))
 
-(def (agentic-ai-lab-proof-obligation-layout-ref name)
+(def (agentic-ai-lab-proof-obligation-layout-ref (name : :symbol))
   (let (entry (assq name +agentic-ai-lab-authorized-effect-obligation-layout+))
     (and entry (cdr entry))))
 
-(def (agentic-ai-lab-proof-obligation-valid? obligation)
-  (and (eq? (.ref obligation 'kind) 'agentic-ai-lab-proof-obligation)
-       (let* ((name (.ref obligation 'name))
-              (bit (.ref obligation 'bit))
-              (expected (agentic-ai-lab-proof-obligation-layout-ref name)))
-         (and expected
-              (exact-integer? bit)
-              (= bit expected)))))
+(def (agentic-ai-lab-proof-obligation-valid? obligation) => :boolean
+  (if (and (eq? (.ref obligation 'kind) 'agentic-ai-lab-proof-obligation)
+           (let* ((name (.ref obligation 'name))
+                  (bit (.ref obligation 'bit))
+                  (expected (agentic-ai-lab-proof-obligation-layout-ref name)))
+             (and expected
+                  (exact-integer? bit)
+                  (= bit expected))))
+    #t
+    #f))
 
-(def (agentic-ai-lab-proof-obligation-insert obligation obligations)
+(def (agentic-ai-lab-proof-obligation-insert obligation (obligations : :list))
   (if (null? obligations)
       (list obligation)
       (if (< (.ref obligation 'bit) (.ref (car obligations) 'bit))
@@ -56,38 +58,42 @@
                 (agentic-ai-lab-proof-obligation-insert obligation
                                                   (cdr obligations))))))
 
-(def (agentic-ai-lab-proof-obligations-sort obligations)
+(def (agentic-ai-lab-proof-obligations-sort (obligations : :list))
   (foldl agentic-ai-lab-proof-obligation-insert '() obligations))
 
-(def (agentic-ai-lab-proof-obligations-unique? obligations)
-  (car
-   (foldl
-    (lambda (obligation state)
-      (if (not (car state))
-        state
-        (let ((name (.ref obligation 'name))
-              (bit (.ref obligation 'bit))
-              (names (cadr state))
-              (bits (caddr state)))
-          (if (or (memq name names) (memv bit bits))
-            (list #f names bits)
-            (list #t (cons name names) (cons bit bits))))))
-    (list #t '() '())
-    obligations)))
+(def (agentic-ai-lab-proof-obligations-unique? (obligations : :list)) => :boolean
+  (if (car
+       (foldl
+        (lambda (obligation state)
+          (if (not (car state))
+            state
+            (let ((name (.ref obligation 'name))
+                  (bit (.ref obligation 'bit))
+                  (names (cadr state))
+                  (bits (caddr state)))
+              (if (or (memq name names) (memv bit bits))
+                (list #f names bits)
+                (list #t (cons name names) (cons bit bits))))))
+        (list #t '() '())
+        obligations))
+    #t
+    #f))
 
-(def (agentic-ai-lab-proof-obligations-complete? obligations)
-  (and (= (length obligations)
-          (length +agentic-ai-lab-authorized-effect-obligation-layout+))
-       (andmap
-        (lambda (layout-entry)
-          (and
-           (find (lambda (obligation)
-                   (eq? (car layout-entry) (.ref obligation 'name)))
-                 obligations)
-           #t))
-        +agentic-ai-lab-authorized-effect-obligation-layout+)))
+(def (agentic-ai-lab-proof-obligations-complete? (obligations : :list)) => :boolean
+  (if (and (= (length obligations)
+              (length +agentic-ai-lab-authorized-effect-obligation-layout+))
+           (andmap
+            (lambda (layout-entry)
+              (and
+               (find (lambda (obligation)
+                       (eq? (car layout-entry) (.ref obligation 'name)))
+                     obligations)
+               #t))
+            +agentic-ai-lab-authorized-effect-obligation-layout+))
+    #t
+    #f))
 
-(def (agentic-ai-lab-proof-obligation-mask obligations satisfied-only?)
+(def (agentic-ai-lab-proof-obligation-mask (obligations : :list) (satisfied-only? : :boolean))
   (foldl
    (lambda (obligation mask)
      (if (or (not satisfied-only?)
@@ -119,7 +125,7 @@
         (present-mask present-value)
         (complete? (= required-value present-value)))))
 
-(def (agentic-ai-lab-proof-obligation-family-ref family name)
+(def (agentic-ai-lab-proof-obligation-family-ref family (name : :symbol))
   (find (lambda (obligation) (eq? name (.ref obligation 'name)))
         (.ref family 'obligations)))
 
@@ -184,12 +190,13 @@
       (cons 'present-obligation-mask (.ref obligation-family 'present-mask))
       (cons 'obligation-count (length (.ref obligation-family 'obligations)))))))
 
-(def (agentic-ai-lab-authorized-effect-proof-case-valid? proof-case)
-  (and (eq? (.ref proof-case 'kind) 'agentic-ai-lab-authorized-effect-proof-case)
-       (= (.ref proof-case 'required-obligation-mask)
-          (.ref proof-case 'present-obligation-mask))
-       (= (.ref proof-case 'obligation-count)
-          (length +agentic-ai-lab-authorized-effect-obligation-layout+))
-       (not (eq? (.ref proof-case 'durability) 'diagnostic))
-       (memq (.ref proof-case 'outcome) '(committed denied indeterminate))
-       #t))
+(def (agentic-ai-lab-authorized-effect-proof-case-valid? proof-case) => :boolean
+  (if (and (eq? (.ref proof-case 'kind) 'agentic-ai-lab-authorized-effect-proof-case)
+           (= (.ref proof-case 'required-obligation-mask)
+              (.ref proof-case 'present-obligation-mask))
+           (= (.ref proof-case 'obligation-count)
+              (length +agentic-ai-lab-authorized-effect-obligation-layout+))
+           (not (eq? (.ref proof-case 'durability) 'diagnostic))
+           (memq (.ref proof-case 'outcome) '(committed denied indeterminate)))
+    #t
+    #f))

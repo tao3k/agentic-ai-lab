@@ -28,10 +28,10 @@
 (export agentic-ai-lab-ai-agentic-context-ast-auto-repair
         agentic-ai-lab-ai-agentic-context-repair-org)
 
-(def (utf8-slice (bytes : :u8vector) (start : :fixnum) (end : :fixnum)) => :string
+(def (utf8-slice (bytes :- :u8vector) (start :- :fixnum) (end :- :fixnum)) => :string
   (utf8->string (subu8vector bytes start end)))
 
-(def (opt-ref opts key default)
+(def (opt-ref opts (key : :symbol) default)
   (if (and (object? opts) (.slot? opts key))
     (.ref opts key)
     default))
@@ -40,11 +40,12 @@
 ;;; 4. Two-Stage Org Repair Pipeline (~90% AST Auto-Repair + ~10% Flash Request)
 ;;; ---------------------------------------------------------------------------
 
-(def (headline-line? trimmed)
-  (and (> (string-length trimmed) 0)
-       (char=? (string-ref trimmed 0) #\*)))
+(def (headline-line? (trimmed : :string)) => :boolean
+  (if (and (> (string-length trimmed) 0)
+           (char=? (string-ref trimmed 0) #\*))
+    #t #f))
 
-(def (normalize-headline-line line fixes-box)
+(def (normalize-headline-line (line : :string) fixes-box) => :string
   ;; 1) Ensure space after leading `*+` (`*TODO Title` -> `* TODO Title`)
   ;; 2) Ensure trailing `:` on malformed end tag (`* Title :ATTACH` -> `* Title :ATTACH:`)
   (let* ((len (string-length line))
@@ -81,7 +82,7 @@
         (string-append trimmed-end ":"))
       step1)))
 
-(def (normalize-checkbox-line line fixes-box)
+(def (normalize-checkbox-line (line : :string) fixes-box) => :string
   ;; Normalizes `-[x] foo`, `- [x] foo`, `- [] foo` -> `- [X] foo`, `- [ ] foo`
   (let* ((len (string-length line))
          (indent-end (let loop ((i 0))
@@ -106,7 +107,7 @@
         (string-append indent "- [ ] " tail)))
      (else line))))
 
-(def (recompute-all-cookies org-text fixes-box)
+(def (recompute-all-cookies (org-text : :string) fixes-box) => :string
   (let* ((bytes (string->utf8 org-text))
          (view (org-source-element-graph org-text))
          (records (list-sort (lambda (a b) (< (.ref a 'start) (.ref b 'start)))
@@ -292,7 +293,7 @@
                   (cons (if open-drawer line (normalize-checkbox-line line fixes-box))
                         out)))))))))
 
-(def (evaluate-inline-org-contracts org-text)
+(def (evaluate-inline-org-contracts (org-text : :string)) => :list
   (let* ((view (org-source-element-graph org-text))
          (defs (org-source-contract-definitions view))
          (failures '()))

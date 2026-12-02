@@ -28,7 +28,7 @@
 
 (defstruct task-dependency (binding loader path version roots) final: #t)
 
-(def (resolve-task-dependency task scope role type)
+(def (resolve-task-dependency task scope (role : :symbol) type)
   (let (binding (and (.slot? task role) (.ref task role)))
     (and binding
          (begin
@@ -49,26 +49,30 @@
              (make-task-dependency binding loaded path
                (list role (string-copy identity) (string-copy revision)) (map values roots)))))))
 
-(def (task-dependencies-current? dependencies)
-  (every (lambda (entry)
-           (let ((binding (task-dependency-binding entry)) (loaded (task-dependency-loader entry)))
-             (and (eq? loaded ((.ref binding 'current-selection)))
-                  (equal? (task-dependency-path entry) (.ref binding 'module-path))
-                  (begin ((.ref loaded 'admit-current)) #t))))
-         dependencies))
+(def (task-dependencies-current? (dependencies : :list)) => :boolean
+  (if (every (lambda (entry)
+               (let ((binding (task-dependency-binding entry)) (loaded (task-dependency-loader entry)))
+                 (and (eq? loaded ((.ref binding 'current-selection)))
+                      (equal? (task-dependency-path entry) (.ref binding 'module-path))
+                      (begin ((.ref loaded 'admit-current)) #t))))
+             dependencies)
+    #t
+    #f))
 
-(def (same-task-dependencies? left right)
-  (and (= (length left) (length right))
-       (every (lambda (a b)
-                (and (eq? (task-dependency-binding a) (task-dependency-binding b))
-                     (eq? (task-dependency-loader a) (task-dependency-loader b))
-                     (equal? (task-dependency-path a) (task-dependency-path b))
-                     (equal? (task-dependency-version a) (task-dependency-version b))))
-              left right)))
+(def (same-task-dependencies? (left : :list) (right : :list)) => :boolean
+  (if (and (= (length left) (length right))
+           (every (lambda (a b)
+                    (and (eq? (task-dependency-binding a) (task-dependency-binding b))
+                         (eq? (task-dependency-loader a) (task-dependency-loader b))
+                         (equal? (task-dependency-path a) (task-dependency-path b))
+                         (equal? (task-dependency-version a) (task-dependency-version b))))
+                  left right))
+    #t
+    #f))
 
-(def (task-dependency-versions dependencies) (map task-dependency-version dependencies))
+(def (task-dependency-versions (dependencies : :list)) => :list (map task-dependency-version dependencies))
 
-(def (origin-at record anchor)
+(def (origin-at record (anchor : :string))
     (let* ((fields
              (map (lambda (key) (org-source-element-field record key))
                   '("property:CONTEXT_ORIGIN_MODULE" "property:CONTEXT_ORIGIN_SOURCE"
@@ -85,7 +89,7 @@
              (error "Incomplete or invalid Org origin at selected anchor" anchor))
            (list (string->symbol module-name) source-id anchor-id generation))))))
 
-(def (anchor-declaration source anchor key cut)
+(def (anchor-declaration source (anchor : :string) (key : :list) (cut : :string)) => :list
   (let* ((records (org-element-graph-records (org-source-element-graph (.ref source 'source))))
          (record (context-org-anchor-element records anchor)))
     (unless record (error "Worktree Org anchor is missing" (.ref source 'identity) anchor))
@@ -100,7 +104,7 @@
 ;; The loaded Yuanxu namespace owns path resolution. A Worktree declaration
 ;; names the Org modules visible to its Tasks. read-source admits authority
 ;; before handing this resolver the selected source bytes.
-(def (resolve-worktree-org-selection loaded path task-scope read-source (prior-declarations '()))
+(def (resolve-worktree-org-selection loaded path task-scope (read-source : :procedure) (prior-declarations : :list := '()))
   (let* ((modules (.ref loaded 'modules))
          (worktree (module-at modules path))
          (identity (.ref task-scope 'worktree))
@@ -123,13 +127,13 @@
     (unless (and roots (<= 1 (length roots) 32))
       (error "Task declares invalid Org roots"))
     (let/cc unresolved
-      (def (observe-origin source anchor)
+      (def (observe-origin source (anchor : :string))
         (let* ((key (list (.ref source 'identity) anchor))
                (cut (.ref source 'semantic-digest))
                (prior (assoc key prior-declarations)))
           (if (and prior (equal? cut (cadr prior))) prior
               (anchor-declaration source anchor key cut))))
-      (def (visit name trail (expected #f) (version #f) (selector #f))
+      (def (visit (name : :symbol) (trail : :list) (expected : :t := #f) (version : :t := #f) (selector : :t := #f))
         (when (memq name trail) (error "Cyclic Worktree Org origin" name))
         (let* ((cached (hash-get declared name))
                (org-module (if cached (.ref cached 'definition) (module-at modules (.ref paths name))))
@@ -185,7 +189,7 @@
       (def expanded (make-hash-table-eq))
       (def linked '())
       (def link-count 0)
-      (def (follow-hop key version node trail)
+      (def (follow-hop (key : :list) (version : :fixnum) node (trail : :list))
         (let (path (.ref node 'link-path))
           (when (and (string? path) (equal? (org-link-protocol path) "file"))
             (let ((file (org-link-file-path path)) (search (org-link-search path)))
@@ -207,7 +211,7 @@
                       (follow-links target-name target trail)))))))))
       ;; Expand each reachable anchor once. A revisit along the active path
       ;; is a cycle; converging paths can reuse an already expanded anchor.
-      (def (follow-links name entry trail)
+      (def (follow-links (name : :symbol) entry (trail : :list))
         (let* ((module (.ref entry 'module))
                (cut (.ref entry 'source-cut))
                (anchor (.ref module 'anchor))

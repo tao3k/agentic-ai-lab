@@ -14,7 +14,6 @@
 
 ;;; Boundary: runtime-row rejection rules are serialized proof atoms, not planner internals.
 ;;; Risk: unknown failure gates must fail fast before emitting an invalid proof receipt.
-;; : (-> ScenarioGapRuntimeFailure ScenarioGapRuntimeRejectionRule)
 (def (agentic-ai-lab-scenario-gap-rejection-rule failure)
   (let (matches
         (filter (lambda (row) (eq? failure (car row)))
@@ -25,12 +24,11 @@
 
 ;;; Boundary: this bounded alist is the scenario-gap proof ABI for runtime-row checks.
 ;;; Optimization: runtime planning remains object/runtime upstream; proof handoff receives stable fields only.
-;; : (-> ProofFactId ScenarioGapPlanOk? ScenarioGapRejectionsOk? ScenarioGapAcceptedOk? ScenarioGapRuntimeFailure ScenarioGapRuntimeProofFacts)
 (def (agentic-ai-lab-scenario-gap-runtime-contract->proof-facts
       fact-id
-      plan-ok
-      rejections-ok
-      accepted-ok
+      (plan-ok : :boolean)
+      (rejections-ok : :boolean)
+      (accepted-ok : :boolean)
       failure)
   (let ((accepted? (foldr (lambda (gate accepted?)
                             (and gate accepted?))

@@ -29,7 +29,6 @@
 
 ;;; Use-case rows are the named branch declarations consumed by selector,
 ;;; memory, and runtime handoff projections.
-;; : (-> Value AgenticAILabLoopEngineUseCaseRow)
 (def (agentic-ai-lab-user-loop-engine-poo-use-case->row use-case)
   (agentic-ai-lab-user-loop-engine-require
    "loop-engine use-case config object must extend loop-engine-use-case"
@@ -65,7 +64,6 @@
 
 ;;; Use-case lists preserve declaration order because selector defaults and
 ;;; presentation rows use that same order downstream.
-;; : (-> [AgenticAILabLoopEngineUseCasePrototype] [AgenticAILabLoopEngineUseCaseRow])
 (def (agentic-ai-lab-user-loop-engine-poo-use-cases->rows use-cases)
   (cond
    ((null? use-cases) '())
@@ -78,7 +76,6 @@
 
 ;;; Governor rows describe strategy capabilities only. Runtime selection of the
 ;;; governor agent happens later from agent-judges.
-;; : (-> AgenticAILabLoopEngineGovernorPrototype [AgenticAILabLoopEngineFlatRow])
 (def (agentic-ai-lab-user-loop-engine-poo-governor->rows governor)
   (cond
    ((not governor) '())
@@ -98,13 +95,11 @@
 
 ;;; Judge rows use list shape to preserve the role/name distinction in alist
 ;;; presentation without treating agent names as executable selectors.
-;; : (-> Symbol Value [AgenticAILabLoopEngineRoleRow])
-(def (agentic-ai-lab-user-loop-engine-judge-row role value)
+(def (agentic-ai-lab-user-loop-engine-judge-row (role : :symbol) value) => :list
   (if value (list (list role value)) '()))
 
 ;;; Agent-judge rows name the human and model roles that Marlin may bind later.
 ;;; Scheme only validates the optional symbol slots.
-;; : (-> Value [AgenticAILabLoopEngineRoleRow])
 (def (agentic-ai-lab-user-loop-engine-poo-agent-judges->rows agent-judges)
   (cond
    ((not agent-judges) '())
@@ -138,7 +133,6 @@
 
 ;;; Human-audit rows keep manual gate actions as policy vocabulary. They do not
 ;;; invoke reviewers or block execution inside Scheme.
-;; : (-> AgenticAILabLoopEngineHumanAuditPrototype [AgenticAILabLoopEngineFlatRow])
 (def (agentic-ai-lab-user-loop-engine-poo-human-audit->rows human-audit)
   (cond
    ((not human-audit) '())
@@ -158,7 +152,6 @@
 
 ;;; Schedule rows are trigger metadata only; timers and recurrence are runtime
 ;;; or external scheduler responsibilities.
-;; : (-> Value AgenticAILabLoopEngineFlatRow)
 (def (agentic-ai-lab-user-loop-engine-poo-schedule->rows schedule)
   (cond
    ((not schedule) '())
@@ -184,7 +177,6 @@
 
 ;;; State rows name stores and paths as handoff facts. They do not read or
 ;;; mutate state files in the Scheme control plane.
-;; : (-> Value AgenticAILabLoopEngineFlatRow)
 (def (agentic-ai-lab-user-loop-engine-poo-state->rows state)
   (cond
    ((not state) '())
@@ -213,7 +205,6 @@
 
 ;;; Sandbox rows collect profile references and per-use-case overrides for the
 ;;; sandbox agreement owner; they do not start containers or processes.
-;; : (-> Value AgenticAILabLoopEngineFlatRow)
 (def (agentic-ai-lab-user-loop-engine-poo-sandbox->rows sandbox)
   (cond
    ((not sandbox) '())
@@ -247,7 +238,6 @@
 
 ;;; Budget rows express declarative limits for runtime enforcement. Scheme only
 ;;; preserves the configured numbers.
-;; : (-> Value AgenticAILabLoopEngineFlatRow)
 (def (agentic-ai-lab-user-loop-engine-poo-budget->rows budget)
   (cond
    ((not budget) '())
@@ -278,13 +268,11 @@
 
 ;;; Result role rows preserve role-specific result contracts while keeping a
 ;;; compact alist representation for downstream validators.
-;; : (-> Symbol Value [AgenticAILabLoopEngineRoleRow])
-(def (agentic-ai-lab-user-loop-engine-result-role-row role value)
+(def (agentic-ai-lab-user-loop-engine-result-role-row (role : :symbol) value) => :list
   (if value (list (cons role value)) '()))
 
 ;;; Result rows are schema references only. Validation of concrete result
 ;;; payloads remains a runtime or ABI consumer responsibility.
-;; : (-> Value AgenticAILabLoopEngineFlatRow)
 (def (agentic-ai-lab-user-loop-engine-poo-result->rows result)
   (cond
    ((not result) '())
@@ -333,7 +321,6 @@
 
 ;;; Observability rows expose receipt and run-log preferences as data so the
 ;;; runtime can decide how to materialize traces.
-;; : (-> Value AgenticAILabLoopEngineFlatRow)
 (def (agentic-ai-lab-user-loop-engine-poo-observability->rows observability)
   (cond
    ((not observability) '())
@@ -360,7 +347,6 @@
 
 ;;; Runtime rows describe handoff contract and owner selection. They do not
 ;;; invoke the runtime adapter or shell out.
-;; : (-> AgenticAILabLoopEngineRuntimePrototype [AgenticAILabLoopEngineFlatRow])
 (def (agentic-ai-lab-user-loop-engine-poo-runtime->rows runtime)
   (cond
    ((not runtime) '())

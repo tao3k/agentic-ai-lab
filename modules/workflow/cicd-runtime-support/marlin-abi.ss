@@ -20,8 +20,7 @@
 
 ;; Policy lookup stays nested under the manifest policy field. The ABI wrapper
 ;; should not depend on incidental top-level keys from runtime descriptors.
-;; : (-> Alist Symbol Value Value)
-(def (agentic-ai-lab-cicd-runtime-command-manifest-policy-ref manifest key default)
+(def (agentic-ai-lab-cicd-runtime-command-manifest-policy-ref (manifest : :list) (key : :symbol) default)
   (yuanxu-cicd-alist-ref
    (yuanxu-cicd-alist-ref manifest 'policy '())
    key
@@ -30,8 +29,7 @@
 ;; Marlin handoff entries are a stable ABI view over runtime command
 ;; manifests. They whitelist the fields Rust needs and keep Scheme-side POO
 ;; objects out of the payload.
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-cicd-runtime-command-manifest->marlin-handoff-entry manifest)
+(def (agentic-ai-lab-cicd-runtime-command-manifest->marlin-handoff-entry (manifest : :list))
   (yuanxu-cicd-field-rows
    (kind 'agentic-ai-lab.workflow.cicd.marlin-runtime-handoff-entry)
    (schema +yuanxu-cicd-marlin-runtime-handoff-abi-schema+)
@@ -109,9 +107,8 @@
 
 ;; Entry projection is a one-to-one map over command manifests. Keeping it a
 ;; map preserves order and prevents the ABI layer from inventing scheduler data.
-;; : (-> [Alist] [Alist])
 (def (agentic-ai-lab-cicd-runtime-command-manifests->marlin-handoff-entries
-      manifests)
+      (manifests : :list))
   (cond
    ((null? manifests) '())
    (else
@@ -123,9 +120,8 @@
 ;; The ABI map is the Marlin-facing workflow payload. It keeps the full
 ;; dependency graph and per-check command entries, but still records that no
 ;; runtime has executed in Scheme.
-;; : (-> Alist Alist)
 (def (agentic-ai-lab-cicd-runtime-command-manifest-map->marlin-runtime-handoff-abi
-      manifest-map)
+      (manifest-map : :list))
   (let ((manifests (yuanxu-cicd-alist-ref manifest-map 'manifests '())))
     (yuanxu-cicd-field-rows
      (schema +yuanxu-cicd-marlin-runtime-handoff-abi-schema+)
@@ -151,7 +147,6 @@
 
 ;; The check-map shortcut keeps callers on the public POO object surface while
 ;; delegating ABI formation through the manifest-map boundary above.
-;; : (-> YuanxuCicdCheckMap [PooSandboxProfile] Alist)
 (def (agentic-ai-lab-cicd-check-map->marlin-runtime-handoff-abi check-map
                                                                . maybe-profile-catalog)
   (let (profile-catalog (if (null? maybe-profile-catalog)

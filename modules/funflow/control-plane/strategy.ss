@@ -46,8 +46,9 @@
   (validate StrategyContract
     (.o bind-these: #f strategy?: #t name capabilities cache-policy
         failure-policy planner)))
-(def (strategy? value)
-  (and (object? value) (.slot? value 'strategy?) (.ref value 'strategy?)))
+(def (strategy? value) => :boolean
+  (if (and (object? value) (.slot? value 'strategy?) (.ref value 'strategy?))
+    #t #f))
 (def (strategy-name value) (.ref value 'name))
 (def (strategy-capabilities value) (.ref value 'capabilities))
 (def (strategy-cache-policy value) (.ref value 'cache-policy))
@@ -56,7 +57,6 @@
 
 ;;; The default strategy mirrors Funflow's eager local path while still lowering
 ;;; to an inspectable plan before any runner touches execution.
-;; : (-> Unit Strategy)
 (def (make-local-eager-strategy)
   (make-strategy 'local-eager
                  '(pure scheme external branch graph-frontier)
@@ -66,7 +66,6 @@
 
 ;;; Cached eager execution records cache intent in receipts but leaves durable
 ;;; cache materialization to the runtime adapter/Rust boundary.
-;; : (-> Unit Strategy)
 (def (make-cached-local-eager-strategy)
   (make-strategy 'cached-local-eager
                  '(pure scheme external branch graph-frontier)
@@ -74,11 +73,9 @@
                  'fail-fast
                  default-linear-plan))
 
-;; : (-> Flow ExecutionPlan)
 (def (default-linear-plan flow)
   (flow->linear-plan flow))
 
-;; : (-> Strategy Flow ExecutionPlan)
 (def (strategy-plan strategy flow)
   ((strategy-planner-for-flow (validate StrategyContract strategy) flow) flow))
 
@@ -91,8 +88,7 @@
   (fields ((strategy (strategy-name strategy))
            (planner planner))))
 
-;; : (-> Strategy FlowDeclarationRegistry Flow Planner)
-(def (strategy-planner-for-flow-in strategy registry flow)
+(def (strategy-planner-for-flow-in (strategy :~ strategy?) registry flow)
   (let ((planner (flow-declaration-planner
                   (flow-declaration-descriptor-in registry flow))))
     (cond
@@ -104,15 +100,13 @@
        "strategy does not support flow planner"
        (strategy-unsupported-flow-planner-detail strategy planner))))))
 
-;; : (-> Strategy Flow Planner)
-(def (strategy-planner-for-flow strategy flow)
+(def (strategy-planner-for-flow (strategy :~ strategy?) flow)
   (strategy-planner-for-flow-in strategy default-flow-declaration-registry flow))
 
 ;;; Frontier support is capability-gated so later strategies can opt out of
 ;;; graph scheduling without changing the execution-plan data model.
-;; : (-> Strategy Boolean)
-(def (strategy-can-select-frontier? strategy)
-  (and (memq 'graph-frontier (strategy-capabilities strategy)) #t))
+(def (strategy-can-select-frontier? (strategy :~ strategy?)) => :boolean
+  (if (memq 'graph-frontier (strategy-capabilities strategy)) #t #f))
 
 ;;; Strategy owns the policy decision to expose a ready frontier; plan owns the
 ;;; pure graph predicate that computes it.
@@ -122,8 +116,9 @@
   (bindings ())
   (fields ((strategy (strategy-name strategy)))))
 
-;; : (-> Strategy ExecutionPlan [Id] [PlanNode])
-(def (strategy-ready-frontier strategy plan completed-node-ids)
+(def (strategy-ready-frontier (strategy :~ strategy?)
+                              (plan :~ execution-plan?)
+                              (completed-node-ids : :list))
   (if (strategy-can-select-frontier? strategy)
     (execution-plan-ready-nodes plan completed-node-ids)
     (raise-control-plane-failure
@@ -134,8 +129,9 @@
 
 ;;; The id projection is the stable receipt/adapter surface for frontier
 ;;; evidence when callers do not need plan-node payloads.
-;; : (-> Strategy ExecutionPlan [Id] [Id])
-(def (strategy-ready-frontier-ids strategy plan completed-node-ids)
+(def (strategy-ready-frontier-ids (strategy :~ strategy?)
+                                  (plan :~ execution-plan?)
+                                  (completed-node-ids : :list))
   (if (strategy-can-select-frontier? strategy)
     (execution-plan-ready-node-ids plan completed-node-ids)
     (raise-control-plane-failure
@@ -146,8 +142,7 @@
 
 ;;; Incremental runners may already own the pure frontier calculation.  The
 ;;; strategy still admits the capability and preserves the same typed failure.
-;; : (-> Strategy [Id] [Id])
-(def (strategy-admit-ready-frontier-ids strategy frontier-ids)
+(def (strategy-admit-ready-frontier-ids (strategy :~ strategy?) (frontier-ids : :list))
   (if (strategy-can-select-frontier? strategy)
     frontier-ids
     (raise-control-plane-failure
@@ -156,19 +151,17 @@
      "strategy cannot select graph frontier"
      (strategy-unsupported-frontier-detail strategy))))
 
-;; : (-> Strategy TaskFamilyRegistry Task Boolean)
-(def (strategy-can-run-locally-in strategy registry task)
-  (and (memq (task-capability-in registry task) (strategy-capabilities strategy))
-       (task-local?-in registry task)))
+(def (strategy-can-run-locally-in (strategy :~ strategy?) registry task) => :boolean
+  (if (and (memq (task-capability-in registry task) (strategy-capabilities strategy))
+           (task-local?-in registry task))
+    #t #f))
 
-;; : (-> Strategy Task Boolean)
-(def (strategy-can-run-locally? strategy task)
+(def (strategy-can-run-locally? (strategy :~ strategy?) task) => :boolean
   (strategy-can-run-locally-in strategy default-task-family-registry task))
 
 ;;; Cache decisions are evidence values, not storage actions; runners copy them
 ;;; into receipts so adapters can later materialize the policy.
-;; : (-> Strategy Task Input Output CacheDecision)
-(def (strategy-cache-decision strategy task input output)
+(def (strategy-cache-decision (strategy :~ strategy?) task input output) => :list
   (let ((policy (strategy-cache-policy strategy)))
     (cond
      ((eq? policy 'no-cache)

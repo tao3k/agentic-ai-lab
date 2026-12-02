@@ -27,35 +27,37 @@
         :tao3k/agentic-ai-lab/modules/loop-engine/presentation
         :tao3k/agentic-ai-lab/modules/workflow/presentation)
 
-;; : (-> ModuleSelections Bool)
-(def (agentic-ai-lab-user-config-loop-engine-only? selected-modules)
+(def (agentic-ai-lab-user-config-loop-engine-only? (selected-modules : :list)) => :boolean
   (cond
    ((null? selected-modules) #f)
    (else
-    (let loop ((modules selected-modules))
-      (cond
-       ((null? modules) #t)
-       ((equal? (yuanxu-user-module-selection-key (car modules))
-                '(flow . loop-engine))
-        (loop (cdr modules)))
-       (else #f))))))
+    (if (let loop ((modules selected-modules))
+          (cond
+           ((null? modules) #t)
+           ((equal? (yuanxu-user-module-selection-key (car modules))
+                    '(flow . loop-engine))
+            (loop (cdr modules)))
+           (else #f)))
+      #t
+      #f))))
 
-;; : (-> ModuleSelection Bool)
-(def (agentic-ai-lab-user-config-workflow-cicd-focused-selection? selection)
-  (or (agentic-ai-lab-user-module-selection-workflow-cicd-check-map selection)
-      (eq? (car (yuanxu-user-module-selection-key selection)) 'sandbox)))
+(def (agentic-ai-lab-user-config-workflow-cicd-focused-selection? (selection :~ yuanxu-user-module-selection?)) => :boolean
+  (if (or (agentic-ai-lab-user-module-selection-workflow-cicd-check-map selection)
+          (eq? (car (yuanxu-user-module-selection-key selection)) 'sandbox))
+    #t
+    #f))
 
-;; : (-> ModuleSelections Bool)
-(def (agentic-ai-lab-user-config-workflow-cicd-focused? selected-modules)
-  (and (ormap agentic-ai-lab-user-module-selection-workflow-cicd-check-map
-              selected-modules)
-       (andmap agentic-ai-lab-user-config-workflow-cicd-focused-selection?
-               selected-modules)))
+(def (agentic-ai-lab-user-config-workflow-cicd-focused? (selected-modules : :list)) => :boolean
+  (if (and (ormap agentic-ai-lab-user-module-selection-workflow-cicd-check-map
+                  selected-modules)
+           (andmap agentic-ai-lab-user-config-workflow-cicd-focused-selection?
+                   selected-modules))
+    #t
+    #f))
 
 ;; Engineering note: mixed-module presentation remains in the facade because it
 ;; is the public compatibility shape joining sandbox, session, workflow, and loop
 ;; projections.
-;; : (-> UserConfig SettingKeys PresentationObject)
 (def (agenticAiLabUserConfigPresentation config . maybe-setting-keys)
   ;; Engineering note: branch order preserves the loop-only fast path first, then
   ;; the workflow-CI focused path, and keeps the full mixed fallback last.

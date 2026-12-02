@@ -10,7 +10,7 @@
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/memory/durable/artifact-profile
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/memory/durable/artifact-object)
 
-(export agentic-ai-lab-durable-artifact-validate
+(export agentic-ai-lab-durable-artifact-policy-receipt-record agentic-ai-lab-durable-artifact-validate
         agentic-ai-lab-durable-artifact-policy-receipt?
         agentic-ai-lab-durable-artifact-policy-receipt-valid?
         agentic-ai-lab-durable-artifact-policy-receipt->alist)
@@ -61,8 +61,7 @@
   transparent: #t
   final: #t)
 
-;; : (-> PooDurableArtifactPolicyReceipt Symbol Datum)
-(def (agentic-ai-lab-durable-artifact-policy-receipt-ref receipt field)
+(def (agentic-ai-lab-durable-artifact-policy-receipt-ref receipt (field : :symbol))
   (if (agentic-ai-lab-durable-artifact-policy-receipt-record? receipt)
     (case field
       ((artifact-policy-receipt-kind)
@@ -122,39 +121,39 @@
    ((pair? value) value)
    (else (list value))))
 
-;; : (-> Datum Datum Boolean)
-(def (agentic-ai-lab-artifact-values-contained? required allowed)
-  (agentic-ai-lab-artifact-scope-subset?
-   (agentic-ai-lab-artifact-value->list required)
-   (agentic-ai-lab-artifact-value->list allowed)))
+(def (agentic-ai-lab-artifact-values-contained? required allowed) => :boolean
+  (if (agentic-ai-lab-artifact-scope-subset?
+       (agentic-ai-lab-artifact-value->list required)
+       (agentic-ai-lab-artifact-value->list allowed))
+    #t
+    #f))
 
-;; : (-> [Symbol] Boolean Symbol [Symbol])
-(def (agentic-ai-lab-artifact-diagnostic diagnostics ok? code)
+(def (agentic-ai-lab-artifact-diagnostic (diagnostics : :list) ok? (code : :symbol))
   (if ok?
     diagnostics
     (cons code diagnostics)))
 
-;; : (-> Symbol Boolean)
-(def (agentic-ai-lab-durable-artifact-lifecycle-state-valid? state)
-  (agentic-ai-lab-artifact-list-has?
-   +agentic-ai-lab-durable-artifact-lifecycle-states+
-   state))
+(def (agentic-ai-lab-durable-artifact-lifecycle-state-valid? state) => :boolean
+  (if (agentic-ai-lab-artifact-list-has?
+       +agentic-ai-lab-durable-artifact-lifecycle-states+
+       state)
+    #t
+    #f))
 
-;; : (-> Symbol Symbol Symbol Boolean Boolean Boolean Boolean Boolean Boolean Boolean Boolean Boolean [Symbol] PooDurableArtifactPolicyReceipt)
 (def (agentic-ai-lab-durable-artifact-policy-receipt/direct
-      artifact-id-value
-      profile-name-value
-      database-name-value
-      valid-value
-      scope-contained-value
-      storage-supported-value
-      analysis-supported-value
-      publish-gated-value
-      retention-supported-value
-      lifecycle-state-valid-value
-      database-storage-supported-value
-      database-capability-satisfied-value
-      diagnostics-value)
+      (artifact-id-value : :symbol)
+      (profile-name-value : :symbol)
+      (database-name-value : :symbol)
+      (valid-value : :boolean)
+      (scope-contained-value : :boolean)
+      (storage-supported-value : :boolean)
+      (analysis-supported-value : :boolean)
+      (publish-gated-value : :boolean)
+      (retention-supported-value : :boolean)
+      (lifecycle-state-valid-value : :boolean)
+      (database-storage-supported-value : :boolean)
+      (database-capability-satisfied-value : :boolean)
+      (diagnostics-value : :list)) => agentic-ai-lab-durable-artifact-policy-receipt-record
   (make-agentic-ai-lab-durable-artifact-policy-receipt-record
    +agentic-ai-lab-durable-artifact-policy-receipt-kind+
    +agentic-ai-lab-durable-artifact-policy-receipt-schema+
@@ -176,8 +175,7 @@
 
 ;;; Boundary: artifact validation is the durable policy gate between POO
 ;;; profile objects and downstream artifact/database runtime handoff.
-;; : (-> PooDurableArtifact PooArtifactProfile PooArtifactDatabaseProfile PooDurableArtifactPolicyReceipt)
-(def (agentic-ai-lab-durable-artifact-validate artifact profile database-profile)
+(def (agentic-ai-lab-durable-artifact-validate (artifact :~ object?) (profile :~ object?) (database-profile :~ object?)) => agentic-ai-lab-durable-artifact-policy-receipt-record
   (let* ((artifact-id-value (.ref artifact 'artifact-id))
          (profile-name-value (.ref profile 'name))
          (database-name-value (.ref database-profile 'name))
@@ -265,21 +263,19 @@
      database-capability-satisfied-value
      diagnostics)))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-durable-artifact-policy-receipt? receipt)
-  (or (agentic-ai-lab-durable-artifact-policy-receipt-record? receipt)
-      (and (object? receipt)
-           (.slot? receipt 'artifact-policy-receipt-kind)
-           (eq? (.ref receipt 'artifact-policy-receipt-kind)
-                +agentic-ai-lab-durable-artifact-policy-receipt-kind+))))
+(def (agentic-ai-lab-durable-artifact-policy-receipt? receipt) => :boolean
+  (if (or (agentic-ai-lab-durable-artifact-policy-receipt-record? receipt)
+          (and (object? receipt)
+               (.slot? receipt 'artifact-policy-receipt-kind)
+               (eq? (.ref receipt 'artifact-policy-receipt-kind)
+                    +agentic-ai-lab-durable-artifact-policy-receipt-kind+)))
+    #t
+    #f))
 
-;; : (-> PooDurableArtifactPolicyReceipt Boolean)
 (def (agentic-ai-lab-durable-artifact-policy-receipt-valid? receipt)
   (agentic-ai-lab-durable-artifact-policy-receipt-ref receipt 'valid?))
 
-;; : (forall (v) (-> v [(Pair Symbol Object)]))
-;; : (-> PooDurableArtifactPolicyReceipt Alist)
-(def (agentic-ai-lab-durable-artifact-policy-receipt->alist receipt)
+(def (agentic-ai-lab-durable-artifact-policy-receipt->alist receipt) => :list
   (map (lambda (field)
          (cons field
                (agentic-ai-lab-durable-artifact-policy-receipt-ref receipt field)))

@@ -25,9 +25,7 @@
 
 ;;; Harness projection is one row per named profile so multi-agent governor
 ;;; configurations remain explicit in the handoff packet.
-;; : (forall (a) (-> Alist [a]))
-;; : (-> Alist [Alist])
-(def (agentic-ai-lab-user-loop-engine-intent-agent-harnesses intent)
+(def (agentic-ai-lab-user-loop-engine-intent-agent-harnesses (intent : :list))
   (map (lambda (node)
          (agentic-ai-lab-user-loop-engine-intent-agent-harness/node intent node))
        (agentic-ai-lab-user-loop-engine-intent-session-agent-graph-agent-nodes
@@ -35,8 +33,7 @@
 
 ;;; Session rows keep delegated work separate from workflow runs. The active
 ;;; operation ref points at the control-plane operation, not an executed turn.
-;; : (-> Alist Pair Alist)
-(def (agentic-ai-lab-user-loop-engine-intent-agent-session intent role-ref)
+(def (agentic-ai-lab-user-loop-engine-intent-agent-session (intent : :list) (role-ref : :pair))
   (let* ((use-case-name
           (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
          (role (car role-ref))
@@ -70,8 +67,7 @@
 
 ;;; Agent sessions now derive their session name from the graph node's
 ;;; `output-session-ref`, making the session-agent graph the address owner.
-;; : (-> Alist Alist Alist)
-(def (agentic-ai-lab-user-loop-engine-intent-agent-session/node intent node)
+(def (agentic-ai-lab-user-loop-engine-intent-agent-session/node (intent : :list) (node : :list))
   (let* ((use-case-name
           (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
          (role
@@ -110,14 +106,11 @@
 
 ;;; Session projection gives every named profile a stable namespace that agents
 ;;; can audit before a backend opens durable conversation state.
-;; : (forall (a) (-> Alist [a]))
-;; : (-> Alist [Alist])
-(def (agentic-ai-lab-user-loop-engine-intent-agent-sessions intent)
+(def (agentic-ai-lab-user-loop-engine-intent-agent-sessions (intent : :list))
   (map (lambda (node)
          (agentic-ai-lab-user-loop-engine-intent-agent-session/node intent node))
        (agentic-ai-lab-user-loop-engine-intent-session-agent-graph-agent-nodes
         intent)))
 
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-user-loop-engine-intent-session-agent-graph intent)
+(def (agentic-ai-lab-user-loop-engine-intent-session-agent-graph (intent : :list))
   (agentic-ai-lab-loop-engine-session-agent-graph/projection intent))

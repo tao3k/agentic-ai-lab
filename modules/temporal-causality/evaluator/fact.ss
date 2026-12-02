@@ -5,11 +5,17 @@
 (import (only-in :clan/poo/object .o .ref)
         (only-in :std/crypto/digest sha256) (only-in :std/encoding/hex hex-encode))
 (export agentic-ai-lab-temporal-mrr-fact-content agentic-ai-lab-temporal-mrr-fact-content-replay)
-(def (text? x) (and (string? x) (< 0 (string-length x) 257)))
-(def (relation? x) (and (text? x)
-  (andmap (lambda (c) (or (char<=? #\a c #\z) (char<=? #\A c #\Z)
-                         (char<=? #\0 c #\9) (char=? c #\_))) (string->list x))))
-(def (scalar? x) (or (boolean? x) (and (exact-integer? x) (<= (- (expt 2 63)) x (- (expt 2 63) 1)))))
+(def (text? x) => :boolean (if (and (string? x) (< 0 (string-length x) 257)) #t #f))
+(def (relation? x) => :boolean
+  (if (and (text? x)
+           (andmap (lambda (c) (or (char<=? #\a c #\z) (char<=? #\A c #\Z)
+                                  (char<=? #\0 c #\9) (char=? c #\_))) (string->list x)))
+    #t
+    #f))
+(def (scalar? x) => :boolean
+  (if (or (boolean? x) (and (exact-integer? x) (<= (- (expt 2 63)) x (- (expt 2 63) 1))))
+    #t
+    #f))
 (def (agentic-ai-lab-temporal-mrr-fact-content identity-value generation-value relation-id-value evaluator-relation-value row-value)
   (unless (and (text? identity-value) (text? generation-value) (text? relation-id-value)
                (relation? evaluator-relation-value) (list? row-value) (<= 1 (length row-value) 32)

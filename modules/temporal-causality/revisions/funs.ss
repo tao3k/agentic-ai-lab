@@ -23,7 +23,7 @@
 (export agentic-ai-lab-temporal-evidence-journal
         agentic-ai-lab-temporal-evidence-as-of)
 
-(def (digest datum)
+(def (digest datum) => :string
   (string-append
    "sha256:"
    (hex-encode
@@ -31,7 +31,7 @@
      (string->utf8
       (call-with-output-string (lambda (port) (write datum port))))))))
 
-(def (instant-row instant)
+(def (instant-row instant) => :list
   (list (.ref instant 'identity) (.ref instant 'domain-identity)
         (.ref instant 'coordinate) (.ref instant 'provenance-identity)
         (.ref instant 'modality)))
@@ -44,7 +44,7 @@
              (.ref interval 'start-closed?)
              (.ref interval 'end-closed?))))
 
-(def (revision-row revision)
+(def (revision-row revision) => :list
   (list (.ref revision 'identity)
         (.ref revision 'subject-identity)
         (.ref revision 'operation)
@@ -53,7 +53,7 @@
         (interval-row (.ref revision 'valid-interval))
         (.ref revision 'content-identity)))
 
-(def (revision<? left right)
+(def (revision<? left right) => :boolean
   (string<? (.ref left 'identity) (.ref right 'identity)))
 
 ;;; The journal is a set of immutable revisions. A predecessor must be in the

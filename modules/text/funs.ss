@@ -46,14 +46,12 @@
         task-text-word-count?
         word-count-flow)
 
-;; : (-> Unit TaskFamilyDescriptor)
 (def text-task-family-descriptor
   (make-task-family-descriptor 'text 'text 'local 'gerbil #f))
 
 ;;; Boundary:
 ;;; - Registry module extension is immutable.
 ;;; - Callers may pass a base registry or use the core default.
-;; : (-> [TaskFamilyRegistry] TaskFamilyRegistry)
 (def (make-text-task-family-registry . maybe-registry)
   (task-family-registry-extend
    (if (null? maybe-registry) default-task-family-registry (car maybe-registry))
@@ -62,12 +60,10 @@
 ;;; Invariant:
 ;;; - Capability lists stay set-like.
 ;;; - Existing capabilities keep their original order.
-;; : (forall (a) (-> [a] [a] [a]))
-(def (text-values/tail values tail)
-  (foldr cons tail values))
+(def (text-values/tail (vals : :list) (tail : :list))
+  (foldr cons tail vals))
 
-;; : (-> [Symbol] Symbol [Symbol])
-(def (capabilities-with capability-set capability)
+(def (capabilities-with (capability-set : :list) (capability : :symbol))
   (if (memq capability capability-set)
     capability-set
     (text-values/tail capability-set (list capability))))
@@ -75,7 +71,6 @@
 ;;; Boundary:
 ;;; - Text capability is opt-in at the extension edge.
 ;;; - Core strategies stay unaware of WordCount parsing.
-;; : (-> Strategy Strategy)
 (def (text-enable-strategy strategy)
   (make-strategy (strategy-name strategy)
                  (capabilities-with (strategy-capabilities strategy) 'text)
@@ -86,14 +81,12 @@
 ;;; Boundary:
 ;;; - Default text strategy starts from core local eager policy.
 ;;; - Extension capability is added only through =text-enable-strategy=.
-;; : (-> Unit Strategy)
 (def (make-text-enabled-strategy)
   (text-enable-strategy (make-local-eager-strategy)))
 
 ;;; Boundary:
 ;;; - Text workflows run locally through an opt-in registry.
 ;;; - File reads and writes stay outside this extension.
-;; : (-> [Alist] RunConfig)
 (def (make-text-run-config . maybe-options)
   (let (options (if (null? maybe-options) '() (car maybe-options)))
     (make-run-config 'text-local
@@ -109,56 +102,54 @@
 ;;; Boundary:
 ;;; - This predicate owns the tutorial punctuation set.
 ;;; - Token scanning decides whether punctuation separates or disappears.
-;; : (-> Char Boolean)
-(def (punctuation-char? char)
-  (or (char=? char #\,)
-      (char=? char #\.)
-      (char=? char #\?)
-      (char=? char #\!)
-      (char=? char #\:)
-      (char=? char #\;)
-      (char=? char #\")
-      (char=? char #\')))
+(def (punctuation-char? (char : :char)) => :boolean
+  (if (or (char=? char #\,)
+          (char=? char #\.)
+          (char=? char #\?)
+          (char=? char #\!)
+          (char=? char #\:)
+          (char=? char #\;)
+          (char=? char #\")
+          (char=? char #\'))
+    #t #f))
 
 ;;; Boundary:
 ;;; - This predicate owns whitespace separation.
 ;;; - Punctuation handling remains separate.
-;; : (-> Char Boolean)
-(def (separator-char? char)
-  (or (char=? char #\space)
-      (char=? char #\newline)
-      (char=? char #\tab)
-      (char=? char #\return)))
+(def (separator-char? (char : :char)) => :boolean
+  (if (or (char=? char #\space)
+          (char=? char #\newline)
+          (char=? char #\tab)
+          (char=? char #\return))
+    #t #f))
 
 ;;; Boundary:
 ;;; - Character range checks are ASCII-only for tutorial word filtering.
 ;;; - Unicode token policy is intentionally outside this extension.
-;; : (-> Char Char Char Boolean)
-(def (char-between? char lower upper)
-  (and (char>=? char lower)
-       (char<=? char upper)))
+(def (char-between? (char : :char) (lower : :char) (upper : :char)) => :boolean
+  (if (and (char>=? char lower)
+           (char<=? char upper))
+    #t #f))
 
 ;;; Boundary:
 ;;; - Word-character policy is limited to latin letters and hyphen.
 ;;; - This matches the notebook regex instead of locale-aware parsing.
-;; : (-> Char Boolean)
-(def (latin-word-char? char)
-  (or (char-between? char #\A #\Z)
-      (char-between? char #\a #\z)
-      (char=? char #\-)))
+(def (latin-word-char? (char : :char)) => :boolean
+  (if (or (char-between? char #\A #\Z)
+          (char-between? char #\a #\z)
+          (char=? char #\-))
+    #t #f))
 
 ;;; Boundary:
 ;;; - Whole-word validation delegates to character policy.
 ;;; - Scanner behavior remains separate from validity rules.
-;; : (-> String Boolean)
-(def (latin-word? word)
+(def (latin-word? (word : :string)) => :boolean
   (latin-word-chars? (string->list word)))
 
 ;;; Invariant:
 ;;; - Empty character lists are valid after a word has been built.
 ;;; - Invalid characters reject the whole candidate word.
-;; : (-> [Char] Boolean)
-(def (latin-word-chars? chars)
+(def (latin-word-chars? (chars : :list)) => :boolean
   (cond
    ((null? chars) #t)
    ((latin-word-char? (car chars))
@@ -168,15 +159,13 @@
 ;;; Boundary:
 ;;; - Tokenization is pure extension logic.
 ;;; - Flow execution stays in the text task wrapper.
-;; : (-> String [String])
-(def (text->words text)
+(def (text->words (text : :string)) => :list
   (scan-word-chars (string->list text) '() '()))
 
 ;;; Invariant:
 ;;; - Punctuation is removed rather than used as a separator.
 ;;; - =WordCount.hs= becomes =WordCounths= before word filtering.
-;; : (-> [Char] [Char] [String] [String])
-(def (scan-word-chars chars current words)
+(def (scan-word-chars (chars : :list) (current : :list) (words : :list)) => :list
   (cond
    ((null? chars)
     (reverse (finish-word current words)))
@@ -190,8 +179,7 @@
 ;;; Invariant:
 ;;; - Empty current buffers do not create words.
 ;;; - Non-latin tokens are dropped before counting.
-;; : (-> [Char] [String] [String])
-(def (finish-word current words)
+(def (finish-word (current : :list) (words : :list)) => :list
   (if (null? current)
     words
     (let (word (list->string (reverse current)))
@@ -202,29 +190,25 @@
 ;;; Boundary:
 ;;; - Counting is reusable pure text logic.
 ;;; - =word-count-flow= remains the workflow constructor.
-;; : (-> String [TextCount])
-(def (word-counts text)
+(def (word-counts (text : :string)) => :list
   (count-words (text->words text) '()))
 
 ;;; Invariant:
 ;;; - Counting preserves first-seen entry order for equal frequencies.
 ;;; - Later sorting only compares counts.
-;; : (-> [String] [TextCount] [TextCount])
-(def (count-words words counts)
+(def (count-words (words : :list) (counts : :list)) => :list
   (if (null? words)
     counts
     (count-words (cdr words)
                  (increment-word-count (car words) counts))))
 
-;; : (-> String Nat TextCount)
-(def (text-count-entry word count)
+(def (text-count-entry (word : :string) (count : :fixnum)) => :pair
   (cons word count))
 
 ;;; Invariant:
 ;;; - Existing word entries are updated in place in the logical alist.
 ;;; - New words are appended at the current traversal point.
-;; : (-> String [TextCount] [TextCount])
-(def (increment-word-count word counts)
+(def (increment-word-count (word : :string) (counts : :list)) => :list
   (cond
    ((null? counts) (list (text-count-entry word 1)))
    ((equal? word (caar counts))
@@ -237,8 +221,7 @@
 ;;; Boundary:
 ;;; - Count lookup is test-facing read access.
 ;;; - Missing words return zero instead of raising.
-;; : (-> [TextCount] String Nat)
-(def (word-count-ref counts word)
+(def (word-count-ref (counts : :list) (word : :string))
   (cond
    ((null? counts) 0)
    ((equal? word (caar counts)) (cdar counts))
@@ -247,8 +230,7 @@
 ;;; Boundary:
 ;;; - Sorting is count-only presentation policy.
 ;;; - Counting remains independent from output order.
-;; : (-> [TextCount] [TextCount])
-(def (sort-word-counts-desc counts)
+(def (sort-word-counts-desc (counts : :list)) => :list
   (if (null? counts)
     '()
     (insert-word-count-desc (car counts)
@@ -257,8 +239,7 @@
 ;;; Invariant:
 ;;; - Equal-count entries preserve existing order.
 ;;; - No alphabetical tiebreaker is added beyond the tutorial behavior.
-;; : (-> TextCount [TextCount] [TextCount])
-(def (insert-word-count-desc entry counts)
+(def (insert-word-count-desc (entry : :pair) (counts : :list)) => :list
   (cond
    ((null? counts) (list entry))
    ((> (cdr entry) (cdar counts))
@@ -270,8 +251,7 @@
 ;;; Boundary:
 ;;; - Formatting is presentation logic for the notebook surface.
 ;;; - Counting and sorting stay separately testable.
-;; : (-> [TextCount] [String] [String])
-(def (format-word-counts/rev counts lines-rev)
+(def (format-word-counts/rev (counts : :list) (lines-rev : :list)) => :list
   (if (null? counts)
     lines-rev
     (format-word-counts/rev
@@ -281,22 +261,19 @@
                           (number->string (cdar counts)))
            lines-rev))))
 
-;; : (-> [TextCount] [String])
-(def (format-word-counts counts)
+(def (format-word-counts (counts : :list)) => :list
   (reverse (format-word-counts/rev (sort-word-counts-desc counts) '())))
 
 ;;; Boundary:
 ;;; - This is the notebook-visible print surface.
 ;;; - Callers own file IO and persistence of the summary text.
-;; : (-> String String)
-(def (word-count-summary text)
+(def (word-count-summary (text : :string))
   (join-lines (format-word-counts (word-counts text))))
 
 ;;; Boundary:
 ;;; - Joining owns only the printable text surface.
 ;;; - Line construction remains in =format-word-counts=.
-;; : (-> [String] String)
-(def (join-lines lines)
+(def (join-lines (lines : :list))
   (cond
    ((null? lines) "")
    ((null? (cdr lines)) (car lines))
@@ -308,7 +285,6 @@
 ;;; Boundary:
 ;;; - Operation access is limited to text tasks.
 ;;; - Non-text tasks project to =#f= for descriptor probes.
-;; : (-> Task (U Symbol #f))
 (def (task-text-operation task)
   (if (eq? (task-kind task) 'text)
     (task-request-operation task)
@@ -317,7 +293,6 @@
 ;;; Boundary:
 ;;; - Payload access is limited to text tasks.
 ;;; - Non-text tasks project to =#f= for descriptor probes.
-;; : (-> Task (U Payload #f))
 (def (task-text-payload task)
   (if (eq? (task-kind task) 'text)
     (task-request-payload task)
@@ -326,14 +301,12 @@
 ;;; Boundary:
 ;;; - WordCount detection is descriptor-level policy.
 ;;; - Execution still belongs to the text task executor.
-;; : (-> Task Boolean)
-(def (task-text-word-count? task)
+(def (task-text-word-count? task) => :boolean
   (eq? (task-text-operation task) 'word-count))
 
 ;;; Boundary:
 ;;; - Text task request data records the WordCount operation.
 ;;; - The executor stays the pure =word-count-summary= pipeline.
-;; : (-> Symbol Task)
 (def make-word-count-task
   (validate (Fun TaskContract <- Symbol)
     (lambda (name)
@@ -343,7 +316,6 @@
 ;;; Boundary:
 ;;; - Public workflow construction hides the task record shape.
 ;;; - Descriptor tests can still inspect the underlying task via flow steps.
-;; : (-> Symbol Flow)
 (def word-count-flow
   (validate (Fun FlowContract <- Symbol)
     (lambda (name) (task-flow name (make-word-count-task name)))))

@@ -2,7 +2,7 @@
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 ;;; Full Family premise projection/replay. No current Source or handle mutation.
-(import (only-in :clan/poo/object .ref)
+(import (only-in :clan/poo/object .ref object?)
         (only-in :tao3k/agentic-ai-lab/modules/workflow/runtime/scheme-wire scheme-wire-write)
         (only-in :tao3k/agentic-ai-lab/modules/workflow/runtime/temporal-family temporal-family-values temporal-family-task)
         (only-in :tao3k/agentic-ai-lab/modules/workflow/runtime/temporal-admission
@@ -14,22 +14,23 @@
                  agentic-ai-lab-temporal-family-archive agentic-ai-lab-temporal-family-revision-root
                  agentic-ai-lab-temporal-family-revision-change))
 (export temporal-family-archive-export-call temporal-family-archive-replay-call)
-(def (field object key)
+(def (field object (key : :string))
   (unless (and (hash-table? object) (hash-key? object key)) (error "missing archive field" key))
   (hash-ref object key))
-(def (fields object keys)
+(def (fields object (keys : :list))
   (unless (and (hash-table? object) (= (hash-length object) (length keys)))
     (error "invalid archive fields"))
   (for-each (lambda (key) (field object key)) keys))
-(def (text? value) (and (string? value) (< 0 (string-length value) 129)))
+(def (text? value) => :boolean
+  (if (and (string? value) (< 0 (string-length value) 129)) #t #f))
 (def scope-fields '(identity authority-identity subject-identity scope-identity
                     cut-digest projection-digest policy-identity generation))
 (def scope-keys ["identity" "authority" "subject" "scope" "cut" "projection" "policy" "generation"])
-(def (scope-wire source)
+(def (scope-wire (source :~ object?))
   (let (result (make-hash-table))
     (for-each (lambda (key slot) (hash-put! result key (.ref source slot))) scope-keys scope-fields)
     result))
-(def (frontier-wire value)
+(def (frontier-wire (value :~ object?))
   (hash (indexIdentity (.ref value 'index-identity)) (indexDigest (.ref value 'index-digest))
         (previousCut (.ref value 'previous-cut-digest)) (revisedCut (.ref value 'revised-cut-digest))
         (previousProjection (.ref value 'previous-projection-digest))
@@ -38,7 +39,7 @@
         (affectedConclusions (.ref value 'affected-conclusion-identities))
         (inventoryComplete (.ref value 'inventory-complete?))
         (trigger (symbol->string (.ref value 'trigger)))))
-(def (entry-wire value)
+(def (entry-wire (value :~ object?))
   (let* ((admission (.ref value 'admission)) (source (.ref admission 'source))
          (query (.ref admission 'query)))
     (hash (revisionDigest (.ref value 'semantic-digest))
@@ -80,7 +81,7 @@
       (let (id (field entry "revisionDigest"))
         (unless (and (text? id) (not (hash-key? pending id))) (error "duplicate archive revision"))
         (hash-put! pending id entry))) (field payload "entries"))
-    (def (resolve id ancestors)
+    (def (resolve (id : :string) (ancestors : :list))
       (when (member id ancestors) (error "cyclic archive predecessor"))
       (or (hash-get resolved id)
           (let* ((entry (or (hash-get pending id) (error "missing archive predecessor")))

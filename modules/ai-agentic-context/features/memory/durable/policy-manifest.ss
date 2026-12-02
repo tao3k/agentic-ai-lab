@@ -18,7 +18,6 @@
   'agentic-ai-lab.durable.runtime-policy-manifest.v1)
 
 ;; agentic-ai-lab-durable-policy-runtime-manifest-alist
-;; : (-> PooDurablePolicy Alist)
 ;; | doc m%
 ;;   Project a durable policy into the runtime manifest row format.
 ;;   # Examples
@@ -26,7 +25,7 @@
 ;;   (agentic-ai-lab-durable-policy-runtime-manifest-alist policy)
 ;;   ;; => durable policy manifest rows
 ;;   ```
-(def (agentic-ai-lab-durable-policy-runtime-manifest-alist policy)
+(def (agentic-ai-lab-durable-policy-runtime-manifest-alist policy) => :list
   (let* ((receipt (agentic-ai-lab-durable-policy->receipt policy))
          (diagnostics (agentic-ai-lab-durable-policy-receipt-diagnostics receipt)))
     `((schema . ,+agentic-ai-lab-durable-runtime-policy-manifest-schema+)
@@ -58,7 +57,6 @@
    (agentic-ai-lab-durable-policy-runtime-manifest-alist policy)))
 
 ;; agentic-ai-lab-durable-policy-runtime-manifest-bytes
-;; : (-> PooDurablePolicy U8Vector)
 ;; | doc m%
 ;;   Serialize a durable policy manifest as UTF-8 bytes for FFI handoff.
 ;;   # Examples
@@ -66,11 +64,10 @@
 ;;   (agentic-ai-lab-durable-policy-runtime-manifest-bytes policy)
 ;;   ;; => UTF-8 manifest bytes
 ;;   ```
-(def (agentic-ai-lab-durable-policy-runtime-manifest-bytes policy)
+(def (agentic-ai-lab-durable-policy-runtime-manifest-bytes policy) => :u8vector
   (string->utf8 (agentic-ai-lab-durable-policy-runtime-manifest-string policy)))
 
-;; : (-> Alist String)
-(def (agentic-ai-lab-durable-manifest-lines->string rows)
+(def (agentic-ai-lab-durable-manifest-lines->string (rows : :list))
   (call-with-output-string
    (lambda (port)
      (for-each
@@ -81,7 +78,6 @@
         (newline port))
       rows))))
 
-;; : (-> Datum String)
 (def (agentic-ai-lab-durable-manifest-value->string value)
   (cond
    ((not value) "")
@@ -94,7 +90,6 @@
           (lambda (port) (write value port))))))
 
 ;; agentic-ai-lab-durable-manifest-list->string
-;; : (-> [Datum] String)
 ;; | doc m%
 ;;   Serialize a list field as the comma-delimited manifest value form.
 ;;   # Examples
@@ -102,7 +97,7 @@
 ;;   (agentic-ai-lab-durable-manifest-list->string '(a b))
 ;;   ;; => "a,b"
 ;;   ```
-(def (agentic-ai-lab-durable-manifest-list->string value)
+(def (agentic-ai-lab-durable-manifest-list->string (value : :list))
   (call-with-output-string
    (lambda (port)
      (let loop ((rest value) (first? #t))

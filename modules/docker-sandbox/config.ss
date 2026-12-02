@@ -21,7 +21,6 @@
 
 ;;; Docker is exposed as a sandbox module row; concrete container operations
 ;;; remain in runtime-facing Docker task modules.
-;; : (-> Unit [[PooUserModuleSelection]])
 (def agentic-ai-lab-docker-sandbox-module-bundles
   (list
    (list
@@ -33,7 +32,6 @@
 
 ;;; Module config flags keep the internal POO profile payload separate from the
 ;;; user-authored config body shown by the user-interface presentation.
-;; : (-> [PooSandboxProfile] [UserModuleFlagEntry])
 (def (agentic-ai-lab-docker-sandbox-config-flags profiles . maybe-user-config)
   (if (null? maybe-user-config)
     (yuanxu-product-field-rows
@@ -48,8 +46,7 @@
 
 ;;; Backend wrappers pass their inherited profile object into sandbox-core; this
 ;;; keeps Docker-specific defaults out of the user-facing macro body.
-;; : (-> Symbol [SandboxProfileForm] PooSandboxProfile)
-(def (agentic-ai-lab-docker-sandbox-profile-config name-value forms)
+(def (agentic-ai-lab-docker-sandbox-profile-config (name-value : :symbol) (forms : :list))
   (agentic-ai-lab-sandbox-profile-object-config
    agentic-ai-lab-docker-sandbox-profile-object
    'docker
@@ -58,24 +55,10 @@
 
 ;;; Derived Docker profiles reuse the sandbox-core POO derivation path; this
 ;;; module only supplies the backend profile object.
-;; agentic-ai-lab-docker-sandbox-profile-derive
-;;   : (-> PooSandboxProfile Symbol [SandboxProfileForm] Alist PooSandboxProfile)
-;;   | doc m%
-;;       `agentic-ai-lab-docker-sandbox-profile-derive` documents the sandbox
-;;       boundary that the Gerbil policy harness treats as agent-facing
-;;       behavior. The example keeps the call shape visible without duplicating
-;;       implementation details.
-;;
-;;       # Examples
-;;       ```scheme
-;;       (agentic-ai-lab-docker-sandbox-profile-derive ...)
-;;       ;; => policy-visible result
-;;       ```
-;;     %
 (def (agentic-ai-lab-docker-sandbox-profile-derive-config parent-profile
-                                                    name-value
-                                                    forms
-                                                    options)
+                                                          (name-value : :symbol)
+                                                          (forms : :list)
+                                                          (options : :list))
   (agentic-ai-lab-sandbox-profile-object-derive
    agentic-ai-lab-docker-sandbox-profile-object
    parent-profile

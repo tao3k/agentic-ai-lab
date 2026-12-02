@@ -25,33 +25,28 @@
 
 ;; Engineering note: loop-engine-only presentation uses lazy slots so heavy
 ;; receipt projections are computed only when a downstream caller asks for them.
-;; : (-> UserConfig ModuleSelections UserSettings SettingKeys PresentationObject)
 (def (agentic-ai-lab-user-config-loop-engine-only-presentation
       config
-      selected-modules
+      (selected-modules : :list)
       setting-object
-      public-setting-keys)
+      (public-setting-keys : :list))
   ;; Shared projections use Gerbil promises; each public slot is then cached by
   ;; the runtime :clan/poo object returned from object<-fun.
   (let ()
-    ;; : (-> Void FeatureFacts)
     (def feature-fact-rows/promise
       (delay (yuanxu-user-config-feature-facts config)))
     (def (feature-fact-rows)
       (force feature-fact-rows/promise))
-    ;; : (-> Void SandboxValidation)
     (def sandbox-validation/promise
       (delay
         (agentic-ai-lab-user-config-sandbox-backend-capability-registry-validation
          selected-modules)))
     (def (sandbox-validation)
       (force sandbox-validation/promise))
-    ;; : (-> Void LoopIntentRows)
     (def loop-engine-intent-rows/promise
       (delay (agentic-ai-lab-user-config-loop-engine-intents config)))
     (def (loop-engine-intent-rows)
       (force loop-engine-intent-rows/promise))
-    ;; : (-> Void LoopFieldValues)
     (def loop-engine-field-values/promise
       (delay
         (agentic-ai-lab-user-config-presentation-field-values
@@ -60,12 +55,10 @@
          agentic-ai-lab-user-loop-engine-intent-ref)))
     (def (loop-engine-field-values)
       (force loop-engine-field-values/promise))
-    ;; : (-> Symbol FieldValues)
-    (def (loop-engine-field field)
+    (def (loop-engine-field (field : :symbol))
       (agentic-ai-lab-user-config-presentation-field-values-ref
        (loop-engine-field-values)
        field))
-    ;; : (-> Void RuntimeManifestAgreement)
     (def workflow-command-manifest-agreement/promise
       (delay
         (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-agreement
@@ -73,7 +66,6 @@
          '())))
     (def (workflow-command-manifest-agreement)
       (force workflow-command-manifest-agreement/promise))
-    ;; : (-> Void HandoffBundle)
     (def workflow-handoff-bundle/promise
       (delay
         (agentic-ai-lab-user-workflow-cicd-marlin-handoff-receipt-bundle
@@ -85,7 +77,6 @@
          '())))
     (def (workflow-handoff-bundle)
       (force workflow-handoff-bundle/promise))
-    ;; : (-> Void PresentationTrace)
     (def presentation-trace-rows/promise
       (delay
         (agentic-ai-lab-user-config-presentation-trace

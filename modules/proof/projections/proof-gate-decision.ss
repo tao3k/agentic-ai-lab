@@ -13,8 +13,7 @@
         agentic-ai-lab-proof-gate-decision-rejection-reasons
         agentic-ai-lab-langgraph-user-interface-proof-gate-decision)
 
-;; : (-> Symbol Alist Object)
-(def (agentic-ai-lab-proof-gate-wire-rejection-reason source wire)
+(def (agentic-ai-lab-proof-gate-wire-rejection-reason (source : :symbol) (wire : :list))
   (if (agentic-ai-lab-proof-fact-ref 'accepted? wire)
     #f
     (list (cons 'source source)
@@ -23,8 +22,7 @@
           (cons 'rejection-rule
                 (agentic-ai-lab-proof-fact-ref 'rejection-rule wire)))))
 
-;; : (-> Alist Object)
-(def (agentic-ai-lab-proof-gate-runtime-boundary-rejection-reason bundle)
+(def (agentic-ai-lab-proof-gate-runtime-boundary-rejection-reason (bundle : :list))
   (if (agentic-ai-lab-proof-fact-ref 'runtime-boundary-ok? bundle)
     #f
     (list (cons 'source 'runtime-boundary)
@@ -35,14 +33,12 @@
                  (agentic-ai-lab-proof-fact-ref 'handoff bundle)))
           (cons 'rejection-rule 'runtime-boundary-rejected))))
 
-;; : (-> Object [Alist] [Alist])
-(def (agentic-ai-lab-proof-gate-cons-reason reason reasons)
+(def (agentic-ai-lab-proof-gate-cons-reason reason (reasons : :list))
   (if reason
     (cons reason reasons)
     reasons))
 
-;; : (-> Alist [Alist])
-(def (agentic-ai-lab-proof-gate-bundle-rejection-reasons bundle)
+(def (agentic-ai-lab-proof-gate-bundle-rejection-reasons (bundle : :list))
   (reverse
    (agentic-ai-lab-proof-gate-cons-reason
     (agentic-ai-lab-proof-gate-runtime-boundary-rejection-reason bundle)
@@ -60,8 +56,7 @@
         (agentic-ai-lab-proof-fact-ref 'composition bundle))
        '()))))))
 
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-proof-gate-bundle->decision bundle)
+(def (agentic-ai-lab-proof-gate-bundle->decision (bundle : :list)) => :list
   (let ((accepted? (agentic-ai-lab-proof-fact-ref 'accepted? bundle))
         (reasons (agentic-ai-lab-proof-gate-bundle-rejection-reasons bundle)))
     (list (cons 'schema 'agentic-ai-lab.proof.gate.decision)
@@ -72,20 +67,16 @@
           (cons 'rejection-reasons reasons)
           (cons 'bundle bundle))))
 
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-proof-gate-receipts->decision receipts)
+(def (agentic-ai-lab-proof-gate-receipts->decision (receipts : :list)) => :list
   (agentic-ai-lab-proof-gate-bundle->decision
    (agentic-ai-lab-proof-gate-receipts->bundle receipts)))
 
-;; : (-> Alist Boolean)
-(def (agentic-ai-lab-proof-gate-decision-accepted? decision)
-  (agentic-ai-lab-proof-fact-ref 'accepted? decision))
+(def (agentic-ai-lab-proof-gate-decision-accepted? (decision : :list)) => :boolean
+  (if (agentic-ai-lab-proof-fact-ref 'accepted? decision) #t #f))
 
-;; : (-> Alist [Alist])
-(def (agentic-ai-lab-proof-gate-decision-rejection-reasons decision)
+(def (agentic-ai-lab-proof-gate-decision-rejection-reasons (decision : :list))
   (agentic-ai-lab-proof-fact-ref 'rejection-reasons decision))
 
-;; : (-> Alist)
-(def (agentic-ai-lab-langgraph-user-interface-proof-gate-decision)
+(def (agentic-ai-lab-langgraph-user-interface-proof-gate-decision) => :list
   (agentic-ai-lab-proof-gate-receipts->decision
    (agentic-ai-lab-langgraph-user-interface-proof-receipts)))

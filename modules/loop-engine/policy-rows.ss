@@ -25,7 +25,6 @@
 
 ;;; Lineage policy rows expose parent-session and export intent as declarative
 ;;; facts. Scheme validates shape but does not open or traverse sessions.
-;; : (-> Value AgenticAILabLoopEngineFlatRow)
 (def (agentic-ai-lab-user-loop-engine-poo-lineage-policy->rows lineage-policy)
   (cond
    ((not lineage-policy) '())
@@ -72,7 +71,6 @@
 
 ;;; Selector policy rows keep branch candidates and fallback declarative.
 ;;; Runtime scoring or model-backed routing happens after Marlin consumes them.
-;; : (-> Value AgenticAILabLoopEngineFlatRow)
 (def (agentic-ai-lab-user-loop-engine-poo-selector-policy->rows selector-policy)
   (cond
    ((not selector-policy) '())
@@ -109,7 +107,6 @@
 
 ;;; Resource policy rows describe tool/resource collision classes for later
 ;;; dispatch planning. Scheme preserves the declared groups without scheduling.
-;; : (-> Value AgenticAILabLoopEngineFlatRow)
 (def (agentic-ai-lab-user-loop-engine-poo-resource-policy->rows resource-policy)
   (cond
    ((not resource-policy) '())
@@ -150,7 +147,6 @@
 
 ;;; Capability policy rows record backend requirements as handoff diagnostics.
 ;;; They do not probe the selected sandbox backend from Scheme.
-;; : (-> Value AgenticAILabLoopEngineFlatRow)
 (def (agentic-ai-lab-user-loop-engine-poo-capability-policy->rows capability-policy)
   (cond
    ((not capability-policy) '())
@@ -193,7 +189,6 @@
 
 ;;; Memory policy rows are keyed by use-case so a profile can describe several
 ;;; loop branches without making Scheme choose a memory store.
-;; : (-> Value AgenticAILabLoopEngineMemoryPolicyRow)
 (def (agentic-ai-lab-user-loop-engine-poo-memory-policy->rows memory-policy)
   (cond
    ((not memory-policy) '())
@@ -248,17 +243,15 @@
 
 ;;; The use-case accessor isolates alist shape from duplicate and missing-key
 ;;; validation so the recursive collector stays readable.
-;; : (-> Alist Symbol)
-(def (agentic-ai-lab-user-loop-engine-memory-policy-row-use-case row)
+(def (agentic-ai-lab-user-loop-engine-memory-policy-row-use-case (row : :list))
   (let (entry (assoc 'use-case row))
     (and entry (cdr entry))))
 
 ;;; Memory policy use-case validation keeps profile rows deterministic: every
 ;;; memory policy must bind exactly one declared loop branch.
-;; : (-> Symbol [Symbol] Unit)
 (def (agentic-ai-lab-user-loop-engine-require-memory-policy-use-case
       use-case
-      use-case-names)
+      (use-case-names : :list))
   (agentic-ai-lab-user-loop-engine-require
    "loop-engine memory-policy use-case must match a declared loop-engine use-case"
    (and (symbol? use-case)
@@ -268,11 +261,10 @@
 
 ;;; Memory policy accumulation rejects duplicates early so Marlin receives one
 ;;; unambiguous state policy for each declared use-case.
-;; : (-> [AgenticAILabLoopEngineMemoryPolicyPrototype] [Symbol] [Symbol] [AgenticAILabLoopEngineMemoryPolicyRow])
 (def (agentic-ai-lab-user-loop-engine-poo-memory-policies->rows/add
       memory-policies
-      use-case-names
-      seen-use-cases)
+      (use-case-names : :list)
+      (seen-use-cases : :list))
   (cond
    ((null? memory-policies) '())
    ((pair? memory-policies)
@@ -300,10 +292,9 @@
 
 ;;; Memory policy lowering starts with an empty seen set; callers pass the
 ;;; profile-derived use-case names so this owner stays profile-agnostic.
-;; : (-> [AgenticAILabLoopEngineMemoryPolicyPrototype] [Symbol] [AgenticAILabLoopEngineMemoryPolicyRow])
 (def (agentic-ai-lab-user-loop-engine-poo-memory-policies->rows
       memory-policies
-      use-case-names)
+      (use-case-names : :list))
   (agentic-ai-lab-user-loop-engine-poo-memory-policies->rows/add
    memory-policies
    use-case-names
@@ -311,7 +302,6 @@
 
 ;;; Compression policy rows describe handoff compaction strategy. Scheme keeps
 ;;; the declared plan as data and never summarizes session content here.
-;; : (-> Value AgenticAILabLoopEngineFlatRow)
 (def (agentic-ai-lab-user-loop-engine-poo-compression-policy->rows
       compression-policy)
   (cond

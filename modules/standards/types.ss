@@ -174,11 +174,11 @@
     standard-reference-validator-disagreement
     standard-reference-validator-not-evaluated))
 
-(def (agentic-ai-lab-standard-text? value)
-  (and (string? value) (> (string-length value) 0)))
+(def (agentic-ai-lab-standard-text? value) => :boolean
+  (if (and (string? value) (> (string-length value) 0)) #t #f))
 
-(def (agentic-ai-lab-standard-digest? value)
-  (and (string? value)
+(def (agentic-ai-lab-standard-digest? value) => :boolean
+  (if (and (string? value)
        (= (string-length value) 71)
        (string=? (substring value 0 7) "sha256:")
        (let loop ((index 7))
@@ -186,33 +186,33 @@
              (let (character (string-ref value index))
                (and (or (char<=? #\0 character #\9)
                         (char<=? #\a character #\f))
-                    (loop (+ index 1))))))))
+                    (loop (+ index 1))))))) #t #f))
 
-(def (standard-natural? value)
-  (and (exact-integer? value) (>= value 0)))
+(def (standard-natural? value) => :boolean
+  (if (and (exact-integer? value) (>= value 0)) #t #f))
 
-(def (standard-positive? value)
-  (and (standard-natural? value) (> value 0)))
+(def (standard-positive? value) => :boolean
+  (if (and (standard-natural? value) (> value 0)) #t #f))
 
-(def (standard-has-slots? value slots)
-  (and (object? value)
-       (yuanxu-all? (lambda (slot) (.slot? value slot)) slots)))
+(def (standard-has-slots? value (slots : :list)) => :boolean
+  (if (and (object? value)
+       (yuanxu-all? (lambda (slot) (.slot? value slot)) slots)) #t #f))
 
-(def (standard-kind? value kind slots)
-  (and (standard-has-slots? value (cons 'kind slots))
-       (eq? (.ref value 'kind) kind)))
+(def (standard-kind? value (kind : :symbol) (slots : :list)) => :boolean
+  (if (and (standard-has-slots? value (cons 'kind slots))
+       (eq? (.ref value 'kind) kind)) #t #f))
 
-(def (standard-text-list? value)
-  (yuanxu-list-of? agentic-ai-lab-standard-text? value))
+(def (standard-text-list? value) => :boolean
+  (if (yuanxu-list-of? agentic-ai-lab-standard-text? value) #t #f))
 
-(def (standard-symbol-list? value)
-  (yuanxu-list-of? symbol? value))
+(def (standard-symbol-list? value) => :boolean
+  (if (yuanxu-list-of? symbol? value) #t #f))
 
 ;;; Validate list elements and the declared cardinality in one traversal.
 ;;; Large Standard catalogs must not rescan the same spine merely to compare
 ;;; a cached count with `length`.
-(def (standard-list-of-count? predicate value expected-count)
-  (and (standard-natural? expected-count)
+(def (standard-list-of-count? (predicate : :procedure) value expected-count) => :boolean
+  (if (and (standard-natural? expected-count)
        (let loop ((rest value) (count 0))
          (cond
           ((pair? rest)
@@ -220,10 +220,10 @@
                 (predicate (car rest))
                 (loop (cdr rest) (+ count 1))))
           ((null? rest) (= count expected-count))
-          (else #f)))))
+          (else #f)))) #t #f))
 
-(def (agentic-ai-lab-standard-family-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-family-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-family-kind+
         '(identity owner semantic-kind representations license metadata))
        (agentic-ai-lab-standard-text? (.ref value 'identity))
@@ -232,13 +232,13 @@
        (pair? (.ref value 'representations))
        (standard-symbol-list? (.ref value 'representations))
        (agentic-ai-lab-standard-text? (.ref value 'license))
-       (list? (.ref value 'metadata))))
+       (list? (.ref value 'metadata))) #t #f))
 
 (define-type (AgenticAILabStandardFamily @ Type.)
   .element?: agentic-ai-lab-standard-family-shape?)
 
-(def (agentic-ai-lab-standard-artifact-ref-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-artifact-ref-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-artifact-ref-kind+
         '(identity canonical-uri exact-version artifact-kind representation
           digest generation cache-key dependencies size-bytes source-loader
@@ -255,13 +255,13 @@
        (standard-natural? (.ref value 'size-bytes))
        (procedure? (.ref value 'source-loader))
        (procedure? (.ref value 'materializer))
-       (list? (.ref value 'metadata))))
+       (list? (.ref value 'metadata))) #t #f))
 
 (define-type (AgenticAILabStandardArtifactRef @ Type.)
   .element?: agentic-ai-lab-standard-artifact-ref-shape?)
 
-(def (agentic-ai-lab-standard-artifact-source-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-artifact-source-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-artifact-source-kind+
         '(artifact-identity digest representation payload size-bytes metadata
           runtime-executed?))
@@ -270,25 +270,25 @@
        (symbol? (.ref value 'representation))
        (standard-natural? (.ref value 'size-bytes))
        (list? (.ref value 'metadata))
-       (eq? (.ref value 'runtime-executed?) #t)))
+       (eq? (.ref value 'runtime-executed?) #t)) #t #f))
 
 (define-type (AgenticAILabStandardArtifactSource @ Type.)
   .element?: agentic-ai-lab-standard-artifact-source-shape?)
 
-(def (agentic-ai-lab-standard-artifact-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-artifact-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-artifact-kind+
         '(identity digest representation payload metadata))
        (agentic-ai-lab-standard-text? (.ref value 'identity))
        (agentic-ai-lab-standard-digest? (.ref value 'digest))
        (symbol? (.ref value 'representation))
-       (list? (.ref value 'metadata))))
+       (list? (.ref value 'metadata))) #t #f))
 
 (define-type (AgenticAILabStandardArtifact @ Type.)
   .element?: agentic-ai-lab-standard-artifact-shape?)
 
-(def (agentic-ai-lab-standard-edition-ref-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-edition-ref-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-edition-ref-kind+
         '(identity family canonical-uri version specification-release
           jurisdiction digest source-ref dependencies artifacts root-artifacts
@@ -306,13 +306,13 @@
        (standard-text-list? (.ref value 'root-artifacts))
        (symbol? (.ref value 'status))
        (list? (.ref value 'validity))
-       (list? (.ref value 'metadata))))
+       (list? (.ref value 'metadata))) #t #f))
 
 (define-type (AgenticAILabStandardEditionRef @ Type.)
   .element?: agentic-ai-lab-standard-edition-ref-shape?)
 
-(def (agentic-ai-lab-standard-constraint-profile-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-constraint-profile-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-constraint-profile-kind+
         '(identity exact-revision base-editions constraints compatibility
           artifact-dependencies terminology-dependencies provenance
@@ -326,13 +326,13 @@
        (standard-text-list? (.ref value 'artifact-dependencies))
        (standard-text-list? (.ref value 'terminology-dependencies))
        (list? (.ref value 'provenance))
-       (symbol? (.ref value 'qualification-state))))
+       (symbol? (.ref value 'qualification-state))) #t #f))
 
 (define-type (AgenticAILabStandardConstraintProfile @ Type.)
   .element?: agentic-ai-lab-standard-constraint-profile-shape?)
 
-(def (agentic-ai-lab-standard-catalog-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-catalog-shape? value) => :boolean
+  (if (and (standard-kind?
        value +agentic-ai-lab-standard-catalog-kind+
         '(identity editions edition-index canonical-version-index artifact-index edition-count
           realized-artifact-count runtime-executed? metadata))
@@ -346,26 +346,26 @@
        (hash-table? (.ref value 'artifact-index))
        (= (.ref value 'realized-artifact-count) 0)
        (eq? (.ref value 'runtime-executed?) #f)
-       (list? (.ref value 'metadata))))
+       (list? (.ref value 'metadata))) #t #f))
 
 (define-type (AgenticAILabStandardCatalog @ Type.)
   .element?: agentic-ai-lab-standard-catalog-shape?)
 
-(def (agentic-ai-lab-standard-budget-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-budget-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-budget-kind+
         '(max-editions max-artifacts max-depth max-bytes max-operations))
        (standard-positive? (.ref value 'max-editions))
        (standard-positive? (.ref value 'max-artifacts))
        (standard-positive? (.ref value 'max-depth))
        (standard-positive? (.ref value 'max-bytes))
-       (standard-positive? (.ref value 'max-operations))))
+       (standard-positive? (.ref value 'max-operations))) #t #f))
 
 (define-type (AgenticAILabStandardBudget @ Type.)
   .element?: agentic-ai-lab-standard-budget-shape?)
 
-(def (agentic-ai-lab-standard-bundle-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-bundle-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-bundle-kind+
         '(root-identities editions artifacts terminology-snapshot-digest
           edition-count artifact-count byte-count maximum-depth operation-count
@@ -386,22 +386,22 @@
        (standard-natural? (.ref value 'operation-count))
        (agentic-ai-lab-standard-digest? (.ref value 'closure-digest))
        (agentic-ai-lab-standard-digest? (.ref value 'generation))
-       (eq? (.ref value 'runtime-executed?) #f)))
+       (eq? (.ref value 'runtime-executed?) #f)) #t #f))
 
 (define-type (AgenticAILabStandardBundle @ Type.)
   .element?: agentic-ai-lab-standard-bundle-shape?)
 
-(def (agentic-ai-lab-standard-failure-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-failure-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-failure-kind+ '(code subject detail path))
        (memq (.ref value 'code) +agentic-ai-lab-standard-failure-codes+)
-       (list? (.ref value 'path))))
+       (list? (.ref value 'path))) #t #f))
 
 (define-type (AgenticAILabStandardFailure @ Type.)
   .element?: agentic-ai-lab-standard-failure-shape?)
 
-(def (agentic-ai-lab-standard-catalog-receipt-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-catalog-receipt-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-catalog-receipt-kind+
         '(catalog-identity edition-count realized-artifact-count
           validation-closure-count runtime-executed?))
@@ -409,13 +409,13 @@
        (standard-natural? (.ref value 'edition-count))
        (= (.ref value 'realized-artifact-count) 0)
        (= (.ref value 'validation-closure-count) 0)
-       (eq? (.ref value 'runtime-executed?) #f)))
+       (eq? (.ref value 'runtime-executed?) #f)) #t #f))
 
 (define-type (AgenticAILabStandardCatalogReceipt @ Type.)
   .element?: agentic-ai-lab-standard-catalog-receipt-shape?)
 
-(def (agentic-ai-lab-standard-resolution-receipt-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-resolution-receipt-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-resolution-receipt-kind+
         '(valid? roots bundle failures first-failure runtime-executed?))
        (boolean? (.ref value 'valid?))
@@ -425,13 +425,13 @@
        (yuanxu-list-of? agentic-ai-lab-standard-failure?
                           (.ref value 'failures))
        (eq? (.ref value 'valid?) (null? (.ref value 'failures)))
-       (eq? (.ref value 'runtime-executed?) #f)))
+       (eq? (.ref value 'runtime-executed?) #f)) #t #f))
 
 (define-type (AgenticAILabStandardResolutionReceipt @ Type.)
   .element?: agentic-ai-lab-standard-resolution-receipt-shape?)
 
-(def (agentic-ai-lab-standard-profile-composition-receipt-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-profile-composition-receipt-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-profile-composition-receipt-kind+
         '(valid? case-identity profiles profile-identities base-editions
           constraints constraint-count artifact-dependencies
@@ -455,13 +455,13 @@
        (yuanxu-list-of? agentic-ai-lab-standard-failure? (.ref value 'failures))
        (eq? (.ref value 'valid?) (null? (.ref value 'failures)))
        (agentic-ai-lab-standard-digest? (.ref value 'composition-digest))
-       (eq? (.ref value 'runtime-executed?) #f)))
+       (eq? (.ref value 'runtime-executed?) #f)) #t #f))
 
 (define-type (AgenticAILabStandardProfileCompositionReceipt @ Type.)
   .element?: agentic-ai-lab-standard-profile-composition-receipt-shape?)
 
-(def (agentic-ai-lab-standard-load-receipt-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-load-receipt-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-load-receipt-kind+
         '(valid? artifact-identity cache-key generation source-digest
           loaded-bytes outcome failures runtime-executed?))
@@ -474,13 +474,13 @@
        (symbol? (.ref value 'outcome))
        (yuanxu-list-of? agentic-ai-lab-standard-failure? (.ref value 'failures))
        (eq? (.ref value 'valid?) (null? (.ref value 'failures)))
-       (boolean? (.ref value 'runtime-executed?))))
+       (boolean? (.ref value 'runtime-executed?))) #t #f))
 
 (define-type (AgenticAILabStandardLoadReceipt @ Type.)
   .element?: agentic-ai-lab-standard-load-receipt-shape?)
 
-(def (agentic-ai-lab-standard-materialization-receipt-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-materialization-receipt-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-materialization-receipt-kind+
         '(valid? artifact-identity artifact cache-outcome generation
           load-receipt failures load-count runtime-executed?))
@@ -495,13 +495,13 @@
        (yuanxu-list-of? agentic-ai-lab-standard-failure?
                           (.ref value 'failures))
        (standard-natural? (.ref value 'load-count))
-       (boolean? (.ref value 'runtime-executed?))))
+       (boolean? (.ref value 'runtime-executed?))) #t #f))
 
 (define-type (AgenticAILabStandardMaterializationReceipt @ Type.)
   .element?: agentic-ai-lab-standard-materialization-receipt-shape?)
 
-(def (agentic-ai-lab-standard-validation-closure-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-validation-closure-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-validation-closure-kind+
         '(identity bundle provider-identity subject-kind subject-snapshot-digest
           constraints validation-closure-digest runtime-executed?))
@@ -512,13 +512,13 @@
        (agentic-ai-lab-standard-digest? (.ref value 'subject-snapshot-digest))
        (list? (.ref value 'constraints))
        (agentic-ai-lab-standard-digest? (.ref value 'validation-closure-digest))
-       (eq? (.ref value 'runtime-executed?) #f)))
+       (eq? (.ref value 'runtime-executed?) #f)) #t #f))
 
 (define-type (AgenticAILabStandardValidationClosure @ Type.)
   .element?: agentic-ai-lab-standard-validation-closure-shape?)
 
-(def (agentic-ai-lab-standard-validation-closure-receipt-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-validation-closure-receipt-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-validation-closure-receipt-kind+
         '(valid? validation-closure validation-closure-digest closure-digest terminology-snapshot-digest
           engine-identity engine-version constraint-count unsupported-count
@@ -537,13 +537,13 @@
        (agentic-ai-lab-standard-digest? (.ref value 'generation))
        (yuanxu-list-of? agentic-ai-lab-standard-failure? (.ref value 'failures))
        (eq? (.ref value 'valid?) (null? (.ref value 'failures)))
-       (boolean? (.ref value 'runtime-executed?))))
+       (boolean? (.ref value 'runtime-executed?))) #t #f))
 
 (define-type (AgenticAILabStandardValidationClosureReceipt @ Type.)
   .element?: agentic-ai-lab-standard-validation-closure-receipt-shape?)
 
-(def (agentic-ai-lab-standard-conformance-receipt-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-conformance-receipt-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-conformance-receipt-kind+
         '(valid? provider-identity validation-closure-digest subject-snapshot-digest
           evaluated-constraints unsupported-constraints failures
@@ -557,13 +557,13 @@
        (yuanxu-list-of? agentic-ai-lab-standard-failure?
                           (.ref value 'failures))
        (agentic-ai-lab-standard-digest? (.ref value 'conformance-digest))
-       (eq? (.ref value 'runtime-executed?) #t)))
+       (eq? (.ref value 'runtime-executed?) #t)) #t #f))
 
 (define-type (AgenticAILabStandardConformanceReceipt @ Type.)
   .element?: agentic-ai-lab-standard-conformance-receipt-shape?)
 
-(def (agentic-ai-lab-standard-case-admission-receipt-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-case-admission-receipt-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-case-admission-receipt-kind+
         '(valid? case-identity conformance-digests evidence-digests failures
           admission-digest runtime-executed?))
@@ -576,13 +576,13 @@
        (yuanxu-list-of? agentic-ai-lab-standard-failure? (.ref value 'failures))
        (eq? (.ref value 'valid?) (null? (.ref value 'failures)))
        (agentic-ai-lab-standard-digest? (.ref value 'admission-digest))
-       (eq? (.ref value 'runtime-executed?) #f)))
+       (eq? (.ref value 'runtime-executed?) #f)) #t #f))
 
 (define-type (AgenticAILabStandardCaseAdmissionReceipt @ Type.)
   .element?: agentic-ai-lab-standard-case-admission-receipt-shape?)
 
-(def (agentic-ai-lab-standard-reference-observation-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-reference-observation-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-reference-observation-kind+
         '(validator-identity validator-version validator-binary-digest
           fixture-identity subject-snapshot-digest profile-identities outcome
@@ -598,13 +598,13 @@
        (agentic-ai-lab-standard-digest? (.ref value 'output-digest))
        (agentic-ai-lab-standard-digest? (.ref value 'observation-digest))
        (eq? (.ref value 'runtime-executed?) #t)
-       (list? (.ref value 'metadata))))
+       (list? (.ref value 'metadata))) #t #f))
 
 (define-type (AgenticAILabStandardReferenceObservation @ Type.)
   .element?: agentic-ai-lab-standard-reference-observation-shape?)
 
-(def (agentic-ai-lab-standard-comparison-receipt-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-comparison-receipt-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-comparison-receipt-kind+
         '(valid? agreement? provider-identity validator-identity
           validator-version subject-snapshot-digest profile-identities
@@ -624,7 +624,7 @@
        (eq? (.ref value 'valid?) (null? (.ref value 'failures)))
        (eq? (.ref value 'agreement?) (null? (.ref value 'discrepancies)))
        (agentic-ai-lab-standard-digest? (.ref value 'comparison-digest))
-       (eq? (.ref value 'runtime-executed?) #f)))
+       (eq? (.ref value 'runtime-executed?) #f)) #t #f))
 
 (define-type (AgenticAILabStandardComparisonReceipt @ Type.)
   .element?: agentic-ai-lab-standard-comparison-receipt-shape?)
@@ -632,8 +632,8 @@
 (def +agentic-ai-lab-standard-governance-statuses+
   '(declared qualified admitted rejected revoked))
 
-(def (agentic-ai-lab-standard-governance-binding-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-governance-binding-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-governance-binding-kind+
         '(slot owner evidence-kind content-digest status authority-bearing?
           payload runtime-executed?))
@@ -643,13 +643,13 @@
        (agentic-ai-lab-standard-digest? (.ref value 'content-digest))
        (memq (.ref value 'status) +agentic-ai-lab-standard-governance-statuses+)
        (boolean? (.ref value 'authority-bearing?))
-       (eq? (.ref value 'runtime-executed?) #f)))
+       (eq? (.ref value 'runtime-executed?) #f)) #t #f))
 
 (define-type (AgenticAILabStandardGovernanceBinding @ Type.)
   .element?: agentic-ai-lab-standard-governance-binding-shape?)
 
-(def (standard-governance-requirements? value)
-  (and (object? value)
+(def (standard-governance-requirements? value) => :boolean
+  (if (and (object? value)
        (yuanxu-all?
         (lambda (stage)
           (let (requirements (.ref value stage))
@@ -664,19 +664,19 @@
                                     +agentic-ai-lab-standard-governance-statuses+))
                             statuses))))
                   (.all-slots requirements)))))
-        (.all-slots value))))
+        (.all-slots value))) #t #f))
 
-(def (standard-governance-bindings? value)
-  (and (object? value)
+(def (standard-governance-bindings? value) => :boolean
+  (if (and (object? value)
        (yuanxu-all?
         (lambda (slot)
           (let (binding (.ref value slot))
             (and (agentic-ai-lab-standard-governance-binding? binding)
                  (eq? (.ref binding 'slot) slot))))
-        (.all-slots value))))
+        (.all-slots value))) #t #f))
 
-(def (agentic-ai-lab-standard-governance-interface-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-governance-interface-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-governance-interface-kind+
         '(identity required-slots optional-slots stage-requirements bindings
           .validate-binding .write-governance .validate-governance
@@ -694,13 +694,13 @@
        (procedure? (.ref value '.validate-binding))
        (procedure? (.ref value '.write-governance))
        (procedure? (.ref value '.validate-governance))
-       (eq? (.ref value 'runtime-executed?) #f)))
+       (eq? (.ref value 'runtime-executed?) #f)) #t #f))
 
 (define-type (AgenticAILabStandardGovernanceInterface @ Type.)
   .element?: agentic-ai-lab-standard-governance-interface-shape?)
 
-(def (agentic-ai-lab-standard-governance-receipt-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-governance-receipt-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-governance-receipt-kind+
         '(valid? interface-identity stage required-slots bound-slots
           missing-slots invalid-status-slots receipt-digest
@@ -716,13 +716,13 @@
             (and (null? (.ref value 'missing-slots))
                  (null? (.ref value 'invalid-status-slots))))
        (agentic-ai-lab-standard-digest? (.ref value 'receipt-digest))
-       (eq? (.ref value 'runtime-executed?) #f)))
+       (eq? (.ref value 'runtime-executed?) #f)) #t #f))
 
 (define-type (AgenticAILabStandardGovernanceReceipt @ Type.)
   .element?: agentic-ai-lab-standard-governance-receipt-shape?)
 
-(def (agentic-ai-lab-standard-feature-module-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-feature-module-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-feature-module-kind+
         '(identity feature-kind extension-points fixtures governance
           .write-governance .validate-governance metadata))
@@ -733,13 +733,13 @@
        (agentic-ai-lab-standard-governance-interface? (.ref value 'governance))
        (procedure? (.ref value '.write-governance))
        (procedure? (.ref value '.validate-governance))
-       (list? (.ref value 'metadata))))
+       (list? (.ref value 'metadata))) #t #f))
 
 (define-type (AgenticAILabStandardFeatureModule @ Type.)
   .element?: agentic-ai-lab-standard-feature-module-shape?)
 
-(def (agentic-ai-lab-standards-module-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standards-module-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standards-module-kind+
         '(identity catalog budget providers features .resolve
           .materialization-context .make-validation-closure))
@@ -750,91 +750,91 @@
        (object? (.ref value 'features))
        (procedure? (.ref value '.resolve))
        (procedure? (.ref value '.materialization-context))
-       (procedure? (.ref value '.make-validation-closure))))
+       (procedure? (.ref value '.make-validation-closure))) #t #f))
 
 (define-type (AgenticAILabStandardsModule @ Type.)
   .element?: agentic-ai-lab-standards-module-shape?)
 
-(def (agentic-ai-lab-standard-validation-provider-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-validation-provider-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-validation-provider-kind+
         '(identity supported-families .validate-standard))
        (agentic-ai-lab-standard-text? (.ref value 'identity))
        (standard-text-list? (.ref value 'supported-families))
-       (procedure? (.ref value '.validate-standard))))
+       (procedure? (.ref value '.validate-standard))) #t #f))
 
 (define-type (AgenticAILabStandardValidationProvider @ Type.)
   .element?: agentic-ai-lab-standard-validation-provider-shape?)
 
-(def (agentic-ai-lab-standard-materialization-context-shape? value)
-  (and (standard-kind?
+(def (agentic-ai-lab-standard-materialization-context-shape? value) => :boolean
+  (if (and (standard-kind?
         value +agentic-ai-lab-standard-materialization-context-kind+
         '(identity load-source materialize evict! stats))
        (agentic-ai-lab-standard-text? (.ref value 'identity))
        (procedure? (.ref value 'load-source))
        (procedure? (.ref value 'materialize))
        (procedure? (.ref value 'evict!))
-       (procedure? (.ref value 'stats))))
+       (procedure? (.ref value 'stats))) #t #f))
 
 (define-type (AgenticAILabStandardMaterializationContext @ Type.)
   .element?: agentic-ai-lab-standard-materialization-context-shape?)
 
-(def (agentic-ai-lab-standard-family? value)
-  (element? AgenticAILabStandardFamily value))
-(def (agentic-ai-lab-standard-artifact-ref? value)
-  (element? AgenticAILabStandardArtifactRef value))
-(def (agentic-ai-lab-standard-artifact-source? value)
-  (element? AgenticAILabStandardArtifactSource value))
-(def (agentic-ai-lab-standard-artifact? value)
-  (element? AgenticAILabStandardArtifact value))
-(def (agentic-ai-lab-standard-edition-ref? value)
-  (element? AgenticAILabStandardEditionRef value))
-(def (agentic-ai-lab-standard-constraint-profile? value)
-  (element? AgenticAILabStandardConstraintProfile value))
-(def (agentic-ai-lab-standard-catalog? value)
-  (element? AgenticAILabStandardCatalog value))
-(def (agentic-ai-lab-standard-budget? value)
-  (element? AgenticAILabStandardBudget value))
-(def (agentic-ai-lab-standard-bundle? value)
-  (element? AgenticAILabStandardBundle value))
-(def (agentic-ai-lab-standard-failure? value)
-  (element? AgenticAILabStandardFailure value))
-(def (agentic-ai-lab-standard-catalog-receipt? value)
-  (element? AgenticAILabStandardCatalogReceipt value))
-(def (agentic-ai-lab-standard-resolution-receipt? value)
-  (element? AgenticAILabStandardResolutionReceipt value))
-(def (agentic-ai-lab-standard-profile-composition-receipt? value)
-  (element? AgenticAILabStandardProfileCompositionReceipt value))
-(def (agentic-ai-lab-standard-load-receipt? value)
-  (element? AgenticAILabStandardLoadReceipt value))
-(def (agentic-ai-lab-standard-materialization-receipt? value)
-  (element? AgenticAILabStandardMaterializationReceipt value))
-(def (agentic-ai-lab-standard-validation-closure? value)
-  (element? AgenticAILabStandardValidationClosure value))
-(def (agentic-ai-lab-standard-validation-closure-receipt? value)
-  (element? AgenticAILabStandardValidationClosureReceipt value))
-(def (agentic-ai-lab-standard-conformance-receipt? value)
-  (element? AgenticAILabStandardConformanceReceipt value))
-(def (agentic-ai-lab-standard-case-admission-receipt? value)
-  (element? AgenticAILabStandardCaseAdmissionReceipt value))
-(def (agentic-ai-lab-standard-reference-observation? value)
-  (element? AgenticAILabStandardReferenceObservation value))
-(def (agentic-ai-lab-standard-comparison-receipt? value)
-  (element? AgenticAILabStandardComparisonReceipt value))
-(def (agentic-ai-lab-standards-module? value)
-  (element? AgenticAILabStandardsModule value))
-(def (agentic-ai-lab-standard-feature-module? value)
-  (element? AgenticAILabStandardFeatureModule value))
-(def (agentic-ai-lab-standard-governance-binding? value)
-  (element? AgenticAILabStandardGovernanceBinding value))
-(def (agentic-ai-lab-standard-governance-interface? value)
-  (element? AgenticAILabStandardGovernanceInterface value))
-(def (agentic-ai-lab-standard-governance-receipt? value)
-  (element? AgenticAILabStandardGovernanceReceipt value))
-(def (agentic-ai-lab-standard-validation-provider? value)
-  (element? AgenticAILabStandardValidationProvider value))
-(def (agentic-ai-lab-standard-materialization-context? value)
-  (element? AgenticAILabStandardMaterializationContext value))
+(def (agentic-ai-lab-standard-family? value) => :boolean
+  (if (element? AgenticAILabStandardFamily value) #t #f))
+(def (agentic-ai-lab-standard-artifact-ref? value) => :boolean
+  (if (element? AgenticAILabStandardArtifactRef value) #t #f))
+(def (agentic-ai-lab-standard-artifact-source? value) => :boolean
+  (if (element? AgenticAILabStandardArtifactSource value) #t #f))
+(def (agentic-ai-lab-standard-artifact? value) => :boolean
+  (if (element? AgenticAILabStandardArtifact value) #t #f))
+(def (agentic-ai-lab-standard-edition-ref? value) => :boolean
+  (if (element? AgenticAILabStandardEditionRef value) #t #f))
+(def (agentic-ai-lab-standard-constraint-profile? value) => :boolean
+  (if (element? AgenticAILabStandardConstraintProfile value) #t #f))
+(def (agentic-ai-lab-standard-catalog? value) => :boolean
+  (if (element? AgenticAILabStandardCatalog value) #t #f))
+(def (agentic-ai-lab-standard-budget? value) => :boolean
+  (if (element? AgenticAILabStandardBudget value) #t #f))
+(def (agentic-ai-lab-standard-bundle? value) => :boolean
+  (if (element? AgenticAILabStandardBundle value) #t #f))
+(def (agentic-ai-lab-standard-failure? value) => :boolean
+  (if (element? AgenticAILabStandardFailure value) #t #f))
+(def (agentic-ai-lab-standard-catalog-receipt? value) => :boolean
+  (if (element? AgenticAILabStandardCatalogReceipt value) #t #f))
+(def (agentic-ai-lab-standard-resolution-receipt? value) => :boolean
+  (if (element? AgenticAILabStandardResolutionReceipt value) #t #f))
+(def (agentic-ai-lab-standard-profile-composition-receipt? value) => :boolean
+  (if (element? AgenticAILabStandardProfileCompositionReceipt value) #t #f))
+(def (agentic-ai-lab-standard-load-receipt? value) => :boolean
+  (if (element? AgenticAILabStandardLoadReceipt value) #t #f))
+(def (agentic-ai-lab-standard-materialization-receipt? value) => :boolean
+  (if (element? AgenticAILabStandardMaterializationReceipt value) #t #f))
+(def (agentic-ai-lab-standard-validation-closure? value) => :boolean
+  (if (element? AgenticAILabStandardValidationClosure value) #t #f))
+(def (agentic-ai-lab-standard-validation-closure-receipt? value) => :boolean
+  (if (element? AgenticAILabStandardValidationClosureReceipt value) #t #f))
+(def (agentic-ai-lab-standard-conformance-receipt? value) => :boolean
+  (if (element? AgenticAILabStandardConformanceReceipt value) #t #f))
+(def (agentic-ai-lab-standard-case-admission-receipt? value) => :boolean
+  (if (element? AgenticAILabStandardCaseAdmissionReceipt value) #t #f))
+(def (agentic-ai-lab-standard-reference-observation? value) => :boolean
+  (if (element? AgenticAILabStandardReferenceObservation value) #t #f))
+(def (agentic-ai-lab-standard-comparison-receipt? value) => :boolean
+  (if (element? AgenticAILabStandardComparisonReceipt value) #t #f))
+(def (agentic-ai-lab-standards-module? value) => :boolean
+  (if (element? AgenticAILabStandardsModule value) #t #f))
+(def (agentic-ai-lab-standard-feature-module? value) => :boolean
+  (if (element? AgenticAILabStandardFeatureModule value) #t #f))
+(def (agentic-ai-lab-standard-governance-binding? value) => :boolean
+  (if (element? AgenticAILabStandardGovernanceBinding value) #t #f))
+(def (agentic-ai-lab-standard-governance-interface? value) => :boolean
+  (if (element? AgenticAILabStandardGovernanceInterface value) #t #f))
+(def (agentic-ai-lab-standard-governance-receipt? value) => :boolean
+  (if (element? AgenticAILabStandardGovernanceReceipt value) #t #f))
+(def (agentic-ai-lab-standard-validation-provider? value) => :boolean
+  (if (element? AgenticAILabStandardValidationProvider value) #t #f))
+(def (agentic-ai-lab-standard-materialization-context? value) => :boolean
+  (if (element? AgenticAILabStandardMaterializationContext value) #t #f))
 
 (define-type (StandardsScope @ Type.)
   identity: 'standards/scope

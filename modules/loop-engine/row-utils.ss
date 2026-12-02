@@ -11,12 +11,10 @@
 
 ;;; Optional scalar projection keeps receipt alists compact: absent optional
 ;;; slots are omitted instead of serialized as false-valued rows.
-;; : (-> Symbol Value Alist)
-(def (agentic-ai-lab-user-loop-engine-optional-row key value)
+(def (agentic-ai-lab-user-loop-engine-optional-row (key : :symbol) value) => :list
   (if value (list (cons key value)) '()))
 
 ;;; Optional list projection mirrors scalar projection while preserving empty
 ;;; lists as "no declaration" for report-only policy slots.
-;; : (-> Symbol Value Alist)
-(def (agentic-ai-lab-user-loop-engine-optional-list-row key value)
+(def (agentic-ai-lab-user-loop-engine-optional-list-row (key : :symbol) value) => :list
   (if (null? value) '() (list (cons key value))))

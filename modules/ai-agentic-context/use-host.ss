@@ -12,16 +12,19 @@
                  agentic-ai-lab-temporal-support-policy-status)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/policy-host
                  agentic-ai-lab-temporal-support-policy-host-current))
-(export agentic-ai-lab-context-use-contract agentic-ai-lab-context-use-grant
+(export context-use-state agentic-ai-lab-context-use-contract agentic-ai-lab-context-use-grant
         agentic-ai-lab-context-use-grant-revoke
         agentic-ai-lab-context-use-host agentic-ai-lab-context-use-host-refresh!
         agentic-ai-lab-context-use-host-observe
         agentic-ai-lab-context-use-host-current agentic-ai-lab-context-use-host-watch! agentic-ai-lab-context-use-host-unwatch!
         agentic-ai-lab-context-use-host-drain! agentic-ai-lab-context-use-host-history agentic-ai-lab-context-use-host-snapshots)
-(def (text? x) (and (string? x) (< 0 (string-length x) 257)))
-(def (names? xs) (and (list? xs) (<= (length xs) 128) (every text? xs)
-                     (= (length xs) (length (delete-duplicates/hash xs)))))
-(def (digest x) (string-append "sha256:" (hex-encode (sha256 (string->utf8
+(def (text? x) => :boolean (if (and (string? x) (< 0 (string-length x) 257)) #t #f))
+(def (names? xs) => :boolean
+  (if (and (list? xs) (<= (length xs) 128) (every text? xs)
+           (= (length xs) (length (delete-duplicates/hash xs))))
+    #t
+    #f))
+(def (digest x) => :string (string-append "sha256:" (hex-encode (sha256 (string->utf8
   (call-with-output-string (lambda (p) (write x p))))))))
 (def (agentic-ai-lab-context-use-contract actor-value task-value policy-value required-value temporal-value complete-value)
   (unless (and (text? actor-value) (text? task-value) (text? policy-value)
@@ -80,13 +83,15 @@
 (def (agentic-ai-lab-context-use-host)
   (let (runtime-value (make-context-use-state (make-hash-table) (current-thread) (make-change-feed)))
     (.o kind: 'agentic-ai-lab.context-use-host.v1 private-runtime-state: runtime-value)))
-(def (state host)
+(def (state host) => context-use-state
   (unless (and (object? host) (.slot? host 'kind) (eq? (.ref host 'kind) 'agentic-ai-lab.context-use-host.v1)
                (.slot? host 'private-runtime-state) (context-use-state? (.ref host 'private-runtime-state)))
     (error "invalid Context use Host capability"))
   (let (runtime-value (.ref host 'private-runtime-state))
-    (unless (eq? (context-use-state-owner runtime-value) (current-thread))
-      (error "Context use Host requires its serialized owner thread")) runtime-value))
+    (using (runtime-value :- context-use-state)
+      (unless (eq? (context-use-state-owner runtime-value) (current-thread))
+        (error "Context use Host requires its serialized owner thread"))
+      runtime-value)))
 (def (agentic-ai-lab-context-use-host-refresh! host grant)
   (let* ((owned (grant-replay grant)) (current (context-use-state-current (state host)))
          (id (.ref owned 'identity)) (old (hash-get current id))
@@ -135,7 +140,7 @@
   (change-feed-watch! (context-use-state-feed (state host)) observer))
 (def (agentic-ai-lab-context-use-host-drain! host)
   (change-feed-drain! (context-use-state-feed (state host))))
-(def (agentic-ai-lab-context-use-host-history host)
+(def (agentic-ai-lab-context-use-host-history host) => :list
   (reverse (change-feed-history (context-use-state-feed (state host)))))
 
 (def (agentic-ai-lab-context-use-host-snapshots host) (hash-values (context-use-state-current (state host))))

@@ -11,7 +11,6 @@
 
 ;;; Emission boundary: the canonical test case is projected once into a fresh
 ;;; byte vector, then both bytes and digest are written to standard output.
-;; : (-> Unit Void)
 (def (main)
   (let (vector (make-u8vector agentic-ai-lab-proof-case-vector-size 0))
     (agentic-ai-lab-proof-case-vector-write! canonical-proof-case vector)

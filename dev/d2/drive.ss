@@ -16,11 +16,11 @@
 (def (window-diagram input result window-value)
   (def window-id (.ref window-value 'identity))
   (def version-id (.ref window-value 'revision))
-  (def (rows relation) ((.get Profile rows) result relation))
+  (def (rows (relation : :symbol)) ((.get Profile rows) result relation))
   (def links (filter (lambda (row) (and (eq? (car row) window-id) (eq? (cadr row) version-id)))
                     (rows 'VisualEdge)))
   (def ids (delete-duplicates/hash (apply append (map (lambda (row) (list (caddr row) (cadddr row))) links))))
-  (def (values-of key) (.ref input key))
+  (def (values-of (key : :symbol)) (.ref input key))
   (def node-values (apply append (map values-of '(windows observations hypotheses proposals))))
   (def Node. (.get Scope prototypes Node))
   (def Relation. (.get Scope prototypes Relation))
@@ -47,7 +47,7 @@
         (let ((source-id (caddr row)) (target-id (cadddr row)) (role-value (list-ref row 4)))
           (.o (:: @ Relation.) from: source-id to: target-id role: role-value))) links)))
 
-(def (main (output "dev/d2/output"))
+(def (main (output : :string := "dev/d2/output"))
   ;; Prepare the init-owned source closure without running a build/compiler.
   (.get tao3k/agentic-ai-lab/dev/d2.init.exports std-make-spec)
   (def input (context-evolution-example))

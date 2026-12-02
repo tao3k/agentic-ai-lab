@@ -103,8 +103,8 @@
          entries
          maybe-metadata))
 
-;; : (-> PooSessionCommunicationChannelReceipt Alist)
-(def (session-communication-channel-row receipt)
+(def (session-communication-channel-row
+      (receipt :~ agentic-ai-lab-session-communication-channel-receipt?))
   (agentic-ai-lab-session-communication-channel-receipt->alist receipt))
 
 ;; : (-> [PooSessionCommunicationChannelReceipt] [Alist])
@@ -135,8 +135,8 @@
          delivery-policies
          maybe-metadata))
 
-;; : (-> PooSessionCommunicationReceipt Alist)
-(def (session-communication-row receipt)
+(def (session-communication-row
+      (receipt :~ agentic-ai-lab-session-communication-receipt?))
   (agentic-ai-lab-session-communication-receipt->alist receipt))
 
 ;; : (-> [PooSessionCommunicationReceipt] [Alist])
@@ -293,9 +293,8 @@
 (def (session-agent-node-registry-entry node session-value)
   (agentic-ai-lab-session-agent-node->registry-entry node session-value))
 
-;; : (-> Alist Symbol Object Object)
 (def (agentic-ai-lab-session-syntax-agent-graph-metadata-ref metadata
-                                                        key
+                                                        (key : :symbol)
                                                         default-value)
   (if (list? metadata)
     (let (entry (assoc key metadata))

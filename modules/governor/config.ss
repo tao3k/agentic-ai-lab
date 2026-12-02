@@ -11,7 +11,6 @@
 (export agentic-ai-lab-loop-governor-module-bundles)
 
 ;;; The loop governor module keeps policy/strategy composition enabled.
-;; : (-> Unit [[PooUserModuleSelection]])
 (def agentic-ai-lab-loop-governor-module-bundles
   (list
    (yuanxu-user-module-bundle

@@ -67,9 +67,7 @@
         (launch-ranges launch-ranges-value)
         (total-count total-count-value))))
 
-;; : (-> ScenarioLaunchRange Integer Integer
-;;       ScenarioInstanceRef)
-(def (scenario-instance-ref launch-range ordinal start)
+(def (scenario-instance-ref launch-range (ordinal : :integer) (start : :integer))
   (let ((composition-value (.ref launch-range 'composition))
         (launch-range-value launch-range)
         (ordinal-value ordinal)
@@ -83,8 +81,7 @@
 ;; Binary search remains a bounded lookup over the immutable range vector; the
 ;; recursive helper makes its search boundary explicit instead of accumulating
 ;; a list transform in the public workload accessor.
-;; : (-> Vector Integer Integer Integer ScenarioInstanceRef)
-(def (scenario-launch-range-ref launch-ranges ordinal low high)
+(def (scenario-launch-range-ref (launch-ranges :~ vector?) (ordinal : :integer) (low : :fixnum) (high : :fixnum))
   (let* ((middle (quotient (+ low high) 2))
          (launch-range (vector-ref launch-ranges middle))
          (start (.ref launch-range 'start))

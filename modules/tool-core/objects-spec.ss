@@ -81,24 +81,25 @@
                       '()
                       (car maybe-metadata))))))
 
-(def (agentic-ai-lab-tool-spec? value)
-  (and (object? value)
-       (eq? (agentic-ai-lab-tool-slot value 'kind #f)
-            +agentic-ai-lab-tool-core-spec-kind+)))
+(def (agentic-ai-lab-tool-spec? value) => :boolean
+  (if (and (object? value)
+           (eq? (agentic-ai-lab-tool-slot value 'kind #f)
+                +agentic-ai-lab-tool-core-spec-kind+))
+    #t #f))
 
-(def (agentic-ai-lab-tool-spec-ref spec)
+(def (agentic-ai-lab-tool-spec-ref (spec :~ agentic-ai-lab-tool-spec?))
   (.ref spec 'tool-ref))
 
-(def (agentic-ai-lab-tool-spec-tool-kind spec)
+(def (agentic-ai-lab-tool-spec-tool-kind (spec :~ agentic-ai-lab-tool-spec?))
   (.ref spec 'tool-kind))
 
-(def (agentic-ai-lab-tool-spec-actions spec)
+(def (agentic-ai-lab-tool-spec-actions (spec :~ agentic-ai-lab-tool-spec?))
   (.ref spec 'actions))
 
-(def (agentic-ai-lab-tool-spec-sandbox-required? spec)
+(def (agentic-ai-lab-tool-spec-sandbox-required? (spec :~ agentic-ai-lab-tool-spec?))
   (.ref spec 'sandbox-required?))
 
-(def (agentic-ai-lab-tool-spec-sandbox-profile-ref spec)
+(def (agentic-ai-lab-tool-spec-sandbox-profile-ref (spec :~ agentic-ai-lab-tool-spec?))
   (.ref spec 'sandbox-profile-ref))
 
 (defpoo-final-projection

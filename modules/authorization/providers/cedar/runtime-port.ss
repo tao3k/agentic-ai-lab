@@ -12,7 +12,7 @@
 
 (def frame-limit 1048576)
 
-(def (write-frame port value)
+(def (write-frame (port : :port) value)
   (let* ((bytes (json->u8vector value)) (size (u8vector-length bytes)))
     (unless (<= size frame-limit) (error "Cedar runtime frame exceeds limit"))
     (let (header (make-u8vector 4))
@@ -23,7 +23,7 @@
       (write-subu8vector bytes 0 size port)
       (force-output port))))
 
-(def (read-frame port)
+(def (read-frame (port : :port))
   (let (header (make-u8vector 4))
     (unless (= 4 (read-subu8vector header 0 4 port))
       (error "Missing Cedar runtime frame header"))
@@ -38,7 +38,7 @@
 
 (def (now-ms) (inexact->exact (floor (* 1000 (time->seconds (current-time))))))
 
-(def (grant-token grant proposal request)
+(def (grant-token (grant :~ hash-table?) proposal request)
   (let* ((value (hash-ref grant "payload"))
          (subject (hash-ref value "subject"))
          (attempt (.ref (.ref (.ref request 'original) 'body) 'attempt))
@@ -67,18 +67,18 @@
 
 ;; A private, bounded child channel uses the existing Cedar runtime framing.
 ;; Signed grants remain in the port and never enter the Durable journal.
-(def (agentic-ai-lab-cedar-runtime-port executable endpoint artifact snapshot)
+(def (agentic-ai-lab-cedar-runtime-port (executable : :string) (endpoint : :string) (artifact : :string) snapshot)
   (let ((port (open-process (list path: executable arguments: (list endpoint artifact))))
         (lock (make-mutex 'cedar-runtime-port))
         (grants (make-hash-table-eq weak-keys: #t))
         (closed? #f))
     (def (close!)
       (unless closed? (set! closed? #t) (close-port port)))
-    (def (locked thunk)
+    (def (locked (thunk : :procedure))
       (dynamic-wind (lambda () (mutex-lock! lock))
         (lambda () (and (not closed?) (thunk)))
         (lambda () (mutex-unlock! lock))))
-    (def (call operation proposal grant)
+    (def (call (operation : :string) proposal grant)
       (let (input (make-hash-table))
         (hash-put! input "operation" operation)
         (hash-put! input "proposal" (agentic-ai-lab-cedar-authorization-request->runtime proposal))

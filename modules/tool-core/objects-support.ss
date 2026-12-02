@@ -18,23 +18,25 @@
 (def (agentic-ai-lab-tool-field-rows . rows)
   rows)
 
-(def (agentic-ai-lab-tool-slot object key default-value)
+(def (agentic-ai-lab-tool-slot object (key : :symbol) default-value)
   (with-catch
    (lambda (_failure) default-value)
    (lambda ()
      (.ref object key))))
 
-(def (agentic-ai-lab-tool-ref? value)
+(def (agentic-ai-lab-tool-ref? value) => :boolean
   (symbol? value))
 
-(def (agentic-ai-lab-tool-symbol-list? values)
-  (and (list? values)
-       (agentic-ai-lab-session-every? symbol? values)))
+(def (agentic-ai-lab-tool-symbol-list? vals) => :boolean
+  (if (and (list? vals)
+           (agentic-ai-lab-session-every? symbol? vals))
+    #t #f))
 
-(def (agentic-ai-lab-tool-alist? value)
+(def (agentic-ai-lab-tool-alist? value) => :boolean
   (list? value))
 
 (def (agentic-ai-lab-tool-valid-sandbox-profile-ref? sandbox-required?
-                                               sandbox-profile-ref)
-  (or (not sandbox-required?)
-      (symbol? sandbox-profile-ref)))
+                                               sandbox-profile-ref) => :boolean
+  (if (or (not sandbox-required?)
+          (symbol? sandbox-profile-ref))
+    #t #f))

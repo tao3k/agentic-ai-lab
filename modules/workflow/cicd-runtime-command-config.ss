@@ -53,11 +53,12 @@
         agentic-ai-lab-user-config-workflow-cicd-runtime-command-manifest-agreement
         agentic-ai-lab-user-alist-ref)
 
-(def (agentic-ai-lab-user-cicd-payload? payload)
-  (and (pair? payload)
-       (eq? (car payload) '+cicd)))
+(def (agentic-ai-lab-user-cicd-payload? payload) => :boolean
+  (if (and (pair? payload)
+           (eq? (car payload) '+cicd))
+    #t #f))
 
-(def (agentic-ai-lab-user-cicd-payload-section payload section)
+(def (agentic-ai-lab-user-cicd-payload-section (payload : :pair) (section : :symbol))
   (let (entry (assoc section (cdr payload)))
     (if entry (cdr entry) '())))
 
@@ -85,7 +86,7 @@
             (cons 'runtime-executed #f))
       #f)))
 
-(def (agentic-ai-lab-user-config-cicd-intents/add selected-modules)
+(def (agentic-ai-lab-user-config-cicd-intents/add (selected-modules : :list))
   (cond
    ((null? selected-modules) '())
    ((agentic-ai-lab-user-module-selection-cicd-intent (car selected-modules))
@@ -109,7 +110,7 @@
       (cdr entry)
       #f)))
 
-(def (agentic-ai-lab-user-config-workflow-cicd-check-maps/add selected-modules)
+(def (agentic-ai-lab-user-config-workflow-cicd-check-maps/add (selected-modules : :list))
   (cond
    ((null? selected-modules) '())
    ((agentic-ai-lab-user-module-selection-workflow-cicd-check-map
@@ -126,10 +127,10 @@
   (agentic-ai-lab-user-config-workflow-cicd-check-maps/add
    (yuanxu-user-config-modules config)))
 
-(def (agentic-ai-lab-user-workflow-cicd-functional-dags check-maps)
+(def (agentic-ai-lab-user-workflow-cicd-functional-dags (check-maps : :list))
   (map yuanxu-funflow-check-map->functional-dag check-maps))
 
-(def (agentic-ai-lab-user-workflow-cicd-functional-dag-rows check-maps)
+(def (agentic-ai-lab-user-workflow-cicd-functional-dag-rows (check-maps : :list))
   (map yuanxu-funflow-functional-dag->alist
        (agentic-ai-lab-user-workflow-cicd-functional-dags check-maps)))
 
@@ -137,7 +138,7 @@
   (agentic-ai-lab-user-workflow-cicd-functional-dag-rows
    (agentic-ai-lab-user-config-workflow-cicd-check-maps config)))
 
-(def (agentic-ai-lab-user-workflow-cicd-runtime-readiness/add check-maps
+(def (agentic-ai-lab-user-workflow-cicd-runtime-readiness/add (check-maps : :list)
                                                         profile-catalog)
   (cond
    ((null? check-maps) '())
@@ -159,7 +160,7 @@
      profile-catalog)))
 
 (def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifests/add
-      check-maps
+      (check-maps : :list)
       profile-catalog)
   (cond
    ((null? check-maps) '())
@@ -180,12 +181,12 @@
      (agentic-ai-lab-user-config-workflow-cicd-check-maps config)
      profile-catalog)))
 
-(def (agentic-ai-lab-user-alist-ref entries key default-value)
+(def (agentic-ai-lab-user-alist-ref (entries : :list) (key : :symbol) default-value)
   (let (entry (assoc key entries))
     (if entry (cdr entry) default-value)))
 
 (def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-map-manifests
-      manifest-maps)
+      (manifest-maps : :list))
   (agentic-ai-lab-user-alist-ref
    (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-summary-projection
     manifest-maps)
@@ -195,8 +196,7 @@
 ;;; Runtime command manifest summaries are bounded receipt projections. They
 ;;; preserve the keys used by agreement matching without retaining the complete
 ;;; manifest graph in every summary row.
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-summary manifest)
+(def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-summary (manifest : :list)) => :list
   (let* ((request (agentic-ai-lab-user-alist-ref manifest 'request '()))
          (policy (agentic-ai-lab-user-alist-ref manifest 'policy '()))
          (metadata (agentic-ai-lab-user-alist-ref manifest 'metadata '()))
@@ -264,9 +264,9 @@
 ;;; Projection uses reverse accumulators to traverse manifest maps once, then
 ;;; restores declaration order only at the public summary boundary.
 (def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-summary-projection/add-manifests
-      manifests
-      manifests-rev
-      summaries-rev)
+      (manifests : :list)
+      (manifests-rev : :list)
+      (summaries-rev : :list))
   (cond
    ((null? manifests)
     (values manifests-rev summaries-rev))
@@ -282,9 +282,9 @@
 ;;; Map traversal threads both reverse accumulators through each manifest list,
 ;;; avoiding append chains and ensuring every manifest is summarized once.
 (def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-summary-projection/add-maps
-      manifest-maps
-      manifests-rev
-      summaries-rev)
+      (manifest-maps : :list)
+      (manifests-rev : :list)
+      (summaries-rev : :list))
   (cond
    ((null? manifest-maps)
     (values manifests-rev summaries-rev))
@@ -303,7 +303,7 @@
        summaries-rev)))))
 
 (def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-summary-projection
-      manifest-maps)
+      (manifest-maps : :list)) => :list
   (let-values (((manifests-rev summaries-rev)
                 (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-summary-projection/add-maps
                  manifest-maps
@@ -314,7 +314,7 @@
      (cons 'summaries (reverse summaries-rev)))))
 
 (def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-summaries
-      manifest-maps)
+      (manifest-maps : :list))
   (agentic-ai-lab-user-alist-ref
    (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-summary-projection
     manifest-maps)
@@ -323,15 +323,15 @@
 
 (def +agentic-ai-lab-user-workflow-cicd-runtime-owner+ "marlin-agent-core")
 
-(def (agentic-ai-lab-user-list-all-false? values)
+(def (agentic-ai-lab-user-list-all-false? (vals : :list)) => :boolean
   (cond
-   ((null? values) #t)
-   ((equal? (car values) #f)
-    (agentic-ai-lab-user-list-all-false? (cdr values)))
+   ((null? vals) #t)
+   ((equal? (car vals) #f)
+    (agentic-ai-lab-user-list-all-false? (cdr vals)))
    (else #f)))
 
 (def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-summaries-for
-      summaries
+      (summaries : :list)
       request-id
       check-name)
   (cond
@@ -355,8 +355,8 @@
      check-name))))
 
 (def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-summary-has-manifest?
-      manifests
-      summary)
+      (manifests : :list)
+      (summary : :list)) => :boolean
   (cond
    ((null? manifests) #f)
    (else
@@ -374,8 +374,8 @@
          summary))))))
 
 (def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-extra-summary-diagnostics
-      manifests
-      summaries)
+      (manifests : :list)
+      (summaries : :list))
   (cond
    ((null? summaries) '())
    ((agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-summary-has-manifest?
@@ -391,7 +391,7 @@
       manifests
       (cdr summaries))))))
 
-(def (agentic-ai-lab-user-workflow-cicd-summary-count-diagnostics summary-count)
+(def (agentic-ai-lab-user-workflow-cicd-summary-count-diagnostics (summary-count : :fixnum)) => :list
   (cond
    ((= summary-count 1) '())
    ((= summary-count 0) '(missing-summary))
@@ -399,13 +399,13 @@
 
 (def (agentic-ai-lab-user-workflow-cicd-mismatch-diagnostics summary-present?
                                                               match?
-                                                              code)
+                                                              (code : :symbol)) => :list
   (if (or (not summary-present?) match?)
     '()
     (list code)))
 
 (def (agentic-ai-lab-user-workflow-cicd-runtime-command-agreement-diagnostics
-      summary-count
+      (summary-count : :fixnum)
       summary-present?
       check-match?
       argv-match?
@@ -459,9 +459,9 @@
 ;;; matching here so diagnostics remain declarative and runtime execution stays
 ;;; outside the Scheme control plane.
 (def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-agreement-row
-      manifest
+      (manifest : :list)
       summary
-      summary-count)
+      (summary-count : :fixnum)) => :list
   (let* ((summary-row (or summary '()))
          (request (agentic-ai-lab-user-alist-ref manifest 'request '()))
          (policy (agentic-ai-lab-user-alist-ref manifest 'policy '()))
@@ -659,8 +659,8 @@
      (cons 'valid? (null? diagnostics)))))
 
 (def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-agreement-rows
-      manifests
-      summaries)
+      (manifests : :list)
+      (summaries : :list))
   (cond
    ((null? manifests) '())
    (else
@@ -683,7 +683,7 @@
         summaries))))))
 
 (def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-agreement-row-diagnostics
-      rows)
+      (rows : :list))
   (cond
    ((null? rows) '())
    (else
@@ -695,8 +695,8 @@
 ;;; Aggregate agreement preserves cardinality mismatches as data for the
 ;;; runtime handoff rather than silently selecting or discarding a manifest.
 (def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-agreement/from-manifests
-      manifests
-      summaries)
+      (manifests : :list)
+      (summaries : :list)) => :list
   (let* ((rows
           (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-agreement-rows
            manifests
@@ -723,8 +723,8 @@
      (cons 'runtime-executed #f))))
 
 (def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-agreement
-      manifest-maps
-      summaries)
+      (manifest-maps : :list)
+      (summaries : :list)) => :list
   (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-agreement/from-manifests
    (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-map-manifests
     manifest-maps)

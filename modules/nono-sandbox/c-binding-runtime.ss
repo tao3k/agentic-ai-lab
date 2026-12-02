@@ -50,12 +50,10 @@
   ((_ (field value) ...)
    (list (cons 'field value) ...)))
 
-;; : (-> List List List)
-(def (nono-c-binding-runtime-rows/tail rows tail)
+(def (nono-c-binding-runtime-rows/tail (rows : :list) (tail : :list))
   (foldr cons tail rows))
 
-;; : (-> List List List)
-(def (nono-c-binding-runtime-rows-into/rev rows rows-rev)
+(def (nono-c-binding-runtime-rows-into/rev (rows : :list) (rows-rev : :list)) => :list
   (if (null? rows)
     rows-rev
     (nono-c-binding-runtime-rows-into/rev
@@ -82,8 +80,7 @@
 
 ;;; Mount validation is deliberately stricter than the neutral request schema:
 ;;; the C ABI needs a UTF-8 path and one of the generated access constants.
-;; : (-> Mount Integer [ValidationError])
-(def (nono-c-binding-mount-validation-errors mount index)
+(def (nono-c-binding-mount-validation-errors mount (index : :integer))
   (if (list? mount)
     (let* ((path (agent-sandbox-alist-ref mount 'path #f))
            (kind (agent-sandbox-alist-ref mount 'kind #f))
@@ -121,8 +118,7 @@
 
 ;;; Mount validation preserves indices so runtime-manifest errors point back to
 ;;; the exact filesystem grant that cannot be represented by nono's C ABI.
-;; : (-> [Mount] Integer [ValidationError])
-(def (nono-c-binding-mounts-validation-errors/rev mounts index errors-rev)
+(def (nono-c-binding-mounts-validation-errors/rev (mounts : :list) (index : :integer) (errors-rev : :list)) => :list
   (if (null? mounts)
     errors-rev
     (nono-c-binding-mounts-validation-errors/rev
@@ -132,14 +128,12 @@
       (nono-c-binding-mount-validation-errors (car mounts) index)
       errors-rev))))
 
-;; : (-> [Mount] Integer [ValidationError])
-(def (nono-c-binding-mounts-validation-errors mounts index)
+(def (nono-c-binding-mounts-validation-errors (mounts : :list) (index : :integer))
   (reverse (nono-c-binding-mounts-validation-errors/rev mounts index '())))
 
 ;;; Network validation maps Scheme policy modes to nono's concrete constants
 ;;; before any runtime tries to set an unsupported mode through C.
-;; : (-> NetworkPolicy [ValidationError])
-(def (nono-c-binding-network-validation-errors network-policy)
+(def (nono-c-binding-network-validation-errors (network-policy : :list)) => :list
   (let (mode (agent-sandbox-alist-ref network-policy 'mode 'blocked))
     (if (nono-c-binding-network-mode-info mode)
       '()
@@ -151,21 +145,18 @@
 
 ;;; Runtime manifests must first satisfy the neutral sandbox bridge schema
 ;;; before this backend projects them into C ABI calls.
-;; : (-> NonoCBindingRuntimeSchemaCandidate Boolean)
-(def (nono-c-binding-runtime-schema? value)
+(def (nono-c-binding-runtime-schema? value) => :boolean
   (eq? value +agent-sandbox-runtime-manifest-schema+))
 
 ;;; Backend validation keeps nono C projection from accepting Cube or generic
 ;;; sandbox manifests by accident.
-;; : (-> NonoCBindingRuntimeBackendCandidate Boolean)
-(def (nono-c-binding-runtime-backend? value)
+(def (nono-c-binding-runtime-backend? value) => :boolean
   (eq? value 'nono))
 
 ;;; Runtime required fields accept any non-false process command payload; the
 ;;; C binding layer only checks presence before backend-owned command encoding.
-;; : (-> NonoRuntimeRequiredFieldCandidate Boolean)
-(def (nono-c-binding-runtime-present? value)
-  (and value #t))
+(def (nono-c-binding-runtime-present? value) => :boolean
+  (if value #t #f))
 
 ;;; Runtime manifest validation is the backend-specific gate missing from the
 ;;; neutral bridge layer: only nono manifests with C-representable processes,
@@ -226,23 +217,20 @@
         (runtime-manifest runtime-manifest))))))
 
 ;;; Mount manifests carry one canonical kind selected before C projection.
-;; : (-> Mount Symbol)
-(def (nono-c-binding-mount-kind mount)
+(def (nono-c-binding-mount-kind (mount : :list))
   (agent-sandbox-alist-ref mount 'kind #f))
 
 ;;; Boundary: nono c binding mount function is the policy-visible edge for
 ;;; sandbox behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> Mount Symbol)
-(def (nono-c-binding-mount-function mount)
+(def (nono-c-binding-mount-function (mount : :list)) => :symbol
   (if (eq? (nono-c-binding-mount-kind mount) 'file)
     'nono_capability_set_allow_file
     'nono_capability_set_allow_path))
 
 ;;; Mount calls choose the exact nono function at projection time. File grants
 ;;; become `allow_file`, while directory/path grants use `allow_path`.
-;; : (-> Mount Alist)
-(def (nono-c-binding-mount-call mount)
+(def (nono-c-binding-mount-call (mount : :list)) => :list
   (let* ((mode (agent-sandbox-alist-ref mount 'mode #f))
          (mode-info (nono-c-binding-access-mode-info mode)))
     (list (cons 'stage 'filesystem)
@@ -258,14 +246,12 @@
 ;;; Mount call mapping is a pure sequence transform: every validated mount has
 ;;; enough path/kind/mode data for `nono-c-binding-mount-call`, so `map` keeps
 ;;; one output ABI call per input grant without hidden filtering or reordering.
-;; : (-> [Mount] [Alist])
-(def (nono-c-binding-mount-calls mounts)
+(def (nono-c-binding-mount-calls (mounts : :list)) => :list
   (map nono-c-binding-mount-call mounts))
 
 ;;; Network calls are split so proxy-only manifests can set both the mode and
 ;;; optional port while blocked/allow-all remain single-call plans.
-;; : (-> NetworkPolicy [Alist])
-(def (nono-c-binding-network-calls network-policy)
+(def (nono-c-binding-network-calls (network-policy : :list)) => :list
   (let* ((mode (agent-sandbox-alist-ref network-policy 'mode 'blocked))
          (mode-info (nono-c-binding-network-mode-info mode))
          (proxy-port (agent-sandbox-alist-ref network-policy 'proxy-port #f))
@@ -294,8 +280,7 @@
 
 ;;; Command and platform-rule capability helpers keep optional nono-specific
 ;;; policy extensions out of the neutral request schema.
-;; : (-> Symbol Symbol String Alist)
-(def (nono-c-binding-string-call stage function-name value)
+(def (nono-c-binding-string-call (stage : :symbol) (function-name : :symbol) value) => :list
   (list (cons 'stage stage)
         (cons 'function function-name)
         (cons 'value value)))
@@ -303,16 +288,14 @@
 ;;; Mapper construction is intentionally first-class: capability plan assembly
 ;;; reuses the same stage/function specialization for allow, block, and
 ;;; platform-rule lists without repeating wrapper lambdas at each call site.
-;; : (-> Symbol Symbol Procedure)
-(def (nono-c-binding-string-call-mapper stage function-name)
+(def (nono-c-binding-string-call-mapper (stage : :symbol) (function-name : :symbol)) => :procedure
   (lambda (value)
     (nono-c-binding-string-call stage function-name value)))
 
 ;;; Neutral sandbox capabilities may contain symbolic grants such as
 ;;; `filesystem-read`. Backend-specific command policies are pair-shaped
 ;;; extension entries; filter before using alist lookup so both forms coexist.
-;; : (-> Capabilities Alist)
-(def (nono-c-binding-capability-extension-entries capabilities)
+(def (nono-c-binding-capability-extension-entries (capabilities : :list)) => :list
   (cond
    ((null? capabilities) '())
    ((pair? (car capabilities))
@@ -324,8 +307,7 @@
 ;;; String capability projection owns the optional extension keys that are not
 ;;; part of the neutral sandbox schema. Missing keys normalize to an empty list,
 ;;; so each caller receives a pure map over the backend-owned policy values.
-;; : (-> Capabilities Symbol Symbol Symbol [Alist])
-(def (nono-c-binding-string-calls capabilities key stage function-name)
+(def (nono-c-binding-string-calls (capabilities : :list) (key : :symbol) (stage : :symbol) (function-name : :symbol)) => :list
   (let (extension-entries
         (nono-c-binding-capability-extension-entries capabilities))
     (map (nono-c-binding-string-call-mapper stage function-name)
@@ -335,8 +317,7 @@
 ;;; Capability plans are declarative C call sequences. They preserve ordering
 ;;; for a Rust/C runtime bridge while Scheme keeps ownership of validation and
 ;;; avoids applying the irreversible nono sandbox itself.
-;; : (-> RuntimeManifest [Alist])
-(def (nono-c-binding-capability-plan runtime-manifest)
+(def (nono-c-binding-capability-plan (runtime-manifest : :list))
   (let* ((filesystem (agent-sandbox-alist-ref runtime-manifest 'filesystem '()))
          (mounts (agent-sandbox-alist-ref filesystem 'mounts '()))
          (network-policy
@@ -456,7 +437,7 @@
           live-executed: #f))))
 
 ;; Keep the existing alist entry points at the compatibility boundary.
-(def (probe-alist prototype manifest commands fields)
+(def (probe-alist prototype manifest (commands : :list) (fields : :list)) => :list
   (def probe
     (.cc prototype manifest: manifest
          script: (if (null? commands)

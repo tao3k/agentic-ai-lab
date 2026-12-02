@@ -19,12 +19,15 @@
         agentic-ai-lab-temporal-rule-correspondence-replay
         agentic-ai-lab-temporal-rule-program-ascent-query
         rule-correspondence-replay/verified)
-(def (text? x) (and (string? x) (< 0 (string-length x) 257)))
-(def (name? x) (and (text? x) (andmap (lambda (c) (or (char<=? #\a c #\z)
-  (char<=? #\A c #\Z) (char<=? #\0 c #\9) (eqv? c #\_))) (string->list x))))
-(def (tag? x k) (and (object? x) (.slot? x 'kind) (eq? (.ref x 'kind) k)))
-(def (bounded? xs n) (and (list? xs) (< 0 (length xs) (+ n 1))))
-(def (digest x) (string-append "sha256:" (hex-encode (sha256 (string->utf8
+(def (text? x) => :boolean (if (and (string? x) (< 0 (string-length x) 257)) #t #f))
+(def (name? x) => :boolean
+  (if (and (text? x) (andmap (lambda (c) (or (char<=? #\a c #\z)
+    (char<=? #\A c #\Z) (char<=? #\0 c #\9) (eqv? c #\_))) (string->list x)))
+    #t
+    #f))
+(def (tag? x (k : :symbol)) => :boolean (if (and (object? x) (.slot? x 'kind) (eq? (.ref x 'kind) k)) #t #f))
+(def (bounded? xs (n : :fixnum)) => :boolean (if (and (list? xs) (< 0 (length xs) (+ n 1))) #t #f))
+(def (digest x) => :string (string-append "sha256:" (hex-encode (sha256 (string->utf8
   (call-with-output-string (lambda (p) (write x p))))))))
 (def (agentic-ai-lab-temporal-rule-relation id-value predicate-value columns-value)
   (unless (and (text? id-value) (name? predicate-value) (bounded? columns-value 32)
@@ -49,7 +52,7 @@
   (unless (and (text? relation-value) (bounded? terms-value 32)) (error "invalid rule atom"))
   (for-each term-row terms-value)
   (.o kind: 'temporal.rule-atom.v1 relation-identity: (string-copy relation-value) terms: (map (lambda (x) x) terms-value)))
-(def (atom-row a)
+(def (atom-row a) => :list
   (unless (tag? a 'temporal.rule-atom.v1) (error "invalid rule atom kind"))
   (agentic-ai-lab-temporal-rule-atom (.ref a 'relation-identity) (.ref a 'terms))
   (list (.ref a 'relation-identity) (map term-row (.ref a 'terms))))
@@ -57,17 +60,17 @@
   (unless (and (text? id-value) (bounded? body-value 32)) (error "invalid rule"))
   (atom-row head-value) (for-each atom-row body-value)
   (.o kind: 'temporal.rule.v1 identity: (string-copy id-value) head: head-value body: (map (lambda (x) x) body-value)))
-(def (rule-row r)
+(def (rule-row r) => :list
   (unless (tag? r 'temporal.rule.v1) (error "invalid rule kind"))
   (agentic-ai-lab-temporal-rule (.ref r 'identity) (.ref r 'head) (.ref r 'body))
   (list (.ref r 'identity) (atom-row (.ref r 'head)) (map atom-row (.ref r 'body))))
-(def (relation-row r)
+(def (relation-row r) => :list
   (unless (tag? r 'temporal.rule-relation.v1) (error "invalid rule relation kind"))
   (agentic-ai-lab-temporal-rule-relation (.ref r 'identity) (.ref r 'predicate) (.ref r 'columns))
   (list (.ref r 'identity) (.ref r 'predicate) (.ref r 'columns)))
-(def (unique! xs) (let (seen (make-hash-table)) (for-each (lambda (x)
+(def (unique! (xs : :list)) (let (seen (make-hash-table)) (for-each (lambda (x)
   (when (hash-get seen x) (error "duplicate rule correspondence")) (hash-put! seen x #t)) xs)))
-(def (atom-clause a relations variables head?)
+(def (atom-clause a (relations : :list) (variables :~ hash-table?) (head? : :boolean))
   (let* ((r (find (lambda (r) (equal? (.ref r 'identity) (.ref a 'relation-identity))) relations))
          (ts (.ref a 'terms)))
     (unless (and r (= (length ts) (length (.ref r 'columns)))) (error "missing relation or rule arity mismatch"))
@@ -80,7 +83,7 @@
           (let (v (.ref t 'value))
             (unless (if (eq? type 'boolean) (boolean? v) (exact-integer? v)) (error "rule literal column mismatch")) v)))
         ts (.ref r 'columns)))))
-(def (rule-clause r relations)
+(def (rule-clause r (relations : :list))
   (let* ((variables (make-hash-table))
          (body-value (map (lambda (a) (atom-clause a relations variables #f)) (.ref r 'body)))
          (head-value (atom-clause (.ref r 'head) relations variables #t)))

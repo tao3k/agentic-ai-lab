@@ -70,13 +70,15 @@
         (idx->id-rev '())
         (next-idx 1)
         (edge-rows-rev '()))
-    (def (intern! s)
-      (or (hash-get id->idx s)
+    (def (intern! (s :- :string)) => :fixnum
+      (let ((hit (hash-get id->idx s)))
+        (if (fixnum? hit)
+          (fx+ hit 0)
           (let ((i next-idx))
             (hash-put! id->idx s i)
             (set! idx->id-rev (cons s idx->id-rev))
             (set! next-idx (fx+ next-idx 1))
-            i)))
+            (fx+ i 0)))))
     (for-each
      (lambda (entry)
        (let ((c (car entry))
@@ -125,64 +127,67 @@
   (action-authorized? := #f))
 
 (def (org-compiled-context-graph? v) => :boolean
-  (and (object? v)
-       (every (lambda (k) (.slot? v k))
-              '(kind obligation-graph org-element-graph rule-config
-                obligation->org-node headline-count obligation-count
-                hypothesis-count action-authorized?))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-compiled-context-graph.v1)
-       (obligation-graph? (.ref v 'obligation-graph))
-       (agentic-ai-lab-ai-agentic-context-org-element-graph-shape?
-        (.ref v 'org-element-graph))
-       (agentic-ai-lab-ai-agentic-context-progressive-rule-config-shape?
-        (.ref v 'rule-config))
-       (list? (.ref v 'obligation->org-node))
-       (exact-integer? (.ref v 'headline-count))
-       (exact-integer? (.ref v 'obligation-count))
-       (exact-integer? (.ref v 'hypothesis-count))
-       (eq? (.ref v 'action-authorized?) #f)))
+  (if (and (object? v)
+           (every (lambda (k) (.slot? v k))
+                  '(kind obligation-graph org-element-graph rule-config
+                    obligation->org-node headline-count obligation-count
+                    hypothesis-count action-authorized?))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-compiled-context-graph.v1)
+           (obligation-graph? (.ref v 'obligation-graph))
+           (agentic-ai-lab-ai-agentic-context-org-element-graph-shape?
+            (.ref v 'org-element-graph))
+           (agentic-ai-lab-ai-agentic-context-progressive-rule-config-shape?
+            (.ref v 'rule-config))
+           (list? (.ref v 'obligation->org-node))
+           (exact-integer? (.ref v 'headline-count))
+           (exact-integer? (.ref v 'obligation-count))
+           (exact-integer? (.ref v 'hypothesis-count))
+           (eq? (.ref v 'action-authorized?) #f))
+    #t #f))
 
 (define-type (OrgCompiledContextGraphType @ Type.)
   .element?: org-compiled-context-graph?)
 
 (def (fused-reconcile-disclosure? v) => :boolean
-  (and (object? v)
-       (every (lambda (k) (.slot? v k))
-              '(kind obligation-graph org-element-graph frontier
-                disclosure-graph rendered-progressive-org
-                max-disclosure-depth action-authorized?))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.fused-reconcile-disclosure.v1)
-       (obligation-graph? (.ref v 'obligation-graph))
-       (agentic-ai-lab-ai-agentic-context-org-element-graph-shape?
-        (.ref v 'org-element-graph))
-       (object? (.ref v 'frontier))
-       (object? (.ref v 'disclosure-graph))
-       (string? (.ref v 'rendered-progressive-org))
-       (disclosure-floor? (.ref v 'max-disclosure-depth))
-       (eq? (.ref v 'action-authorized?) #f)))
+  (if (and (object? v)
+           (every (lambda (k) (.slot? v k))
+                  '(kind obligation-graph org-element-graph frontier
+                    disclosure-graph rendered-progressive-org
+                    max-disclosure-depth action-authorized?))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.fused-reconcile-disclosure.v1)
+           (obligation-graph? (.ref v 'obligation-graph))
+           (agentic-ai-lab-ai-agentic-context-org-element-graph-shape?
+            (.ref v 'org-element-graph))
+           (object? (.ref v 'frontier))
+           (object? (.ref v 'disclosure-graph))
+           (string? (.ref v 'rendered-progressive-org))
+           (disclosure-floor? (.ref v 'max-disclosure-depth))
+           (eq? (.ref v 'action-authorized?) #f))
+    #t #f))
 
 (define-type (FusedReconcileDisclosureType @ Type.)
   .element?: fused-reconcile-disclosure?)
 
 (def (agent-org-admission-receipt? v) => :boolean
-  (and (object? v)
-       (every (lambda (k) (.slot? v k))
-              '(kind accepted? reason source-path proposer-role violations
-                import-graph compiled-context-graph fused-disclosure
-                diagnostics action-authorized?))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.agent-org-admission-receipt.v1)
-       (boolean? (.ref v 'accepted?))
-       (symbol? (.ref v 'reason))
-       (string? (.ref v 'source-path))
-       (agentic-ai-lab-ai-agentic-context-trust-role? (.ref v 'proposer-role))
-       (list? (.ref v 'violations))
-       (eq? (.ref v 'action-authorized?) #f)))
+  (if (and (object? v)
+           (every (lambda (k) (.slot? v k))
+                  '(kind accepted? reason source-path proposer-role violations
+                    import-graph compiled-context-graph fused-disclosure
+                    diagnostics action-authorized?))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.agent-org-admission-receipt.v1)
+           (boolean? (.ref v 'accepted?))
+           (symbol? (.ref v 'reason))
+           (string? (.ref v 'source-path))
+           (agentic-ai-lab-ai-agentic-context-trust-role? (.ref v 'proposer-role))
+           (list? (.ref v 'violations))
+           (eq? (.ref v 'action-authorized?) #f))
+    #t #f))
 
 (define-type (AgentOrgAdmissionReceiptType @ Type.)
   .element?: agent-org-admission-receipt?)
 
 
-(def (confirm-inline-contracts! (source-path : :string) (text : :string) (extra-defs :~ list?))
+(def (confirm-inline-contracts! (source-path : :string) (text : :string) (extra-defs : :list))
   (let* ((view (org-source-element-graph text))
          (eval-res (evaluate-org-document-contracts source-path view extra-defs #t)))
     (unless (.ref eval-res 'passed?)
@@ -195,7 +200,7 @@
                   (.ref eval-res 'failures))))
     view))
 
-(def (make-overlay-source-resolver (canonical-entry : :string) (entry-text : :string) base-resolver)
+(def (make-overlay-source-resolver (canonical-entry : :string) (entry-text : :string) base-resolver) => :procedure
   (lambda (path)
     (let ((norm (normalize-confined-org-path "" path)))
       (cond
@@ -211,7 +216,7 @@
                               (generation : :fixnum)
                               catalog
                               source-resolver
-                              (extra-contract-definitions :~ list?))
+                              (extra-contract-definitions : :list))
   (cond
    ((org-import-graph? org-input)
     (unless (.ref org-input 'contracts-passed?)
@@ -271,25 +276,25 @@
 
 (def (org-context->obligation-graph
       org-input
-      graph-id: (graph-id : :string := "org-context-graph")
-      source-id: (source-id : :string := "org-context.org")
-      generation: (generation : :fixnum := 1)
-      catalog: (catalog : :t := DefaultOrgContractCatalog)
-      source-resolver: (source-resolver : :t := #f)
-      extra-contract-definitions: (extra-contract-definitions :~ list? := '())
-      base-rule-config: (base-rule-config :~ agentic-ai-lab-ai-agentic-context-progressive-rule-config-shape? := AiAgenticContextProgressiveRuleConfig.)
-      cut: (cut : :fixnum := 1)
-      evidence: (evidence :~ list? := '())
-      det-tasks: (det-tasks :~ list? := '())
-      synthesis-holes: (synthesis-holes :~ list? := '())
-      cedar-grant-live?: (cedar-grant-live? : :boolean := #t)
-      mcp-manifest-healthy?: (mcp-manifest-healthy? : :boolean := #t)
-      max-reconcile-steps: (max-reconcile-steps : :fixnum := 32)
-      allowed-persisted-ids: (allowed-persisted-ids : :t := #t)
-      external-attestations: (external-attestations :~ list? := '())
-      query-valid-time: (query-valid-time :? :fixnum := #f)
-      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
-      bitemporal-mutations: (bitemporal-mutations :~ list? := '()))
+      graph-id: (graph-id "org-context-graph")
+      source-id: (source-id "org-context.org")
+      generation: (generation 1)
+      catalog: (catalog DefaultOrgContractCatalog)
+      source-resolver: (source-resolver #f)
+      extra-contract-definitions: (extra-contract-definitions '())
+      base-rule-config: (base-rule-config AiAgenticContextProgressiveRuleConfig.)
+      cut: (cut 1)
+      evidence: (evidence '())
+      det-tasks: (det-tasks '())
+      synthesis-holes: (synthesis-holes '())
+      cedar-grant-live?: (cedar-grant-live? #t)
+      mcp-manifest-healthy?: (mcp-manifest-healthy? #t)
+      max-reconcile-steps: (max-reconcile-steps 32)
+      allowed-persisted-ids: (allowed-persisted-ids #t)
+      external-attestations: (external-attestations '())
+      query-valid-time: (query-valid-time #f)
+      query-knowledge-time: (query-knowledge-time #f)
+      bitemporal-mutations: (bitemporal-mutations '()))
   (let-values (((elem-graph import-graph)
                 (admit-org-element-graph org-input graph-id source-id generation
                                          catalog source-resolver
@@ -492,12 +497,12 @@
 ;;; Returns `(values effective-evidence persisted-discharged-ids bitemporal-invalidated-ids
 ;;;                  bitemporal-cone-receipts bitemporal-root-invalidated-ids bitemporal-cascade-invalidated-ids)`.
 (def (compiled-graph-effective-evidence
-      (compiled :~ org-compiled-context-graph?)
-      (caller-evidence :~ list?)
-      external-attestations: (external-attestations :~ list? := '())
-      query-valid-time: (query-valid-time :? :fixnum := #f)
-      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
-      bitemporal-mutations: (bitemporal-mutations :~ list? := '()))
+      compiled
+      caller-evidence
+      external-attestations: (external-attestations '())
+      query-valid-time: (query-valid-time #f)
+      query-knowledge-time: (query-knowledge-time #f)
+      bitemporal-mutations: (bitemporal-mutations '()))
   (let* ((elem-graph (.ref compiled 'org-element-graph))
          (all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes (.ref elem-graph 'graph))))
          (headlines (filter (lambda (n) (eq? (.ref n 'label) 'OrgHeadline)) all-nodes))
@@ -592,18 +597,18 @@
 ;;; (`OrgElementGraph` L0..L3 progressive disclosure), and `temporal-causality`
 ;;; (`SCHEDULED`/`DEADLINE` applicability + bitemporal causal-cone re-opening).
 (def (fused-ascent-reconcile-and-disclose
-      (compiled :~ org-compiled-context-graph?)
-      obligation-graph: (obligation-graph : :t := #f)
-      rule-config: (rule-config : :t := #f)
-      focus-property-ids: (focus-property-ids :~ list? := '())
-      defeater-property-ids: (defeater-property-ids :~ list? := '())
-      drill-downs: (drill-downs :~ list? := '())
-      case-signals: (case-signals :~ list? := '())
-      viewer-actor-id: (viewer-actor-id :? :string := #f)
-      max-disclosed-bytes: (max-disclosed-bytes :? :fixnum := #f)
-      source-filter: (source-filter :? :string := #f)
-      query-valid-time: (query-valid-time :? :fixnum := #f)
-      query-knowledge-time: (query-knowledge-time :? :fixnum := #f))
+      compiled
+      obligation-graph: (obligation-graph #f)
+      rule-config: (rule-config #f)
+      focus-property-ids: (focus-property-ids '())
+      defeater-property-ids: (defeater-property-ids '())
+      drill-downs: (drill-downs '())
+      case-signals: (case-signals '())
+      viewer-actor-id: (viewer-actor-id #f)
+      max-disclosed-bytes: (max-disclosed-bytes #f)
+      source-filter: (source-filter #f)
+      query-valid-time: (query-valid-time #f)
+      query-knowledge-time: (query-knowledge-time #f))
   (let* ((og (or obligation-graph (.ref compiled 'obligation-graph)))
          (_check-og (unless (obligation-graph? og)
                       (error "fused-ascent-reconcile-and-disclose requires an ObligationGraph" og)))

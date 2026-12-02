@@ -14,8 +14,8 @@
         agentic-ai-lab-user-loop-engine-runtime-handoff-facts/from-request)
 
 (def (agentic-ai-lab-user-loop-engine-runtime-handoff-facts/from-request
-      intent
-      request)
+      (intent : :list)
+      (request : :list))
   (let* ((workflow-agreement
           (agentic-ai-lab-user-loop-engine-intent-workflow-agreement intent))
          (sandbox-agreement
@@ -62,7 +62,7 @@
       (cons 'runtime-executed #f))
      request)))
 
-(def (agentic-ai-lab-user-loop-engine-intent-runtime-handoff-facts intent)
+(def (agentic-ai-lab-user-loop-engine-intent-runtime-handoff-facts (intent : :list))
   (agentic-ai-lab-user-loop-engine-runtime-handoff-facts/from-request
    intent
    (agentic-ai-lab-user-loop-engine-intent-runtime-request intent)))

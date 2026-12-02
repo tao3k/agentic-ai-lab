@@ -10,14 +10,15 @@
         agentic-ai-lab-ai-agentic-context-delta-rebase
         agentic-ai-lab-ai-agentic-context-delta-admit
         agentic-ai-lab-ai-agentic-context-delta-admit-incremental)
-(def (reject reason)
+(def (reject (reason : :symbol))
   (let ((accepted? #f))
     (.o accepted? reason)))
-(def (accept content)
+(def (accept (content : :list))
   (let ((accepted? #t) (stage 'reconstructed) (action-authorized? #f))
     (.o accepted? content stage action-authorized?)))
-(def (unique? ids) (= (length ids) (length (delete-duplicates/hash ids))))
-(def (lookup units id) (assoc id units))
+(def (unique? (ids : :list)) => :boolean
+  (= (length ids) (length (delete-duplicates/hash ids))))
+(def (lookup (units : :list) id) (assoc id units))
 (def (agentic-ai-lab-ai-agentic-context-delta-between base target)
   (let* ((old (.ref base 'content)) (new (.ref target 'content))
          (ids (delete-duplicates/hash (append (map car old) (map car new))))
@@ -99,7 +100,7 @@
                  (content ordered-content)
                  (action-authorized? #f))
             (.o accepted? rebased? delta content action-authorized?))))))))
-(def (admit-delta base-source base delta target-source scope restriction profile incremental?)
+(def (admit-delta base-source base delta target-source scope restriction profile (incremental? : :boolean))
   ;; Proposal payloads are never returned. Replay both sources and return fresh values.
   (let* ((verified-base (agentic-ai-lab-ai-agentic-context-org-replay base-source base (.ref base 'scope)))
          (admitted-scope (agentic-ai-lab-ai-agentic-context-scope-admit scope))

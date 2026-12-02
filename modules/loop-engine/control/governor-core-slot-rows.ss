@@ -8,17 +8,14 @@
 (export loop-governor-slot-rows/tail
         loop-governor-node-slot-rows)
 
-;; : (forall (a) (-> [a] [a] [a]))
-;; : (-> Alist Alist Alist)
-(def (loop-governor-slot-rows/tail rows tail)
+(def (loop-governor-slot-rows/tail (rows : :list) (tail : :list))
   (foldr cons tail rows))
 
-;; : (-> Symbol Symbol Symbol Boolean Alist Alist)
 (def (loop-governor-node-slot-rows name
-                                   governance-node-kind
+                                   (governance-node-kind : :symbol)
                                    responsibility
-                                   human-intervention?
-                                   overrides)
+                                   (human-intervention? : :boolean)
+                                   (overrides : :list))
   (loop-governor-slot-rows/tail
    (list
     (cons 'name name)

@@ -57,7 +57,7 @@
 (def +valid-substrate-targets+
   '(none sqlite-turso marlin-store))
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
@@ -77,13 +77,15 @@
   schema: +graph-engine-marlin-receipt-schema+
   runtime-owner: "marlin-agent-core")
 
-(def (marlin-dispatch-envelope? v)
-  (and (object? v) (.slot? v 'kind)
-       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.marlin-dispatch.v1)))
+(def (marlin-dispatch-envelope? v) => :boolean
+  (if (and (object? v) (.slot? v 'kind)
+           (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.marlin-dispatch.v1))
+    #t #f))
 
-(def (marlin-execution-receipt? v)
-  (and (object? v) (.slot? v 'kind)
-       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.marlin-receipt.v1)))
+(def (marlin-execution-receipt? v) => :boolean
+  (if (and (object? v) (.slot? v 'kind)
+           (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.marlin-receipt.v1))
+    #t #f))
 
 ;;; Fail-closed pre-handoff validation returning a list of error symbols.
 ;;; Empty list means the dispatch is admissible for `marlin-agent-core`.
@@ -216,7 +218,7 @@
 
 ;;; Project a `MarlinDispatchEnvelope.` into a flat, POO-free wire ABI alist for
 ;;; `marlin-agent-core` / Rust / C ABI consumption.
-(def (graph-marlin-dispatch->alist env)
+(def (graph-marlin-dispatch->alist (env :~ marlin-dispatch-envelope?)) => :list
   (let* ((cedar (.ref env 'cedar-handoff))
          (sbx (.ref env 'sandbox-admission))
          (jh (.ref env 'journal-handoff))
@@ -258,7 +260,7 @@
 ;;; Project a `MarlinDispatchEnvelope.` into the exact 7-slot POO-free rooted vector
 ;;; consumed by `marlin-agent-core`'s `marlin_graph_engine_dispatch_vector` C-ABI:
 ;;;   #(request-id task-id operation fencing-epoch scope-mode join-node-id substrate-target)
-(def (graph-marlin-dispatch->c-abi-vector env)
+(def (graph-marlin-dispatch->c-abi-vector (env :~ marlin-dispatch-envelope?))
   (let* ((op (case (.ref env 'operation)
                ((execute-frontier) 'execute-frontier)
                ((execute-branch) 'apply-steering)
@@ -289,12 +291,20 @@
       executed-wave-ids: (executed-wave-ids '())
       branch-outcomes: (branch-outcomes '())
       substrate: (substrate 'marlin-store))
-  (.o (:: @ MarlinExecutionReceipt.)
-      (request-id) (task-id) (fencing-epoch) (status)
-      (journal-epoch) (chain-head-hash) (executed-wave-ids)
-      (branch-outcomes) (substrate)))
+  (using ((request-id : :string)
+          (task-id : :string)
+          (fencing-epoch : :fixnum)
+          (status : :symbol)
+          (journal-epoch : :fixnum)
+          (executed-wave-ids : :list)
+          (branch-outcomes : :list)
+          (substrate : :symbol))
+    (.o (:: @ MarlinExecutionReceipt.)
+        (request-id) (task-id) (fencing-epoch) (status)
+        (journal-epoch) (chain-head-hash) (executed-wave-ids)
+        (branch-outcomes) (substrate))))
 
-(def (reconcile-reject reason actor)
+(def (reconcile-reject (reason : :symbol) actor)
   (.o (accepted? := #f) (reason) (actor) (join-gate := #f)))
 
 ;;; Purely reconcile an inbound `MarlinExecutionReceipt.` against a live `TaskActor.`.

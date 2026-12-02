@@ -29,10 +29,12 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (org-source-cut? v)
-  (and (object? v) (.slot? v 'kind)
-       (eq? (.ref v 'kind) 'context.org-source.v1)
-       (eq? (.ref v 'active?) #t)))
+(def (org-source-cut? v) => :boolean
+  (if (and (object? v) (.slot? v 'kind)
+           (eq? (.ref v 'kind) 'context.org-source.v1)
+           (eq? (.ref v 'active?) #t))
+    #t
+    #f))
 
 (def (split-csv text)
   (if (not (string? text)) '()
@@ -46,7 +48,7 @@
           (loop (cdr chars) '() (if (string-empty? s) acc (cons s acc)))))
        (else (loop (cdr chars) (cons (car chars) cur) acc))))))
 
-(def (container-groups props)
+(def (container-groups (props : :list))
   (let loop ((rest props) (groups '()))
     (if (null? rest)
       (map (lambda (g) (cons (car g) (reverse (cdr g)))) (reverse groups))
@@ -57,16 +59,17 @@
                 (map (lambda (g) (if (equal? (car g) k) (cons k (cons p (cdr g))) g)) groups))
           (loop (cdr rest) (cons (list k p) groups)))))))
 
-(def (drawer-value props key)
+(def (drawer-value (props : :list) (key : :string))
   (let (p (find (cut agentic-ai-lab-ai-agentic-context-org-property-key? <> key) props))
     (and p (.ref p 'value))))
 
-(def (qualified-anchor-id sid local-id) (digest (list 'org-element.v1 sid local-id)))
+(def (qualified-anchor-id (sid : :string) (local-id : :string))
+  (digest (list 'org-element.v1 sid local-id)))
 
-(def (gql-node binding label)
+(def (gql-node (binding : :symbol) (label : :symbol))
   (.o (:: @ GraphSyntaxNode.) binding label))
 
-(def (gql-path start-binding start-label steps)
+(def (gql-path (start-binding : :symbol) (start-label : :symbol) (steps : :list))
   (let ((start (gql-node start-binding start-label))
         (next (foldr (lambda (step next)
                        (with ([relation binding label] step)
@@ -75,14 +78,14 @@
                      #f steps)))
     (.o (:: @ GraphSyntaxPath.) start next)))
 
-(def (gql-equals binding property val)
+(def (gql-equals (binding : :symbol) (property : :symbol) (val : :string))
   (let* ((left (.o (:: @ GraphSyntaxProperty.) binding property))
          (literal-kind 'string)
          (value (string-copy val))
          (right (.o (:: @ GraphSyntaxLiteral.) literal-kind value)))
     (.o (:: @ GraphSyntaxEquals.) left right)))
 
-(def (gql-projections pairs)
+(def (gql-projections (pairs : :list))
   (foldr (lambda (pair next)
            (let* ((binding (car pair))
                   (property (cdr pair))
@@ -90,7 +93,7 @@
              (.o (:: @ GraphSyntaxProjection.) expression next)))
          #f pairs))
 
-(def (make-gov-gql-query gov-graph identity fields bound match where project)
+(def (make-gov-gql-query (gov-graph :~ object?) (identity : :symbol) (fields : :list) (bound : :fixnum) match where project)
   (let ((version "1")
         (semantic-revision (.ref gov-graph 'semantic-revision))
         (element-space-identity (.ref gov-graph 'identity))
@@ -116,23 +119,23 @@
         (node-order '())
         (edge-order '())
         (deferred '()))
-    (def (add-node! id payload)
+    (def (add-node! (id : :string) payload)
       (unless (hash-get node-table id)
         (hash-put! node-table id (yuanxu-graph-node id payload))
         (set! node-order (cons id node-order))))
-    (def (add-edge! from to kind)
+    (def (add-edge! (from : :string) (to : :string) (kind : :symbol))
       (let (k (list from to kind))
         (unless (hash-get edge-table k)
           (hash-put! edge-table k (yuanxu-graph-edge from to kind))
           (set! edge-order (cons k edge-order)))))
-    (def (ensure-project! proj)
+    (def (ensure-project! (proj : :string)) => :string
       (let* ((pid (string-append "project:" proj))
              (identity pid)
              (label 'Project)
              (projectId (string-copy proj)))
         (add-node! pid (.o identity label projectId))
         pid))
-    (def (ensure-worktree! pid proj wt cut)
+    (def (ensure-worktree! (pid : :string) (proj : :string) (wt : :string) (cut : :string)) => :string
       (let* ((wid (string-append "worktree:" proj "/" wt))
              (identity wid)
              (label 'Worktree)
@@ -334,7 +337,7 @@
                   (let ((from (yuanxu-graph-edge-from e)) (to (yuanxu-graph-edge-to e)))
                     (hash-put! deps-out from (cons to (or (hash-get deps-out from) '()))))))
               (yuanxu-graph-edges graph))
-    (def (score-anchor anchor-identity task-id base-bps base-reason write-ok?)
+    (def (score-anchor (anchor-identity : :string) (task-id : :string) (base-bps : :fixnum) (base-reason : :symbol) (write-ok? : :boolean))
       (let* ((elem (hash-get payloads anchor-identity))
              (same-proj? (and (string? expected-project) (equal? (.ref elem 'projectId) expected-project)))
              (same-wt? (and (string? expected-worktree) (equal? (.ref elem 'worktreeId) expected-worktree)))
@@ -381,7 +384,7 @@
           (action-authorized? #f))
       (.o kind gql selection affinities action-authorized?))))
 
-(def (agentic-ai-lab-ai-agentic-context-governance-conflicts gov-graph)
+(def (agentic-ai-lab-ai-agentic-context-governance-conflicts gov-graph) => :list
   (unless (agentic-ai-lab-ai-agentic-context-governance-graph-shape? gov-graph)
     (error "Invalid Governance graph"))
   (let* ((graph (.ref gov-graph 'graph))

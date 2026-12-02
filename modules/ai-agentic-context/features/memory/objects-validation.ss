@@ -61,8 +61,7 @@
    metadata)
   transparent: #t
   final: #t)
-;; : (-> Symbol PooSessionMemoryIntent Alist)
-(def (agentic-ai-lab-memory-diagnostic code intent)
+(def (agentic-ai-lab-memory-diagnostic (code : :symbol) (intent :~ object?))
   (agentic-ai-lab-memory-field-rows
    (kind 'agentic-ai-lab.memory-core.diagnostic)
    (schema 'agentic-ai-lab.modules.memory-core.diagnostic.v1)
@@ -74,8 +73,7 @@
    (severity 'error)
    (runtime-executed #f)))
 
-;; : (-> PooMemoryStoreSpec PooSessionMemoryIntent [Alist] [Alist])
-(def (agentic-ai-lab-memory-store-intent-diagnostics/tail spec intent tail)
+(def (agentic-ai-lab-memory-store-intent-diagnostics/tail (spec :~ object?) (intent :~ object?) (tail : :list))
   (let ((scope (agentic-ai-lab-session-memory-intent-scope intent))
         (commit-policy
          (agentic-ai-lab-session-memory-intent-commit-policy intent))
@@ -103,17 +101,15 @@
                                           intent)
               commit-tail)))))
 
-;; : (-> PooMemoryStoreSpec PooSessionMemoryIntent [Alist])
-(def (agentic-ai-lab-memory-store-intent-diagnostics spec intent)
+(def (agentic-ai-lab-memory-store-intent-diagnostics (spec :~ object?) (intent :~ object?))
   (agentic-ai-lab-memory-store-intent-diagnostics/tail spec intent '()))
 
-;; : (-> PooMemoryCatalog [PooSessionMemoryIntent] [Symbol] Integer [Symbol] [Symbol] [Symbol] [Alist] Alist)
 (def (agentic-ai-lab-memory-policy-catalog-validation-summary-finish
-      intent-count
-      intent-store-refs-rev
-      resolved-store-refs-rev
-      unresolved-store-refs-rev
-      diagnostics-rev)
+      (intent-count : :fixnum)
+      (intent-store-refs-rev : :list)
+      (resolved-store-refs-rev : :list)
+      (unresolved-store-refs-rev : :list)
+      (diagnostics-rev : :list)) => :list
   (list
    (cons 'intent-count intent-count)
    (cons 'intent-store-refs (reverse intent-store-refs-rev))
@@ -121,50 +117,44 @@
    (cons 'unresolved-store-refs (reverse unresolved-store-refs-rev))
    (cons 'diagnostics (reverse diagnostics-rev))))
 
-;; : (-> Object PooSessionMemoryIntent [Alist])
-(def (agentic-ai-lab-memory-policy-catalog-intent-diagnostics spec intent)
+(def (agentic-ai-lab-memory-policy-catalog-intent-diagnostics spec (intent :~ object?))
   (if spec
     (agentic-ai-lab-memory-store-intent-diagnostics spec intent)
     (list (agentic-ai-lab-memory-diagnostic
            'memory-store-not-in-catalog
            intent))))
 
-;; : (-> Boolean Symbol [Symbol] [Symbol])
 (def (agentic-ai-lab-memory-policy-catalog-seen-store-refs already-seen?
-                                                            store-ref
-                                                            seen-store-refs)
+                                                            (store-ref : :symbol)
+                                                            (seen-store-refs : :list))
   (if already-seen?
     seen-store-refs
     (cons store-ref seen-store-refs)))
 
-;; : (-> Boolean Symbol [Symbol] [Symbol])
 (def (agentic-ai-lab-memory-policy-catalog-intent-store-refs/rev already-seen?
-                                                                  store-ref
-                                                                  refs-rev)
+                                                                  (store-ref : :symbol)
+                                                                  (refs-rev : :list))
   (if already-seen?
     refs-rev
     (cons store-ref refs-rev)))
 
-;; : (-> Boolean Object Symbol [Symbol] [Symbol])
 (def (agentic-ai-lab-memory-policy-catalog-resolved-store-refs/rev already-seen?
                                                                     spec
-                                                                    store-ref
-                                                                    refs-rev)
+                                                                    (store-ref : :symbol)
+                                                                    (refs-rev : :list))
   (if (and (not already-seen?) spec)
     (cons store-ref refs-rev)
     refs-rev))
 
-;; : (-> Boolean Object Symbol [Symbol] [Symbol])
 (def (agentic-ai-lab-memory-policy-catalog-unresolved-store-refs/rev already-seen?
                                                                       spec
-                                                                      store-ref
-                                                                      refs-rev)
+                                                                      (store-ref : :symbol)
+                                                                      (refs-rev : :list))
   (if (and (not already-seen?) (not spec))
     (cons store-ref refs-rev)
     refs-rev))
 
-;; : (-> PooMemoryCatalog PooSessionMemoryIntent List List)
-(def (agentic-ai-lab-memory-policy-catalog-validation-summary-step catalog intent state)
+(def (agentic-ai-lab-memory-policy-catalog-validation-summary-step (catalog :~ object?) (intent :~ object?) (state : :list))
   (match state
     ([seen-store-refs intent-count intent-store-refs-rev
       resolved-store-refs-rev unresolved-store-refs-rev diagnostics-rev]
@@ -186,8 +176,6 @@
         (agentic-ai-lab-memory-reverse-onto intent-diagnostics diagnostics-rev))))))
 
 ;; agentic-ai-lab-memory-policy-catalog-validation-summary/rev
-;;   : (forall (a d) (-> PooMemoryCatalog (List a) [Symbol] Integer [Symbol] [Symbol] [Symbol] (List d) Alist))
-;;   : (-> PooMemoryCatalog [PooSessionMemoryIntent] [Symbol] Integer [Symbol] [Symbol] [Symbol] [Alist] Alist)
 ;;   | result: ordered validation summary alist
 ;;   | doc m%
 ;;       `agentic-ai-lab-memory-policy-catalog-validation-summary/rev` folds session
@@ -209,14 +197,14 @@
 ;;       A validation summary alist with intent, resolved-store, unresolved-store,
 ;;       and diagnostic rows.
 ;;     %
-(def (agentic-ai-lab-memory-policy-catalog-validation-summary/rev catalog
-                                                            memory-intents
-                                                            seen-store-refs
-                                                            intent-count
-                                                            intent-store-refs-rev
-                                                            resolved-store-refs-rev
-                                                            unresolved-store-refs-rev
-                                                            diagnostics-rev)
+(def (agentic-ai-lab-memory-policy-catalog-validation-summary/rev (catalog :~ object?)
+                                                            (memory-intents : :list)
+                                                            (seen-store-refs : :list)
+                                                            (intent-count : :fixnum)
+                                                            (intent-store-refs-rev : :list)
+                                                            (resolved-store-refs-rev : :list)
+                                                            (unresolved-store-refs-rev : :list)
+                                                            (diagnostics-rev : :list))
   (match (fold
           (cut agentic-ai-lab-memory-policy-catalog-validation-summary-step
                catalog <> <>)
@@ -237,8 +225,7 @@
        final-unresolved-store-refs-rev
        final-diagnostics-rev))))
 
-;; : (-> PooMemoryCatalog [PooSessionMemoryIntent] Alist)
-(def (agentic-ai-lab-memory-policy-catalog-validation-summary catalog memory-intents)
+(def (agentic-ai-lab-memory-policy-catalog-validation-summary (catalog :~ object?) (memory-intents : :list))
   (agentic-ai-lab-memory-policy-catalog-validation-summary/rev
    catalog
    memory-intents
@@ -307,27 +294,25 @@
          '()
          (car maybe-metadata)))))))
 
-;; : (-> POOObject Boolean)
-(def (agentic-ai-lab-memory-policy-catalog-validation-receipt? value)
-  (or (agentic-ai-lab-memory-policy-validation-receipt-record? value)
-      (and (object? value)
-           (eq? (agentic-ai-lab-memory-slot value 'kind #f)
-                +agentic-ai-lab-ai-agentic-context-memory-policy-validation-receipt-kind+))))
+(def (agentic-ai-lab-memory-policy-catalog-validation-receipt? value) => :boolean
+  (if (or (agentic-ai-lab-memory-policy-validation-receipt-record? value)
+          (and (object? value)
+               (eq? (agentic-ai-lab-memory-slot value 'kind #f)
+                    +agentic-ai-lab-ai-agentic-context-memory-policy-validation-receipt-kind+)))
+    #t
+    #f))
 
-;; : (-> PooMemoryPolicyCatalogValidationReceipt Boolean)
 (def (agentic-ai-lab-memory-policy-catalog-validation-receipt-valid? receipt)
   (if (agentic-ai-lab-memory-policy-validation-receipt-record? receipt)
     (agentic-ai-lab-memory-policy-validation-receipt-record-valid? receipt)
     (.ref receipt 'valid?)))
 
-;; : (-> PooMemoryPolicyCatalogValidationReceipt [Alist])
 (def (agentic-ai-lab-memory-policy-catalog-validation-receipt-diagnostics receipt)
   (if (agentic-ai-lab-memory-policy-validation-receipt-record? receipt)
     (agentic-ai-lab-memory-policy-validation-receipt-record-diagnostics receipt)
     (.ref receipt 'diagnostics)))
 
-;; : (-> PooMemoryPolicyCatalogValidationReceipt Alist)
-(def (agentic-ai-lab-memory-policy-catalog-validation-receipt->alist receipt)
+(def (agentic-ai-lab-memory-policy-catalog-validation-receipt->alist receipt) => :list
   (let (checked-receipt
         (agentic-ai-lab-session-require
          "memory policy validation projection requires a validation receipt"

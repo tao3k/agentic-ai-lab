@@ -41,12 +41,12 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
 
-(def (split-csv-strings (text : :string))
+(def (split-csv-strings (text : :string)) => :list
   (if (string-empty? (string-trim text))
     '()
     (filter-map
@@ -56,12 +56,13 @@
      (string-split text #\,))))
 
 (def (org-source-cut? v) => :boolean
-  (and (object? v)
-       (.slot? v 'kind)
-       (eq? (.ref v 'kind) 'context.org-source.v1)
-       (eq? (.ref v 'active?) #t)))
+  (if (and (object? v)
+           (.slot? v 'kind)
+           (eq? (.ref v 'kind) 'context.org-source.v1)
+           (eq? (.ref v 'active?) #t))
+    #t #f))
 
-(def (parse-trust-role-strict (raw : :string) (context-id : :string))
+(def (parse-trust-role-strict (raw : :string) (context-id : :string)) => :symbol
   (let ((trimmed (string-trim raw)))
     (if (string-empty? trimmed)
       'observed-fact
@@ -94,9 +95,10 @@
 (def (headline-is-clean-obligation? h) => :boolean
   (let ((todo-type (string-trim (opt-ref h 'todoType "")))
         (pid (string-trim (opt-ref h 'propertyId ""))))
-    (and (not (internal-ledger-headline? h))
-         (not (string-empty? pid))
-         (and (member todo-type '("todo" "done")) #t))))
+    (if (and (not (internal-ledger-headline? h))
+             (not (string-empty? pid))
+             (member todo-type '("todo" "done")))
+      #t #f)))
 
 (def (headline-raw-deps h) => :list
   (let (res (delete-duplicates/hash

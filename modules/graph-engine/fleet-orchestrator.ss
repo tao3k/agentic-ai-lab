@@ -45,14 +45,14 @@
         restore-fleet-from-cas-receipt
         project-fleet->workbench-projection)
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key)) (.ref obj key) default))
 
-(def (strip-prefix prefix s)
+(def (strip-prefix (prefix : :string) (s : :string))
   (let ((plen (string-length prefix)) (slen (string-length s)))
     (and (>= slen plen) (string-prefix? prefix s) (substring s plen slen))))
 
-(def (wire-ref alist key default)
+(def (wire-ref alist (key : :symbol) default)
   (let ((pair (and (list? alist) (assq key alist))))
     (if pair (cdr pair) default)))
 
@@ -63,12 +63,13 @@
     (.ref fleet-or-run 'final-fleet)
     fleet-or-run))
 
-(def (driver-task-id st) (.ref (.ref st 'actor) 'task-id))
+(def (driver-task-id (st :~ object?)) (.ref (.ref st 'actor) 'task-id))
 
-(def (graph-has-active-defeaters? g)
-  (any (lambda (o) (pair? (.ref o 'active-defeaters))) (.ref g 'obligations)))
+(def (graph-has-active-defeaters? (g :~ obligation-graph?)) => :boolean
+  (if (any (lambda (o) (pair? (.ref o 'active-defeaters))) (.ref g 'obligations))
+    #t #f))
 
-(def (graph-defeater-count g)
+(def (graph-defeater-count (g :~ obligation-graph?))
   (foldl (lambda (o acc) (+ acc (length (.ref o 'active-defeaters))))
          0 (.ref g 'obligations)))
 
@@ -116,14 +117,18 @@
       peek-set: (peek-set '())
       focused-task-id: (focused-task-id #f)
       round-count: (round-count 0))
-  (.o (:: @ GraphFleetState.)
-      (active-drivers) (archived-actors) (peek-set) (focused-task-id) (round-count)))
+  (using ((active-drivers : :list)
+          (archived-actors : :list)
+          (peek-set : :list)
+          (round-count : :fixnum))
+    (.o (:: @ GraphFleetState.)
+        (active-drivers) (archived-actors) (peek-set) (focused-task-id) (round-count))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 2. Effect Namespacing & Receipt Routing
 ;;; ---------------------------------------------------------------------------
 
-(def (namespace-effect task-id eff)
+(def (namespace-effect (task-id : :string) (eff :~ object?))
   (let ((ns-id (string-append "actor:" task-id "::" (.ref eff 'effect-id)))
         (k (.ref eff 'kind)))
     (case k
@@ -138,7 +143,7 @@
         ns-id (.ref eff 'program) (.ref eff 'args) cwd: (opt-ref eff 'cwd #f)))
       (else eff))))
 
-(def (unnamespace-receipt-for task-id receipt)
+(def (unnamespace-receipt-for (task-id : :string) receipt)
   (let* ((prefix (string-append "actor:" task-id "::"))
          (eid (and (object? receipt) (opt-ref receipt 'effect-id "")))
          (inner (and (string? eid) (strip-prefix prefix eid))))
@@ -154,7 +159,7 @@
              stderr: (opt-ref receipt 'stderr "")))
            (else (make-effect-error-receipt inner (opt-ref receipt 'message "error")))))))
 
-(def (receipts-for-actor task-id receipts)
+(def (receipts-for-actor (task-id : :string) (receipts : :list))
   (filter-map (lambda (r) (unnamespace-receipt-for task-id r)) receipts))
 
 ;;; ---------------------------------------------------------------------------
@@ -166,44 +171,52 @@
       sibling-apex-id: (sibling-apex-id "ob-sibling")
       sibling-hypotheses: (sibling-hypotheses '())
       sibling-branches: (sibling-branches '()))
-  (let* ((drivers (.ref fleet 'active-drivers))
-         (parent-st (find (lambda (st) (equal? (driver-task-id st) parent-task-id)) drivers)))
-    (unless parent-st
-      (error "fleet-spawn-sibling-from-detour: parent task actor not found in active fleet"
-             parent-task-id))
-    (let* ((parent-actor (.ref parent-st 'actor))
-           (parent-trunk (.ref parent-actor 'trunk))
-           (updated-parent-actor
-            (.ref (exit-task-actor-detour
-                   parent-actor 'spawn-sibling-task sibling-task-id: sibling-task-id)
-                  'actor))
-           (updated-parent-st (.o (:: @ parent-st) (actor := updated-parent-actor)))
-           (sib-trunk (make-context-trunk
-                       (string-append "trunk-" sibling-task-id)
-                       sibling-apex-id
-                       sibling-obligation-graph
-                       (.ref parent-trunk 'capability-envelope)
-                       shared-context-cut: (.ref parent-trunk 'shared-context-cut)
-                       kv-prefix-digest: (.ref parent-trunk 'kv-prefix-digest)))
-           (sib-actor (make-task-actor
-                       sibling-task-id sib-trunk (.ref parent-actor 'scope-ids)
-                       title: sibling-title
-                       worktree: (opt-ref parent-actor 'worktree "main")
-                       scope-mode: (opt-ref parent-actor 'scope-mode 'project)))
-           (sib-st (make-unified-driver-state
-                    sib-actor sibling-obligation-graph (.ref parent-st 'governed-context)
-                    competing-hypotheses: sibling-hypotheses
-                    branch-proposals: sibling-branches))
-           (next-drivers
-            (append (map (lambda (st)
-                           (if (equal? (driver-task-id st) parent-task-id) updated-parent-st st))
-                         drivers)
-                    (list sib-st))))
-      (.o (:: @ fleet)
-          (active-drivers := next-drivers)
-          (focused-task-id := (or (.ref fleet 'focused-task-id) sibling-task-id))))))
+  (using ((fleet :~ object?)
+          (parent-task-id : :string)
+          (sibling-task-id : :string)
+          (sibling-title : :string)
+          (sibling-obligation-graph :~ obligation-graph?)
+          (sibling-apex-id : :string)
+          (sibling-hypotheses : :list)
+          (sibling-branches : :list))
+    (let* ((drivers (.ref fleet 'active-drivers))
+           (parent-st (find (lambda (st) (equal? (driver-task-id st) parent-task-id)) drivers)))
+      (unless parent-st
+        (error "fleet-spawn-sibling-from-detour: parent task actor not found in active fleet"
+               parent-task-id))
+      (let* ((parent-actor (.ref parent-st 'actor))
+             (parent-trunk (.ref parent-actor 'trunk))
+             (updated-parent-actor
+              (.ref (exit-task-actor-detour
+                     parent-actor 'spawn-sibling-task sibling-task-id: sibling-task-id)
+                    'actor))
+             (updated-parent-st (.o (:: @ parent-st) (actor := updated-parent-actor)))
+             (sib-trunk (make-context-trunk
+                         (string-append "trunk-" sibling-task-id)
+                         sibling-apex-id
+                         sibling-obligation-graph
+                         (.ref parent-trunk 'capability-envelope)
+                         shared-context-cut: (.ref parent-trunk 'shared-context-cut)
+                         kv-prefix-digest: (.ref parent-trunk 'kv-prefix-digest)))
+             (sib-actor (make-task-actor
+                         sibling-task-id sib-trunk (.ref parent-actor 'scope-ids)
+                         title: sibling-title
+                         worktree: (opt-ref parent-actor 'worktree "main")
+                         scope-mode: (opt-ref parent-actor 'scope-mode 'project)))
+             (sib-st (make-unified-driver-state
+                      sib-actor sibling-obligation-graph (.ref parent-st 'governed-context)
+                      competing-hypotheses: sibling-hypotheses
+                      branch-proposals: sibling-branches))
+             (next-drivers
+              (append (map (lambda (st)
+                             (if (equal? (driver-task-id st) parent-task-id) updated-parent-st st))
+                           drivers)
+                      (list sib-st))))
+        (.o (:: @ fleet)
+            (active-drivers := next-drivers)
+            (focused-task-id := (or (.ref fleet 'focused-task-id) sibling-task-id)))))))
 
-(def (fleet-apply-bitemporal-event fleet task-id event)
+(def (fleet-apply-bitemporal-event (fleet :~ object?) (task-id : :string) (event :~ object?))
   (let* ((ekind (.ref event 'event-kind))
          (blocking? (memq ekind '(defeater-discovered premise-retracted
                                   cedar-revoked mcp-manifest-mutated)))
@@ -254,51 +267,56 @@
     (.o (:: @ fleet) (active-drivers := next-drivers))))
 
 (def (fleet-propose-hypothesis-branch fleet task-id branch-proposal max-branches: (max-branches 16))
-  (unless (and (object? branch-proposal)
-               (eq? (opt-ref branch-proposal 'kind #f)
-                    'agentic-ai-lab.graph-engine.hypothesis-branch-proposal.v1)
-               (not (opt-ref branch-proposal 'authorizes-effect? #t)))
-    (error "fleet-propose-hypothesis-branch: requires non-authorizing HypothesisBranchProposal."
-           branch-proposal))
-  (let* ((drivers (.ref fleet 'active-drivers))
-         (target-st (find (lambda (st) (equal? (driver-task-id st) task-id)) drivers)))
-    (unless target-st
-      (error "fleet-propose-hypothesis-branch: active task actor not found" task-id))
-    (let* ((bid (.ref branch-proposal 'branch-id))
-           (kept (filter (lambda (b) (not (equal? (.ref b 'branch-id) bid)))
-                         (.ref target-st 'branch-proposals)))
-           (updated (append kept (list branch-proposal))))
-      (when (> (length updated) (max 1 max-branches))
-        (error "fleet-propose-hypothesis-branch: bounded branch limit exceeded" max-branches))
-      (.o (:: @ fleet)
-          (active-drivers :=
-           (map (lambda (st)
-                  (if (equal? (driver-task-id st) task-id)
-                    (.o (:: @ st) (branch-proposals := updated) (hypothesis-matrix := #f))
-                    st))
-                drivers))))))
+  (using ((fleet :~ object?)
+          (task-id : :string)
+          (max-branches : :fixnum))
+    (unless (and (object? branch-proposal)
+                 (eq? (opt-ref branch-proposal 'kind #f)
+                      'agentic-ai-lab.graph-engine.hypothesis-branch-proposal.v1)
+                 (not (opt-ref branch-proposal 'authorizes-effect? #t)))
+      (error "fleet-propose-hypothesis-branch: requires non-authorizing HypothesisBranchProposal."
+             branch-proposal))
+    (let* ((drivers (.ref fleet 'active-drivers))
+           (target-st (find (lambda (st) (equal? (driver-task-id st) task-id)) drivers)))
+      (unless target-st
+        (error "fleet-propose-hypothesis-branch: active task actor not found" task-id))
+      (let* ((bid (.ref branch-proposal 'branch-id))
+             (kept (filter (lambda (b) (not (equal? (.ref b 'branch-id) bid)))
+                           (.ref target-st 'branch-proposals)))
+             (updated (append kept (list branch-proposal))))
+        (when (> (length updated) (max 1 max-branches))
+          (error "fleet-propose-hypothesis-branch: bounded branch limit exceeded" max-branches))
+        (.o (:: @ fleet)
+            (active-drivers :=
+             (map (lambda (st)
+                    (if (equal? (driver-task-id st) task-id)
+                      (.o (:: @ st) (branch-proposals := updated) (hypothesis-matrix := #f))
+                      st))
+                  drivers)))))))
 
 (def (fleet-propagate-shared-defeater
       fleet defeater-id shared-premise-id source-task-id: (source-task-id #f))
-  (foldl
-   (lambda (st cur-fl)
-     (let* ((tid (driver-task-id st))
-            (matching-obs
-             (filter (lambda (o)
-                       (or (member shared-premise-id (opt-ref o 'premise-ids '()))
-                           (member shared-premise-id (opt-ref o 'required-evidence-ids '()))
-                           (and source-task-id (equal? tid source-task-id))))
-                     (.ref (.ref st 'obligation-graph) 'obligations))))
-       (foldl (lambda (o fl)
-                (fleet-apply-bitemporal-event
-                 fl tid
-                 (.o (event-kind := 'defeater-discovered)
-                     (obligation-id := (.ref o 'obligation-id))
-                     (defeater-id))))
-              cur-fl matching-obs)))
-   fleet (.ref fleet 'active-drivers)))
+  (using ((fleet :~ object?)
+          (shared-premise-id : :string))
+    (foldl
+     (lambda (st cur-fl)
+       (let* ((tid (driver-task-id st))
+              (matching-obs
+               (filter (lambda (o)
+                         (or (member shared-premise-id (opt-ref o 'premise-ids '()))
+                             (member shared-premise-id (opt-ref o 'required-evidence-ids '()))
+                             (and source-task-id (equal? tid source-task-id))))
+                       (.ref (.ref st 'obligation-graph) 'obligations))))
+         (foldl (lambda (o fl)
+                  (fleet-apply-bitemporal-event
+                   fl tid
+                   (.o (event-kind := 'defeater-discovered)
+                       (obligation-id := (.ref o 'obligation-id))
+                       (defeater-id))))
+                cur-fl matching-obs)))
+     fleet (.ref fleet 'active-drivers))))
 
-(def (fleet-peek-archived-actor fleet task-id)
+(def (fleet-peek-archived-actor (fleet :~ object?) (task-id : :string))
   (let ((active-ids (map driver-task-id (.ref fleet 'active-drivers)))
         (arch (find (lambda (a) (equal? (.ref a 'task-id) task-id)) (.ref fleet 'archived-actors)))
         (cur-peek (.ref fleet 'peek-set)))
@@ -307,59 +325,62 @@
      ((not arch) (error "fleet-peek-archived-actor: archived actor not found" task-id))
      (else (.o (:: @ fleet) (peek-set := (append cur-peek (list task-id))))))))
 
-(def (fleet-unpeek-archived-actor fleet task-id)
+(def (fleet-unpeek-archived-actor (fleet :~ object?) (task-id : :string))
   (.o (:: @ fleet)
       (peek-set := (filter (lambda (id) (not (equal? id task-id))) (.ref fleet 'peek-set)))))
 
 (def (fleet-reopen-archived-actor fleet task-id reason: (reason "durable-reopen"))
-  (let ((arch (find (lambda (a) (equal? (.ref a 'task-id) task-id))
-                    (.ref fleet 'archived-actors))))
-    (unless arch (error "fleet-reopen-archived-actor: archived actor not found" task-id))
-    (let* ((next-epoch (+ (opt-ref arch 'fencing-epoch 1) 1))
-           (kv-dig (opt-ref arch 'kv-prefix-digest "sha256:unbound"))
-           (cut-val (opt-ref arch 'shared-context-cut 1))
-           (apex-id (opt-ref arch 'apex-obligation-id (string-append "ob-" task-id)))
-           (prior-g (opt-ref arch 'obligation-graph #f))
-           (g (if (object? prior-g)
-                (obligation-graph-apply-event
-                 prior-g (.o (event-kind := 'advance-cut) (cut := (+ (.ref prior-g 'cut) 1))))
-                (make-obligation-graph
-                 (string-append "g-" task-id) cut: (+ cut-val 1)
-                 obligations: (list (make-obligation apex-id title: (opt-ref arch 'title task-id)
-                                                     required-evidence-ids: '()))
-                 evidence: '() det-tasks: '())))
-           (env (make-capability-envelope "reopen-owner"
-                                          allowed-caps: '(context-read)
-                                          denied-caps: '(host-egress)
-                                          egress-allowed?: #f))
-           (trunk (make-context-trunk
-                   (string-append "trunk-" task-id) apex-id g env
-                   shared-context-cut: (.ref g 'cut) kv-prefix-digest: kv-dig))
-           (actor (make-task-actor
-                   task-id trunk (opt-ref arch 'scope-ids '("scope-main"))
-                   title: (opt-ref arch 'title task-id)
-                   worktree: (opt-ref arch 'worktree "main")
-                   scope-mode: (opt-ref arch 'scope-mode 'project)
-                   fencing-epoch: next-epoch))
-           (prior-ctx (opt-ref arch 'governed-context #f))
-           (ctx (.o (context-cut := (.ref g 'cut))
-                    (kv-prefix-digest := (opt-ref prior-ctx 'kv-prefix-digest kv-dig))
-                    (disclosure-depth := (opt-ref prior-ctx 'disclosure-depth 'L1))
-                    (has-active-defeater? := (graph-has-active-defeaters? g))
-                    (sandbox-admitted? := (opt-ref prior-ctx 'sandbox-admitted? #t))
-                    (cedar-handoff-valid? := (opt-ref prior-ctx 'cedar-handoff-valid? #t))))
-           (reopened-st (make-unified-driver-state
-                         actor g ctx
-                         competing-hypotheses: (opt-ref arch 'competing-hypotheses '())
-                         branch-proposals: (opt-ref arch 'branch-proposals '()))))
-      (.o (:: @ fleet)
-          (active-drivers := (append (.ref fleet 'active-drivers) (list reopened-st)))
-          (archived-actors := (filter (lambda (a) (not (equal? (.ref a 'task-id) task-id)))
-                                      (.ref fleet 'archived-actors)))
-          (peek-set := (filter (lambda (id) (not (equal? id task-id))) (.ref fleet 'peek-set)))
-          (focused-task-id := task-id)))))
+  (using ((fleet :~ object?)
+          (task-id : :string)
+          (reason : :string))
+    (let ((arch (find (lambda (a) (equal? (.ref a 'task-id) task-id))
+                      (.ref fleet 'archived-actors))))
+      (unless arch (error "fleet-reopen-archived-actor: archived actor not found" task-id))
+      (let* ((next-epoch (+ (opt-ref arch 'fencing-epoch 1) 1))
+             (kv-dig (opt-ref arch 'kv-prefix-digest "sha256:unbound"))
+             (cut-val (opt-ref arch 'shared-context-cut 1))
+             (apex-id (opt-ref arch 'apex-obligation-id (string-append "ob-" task-id)))
+             (prior-g (opt-ref arch 'obligation-graph #f))
+             (g (if (object? prior-g)
+                  (obligation-graph-apply-event
+                   prior-g (.o (event-kind := 'advance-cut) (cut := (+ (.ref prior-g 'cut) 1))))
+                  (make-obligation-graph
+                   (string-append "g-" task-id) cut: (+ cut-val 1)
+                   obligations: (list (make-obligation apex-id title: (opt-ref arch 'title task-id)
+                                                       required-evidence-ids: '()))
+                   evidence: '() det-tasks: '())))
+             (env (make-capability-envelope "reopen-owner"
+                                            allowed-caps: '(context-read)
+                                            denied-caps: '(host-egress)
+                                            egress-allowed?: #f))
+             (trunk (make-context-trunk
+                     (string-append "trunk-" task-id) apex-id g env
+                     shared-context-cut: (.ref g 'cut) kv-prefix-digest: kv-dig))
+             (actor (make-task-actor
+                     task-id trunk (opt-ref arch 'scope-ids '("scope-main"))
+                     title: (opt-ref arch 'title task-id)
+                     worktree: (opt-ref arch 'worktree "main")
+                     scope-mode: (opt-ref arch 'scope-mode 'project)
+                     fencing-epoch: next-epoch))
+             (prior-ctx (opt-ref arch 'governed-context #f))
+             (ctx (.o (context-cut := (.ref g 'cut))
+                      (kv-prefix-digest := (opt-ref prior-ctx 'kv-prefix-digest kv-dig))
+                      (disclosure-depth := (opt-ref prior-ctx 'disclosure-depth 'L1))
+                      (has-active-defeater? := (graph-has-active-defeaters? g))
+                      (sandbox-admitted? := (opt-ref prior-ctx 'sandbox-admitted? #t))
+                      (cedar-handoff-valid? := (opt-ref prior-ctx 'cedar-handoff-valid? #t))))
+             (reopened-st (make-unified-driver-state
+                           actor g ctx
+                           competing-hypotheses: (opt-ref arch 'competing-hypotheses '())
+                           branch-proposals: (opt-ref arch 'branch-proposals '()))))
+        (.o (:: @ fleet)
+            (active-drivers := (append (.ref fleet 'active-drivers) (list reopened-st)))
+            (archived-actors := (filter (lambda (a) (not (equal? (.ref a 'task-id) task-id)))
+                                        (.ref fleet 'archived-actors)))
+            (peek-set := (filter (lambda (id) (not (equal? id task-id))) (.ref fleet 'peek-set)))
+            (focused-task-id := task-id))))))
 
-(def (fleet-export-audit-capsule fleet-or-run)
+(def (fleet-export-audit-capsule (fleet-or-run :~ object?))
   (let* ((fleet (unwrap-fleet fleet-or-run))
          (drivers (.ref fleet 'active-drivers))
          (archived (.ref fleet 'archived-actors))
@@ -399,7 +420,7 @@
 ;;; 4. Multi-Actor Step & Quiescence Trampoline
 ;;; ---------------------------------------------------------------------------
 
-(def (archive-settled-driver next-st step)
+(def (archive-settled-driver (next-st :~ object?) (step :~ object?))
   (let* ((actor (.ref next-st 'actor))
          (tid (.ref actor 'task-id))
          (trunk (.ref actor 'trunk)))
@@ -421,83 +442,90 @@
         (hypothesis-matrix := (.ref step 'hypothesis-matrix)))))
 
 (def (step-graph-fleet fleet (receipts '()) auto-archive?: (auto-archive? #t))
-  (let ((next-round (+ (.ref fleet 'round-count) 1)))
-    (let loop ((ds (.ref fleet 'active-drivers))
-               (kept-drivers '()) (kept-steps '()) (newly-archived '())
-               (merged-effects '()) (total-llm 0) (total-hits 0) (total-puts 0))
-      (if (null? ds)
-        (let* ((rev-arch (reverse newly-archived))
-               (next-fleet
-                (make-graph-fleet-state
-                 (reverse kept-drivers)
-                 archived-actors: (append (.ref fleet 'archived-actors) rev-arch)
-                 peek-set: (.ref fleet 'peek-set)
-                 focused-task-id: (.ref fleet 'focused-task-id)
-                 round-count: next-round)))
-          (.o (:: @ GraphFleetStepResult.)
-              (fleet := next-fleet)
-              (actor-steps := (reverse kept-steps))
-              (effects := (reverse merged-effects))
-              (llm-calls-emitted := total-llm)
-              (cas-hits-observed := total-hits)
-              (cas-puts-emitted := total-puts)
-              (newly-archived-ids := (map (lambda (a) (.ref a 'task-id)) rev-arch))))
-        (let* ((st (car ds))
-               (tid (driver-task-id st))
-               (step (drive-graph-actor-step st (receipts-for-actor tid receipts)))
-               (effs (.ref step 'effects))
-               (next-st (.ref step 'state))
-               (archive? (and auto-archive?
-                              (eq? (.ref step 'phase) 'quiescent-fixed-point)
-                              (eq? (opt-ref (.ref next-st 'actor) 'detour-mode 'mainline) 'mainline)
-                              (null? effs)))
-               (llm (+ total-llm (.ref step 'llm-calls-emitted)))
-               (hits (+ total-hits (opt-ref step 'cas-hits-observed 0)))
-               (puts (+ total-puts (opt-ref step 'cas-puts-emitted 0))))
-          (if archive?
-            (loop (cdr ds) kept-drivers kept-steps
-                  (cons (archive-settled-driver next-st step) newly-archived)
-                  merged-effects llm hits puts)
-            (loop (cdr ds) (cons next-st kept-drivers) (cons step kept-steps) newly-archived
-                  (append (reverse (map (lambda (e) (namespace-effect tid e)) effs)) merged-effects)
-                  llm hits puts)))))))
+  (using ((fleet :~ object?)
+          (receipts : :list)
+          (auto-archive? : :boolean))
+    (let ((next-round (+ (.ref fleet 'round-count) 1)))
+      (let loop ((ds (.ref fleet 'active-drivers))
+                 (kept-drivers '()) (kept-steps '()) (newly-archived '())
+                 (merged-effects '()) (total-llm 0) (total-hits 0) (total-puts 0))
+        (if (null? ds)
+          (let* ((rev-arch (reverse newly-archived))
+                 (next-fleet
+                  (make-graph-fleet-state
+                   (reverse kept-drivers)
+                   archived-actors: (append (.ref fleet 'archived-actors) rev-arch)
+                   peek-set: (.ref fleet 'peek-set)
+                   focused-task-id: (.ref fleet 'focused-task-id)
+                   round-count: next-round)))
+            (.o (:: @ GraphFleetStepResult.)
+                (fleet := next-fleet)
+                (actor-steps := (reverse kept-steps))
+                (effects := (reverse merged-effects))
+                (llm-calls-emitted := total-llm)
+                (cas-hits-observed := total-hits)
+                (cas-puts-emitted := total-puts)
+                (newly-archived-ids := (map (lambda (a) (.ref a 'task-id)) rev-arch))))
+          (let* ((st (car ds))
+                 (tid (driver-task-id st))
+                 (step (drive-graph-actor-step st (receipts-for-actor tid receipts)))
+                 (effs (.ref step 'effects))
+                 (next-st (.ref step 'state))
+                 (archive? (and auto-archive?
+                                (eq? (.ref step 'phase) 'quiescent-fixed-point)
+                                (eq? (opt-ref (.ref next-st 'actor) 'detour-mode 'mainline) 'mainline)
+                                (null? effs)))
+                 (llm (+ total-llm (.ref step 'llm-calls-emitted)))
+                 (hits (+ total-hits (opt-ref step 'cas-hits-observed 0)))
+                 (puts (+ total-puts (opt-ref step 'cas-puts-emitted 0))))
+            (if archive?
+              (loop (cdr ds) kept-drivers kept-steps
+                    (cons (archive-settled-driver next-st step) newly-archived)
+                    merged-effects llm hits puts)
+              (loop (cdr ds) (cons next-st kept-drivers) (cons step kept-steps) newly-archived
+                    (append (reverse (map (lambda (e) (namespace-effect tid e)) effs)) merged-effects)
+                    llm hits puts))))))))
 
 (def (run-graph-fleet-to-quiescence
       initial-fleet effect-interpreter max-rounds: (max-rounds 12) auto-archive?: (auto-archive? #t))
-  (let loop ((fl initial-fleet) (incoming '()) (round 1)
-             (total-llm 0) (total-hits 0) (total-puts 0) (trace '()))
-    (let* ((res (step-graph-fleet fl incoming auto-archive?: auto-archive?))
-           (next-fl (.ref res 'fleet))
-           (effs (.ref res 'effects))
-           (llm-n (+ total-llm (.ref res 'llm-calls-emitted)))
-           (hit-n (+ total-hits (.ref res 'cas-hits-observed)))
-           (put-n (+ total-puts (.ref res 'cas-puts-emitted)))
-           (entry (.o (round)
-                      (active-count := (length (.ref next-fl 'active-drivers)))
-                      (archived-count := (length (.ref next-fl 'archived-actors)))
-                      (effects-count := (length effs))
-                      (llm-calls-emitted := (.ref res 'llm-calls-emitted))
-                      (cas-hits-observed := (.ref res 'cas-hits-observed))
-                      (cas-puts-emitted := (.ref res 'cas-puts-emitted))))
-           (next-trace (append trace (list entry))))
-      (if (or (null? effs) (>= round max-rounds))
-        (.o (:: @ GraphFleetRunTrace.)
-            (final-fleet := next-fl)
-            (final-step := res)
-            (rounds-executed := round)
-            (total-llm-calls := llm-n)
-            (total-cas-hits := hit-n)
-            (total-cas-puts := put-n)
-            (active-task-ids := (map driver-task-id (.ref next-fl 'active-drivers)))
-            (settled-task-ids := (map (lambda (a) (.ref a 'task-id)) (.ref next-fl 'archived-actors)))
-            (trace := next-trace))
-        (loop next-fl (effect-interpreter effs) (+ round 1) llm-n hit-n put-n next-trace)))))
+  (using ((initial-fleet :~ object?)
+          (effect-interpreter : :procedure)
+          (max-rounds : :fixnum)
+          (auto-archive? : :boolean))
+    (let loop ((fl initial-fleet) (incoming '()) (round 1)
+               (total-llm 0) (total-hits 0) (total-puts 0) (trace '()))
+      (let* ((res (step-graph-fleet fl incoming auto-archive?: auto-archive?))
+             (next-fl (.ref res 'fleet))
+             (effs (.ref res 'effects))
+             (llm-n (+ total-llm (.ref res 'llm-calls-emitted)))
+             (hit-n (+ total-hits (.ref res 'cas-hits-observed)))
+             (put-n (+ total-puts (.ref res 'cas-puts-emitted)))
+             (entry (.o (round)
+                        (active-count := (length (.ref next-fl 'active-drivers)))
+                        (archived-count := (length (.ref next-fl 'archived-actors)))
+                        (effects-count := (length effs))
+                        (llm-calls-emitted := (.ref res 'llm-calls-emitted))
+                        (cas-hits-observed := (.ref res 'cas-hits-observed))
+                        (cas-puts-emitted := (.ref res 'cas-puts-emitted))))
+             (next-trace (append trace (list entry))))
+        (if (or (null? effs) (>= round max-rounds))
+          (.o (:: @ GraphFleetRunTrace.)
+              (final-fleet := next-fl)
+              (final-step := res)
+              (rounds-executed := round)
+              (total-llm-calls := llm-n)
+              (total-cas-hits := hit-n)
+              (total-cas-puts := put-n)
+              (active-task-ids := (map driver-task-id (.ref next-fl 'active-drivers)))
+              (settled-task-ids := (map (lambda (a) (.ref a 'task-id)) (.ref next-fl 'archived-actors)))
+              (trace := next-trace))
+          (loop next-fl (effect-interpreter effs) (+ round 1) llm-n hit-n put-n next-trace))))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 5. Inert Snapshots & Declarative UTF-8 Wire Serialization
 ;;; ---------------------------------------------------------------------------
 
-(def (fleet->inert-snapshot fleet-or-run)
+(def (fleet->inert-snapshot (fleet-or-run :~ object?))
   (let ((fleet (unwrap-fleet fleet-or-run)))
     (.o (:: @ GraphFleetSnapshot.)
         (active-entries :=
@@ -527,12 +555,12 @@
         (focused-task-id := (.ref fleet 'focused-task-id))
         (round-count := (.ref fleet 'round-count)))))
 
-(def (restore-detour base-actor dmode dnode)
+(def (restore-detour (base-actor :~ task-actor?) (dmode : :symbol) dnode)
   (if (eq? dmode 'mainline)
     base-actor
     (.ref (enter-task-actor-detour base-actor dmode (or dnode "restored-detour")) 'actor)))
 
-(def (inert-snapshot->fleet snap)
+(def (inert-snapshot->fleet (snap :~ object?))
   (make-graph-fleet-state
    (map (lambda (e)
           (let* ((trunk (inert-snapshot->trunk (.ref e 'trunk-snapshot)))
@@ -556,10 +584,10 @@
    focused-task-id: (.ref snap 'focused-task-id)
    round-count: (.ref snap 'round-count)))
 
-(def (ob->wire o)
+(def (ob->wire (o :~ object?))
   (wire-rows o (obligation-id "ob") (title "") (required-evidence-ids '())
              (depends-on '()) (active-defeaters '()) (premise-ids '())))
-(def (wire->ob a)
+(def (wire->ob (a : :list))
   (make-obligation (wire-ref a 'obligation-id "ob-restored")
                    title: (wire-ref a 'title "")
                    required-evidence-ids: (wire-ref a 'required-evidence-ids '())
@@ -567,21 +595,21 @@
                    active-defeaters: (wire-ref a 'active-defeaters '())
                    premise-ids: (wire-ref a 'premise-ids '())))
 
-(def (ev->wire e)
+(def (ev->wire (e :~ object?))
   (wire-rows e (evidence-id "ev") (payload "") (cut 1) (premise-ids '())
              (origin-tier 'observed-fact) (endorsed? #t) (retracted? #f)))
-(def (wire->ev a)
+(def (wire->ev (a : :list))
   (make-evidence-fact (wire-ref a 'evidence-id "ev-restored") (wire-ref a 'payload "")
                       cut: (wire-ref a 'cut 1) premise-ids: (wire-ref a 'premise-ids '())
                       origin-tier: (wire-ref a 'origin-tier 'observed-fact)
                       endorsed?: (wire-ref a 'endorsed? #t) retracted?: (wire-ref a 'retracted? #f)))
 
-(def (det-task->wire t)
+(def (det-task->wire (t :~ object?))
   (wire-rows t (task-id "det") (obligation-id "ob") (produces-evidence-id "ev") (input "")
              (required-evidence-ids '()) (premise-ids '()) (depends-on-tasks '())
              (read-footprint '()) (write-footprint '())
              (effect-class 'pure-cas) (env-digest "sha256:default-env")))
-(def (wire->det-task a)
+(def (wire->det-task (a : :list))
   (make-deterministic-task-node
    (wire-ref a 'task-id "det-restored") (wire-ref a 'obligation-id "ob-restored")
    (wire-ref a 'produces-evidence-id "ev-restored") 'restored-flow (wire-ref a 'input "")
@@ -591,33 +619,33 @@
    effect-class: (wire-ref a 'effect-class 'pure-cas)
    env-digest: (wire-ref a 'env-digest "sha256:default-env")))
 
-(def (inbox->wire i) (wire-rows i (kind 'diagnostic) (task-id "") (detail "")))
-(def (wire->inbox a)
+(def (inbox->wire (i :~ object?)) (wire-rows i (kind 'diagnostic) (task-id "") (detail "")))
+(def (wire->inbox (a : :list))
   (.o (kind := (wire-ref a 'kind 'diagnostic))
       (task-id := (wire-ref a 'task-id ""))
       (detail := (wire-ref a 'detail ""))))
 
-(def (hyp->wire h)
+(def (hyp->wire (h :~ object?))
   (wire-rows h (hypothesis-id "H?") (claim "") (evidence-lineage '())
              (contradictions '()) (open-questions '())))
-(def (wire->hyp a)
+(def (wire->hyp (a : :list))
   (make-competing-hypothesis
    (wire-ref a 'hypothesis-id "H?") (wire-ref a 'claim "")
    evidence-lineage: (wire-ref a 'evidence-lineage '())
    contradictions: (wire-ref a 'contradictions '())
    open-questions: (wire-ref a 'open-questions '())))
 
-(def (branch->wire b)
+(def (branch->wire (b :~ object?))
   (wire-rows b (branch-id "B?") (question "") (proposer 'investigator)
              (endpoint "openai/gpt-marlin") (evidence-refs '())))
-(def (wire->branch a)
+(def (wire->branch (a : :list))
   (make-hypothesis-branch-proposal
    (wire-ref a 'branch-id "B?") (wire-ref a 'question "")
    proposer: (wire-ref a 'proposer 'investigator)
    endpoint: (wire-ref a 'endpoint "openai/gpt-marlin")
    evidence-refs: (wire-ref a 'evidence-refs '())))
 
-(def (graph->wire g)
+(def (graph->wire (g :~ object?))
   (wire-rows g
              ((obligations (map ob->wire (.ref g 'obligations)))
               (evidence (map ev->wire (.ref g 'evidence)))
@@ -625,7 +653,7 @@
               (human-inbox (map inbox->wire (opt-ref g 'human-inbox '()))))
              (graph-id "g") (cut 1) (completed-tasks '())
              (cedar-grant-live? #t) (mcp-manifest-healthy? #t)))
-(def (wire->graph a)
+(def (wire->graph (a : :list))
   (foldl (lambda (item g) (obligation-graph-add-human-inbox g item))
          (make-obligation-graph
           (wire-ref a 'graph-id "g-restored") cut: (wire-ref a 'cut 1)
@@ -637,11 +665,11 @@
           mcp-manifest-healthy?: (wire-ref a 'mcp-manifest-healthy? #t))
          (map wire->inbox (wire-ref a 'human-inbox '()))))
 
-(def (ctx->wire c)
+(def (ctx->wire (c :~ object?))
   (wire-rows c (context-cut 1) (kv-prefix-digest "sha256:unbound")
              (disclosure-depth 'L1) (has-active-defeater? #f)
              (sandbox-admitted? #t) (cedar-handoff-valid? #t)))
-(def (wire->ctx a)
+(def (wire->ctx (a : :list))
   (.o (context-cut := (wire-ref a 'context-cut 1))
       (kv-prefix-digest := (wire-ref a 'kv-prefix-digest "sha256:unbound"))
       (disclosure-depth := (wire-ref a 'disclosure-depth 'L1))
@@ -649,7 +677,7 @@
       (sandbox-admitted? := (wire-ref a 'sandbox-admitted? #t))
       (cedar-handoff-valid? := (wire-ref a 'cedar-handoff-valid? #t))))
 
-(def (archived->wire a)
+(def (archived->wire (a :~ object?))
   (let ((g (opt-ref a 'obligation-graph #f)) (c (opt-ref a 'governed-context #f)))
     (wire-rows a
                ((obligation-graph (and (object? g) (graph->wire g)))
@@ -661,7 +689,7 @@
                (scope-mode 'project) (scope-ids '("scope-main")) (fencing-epoch 1)
                (kv-prefix-digest "sha256:unbound") (shared-context-cut 1)
                (apex-obligation-id "ob-archived") (status 'done))))
-(def (wire->archived a)
+(def (wire->archived (a : :list))
   (let ((gw (wire-ref a 'obligation-graph #f)) (cw (wire-ref a 'governed-context #f)))
     (.o (task-id := (wire-ref a 'task-id "archived"))
         (title := (wire-ref a 'title "archived"))
@@ -680,7 +708,7 @@
         (branch-proposals := (map wire->branch (wire-ref a 'branch-proposals '())))
         (hypothesis-matrix := #f))))
 
-(def (fleet->wire-string fleet-or-run)
+(def (fleet->wire-string (fleet-or-run :~ object?)) => :string
   (let* ((fleet (unwrap-fleet fleet-or-run))
          (active-wires
           (map (lambda (st)
@@ -713,10 +741,11 @@
                 (cons 'archived (map archived->wire (.ref fleet 'archived-actors)))
                 (cons 'peek-set (.ref fleet 'peek-set))
                 (cons 'focused-task-id (.ref fleet 'focused-task-id))
-                (cons 'round-count (.ref fleet 'round-count)))))
-    (call-with-output-string (lambda (port) (write wire-sexp port)))))
+                (cons 'round-count (.ref fleet 'round-count))))
+         (s (call-with-output-string (lambda (port) (write wire-sexp port)))))
+    (using (s : :string) s)))
 
-(def (wire-string->fleet wire-str)
+(def (wire-string->fleet (wire-str : :string))
   (let ((parsed (call-with-input-string wire-str read)))
     (unless (and (pair? parsed) (eq? (car parsed) 'fleet-wire-v1))
       (error "wire-string->fleet: invalid fleet-wire-v1 header" parsed))
@@ -757,7 +786,7 @@
        focused-task-id: (wire-ref alist 'focused-task-id #f)
        round-count: (wire-ref alist 'round-count 0)))))
 
-(def (plan-fleet-cas-checkpoint fleet-or-run cas-key)
+(def (plan-fleet-cas-checkpoint (fleet-or-run :~ object?) (cas-key : :string))
   (make-cas-put-effect
    (string-append "fleet-checkpoint:" cas-key) cas-key (fleet->wire-string fleet-or-run)))
 
@@ -771,7 +800,7 @@
 ;;; 6. Marlin Declarative Workbench Tab Projection
 ;;; ---------------------------------------------------------------------------
 
-(def (project-fleet->workbench-projection fleet-or-run)
+(def (project-fleet->workbench-projection (fleet-or-run :~ object?))
   (let* ((fleet (unwrap-fleet fleet-or-run))
          (active-tabs
           (map (lambda (st)

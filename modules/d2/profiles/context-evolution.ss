@@ -16,7 +16,7 @@
       start: 0 end: 0 as-of: 0))
 
 ;;; Internal projection only: public inputs are POO objects with named slots.
-(def (source-rows objects slots)
+(def (source-rows (objects : :list) (slots : :list)) => :list
   (map (lambda (value) (map (lambda (slot) (.ref value slot)) slots)) objects))
 
 (def (context-evolution-evaluate input)
@@ -106,5 +106,5 @@
       (Window W V S Start End AsOf))
     (bounds 256 512 1024))))
 
-(def (context-evolution-rows result relation)
+(def (context-evolution-rows result (relation : :symbol))
   ((.ref result 'rows-of) relation))

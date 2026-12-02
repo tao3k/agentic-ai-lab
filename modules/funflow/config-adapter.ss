@@ -21,30 +21,32 @@
         yuanxu-funflow-poo-checks->cicd-checks
         yuanxu-funflow-poo-pipeline->check-map)
 
-(def (yuanxu-funflow-require message ok? value)
+(def (yuanxu-funflow-require (message : :string) ok? value)
   (if ok?
     (void)
     (error message value)))
 
-(def (yuanxu-funflow-symbol-list? values)
-  (cond
-   ((null? values) #t)
-   ((and (pair? values)
-         (symbol? (car values)))
-    (yuanxu-funflow-symbol-list? (cdr values)))
-   (else #f)))
+(def (yuanxu-funflow-symbol-list? vals) => :boolean
+  (if (let loop ((rest vals))
+        (cond
+         ((null? rest) #t)
+         ((and (pair? rest)
+               (symbol? (car rest)))
+          (loop (cdr rest)))
+         (else #f)))
+    #t #f))
 
-(def (yuanxu-funflow-optional-metadata/tail key value tail)
+(def (yuanxu-funflow-optional-metadata/tail (key : :symbol) value (tail : :list)) => :list
   (if value
     (cons (cons key value) tail)
     tail))
 
-(def (yuanxu-funflow-list-metadata/tail key values tail)
-  (if (null? values)
+(def (yuanxu-funflow-list-metadata/tail (key : :symbol) (vals : :list) (tail : :list)) => :list
+  (if (null? vals)
     tail
-    (cons (cons key values) tail)))
+    (cons (cons key vals) tail)))
 
-(def (yuanxu-funflow-poo-check-metadata check)
+(def (yuanxu-funflow-poo-check-metadata check) => :list
   (let ((dependency-refs (.ref check 'dependency-refs))
         (metadata (.ref check 'metadata)))
     (yuanxu-funflow-require

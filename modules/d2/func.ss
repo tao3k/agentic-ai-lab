@@ -22,15 +22,15 @@
 
 ;;; D2 is the output syntax. Only serialize admitted derived rows;
 ;;; this projection neither repeats graph traversal nor writes files.
-(def (quoted value port) (write (if (symbol? value) (symbol->string value) value) port))
-(def (row<? a b)
+(def (quoted value (port : :port)) (write (if (symbol? value) (symbol->string value) value) port))
+(def (row<? a b) => :boolean
   (string<? (call-with-output-string "" (lambda (p) (write a p)))
             (call-with-output-string "" (lambda (p) (write b p)))))
 (def (d2-source-for-config config-value)
   (let (direction (.ref config-value 'direction))
     (unless (memq direction '(right left up down)) (error "invalid D2 layout direction" direction))
     (lambda (view) (d2-source view direction))))
-(def (d2-source view (direction 'right))
+(def (d2-source view (direction : :symbol := 'right))
   (call-with-output-string ""
     (lambda (port)
       (display "# ASCENT Scheme projection; no layout coordinates.\ndirection: " port)

@@ -9,7 +9,6 @@
 (import (only-in :clan/poo/object .o .ref object?)
         :tao3k/agentic-ai-lab/modules/query/semantic/organization-bundle)
 
-;; : (-> AgenticAILabOrganizationBundle AgenticAILabOrganizationBundleContract)
 (def (agentic-ai-lab-organization-bundle->contract bundle)
   (let ((canonical-value (agentic-ai-lab-organization-bundle-normalize bundle))
         (identity-value (agentic-ai-lab-organization-bundle-identity bundle)))
@@ -18,16 +17,16 @@
         (canonical canonical-value)
         (identity identity-value))))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-organization-bundle-contract? value)
-  (and (object? value)
-       (with-catch
-        (lambda (_failure) #f)
-        (lambda ()
-          (eq? (.ref value 'kind)
-               'agentic-ai-lab.organization-bundle.contract.v1)))))
+(def (agentic-ai-lab-organization-bundle-contract? value) => :boolean
+  (if (and (object? value)
+           (with-catch
+            (lambda (_failure) #f)
+            (lambda ()
+              (eq? (.ref value 'kind)
+                   'agentic-ai-lab.organization-bundle.contract.v1))))
+    #t
+    #f))
 
-;; : (-> AgenticAILabOrganizationBundleContract Symbol Object)
 (def (agentic-ai-lab-organization-bundle-contract-ref contract slot)
   (unless (agentic-ai-lab-organization-bundle-contract? contract)
     (error "expected organization Bundle contract" contract))

@@ -55,22 +55,22 @@
         sweep-org-workspace-upstream-invalidation)
 
 (def (rebuild-session-from-cached-compiled
-      (workspace-root : :string)
+      workspace-root
       t2-entry
       catalog
-      (evidence :~ list?)
-      (case-signals :~ list?)
-      (focus-property-ids :~ list?)
-      (drill-downs :~ list?)
-      (viewer-actor-id :? :string)
-      (max-disclosed-bytes :? :fixnum)
-      (cut : :fixnum)
-      (generation : :fixnum)
-      external-attestations: (external-attestations :~ list? := '())
-      query-valid-time: (query-valid-time :? :fixnum := #f)
-      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
-      bitemporal-mutations: (bitemporal-mutations :~ list? := '())
-      ledger-mode: (ledger-mode : :symbol := 'inline))
+      evidence
+      case-signals
+      focus-property-ids
+      drill-downs
+      viewer-actor-id
+      max-disclosed-bytes
+      cut
+      generation
+      external-attestations: (external-attestations '())
+      query-valid-time: (query-valid-time #f)
+      query-knowledge-time: (query-knowledge-time #f)
+      bitemporal-mutations: (bitemporal-mutations '())
+      ledger-mode: (ledger-mode 'inline))
   (let* ((reader (make-confined-org-file-reader workspace-root))
          (canonical-entry (.ref t2-entry 'entry-path))
          (ig (.ref t2-entry 'import-graph))
@@ -143,25 +143,25 @@
 ;;; When `session-cache:` is provided, reuses Tier-1 (exact session) or Tier-2
 ;;; (compiled graph) ONLY after verifying every file's live on-disk SHA-256 digest!
 (def (open-org-workspace-session
-      (workspace-root : :string)
-      (entry-rel-path : :string)
-      catalog: (catalog : :t := DefaultOrgContractCatalog)
-      extra-contract-definitions: (extra-contract-definitions :~ list? := '())
-      evidence: (evidence :~ list? := '())
-      case-signals: (case-signals :~ list? := '())
-      focus-property-ids: (focus-property-ids :~ list? := '())
-      defeater-property-ids: (defeater-property-ids :~ list? := '())
-      drill-downs: (drill-downs :~ list? := '())
-      viewer-actor-id: (viewer-actor-id :? :string := #f)
-      max-disclosed-bytes: (max-disclosed-bytes :? :fixnum := #f)
-      external-attestations: (external-attestations :~ list? := '())
-      query-valid-time: (query-valid-time :? :fixnum := #f)
-      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
-      bitemporal-mutations: (bitemporal-mutations :~ list? := '())
-      ledger-mode: (ledger-mode : :symbol := 'inline)
-      cut: (cut : :fixnum := 1)
-      generation: (generation : :fixnum := 1)
-      session-cache: (session-cache : :t := #f))
+      workspace-root
+      entry-rel-path
+      catalog: (catalog DefaultOrgContractCatalog)
+      extra-contract-definitions: (extra-contract-definitions '())
+      evidence: (evidence '())
+      case-signals: (case-signals '())
+      focus-property-ids: (focus-property-ids '())
+      defeater-property-ids: (defeater-property-ids '())
+      drill-downs: (drill-downs '())
+      viewer-actor-id: (viewer-actor-id #f)
+      max-disclosed-bytes: (max-disclosed-bytes #f)
+      external-attestations: (external-attestations '())
+      query-valid-time: (query-valid-time #f)
+      query-knowledge-time: (query-knowledge-time #f)
+      bitemporal-mutations: (bitemporal-mutations '())
+      ledger-mode: (ledger-mode 'inline)
+      cut: (cut 1)
+      generation: (generation 1)
+      session-cache: (session-cache #f))
   (let* ((tier1-eligible? (and (null? external-attestations)
                                (not (fixnum? query-valid-time))
                                (not (fixnum? query-knowledge-time))
@@ -253,13 +253,13 @@
 ;;; + POSIX atomic CAS rename, then reloads the verified live session from disk.
 (def (commit-org-workspace-session-writeback!
       journal
-      (workspace-root : :string)
-      (session :~ org-context-session?)
-      (actor :~ task-actor?)
-      (writeback-receipt :~ org-writeback-receipt?)
-      cedar-handoff: (cedar-handoff : :t := #f)
-      sandbox-admission: (sandbox-admission : :t := #f)
-      simulate-crash-before-disk-rename?: (simulate-crash-before-disk-rename? : :boolean := #f))
+      workspace-root
+      session
+      actor
+      writeback-receipt
+      cedar-handoff: (cedar-handoff #f)
+      sandbox-admission: (sandbox-admission #f)
+      simulate-crash-before-disk-rename?: (simulate-crash-before-disk-rename? #f))
   (cond
    ((not (.ref writeback-receipt 'accepted?))
     (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-commit-result.v1)
@@ -354,14 +354,14 @@
 ;;; and reloads the verified `OrgContextSession.` when converged or rolled forward.
 (def (recover-org-workspace-session!
       journal
-      (workspace-root : :string)
-      (entry-rel-path : :string)
-      catalog: (catalog : :t := DefaultOrgContractCatalog)
-      extra-contract-definitions: (extra-contract-definitions :~ list? := '())
-      evidence: (evidence :~ list? := '())
-      case-signals: (case-signals :~ list? := '())
-      focus-property-ids: (focus-property-ids :~ list? := '())
-      session-cache: (session-cache : :t := #f))
+      workspace-root
+      entry-rel-path
+      catalog: (catalog DefaultOrgContractCatalog)
+      extra-contract-definitions: (extra-contract-definitions '())
+      evidence: (evidence '())
+      case-signals: (case-signals '())
+      focus-property-ids: (focus-property-ids '())
+      session-cache: (session-cache #f))
   (let ((rec (durable-trunk-recover-org-writeback journal workspace-root entry-rel-path)))
     (if (not (.ref rec 'recovered?))
       (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-recovery-session.v1)
@@ -389,11 +389,11 @@
     (using (s : :string)
       s)))
 
-(def (split-csv-nonempty (raw : :string))
+(def (split-csv-nonempty (raw : :string)) => :list
   (filter (lambda (s) (not (string-empty? s)))
           (map string-trim (string-split raw #\,))))
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key)) (.ref obj key) default))
 
 ;;; All-or-nothing multi-worktree concurrent Org fleet rebase & atomic SQLite WAL
@@ -405,16 +405,16 @@
 ;;;   - On full admission: atomically commits merged result via `commit-org-workspace-session-writeback!`.
 (def (commit-org-workspace-fleet-proposals!
       journal
-      (workspace-root : :string)
-      (session :~ org-context-session?)
-      (coordinator-actor :~ task-actor?)
-      (proposals :~ list?)
-      live-actors: (live-actors :~ list? := '())
-      cedar-handoff: (cedar-handoff : :t := #f)
-      sandbox-admission: (sandbox-admission : :t := #f)
-      now: (now : :fixnum := 0)
-      max-proposer-role: (max-proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
-      simulate-crash-before-disk-rename?: (simulate-crash-before-disk-rename? : :boolean := #f))
+      workspace-root
+      session
+      coordinator-actor
+      proposals
+      live-actors: (live-actors '())
+      cedar-handoff: (cedar-handoff #f)
+      sandbox-admission: (sandbox-admission #f)
+      now: (now 0)
+      max-proposer-role: (max-proposer-role 'observed-fact)
+      simulate-crash-before-disk-rename?: (simulate-crash-before-disk-rename? #f))
   (let* ((ig (.ref session 'import-graph))
          (live-imp (and (object? ig) (.slot? ig 'import-digest) (.ref ig 'import-digest)))
          (rebase (reconcile-concurrent-org-writebacks
@@ -521,18 +521,18 @@
 ;;; on disk through `governed-durable-org-claim-writeback` + SQLite WAL + CAS rename.
 (def (claim-org-workspace-anchor!
       journal
-      (workspace-root : :string)
-      (session :~ org-context-session?)
-      (actor :~ task-actor?)
-      (node-id : :string)
-      (actor-id : :string)
-      (worktree : :string)
-      (lease-epoch : :fixnum)
-      now: (now : :fixnum := 0)
-      ttl: (ttl : :fixnum := 120)
-      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
-      cedar-handoff: (cedar-handoff : :t := #f)
-      sandbox-admission: (sandbox-admission : :t := #f))
+      workspace-root
+      session
+      actor
+      node-id
+      actor-id
+      worktree
+      lease-epoch
+      now: (now 0)
+      ttl: (ttl 120)
+      proposer-role: (proposer-role 'observed-fact)
+      cedar-handoff: (cedar-handoff #f)
+      sandbox-admission: (sandbox-admission #f))
   (let* ((wb (governed-durable-org-claim-writeback
               (.ref session 'entry-path)
               (.ref session 'entry-org-text)
@@ -575,20 +575,20 @@
 ;;; `governed-durable-org-handover-writeback` + SQLite WAL + CAS rename.
 (def (handover-org-workspace-anchor!
       journal
-      (workspace-root : :string)
-      (session :~ org-context-session?)
-      (actor :~ task-actor?)
-      (node-id : :string)
-      (from-actor-id : :string)
-      (next-actor-id : :string)
-      (next-worktree : :string)
-      (next-lease-epoch : :fixnum)
-      custody-oid: (custody-oid : :string := "custody:transfer")
-      now: (now : :fixnum := 0)
-      ttl: (ttl : :fixnum := 120)
-      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
-      cedar-handoff: (cedar-handoff : :t := #f)
-      sandbox-admission: (sandbox-admission : :t := #f))
+      workspace-root
+      session
+      actor
+      node-id
+      from-actor-id
+      next-actor-id
+      next-worktree
+      next-lease-epoch
+      custody-oid: (custody-oid "custody:transfer")
+      now: (now 0)
+      ttl: (ttl 120)
+      proposer-role: (proposer-role 'observed-fact)
+      cedar-handoff: (cedar-handoff #f)
+      sandbox-admission: (sandbox-admission #f))
   (let* ((wb (governed-durable-org-handover-writeback
               (.ref session 'entry-path)
               (.ref session 'entry-org-text)
@@ -634,11 +634,11 @@
 ;;; paths via native `gerbil-ascent` transitive import-DAG reachability
 ;;; (`propagate-upstream-org-change`), leaving unaffected work files untouched.
 (def (sweep-org-workspace-upstream-invalidation
-      (workspace-root : :string)
-      (entry-rel-paths :~ list?)
-      (updated-org-paths :~ list?)
-      catalog: (catalog : :t := DefaultOrgContractCatalog)
-      extra-contract-definitions: (extra-contract-definitions :~ list? := '()))
+      workspace-root
+      entry-rel-paths
+      updated-org-paths
+      catalog: (catalog DefaultOrgContractCatalog)
+      extra-contract-definitions: (extra-contract-definitions '()))
   (let* ((bindings
           (map (lambda (ep)
                  (let ((ig (resolve-org-import-graph-from-workspace

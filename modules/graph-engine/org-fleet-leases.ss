@@ -45,7 +45,7 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
@@ -59,7 +59,7 @@
       (fx+ n 0)
       default)))
 
-(def (index-strings (ids :~ list?))
+(def (index-strings (ids : :list))
   (let* ((uniq (delete-duplicates/hash ids))
          (id->idx (make-hash-table))
          (idx->id (make-vector (length uniq))))
@@ -78,16 +78,17 @@
 
 
 (def (org-upstream-invalidation-report? v) => :boolean
-  (and (object? v)
-       (every (lambda (k) (.slot? v k))
-              '(kind updated-paths invalidated-actors unaffected-actors
-                bitemporal-events action-authorized?))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-upstream-invalidation-report.v1)
-       (list? (.ref v 'updated-paths))
-       (list? (.ref v 'invalidated-actors))
-       (list? (.ref v 'unaffected-actors))
-       (list? (.ref v 'bitemporal-events))
-       (eq? (.ref v 'action-authorized?) #f)))
+  (if (and (object? v)
+           (every (lambda (k) (.slot? v k))
+                  '(kind updated-paths invalidated-actors unaffected-actors
+                    bitemporal-events action-authorized?))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-upstream-invalidation-report.v1)
+           (list? (.ref v 'updated-paths))
+           (list? (.ref v 'invalidated-actors))
+           (list? (.ref v 'unaffected-actors))
+           (list? (.ref v 'bitemporal-events))
+           (eq? (.ref v 'action-authorized?) #f))
+    #t #f))
 
 (define-type (OrgUpstreamInvalidationReportType @ Type.)
   .element?: org-upstream-invalidation-report?)
@@ -145,7 +146,7 @@
 
 ;;; Extracts active `:OWNER_ACTOR:` / `:CLAIM_STATE:` leases natively from Orgize
 ;;; properties (active iff `CLAIM_STATE = "claimed-active"` and `now < heartbeat + ttl`).
-(def (extract-org-active-leases (org-text : :string) (now : :fixnum := 0))
+(def (extract-org-active-leases (org-text : :string) (now : :fixnum := 0)) => :list
   (let* ((view (org-source-element-graph org-text))
          (field-of (org-element-graph-field-of view))
          (headlines
@@ -183,7 +184,7 @@
 
 ;;; Resolves the exact target anchor IDs touched by an official Orgize `org-edit-op?`.
 ;;; Fail-Closed: returns `(values #f reason)` on any non-op or ambiguous target!
-(def (resolve-edit-op-targets op hierarchy)
+(def (resolve-edit-op-targets op (hierarchy :~ object?))
   (cond
    ((not (org-edit-op? op))
     (values #f 'invalid-org-edit-op))
@@ -237,8 +238,8 @@
 ;;;     bitemporal `advance-cut` / `defeater-discovered` events.
 ;;;   - Independent actors are guaranteed untouched (`unaffected-actors`).
 (def (propagate-upstream-org-change
-      (actor-bindings :~ list?)
-      (updated-org-paths :~ list?))
+      (actor-bindings : :list)
+      (updated-org-paths : :list))
   (let* ((norm-updated
           (delete-duplicates/hash
            (map (lambda (p) (normalize-confined-org-path "" p)) updated-org-paths)))
@@ -356,11 +357,11 @@
 ;;; conflict, active ObligationGraph defeater, `blocker-active` detour, or stale
 ;;; `OrgImportGraph.` digest exists.
 (def (can-archive-org-governed-actor?
-      (actor :~ task-actor?)
-      (obligation-graph :~ obligation-graph?)
-      pending-org-conflicts: (pending-org-conflicts :~ list? := '())
-      actor-import-digest: (actor-import-digest :? :string := #f)
-      live-import-digest: (live-import-digest :? :string := #f))
+      actor
+      obligation-graph
+      pending-org-conflicts: (pending-org-conflicts '())
+      actor-import-digest: (actor-import-digest #f)
+      live-import-digest: (live-import-digest #f))
   (let ((reasons '()))
     (when (pair? pending-org-conflicts)
       (set! reasons (cons 'unresolved-org-writeback-conflicts reasons)))

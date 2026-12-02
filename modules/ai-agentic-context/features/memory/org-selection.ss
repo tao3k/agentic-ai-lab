@@ -25,11 +25,11 @@
 (export agentic-ai-lab-memory-org-select
         agentic-ai-lab-memory-org-selection?)
 
-(def (agentic-ai-lab-memory-org-nonempty-string? value)
-  (and (string? value) (> (string-length value) 0)))
+(def (agentic-ai-lab-memory-org-nonempty-string? value) => :boolean
+  (if (and (string? value) (> (string-length value) 0)) #t #f))
 
-(def (agentic-ai-lab-memory-org-record-id? value)
-  (and (integer? value) (>= value 0)))
+(def (agentic-ai-lab-memory-org-record-id? value) => :boolean
+  (if (and (integer? value) (>= value 0)) #t #f))
 
 ;;; The result is a source-scoped proposal, not a parser, memory snapshot,
 ;;; semantic admission, or published head. The host must attest that graph
@@ -97,6 +97,8 @@
           (semantic-admitted? #f)
           (memory-published? #f)))))
 
-(def (agentic-ai-lab-memory-org-selection? value)
-  (and (object? value)
-       (eq? (.ref value 'kind) 'agentic-ai-lab.memory-core.org-selection)))
+(def (agentic-ai-lab-memory-org-selection? value) => :boolean
+  (if (and (object? value)
+           (eq? (.ref value 'kind) 'agentic-ai-lab.memory-core.org-selection))
+    #t
+    #f))

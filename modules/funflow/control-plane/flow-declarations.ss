@@ -49,29 +49,31 @@
 ;;; Descriptor supers are a pair-tree on purpose: gerbil-poo flattens supers
 ;;; before C4 linearization, so extension descriptors can add role parents
 ;;; without this module reimplementing inheritance order.
-;; : (-> [Role] [Role])
-(def (flow-declaration-descriptor-supers role-supers)
+(def (flow-declaration-descriptor-supers (role-supers : :list)) => :list
   (cons flow-declaration-descriptor-prototype role-supers))
 
 ;;; Boundary: make flow declaration descriptor is the policy-visible edge for
 ;;; core behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Symbol Symbol PlannerPolicy ExtensionPolicy [Role] FlowDeclarationDescriptor)
 (def (make-flow-declaration-descriptor descriptor-name descriptor-kind descriptor-planner descriptor-extension-policy . maybe-role-supers)
-  (let (role-supers (if (null? maybe-role-supers) '() (car maybe-role-supers)))
-    (poo-core-role-object
-     (slots ((name descriptor-name)
-             (declaration-kind descriptor-kind)
-             (planner descriptor-planner)
-             (extension-policy descriptor-extension-policy)
-             (responsibility
-              (list 'flow-declaration descriptor-kind descriptor-planner))))
-     (supers (flow-declaration-descriptor-supers role-supers)))))
+  (using ((descriptor-name : :symbol)
+          (descriptor-kind : :symbol)
+          (descriptor-planner : :symbol)
+          (descriptor-extension-policy : :symbol))
+    (let (role-supers (if (null? maybe-role-supers) '() (car maybe-role-supers)))
+      (poo-core-role-object
+       (slots ((name descriptor-name)
+               (declaration-kind descriptor-kind)
+               (planner descriptor-planner)
+               (extension-policy descriptor-extension-policy)
+               (responsibility
+                (list 'flow-declaration descriptor-kind descriptor-planner))))
+       (supers (flow-declaration-descriptor-supers role-supers))))))
 
-;; : (-> FlowDeclarationDescriptorCandidate Boolean)
-(def (flow-declaration-descriptor? descriptor)
-  (and (object? descriptor)
-       (eq? (.@ descriptor kind) 'flow-declaration)))
+(def (flow-declaration-descriptor? descriptor) => :boolean
+  (if (and (object? descriptor)
+           (eq? (.@ descriptor kind) 'flow-declaration))
+    #t #f))
 
 ;;; Flow declaration registries are immutable extension bundles. Strategy code
 ;;; can consume a registry without knowing which module contributed descriptors.
@@ -83,8 +85,7 @@
            (extension-policy 'immutable-registry)))
    (supers flow-role)))
 
-;; : (-> Symbol [FlowDeclarationDescriptor] FlowDeclarationRegistry)
-(def (make-flow-declaration-registry registry-name registry-descriptors)
+(def (make-flow-declaration-registry (registry-name : :symbol) (registry-descriptors : :list))
   (poo-core-role-object
    (slots ((name registry-name)
            (descriptors registry-descriptors)
@@ -92,21 +93,19 @@
             (list 'flow-declaration-registry registry-name))))
    (supers flow-declaration-registry-prototype)))
 
-;; : (-> FlowDeclarationRegistryCandidate Boolean)
-(def (flow-declaration-registry? registry)
-  (and (object? registry)
-       (eq? (.@ registry kind) 'flow-declaration-registry)))
+(def (flow-declaration-registry? registry) => :boolean
+  (if (and (object? registry)
+           (eq? (.@ registry kind) 'flow-declaration-registry))
+    #t #f))
 
-;; : (-> FlowDeclarationRegistry Symbol)
-(def (flow-declaration-registry-name registry)
+(def (flow-declaration-registry-name (registry :~ flow-declaration-registry?))
   (.@ registry name))
 
-;; : (-> FlowDeclarationRegistry [FlowDeclarationDescriptor])
-(def (flow-declaration-registry-descriptors registry)
+(def (flow-declaration-registry-descriptors (registry :~ flow-declaration-registry?))
   (.@ registry descriptors))
 
-;; : (-> FlowDeclarationRegistry FlowDeclarationDescriptor FlowDeclarationRegistry)
-(def (flow-declaration-registry-extend registry descriptor)
+(def (flow-declaration-registry-extend (registry :~ flow-declaration-registry?)
+                                       (descriptor :~ flow-declaration-descriptor?))
   (make-flow-declaration-registry
    (flow-declaration-registry-name registry)
    (append (flow-declaration-registry-descriptors registry)
@@ -143,31 +142,25 @@
 (def flow-declaration-descriptors
   (flow-declaration-registry-descriptors default-flow-declaration-registry))
 
-;; : (-> FlowDeclarationDescriptor Symbol)
-(def (flow-declaration-name descriptor)
+(def (flow-declaration-name (descriptor :~ flow-declaration-descriptor?))
   (.@ descriptor name))
 
-;; : (-> FlowDeclarationDescriptor Symbol)
-(def (flow-declaration-kind descriptor)
+(def (flow-declaration-kind (descriptor :~ flow-declaration-descriptor?))
   (.@ descriptor declaration-kind))
 
-;; : (-> FlowDeclarationDescriptor PlannerPolicy)
-(def (flow-declaration-planner descriptor)
+(def (flow-declaration-planner (descriptor :~ flow-declaration-descriptor?))
   (.@ descriptor planner))
 
-;; : (-> FlowDeclarationDescriptor ExtensionPolicy)
-(def (flow-extension-policy descriptor)
+(def (flow-extension-policy (descriptor :~ flow-declaration-descriptor?))
   (.@ descriptor extension-policy))
 
-;; : (-> FlowDeclarationDescriptor Symbol Value Value)
-(def (flow-declaration-capability descriptor slot default)
+(def (flow-declaration-capability (descriptor :~ flow-declaration-descriptor?) (slot : :symbol) default)
   (role-slot/default descriptor slot default))
 
 ;;; Boundary: find flow declaration is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Symbol [FlowDeclarationDescriptor] MaybeFlowDeclarationDescriptor)
-(def (find-flow-declaration kind descriptors)
+(def (find-flow-declaration (kind : :symbol) (descriptors : :list))
   (cond
    ((null? descriptors) #f)
    ((eq? kind (flow-declaration-kind (car descriptors))) (car descriptors))
@@ -183,8 +176,7 @@
   (fields ((registry (flow-declaration-registry-name registry))
            (kind kind))))
 
-;; : (-> FlowDeclarationRegistry Symbol FlowDeclarationDescriptor)
-(def (flow-declaration-for-kind-in registry kind)
+(def (flow-declaration-for-kind-in (registry :~ flow-declaration-registry?) (kind : :symbol))
   (let ((descriptor (find-flow-declaration
                      kind
                      (flow-declaration-registry-descriptors registry))))

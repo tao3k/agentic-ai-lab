@@ -7,7 +7,7 @@
 ;;; Boundary: sandbox profile resolution, config, and profile collection build.
 
 (import :gerbil/core
-        (only-in :clan/poo/object .o .ref .slot? .extend $constant-slot-spec)
+        (only-in :clan/poo/object .o .ref .slot? .extend $constant-slot-spec object?)
         :tao3k/yuanxu/module-system/schema/interface
         :tao3k/agentic-ai-lab/modules/sandbox-core/shared-object
         :tao3k/agentic-ai-lab/modules/agent-sandbox/interface
@@ -34,25 +34,22 @@
 ;;; Boundary: sandbox profile object slot is the policy-visible edge for
 ;;; sandbox, core behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> PooSandboxProfilePrototype Symbol Value)
-(def (agentic-ai-lab-sandbox-profile-object-slot prototype key)
+(def (agentic-ai-lab-sandbox-profile-object-slot (prototype :~ object?) (key : :symbol))
   (if (.slot? prototype key)
     (.ref prototype key)
     (error "sandbox profile prototype lost required slot" key)))
 
 ;;; Backend field contracts own inherited defaults. The resolved profile is a
 ;;; POO prototype, not an extension-graph node.
-;; : (-> PooModuleObject Symbol Value)
-(def (agentic-ai-lab-sandbox-profile-object-field-default profile-object slot)
+(def (agentic-ai-lab-sandbox-profile-object-field-default (profile-object :~ object?) (slot : :symbol))
   (let (field (yuanxu-module-object-field profile-object slot))
     (if field
       (yuanxu-module-field-contract-default field)
       (error "sandbox profile object has no required field" slot))))
 
-;; : (-> PooModuleObject Symbol Symbol PooSandboxProfilePrototype)
-(def (agentic-ai-lab-sandbox-profile-object-base-prototype profile-object
-                                                     backend-kind-value
-                                                     name-value)
+(def (agentic-ai-lab-sandbox-profile-object-base-prototype (profile-object :~ object?)
+                                                     (backend-kind-value : :symbol)
+                                                     (name-value : :symbol))
   (.o profile-name: name-value
       backend-kind: backend-kind-value
       backend-ref: name-value
@@ -75,10 +72,9 @@
 ;;; accepts ordinary sandbox rows as POO extensions. The child profile is a
 ;;; new backend ref by default; callers may pass `(backend-ref . <ref>)` when
 ;;; they intentionally want to keep an existing runtime profile ref.
-;; : (-> PooSandboxProfile Symbol Alist PooSandboxProfilePrototype)
-(def (agentic-ai-lab-sandbox-profile-object-derived-base-prototype parent-profile
-                                                             name-value
-                                                             options)
+(def (agentic-ai-lab-sandbox-profile-object-derived-base-prototype (parent-profile :~ agentic-ai-lab-sandbox-profile?)
+                                                             (name-value : :symbol)
+                                                             (options : :list))
   (.o profile-name: name-value
       backend-kind: (agentic-ai-lab-sandbox-profile-backend-kind parent-profile)
       backend-ref:
@@ -96,8 +92,7 @@
 ;;; Shared resolver keeps validation and filesystem safety common to fresh and
 ;;; derived profiles. Explicit list operators reuse Core's pure value policy;
 ;;; the resulting field is an ordinary POO prototype extension.
-;; : (-> PooModuleObject PooSandboxProfilePrototype SandboxProfileForm PooSandboxProfilePrototype)
-(def (agentic-ai-lab-sandbox-profile-object-extend-row profile-object prototype row)
+(def (agentic-ai-lab-sandbox-profile-object-extend-row (profile-object :~ object?) (prototype :~ object?) (row : :pair))
   (let* ((field (agentic-ai-lab-sandbox-profile-object-row-field profile-object row))
          (slot (yuanxu-module-field-contract-identity field))
          (merge (agentic-ai-lab-sandbox-profile-object-row-merge
@@ -109,11 +104,10 @@
            merge (agentic-ai-lab-sandbox-profile-object-slot prototype slot) value)))
     (.extend prototype (cons slot ($constant-slot-spec resolved-value)))))
 
-;; : (-> PooModuleObject Symbol PooSandboxProfilePrototype [SandboxProfileForm] PooSandboxProfile)
-(def (agentic-ai-lab-sandbox-profile-object-resolve profile-object
-                                              name-value
-                                              base-prototype
-                                              forms)
+(def (agentic-ai-lab-sandbox-profile-object-resolve (profile-object :~ object?)
+                                              (name-value : :symbol)
+                                              (base-prototype :~ object?)
+                                              (forms : :list))
   (let (validated-rows
         (agentic-ai-lab-sandbox-profile-object-validate-rows profile-object forms))
     (agentic-ai-lab-sandbox-profile-object->profile
@@ -126,8 +120,7 @@
 
 ;;; Final projection wraps the resolved prototype as the public sandbox profile
 ;;; recipe consumed by presentation and runtime handoff code.
-;; : (-> Symbol PooSandboxProfilePrototype PooSandboxProfile)
-(def (agentic-ai-lab-sandbox-profile-object->profile name-value prototype)
+(def (agentic-ai-lab-sandbox-profile-object->profile (name-value : :symbol) (prototype :~ object?))
   (let* ((backend-kind-value
           (agentic-ai-lab-sandbox-profile-object-slot prototype 'backend-kind))
          (backend-ref-value
@@ -163,17 +156,15 @@
                      prototype 'metadata))
       (error "sandbox profile policy validation failed" validation))))
 
-;; : (-> POOObject Boolean)
-(def (agentic-ai-lab-sandbox-profile-object-profile? value)
-  (agentic-ai-lab-sandbox-profile? value))
+(def (agentic-ai-lab-sandbox-profile-object-profile? value) => :boolean
+  (if (agentic-ai-lab-sandbox-profile? value) #t #f))
 
 ;;; Backend config modules call this with their inherited POO profile object.
 ;;; This is the only constructor that applies validated rows to POO profiles.
-;; : (-> PooModuleObject Symbol Symbol [SandboxProfileForm] PooSandboxProfile)
-(def (agentic-ai-lab-sandbox-profile-object-config profile-object
-                                             backend-kind
+(def (agentic-ai-lab-sandbox-profile-object-config (profile-object :~ object?)
+                                             (backend-kind : :symbol)
                                              name-value
-                                             forms)
+                                             (forms : :list))
   (if (symbol? name-value)
     (agentic-ai-lab-sandbox-profile-object-resolve
      profile-object

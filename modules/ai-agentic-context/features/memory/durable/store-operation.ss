@@ -65,8 +65,7 @@
   (find (lambda (spec) (eq? (car spec) operation-kind))
         +agentic-ai-lab-durable-runtime-store-operation-specs+))
 
-;; : (-> Symbol Symbol Value Alist)
-(def (durable-runtime-store-operation-diagnostic code slot value)
+(def (durable-runtime-store-operation-diagnostic (code : :symbol) (slot : :symbol) value) => :list
   (list (cons 'kind 'agentic-ai-lab.durable.runtime-store-operation.diagnostic)
         (cons 'schema
               'agentic-ai-lab.module-system.durable-runtime-store-operation.diagnostic.v1)
@@ -78,16 +77,16 @@
         (cons 'recoverable? #t)
         (cons 'runtime-executed #f)))
 
-;; : (-> Boolean Symbol Symbol Value [Alist])
-(def (durable-runtime-store-operation-diagnostic-unless ok? code slot value)
+(def (durable-runtime-store-operation-diagnostic-unless ok? (code : :symbol) (slot : :symbol) value) => :list
   (if ok?
     '()
     (list (durable-runtime-store-operation-diagnostic code slot value))))
 
-;; : (-> Datum Boolean)
-(def (durable-runtime-store-symbol-list? value)
-  (and (list? value)
-       (not (find (lambda (item) (not (symbol? item))) value))))
+(def (durable-runtime-store-symbol-list? value) => :boolean
+  (if (and (list? value)
+           (not (find (lambda (item) (not (symbol? item))) value)))
+    #t
+    #f))
 
 ;;; Runtime store operation receipts are fixed structs; handoff helpers project
 ;;; them into alists only at the Marlin boundary.
@@ -116,13 +115,12 @@
   transparent: #t
   final: #t)
 
-;; : (-> Symbol Symbol Alist Alist Symbol [Alist])
 (def (durable-runtime-store-operation-diagnostics operation-id
                                                   operation-kind
                                                   spec
                                                   negotiation
                                                   target-ref
-                                                  causal-refs)
+                                                  causal-refs) => :list
   (append
    (durable-runtime-store-operation-diagnostic-unless
     (symbol? operation-id)
@@ -296,8 +294,7 @@
              receipt))
            (diagnostic-count (length diagnostics)))))
 
-;; : (-> [Alist] Boolean)
-(def (durable-runtime-store-operation-rows-valid? rows)
+(def (durable-runtime-store-operation-rows-valid? (rows : :list)) => :boolean
   (not (find (lambda (row)
                (not (eq? (durable-runtime-store-ref row 'valid? #f) #t)))
              rows)))

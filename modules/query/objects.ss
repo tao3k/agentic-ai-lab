@@ -64,19 +64,21 @@
 (def QueryReceiptBindingExecutor
   (clos-class 'query/receipt-binding-executor))
 
-(def (query-program-has-slots? value slots)
-  (and (object? value)
-       (every (lambda (slot) (.slot? value slot)) slots)))
+(def (query-program-has-slots? value (slots : :list)) => :boolean
+  (if (and (object? value)
+           (every (lambda (slot) (.slot? value slot)) slots))
+    #t #f))
 
-(def (agentic-ai-lab-gql-query-program? value)
-  (and (graph-syntax-program? value)
-       (query-program-has-slots?
-        value '(kind identity language-identity representation
-                     immutable?))
-       (eq? (.ref value 'kind) agentic-ai-lab-query-program-kind)
-       (eq? (.ref value 'language-identity) 'gql)
-       (eq? (.ref value 'representation) 'poo-gql-ast)
-       (eq? (.ref value 'immutable?) #t)))
+(def (agentic-ai-lab-gql-query-program? value) => :boolean
+  (if (and (graph-syntax-program? value)
+           (query-program-has-slots?
+            value '(kind identity language-identity representation
+                         immutable?))
+           (eq? (.ref value 'kind) agentic-ai-lab-query-program-kind)
+           (eq? (.ref value 'language-identity) 'gql)
+           (eq? (.ref value 'representation) 'poo-gql-ast)
+           (eq? (.ref value 'immutable?) #t))
+    #t #f))
 
 (def AgenticAILabQueryProgram.
   (.o kind: agentic-ai-lab-query-program-kind

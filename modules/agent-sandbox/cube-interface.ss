@@ -96,36 +96,30 @@
 
 ;;; Membership normalizes `memq`'s tail result into a strict boolean for field
 ;;; validators that are consumed by generic required-field checks.
-;; : (-> CubeInterfaceEnumCandidate [Symbol] Boolean)
-(def (cube-interface-member? value allowed)
-  (and (memq value allowed) #t))
+(def (cube-interface-member? value (allowed : :list)) => :boolean
+  (if (memq value allowed) #t #f))
 
 ;;; Schema validation pins Cube manifests to this backend contract version.
-;; : (-> CubeInterfaceSchemaCandidate Boolean)
-(def (cube-interface-schema? value)
+(def (cube-interface-schema? value) => :boolean
   (eq? value +cube-interface-schema+))
 
 ;;; Generic presence accepts any non-false descriptor value because some slots
 ;;; are symbols while others are lists or backend-owned payloads.
-;; : (-> CubeInterfaceRequiredFieldCandidate Boolean)
-(def (cube-interface-present? value)
-  (and value #t))
+(def (cube-interface-present? value) => :boolean
+  (if value #t #f))
 
-;; : (-> Symbol Symbol ValidationError)
-(def (cube-interface-validation-error field code)
+(def (cube-interface-validation-error (field : :symbol) (code : :symbol)) => :list
   (agent-sandbox-field-rows
    (field field)
    (code code)))
 
-;; : (-> Symbol Integer Symbol ValidationError)
-(def (cube-interface-indexed-validation-error field index code)
+(def (cube-interface-indexed-validation-error (field : :symbol) (index : :integer) (code : :symbol)) => :list
   (agent-sandbox-field-rows
    (field field)
    (index index)
    (code code)))
 
-;; : (-> Symbol Integer Value Symbol ValidationError)
-(def (cube-interface-indexed-value-validation-error field index value code)
+(def (cube-interface-indexed-value-validation-error (field : :symbol) (index : :integer) value (code : :symbol)) => :list
   (agent-sandbox-field-rows
    (field field)
    (index index)
@@ -134,51 +128,44 @@
 
 ;;; Cube interface descriptors are backend-specific and must not validate for
 ;;; non-Cube profile descriptors.
-;; : (-> CubeInterfaceBackendKindCandidate Boolean)
-(def (cube-interface-backend-kind? value)
+(def (cube-interface-backend-kind? value) => :boolean
   (eq? value 'cube))
 
 ;;; API compatibility is descriptor-owned so future Cube-runtime APIs can be
 ;;; added without changing the neutral sandbox bridge.
-;; : (-> CubeInterfaceApiCompatibilityCandidate Boolean)
-(def (cube-interface-api-compatibility? value)
+(def (cube-interface-api-compatibility? value) => :boolean
   (cube-interface-member? value +cube-interface-api-compatibilities+))
 
 ;;; Runtime ownership is fixed at this boundary: Scheme emits lifecycle data,
 ;;; while Marlin performs the provider calls.
-;; : (-> CubeInterfaceRuntimeOwnerCandidate Boolean)
-(def (cube-interface-runtime-owner? value)
+(def (cube-interface-runtime-owner? value) => :boolean
   (eq? value 'marlin))
 
 ;;; Lifecycle operations must be a non-empty ordered plan; individual operation
 ;;; payloads remain backend vocabulary validated by runtime adapters.
-;; : (-> CubeInterfaceLifecycleOperationsCandidate Boolean)
-(def (cube-interface-lifecycle-operations? value)
-  (and (list? value)
-       (pair? value)))
+(def (cube-interface-lifecycle-operations? value) => :boolean
+  (if (and (list? value)
+           (pair? value))
+    #t #f))
 
 ;;; Runtime manifest schema must already be normalized by the neutral sandbox
 ;;; bridge before Cube-specific lifecycle projection begins.
-;; : (-> CubeInterfaceRuntimeSchemaCandidate Boolean)
-(def (cube-interface-runtime-schema? value)
+(def (cube-interface-runtime-schema? value) => :boolean
   (eq? value +agent-sandbox-runtime-manifest-schema+))
 
 ;;; Runtime backend gates this projector to Cube manifests only.
-;; : (-> CubeInterfaceRuntimeBackendCandidate Boolean)
-(def (cube-interface-runtime-backend? value)
+(def (cube-interface-runtime-backend? value) => :boolean
   (eq? value 'cube))
 
 ;;; Runtime backend refs may be provider ids or richer opaque handles, so the
 ;;; Cube gate only requires a non-false value.
-;; : (-> CubeInterfaceRuntimeRefCandidate Boolean)
-(def (cube-interface-runtime-ref? value)
-  (and value #t))
+(def (cube-interface-runtime-ref? value) => :boolean
+  (if value #t #f))
 
 ;;; Process commands are runtime-owned payloads; Scheme only verifies presence
 ;;; before serializing the lifecycle plan.
-;; : (-> CubeInterfaceRuntimeCommandCandidate Boolean)
-(def (cube-interface-runtime-command? value)
-  (and value #t))
+(def (cube-interface-runtime-command? value) => :boolean
+  (if value #t #f))
 
 ;;; Cube interface descriptors are POO policy objects so API compatibility and
 ;;; lifecycle operation names can be overridden without changing request shape.
@@ -206,14 +193,12 @@
    (slot-rows (if (null? maybe-overrides) '() (car maybe-overrides)))
    (supers cube-interface-descriptor-prototype)))
 
-;; : (-> CubeInterfaceDescriptorCandidate Boolean)
-(def (cube-interface-descriptor? descriptor)
-  (object? descriptor))
+(def (cube-interface-descriptor? descriptor) => :boolean
+  (if (object? descriptor) #t #f))
 
 ;;; Descriptor slots are read dynamically because backend interface descriptors
 ;;; are POO objects with override precedence, not fixed records.
-;; : (-> CubeInterfaceDescriptor Symbol Value Value)
-(def (cube-interface-descriptor-slot descriptor slot default)
+(def (cube-interface-descriptor-slot descriptor (slot : :symbol) default)
   (if (cube-interface-descriptor? descriptor)
     (.ref descriptor slot)
     default))
@@ -313,8 +298,7 @@
 
 ;;; Mount validation records indices so Marlin-facing failures identify exactly
 ;;; which remote workspace grant cannot be projected.
-;; : (-> Mount Integer CubeInterfaceDescriptor [ValidationError])
-(def (cube-interface-mount-validation-errors mount index descriptor)
+(def (cube-interface-mount-validation-errors mount (index : :integer) descriptor)
   (if (list? mount)
     (let* ((path (agent-sandbox-alist-ref mount 'path #f))
            (mode (agent-sandbox-alist-ref mount 'mode #f)))
@@ -341,11 +325,10 @@
 
 ;;; Recursive mount validation keeps the original grant order because the
 ;;; lifecycle plan will preserve one remote mount operation per request mount.
-;; : (-> [Mount] Integer CubeInterfaceDescriptor [ValidationError])
-(def (cube-interface-mounts-validation-errors/rev mounts
-                                                  index
+(def (cube-interface-mounts-validation-errors/rev (mounts : :list)
+                                                  (index : :integer)
                                                   descriptor
-                                                  errors-rev)
+                                                  (errors-rev : :list)) => :list
   (if (null? mounts)
     errors-rev
     (cube-interface-mounts-validation-errors/rev
@@ -358,8 +341,7 @@
                                               descriptor)
       errors-rev))))
 
-;; : (-> [Mount] Integer CubeInterfaceDescriptor [ValidationError])
-(def (cube-interface-mounts-validation-errors mounts index descriptor)
+(def (cube-interface-mounts-validation-errors (mounts : :list) (index : :integer) descriptor)
   (reverse
    (cube-interface-mounts-validation-errors/rev mounts
                                                 index
@@ -368,8 +350,7 @@
 
 ;;; Network validation is Cube-specific: the neutral bridge does not know which
 ;;; provider modes Marlin can map into remote sandbox networking.
-;; : (-> NetworkPolicy CubeInterfaceDescriptor [ValidationError])
-(def (cube-interface-network-validation-errors network-policy descriptor)
+(def (cube-interface-network-validation-errors (network-policy : :list) descriptor) => :list
   (let (mode (agent-sandbox-alist-ref network-policy 'mode 'egress-filtered))
     (if (cube-interface-member?
          mode
@@ -449,16 +430,14 @@
         (errors errors)
         (runtime-manifest runtime-manifest))))))
 
-;; : (-> RuntimeManifest CubeInterfaceDescriptor Alist)
-(def (cube-interface-template runtime-manifest descriptor)
+(def (cube-interface-template (runtime-manifest : :list) descriptor) => :list
   (let (backend (agent-sandbox-alist-ref runtime-manifest 'backend '()))
     (agent-sandbox-field-rows
      (ref (agent-sandbox-alist-ref backend 'ref #f))
      (api-compatibility
       (cube-interface-descriptor-api-compatibility descriptor)))))
 
-;; : (-> RuntimeManifest Alist)
-(def (cube-interface-snapshot-policy runtime-manifest)
+(def (cube-interface-snapshot-policy (runtime-manifest : :list)) => :list
   (let (resource-policy
         (agent-sandbox-alist-ref runtime-manifest 'resource-policy '()))
     (agent-sandbox-field-rows
@@ -467,8 +446,7 @@
      (resume
       (agent-sandbox-alist-ref resource-policy 'resume #f)))))
 
-;; : (-> LifecycleOperation RuntimeManifest CubeInterfaceDescriptor Alist)
-(def (cube-interface-lifecycle-step operation runtime-manifest descriptor)
+(def (cube-interface-lifecycle-step (operation : :list) (runtime-manifest : :list) descriptor)
   (let ((stage (agent-sandbox-alist-ref operation 'stage #f))
         (resource-policy
          (agent-sandbox-alist-ref runtime-manifest 'resource-policy '())))
@@ -497,15 +475,13 @@
          (agent-sandbox-alist-ref resource-policy 'resume #f))))
       (else '())))))
 
-;; : (-> RuntimeManifest CubeInterfaceDescriptor Procedure)
-(def (cube-interface-lifecycle-step-mapper runtime-manifest descriptor)
+(def (cube-interface-lifecycle-step-mapper (runtime-manifest : :list) descriptor) => :procedure
   (lambda (operation)
     (cube-interface-lifecycle-step operation runtime-manifest descriptor)))
 
 ;;; Lifecycle plans are pure data transforms over validated manifests. Each
 ;;; operation is annotated with the request subset Marlin needs for that phase.
-;; : (-> RuntimeManifest CubeInterfaceDescriptor [Alist])
-(def (cube-interface-lifecycle-plan runtime-manifest descriptor)
+(def (cube-interface-lifecycle-plan (runtime-manifest : :list) descriptor) => :list
   (map (cube-interface-lifecycle-step-mapper runtime-manifest descriptor)
        (cube-interface-descriptor-lifecycle-operations descriptor)))
 

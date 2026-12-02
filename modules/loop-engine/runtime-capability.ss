@@ -18,7 +18,7 @@
         :tao3k/yuanxu/utilities/runtime-receipt-syntax
         :tao3k/yuanxu/utilities/functional)
 
-(export make-loop-engine-capability-receipt
+(export loop-engine-capability-receipt make-loop-engine-capability-receipt
         loop-engine-capability-receipt?
         loop-engine-capability-receipt-backend
         loop-engine-capability-receipt-backend-kind
@@ -73,7 +73,6 @@
   final: #t)
 
 ;; loop-engine-capability-receipt-diagnostic-count
-;; : (-> LoopEngineCapabilityReceipt Integer)
 ;; | doc m%
 ;;   Count generated capability receipt diagnostics without serializing it.
 ;;   # Examples
@@ -81,14 +80,14 @@
 ;;   (loop-engine-capability-receipt-diagnostic-count receipt)
 ;;   ;; => diagnostic count
 ;;   ```
-(def (loop-engine-capability-receipt-diagnostic-count receipt)
-  (length (loop-engine-capability-receipt-diagnostics receipt)))
+(def (loop-engine-capability-receipt-diagnostic-count (receipt : loop-engine-capability-receipt))
+  (using ((receipt :- loop-engine-capability-receipt))
+    (length receipt.diagnostics)))
 
 ;;; Capability receipts are OpenRath-inspired backend expectation facts. They
 ;;; read the static module-system capability registry and never probe, open, or
 ;;; validate a live backend.
 ;; agentic-ai-lab-user-loop-engine-capability-entry-backend
-;; : (-> Pair Symbol)
 ;; | doc m%
 ;;   Resolve one registry entry to its declared backend symbol.
 ;;   # Examples
@@ -102,16 +101,14 @@
     (agentic-ai-lab-sandbox-backend-capability/backend-kind (cdr entry))
     (and (pair? entry) (car entry))))
 
-;; : (-> [Pair] [Symbol] [Symbol])
-(def (agentic-ai-lab-user-loop-engine-capability-supported-backends/add entries
-                                                                   result)
+(def (agentic-ai-lab-user-loop-engine-capability-supported-backends/add (entries : :list)
+                                                                   (result : :list))
   (append result
           (filter-map
            agentic-ai-lab-user-loop-engine-capability-entry-backend
            entries)))
 
 ;; agentic-ai-lab-user-loop-engine-capability-supported-backends
-;; : (-> PooSandboxBackendCapabilityRegistry [Symbol])
 ;; | doc m%
 ;;   List supported backend symbols from the static capability registry.
 ;;   # Examples
@@ -124,8 +121,7 @@
    (agentic-ai-lab-sandbox-backend-capability-registry-entries registry)
    '()))
 
-;; : (-> PooSandboxBackendCapabilityRegistry Symbol MaybePooSandboxBackendCapability)
-(def (agentic-ai-lab-user-loop-engine-capability-registry-capability registry backend)
+(def (agentic-ai-lab-user-loop-engine-capability-registry-capability registry (backend : :symbol))
   (let (entry (assoc backend
                      (agentic-ai-lab-sandbox-backend-capability-registry-entries
                       registry)))
@@ -133,8 +129,7 @@
 
 ;;; Diagnostics are payload rows for users and ABI consumers. An empty result
 ;;; means the policy vocabulary is valid, not that a backend probe succeeded.
-;; : (-> Symbol PooSandboxBackendCapabilityRegistry [Alist])
-(def (agentic-ai-lab-user-loop-engine-capability-diagnostics backend registry)
+(def (agentic-ai-lab-user-loop-engine-capability-diagnostics backend registry) => :list
   (if (or (not backend)
           (agentic-ai-lab-user-loop-engine-capability-registry-capability
            registry
@@ -151,46 +146,33 @@
 
 ;;; Generated capability receipts use fixed struct access internally and only
 ;;; serialize once at manifest, snapshot, or Marlin handoff boundaries.
-;; : (-> LoopEngineCapabilityReceipt Symbol Object Object)
 (def (agentic-ai-lab-user-loop-engine-capability-receipt-ref receipt
-                                                       slot
+                                                       (slot : :symbol)
                                                        default-value)
   (if (loop-engine-capability-receipt? receipt)
-    (case slot
-      ((kind) 'capability-receipt)
-      ((contract) 'agentic-ai-lab.loop-engine.capability-receipt.v1)
-      ((backend)
-       (loop-engine-capability-receipt-backend receipt))
-      ((backend-kind)
-       (loop-engine-capability-receipt-backend-kind receipt))
-      ((backend-capabilities)
-       (loop-engine-capability-receipt-backend-capabilities receipt))
-      ((supported-backends)
-       (loop-engine-capability-receipt-supported-backends receipt))
-      ((valid?)
-       (loop-engine-capability-receipt-valid? receipt))
-      ((diagnostic-count)
-       (loop-engine-capability-receipt-diagnostic-count receipt))
-      ((diagnostics)
-       (loop-engine-capability-receipt-diagnostics receipt))
-      ((isolation)
-       (loop-engine-capability-receipt-isolation receipt))
-      ((required)
-       (loop-engine-capability-receipt-required receipt))
-      ((optional)
-       (loop-engine-capability-receipt-optional receipt))
-      ((unsupported-behavior)
-       (loop-engine-capability-receipt-unsupported-behavior receipt))
-      ((sandbox-ref)
-       (loop-engine-capability-receipt-sandbox-ref receipt))
-      ((session-ref)
-       (loop-engine-capability-receipt-session-ref receipt))
-      ((runtime-owner) "marlin-agent-core")
-      ((runtime-executed) #f)
-      (else default-value))
+    (using ((receipt :- loop-engine-capability-receipt))
+      (case slot
+        ((kind) 'capability-receipt)
+        ((contract) 'agentic-ai-lab.loop-engine.capability-receipt.v1)
+        ((backend) receipt.backend)
+        ((backend-kind) receipt.backend-kind)
+        ((backend-capabilities) receipt.backend-capabilities)
+        ((supported-backends) receipt.supported-backends)
+        ((valid?) receipt.valid?)
+        ((diagnostic-count)
+         (loop-engine-capability-receipt-diagnostic-count receipt))
+        ((diagnostics) receipt.diagnostics)
+        ((isolation) receipt.isolation)
+        ((required) receipt.required)
+        ((optional) receipt.optional)
+        ((unsupported-behavior) receipt.unsupported-behavior)
+        ((sandbox-ref) receipt.sandbox-ref)
+        ((session-ref) receipt.session-ref)
+        ((runtime-owner) "marlin-agent-core")
+        ((runtime-executed) #f)
+        (else default-value)))
     default-value))
 
-;; : (-> LoopEngineCapabilityReceipt Alist)
 (defpoo-runtime-receipt-projection
   loop-engine-capability-receipt->alist
   (receipt)
@@ -218,23 +200,20 @@
     ('runtime-owner "marlin-agent-core")
     ('runtime-executed #f))))
 
-;; : (-> Object Alist)
 (def (agentic-ai-lab-user-loop-engine-capability-receipt->alist receipt)
   (if (loop-engine-capability-receipt? receipt)
     (loop-engine-capability-receipt->alist receipt)
     (error "loop-engine capability receipt must be a generated struct"
            receipt)))
 
-;; : (-> Alist Symbol Object Object)
-(def (agentic-ai-lab-user-loop-engine-capability-policy-field capability-policy
-                                                       slot
+(def (agentic-ai-lab-user-loop-engine-capability-policy-field (capability-policy : :list)
+                                                       (slot : :symbol)
                                                        default-value)
   (agentic-ai-lab-user-loop-engine-intent-ref capability-policy slot default-value))
 
 ;;; Capability receipt is fixed generated Scheme state inside the control
 ;;; plane. Runtime ABI boundaries serialize it explicitly when handing data to
 ;;; Marlin or writing bounded summaries.
-;; : (-> Alist LoopEngineCapabilityReceipt)
 (def (agentic-ai-lab-user-loop-engine-intent-capability-receipt intent
                                                           .
                                                           maybe-registry)

@@ -44,14 +44,12 @@
         task-custom-repeat?
         custom-repeat-flow)
 
-;; : (-> Unit TaskFamilyDescriptor)
 (def custom-task-family-descriptor
   (make-task-family-descriptor 'custom 'custom 'local 'gerbil #f))
 
 ;;; Boundary:
 ;;; - Registry module extension is immutable.
 ;;; - Callers may pass a base registry or use the core default.
-;; : (-> [TaskFamilyRegistry] TaskFamilyRegistry)
 (def (make-custom-task-family-registry . maybe-registry)
   (task-family-registry-extend
    (if (null? maybe-registry) default-task-family-registry (car maybe-registry))
@@ -60,12 +58,10 @@
 ;;; Invariant:
 ;;; - Capability lists stay set-like.
 ;;; - Existing capabilities keep their original order.
-;; : (forall (a) (-> [a] [a] [a]))
-(def (custom-task-values/tail values tail)
-  (foldr cons tail values))
+(def (custom-task-values/tail (vals : :list) (tail : :list))
+  (foldr cons tail vals))
 
-;; : (-> [Symbol] Symbol [Symbol])
-(def (capabilities-with capability-set capability)
+(def (capabilities-with (capability-set : :list) (capability : :symbol))
   (if (memq capability capability-set)
     capability-set
     (custom-task-values/tail capability-set (list capability))))
@@ -73,7 +69,6 @@
 ;;; Boundary:
 ;;; - Custom capability is opt-in at the extension edge.
 ;;; - Core strategies stay unaware of Tutorial2 task semantics.
-;; : (-> Strategy Strategy)
 (def (custom-enable-strategy strategy)
   (make-strategy (strategy-name strategy)
                  (capabilities-with (strategy-capabilities strategy) 'custom)
@@ -84,14 +79,12 @@
 ;;; Boundary:
 ;;; - Default custom strategy starts from core local eager policy.
 ;;; - Extension capability is added only through =custom-enable-strategy=.
-;; : (-> Unit Strategy)
 (def (make-custom-enabled-strategy)
   (custom-enable-strategy (make-local-eager-strategy)))
 
 ;;; Boundary:
 ;;; - Run config installs the custom registry for local interpretation.
 ;;; - Runtime adapters remain placeholders because this task family is local.
-;; : (-> [Alist] RunConfig)
 (def (make-custom-run-config . maybe-options)
   (let (options (if (null? maybe-options) '() (car maybe-options)))
     (make-run-config 'custom-local
@@ -104,7 +97,6 @@
                      (make-custom-task-family-registry)
                      default-flow-declaration-registry)))
 
-;; : (-> String Nat CustomRepeatSpec)
 (defstruct custom-repeat-spec
   (text
    count)
@@ -114,8 +106,7 @@
 ;;; Invariant:
 ;;; - Non-positive repeat counts return an empty suffix.
 ;;; - Tutorial2 custom task behavior stays local and deterministic.
-;; : (-> String Nat String)
-(def (repeat-string text count)
+(def (repeat-string (text : :string) (count : :integer)) => :string
   (if (<= count 0)
     ""
     (string-append text (repeat-string text (- count 1)))))
@@ -123,7 +114,6 @@
 ;;; Boundary:
 ;;; - Operation access is limited to custom tasks.
 ;;; - Non-custom tasks project to =#f= instead of raising.
-;; : (-> Task (U Symbol #f))
 (def (task-custom-operation task)
   (if (eq? (task-kind task) 'custom)
     (task-request-operation task)
@@ -132,7 +122,6 @@
 ;;; Boundary:
 ;;; - Payload access is limited to custom tasks.
 ;;; - Non-custom tasks project to =#f= for descriptor probes.
-;; : (-> Task (U Payload #f))
 (def (task-custom-payload task)
   (if (eq? (task-kind task) 'custom)
     (task-request-payload task)
@@ -141,14 +130,12 @@
 ;;; Boundary:
 ;;; - Repeat detection is descriptor-level policy.
 ;;; - Execution still belongs to the custom repeat task executor.
-;; : (-> Task Boolean)
-(def (task-custom-repeat? task)
+(def (task-custom-repeat? task) => :boolean
   (eq? (task-custom-operation task) 'repeat))
 
 ;;; Boundary:
 ;;; - Custom task declarations remain request data.
 ;;; - This extension owns the Tutorial2 interpreter weave point.
-;; : (-> Symbol String Integer Task)
 (def make-custom-repeat-task
   (validate (Fun TaskContract <- Symbol String Integer)
     (lambda (name text count)
@@ -161,7 +148,6 @@
 ;;; Boundary:
 ;;; - Public users construct a flow, not the raw custom task.
 ;;; - The task descriptor remains inspectable through =flow-steps=.
-;; : (-> Symbol String Integer Flow)
 (def custom-repeat-flow
   (validate (Fun FlowContract <- Symbol String Integer)
     (lambda (name text count)

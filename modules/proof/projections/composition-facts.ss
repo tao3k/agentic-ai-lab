@@ -8,8 +8,7 @@
 (export agentic-ai-lab-composition-contract->proof-facts)
 
 ;;; Rejection symbols are normalized into proof-facing rule identifiers.
-;; : (-> Symbol Symbol)
-(def (agentic-ai-lab-composition-rejection-rule failure)
+(def (agentic-ai-lab-composition-rejection-rule (failure : :symbol))
   (let (entry
         (assq failure
               '((profile-refs . composition-rejected-by-profile-refs)
@@ -22,30 +21,29 @@
       (error "unknown composition proof failure" failure))))
 
 ;;; Acceptance is a pure boolean fold over composition contract gates.
-;; : (-> Boolean Boolean Boolean Boolean Boolean Boolean)
 (def (agentic-ai-lab-composition-contract-accepted?
-      profile-refs-ok
-      overrides-scoped-ok
-      modules-ordered-ok
-      scenario-gate-ok
-      no-runtime-execution)
-  (and profile-refs-ok
-       (andmap (lambda (gate) gate)
-               (list overrides-scoped-ok
-                     modules-ordered-ok
-                     scenario-gate-ok
-                     no-runtime-execution))))
+      (profile-refs-ok : :boolean)
+      (overrides-scoped-ok : :boolean)
+      (modules-ordered-ok : :boolean)
+      (scenario-gate-ok : :boolean)
+      (no-runtime-execution : :boolean)) => :boolean
+  (if (and profile-refs-ok
+           (andmap (lambda (gate) gate)
+                   (list overrides-scoped-ok
+                         modules-ordered-ok
+                         scenario-gate-ok
+                         no-runtime-execution)))
+    #t
+    #f))
 
 ;;; Proof facts stay as bounded rows for Lean/FFI handoff.
-;; : (forall (id rule) (-> id Boolean Boolean Boolean Boolean Boolean rule Alist))
-;; : (-> Symbol Boolean Boolean Boolean Boolean Boolean Symbol Alist)
 (def (agentic-ai-lab-composition-contract->proof-facts
-      fact-id
-      profile-refs-ok
-      overrides-scoped-ok
-      modules-ordered-ok
-      scenario-gate-ok
-      no-runtime-execution
+      (fact-id : :symbol)
+      (profile-refs-ok : :boolean)
+      (overrides-scoped-ok : :boolean)
+      (modules-ordered-ok : :boolean)
+      (scenario-gate-ok : :boolean)
+      (no-runtime-execution : :boolean)
       rejection)
   (let ((accepted?
          (agentic-ai-lab-composition-contract-accepted?

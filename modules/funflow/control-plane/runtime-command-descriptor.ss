@@ -42,15 +42,15 @@
   (validate RuntimeCommandDescriptor
     (.o bind-these: #f runtime-command-descriptor?: #t name executable
         arguments protocol metadata)))
-(def (runtime-command-descriptor? value)
-  (and (object? value) (.slot? value 'runtime-command-descriptor?) (.ref value 'runtime-command-descriptor?)))
+(def (runtime-command-descriptor? value) => :boolean
+  (if (and (object? value) (.slot? value 'runtime-command-descriptor?) (.ref value 'runtime-command-descriptor?))
+    #t #f))
 (def (runtime-command-descriptor-name value) (.ref value 'name))
 (def (runtime-command-descriptor-executable value) (.ref value 'executable))
 (def (runtime-command-descriptor-arguments value) (.ref value 'arguments))
 (def (runtime-command-descriptor-protocol value) (.ref value 'protocol))
 (def (runtime-command-descriptor-metadata value) (.ref value 'metadata))
 
-;; : (-> Symbol Path ArgumentsBuilder [Alist] RuntimeCommandDescriptor)
 (def (make-stdout-runtime-command-descriptor name executable arguments . maybe-metadata)
   (make-runtime-command-descriptor
    name
@@ -59,8 +59,8 @@
    'stdout-s-expression
    (if (null? maybe-metadata) '() (car maybe-metadata))))
 
-;; : (-> RuntimeCommandDescriptor Alist [String])
-(def (runtime-command-descriptor-arguments-for descriptor envelope)
+(def (runtime-command-descriptor-arguments-for (descriptor :~ runtime-command-descriptor?)
+                                               (envelope : :list))
   (let (arguments (runtime-command-descriptor-arguments descriptor))
     (if (procedure? arguments)
       (arguments envelope)
@@ -68,8 +68,12 @@
 
 ;;; Field manifests are the class-free handoff path for owners that should not
 ;;; expose Gerbil descriptor structs in their compile-time metadata.
-;; : (-> Symbol Path ArgumentsBuilder Protocol Alist Alist Alist)
-(def (runtime-command-fields->manifest name executable arguments protocol metadata envelope)
+(def (runtime-command-fields->manifest (name : :symbol)
+                                       (executable : :string)
+                                       arguments
+                                       (protocol : :symbol)
+                                       (metadata : :list)
+                                       (envelope : :list)) => :list
   (let* ((checked (validate RuntimeArguments arguments))
          (arguments-value (if (procedure? checked) (checked envelope) checked)))
     (list (cons 'schema +runtime-command-descriptor-schema+)
@@ -91,8 +95,8 @@
 
 ;;; Descriptor manifests are the concrete CLI handoff for a request envelope:
 ;;; Rust can consume this data without knowing Scheme constructor details.
-;; : (-> RuntimeCommandDescriptor Alist Alist)
-(def (runtime-command-descriptor->manifest descriptor envelope)
+(def (runtime-command-descriptor->manifest (descriptor :~ runtime-command-descriptor?)
+                                           (envelope : :list)) => :list
   (runtime-command-fields->manifest
    (runtime-command-descriptor-name descriptor)
    (runtime-command-descriptor-executable descriptor)
@@ -101,21 +105,19 @@
    (runtime-command-descriptor-metadata descriptor)
    envelope))
 
-;; : (-> RuntimeCommandManifestCandidate Boolean)
-(def (runtime-command-manifest? value)
-  (and (list? value)
-       (let (schema (assoc 'schema value))
-         (and schema
-              (eq? (cdr schema) +runtime-command-descriptor-schema+)))))
+(def (runtime-command-manifest? value) => :boolean
+  (if (and (list? value)
+           (let (schema (assoc 'schema value))
+             (and schema
+                  (eq? (cdr schema) +runtime-command-descriptor-schema+))))
+    #t #f))
 
-;; : (-> RuntimeCommandManifest Symbol Value Value)
-(def (runtime-command-manifest-ref manifest key default)
+(def (runtime-command-manifest-ref (manifest : :list) (key : :symbol) default)
   (runtime-alist-ref manifest key default))
 
 ;;; Manifest argv is the concrete Rust/process command line. If older manifests
 ;;; omit =argv=, it is reconstructed from executable and arguments.
-;; : (-> RuntimeCommandManifest [String])
-(def (runtime-command-manifest-argv manifest)
+(def (runtime-command-manifest-argv (manifest : :list))
   (runtime-command-manifest-ref
    manifest
    'argv
@@ -124,8 +126,7 @@
 
 ;;; A manifest is request-bound, so its envelope is reconstructed from the
 ;;; durable request fields captured when descriptor code exported the manifest.
-;; : (-> RuntimeCommandManifest Alist)
-(def (runtime-command-manifest-envelope manifest)
+(def (runtime-command-manifest-envelope (manifest : :list)) => :list
   (list (cons 'schema
               (runtime-command-manifest-ref manifest
                                             'request-schema
@@ -148,8 +149,7 @@
         (cons 'frontier
               (runtime-command-manifest-ref manifest 'frontier '()))))
 
-;; : (-> RuntimeCommandManifest Symbol Value AdapterResult)
-(def (runtime-command-manifest-failure manifest code detail)
+(def (runtime-command-manifest-failure (manifest : :list) (code : :symbol) detail)
   (make-adapter-result
    (runtime-command-manifest-ref manifest 'request-id #f)
    'failed
@@ -160,7 +160,6 @@
 
 ;;; Manifest execution is the first local consumer for Rust CLI handoff data:
 ;;; it runs the stored argv and normalizes stdout through the declared protocol.
-;; : (-> RuntimeCommandManifest AdapterResult)
 (def (run-runtime-command-manifest manifest)
   (cond
    ((not (runtime-command-manifest? manifest))
@@ -191,8 +190,7 @@
 
 ;;; Materializing a manifest as a command lets existing adapter tests consume a
 ;;; request-bound CLI manifest through the same RuntimeCommand slot.
-;; : (-> RuntimeCommandManifest RuntimeCommand)
-(def (runtime-command-manifest->command manifest)
+(def (runtime-command-manifest->command (manifest : :list))
   (make-procedure-runtime-command
    (runtime-command-manifest-ref manifest 'name 'runtime-command-manifest)
    (lambda (_envelope)
@@ -203,8 +201,7 @@
 
 ;;; Descriptor materialization is the narrow replacement seam for Rust-backed
 ;;; commands: workflow code depends on protocol data, not constructor details.
-;; : (-> RuntimeCommandDescriptor RuntimeCommand)
-(def (runtime-command-descriptor->command descriptor)
+(def (runtime-command-descriptor->command (descriptor :~ runtime-command-descriptor?))
   (let ((metadata
          (runtime-command-field-rows/tail
           (runtime-command-descriptor-metadata descriptor)

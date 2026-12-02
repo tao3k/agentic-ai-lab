@@ -6,15 +6,17 @@
 (export GitOpsCreateContract gitops-create-source-current?
         gitops-create-semantic-admit? gitops-create-retain-current?)
 
-(def (gitops-create-source-current? project worktree path bytes head)
-  (and project worktree path bytes head))
+(def (gitops-create-source-current? project worktree path bytes head) => :boolean
+  (if (and project worktree path bytes head) #t #f))
 (def (gitops-create-semantic-admit? authorized fence-current source policy receipt-source receipt-policy
-                                   anchor fresh-request request custody executed provider applied binding)
-  (and authorized fence-current source policy receipt-source receipt-policy anchor fresh-request
-       request custody executed provider applied binding))
+                                    anchor fresh-request request custody executed provider applied binding) => :boolean
+  (if (and authorized fence-current source policy receipt-source receipt-policy anchor fresh-request
+           request custody executed provider applied binding)
+    #t #f))
 (def (gitops-create-retain-current? accepted active-policy active-request active-provider
-                                   authorized fence-current source policy)
-  (and accepted active-policy active-request active-provider authorized fence-current source policy))
+                                    authorized fence-current source policy) => :boolean
+  (if (and accepted active-policy active-request active-provider authorized fence-current source policy)
+    #t #f))
 
 (def GitOpsCreateContract
   (.o identity: 'agentic-ai-lab.gitops.create

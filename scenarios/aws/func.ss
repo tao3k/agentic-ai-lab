@@ -4,7 +4,7 @@
         (only-in :tao3k/agentic-ai-lab/modules/services/opentofu/objects OpenTofuScope.))
 (export AWSScenarioScope. aws-opentofu-configuration)
 
-(def (aws-opentofu-configuration config)
+(def (aws-opentofu-configuration (config :~ object?))
   (.o resource: (.get config resource)))
 
 (def ScenarioPrototype Scenario)

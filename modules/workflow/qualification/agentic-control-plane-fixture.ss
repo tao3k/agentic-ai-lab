@@ -7,7 +7,7 @@
 
 (export #t)
 
-(import (only-in :clan/poo/object .ref object<-alist)
+(import (only-in :clan/poo/object .ref object? object<-alist)
         (only-in :std/crypto/digest sha256)
         (only-in :std/encoding/hex hex-encode)
         :tao3k/agentic-ai-lab/modules/query/semantic/organization-bundle
@@ -20,7 +20,6 @@
         :tao3k/agentic-ai-lab/modules/proof/projections/proof-case-vector
         :tao3k/agentic-ai-lab/modules/proof/projections/generated/proof-case-vector-v1)
 
-;; : (-> Object DigestHex)
 (def (fixture-digest value)
   (hex-encode
    (sha256
@@ -57,9 +56,10 @@
      (agentic-ai-lab-organization-protocol-facet (list effect) '())
      (agentic-ai-lab-organization-empty-evidence-facet))))
 
-;; : (-> DigestHex DigestHex DigestHex DigestHex DigestHex DigestHex Epoch AgenticAILabEffectBinding)
-(def (fixture-binding bundle-digest policy-digest entity-digest
-                      decision-digest intent-digest payload-digest epoch)
+(def (fixture-binding (bundle-digest : :string) (policy-digest : :string)
+                      (entity-digest : :string) (decision-digest : :string)
+                      (intent-digest : :string) (payload-digest : :string)
+                      (epoch : :fixnum))
   (agentic-ai-lab-effect-binding
    bundle-digest epoch policy-digest entity-digest decision-digest intent-digest
    'attempt-1 'external-tool 'python-runtime 'session-1
@@ -155,8 +155,7 @@
       (cons 'required-consumers
             '(runtime-c-installed python-cffi-wheel lean-ffi-smoke))))))
 
-;; : (-> Symbol Symbol AgenticAILabAgenticControlPlaneNegativeFixture)
-(def (negative-result kind code)
+(def (negative-result (kind : :symbol) (code : :symbol))
   (object<-alist
    (map cons
         '(kind mutation accepted? code)
@@ -165,8 +164,7 @@
               #f
               code))))
 
-;; : (-> AgenticAILabAgenticControlPlaneFixture [AgenticAILabAgenticControlPlaneNegativeFixture])
-(def (agentic-ai-lab-agentic-control-plane-negative-fixtures fixture)
+(def (agentic-ai-lab-agentic-control-plane-negative-fixtures (fixture :~ object?)) => :list
   (let* ((token (.ref fixture 'token))
          (binding (.ref token 'binding))
          (root (.ref token 'semantic-root))

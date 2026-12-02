@@ -36,12 +36,12 @@
         extract-reconcile-frontier-from-solution
         ascent-reconcile-frontier)
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
 
-(def (index-map (items :~ list?) (id-fn : :procedure))
+(def (index-map (items : :list) (id-fn : :procedure))
   (let ((id->idx (make-hash-table))
         (idx->item (make-vector (length items))))
     (let loop ((rest items) (i 1))
@@ -52,7 +52,7 @@
           (loop (cdr rest) (+ i 1)))))
     (values id->idx idx->item)))
 
-(def (index-strings (ids :~ list?))
+(def (index-strings (ids : :list))
   (let* ((uniq (delete-duplicates/hash ids))
          (id->idx (make-hash-table))
          (idx->id (make-vector (length uniq))))
@@ -309,7 +309,7 @@
             (task->i) (i->task)
             (hole->i) (i->hole))))))
 
-(def (extract-reconcile-frontier-from-solution bundle solution)
+(def (extract-reconcile-frontier-from-solution (bundle :~ object?) solution)
   (let* ((graph (.ref bundle 'graph))
          (frag (.ref bundle 'fragment))
          (gov-healthy? (.ref bundle 'gov-healthy?))

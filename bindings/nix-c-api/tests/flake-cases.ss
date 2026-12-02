@@ -9,18 +9,19 @@
         (only-in :tao3k/yuanxu/module-system/source/admission module-source-read))
 (export flake-api-suite)
 
-(def (cli-run arguments)
+(def (cli-run (arguments : :list))
   (run-process (cons nix arguments) stdin-redirection: #f stderr-redirection: #f
     coprocess: read-all-as-string check-status: #t))
-(def (lock-rejected? thunk)
-  (with-catch
-    (lambda (failure)
-      (let (message (call-with-output-string (cut display-exception failure <>)))
-        (and (string-contains message "lock")
-             (or (string-contains message "update") (string-contains message "changes")) #t)))
-    (lambda () (thunk) #f)))
+(def (lock-rejected? (thunk : :procedure)) => :boolean
+  (if (with-catch
+        (lambda (failure)
+          (let (message (call-with-output-string (cut display-exception failure <>)))
+            (and (string-contains message "lock")
+                 (or (string-contains message "update") (string-contains message "changes")) #t)))
+        (lambda () (thunk) #f))
+    #t #f))
 
-(def (flake-api-suite call-with-flake-session session-query session-calls)
+(def (flake-api-suite (call-with-flake-session : :procedure) (session-query : :procedure) (session-calls : :procedure))
   (test-suite "libflake-c / CLI strict locking and receiver-local plans"
     (test-case "three rounds: AWS-only then Null, no implicit lock updates"
       (call-with-temporary-directory "agentic-ai-lab-libflake"
@@ -63,7 +64,7 @@
                                 (module-source-read (path-expand "flake.nix" policy-directory))))))
           (def aws (demand AwsOnly))
           (def both (demand AwsNull))
-          (def (cli input)
+          (def (cli (input : :string))
             (checked-query observations
               (lambda ()
                 (cli-run
@@ -71,7 +72,7 @@
                         "eval" "--impure" "--raw" "--no-update-lock-file"
                         "--apply" (string-append "f: f " (json->string input))
                         (string-append reference "#lib.providerArtifacts"))))))
-          (def (round number)
+          (def (round (number : :fixnum))
             (def (cli-round)
               (let* ((parent (timed 'flake-cli number 'aws-cold (cut cli aws)))
                      (hot (timed 'flake-cli number 'aws-hot (cut cli aws)))
@@ -87,7 +88,7 @@
                 (displayln "NIX-API-TIMING libflake round=" number
                            " phase=session-open seconds=" (- (real-time) start))
                 (force-output)
-                (def (query input)
+                (def (query (input : :string))
                   (checked-query observations (cut session-query session input)))
                 (.def (Parent receiver [])
                   candidate: AwsOnly

@@ -29,12 +29,10 @@
         agentic-ai-lab-session-policy-communication-receipt-allowed?
         agentic-ai-lab-session-policy-communication-channel-receipt-allowed?)
 
-;; : (-> Alist [PooSessionCommunicationReceiptOrRow])
-(def (agentic-ai-lab-session-policy-communication-receipts metadata)
+(def (agentic-ai-lab-session-policy-communication-receipts (metadata : :list))
   (agentic-ai-lab-session-validation-alist-ref metadata 'communication-receipts '()))
 
-;; : (-> Alist [PooSessionCommunicationChannelReceiptOrRow])
-(def (agentic-ai-lab-session-policy-communication-channel-receipts metadata)
+(def (agentic-ai-lab-session-policy-communication-channel-receipts (metadata : :list))
   (agentic-ai-lab-session-validation-alist-ref
    metadata
    'communication-channel-receipts
@@ -50,9 +48,7 @@
     (list (cons 'kind 'agentic-ai-lab.session.communication-channel-receipt.invalid)
           (cons 'value receipt)))))
 
-;; : (forall (a b) (-> [a] [b]))
-;; : (-> [PooSessionCommunicationChannelReceiptOrRow] [Alist])
-(def (agentic-ai-lab-session-policy-communication-channel-receipt-rows receipts)
+(def (agentic-ai-lab-session-policy-communication-channel-receipt-rows (receipts : :list)) => :list
   (map agentic-ai-lab-session-policy-communication-channel-receipt-row receipts))
 
 ;; : (-> PooSessionCommunicationReceiptOrRow Alist)
@@ -65,9 +61,7 @@
     (list (cons 'kind 'agentic-ai-lab.session.communication-receipt.invalid)
           (cons 'value receipt)))))
 
-;; : (forall (a b) (-> [a] [b]))
-;; : (-> [PooSessionCommunicationReceiptOrRow] [Alist])
-(def (agentic-ai-lab-session-policy-communication-receipt-rows receipts)
+(def (agentic-ai-lab-session-policy-communication-receipt-rows (receipts : :list)) => :list
   (map agentic-ai-lab-session-policy-communication-receipt-row receipts))
 
 ;; : (-> Alist Symbol)
@@ -86,54 +80,60 @@
 (def (agentic-ai-lab-session-policy-communication-channel-receipt-target row)
   (agentic-ai-lab-session-validation-row-ref row 'target-session-id #f))
 
-;; : (-> PooSessionPolicy Alist Boolean)
 (def (agentic-ai-lab-session-policy-communication-receipt-channel-allowed?
       policy
-      row)
-  (agentic-ai-lab-session-validation-granted?
-   (agentic-ai-lab-session-policy-communication-receipt-channel row)
-   (agentic-ai-lab-session-policy-channel-allowed policy)))
+      row) => :boolean
+  (if (agentic-ai-lab-session-validation-granted?
+       (agentic-ai-lab-session-policy-communication-receipt-channel row)
+       (agentic-ai-lab-session-policy-channel-allowed policy))
+    #t
+    #f))
 
-;; : (-> PooSessionPolicy Alist Boolean)
 (def (agentic-ai-lab-session-policy-communication-channel-receipt-channel-allowed?
       policy
-      row)
-  (agentic-ai-lab-session-validation-granted?
-   (agentic-ai-lab-session-policy-communication-channel-receipt-channel row)
-   (agentic-ai-lab-session-policy-channel-allowed policy)))
+      row) => :boolean
+  (if (agentic-ai-lab-session-validation-granted?
+       (agentic-ai-lab-session-policy-communication-channel-receipt-channel row)
+       (agentic-ai-lab-session-policy-channel-allowed policy))
+    #t
+    #f))
 
-;; : (-> PooSessionPolicy Alist Boolean)
 (def (agentic-ai-lab-session-policy-communication-receipt-target-allowed?
       policy
-      row)
-  (agentic-ai-lab-session-validation-granted?
-   (agentic-ai-lab-session-policy-communication-receipt-target row)
-   (agentic-ai-lab-session-policy-communication-targets policy)))
+      row) => :boolean
+  (if (agentic-ai-lab-session-validation-granted?
+       (agentic-ai-lab-session-policy-communication-receipt-target row)
+       (agentic-ai-lab-session-policy-communication-targets policy))
+    #t
+    #f))
 
-;; : (-> PooSessionPolicy Alist Boolean)
 (def (agentic-ai-lab-session-policy-communication-channel-receipt-target-allowed?
       policy
-      row)
-  (agentic-ai-lab-session-validation-granted?
-   (agentic-ai-lab-session-policy-communication-channel-receipt-target row)
-   (agentic-ai-lab-session-policy-communication-targets policy)))
+      row) => :boolean
+  (if (agentic-ai-lab-session-validation-granted?
+       (agentic-ai-lab-session-policy-communication-channel-receipt-target row)
+       (agentic-ai-lab-session-policy-communication-targets policy))
+    #t
+    #f))
 
-;; : (-> PooSessionPolicy Alist Boolean)
-(def (agentic-ai-lab-session-policy-communication-receipt-allowed? policy row)
-  (and (agentic-ai-lab-session-policy-communication-receipt-channel-allowed?
-        policy
-        row)
-       (agentic-ai-lab-session-policy-communication-receipt-target-allowed?
-        policy
-        row)))
+(def (agentic-ai-lab-session-policy-communication-receipt-allowed? policy row) => :boolean
+  (if (and (agentic-ai-lab-session-policy-communication-receipt-channel-allowed?
+            policy
+            row)
+           (agentic-ai-lab-session-policy-communication-receipt-target-allowed?
+            policy
+            row))
+    #t
+    #f))
 
-;; : (-> PooSessionPolicy Alist Boolean)
 (def (agentic-ai-lab-session-policy-communication-channel-receipt-allowed?
       policy
-      row)
-  (and (agentic-ai-lab-session-policy-communication-channel-receipt-channel-allowed?
-        policy
-        row)
-       (agentic-ai-lab-session-policy-communication-channel-receipt-target-allowed?
-        policy
-        row)))
+      row) => :boolean
+  (if (and (agentic-ai-lab-session-policy-communication-channel-receipt-channel-allowed?
+            policy
+            row)
+           (agentic-ai-lab-session-policy-communication-channel-receipt-target-allowed?
+            policy
+            row))
+    #t
+    #f))

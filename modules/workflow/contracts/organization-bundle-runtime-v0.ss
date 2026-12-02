@@ -15,7 +15,6 @@
 (def +agentic-ai-lab-runtime-v0-control-packet-schema+
   'agentic-ai-lab.runtime-v0.control-packet.1)
 
-;; : (-> AgenticAILabBundleKernelState AgenticAILabRuntimeV0ControlPacket)
 (def (agentic-ai-lab-runtime-v0-control-packet state)
   (unless (object? state)
     (error "runtime v0 control packet requires validated Bundle Kernel state"
@@ -38,8 +37,7 @@
      (error "runtime v0 control packet requires validated Bundle Kernel state"
             state))))
 
-;; : (-> AgenticAILabRuntimeV0ControlPacket Alist)
-(def (agentic-ai-lab-runtime-v0-control-packet->alist packet)
+(def (agentic-ai-lab-runtime-v0-control-packet->alist (packet :~ object?))
   (map (lambda (slot) (cons slot (.ref packet slot)))
        '(kind
          abi-major

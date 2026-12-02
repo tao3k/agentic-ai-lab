@@ -55,8 +55,9 @@
                          interface-id-value schema-object metadata-value
                          authoring-value))
 
-(def (yuanxu-module-interface? value)
-  (and (object? value)
-       (.slot? value 'kind)
-       (yuanxu-module-kind=? (.ref value 'kind)
-                               agentic-ai-lab-module-interface-kind)))
+(def (yuanxu-module-interface? value) => :boolean
+  (if (and (object? value)
+           (.slot? value 'kind)
+           (yuanxu-module-kind=? (.ref value 'kind)
+                                   agentic-ai-lab-module-interface-kind))
+    #t #f))

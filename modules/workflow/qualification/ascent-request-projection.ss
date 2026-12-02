@@ -4,17 +4,17 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 ;;; Inert POO projection. MRR owns identity parsing, receipt format, and admission.
-(import (only-in :clan/poo/object .o .ref))
+(import (only-in :clan/poo/object .o .ref object?))
 
 (export agentic-ai-lab-ascent-project-request)
 
-(def (nonempty-string? value)
-  (and (string? value) (> (string-length value) 0)))
+(def (nonempty-string? value) => :boolean
+  (if (and (string? value) (> (string-length value) 0)) #t #f))
 
-(def (positive-exact-integer? value)
-  (and (exact-integer? value) (> value 0)))
+(def (positive-exact-integer? value) => :boolean
+  (if (and (exact-integer? value) (> value 0)) #t #f))
 
-(def (agentic-ai-lab-ascent-project-request declaration)
+(def (agentic-ai-lab-ascent-project-request (declaration :~ object?))
   (let ((bundle (.ref declaration 'mrr-bundle-identity))
         (pack (.ref declaration 'mrr-rule-pack-identity))
         (generation (.ref declaration 'mrr-generation-identity))

@@ -36,12 +36,13 @@
                 tao3k/agentic-ai-lab/modules/funflow/control-plane/runner
                 (make-runner runner-run run-result-value run-result-receipt) module-binding-action)))
 
-(def (symbol-set? values)
-  (and (list? values) (every symbol? values)
-       (= (length values) (length (delete-duplicates/hash values)))))
+(def (symbol-set? vals) => :boolean
+  (if (and (list? vals) (every symbol? vals)
+           (= (length vals) (length (delete-duplicates/hash vals))))
+    #t #f))
 (def TaskRun (Function (list ProcessResultContract) '() rest: String))
-(def (task-run task) (validate TaskRun (.get task .run)))
-(def (admit-task tasks name)
+(def (task-run (task :~ object?)) (validate TaskRun (.get task .run)))
+(def (admit-task (tasks :~ object?) (name : :symbol))
   (unless (.slot? tasks name) (error "Funflow dependency has no task" name))
   (def task (validate ProcessScriptContract (.ref tasks name)))
   (unless (and (.get task check-status) (symbol-set? (.get task needs)))
@@ -50,7 +51,7 @@
   ;; Workspace refinement below must still bind the actual derived script.
   (task-run task)
   task)
-(def (job-graph job)
+(def (job-graph (job :~ object?))
   (let* ((tasks (.get job tasks)) (roots (.get job selected))
          (cleanup-names (.get job finalizers))
          (visited (make-hash-table-eq)) (edges '())
@@ -58,7 +59,7 @@
          (codes '()))
     (unless (and (symbol-set? roots) (symbol-set? cleanup-names))
       (error "Funflow targets and finalizers must be distinct symbol lists"))
-    (def (visit name names)
+    (def (visit (name : :symbol) (names : :list))
       (if (hash-key? visited name)
         names
         (begin
@@ -122,13 +123,13 @@
     (.o graph: (yuanxu-graph (.get job name) (map yuanxu-graph-node keys) (reverse edges))
         order: order-value finalizers: cleanup-names)))
 
-(def (job-results-type job)
+(def (job-results-type (job :~ object?))
   (apply Record
     (foldr (lambda (name fields)
              (cons (string->keyword (symbol->string name))
                (cons (list ProcessResultContract optional: #t) fields)))
            '() (.all-slots (.get job tasks)))))
-(def (job-flow job projection workspace)
+(def (job-flow (job :~ object?) (projection :~ object?) (workspace : :string))
   (def Results (job-results-type job))
   (def submit-signature (Fun AdapterResult <- Results))
   (def result-signature (Fun Results <- AdapterResult))
@@ -146,11 +147,11 @@
   (flow-compose (.get job name) steps (Fun Results <- Results)))
 (def (unsupported-ops-operation _value)
   (error "Job Ops interpreter does not provide fetch or Store operations"))
-(def (run-job job workspace)
+(def (run-job (job :~ object?) workspace)
   (unless (string? workspace) (error "Funflow execution requires a workspace" workspace))
   (let* ((projection (job-graph job)) (started (make-hash-table-eq))
          (results (.o)) (flow-receipt-value #f) (cleanup-failures '()) (primary-failure #f))
-    (def (execute name script)
+    (def (execute (name : :symbol) (script :~ object?))
       (hash-put! started name #t)
       (let (receipt ((task-run script)))
         (set! results (.cc results name receipt))

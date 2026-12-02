@@ -79,14 +79,13 @@
 ;;; Macro-expansion witness:
 ;;; - =defagent-sandbox-backend-profile= only supplies constructor names.
 ;;; - Every generated descriptor constructor delegates here before validation.
-;; : (-> Symbol Symbol BackendRef NetworkPolicy Capabilities ResourcePolicy MetadataProcedure Alist AgentSandboxProfileDescriptor)
-(def (make-agent-sandbox-backend-profile-descriptor descriptor-name
+(def (make-agent-sandbox-backend-profile-descriptor (descriptor-name : :symbol)
                                                    backend-kind
                                                    backend-ref
                                                    default-network-policy
                                                    default-capabilities
                                                    default-resource-policy
-                                                   metadata-procedure
+                                                   (metadata-procedure : :procedure)
                                                    options)
   (let (metadata-maker metadata-procedure)
     (make-agent-sandbox-profile-descriptor
@@ -100,46 +99,36 @@
                            'metadata
                            (metadata-maker backend-ref)))))
 
-;; : (-> AgentSandboxProfileDescriptorCandidate Boolean)
-(def (agent-sandbox-profile-descriptor? descriptor)
-  (object? descriptor))
+(def (agent-sandbox-profile-descriptor? descriptor) => :boolean
+  (if (object? descriptor) #t #f))
 
-;; : (-> AgentSandboxProfileDescriptor Symbol)
-(def (agent-sandbox-profile-descriptor-name descriptor)
+(def (agent-sandbox-profile-descriptor-name (descriptor :~ object?))
   (.@ descriptor name))
 
-;; : (-> AgentSandboxProfileDescriptor (U Symbol #f))
-(def (agent-sandbox-profile-descriptor-backend-kind descriptor)
+(def (agent-sandbox-profile-descriptor-backend-kind (descriptor :~ object?))
   (.@ descriptor backend-kind))
 
-;; : (-> AgentSandboxProfileDescriptor (U BackendRef #f))
-(def (agent-sandbox-profile-descriptor-backend-ref descriptor)
+(def (agent-sandbox-profile-descriptor-backend-ref (descriptor :~ object?))
   (.@ descriptor backend-ref))
 
-;; : (-> AgentSandboxProfileDescriptor NetworkPolicy)
-(def (agent-sandbox-profile-descriptor-network-policy descriptor)
+(def (agent-sandbox-profile-descriptor-network-policy (descriptor :~ object?))
   (.@ descriptor network-policy))
 
-;; : (-> AgentSandboxProfileDescriptor Capabilities)
-(def (agent-sandbox-profile-descriptor-capabilities descriptor)
+(def (agent-sandbox-profile-descriptor-capabilities (descriptor :~ object?))
   (.@ descriptor capabilities))
 
-;; : (-> AgentSandboxProfileDescriptor ResourcePolicy)
-(def (agent-sandbox-profile-descriptor-resource-policy descriptor)
+(def (agent-sandbox-profile-descriptor-resource-policy (descriptor :~ object?))
   (.@ descriptor resource-policy))
 
-;; : (-> AgentSandboxProfileDescriptor Metadata)
-(def (agent-sandbox-profile-descriptor-metadata descriptor)
+(def (agent-sandbox-profile-descriptor-metadata (descriptor :~ object?))
   (.@ descriptor metadata))
 
-;; : (-> AgentSandboxProfileDescriptor Validator)
-(def (agent-sandbox-profile-descriptor-validator descriptor)
+(def (agent-sandbox-profile-descriptor-validator (descriptor :~ object?))
   (.@ descriptor validator))
 
 ;;; Descriptor projection validates the final profile, so backend slot override
 ;;; remains extensible without bypassing the stable profile schema.
-;; : (-> AgentSandboxProfileDescriptor AgentSandboxProfile)
-(def (agent-sandbox-profile-descriptor->profile descriptor)
+(def (agent-sandbox-profile-descriptor->profile (descriptor :~ object?))
   ((agent-sandbox-profile-descriptor-validator descriptor)
    (make-agent-sandbox-backend-profile
     (agent-sandbox-profile-descriptor-backend-kind descriptor)

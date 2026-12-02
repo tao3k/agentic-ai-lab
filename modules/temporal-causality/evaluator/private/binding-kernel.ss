@@ -15,8 +15,8 @@
 (export agentic-ai-lab-temporal-proof-source-binding agentic-ai-lab-temporal-proof-support
         agentic-ai-lab-temporal-proof-support-replay
         proof-support-replay/verified)
-(def (text? x) (and (string? x) (< 0 (string-length x) 257)))
-(def (digest x) (string-append "sha256:" (hex-encode (sha256 (string->utf8
+(def (text? x) => :boolean (if (and (string? x) (< 0 (string-length x) 257)) #t #f))
+(def (digest x) => :string (string-append "sha256:" (hex-encode (sha256 (string->utf8
   (call-with-output-string (lambda (p) (write x p))))))))
 (def (agentic-ai-lab-temporal-proof-source-binding node-value fact-value subject-value revision-value)
   (unless (and (exact-integer? node-value) (<= 0 node-value 127) (text? subject-value) (text? revision-value))
@@ -24,7 +24,7 @@
   (.o kind: 'agentic-ai-lab.temporal-causality.proof-source-binding.v1 source-node: node-value
       fact: (agentic-ai-lab-temporal-mrr-fact-content-replay fact-value)
       subject-identity: subject-value revision-identity: revision-value))
-(def (binding-row b)
+(def (binding-row b) => :list
   (unless (eq? (.ref b 'kind) 'agentic-ai-lab.temporal-causality.proof-source-binding.v1)
     (error "invalid source binding kind"))
   (let* ((canonical (agentic-ai-lab-temporal-proof-source-binding (.ref b 'source-node) (.ref b 'fact)
@@ -32,7 +32,7 @@
          (f (.ref canonical 'fact)))
     (list (.ref canonical 'source-node) (.ref f 'identity) (.ref f 'semantic-digest)
           (.ref canonical 'subject-identity) (.ref canonical 'revision-identity))))
-(def (unique? xs)
+(def (unique? (xs : :list)) => :boolean
   (let (seen (make-hash-table))
     (for-each (lambda (x) (hash-put! seen x #t)) xs)
     (= (length xs) (hash-length seen))))
@@ -61,7 +61,7 @@
       (unless (and (equal? (symbol->string (proof-node-relation root)) (.ref owned-output 'evaluator-relation))
                    (equal? (proof-node-row root) (.ref owned-output 'row)))
         (error "output fact differs from original proof root")))
-    (def (visit n)
+    (def (visit (n : :fixnum))
       (unless (hash-get seen n)
         (hash-put! seen n #t)
         (let (node (list-ref nodes n))
@@ -99,7 +99,7 @@
           root: root-value output: owned-output source-bindings: rows journal-digest: (.ref owned-journal 'semantic-digest)
           support: support-value proof-admitted?: #t binding-verified?: #t mrr-rule-equivalence-verified?: #f
           source-authenticated?: #f selection-admitted?: #f action-authorized?: #f durable?: #f))))
-(def (support-row s)
+(def (support-row s) => :list
   (unless (and (eq? (.ref s 'kind) 'agentic-ai-lab.temporal-causality.support)
                (andmap (lambda (p) (eq? (.ref p 'kind) 'agentic-ai-lab.temporal-causality.support-premise)) (.ref s 'premises)))
     (error "invalid embedded support kind"))

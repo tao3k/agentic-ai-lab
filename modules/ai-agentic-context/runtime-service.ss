@@ -7,7 +7,7 @@
                  journal-hash journal-open journal-close!)
         :tao3k/agentic-ai-lab/modules/temporal-causality/runtime/policy-clock
         "session-host.ss" "use-host.ss" "durable-owner.ss")
-(export context-runtime-service context-service-resource context-service-command
+(export service-state context-runtime-service context-service-resource context-service-command
         context-start-durable-service context-service-agenda!
         context-service-grant-command context-service-bind-observation!
         context-service-dispatch! context-service-prepare-workspace! context-service-complete-workspace!
@@ -20,8 +20,8 @@
         context-service-close!)
 (defstruct service-state (clock observations lock closed) final: #t)
 
-(def (text? value) (and (string? value) (< 0 (string-length value) 257)))
-(def (revision? value) (and (exact-integer? value) (<= 0 value 9223372036854775807)))
+(def (text? value) => :boolean (if (and (string? value) (< 0 (string-length value) 257)) #t #f))
+(def (revision? value) => :boolean (if (and (exact-integer? value) (<= 0 value 9223372036854775807)) #t #f))
 (def (context-service-resource host-value grants-value policies-value durability-value)
   (.o kind: 'context.service-resource.v1 host: host-value grants: grants-value
       policies: policies-value durability: durability-value))
@@ -89,7 +89,7 @@
       grant: (string-copy grant-value) expected: (string-copy digest-value)
       owner-epoch: epoch-value))
 
-(def (service-locked state operation)
+(def (service-locked (state : service-state) (operation : :procedure))
   (mutex-lock! (service-state-lock state))
   (dynamic-wind void operation (lambda () (mutex-unlock! (service-state-lock state)))))
 
@@ -109,7 +109,7 @@
                  (cons (string-copy session-value) observation-value))
       #t))))
 
-(def (decision id-value accepted-value published-value reason-value)
+(def (decision (id-value : :string) accepted-value published-value (reason-value : :symbol))
   (.o kind: 'context.service-decision.v1 identity: id-value accepted?: accepted-value
       runtime-result-published?: published-value reason: reason-value historical?: #f
       context-state: 'none revision: -1 terminal-count: 0 action-authorized?: #f))
@@ -412,7 +412,7 @@
                    (.call adapter .workspace-retry-dispatch! adapter dispatch command token)))))
            dispatched?))))
 
-(def (context-service-agenda! service operation)
+(def (context-service-agenda! service (operation : :procedure))
   (let (state (.ref service 'private-service))
     (policy-clock-call! (service-state-clock state)
       (lambda (resource)
@@ -420,7 +420,7 @@
           (unless agenda (error "Agenda is not installed on this Context owner"))
           (operation agenda))))))
 
-(def (context-service-close! service)
+(def (context-service-close! service) => :boolean
   (let (state (.ref service 'private-service))
     (unless (service-state-closed state)
       (policy-clock-stop! (service-state-clock state))

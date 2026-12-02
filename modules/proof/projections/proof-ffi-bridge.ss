@@ -12,8 +12,7 @@
         agentic-ai-lab-langgraph-user-interface-proof-ffi-payload)
 
 ;;; Boundary: decision payloads are serialized as stable alist fields for FFI consumers.
-;; : (-> ProofGateDecision ProofFfiPayload)
-(def (agentic-ai-lab-proof-gate-decision->ffi-payload decision)
+(def (agentic-ai-lab-proof-gate-decision->ffi-payload (decision : :list))
   (let ((bundle (agentic-ai-lab-proof-fact-ref 'bundle decision)))
     (foldr cons
            '()
@@ -32,15 +31,13 @@
                        (agentic-ai-lab-proof-fact-ref 'handoff bundle))))))
 
 ;;; Boundary: receipt projection composes validation and FFI serialization without exposing intermediate state.
-;; : (-> ProofGateReceipts ProofFfiPayload)
-(def (agentic-ai-lab-proof-gate-receipts->ffi-payload receipts)
+(def (agentic-ai-lab-proof-gate-receipts->ffi-payload (receipts : :list))
   (foldr (lambda (step value) (step value))
          receipts
          (list agentic-ai-lab-proof-gate-decision->ffi-payload
                agentic-ai-lab-proof-gate-receipts->decision)))
 
 ;;; Boundary: the LangGraph fixture enters the same FFI payload projection as user receipts.
-;; : (-> ProofFfiPayload)
 (def (agentic-ai-lab-langgraph-user-interface-proof-ffi-payload)
   (agentic-ai-lab-proof-gate-decision->ffi-payload
    (agentic-ai-lab-langgraph-user-interface-proof-gate-decision)))

@@ -24,14 +24,14 @@
 (export agentic-ai-lab-temporal-impact-scope
         agentic-ai-lab-temporal-impact-scope-audit)
 
-(def (text? value) (and (string? value) (> (string-length value) 0)))
-(def (unique? values)
-  (= (length values) (length (delete-duplicates/hash values))))
-(def (digest datum)
+(def (text? value) => :boolean (if (and (string? value) (> (string-length value) 0)) #t #f))
+(def (unique? (items : :list)) => :boolean
+  (= (length items) (length (delete-duplicates/hash items))))
+(def (digest datum) => :string
   (string-append "sha256:"
    (hex-encode (sha256 (string->utf8
     (call-with-output-string (lambda (port) (write datum port))))))))
-(def (instant-row instant)
+(def (instant-row instant) => :list
   (list (.ref instant 'identity) (.ref instant 'domain-identity)
         (.ref instant 'coordinate) (.ref instant 'provenance-identity)
         (.ref instant 'modality)))

@@ -97,17 +97,17 @@
        ',source-inputs
        ',(map (lambda (key) (cons key (.ref inputs key))) (.all-slots inputs)))))
 
-(def (admit-derivation! source expected)
+(def (admit-derivation! source (expected : :string))
   (unless (equal? (call-with-nix-derivation-query (lambda () (.call source .instantiate))) expected)
     (error "stale external package derivation; regenerate the selected build graph" expected)))
 
 ;; Serialized generated build guard: rows are a private wire boundary, not a DSL.
-(def (agentic-ai-lab-nix-admit-generation expression-path argument-rows expected (tools #f))
+(def (agentic-ai-lab-nix-admit-generation (expression-path : :string) (argument-rows : :list) (expected : :string) (tools #f))
   (let (source (.cc NixSource. 'expression expression-path 'arguments (object<-alist argument-rows)
                     'config (if tools (object<-alist tools) NixConfig)))
     (admit-derivation! source expected)))
-(def (agentic-ai-lab-nix-flake-admit-generation reference attribute expected executable
-        (argument-rows '()) (observations '()) (input-rows '()))
+(def (agentic-ai-lab-nix-flake-admit-generation (reference : :string) (attribute : :string) (expected : :string) (executable : :string)
+        (argument-rows : :list := '()) (observations : :list := '()) (input-rows : :list := '()))
   (admit-derivation!
     (.cc NixFlakeSource. 'reference reference 'attribute attribute
       'config (.cc NixConfig 'nix executable)

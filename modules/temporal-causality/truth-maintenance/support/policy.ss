@@ -10,8 +10,8 @@
         "types.ss" "funs.ss")
 (export agentic-ai-lab-temporal-support-policy agentic-ai-lab-temporal-support-policy-status agentic-ai-lab-temporal-support-guard
         agentic-ai-lab-temporal-support-guard-replay agentic-ai-lab-temporal-support-claim)
-(def (text? x) (and (string? x) (< 0 (string-length x) 257)))
-(def (digest x) (string-append "sha256:" (hex-encode (sha256 (string->utf8
+(def (text? x) => :boolean (if (and (string? x) (< 0 (string-length x) 257)) #t #f))
+(def (digest x) => :string (string-append "sha256:" (hex-encode (sha256 (string->utf8
   (call-with-output-string (lambda (p) (write x p))))))))
 (def (instant x)
   (unless (and (object? x) (.slot? x 'kind)
@@ -22,7 +22,7 @@
     (unless (and (integer? (.ref value 'coordinate)) (exact? (.ref value 'coordinate))
                  (eq? (.ref value 'modality) 'observed))
       (error "policy requires explicit observed integer coordinate")) value))
-(def (instant-row x)
+(def (instant-row x) => :list
   (map (lambda (s) (.ref x s)) '(identity domain-identity coordinate provenance-identity modality)))
 (def (agentic-ai-lab-temporal-support-policy id revision start end)
   (unless (and (text? id) (text? revision)) (error "invalid support policy identity"))
@@ -44,7 +44,7 @@
     (unless (equal? (.ref value 'semantic-digest) (.ref policy 'semantic-digest))
       (error "support policy digest mismatch")) value))
 ;;; Shared temporal applicability; Context use consumes the existing clock owner.
-(def (agentic-ai-lab-temporal-support-policy-status policy expected-digest effective-at)
+(def (agentic-ai-lab-temporal-support-policy-status policy expected-digest effective-at) => :symbol
   (unless (text? expected-digest) (error "expected policy digest required"))
   (let* ((owned (canonical-policy policy)) (now (instant effective-at))
          (start (.ref owned 'start)) (end (.ref owned 'end)))

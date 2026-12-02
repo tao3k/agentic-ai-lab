@@ -20,7 +20,7 @@
 ;;; Materialize each expensive runtime projection once. The returned request
 ;;; deliberately shares its component values with higher-level projections;
 ;;; presentation must not rebuild the whole request for every report field.
-(def (agentic-ai-lab-user-loop-engine-intent-runtime-request intent)
+(def (agentic-ai-lab-user-loop-engine-intent-runtime-request (intent : :list)) => :list
   (let* ((runtime-capability-descriptor
           (agentic-ai-lab-user-loop-engine-intent-runtime-capability-descriptor
            intent))
@@ -194,7 +194,7 @@
                    '()))
             (cons 'runtime-executed #f))))
 
-(def (agentic-ai-lab-user-loop-engine-runtime-envelope/from-request intent request)
+(def (agentic-ai-lab-user-loop-engine-runtime-envelope/from-request (intent : :list) (request : :list)) => :list
   (let ((use-case-name
          (agentic-ai-lab-user-loop-engine-intent-use-case-name intent)))
     (list
@@ -216,7 +216,7 @@
            (agentic-ai-lab-user-loop-engine-intent-ref intent 'agent-judges '())))))
 
 ;;; Handoff boundary: package stable request identities and evidence without executing the runtime operation.
-(def (agentic-ai-lab-user-loop-engine-intent-runtime-envelope intent)
+(def (agentic-ai-lab-user-loop-engine-intent-runtime-envelope (intent : :list)) => :list
   (agentic-ai-lab-user-loop-engine-runtime-envelope/from-request
    intent
    (agentic-ai-lab-user-loop-engine-intent-runtime-request intent)))

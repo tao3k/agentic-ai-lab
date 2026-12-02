@@ -26,7 +26,7 @@
                  agent-sandbox-profile-resource-policy-filesystem-entry?
                  agent-sandbox-profile-resource-policy-filesystem-diagnostics))
 
-(export agentic-ai-lab-sandbox-profile-policy-diagnostic
+(export agentic-ai-lab-sandbox-profile-policy-diagnostic-entry agentic-ai-lab-sandbox-profile-policy-diagnostic
         agentic-ai-lab-sandbox-profile-policy-diagnostic?
         agentic-ai-lab-sandbox-profile-policy-diagnostics
         agentic-ai-lab-sandbox-profile-policy-validation
@@ -58,51 +58,23 @@
   (kind schema code phase severity payload)
   final: #t)
 
-;; agentic-ai-lab-sandbox-profile-policy-diagnostic->alist
-;;   : (-> PooSandboxProfilePolicyDiagnostic Alist)
-;;   | contract: project one fixed profile policy diagnostic to receipt rows
-;;   | result: ordered alist preserving payload rows after fixed diagnostic keys
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile-policy-diagnostic->alist diagnostic)
-;;       ;; => ((kind . "agentic-ai-lab.sandbox.profile-policy.diagnostic.v1") ...)
-;;       ```
-;;     %
-(def (agentic-ai-lab-sandbox-profile-policy-diagnostic->alist diagnostic)
-  (agentic-ai-lab-sandbox-profile-field-rows/tail
-   (agentic-ai-lab-sandbox-profile-policy-diagnostic-entry-payload diagnostic)
-   (kind
-    (agentic-ai-lab-sandbox-profile-policy-diagnostic-entry-kind diagnostic))
-   (schema
-    (agentic-ai-lab-sandbox-profile-policy-diagnostic-entry-schema diagnostic))
-   (code
-    (agentic-ai-lab-sandbox-profile-policy-diagnostic-entry-code diagnostic))
-   (phase
-    (agentic-ai-lab-sandbox-profile-policy-diagnostic-entry-phase diagnostic))
-   (severity
-    (agentic-ai-lab-sandbox-profile-policy-diagnostic-entry-severity diagnostic))
-   (payload
-    (agentic-ai-lab-sandbox-profile-policy-diagnostic-entry-payload diagnostic))))
+(def (agentic-ai-lab-sandbox-profile-policy-diagnostic->alist
+      (diagnostic : agentic-ai-lab-sandbox-profile-policy-diagnostic-entry))
+  (using ((diagnostic :- agentic-ai-lab-sandbox-profile-policy-diagnostic-entry))
+    (agentic-ai-lab-sandbox-profile-field-rows/tail
+     diagnostic.payload
+     (kind diagnostic.kind)
+     (schema diagnostic.schema)
+     (code diagnostic.code)
+     (phase diagnostic.phase)
+     (severity diagnostic.severity)
+     (payload diagnostic.payload))))
 
-;; agentic-ai-lab-sandbox-profile-policy-diagnostic
-;;   : (-> Symbol Symbol Symbol Alist PooSandboxProfilePolicyDiagnostic)
-;;   | contract: construct an inert sandbox profile diagnostic struct
-;;   | result: fixed diagnostic value; callers project with ->alist at boundary
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile-policy-diagnostic
-;;        'missing-resource 'resource-policy 'error '())
-;;       ;; => sandbox profile policy diagnostic struct
-;;       ```
-;;     %
-(def (agentic-ai-lab-sandbox-profile-policy-diagnostic code
-                                                 phase
-                                                 severity
-                                                 payload)
+(def (agentic-ai-lab-sandbox-profile-policy-diagnostic (code : :symbol)
+                                                 (phase : :symbol)
+                                                 (severity : :symbol)
+                                                 (payload : :list))
+  => agentic-ai-lab-sandbox-profile-policy-diagnostic-entry
   (make-agentic-ai-lab-sandbox-profile-policy-diagnostic-entry
    agentic-ai-lab-sandbox-profile-policy-diagnostic-kind
    agentic-ai-lab-sandbox-profile-policy-diagnostic-kind
@@ -111,35 +83,22 @@
    severity
    payload))
 
-;; agentic-ai-lab-sandbox-profile-policy-diagnostic?
-;;   : (-> Datum Boolean)
-;;   | contract: recognize fixed sandbox profile diagnostic structs
-;;   | result: #t only for sandbox profile policy diagnostic struct values
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile-policy-diagnostic? '())
-;;       ;; => #f
-;;       ```
-;;     %
-(def (agentic-ai-lab-sandbox-profile-policy-diagnostic? value)
+(def (agentic-ai-lab-sandbox-profile-policy-diagnostic? value) => :boolean
   (agentic-ai-lab-sandbox-profile-policy-diagnostic-entry? value))
 
-;; : (-> Symbol Symbol Alist Alist)
-(def (agentic-ai-lab-sandbox-profile-policy-filesystem-capability? capability)
+(def (agentic-ai-lab-sandbox-profile-policy-filesystem-capability? capability) => :boolean
   (cond
    ((symbol? capability)
-    (or (eq? capability 'filesystem)
-        (eq? capability 'filesystem-read)
-        (eq? capability 'filesystem-write)))
+    (if (or (eq? capability 'filesystem)
+            (eq? capability 'filesystem-read)
+            (eq? capability 'filesystem-write))
+      #t #f))
    ((pair? capability)
     (agentic-ai-lab-sandbox-profile-policy-filesystem-capability? (car capability)))
    (else #f)))
 
-;; : (-> [Capability] Boolean)
 (def (agentic-ai-lab-sandbox-profile-policy-capabilities-have-filesystem?
-      capabilities)
+      capabilities) => :boolean
   (cond
    ((null? capabilities) #f)
    ((not (pair? capabilities)) #f)
@@ -150,9 +109,8 @@
     (agentic-ai-lab-sandbox-profile-policy-capabilities-have-filesystem?
      (cdr capabilities)))))
 
-;; : (-> ResourcePolicy Boolean)
 (def (agentic-ai-lab-sandbox-profile-policy-resource-policy-has-filesystem?
-      resource-policy)
+      resource-policy) => :boolean
   (cond
    ((null? resource-policy) #f)
    ((not (pair? resource-policy)) #f)
@@ -163,39 +121,14 @@
     (agentic-ai-lab-sandbox-profile-policy-resource-policy-has-filesystem?
      (cdr resource-policy)))))
 
-;; agentic-ai-lab-sandbox-profile-policy-alist-ref
-;;   : (-> Alist Symbol Value Value)
-;;   | contract: read one profile row with a default value
-;;   | result: row value when present, otherwise default value
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile-policy-alist-ref
-;;        '((network-policy . deny)) 'network-policy 'allow)
-;;       ;; => deny
-;;       ```
-;;     %
-(def (agentic-ai-lab-sandbox-profile-policy-alist-ref entries key default-value)
+(def (agentic-ai-lab-sandbox-profile-policy-alist-ref (entries : :list) (key : :symbol) default-value)
   (let (entry (assoc key entries))
     (if entry (cdr entry) default-value)))
 
-;; agentic-ai-lab-sandbox-profile-policy-resource-diagnostic
-;;   : (-> Symbol Symbol Alist PooSandboxProfilePolicyDiagnostic)
-;;   | contract: construct one resource-policy diagnostic for a profile/backend pair
-;;   | result: fixed profile policy diagnostic struct
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic
-;;        'profile 'backend '())
-;;       ;; => sandbox profile policy diagnostic struct
-;;       ```
-;;     %
-(def (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic profile-name
-                                                          backend-kind
-                                                          diagnostic)
+(def (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic (profile-name : :symbol)
+                                                          (backend-kind : :symbol)
+                                                          (diagnostic : :list))
+  => agentic-ai-lab-sandbox-profile-policy-diagnostic-entry
   (agentic-ai-lab-sandbox-profile-policy-diagnostic
    (agentic-ai-lab-sandbox-profile-policy-alist-ref
     diagnostic
@@ -214,23 +147,10 @@
     (detail diagnostic)
     (recoverable? #t))))
 
-;; agentic-ai-lab-sandbox-profile-policy-resource-diagnostics
-;;   : (-> Symbol Symbol [Symbol] ResourcePolicy [PooSandboxProfilePolicyDiagnostic])
-;;   | contract: validate resource policy rows for required capabilities
-;;   | result: profile policy diagnostic structs for invalid resource coverage
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile-policy-resource-diagnostics
-;;        'profile 'backend '() '())
-;;       ;; => ()
-;;       ```
-;;     %
-(def (agentic-ai-lab-sandbox-profile-policy-resource-diagnostics profile-name
-                                                           backend-kind
+(def (agentic-ai-lab-sandbox-profile-policy-resource-diagnostics (profile-name : :symbol)
+                                                           (backend-kind : :symbol)
                                                            capabilities
-                                                           resource-policy)
+                                                           (resource-policy : :list))
   (let ((has-filesystem-capability?
          (agentic-ai-lab-sandbox-profile-policy-capabilities-have-filesystem?
           capabilities))
@@ -275,24 +195,10 @@
        (agent-sandbox-profile-resource-policy-filesystem-diagnostics
         resource-policy))))))
 
-;; agentic-ai-lab-sandbox-profile-policy-resource-diagnostic-rows/rev
-;;   : (-> Symbol Symbol [Alist] [Alist] [Alist])
-;;   | contract: accumulate resource diagnostic rows for a profile/backend pair
-;;   | result: diagnostic rows prepended to the reversed row accumulator
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic-rows/rev
-;;        'profile 'backend '() '())
-;;       ;; => ()
-;;       ```
-;;     %
-;; : (-> Symbol Symbol [Alist] [Alist] [Alist])
-(def (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic-rows/rev profile-name
-                                                                    backend-kind
-                                                                    diagnostics
-                                                                    rows-rev)
+(def (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic-rows/rev (profile-name : :symbol)
+                                                                    (backend-kind : :symbol)
+                                                                    (diagnostics : :list)
+                                                                    (rows-rev : :list)) => :list
   (if (null? diagnostics)
     rows-rev
     (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic-rows/rev
@@ -305,23 +211,9 @@
             (car diagnostics))
            rows-rev))))
 
-;; agentic-ai-lab-sandbox-profile-policy-resource-diagnostic-rows
-;;   : (-> Symbol Symbol [Alist] [Alist])
-;;   | contract: project resource policy diagnostic payloads into ordered rows
-;;   | result: ordered resource diagnostic rows for validation receipts
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic-rows
-;;        'profile 'backend '())
-;;       ;; => ()
-;;       ```
-;;     %
-;; : (-> Symbol Symbol [Alist] [Alist])
-(def (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic-rows profile-name
-                                                               backend-kind
-                                                               diagnostics)
+(def (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic-rows (profile-name : :symbol)
+                                                               (backend-kind : :symbol)
+                                                               (diagnostics : :list))
   (reverse
    (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic-rows/rev
     profile-name
@@ -329,23 +221,10 @@
     diagnostics
     '())))
 
-;; agentic-ai-lab-sandbox-profile-policy-durable-summary
-;;   : (-> PooSandboxProfilePolicy Symbol Symbol Symbol Alist)
-;;   | contract: project durable policy slots into a report-only summary row
-;;   | result: alist summary used by profile policy validation receipts
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile-policy-durable-summary
-;;        policy 'profile 'backend 'ref)
-;;       ;; => ((profile . profile) ...)
-;;       ```
-;;     %
 (def (agentic-ai-lab-sandbox-profile-policy-durable-summary profile-policy
-                                                      profile-name
-                                                      backend-kind
-                                                      backend-ref)
+                                                      (profile-name : :symbol)
+                                                      (backend-kind : :symbol)
+                                                      backend-ref) => :list
   (let (durable-policy
         (agentic-ai-lab-sandbox-profile-policy-durable-policy profile-policy))
     (if (agentic-ai-lab-durable-policy? durable-policy)
@@ -414,22 +293,9 @@
        (cons 'diagnostic-count 1)
        (cons 'runtime-executed #f)))))
 
-;; agentic-ai-lab-sandbox-profile-policy-durable-diagnostics
-;;   : (-> Symbol Symbol PooSandboxProfilePolicy [PooSandboxProfilePolicyDiagnostic])
-;;   | contract: validate durable policy ownership and handoff rows
-;;   | result: profile policy diagnostic structs for durable-policy failures
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile-policy-durable-diagnostics
-;;        'profile 'backend policy)
-;;       ;; => ()
-;;       ```
-;;     %
-(def (agentic-ai-lab-sandbox-profile-policy-durable-diagnostics profile-name
-                                                          backend-kind
-                                                          profile-policy)
+(def (agentic-ai-lab-sandbox-profile-policy-durable-diagnostics (profile-name : :symbol)
+                                                          (backend-kind : :symbol)
+                                                          profile-policy) => :list
   (let (durable-policy
         (agentic-ai-lab-sandbox-profile-policy-durable-policy profile-policy))
     (cond
@@ -526,13 +392,12 @@
        backend-kind
        profile-policy)))))
 
-;; : (-> Symbol Symbol PooSandboxBackendCapability [Symbol] [Alist] [Alist])
 (def (agentic-ai-lab-sandbox-profile-policy-required-capability-diagnostics/rev
-      profile-name
-      backend-kind
-      backend-capability
-      required
-      diagnostics-rev)
+      (profile-name : :symbol)
+      (backend-kind : :symbol)
+      (backend-capability :~ agentic-ai-lab-sandbox-backend-capability?)
+      (required : :list)
+      (diagnostics-rev : :list)) => :list
   (cond
    ((null? required) diagnostics-rev)
    ((agentic-ai-lab-sandbox-backend-capability-supports?
@@ -566,12 +431,11 @@
         (recoverable? #t)))
       diagnostics-rev)))))
 
-;; : (-> Symbol Symbol PooSandboxBackendCapability [Symbol] [Alist])
 (def (agentic-ai-lab-sandbox-profile-policy-required-capability-diagnostics
-      profile-name
-      backend-kind
-      backend-capability
-      required)
+      (profile-name : :symbol)
+      (backend-kind : :symbol)
+      (backend-capability :~ agentic-ai-lab-sandbox-backend-capability?)
+      (required : :list))
   (reverse
    (agentic-ai-lab-sandbox-profile-policy-required-capability-diagnostics/rev
     profile-name
@@ -645,22 +509,11 @@
       (cons 'diagnostic-count (length diagnostics))
       (cons 'runtime-executed #f)))))
 
-;; agentic-ai-lab-sandbox-profile-policy-validation-valid?
-;;   : (-> PooSandboxProfilePolicyValidation Boolean)
-;;   | contract: inspect a validation receipt object's valid? slot
-;;   | result: #t only when the validation object explicitly records valid? #t
-;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile-policy-validation-valid? '())
-;;       ;; => #f
-;;       ```
-;;     %
-(def (agentic-ai-lab-sandbox-profile-policy-validation-valid? validation)
-  (and (object? validation)
-       (.slot? validation 'valid?)
-       (.ref validation 'valid?)))
+(def (agentic-ai-lab-sandbox-profile-policy-validation-valid? validation) => :boolean
+  (if (and (object? validation)
+           (.slot? validation 'valid?)
+           (.ref validation 'valid?))
+    #t #f))
 
 ;; : (-> PooSandboxProfilePolicyValidation [PooSandboxProfilePolicyDiagnostic])
 (def (agentic-ai-lab-sandbox-profile-policy-validation-diagnostics validation)
@@ -683,11 +536,11 @@
    'validation
    #f))
 
-;; : (-> PooSandboxProfilePolicyProjection BOOLEAN)
-(def (agentic-ai-lab-sandbox-profile-policy-projection-valid? projection)
-  (and (object? projection)
-       (.slot? projection 'valid?)
-       (.ref projection 'valid?)))
+(def (agentic-ai-lab-sandbox-profile-policy-projection-valid? projection) => :boolean
+  (if (and (object? projection)
+           (.slot? projection 'valid?)
+           (.ref projection 'valid?))
+    #t #f))
 
 ;; : (-> PooSandboxProfilePolicyProjection [PooSandboxProfilePolicyDiagnostic])
 (def (agentic-ai-lab-sandbox-profile-policy-projection-diagnostics projection)

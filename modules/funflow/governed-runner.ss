@@ -36,16 +36,17 @@
         governed-funflow-run
         GovernedFunflowRunnerExports)
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
 
-(def (capabilities-allow-egress? caps)
-  (and (list? caps)
-       (any (lambda (c)
-              (memq c '(network-egress egress outbound-network network internet)))
-            caps)))
+(def (capabilities-allow-egress? caps) => :boolean
+  (if (and (list? caps)
+           (any (lambda (c)
+                  (memq c '(network-egress egress outbound-network network internet)))
+                caps))
+    #t #f))
 
 ;;; Projects a real POO sandbox profile (e.g. `nono-sandbox-profile` from
 ;;; `modules/nono-sandbox/profile-interface.ss` or a Docker profile) into
@@ -109,22 +110,25 @@
         source-cut: sc
         premise-gen: pg)))
 
-(def (governed-funflow-runner? v)
-  (and (object? v)
-       (.slot? v 'kind)
-       (eq? (.ref v 'kind) 'agentic-ai-lab.funflow.governed-runner.v1)))
+(def (governed-funflow-runner? v) => :boolean
+  (if (and (object? v)
+           (.slot? v 'kind)
+           (eq? (.ref v 'kind) 'agentic-ai-lab.funflow.governed-runner.v1))
+    #t #f))
 
 (def (plan-task-steps plan)
   (filter (lambda (n) (task? (plan-node-step n)))
           (execution-plan-nodes plan)))
 
-(def (fenced-task-node? node)
+(def (fenced-task-node? node) => :boolean
   (let ((step (plan-node-step node)))
-    (and (task? step) (memq (task-kind step) '(external store)))))
+    (if (and (task? step) (memq (task-kind step) '(external store)))
+      #t #f)))
 
-(def (pure-task-node? node)
+(def (pure-task-node? node) => :boolean
   (let ((step (plan-node-step node)))
-    (and (task? step) (eq? (task-kind step) 'pure))))
+    (if (and (task? step) (eq? (task-kind step) 'pure))
+      #t #f)))
 
 (def (governed-funflow-run
       governed-runner flow input

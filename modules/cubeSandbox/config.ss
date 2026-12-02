@@ -20,7 +20,6 @@
         agentic-ai-lab-cubeSandbox-profiles)
 
 ;;; CubeSandbox is a sandbox module row; runtime handoff stays outside selection.
-;; : (-> Unit [[PooUserModuleSelection]])
 (def agentic-ai-lab-cubeSandbox-module-bundles
   (list
    (list
@@ -32,7 +31,6 @@
 
 ;;; Module config flags carry both the validated internal profile list and the
 ;;; raw user-authored config body used by user-interface presentation.
-;; : (-> [PooSandboxProfile] [UserModuleFlagEntry])
 (def (agentic-ai-lab-cubeSandbox-config-flags profiles . maybe-user-config)
   (if (null? maybe-user-config)
     (yuanxu-product-field-rows
@@ -47,8 +45,7 @@
 
 ;;; Backend wrappers pass their inherited profile object into sandbox-core; this
 ;;; keeps user syntax thin while object merge semantics stay centralized.
-;; : (-> Symbol [SandboxProfileForm] PooSandboxProfile)
-(def (agentic-ai-lab-cubeSandbox-profile-config name-value forms)
+(def (agentic-ai-lab-cubeSandbox-profile-config (name-value : :symbol) (forms : :list))
   (agentic-ai-lab-sandbox-profile-object-config
    agentic-ai-lab-cubeSandbox-profile-object
    'cube
@@ -57,11 +54,10 @@
 
 ;;; Derived CubeSandbox profiles reuse the sandbox-core POO derivation path;
 ;;; this wrapper supplies only the backend profile object.
-;; : (-> PooSandboxProfile Symbol [SandboxProfileForm] Alist PooSandboxProfile)
 (def (agentic-ai-lab-cubeSandbox-profile-derive-config parent-profile
-                                                 name-value
-                                                 forms
-                                                 options)
+                                                       (name-value : :symbol)
+                                                       (forms : :list)
+                                                       (options : :list))
   (agentic-ai-lab-sandbox-profile-object-derive
    agentic-ai-lab-cubeSandbox-profile-object
    parent-profile

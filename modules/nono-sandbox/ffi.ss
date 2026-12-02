@@ -63,8 +63,7 @@
   ((_ (field value) ...)
    (list (cons 'field value) ...)))
 
-;; : (-> List List List)
-(def (nono-c-binding-ffi-rows/tail rows tail)
+(def (nono-c-binding-ffi-rows/tail (rows : :list) (tail : :list))
   (foldr cons tail rows))
 
 ;;; Boundary: nono c binding runtime library candidates is the policy-visible
@@ -94,8 +93,7 @@
         (apply nono-c-binding-ffi-library-candidates maybe-options))
     (find file-exists? candidates)))
 
-;; : (-> String Alist)
-(def (nono-c-binding-ffi-open library-path)
+(def (nono-c-binding-ffi-open (library-path : :string)) => :list
   (let ((status (nono_ffi_open library-path))
         (error (nono_ffi_last_error)))
     (nono-c-binding-ffi-field-rows
@@ -105,8 +103,7 @@
      (loaded? (= (nono_ffi_is_loaded) 1))
      (error error))))
 
-;; : (-> Unit Alist)
-(def (nono-c-binding-ffi-close)
+(def (nono-c-binding-ffi-close) => :list
   (let (status (nono_ffi_close))
     (nono-c-binding-ffi-field-rows
      (ok? (zero? status))
@@ -127,8 +124,7 @@
       'cli)
      (else 'ffi))))
 
-;; : (-> PooUserModuleSelection Symbol Alist Alist)
-(def (nono-c-binding-selection-receipt-prefix selection binding)
+(def (nono-c-binding-selection-receipt-prefix selection (binding : :symbol)) => :list
   (list (cons 'binding-source 'use-module)
         (cons 'selection-binding binding)
         (cons 'selection-key
@@ -136,9 +132,8 @@
         (cons 'selection-flags
               (yuanxu-user-module-selection-flags selection))))
 
-;; : (-> PooUserModuleSelection Symbol RuntimeManifest Alist)
 (def (nono-c-binding-selection-unsupported-receipt selection
-                                                   binding
+                                                   (binding : :symbol)
                                                    runtime-manifest)
   (nono-c-binding-ffi-rows/tail
    (nono-c-binding-selection-receipt-prefix selection binding)
@@ -182,8 +177,7 @@
        binding
        runtime-manifest)))))
 
-;; : (-> RuntimeManifest Alist Symbol Alist)
-(def (nono-c-binding-ffi-skip-receipt runtime-manifest options reason)
+(def (nono-c-binding-ffi-skip-receipt runtime-manifest (options : :list) (reason : :symbol)) => :list
   (list (cons 'schema +nono-c-binding-ffi-live-test-receipt-schema+)
         (cons 'ok? #t)
         (cons 'enabled? #f)
@@ -199,11 +193,10 @@
         (cons 'irreversible-apply? #f)
         (cons 'dry-run (nono-c-binding-dry-run runtime-manifest))))
 
-;; : (-> RuntimeManifest Alist String Alist Alist)
 (def (nono-c-binding-ffi-failure-receipt runtime-manifest
-                                            options
-                                            library-path
-                                            open-receipt)
+                                            (options : :list)
+                                            (library-path : :string)
+                                            (open-receipt : :list)) => :list
   (list (cons 'schema +nono-c-binding-ffi-live-test-receipt-schema+)
         (cons 'ok? #f)
         (cons 'enabled? #t)
@@ -229,8 +222,7 @@
 (def (nono-c-binding-ffi-safe-string value)
   (if (string? value) value ""))
 
-;; : (-> RuntimeManifest Alist String Alist)
-(def (nono-c-binding-ffi-success-receipt runtime-manifest options library-path)
+(def (nono-c-binding-ffi-success-receipt runtime-manifest (options : :list) (library-path : :string)) => :list
   (let* ((support? (nono_ffi_sandbox_is_supported))
          (support-info-supported? (nono_ffi_support_is_supported))
          (platform

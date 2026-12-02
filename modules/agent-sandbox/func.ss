@@ -6,7 +6,7 @@
 ;;; Boundary: user-facing agent sandbox profile declarations.
 ;;; Invariant: profiles are inert data until a runtime bridge consumes them.
 
-(import (only-in :clan/poo/object .o .ref object<-alist)
+(import (only-in :clan/poo/object .o .ref object<-alist object?)
         (only-in :clan/poo/type element?)
         :tao3k/agentic-ai-lab/modules/agent-sandbox/profile
         :tao3k/agentic-ai-lab/modules/agent-sandbox/profile-contract
@@ -57,163 +57,154 @@
 
 ;;; Kind guards keep downstream tools independent of constructor identity while
 ;;; still allowing POO slot extension behind the public recipe surface.
-;; : (-> PooSandboxProfileCandidate Boolean)
-;; | PooSandboxProfileCandidate = POOObject
-(def (agentic-ai-lab-sandbox-profile? value)
-  (element? AgenticAILabSandboxProfileContract value))
+(def (agentic-ai-lab-sandbox-profile? value) => :boolean
+  (if (element? AgenticAILabSandboxProfileContract value) #t #f))
 
 ;;; Accessors stay as thin `.ref` wrappers so callers do not reach into the POO
 ;;; object directly or duplicate slot names across tests and runtime bridges.
-;; : (-> PooSandboxProfile Symbol)
-(def (agentic-ai-lab-sandbox-profile-name profile)
+(def (agentic-ai-lab-sandbox-profile-name (profile :~ object?))
   (.ref profile 'name))
 
-;; : (-> PooSandboxProfile Symbol)
-(def (agentic-ai-lab-sandbox-profile-backend-kind profile)
+(def (agentic-ai-lab-sandbox-profile-backend-kind (profile :~ object?))
   (.ref profile 'backend-kind))
 
-;; : (-> PooSandboxProfile Symbol)
-(def (agentic-ai-lab-sandbox-profile-backend-ref profile)
+(def (agentic-ai-lab-sandbox-profile-backend-ref (profile :~ object?))
   (.ref profile 'backend-ref))
 
-;; : (-> PooSandboxProfile [Value])
-(def (agentic-ai-lab-sandbox-profile-network-policy profile)
+(def (agentic-ai-lab-sandbox-profile-network-policy (profile :~ object?))
   (.ref profile 'network-policy))
 
-;; : (-> PooSandboxProfile [Symbol])
-(def (agentic-ai-lab-sandbox-profile-capabilities profile)
+(def (agentic-ai-lab-sandbox-profile-capabilities (profile :~ object?))
   (.ref profile 'capabilities))
 
-;; : (-> PooSandboxProfile Alist)
-(def (agentic-ai-lab-sandbox-profile-resource-policy profile)
+(def (agentic-ai-lab-sandbox-profile-resource-policy (profile :~ object?))
   (.ref profile 'resource-policy))
 
-;; : (-> PooSandboxProfile Alist)
-(def (agentic-ai-lab-sandbox-profile-metadata profile)
+(def (agentic-ai-lab-sandbox-profile-metadata (profile :~ object?))
   (.ref profile 'metadata))
 
 ;;; Descriptor projection is the boundary where inert user recipes start
 ;;; participating in the existing sandbox profile validation contract.
-;; : (-> Character Boolean)
-(def (agentic-ai-lab-sandbox-profile-recipe-path-separator? character)
-  (or (char=? character #\/)
-      (char=? character #\\)))
+(def (agentic-ai-lab-sandbox-profile-recipe-path-separator? (character : :char)) => :boolean
+  (if (or (char=? character #\/)
+          (char=? character #\\))
+    #t #f))
 
-;; : (-> Character Boolean)
-(def (agentic-ai-lab-sandbox-profile-recipe-ascii-letter? character)
-  (or (and (char>=? character #\a) (char<=? character #\z))
-      (and (char>=? character #\A) (char<=? character #\Z))))
+(def (agentic-ai-lab-sandbox-profile-recipe-ascii-letter? (character : :char)) => :boolean
+  (if (or (and (char>=? character #\a) (char<=? character #\z))
+          (and (char>=? character #\A) (char<=? character #\Z)))
+    #t #f))
 
-;; : (-> String Boolean)
-(def (agentic-ai-lab-sandbox-profile-recipe-file-uri? value)
-  (and (>= (string-length value) 5)
-       (char-ci=? (string-ref value 0) #\f)
-       (char-ci=? (string-ref value 1) #\i)
-       (char-ci=? (string-ref value 2) #\l)
-       (char-ci=? (string-ref value 3) #\e)
-       (char=? (string-ref value 4) #\:)))
+(def (agentic-ai-lab-sandbox-profile-recipe-file-uri? (value : :string)) => :boolean
+  (if (and (>= (string-length value) 5)
+           (char-ci=? (string-ref value 0) #\f)
+           (char-ci=? (string-ref value 1) #\i)
+           (char-ci=? (string-ref value 2) #\l)
+           (char-ci=? (string-ref value 3) #\e)
+           (char=? (string-ref value 4) #\:))
+    #t #f))
 
-;; : (-> String Boolean)
-(def (agentic-ai-lab-sandbox-profile-recipe-absolute-path? value)
+(def (agentic-ai-lab-sandbox-profile-recipe-absolute-path? (value : :string)) => :boolean
   (let (length (string-length value))
-    (or (and (> length 0)
-             (agentic-ai-lab-sandbox-profile-recipe-path-separator?
-              (string-ref value 0)))
-        (and (>= length 3)
-             (agentic-ai-lab-sandbox-profile-recipe-ascii-letter?
-              (string-ref value 0))
-             (char=? (string-ref value 1) #\:)
-             (agentic-ai-lab-sandbox-profile-recipe-path-separator?
-              (string-ref value 2)))
-        (agentic-ai-lab-sandbox-profile-recipe-file-uri? value))))
+    (if (or (and (> length 0)
+                 (agentic-ai-lab-sandbox-profile-recipe-path-separator?
+                  (string-ref value 0)))
+            (and (>= length 3)
+                 (agentic-ai-lab-sandbox-profile-recipe-ascii-letter?
+                  (string-ref value 0))
+                 (char=? (string-ref value 1) #\:)
+                 (agentic-ai-lab-sandbox-profile-recipe-path-separator?
+                  (string-ref value 2)))
+            (agentic-ai-lab-sandbox-profile-recipe-file-uri? value))
+      #t #f)))
 
-;; : (-> String Integer Integer Boolean)
 (def (agentic-ai-lab-sandbox-profile-recipe-source-segment-portable?
-      value start end)
+      (value : :string) (start : :integer) (end : :integer)) => :boolean
   (let (length (- end start))
-    (and (> length 0)
-         (not (and (= length 1)
-                   (char=? (string-ref value start) #\.)))
-         (not (and (= length 2)
-                   (char=? (string-ref value start) #\.)
-                   (char=? (string-ref value (+ start 1)) #\.))))))
+    (if (and (> length 0)
+             (not (and (= length 1)
+                       (char=? (string-ref value start) #\.)))
+             (not (and (= length 2)
+                       (char=? (string-ref value start) #\.)
+                       (char=? (string-ref value (+ start 1)) #\.))))
+      #t #f)))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-sandbox-profile-recipe-source-portable? value)
-  (and (string? value)
-       (not (agentic-ai-lab-sandbox-profile-recipe-absolute-path? value))
-       (or (string=? value ".")
-           (let (length (string-length value))
-             (and (> length 0)
-                  (let loop ((index 0) (segment-start 0))
-                    (cond
-                     ((= index length)
-                      (agentic-ai-lab-sandbox-profile-recipe-source-segment-portable?
-                       value segment-start index))
-                     ((or (char=? (string-ref value index) #\\)
-                          (char=? (string-ref value index) #\:))
-                      #f)
-                     ((char=? (string-ref value index) #\/)
-                      (and
-                       (agentic-ai-lab-sandbox-profile-recipe-source-segment-portable?
-                        value segment-start index)
-                       (loop (+ index 1) (+ index 1))))
-                     (else
-                      (loop (+ index 1) segment-start)))))))))
+(def (agentic-ai-lab-sandbox-profile-recipe-source-portable? value) => :boolean
+  (if (and (string? value)
+           (not (agentic-ai-lab-sandbox-profile-recipe-absolute-path? value))
+           (or (string=? value ".")
+               (let (length (string-length value))
+                 (and (> length 0)
+                      (let loop ((index 0) (segment-start 0))
+                        (cond
+                         ((= index length)
+                          (agentic-ai-lab-sandbox-profile-recipe-source-segment-portable?
+                           value segment-start index))
+                         ((or (char=? (string-ref value index) #\\)
+                              (char=? (string-ref value index) #\:))
+                          #f)
+                         ((char=? (string-ref value index) #\/)
+                          (and
+                           (agentic-ai-lab-sandbox-profile-recipe-source-segment-portable?
+                            value segment-start index)
+                           (loop (+ index 1) (+ index 1))))
+                         (else
+                          (loop (+ index 1) segment-start))))))))
+    #t #f))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-sandbox-profile-recipe-project-marker-portable? value)
-  (and (agentic-ai-lab-sandbox-profile-recipe-project-marker-name-portable? value)
-       (andmap
-        agentic-ai-lab-sandbox-profile-recipe-project-marker-character-portable?
-        (string->list value))))
+(def (agentic-ai-lab-sandbox-profile-recipe-project-marker-portable? value) => :boolean
+  (if (and (agentic-ai-lab-sandbox-profile-recipe-project-marker-name-portable? value)
+           (andmap
+            agentic-ai-lab-sandbox-profile-recipe-project-marker-character-portable?
+            (string->list value)))
+    #t #f))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-sandbox-profile-recipe-project-marker-name-portable? value)
-  (and (string? value)
-       (not (member value '("" "." "..")))))
+(def (agentic-ai-lab-sandbox-profile-recipe-project-marker-name-portable? value) => :boolean
+  (if (and (string? value)
+           (not (member value '("" "." ".."))))
+    #t #f))
 
-;; : (-> Character Boolean)
-(def (agentic-ai-lab-sandbox-profile-recipe-project-marker-character-portable? value)
-  (and (not (agentic-ai-lab-sandbox-profile-recipe-path-separator? value))
-       (not (char=? value #\:))))
+(def (agentic-ai-lab-sandbox-profile-recipe-project-marker-character-portable? (value : :char)) => :boolean
+  (if (and (not (agentic-ai-lab-sandbox-profile-recipe-path-separator? value))
+           (not (char=? value #\:)))
+    #t #f))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-sandbox-profile-recipe-datum-portable? datum)
+(def (agentic-ai-lab-sandbox-profile-recipe-datum-portable? datum) => :boolean
   (cond
    ((string? datum)
     (not (agentic-ai-lab-sandbox-profile-recipe-absolute-path? datum)))
    ((pair? datum)
-    (and
-     (not (and (symbol? (car datum))
-               (eq? (car datum) 'target)))
-     (or (not (and (symbol? (car datum))
-                   (eq? (car datum) 'source)))
-         (agentic-ai-lab-sandbox-profile-recipe-source-portable? (cdr datum)))
-     (or (not (and (symbol? (car datum))
-                   (eq? (car datum) 'project-marker)))
-         (agentic-ai-lab-sandbox-profile-recipe-project-marker-portable? (cdr datum)))
-     (agentic-ai-lab-sandbox-profile-recipe-datum-portable? (car datum))
-     (agentic-ai-lab-sandbox-profile-recipe-datum-portable? (cdr datum))))
+    (if (and
+         (not (and (symbol? (car datum))
+                   (eq? (car datum) 'target)))
+         (or (not (and (symbol? (car datum))
+                       (eq? (car datum) 'source)))
+             (agentic-ai-lab-sandbox-profile-recipe-source-portable? (cdr datum)))
+         (or (not (and (symbol? (car datum))
+                       (eq? (car datum) 'project-marker)))
+             (agentic-ai-lab-sandbox-profile-recipe-project-marker-portable? (cdr datum)))
+         (agentic-ai-lab-sandbox-profile-recipe-datum-portable? (car datum))
+         (agentic-ai-lab-sandbox-profile-recipe-datum-portable? (cdr datum)))
+      #t #f))
    (else #t)))
 
 ;; Recipes are portable declarations. Concrete sandbox mount paths belong to
 ;; the backend materialization boundary, never to the composable POO object.
-;; : (-> PooSandboxProfile Boolean)
-(def (agentic-ai-lab-sandbox-profile-recipe-portable? profile)
-  (and (agentic-ai-lab-sandbox-profile? profile)
-       (agentic-ai-lab-sandbox-profile-recipe-datum-portable?
-        (agentic-ai-lab-sandbox-profile-name profile))
-       (agentic-ai-lab-sandbox-profile-recipe-datum-portable?
-        (agentic-ai-lab-sandbox-profile-backend-ref profile))
-       (agentic-ai-lab-sandbox-profile-recipe-datum-portable?
-        (agentic-ai-lab-sandbox-profile-network-policy profile))
-       (agentic-ai-lab-sandbox-profile-recipe-datum-portable?
-        (agentic-ai-lab-sandbox-profile-capabilities profile))
-       (agentic-ai-lab-sandbox-profile-recipe-datum-portable?
-        (agentic-ai-lab-sandbox-profile-resource-policy profile))
-       (agentic-ai-lab-sandbox-profile-recipe-datum-portable?
-        (agentic-ai-lab-sandbox-profile-metadata profile))))
+(def (agentic-ai-lab-sandbox-profile-recipe-portable? profile) => :boolean
+  (if (and (agentic-ai-lab-sandbox-profile? profile)
+           (agentic-ai-lab-sandbox-profile-recipe-datum-portable?
+            (agentic-ai-lab-sandbox-profile-name profile))
+           (agentic-ai-lab-sandbox-profile-recipe-datum-portable?
+            (agentic-ai-lab-sandbox-profile-backend-ref profile))
+           (agentic-ai-lab-sandbox-profile-recipe-datum-portable?
+            (agentic-ai-lab-sandbox-profile-network-policy profile))
+           (agentic-ai-lab-sandbox-profile-recipe-datum-portable?
+            (agentic-ai-lab-sandbox-profile-capabilities profile))
+           (agentic-ai-lab-sandbox-profile-recipe-datum-portable?
+            (agentic-ai-lab-sandbox-profile-resource-policy profile))
+           (agentic-ai-lab-sandbox-profile-recipe-datum-portable?
+            (agentic-ai-lab-sandbox-profile-metadata profile)))
+    #t #f))
 
 (def (agentic-ai-lab-sandbox-profile->descriptor profile)
   (let (admitted-profile
@@ -266,14 +257,12 @@
 
 ;;; Backend capability receipts are static control-plane facts. They make
 ;;; OpenRath-style capability boundaries visible without selecting a runtime.
-;; : (-> PooSandboxProfile PooSandboxBackendCapabilityRegistry PooSandboxBackendCapability)
-(def (agentic-ai-lab-sandbox-profile-backend-capability/registry profile registry)
+(def (agentic-ai-lab-sandbox-profile-backend-capability/registry (profile :~ object?) registry)
   (agentic-ai-lab-sandbox-backend-capability-registry-ref
    registry
    (agentic-ai-lab-sandbox-profile-backend-kind profile)))
 
-;; : (-> PooSandboxProfile PooSandboxBackendCapability)
-(def (agentic-ai-lab-sandbox-profile-backend-capability profile)
+(def (agentic-ai-lab-sandbox-profile-backend-capability (profile :~ object?))
   (agentic-ai-lab-sandbox-profile-backend-capability/registry
    profile
    agentic-ai-lab-sandbox-backend-capability-registry/default))
@@ -281,8 +270,7 @@
 ;;; Policy validation is report-only for public user profiles. Backend profile
 ;;; objects can hard-gate resolution, while presentation keeps diagnostics
 ;;; visible for users and agents.
-;; : (-> PooSandboxProfile PooSandboxProfilePolicyValidation)
-(def (agentic-ai-lab-sandbox-profile-policy-validation-receipt/registry profile
+(def (agentic-ai-lab-sandbox-profile-policy-validation-receipt/registry (profile :~ object?)
                                                                    registry)
   (agentic-ai-lab-sandbox-profile-policy-validation
    (agentic-ai-lab-sandbox-profile-name profile)
@@ -293,14 +281,12 @@
    (agentic-ai-lab-sandbox-profile-capabilities profile)
    (agentic-ai-lab-sandbox-profile-resource-policy profile)))
 
-;; : (-> PooSandboxProfile PooSandboxProfilePolicyValidation)
-(def (agentic-ai-lab-sandbox-profile-policy-validation-receipt profile)
+(def (agentic-ai-lab-sandbox-profile-policy-validation-receipt (profile :~ object?))
   (agentic-ai-lab-sandbox-profile-policy-validation-receipt/registry
    profile
    agentic-ai-lab-sandbox-backend-capability-registry/default))
 
-;; : (-> PooSandboxProfile PooSandboxProfilePolicyProjection)
-(def (agentic-ai-lab-sandbox-profile-policy-projection-receipt/registry profile
+(def (agentic-ai-lab-sandbox-profile-policy-projection-receipt/registry (profile :~ object?)
                                                                    registry)
   (agentic-ai-lab-sandbox-profile-policy-projection
    (agentic-ai-lab-sandbox-profile-name profile)
@@ -311,40 +297,23 @@
    (agentic-ai-lab-sandbox-profile-capabilities profile)
    (agentic-ai-lab-sandbox-profile-resource-policy profile)))
 
-;; : (-> PooSandboxProfile PooSandboxProfilePolicyProjection)
-(def (agentic-ai-lab-sandbox-profile-policy-projection-receipt profile)
+(def (agentic-ai-lab-sandbox-profile-policy-projection-receipt (profile :~ object?))
   (agentic-ai-lab-sandbox-profile-policy-projection-receipt/registry
    profile
    agentic-ai-lab-sandbox-backend-capability-registry/default))
 
-;; : (-> [PooSandboxProfilePolicyProjection] Boolean)
-(def (agentic-ai-lab-sandbox-profile-policy-projections-valid? projections)
+(def (agentic-ai-lab-sandbox-profile-policy-projections-valid? (projections : :list)) => :boolean
   (cond
    ((null? projections) #t)
    ((agentic-ai-lab-sandbox-profile-policy-projection-valid? (car projections))
     (agentic-ai-lab-sandbox-profile-policy-projections-valid? (cdr projections)))
    (else #f)))
 
-;; : (-> [PooSandboxProfilePolicyProjection] [PooSandboxProfilePolicyDiagnostic])
-
-;; : (forall (p d) (-> [p] [d] [d]))
-;; agentic-ai-lab-sandbox-profile-policy-presentation-diagnostics-rev
-;; : (-> (List SandboxPolicyProjection)
-;;        (List SandboxDiagnosticRow)
-;;        (List SandboxDiagnosticRow))
-;; | doc m%
-;; Accumulates presentation diagnostics in reverse order while preserving the
-;; policy projection order at the public boundary.
-;; # Examples
-;; ```scheme
-;; (agentic-ai-lab-sandbox-profile-policy-presentation-diagnostics-rev '() '())
-;; => '()
-;; ```
 ;; Optimization boundary: the recursive branch accumulates reversed rows so the
 ;; public projection pays one final reverse instead of appending per projection.
 (def (agentic-ai-lab-sandbox-profile-policy-presentation-diagnostics-rev
-      projections
-      diagnostics-rev)
+      (projections : :list)
+      (diagnostics-rev : :list)) => :list
   (if (null? projections)
     diagnostics-rev
     (agentic-ai-lab-sandbox-profile-policy-presentation-diagnostics-rev
@@ -354,17 +323,7 @@
        (car projections))
       diagnostics-rev))))
 
-;; : (forall (p d) (-> [p] [d]))
-;; agentic-ai-lab-sandbox-profile-policy-presentation-diagnostics
-;; : (-> (List SandboxPolicyProjection) (List SandboxDiagnosticRow))
-;; | doc m%
-;; Produces stable presentation diagnostics from sandbox policy projections.
-;; # Examples
-;; ```scheme
-;; (agentic-ai-lab-sandbox-profile-policy-presentation-diagnostics '())
-;; => '()
-;; ```
-(def (agentic-ai-lab-sandbox-profile-policy-presentation-diagnostics projections)
+(def (agentic-ai-lab-sandbox-profile-policy-presentation-diagnostics (projections : :list))
   (reverse
    (agentic-ai-lab-sandbox-profile-policy-presentation-diagnostics-rev
     projections
@@ -372,8 +331,7 @@
 
 ;;; Runtime intent is a receipt shape for agents and CLI tooling. It names the
 ;;; backend handoff target without manufacturing a runtime command in Scheme.
-;; : (-> PooSandboxProfile PooSandboxBackendCapabilityRegistry Alist)
-(def (agentic-ai-lab-sandbox-profile-runtime-intent/registry profile registry)
+(def (agentic-ai-lab-sandbox-profile-runtime-intent/registry (profile :~ object?) registry) => :list
   (let ((policy-projection
          (agentic-ai-lab-sandbox-profile-policy-projection-receipt/registry
           profile
@@ -403,8 +361,7 @@
      (descriptor-realized? #f)
      (runtime-executed #f))))
 
-;; : (-> PooSandboxProfile Alist)
-(def (agentic-ai-lab-sandbox-profile-runtime-intent profile)
+(def (agentic-ai-lab-sandbox-profile-runtime-intent (profile :~ object?)) => :list
   (agentic-ai-lab-sandbox-profile-runtime-intent/registry
    profile
    agentic-ai-lab-sandbox-backend-capability-registry/default))
@@ -412,21 +369,7 @@
 ;;; Runtime summaries deliberately cross the validation boundary: callers get
 ;;; the sandbox-owned summary of the realized agent profile, while the public
 ;;; POO profile name remains visible for user-interface projections.
-;; : (-> PooSandboxProfile Alist)
-;; : (forall (k v) (-> [(Pair k v)] [(Pair k v)] [(Pair k v)]))
-;; agentic-ai-lab-sandbox-profile-runtime-summary
-;; : (-> SandboxProfile (List FieldRow))
-;; | doc m%
-;; Preserves the generic field-row extension law through
-;; agent-sandbox-field-rows/tail, then projects a sandbox profile through the
-;; unchecked runtime boundary for a runtime consumer.
-;; # Examples
-;; ```scheme
-;; (agentic-ai-lab-sandbox-profile-runtime-summary
-;;  (car agentic-ai-lab-default-sandbox-profiles))
-;; => '((profile-name . agent/nono) (descriptor-realized? . #t) ...)
-;; ```
-(def (agentic-ai-lab-sandbox-profile-runtime-summary profile)
+(def (agentic-ai-lab-sandbox-profile-runtime-summary (profile :~ object?))
   (agent-sandbox-field-rows/tail
    (agent-sandbox-profile-runtime-summary
     (agentic-ai-lab-sandbox-profile->unchecked-profile profile))
@@ -435,20 +378,6 @@
 
 ;;; Handoff summaries are the stricter bridge-facing form. Invalid profile rows
 ;;; fail at the sandbox profile owner before workflow code sees them.
-;; : (-> PooSandboxProfile Alist)
-;; : (forall (k v) (-> [(Pair k v)] [(Pair k v)] [(Pair k v)]))
-;; agentic-ai-lab-sandbox-profile-handoff-summary
-;; : (-> SandboxProfile (List FieldRow))
-;; | doc m%
-;; Preserves the generic field-row extension law through
-;; agent-sandbox-field-rows/tail, then projects a sandbox profile through the
-;; checked handoff boundary for a downstream runtime consumer.
-;; # Examples
-;; ```scheme
-;; (agentic-ai-lab-sandbox-profile-handoff-summary
-;;  (car agentic-ai-lab-default-sandbox-profiles))
-;; => '((profile-name . agent/nono) (descriptor-realized? . #t) ...)
-;; ```
 (def (agentic-ai-lab-sandbox-profile-handoff-summary profile)
   (agent-sandbox-field-rows/tail
    (agent-sandbox-profile-handoff-summary
@@ -458,8 +387,7 @@
 
 ;;; Name projection is kept separate from alist projection so tools can inspect
 ;;; selectable profiles without forcing full descriptor conversion.
-;; : (-> [PooSandboxProfile] [Symbol])
-(def (agentic-ai-lab-sandbox-profile-names profile-list)
+(def (agentic-ai-lab-sandbox-profile-names (profile-list : :list)) => :list
   (map agentic-ai-lab-sandbox-profile-name profile-list))
 
 ;;; Alist lists are presentation receipts only; runtime bridges consume
@@ -472,8 +400,7 @@
 
 ;;; Missing profile names are normal during agent negotiation, so lookup returns
 ;;; `#f` and leaves diagnostics to the caller-facing doctor/presentation path.
-;; : (-> [PooSandboxProfile] Symbol MaybePooSandboxProfile)
-(def (agentic-ai-lab-sandbox-profile-by-name profiles name)
+(def (agentic-ai-lab-sandbox-profile-by-name (profiles : :list) (name : :symbol))
   (cond
    ((null? profiles) #f)
    ((eq? (agentic-ai-lab-sandbox-profile-name (car profiles)) name)
@@ -483,13 +410,12 @@
 
 ;;; Keep the parameter name distinct from the `profiles:` slot. gerbil-poo lazy
 ;;; slot resolution can otherwise capture the slot name and recurse on read.
-;; : (-> [PooSandboxProfile] PooSandboxBackendCapabilityRegistry [Alist] [Alist] [Alist] [Alist] List)
-(def (agentic-ai-lab-sandbox-profile-presentation-bundle/rev profile-list
+(def (agentic-ai-lab-sandbox-profile-presentation-bundle/rev (profile-list : :list)
                                                         registry
-                                                        policies-rev
-                                                        intents-rev
-                                                        summaries-rev
-                                                        handoffs-rev)
+                                                        (policies-rev : :list)
+                                                        (intents-rev : :list)
+                                                        (summaries-rev : :list)
+                                                        (handoffs-rev : :list)) => :list
   (if (null? profile-list)
     (list (reverse policies-rev)
           (reverse intents-rev)
@@ -512,8 +438,7 @@
        (cons (agentic-ai-lab-sandbox-profile-handoff-summary profile)
              handoffs-rev)))))
 
-;; : (-> [PooSandboxProfile] PooSandboxBackendCapabilityRegistry List)
-(def (agentic-ai-lab-sandbox-profile-presentation-bundle profile-list registry)
+(def (agentic-ai-lab-sandbox-profile-presentation-bundle (profile-list : :list) registry) => :list
   (agentic-ai-lab-sandbox-profile-presentation-bundle/rev
    profile-list
    registry
@@ -522,8 +447,7 @@
    '()
    '()))
 
-;; : (-> [PooSandboxProfile] PooSandboxBackendCapabilityRegistry POOObject)
-(def (agenticAiLabSandboxProfilesPresentation/registry profile-list registry)
+(def (agenticAiLabSandboxProfilesPresentation/registry (profile-list : :list) registry)
   (let* ((presentation-bundle
           (agentic-ai-lab-sandbox-profile-presentation-bundle profile-list registry))
          (policy-projections (car presentation-bundle))
@@ -553,8 +477,7 @@
       (cons 'runtime-executed #f)
       (cons 'replayable #t)))))
 
-;; : (-> [PooSandboxProfile] POOObject)
-(def (agenticAiLabSandboxProfilesPresentation profile-list)
+(def (agenticAiLabSandboxProfilesPresentation (profile-list : :list))
   (agenticAiLabSandboxProfilesPresentation/registry
    profile-list
    agentic-ai-lab-sandbox-backend-capability-registry/default))

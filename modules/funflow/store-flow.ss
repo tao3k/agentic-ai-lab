@@ -9,24 +9,20 @@
         (only-in "control-plane/flow.ss" task-flow))
 (export make-store-task store-flow put-dir-flow get-dir-flow)
 
-;; : (-> Symbol Symbol Payload Function Task)
-(def (make-store-task name operation payload signature)
+(def (make-store-task (name : :symbol) (operation : :symbol) payload signature)
   (make-task name 'store (list 'store operation payload) signature #f))
 
-;; : (-> Symbol Symbol Payload Function Flow)
-(def (store-flow name operation payload signature)
+(def (store-flow (name : :symbol) (operation : :symbol) payload signature)
   (task-flow name (make-store-task name operation payload signature)))
 
-;; : (-> Symbol Symbol Payload)
-(def (store-directory-payload task-name operation)
+(def (store-directory-payload (task-name : :symbol) (operation : :symbol)) => :list
   (list (cons 'store-task task-name)
         (cons 'content-kind 'directory)
         (cons 'operation operation)))
 
 ;;; Funflow exposes putDirFlow as the user-facing directory-to-CAS-item arrow.
 ;;; The Scheme side keeps this as request data for the runtime adapter.
-;; : (-> Symbol Flow)
-(def (put-dir-flow name)
+(def (put-dir-flow (name : :symbol))
   (store-flow
    name
    'put
@@ -35,8 +31,7 @@
 
 ;;; Funflow exposes getDirFlow as the user-facing CAS-item-to-directory arrow.
 ;;; The Scheme side only declares the adapter request and flow contracts.
-;; : (-> Symbol Flow)
-(def (get-dir-flow name)
+(def (get-dir-flow (name : :symbol))
   (store-flow
    name
    'get

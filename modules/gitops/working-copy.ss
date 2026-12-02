@@ -88,24 +88,26 @@
       accepted?: #f
       admitted?: #f))
 
-(def (same-source? a b)
-  (gitops-create-source-current?
-    (equal? (.get a project) (.get b project))
-    (equal? (.get a worktree) (.get b worktree))
-    (equal? (.get a path) (.get b path))
-    (equal? (.get a text) (.get b text))
-    (equal? (.get a git-head) (.get b git-head))))
+(def (same-source? a b) => :boolean
+  (if (gitops-create-source-current?
+       (equal? (.get a project) (.get b project))
+       (equal? (.get a worktree) (.get b worktree))
+       (equal? (.get a path) (.get b path))
+       (equal? (.get a text) (.get b text))
+       (equal? (.get a git-head) (.get b git-head)))
+    #t #f))
 
-(def (retain-current? policy state current)
-  (gitops-create-retain-current?
-    (.get state accepted?)
-    (eq? (.get state active-policy) policy)
-    (equal? (.get state active-request) (.get current request))
-    (eq? (.get state active-provider) (.get current provider))
-    (.get current authorized?)
-    (.get current fence-current?)
-    (same-source? (.get policy source) (.get current source))
-    (equal? (.get policy revision) (.get current policy-revision))))
+(def (retain-current? policy state current) => :boolean
+  (if (gitops-create-retain-current?
+       (.get state accepted?)
+       (eq? (.get state active-policy) policy)
+       (equal? (.get state active-request) (.get current request))
+       (eq? (.get state active-provider) (.get current provider))
+       (.get current authorized?)
+       (.get current fence-current?)
+       (same-source? (.get policy source) (.get current source))
+       (equal? (.get policy revision) (.get current policy-revision)))
+    #t #f))
 
 ;; Pure evidence transition. Runtime custody/fence facts are supplied by the
 ;; consumer's execution owner, never inferred from success status or Org prose.

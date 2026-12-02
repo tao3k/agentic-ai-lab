@@ -19,15 +19,15 @@
 (export agentic-ai-lab-ascent-event-binding agentic-ai-lab-ascent-exchange
         agentic-ai-lab-ascent-exchange-solve agentic-ai-lab-ascent-exchange-verify)
 
-(def (text? x) (and (string? x) (> (string-length x) 0)))
-(def (id? x) (and (symbol? x) (not (eq? x 'unknown))))
-(def (unique? xs)
-  (or (null? xs) (and (not (member (car xs) (cdr xs))) (unique? (cdr xs)))))
-(def (slots? x names)
-  (and (object? x) (andmap (lambda (name) (.slot? x name)) names)))
-(def (observed-instant? x)
-  (and (agentic-ai-lab-temporal-instant? x) (eq? (.ref x 'modality) 'observed)))
-(def (instant-data x)
+(def (text? x) => :boolean (if (and (string? x) (> (string-length x) 0)) #t #f))
+(def (id? x) => :boolean (if (and (symbol? x) (not (eq? x 'unknown))) #t #f))
+(def (unique? (xs : :list)) => :boolean
+  (if (or (null? xs) (and (not (member (car xs) (cdr xs))) (unique? (cdr xs)))) #t #f))
+(def (slots? x (names : :list)) => :boolean
+  (if (and (object? x) (andmap (lambda (name) (.slot? x name)) names)) #t #f))
+(def (observed-instant? x) => :boolean
+  (if (and (agentic-ai-lab-temporal-instant? x) (eq? (.ref x 'modality) 'observed)) #t #f))
+(def (instant-data x) => :list
   (map (lambda (slot) (.ref x slot))
        '(identity domain-identity coordinate provenance-identity modality)))
 (def (valid-data x)
@@ -39,13 +39,15 @@
                     (map (lambda (slot) (.ref x slot))
                          '(identity semantic-digest clock-role source-identity precision
                            receipt-identity attestation-identity attempt-identity schema-identity))))))
-(def (binding? x)
-  (and (slots? x '(kind event-identity runtime-identity valid-time knowledge-time))
-       (eq? (.ref x 'kind) 'agentic-ai-lab.ascent-event-binding.v1)
-       (text? (.ref x 'event-identity)) (id? (.ref x 'runtime-identity))
-       (let (v (.ref x 'valid-time))
-         (or (not v) (observed-instant? v) (agentic-ai-lab-temporal-bounded-observation? v)))
-       (observed-instant? (.ref x 'knowledge-time))))
+(def (binding? x) => :boolean
+  (if (and (slots? x '(kind event-identity runtime-identity valid-time knowledge-time))
+           (eq? (.ref x 'kind) 'agentic-ai-lab.ascent-event-binding.v1)
+           (text? (.ref x 'event-identity)) (id? (.ref x 'runtime-identity))
+           (let (v (.ref x 'valid-time))
+             (or (not v) (observed-instant? v) (agentic-ai-lab-temporal-bounded-observation? v)))
+           (observed-instant? (.ref x 'knowledge-time)))
+    #t
+    #f))
 
 (def (agentic-ai-lab-ascent-event-binding event-id runtime-id valid-value knowledge-value)
   (let (binding (.o kind: 'agentic-ai-lab.ascent-event-binding.v1
@@ -54,13 +56,13 @@
     (unless (binding? binding) (error "invalid ASCENT event binding"))
     binding))
 
-(def (event-data event)
+(def (event-data event) => :list
   (list (.ref event 'identity) (.ref event 'subject) (.ref event 'event-kind)
         (map (lambda (slot) (.ref (.ref event 'observation) slot))
              '(identity clock-role logical-position provenance-identity))
         (.ref event 'payload-identity) (.ref event 'causal-parent-identities)
         (.ref event 'modality) (.ref event 'committed?)))
-(def (cut-data cut)
+(def (cut-data cut) => :list
   (list (.ref cut 'identity) (.ref cut 'event-graph-identity) (.ref cut 'subject)
         (map event-data (.ref cut 'events)) (.ref cut 'missing-parent-identities)
         (.ref cut 'temporal-order-violations) (.ref cut 'as-of-position) (.ref cut 'complete?)))
@@ -93,10 +95,10 @@
                            (member (.ref event 'identity)
                                    (map (lambda (b) (.ref b 'event-identity)) ordered))) events))
       (error "ASCENT exchange needs exactly one binding per graph event"))
-    (def (find-binding name)
+    (def (find-binding (name : :string))
       (or (find (lambda (b) (equal? name (.ref b 'event-identity))) ordered)
           (error "ASCENT exchange has an unmapped parent" name)))
-    (def (runtime name) (.ref (find-binding name) 'runtime-identity))
+    (def (runtime (name : :string)) (.ref (find-binding name) 'runtime-identity))
     (def (row binding)
       (let ((v (.ref binding 'valid-time)) (k (.ref binding 'knowledge-time)))
         (unless (and (equal? knowledge-domain (.ref k 'domain-identity))

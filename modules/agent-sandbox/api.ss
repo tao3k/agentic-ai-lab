@@ -76,12 +76,10 @@
 
 ;;; Capability insertion is idempotent because extension wrappers may compose
 ;;; with future Docker-compatible or store-aware adapters.
-;; : (forall (a) (-> [a] [a] [a]))
-(def (agent-sandbox-values/tail values tail)
-  (append values tail))
+(def (agent-sandbox-values/tail (vals : :list) (tail : :list))
+  (append vals tail))
 
-;; : (-> [Symbol] Symbol [Symbol])
-(def (agent-sandbox-capabilities-with capability-set capability)
+(def (agent-sandbox-capabilities-with (capability-set : :list) (capability : :symbol))
   (if (memq capability capability-set)
     capability-set
     (agent-sandbox-values/tail capability-set (list capability))))

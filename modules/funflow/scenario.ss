@@ -6,7 +6,7 @@
         (only-in :clan/poo/mop .new)
         (only-in :clan/poo/type define-type validate Bool Record Symbol)
         (only-in :tao3k/yuanxu/profile-composition/profile-bundle YuanxuProfileBundle))
-(export Scenario .new)
+(export composition-plan-target composition-plan-descriptor composition-plan-edge composition-plan-state composition-plan-stage-view Scenario .new)
 
 (def scenario-kind 'yuanxu.funflow.scenario.v1)
 
@@ -65,40 +65,42 @@
 
 ;; The Gerbil hash constructor keeps the last duplicate key. Reversing the
 ;; source entries preserves the first declared target, stage, or binding.
-(def (composition-plan-leftmost-index-by key-of values)
+(def (composition-plan-leftmost-index-by (key-of : :procedure) (vals : :list))
   (list->hash-table-eq
-   (reverse (map (lambda (value) (cons (key-of value) value)) values))))
+   (reverse (map (lambda (value) (cons (key-of value) value)) vals))))
 
-(def (composition-plan-stage-name stage)
-  (composition-plan-stage-view-name stage))
-(def (composition-plan-stage-target-clauses stage slot kind)
-  (let (stage-value (composition-plan-stage-view-value stage))
-   (if (and (object? stage-value) (.slot? stage-value slot))
-    (map (lambda (target)
-           (.o clause-kind: kind payload: (list target)))
-         (.all-slots (.ref stage-value slot)))
-    '())))
-(def (composition-plan-stage-clauses stage)
-  (let (stage-value (composition-plan-stage-view-value stage))
-    (append
-     (composition-plan-stage-target-clauses stage 'steps 'step)
-     (composition-plan-stage-target-clauses stage 'handoffs 'handoff)
-     (if (and (object? stage-value) (.slot? stage-value 'edges))
-       (list
-        (.o clause-kind: 'edges
-            payload:
-            (map (lambda (edge-name)
-                   (.ref (.ref stage-value 'edges) edge-name))
-                 (.all-slots (.ref stage-value 'edges)))))
-       '()))))
-(def (composition-plan-clause-kind clause) (.ref clause 'clause-kind))
-(def (composition-plan-clause-payload clause) (.ref clause 'payload))
+(def (composition-plan-stage-name (stage : composition-plan-stage-view))
+  (using (stage :- composition-plan-stage-view)
+    (composition-plan-stage-view-name stage)))
+(def (composition-plan-stage-target-clauses (stage : composition-plan-stage-view) (slot : :symbol) (kind : :symbol)) => :list
+  (using (stage :- composition-plan-stage-view)
+    (let (stage-value (composition-plan-stage-view-value stage))
+      (if (and (object? stage-value) (.slot? stage-value slot))
+        (map (lambda (target)
+               (.o clause-kind: kind payload: (list target)))
+             (.all-slots (.ref stage-value slot)))
+        '()))))
+(def (composition-plan-stage-clauses (stage : composition-plan-stage-view)) => :list
+  (using (stage :- composition-plan-stage-view)
+    (let (stage-value (composition-plan-stage-view-value stage))
+      (append
+       (composition-plan-stage-target-clauses stage 'steps 'step)
+       (composition-plan-stage-target-clauses stage 'handoffs 'handoff)
+       (if (and (object? stage-value) (.slot? stage-value 'edges))
+         (list
+          (.o clause-kind: 'edges
+              payload:
+              (map (lambda (edge-name)
+                     (.ref (.ref stage-value 'edges) edge-name))
+                   (.all-slots (.ref stage-value 'edges)))))
+         '())))))
+(def (composition-plan-clause-kind (clause :~ object?)) (.ref clause 'clause-kind))
+(def (composition-plan-clause-payload (clause :~ object?)) (.ref clause 'payload))
 
-(def (composition-plan-target-clause? kind)
-  (or (eq? kind 'step) (eq? kind 'handoff)))
+(def (composition-plan-target-clause? kind) => :boolean
+  (if (or (eq? kind 'step) (eq? kind 'handoff)) #t #f))
 
-;; : (-> PooCompositionClause PooCompositionStage HashTable HashTable MaybeTarget)
-(def (composition-plan-stage-target clause stage stage-index binding-index)
+(def (composition-plan-stage-target (clause :~ object?) (stage : composition-plan-stage-view) (stage-index :~ hash-table?) (binding-index :~ hash-table?))
   (let (kind (composition-plan-clause-kind clause))
     (if (not (composition-plan-target-clause? kind))
       #f
@@ -118,13 +120,13 @@
             (error "FUNFLOW-PLAN-E102 unknown Case or Profile target"
                    (composition-plan-stage-name stage) kind target))))))))
 
-(def (composition-plan-stage-targets stage stage-index binding-index)
+(def (composition-plan-stage-targets (stage : composition-plan-stage-view) (stage-index :~ hash-table?) (binding-index :~ hash-table?))
   (filter-map
    (lambda (clause)
      (composition-plan-stage-target clause stage stage-index binding-index))
    (composition-plan-stage-clauses stage)))
 
-(def (composition-plan-explicit-edges stage)
+(def (composition-plan-explicit-edges (stage : composition-plan-stage-view))
   (append-map
    (lambda (clause)
      (if (not (eq? (composition-plan-clause-kind clause) 'edges))
@@ -142,14 +144,15 @@
         (composition-plan-clause-payload clause))))
    (composition-plan-stage-clauses stage)))
 
-(def (composition-plan-case-target-names stage stage-index binding-index)
+(def (composition-plan-case-target-names (stage : composition-plan-stage-view) (stage-index :~ hash-table?) (binding-index :~ hash-table?))
   (filter-map
    (lambda (target)
-     (and (eq? (composition-plan-target-kind target) 'case)
-          (composition-plan-target-name target)))
+     (using (target :- composition-plan-target)
+       (and (eq? (composition-plan-target-kind target) 'case)
+            (composition-plan-target-name target))))
    (composition-plan-stage-targets stage stage-index binding-index)))
 
-(def (composition-plan-referenced-case-names stages stage-index binding-index)
+(def (composition-plan-referenced-case-names (stages : :list) (stage-index :~ hash-table?) (binding-index :~ hash-table?))
   (delete-duplicates/hash
    (append-map
     (lambda (stage)
@@ -158,7 +161,7 @@
    table: (make-hash-table-eq)
    from-end?: #t))
 
-(def (composition-plan-root-stage-names stages stage-index binding-index)
+(def (composition-plan-root-stage-names (stages : :list) (stage-index :~ hash-table?) (binding-index :~ hash-table?))
   (let* ((referenced
           (composition-plan-referenced-case-names
            stages stage-index binding-index))
@@ -171,48 +174,49 @@
          (and (not (hash-key? referenced-index name)) name)))
      stages)))
 
-(def (composition-plan-path-child path name)
+(def (composition-plan-path-child (path : :string) (name : :symbol)) => :string
   (string-append path "/" (symbol->string name)))
-(def (composition-plan-case-key path) (string-append "case:" path))
-(def (composition-plan-profile-key path name)
+(def (composition-plan-case-key (path : :string)) => :string
+  (string-append "case:" path))
+(def (composition-plan-profile-key (path : :string) (name : :symbol)) => :string
   (string-append "profile:" (composition-plan-path-child path name)))
 
-(def (composition-plan-target-key path target-index name stage-name)
+(def (composition-plan-target-key (path : :string) (target-index :~ hash-table?) (name : :symbol) (stage-name : :symbol)) => :string
   (let (target (hash-get target-index name))
     (unless target
       (error "FUNFLOW-PLAN-E104 edge endpoint is not a direct target"
              stage-name name))
-    (if (eq? (composition-plan-target-kind target) 'case)
-      (composition-plan-case-key (composition-plan-path-child path name))
-      (composition-plan-profile-key path name))))
+    (using (target :- composition-plan-target)
+      (if (eq? (composition-plan-target-kind target) 'case)
+        (composition-plan-case-key (composition-plan-path-child path name))
+        (composition-plan-profile-key path name)))))
 
-(def (composition-plan-stage-edges stage path targets)
+(def (composition-plan-stage-edges (stage : composition-plan-stage-view) (path : :string) (targets : :list)) => :list
   (let (target-index
         (composition-plan-leftmost-index-by
          composition-plan-target-name targets))
     (map
      (lambda (edge)
-       (make-composition-plan-edge
-        (composition-plan-target-key
-         path target-index
-         (composition-plan-edge-source-key edge)
-         (composition-plan-stage-name stage))
-        (composition-plan-target-key
-         path target-index
-         (composition-plan-edge-target-key edge)
-         (composition-plan-stage-name stage))))
+       (using (edge :- composition-plan-edge)
+         (make-composition-plan-edge
+          (composition-plan-target-key
+           path target-index
+           (composition-plan-edge-source-key edge)
+           (composition-plan-stage-name stage))
+          (composition-plan-target-key
+           path target-index
+           (composition-plan-edge-target-key edge)
+           (composition-plan-stage-name stage)))))
      (composition-plan-explicit-edges stage))))
 
 ;; Prepend a forward-ordered chunk to reversed accumulated state.  The final
 ;; boundary performs one reverse, avoiding quadratic append growth while
 ;; preserving the source traversal order.
-;; : (forall (a) (-> [a] [a] [a]))
-;; : (-> List List List)
-(def (composition-plan-accumulate chunk reversed)
+(def (composition-plan-accumulate (chunk : :list) (reversed : :list))
   (fold cons reversed chunk))
 
 (def (composition-plan-build-case
-      stage-name path parent-key stage-index binding-index active)
+      (stage-name : :symbol) (path : :string) parent-key (stage-index :~ hash-table?) (binding-index :~ hash-table?) (active : :list))
   (when (memq stage-name active)
     (error "FUNFLOW-PLAN-E105 recursive Case cycle"
            (reverse (cons stage-name active))))
@@ -222,120 +226,122 @@
           (composition-plan-stage-targets
            stage stage-index binding-index))
          (descriptor
-          (make-composition-plan-descriptor
-           key stage-name 'case (composition-plan-stage-view-value stage))))
+          (using (stage :- composition-plan-stage-view)
+            (make-composition-plan-descriptor
+             key stage-name 'case (composition-plan-stage-view-value stage)))))
     (let (descriptors+edges
           (fold
            (lambda (target state)
-             (let ((descriptors (composition-plan-state-descriptors state))
-                   (edges (composition-plan-state-edges state))
-                   (target-kind (composition-plan-target-kind target))
-                   (target-name (composition-plan-target-name target)))
-               (if (eq? target-kind 'case)
-                 (let (child-path
-                       (composition-plan-path-child path target-name))
-                   (let-values
-                       (((child-descriptors child-edges)
-                         (composition-plan-build-case
-                          target-name child-path key stage-index binding-index
-                          (cons stage-name active))))
+             (using ((target :- composition-plan-target)
+                     (state :- composition-plan-state))
+               (let ((descriptors (composition-plan-state-descriptors state))
+                     (edges (composition-plan-state-edges state))
+                     (target-kind (composition-plan-target-kind target))
+                     (target-name (composition-plan-target-name target)))
+                 (if (eq? target-kind 'case)
+                   (let (child-path
+                         (composition-plan-path-child path target-name))
+                     (let-values
+                         (((child-descriptors child-edges)
+                           (composition-plan-build-case
+                            target-name child-path key stage-index binding-index
+                            (cons stage-name active))))
+                       (make-composition-plan-state
+                        (composition-plan-accumulate
+                         child-descriptors descriptors)
+                        (composition-plan-accumulate child-edges edges))))
+                   (let* ((binding
+                           (hash-get binding-index target-name))
+                          (profile-key
+                           (composition-plan-profile-key path target-name))
+                          (profile-descriptor
+                           (make-composition-plan-descriptor
+                            profile-key target-name 'profile-instance binding)))
                      (make-composition-plan-state
-                      (composition-plan-accumulate
-                       child-descriptors descriptors)
-                      (composition-plan-accumulate child-edges edges))))
-                 (let* ((binding
-                         (hash-get binding-index target-name))
-                        (profile-key
-                         (composition-plan-profile-key path target-name))
-                        (profile-descriptor
-                         (make-composition-plan-descriptor
-                          profile-key target-name 'profile-instance binding)))
-                   (make-composition-plan-state
-                    (cons profile-descriptor descriptors)
-                    (cons (make-composition-plan-edge key profile-key)
-                          edges))))))
+                      (cons profile-descriptor descriptors)
+                      (cons (make-composition-plan-edge key profile-key)
+                            edges)))))))
            (make-composition-plan-state
             (list descriptor)
             (if parent-key
               (list (make-composition-plan-edge parent-key key))
               '()))
            targets))
-      (values
-       (reverse (composition-plan-state-descriptors descriptors+edges))
-       (reverse
-        (composition-plan-accumulate
-         (composition-plan-stage-edges stage path targets)
-         (composition-plan-state-edges descriptors+edges)))))))
+      (using (descriptors+edges :- composition-plan-state)
+        (values
+         (reverse (composition-plan-state-descriptors descriptors+edges))
+         (reverse
+          (composition-plan-accumulate
+           (composition-plan-stage-edges stage path targets)
+           (composition-plan-state-edges descriptors+edges))))))))
 
-;; : (-> [CompositionPlanDescriptor] HashTable)
-(def (composition-plan-descriptor-index descriptors)
+(def (composition-plan-descriptor-index (descriptors : :list))
   (let (index (make-hash-table))
     (let loop ((rest descriptors) (ordinal 1))
       (unless (null? rest)
         (let (descriptor (car rest))
-          (hash-put! index
-                     (composition-plan-descriptor-key descriptor)
-                     (cons ordinal descriptor)))
+          (using (descriptor :- composition-plan-descriptor)
+            (hash-put! index
+                       (composition-plan-descriptor-key descriptor)
+                       (cons ordinal descriptor))))
         (loop (cdr rest) (+ ordinal 1))))
     index))
 
-;; : (-> [CompositionPlanEdge] HashTable)
-(def (composition-plan-incoming-index edges)
+(def (composition-plan-incoming-index (edges : :list))
   (let (index (make-hash-table))
     (for-each
      (lambda (edge)
-       (let ((source-key (composition-plan-edge-source-key edge))
-             (target-key (composition-plan-edge-target-key edge)))
-         (hash-put! index target-key
-                    (cons source-key (or (hash-get index target-key) '())))))
+       (using (edge :- composition-plan-edge)
+         (let ((source-key (composition-plan-edge-source-key edge))
+               (target-key (composition-plan-edge-target-key edge)))
+           (hash-put! index target-key
+                      (cons source-key (or (hash-get index target-key) '()))))))
      edges)
     index))
 
-;; : (-> Symbol HashTable String PlanNodeId)
-(def (composition-plan-node-id flow-name descriptor-index key)
+(def (composition-plan-node-id (flow-name : :symbol) (descriptor-index :~ hash-table?) (key : :string)) => :list
   (let (entry (hash-get descriptor-index key))
     (unless entry
       (error "FUNFLOW-PLAN-E106 unresolved descriptor" key))
     (let ((ordinal (car entry))
           (descriptor (cdr entry)))
-      (list 'node flow-name ordinal
-          (composition-plan-descriptor-kind descriptor)
-          (composition-plan-descriptor-name descriptor)))))
+      (using (descriptor :- composition-plan-descriptor)
+        (list 'node flow-name ordinal
+              (composition-plan-descriptor-kind descriptor)
+              (composition-plan-descriptor-name descriptor))))))
 
-;; : (-> Symbol HashTable HashTable String [PlanNodeId])
 (def (composition-plan-dependencies
-      flow-name descriptor-index incoming-index target-key)
+      (flow-name : :symbol) (descriptor-index :~ hash-table?) (incoming-index :~ hash-table?) (target-key : :string)) => :list
   (map (lambda (source-key)
          (composition-plan-node-id flow-name descriptor-index source-key))
        (reverse (or (hash-get incoming-index target-key) '()))))
 
-;; : (-> Symbol [CompositionPlanDescriptor] [CompositionPlanEdge] [PlanNode])
-(def (composition-plan-make-nodes flow-name descriptors edges)
+(def (composition-plan-make-nodes (flow-name : :symbol) (descriptors : :list) (edges : :list)) => :list
   (let ((descriptor-index (composition-plan-descriptor-index descriptors))
         (incoming-index (composition-plan-incoming-index edges)))
     (reverse
      (cdr
       (fold
        (lambda (descriptor ordinal+nodes)
-         (let ((ordinal (car ordinal+nodes))
-               (key (composition-plan-descriptor-key descriptor)))
-           (cons
-            (+ ordinal 1)
-            (cons
-             (make-plan-node
-              (composition-plan-node-id flow-name descriptor-index key)
-              ordinal
-              (composition-plan-descriptor-source descriptor)
-              (composition-plan-descriptor-kind descriptor)
-              (composition-plan-descriptor-name descriptor)
-              (composition-plan-dependencies
-               flow-name descriptor-index incoming-index key))
-             (cdr ordinal+nodes)))))
+         (using (descriptor :- composition-plan-descriptor)
+           (let ((ordinal (car ordinal+nodes))
+                 (key (composition-plan-descriptor-key descriptor)))
+             (cons
+              (+ ordinal 1)
+              (cons
+               (make-plan-node
+                (composition-plan-node-id flow-name descriptor-index key)
+                ordinal
+                (composition-plan-descriptor-source descriptor)
+                (composition-plan-descriptor-kind descriptor)
+                (composition-plan-descriptor-name descriptor)
+                (composition-plan-dependencies
+                 flow-name descriptor-index incoming-index key))
+               (cdr ordinal+nodes))))))
        (cons 1 '())
        descriptors)))))
 
-;; : (-> Scenario ExecutionPlan)
-(def (scenario->execution-plan composition)
+(def (scenario->execution-plan (composition :~ object?))
   (let* ((name (.ref composition 'name))
          (stage-space (.ref composition 'stages))
          (stages
@@ -361,26 +367,28 @@
     (let (descriptors+edges
           (fold
            (lambda (root-name state)
-             (let (root-path (symbol->string root-name))
-               (let-values
-                   (((case-descriptors case-edges)
-                     (composition-plan-build-case
-                      root-name root-path root-key
-                      stage-index binding-index '())))
-                 (make-composition-plan-state
-                  (composition-plan-accumulate
-                   case-descriptors
-                   (composition-plan-state-descriptors state))
-                  (composition-plan-accumulate
-                   case-edges
-                   (composition-plan-state-edges state))))))
+             (using (state :- composition-plan-state)
+               (let (root-path (symbol->string root-name))
+                 (let-values
+                     (((case-descriptors case-edges)
+                       (composition-plan-build-case
+                        root-name root-path root-key
+                        stage-index binding-index '())))
+                   (make-composition-plan-state
+                    (composition-plan-accumulate
+                     case-descriptors
+                     (composition-plan-state-descriptors state))
+                    (composition-plan-accumulate
+                     case-edges
+                     (composition-plan-state-edges state)))))))
            (make-composition-plan-state (list root-descriptor) '())
            roots))
-      (make-execution-plan
-  name
-  (composition-plan-make-nodes
-        name
-        (reverse (composition-plan-state-descriptors descriptors+edges))
-        (reverse (composition-plan-state-edges descriptors+edges)))
-  Any
-  Any))))
+      (using (descriptors+edges :- composition-plan-state)
+        (make-execution-plan
+         name
+         (composition-plan-make-nodes
+          name
+          (reverse (composition-plan-state-descriptors descriptors+edges))
+          (reverse (composition-plan-state-edges descriptors+edges)))
+         Any
+         Any)))))

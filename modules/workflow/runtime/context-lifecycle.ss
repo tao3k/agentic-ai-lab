@@ -4,7 +4,7 @@
 ;;; Final inert projection for the existing semantic C ABI. Scheme application
 ;;; composition installs one runtime service reference; this is not a Session
 ;;; registry, a Context factory or a second owner of lifecycle state.
-(import (only-in :clan/poo/object .o .ref .call)
+(import (only-in :clan/poo/object .o .ref .call object?)
         (only-in :tao3k/agentic-ai-lab/modules/durable/agenda durable-agenda-start)
         (only-in :tao3k/agentic-ai-lab/modules/query/org-agenda org-agenda-occurrences)
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/runtime-service)
@@ -14,7 +14,7 @@
 (def installed-service #f)
 (def installed-thread #f)
 
-(def (semantic-context-install! service)
+(def (semantic-context-install! (service :~ object?)) => :boolean
   (unless (and (not installed-service)
                (eq? (.ref service 'kind) 'context.runtime-service.v1))
     (error "Expected one unbound runtime Context service"))
@@ -29,19 +29,19 @@
     (error "Context service is unbound or called from a foreign runtime thread"))
   installed-service)
 
-(def (field object key)
+(def (field object (key : :string))
   (unless (and (hash-table? object) (hash-key? object key))
     (error "Missing Context ABI field" key))
   (hash-ref object key))
 
-(def (fields object names)
+(def (fields object (names : :list))
   (unless (and (hash-table? object) (= (hash-length object) (length names)))
     (error "Unexpected Context ABI fields"))
   (for-each (lambda (key) (field object key)) names)
   (unless (equal? (field object "schema") "agentic-ai-lab.context-service-request.v1")
     (error "Unsupported Context ABI schema")))
 
-(def (project decision)
+(def (project (decision :~ object?))
   ;; A copied receipt reports the runtime decision. Historical publication is
   ;; never a current proof, an observation capability or an external effect grant.
   (hash (schema "agentic-ai-lab.context-service-decision.v1")

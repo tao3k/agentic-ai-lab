@@ -11,7 +11,7 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (context-org-anchor-element records anchor)
+(def (context-org-anchor-element (records : :list) (anchor : :string))
   (find (lambda (row) (equal? (org-source-element-field row "property:ID") anchor)) records))
 
 ;; The path lists ancestors in root-first order, including the scoped anchor
@@ -37,8 +37,8 @@
          (index (make-hash-table-eqv)))
     (unless root (error "Unknown Org descendant root" anchor))
     (for-each (lambda (record) (hash-put! index (.ref record 'id) record)) records)
-    (def (element-id row) (digest (list 'context-org-graph-element.v1 cut parser (.ref row 'id))))
-    (def (range row)
+    (def (element-id row) => :string (digest (list 'context-org-graph-element.v1 cut parser (.ref row 'id))))
+    (def (range row) => :list
       (let ((start (.ref row 'start)) (end (.ref row 'end)))
         (unless (<= 0 start end length-bytes) (error "Org Element span is outside its source"))
         (list (element-id row) (.ref row 'kind) start end)))

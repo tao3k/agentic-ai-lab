@@ -82,41 +82,38 @@
     append-communication-event
     attach-sandbox-handle))
 
-;; : (forall (a) (-> PooDurableRuntimeStoreOptionRows PooDurableRuntimeStoreOptionKey a a))
-(def (agentic-ai-lab-durable-runtime-store-option options key default-value)
+(def (agentic-ai-lab-durable-runtime-store-option (options : :list) (key : :symbol) default-value)
   (let (entry (assoc key options))
     (if entry (cdr entry) default-value)))
 
-;; : (forall (a) (-> PooDurableRuntimeStoreSourceObject PooDurableRuntimeStoreSlotKey a a))
-(def (agentic-ai-lab-durable-runtime-store-slot object key default-value)
+(def (agentic-ai-lab-durable-runtime-store-slot object (key : :symbol) default-value)
   (if (and (object? object) (.slot? object key))
     (.ref object key)
     default-value))
 
-;; : (forall (a) (-> PooDurableRuntimeStoreIdentityRows PooDurableRuntimeStoreIdentityKey a a))
-(def (agentic-ai-lab-durable-runtime-store-identity-ref identity key default-value)
+(def (agentic-ai-lab-durable-runtime-store-identity-ref (identity : :list) (key : :symbol) default-value)
   (let (entry (assoc key identity))
     (if entry (cdr entry) default-value)))
 
-;; : (-> PooDurableRuntimeStorePredicate PooDurableRuntimeStoreValueList Bool)
-(def (agentic-ai-lab-durable-runtime-store-every? predicate values)
-  (cond
-   ((null? values) #t)
-   ((predicate (car values))
-    (agentic-ai-lab-durable-runtime-store-every? predicate (cdr values)))
-   (else #f)))
+(def (agentic-ai-lab-durable-runtime-store-every? (predicate : :procedure) (vals : :list)) => :boolean
+  (if (let loop ((xs vals))
+        (cond
+         ((null? xs) #t)
+         ((predicate (car xs)) (loop (cdr xs)))
+         (else #f)))
+    #t
+    #f))
 
-;; : (forall (a) (-> a (List a) Bool))
-(def (agentic-ai-lab-durable-runtime-store-member? value values)
-  (if (member value values) #t #f))
+(def (agentic-ai-lab-durable-runtime-store-member? value (vals : :list)) => :boolean
+  (if (member value vals) #t #f))
 
-;; : (-> Datum Bool)
-(def (agentic-ai-lab-durable-runtime-store-symbol-list? values)
-  (and (list? values)
-       (agentic-ai-lab-durable-runtime-store-every? symbol? values)))
+(def (agentic-ai-lab-durable-runtime-store-symbol-list? value) => :boolean
+  (if (and (list? value)
+           (agentic-ai-lab-durable-runtime-store-every? symbol? value))
+    #t
+    #f))
 
-;; : (-> PooDurableRuntimeStoreDiagnosticCode PooDurableRuntimeStoreDiagnosticSlot PooDurableRuntimeStoreDiagnosticSeverity PooDurableRuntimeStoreDiagnosticPayload PooDurableRuntimeStoreDiagnosticRow)
-(def (agentic-ai-lab-durable-runtime-store-diagnostic code slot severity payload)
+(def (agentic-ai-lab-durable-runtime-store-diagnostic (code : :symbol) (slot : :symbol) (severity : :symbol) (payload : :list)) => :list
   (list
    (cons 'kind +agentic-ai-lab-durable-runtime-store-diagnostic-schema+)
    (cons 'schema +agentic-ai-lab-durable-runtime-store-diagnostic-schema+)
@@ -131,8 +128,7 @@
           'recoverable?
           #t))))
 
-;; : (-> PooDurableRuntimeStoreDiagnosticCode PooDurableRuntimeStoreDiagnosticSlot PooDurableRuntimeStoreDiagnosticValue PooDurableRuntimeStoreDiagnosticRow)
-(def (agentic-ai-lab-durable-runtime-store-value-diagnostic code slot value)
+(def (agentic-ai-lab-durable-runtime-store-value-diagnostic (code : :symbol) (slot : :symbol) value) => :list
   (agentic-ai-lab-durable-runtime-store-diagnostic
    code
    slot
@@ -227,22 +223,21 @@
    '((metadata . ((scope . shared)
                   (runtime-executed . #f))))))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-durable-runtime-store-contract? value)
-  (and (object? value)
-       (.slot? value 'durable-runtime-store-kind)
-       (eq? (.ref value 'durable-runtime-store-kind)
-            +agentic-ai-lab-durable-runtime-store-contract-kind+)))
+(def (agentic-ai-lab-durable-runtime-store-contract? value) => :boolean
+  (if (and (object? value)
+           (.slot? value 'durable-runtime-store-kind)
+           (eq? (.ref value 'durable-runtime-store-kind)
+                +agentic-ai-lab-durable-runtime-store-contract-kind+))
+    #t
+    #f))
 
-;; : (-> PooDurableRuntimeStoreContract PooDurableRuntimeStoreContractName)
 (def (agentic-ai-lab-durable-runtime-store-contract-name contract)
   (agentic-ai-lab-durable-runtime-store-slot contract 'runtime-store-id #f))
 
-;; : (-> PooDurableRuntimeStoreContract PooDurableRuntimeStoreRequiredSlot PooDurableRuntimeStoreRequiredValue [PooDurableRuntimeStoreDiagnosticRow])
 (def (agentic-ai-lab-durable-runtime-store-required-symbol-diagnostics contract
-                                                                  slot
-                                                                  code
-                                                                  value)
+                                                                  (slot : :symbol)
+                                                                  (code : :symbol)
+                                                                  value) => :list
   (cond
    ((symbol? value) '())
    (else
@@ -461,8 +456,7 @@
       'runtime-store-contract
       contract))))
 
-;; : (-> PooDurableRuntimeStoreContract Bool)
-(def (agentic-ai-lab-durable-runtime-store-contract-valid? contract)
+(def (agentic-ai-lab-durable-runtime-store-contract-valid? contract) => :boolean
   (null? (agentic-ai-lab-durable-runtime-store-contract-diagnostics contract)))
 
 ;; agentic-ai-lab-durable-runtime-store-contract-receipt
@@ -496,8 +490,7 @@
   transparent: #t
   final: #t)
 
-;; : (forall (a) (-> a PooDurableRuntimeStoreIdentityRows (U #f PooDurablePolicyReceipt)))
-(def (agentic-ai-lab-durable-runtime-store-policy->receipt durable-policy identity)
+(def (agentic-ai-lab-durable-runtime-store-policy->receipt durable-policy (identity : :list))
   (and (agentic-ai-lab-durable-policy? durable-policy)
        (agentic-ai-lab-durable-policy->receipt durable-policy identity)))
 

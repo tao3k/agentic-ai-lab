@@ -29,10 +29,10 @@
 (def-C-lambda session-error (session-pointer) char-string "___return(___arg1->error);")
 (def-C-lambda session-calls (session-pointer) unsigned-int "___return(___arg1->calls);")
 
-(def (call-with-nix-session expression directory procedure)
+(def (call-with-nix-session (expression : :string) (directory : :string) (procedure : :procedure))
   (with-session (session-open expression directory) procedure))
 
-(def (with-session session procedure)
+(def (with-session session (procedure : :procedure))
     (unless session (error "Nix C API allocation failed"))
     (dynamic-wind void
       (lambda ()
@@ -40,14 +40,14 @@
         (procedure session))
       (lambda () (session-close session))))
 
-(def (session-query session input)
+(def (session-query session (input : :string))
   (unless (= (session-call session input) 1)
     (error "Nix C API evaluation failed" (session-error session)))
   (session-output session))
 
 ;; An explicit dynamic resource lifetime, with lazy acquisition owned by one
 ;; ordinary POO object. Escaped scopes fail before touching a closed C pointer.
-(def (locked-input-references reference inputs)
+(def (locked-input-references (reference : :string) inputs)
   ;; This only projects a direct path input's existing lock row. It does not
   ;; resolve follows, fetch inputs, create locks, or decide lock validity.
   ;; libflake-c still authenticates the resulting reference in mode_check.
@@ -80,7 +80,7 @@
                  names))
           (and (andmap pair? rows) rows))))))
 
-(def (call-with-flake-evaluator procedure)
+(def (call-with-flake-evaluator (procedure : :procedure))
   (let ((closed? #f) (queries 0) (fallbacks 0))
     (def evaluator
       (.o (:: scope)
@@ -129,7 +129,7 @@
 
 ;; Explicit lifetime: imports neither initialize Nix nor launch an evaluator.
 ;; `inputs` is the ordinary POO mapping used by the product Flake Source.
-(def (call-with-flake-session reference directory attribute inputs procedure)
+(def (call-with-flake-session (reference : :string) (directory : :string) (attribute : :string) inputs (procedure : :procedure))
   (with-session (flake-prepare reference directory)
     (lambda (session)
       (for-each
@@ -142,14 +142,14 @@
       (procedure session))))
 
 ;; Diagnostic projection only; the ordinary query surface is unchanged.
-(def (session-apply! session input)
+(def (session-apply! session (input : :string))
   (unless (= (runtime-apply session input) 1)
     (error "Nix C API application failed" (session-error session))))
-(def (session-result session attribute)
+(def (session-result session (attribute : :string))
   (unless (= (runtime-result session attribute) 1)
     (error "Nix C API result projection failed" attribute (session-error session)))
   (session-output session))
-(def (session-timing session phase)
+(def (session-timing session (phase : :symbol))
   (let (index (case phase
                  ((initialize) 0) ((store) 1) ((state) 2) ((settings) 3)
                  ((lock) 4) ((outputs) 5) ((apply) 6) ((result) 7)

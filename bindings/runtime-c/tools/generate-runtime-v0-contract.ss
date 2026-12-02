@@ -18,8 +18,7 @@
 (def event-vector-path
   "bindings/runtime-c/tests/vectors/runtime_v0_event_1.txt")
 
-;; : (-> String Path Path)
-(def (command-line-option name default)
+(def (command-line-option (name : :string) (default : :string))
   (let (option-tail (member name (command-line)))
     (cond
      ((not option-tail) default)
@@ -28,12 +27,10 @@
 
 ;;; File boundary: generated artifacts are compared or replaced only through
 ;;; these two explicit text I/O helpers.
-;; : (-> Path String)
-(def (read-text path)
+(def (read-text (path : :string))
   (read-file-string path))
 
-;; : (-> Path String Void)
-(def (write-text path content)
+(def (write-text (path : :string) (content : :string))
   (write-file-string path content))
 
 ;; : RuntimeV0Header

@@ -44,10 +44,10 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (gql-node binding label)
+(def (gql-node (binding : :symbol) (label : :symbol))
   (.o (:: @ GraphSyntaxNode.) binding label))
 
-(def (gql-path start-binding start-label steps)
+(def (gql-path (start-binding : :symbol) (start-label : :symbol) (steps : :list))
   (let ((start (gql-node start-binding start-label))
         (next (foldr (lambda (step next)
                        (with ([relation binding label] step)
@@ -65,12 +65,12 @@
         (value (if (string? val) (string-copy val) val)))
     (.o (:: @ GraphSyntaxLiteral.) literal-kind value)))
 
-(def (gql-equals binding property val)
+(def (gql-equals (binding : :symbol) (property : :symbol) val)
   (let ((left (.o (:: @ GraphSyntaxProperty.) binding property))
         (right (gql-literal val)))
     (.o (:: @ GraphSyntaxEquals.) left right)))
 
-(def (gql-projections pairs)
+(def (gql-projections (pairs : :list))
   (foldr (lambda (pair next)
            (let* ((binding (car pair))
                   (property (cdr pair))
@@ -78,7 +78,7 @@
              (.o (:: @ GraphSyntaxProjection.) expression next)))
          #f pairs))
 
-(def (make-element-gql-query elem-graph identity fields bound match where project)
+(def (make-element-gql-query (elem-graph :~ object?) (identity : :symbol) (fields : :list) (bound : :fixnum) match where project)
   (let ((version "1")
         (semantic-revision (.ref elem-graph 'semantic-revision))
         (element-space-identity (.ref elem-graph 'identity))
@@ -132,7 +132,7 @@
                 (s . rootAnchorId) (s . lineCount) (s . byteSize))))
      (else (error "Unsupported Org Element kind for GQL compilation" kind-str)))))
 
-(def (org-element-field->gql-property label field-raw)
+(def (org-element-field->gql-property (label : :symbol) field-raw)
   (let (f (if (symbol? field-raw) (symbol->string field-raw) field-raw))
     (cond
      ((or (equal? f "todo-type") (equal? f "todoType")) 'todoType)
@@ -196,12 +196,12 @@
      ((or (equal? f "image-link") (equal? f "imageLink")) 'imageLink)
      (else (error "Unsupported Org Element field for GQL mapping" label field-raw)))))
 
-(def (normalize-clause-value prop val)
+(def (normalize-clause-value (prop : :symbol) val)
   (if (eq? prop 'checkbox)
     (let-values (((cb _raw _state) (normalize-checkbox val))) cb)
     val))
 
-(def (parse-sexp-predicate-groups expr label)
+(def (parse-sexp-predicate-groups expr (label : :symbol))
   (match expr
     (['property field val]
      (let (prop (org-element-field->gql-property label field))
@@ -368,23 +368,24 @@
                (else (loop (cdr ps) (+ idx 1)))))))
       (.o kind query gql target-binding target-index residual-groups))))
 
-(def (node-matches-residual-groups? node residual-groups)
-  (or (null? residual-groups)
-      (and (object? node)
-           (ormap
-            (lambda (grp)
-              (every
-               (lambda (cl)
-                 (with ([prop matcher expected] cl)
-                   (and (.slot? node prop)
-                        (let (actual (.ref node prop))
-                          (case matcher
-                            ((exact) (equal? actual expected))
-                            ((contains) (and (string? actual) (string? expected)
-                                             (and (string-contains actual expected) #t)))
-                            (else #f))))))
-               grp))
-            residual-groups))))
+(def (node-matches-residual-groups? node (residual-groups : :list)) => :boolean
+  (if (or (null? residual-groups)
+          (and (object? node)
+               (ormap
+                (lambda (grp)
+                  (every
+                   (lambda (cl)
+                     (with ([prop matcher expected] cl)
+                       (and (.slot? node prop)
+                            (let (actual (.ref node prop))
+                              (case matcher
+                                ((exact) (equal? actual expected))
+                                ((contains) (and (string? actual) (string? expected)
+                                                 (and (string-contains actual expected) #t)))
+                                (else #f))))))
+                   grp))
+                residual-groups)))
+    #t #f))
 
 (def (agentic-ai-lab-ai-agentic-context-org-elements-select
       elem-graph selector (query-id 'org-elements-gql) (bound 128))
@@ -424,7 +425,7 @@
 ;;; Pillar 3: Ready-Task Context Slice Resolver
 ;;; ---------------------------------------------------------------------------
 
-(def (priority-rank prio)
+(def (priority-rank (prio : :string)) => :fixnum
   (cond
    ((equal? prio "A") 0)
    ((equal? prio "B") 1)
@@ -432,7 +433,7 @@
    ((string-empty? prio) 9)
    (else 5)))
 
-(def (slice-node-text source-map node)
+(def (slice-node-text (source-map : :list) (node :~ object?)) => :string
   (let (txt (cdr (or (assoc (.ref node 'sourceId) source-map) '(#f . #f))))
     (if txt
       (utf8-slice (string->utf8 txt) (.ref node 'byteStart) (.ref node 'byteEnd))

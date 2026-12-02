@@ -17,7 +17,7 @@
         agentic-ai-lab-proof-refinement-current?
         agentic-ai-lab-proof-assurance)
 
-(def (agentic-ai-lab-proof-digest value)
+(def (agentic-ai-lab-proof-digest value) => :string
   (string-append
    "sha256:"
    (hex-encode
@@ -25,7 +25,7 @@
      (string->utf8
       (call-with-output-string (lambda (port) (write value port))))))))
 
-(def (proof-index values identity-slot label)
+(def (proof-index (items : :list) (identity-slot : :symbol) (label : :symbol))
   (let (index (make-hash-table))
     (for-each
      (lambda (value)
@@ -33,7 +33,7 @@
          (when (hash-get index identity)
            (error "duplicate Proof identity" label identity))
          (hash-put! index identity value)))
-     values)
+     items)
     index))
 
 (def (agentic-ai-lab-proof-artifact-index artifacts)
@@ -46,33 +46,35 @@
     (error "invalid Proof receipt collection"))
   (proof-index receipts 'identity 'receipt))
 
-(def (agentic-ai-lab-proof-refinement-current? binding artifact-index receipt-index)
-  (and (agentic-ai-lab-proof-refinement-binding? binding)
-       (let* ((upstream
-               (hash-get artifact-index
-                         (.ref binding 'upstream-artifact-identity)))
-              (downstream
-               (hash-get artifact-index
-                         (.ref binding 'downstream-artifact-identity)))
-              (receipt
-               (hash-get receipt-index (.ref binding 'receipt-identity)))
-              (impact (.ref binding 'impact-binding)))
-         (and upstream downstream receipt
-              (equal? (.ref upstream 'content-digest)
-                      (.ref binding 'upstream-content-digest))
-              (equal? (.ref downstream 'content-digest)
-                      (.ref binding 'downstream-content-digest))
-              (equal? (.ref receipt 'artifact-identity)
-                      (.ref downstream 'identity))
-              (equal? (.ref receipt 'artifact-content-digest)
-                      (.ref downstream 'content-digest))
-              (.ref receipt 'admitted?)
-              (.ref binding 'admitted?)
-              (equal? (.ref impact 'upstream-content-digest)
-                      (.ref upstream 'content-digest))
-              (equal? (.ref impact 'downstream-content-digest)
-                      (.ref downstream 'content-digest))
-              (eq? (.ref impact 'stale-downstream-policy) 'reject)))))
+(def (agentic-ai-lab-proof-refinement-current? binding (artifact-index :~ hash-table?) (receipt-index :~ hash-table?)) => :boolean
+  (if (and (agentic-ai-lab-proof-refinement-binding? binding)
+           (let* ((upstream
+                   (hash-get artifact-index
+                             (.ref binding 'upstream-artifact-identity)))
+                  (downstream
+                   (hash-get artifact-index
+                             (.ref binding 'downstream-artifact-identity)))
+                  (receipt
+                   (hash-get receipt-index (.ref binding 'receipt-identity)))
+                  (impact (.ref binding 'impact-binding)))
+             (and upstream downstream receipt
+                  (equal? (.ref upstream 'content-digest)
+                          (.ref binding 'upstream-content-digest))
+                  (equal? (.ref downstream 'content-digest)
+                          (.ref binding 'downstream-content-digest))
+                  (equal? (.ref receipt 'artifact-identity)
+                          (.ref downstream 'identity))
+                  (equal? (.ref receipt 'artifact-content-digest)
+                          (.ref downstream 'content-digest))
+                  (.ref receipt 'admitted?)
+                  (.ref binding 'admitted?)
+                  (equal? (.ref impact 'upstream-content-digest)
+                          (.ref upstream 'content-digest))
+                  (equal? (.ref impact 'downstream-content-digest)
+                          (.ref downstream 'content-digest))
+                  (eq? (.ref impact 'stale-downstream-policy) 'reject))))
+    #t
+    #f))
 
 (def (agentic-ai-lab-proof-assurance identity-value artifact-values receipt-values
                                refinement-values)

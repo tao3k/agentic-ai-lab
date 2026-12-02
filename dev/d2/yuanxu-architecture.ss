@@ -7,7 +7,7 @@
         (only-in "../../core/dev/d2/architecture.ss" architecture-diagrams))
 (export main)
 
-(def (main (output "core/dev/d2/20-module-loading"))
+(def (main (output : :string := "core/dev/d2/20-module-loading"))
   (.get tao3k/agentic-ai-lab/dev/d2.init.exports std-make-spec)
   (def d2 (.get tao3k/agentic-ai-lab/dev/d2.init.exports modules d2))
   ;; ASCENT owns endpoint validation, reachability and selected visual rows.

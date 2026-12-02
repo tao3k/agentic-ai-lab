@@ -36,7 +36,7 @@
  AuthorizationCapabilityContractGeneric
  CedarCapabilityContractMethods)
 
-(def (assessment->canonical value)
+(def (assessment->canonical (value :~ agentic-ai-lab-governance-assessment?)) => :list
   (list (.ref value 'profile-identity)
         (.ref value 'model-identity)
         (map (lambda (threat)
@@ -54,7 +54,7 @@
         (.ref value 'unresolved-threats)
         (.ref value 'handoff-ready?)))
 
-(def (agentic-ai-lab-governance-assessments-digest assessment-values)
+(def (agentic-ai-lab-governance-assessments-digest assessment-values) => :string
   (unless (and (pair? assessment-values)
                (every agentic-ai-lab-governance-assessment? assessment-values))
     (error "Governance digest requires typed assessments" assessment-values))
@@ -68,7 +68,7 @@
          (write (map assessment->canonical assessment-values) port))))))))
 
 (def (agentic-ai-lab-cedar-governance-contract
-      composition-identity profile-values assessment-values proof-value)
+      composition-identity profile-values assessment-values proof-value) => :boolean
   (unless (and (string? composition-identity)
                (> (string-length composition-identity) 0))
     (error "Cedar governance contract requires a composition identity"

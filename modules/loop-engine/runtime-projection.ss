@@ -65,8 +65,8 @@
    (else '())))
 
 (def (agentic-ai-lab-user-loop-engine-memory-policy-use-cases/rev
-      memory-policies
-      use-cases-rev)
+      (memory-policies : :list)
+      (use-cases-rev : :list))
   (fold
    (lambda (memory-policy use-cases)
      (cons (agentic-ai-lab-user-loop-engine-intent-ref
@@ -77,14 +77,14 @@
    use-cases-rev
    memory-policies))
 
-(def (agentic-ai-lab-user-loop-engine-memory-policy-use-cases memory-policies)
+(def (agentic-ai-lab-user-loop-engine-memory-policy-use-cases (memory-policies : :list))
   (reverse
    (agentic-ai-lab-user-loop-engine-memory-policy-use-cases/rev
     memory-policies
     '())))
 
 ;;; Projection boundary: expose the accepted intent as named contract catalogs and runtime facts.
-(def (agentic-ai-lab-user-loop-engine-intent-runtime-projections intent)
+(def (agentic-ai-lab-user-loop-engine-intent-runtime-projections (intent : :list)) => :list
   ;; One request owns the expensive graph/receipt materialization. Every
   ;; presentation field below reuses values from that request, so the enriched
   ;; intent preserves one object graph rather than several equal deep copies.
@@ -222,34 +222,34 @@
          (agentic-ai-lab-user-loop-engine-intent-ref
           request 'runtime-snapshot '())))))
 
-(def (agentic-ai-lab-user-loop-engine-intents-field-values intents field)
+(def (agentic-ai-lab-user-loop-engine-intents-field-values (intents : :list) (field : :symbol))
   (fold-right
-   (lambda (intent values)
+   (lambda (intent vals)
      (cons (agentic-ai-lab-user-loop-engine-intent-ref intent field #f)
-           values))
+           vals))
    '()
    intents))
 
-(def (agentic-ai-lab-user-module-selection-loop-engine? selection)
+(def (agentic-ai-lab-user-module-selection-loop-engine? selection) => :boolean
   (equal? (yuanxu-user-module-selection-key selection)
           '(flow . loop-engine)))
 
-(def (agentic-ai-lab-user-loop-engine-context-profile-catalog context)
+(def (agentic-ai-lab-user-loop-engine-context-profile-catalog (context : :list))
   (if (null? context)
     (agentic-ai-lab-user-config-sandbox-profile-catalog '())
     (car context)))
 
-(def (agentic-ai-lab-user-loop-engine-context-workflow-check-maps context)
+(def (agentic-ai-lab-user-loop-engine-context-workflow-check-maps (context : :list))
   (if (or (null? context) (null? (cdr context)))
     '()
     (cadr context)))
 
-(def (agentic-ai-lab-user-loop-engine-context-backend-capability-registry context)
+(def (agentic-ai-lab-user-loop-engine-context-backend-capability-registry (context : :list))
   (if (or (null? context) (null? (cdr context)) (null? (cddr context)))
     (agentic-ai-lab-user-config-sandbox-backend-capability-registry '())
     (caddr context)))
 
-(def (agentic-ai-lab-user-loop-engine-base-intent selection poo-intent-fields)
+(def (agentic-ai-lab-user-loop-engine-base-intent selection (poo-intent-fields : :list))
   (append
    (list (cons 'key
                (yuanxu-user-module-selection-key selection))
@@ -263,9 +263,9 @@
     (cons 'descriptor-realized? #f)
     (cons 'runtime-executed #f))))
 
-(def (agentic-ai-lab-user-loop-engine-enriched-intent base-intent
+(def (agentic-ai-lab-user-loop-engine-enriched-intent (base-intent : :list)
                                                 profile-catalog
-                                                workflow-check-maps
+                                                (workflow-check-maps : :list)
                                                 backend-capability-registry)
   (let* ((sandbox-profile-refs
           (agentic-ai-lab-user-loop-engine-sandbox-profile-refs base-intent))
@@ -354,7 +354,6 @@
     (let (cache (vector '()))
       ;; Engineering note: policy-sensitive helpers in this owner keep explicit
       ;; contracts adjacent to definitions so downstream reports stay actionable.
-      ;; : (-> Any Any)
       (def (project-selection selection)
         (let (entry (assq selection (vector-ref cache 0)))
           (if entry
@@ -374,9 +373,9 @@
        project-selection
        selected-modules))))
 
-(def (agentic-ai-lab-user-config-loop-engine-intents/project-rev project-selection
-                                                           selected-modules
-                                                           intents-rev)
+(def (agentic-ai-lab-user-config-loop-engine-intents/project-rev (project-selection : :procedure)
+                                                           (selected-modules : :list)
+                                                           (intents-rev : :list))
   (fold
    (lambda (selection intents)
      (let (intent (project-selection selection))
@@ -386,8 +385,8 @@
    intents-rev
    selected-modules))
 
-(def (agentic-ai-lab-user-config-loop-engine-intents/project project-selection
-                                                       selected-modules)
+(def (agentic-ai-lab-user-config-loop-engine-intents/project (project-selection : :procedure)
+                                                       (selected-modules : :list))
   (reverse
    (agentic-ai-lab-user-config-loop-engine-intents/project-rev
     project-selection

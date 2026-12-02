@@ -38,8 +38,7 @@
 
 ;;; Keep the contribution list as a first-class evidence surface so validation
 ;;; can report duplicate ids before registry merge overwrites later entries.
-;; : (-> [PooUserModuleSelection] [PooSandboxBackendCapabilityRegistry])
-(def (agentic-ai-lab-user-config-sandbox-backend-capability-registries/add selected)
+(def (agentic-ai-lab-user-config-sandbox-backend-capability-registries/add (selected : :list)) => :list
   (cond
    ((null? selected) '())
    ((agentic-ai-lab-user-module-selection-sandbox-backend-capability-registry
@@ -52,8 +51,7 @@
     (agentic-ai-lab-user-config-sandbox-backend-capability-registries/add
      (cdr selected)))))
 
-;; : (-> [PooUserModuleSelection] [PooSandboxBackendCapabilityRegistry])
-(def (agentic-ai-lab-user-config-sandbox-backend-capability-registries selected)
+(def (agentic-ai-lab-user-config-sandbox-backend-capability-registries (selected : :list)) => :list
   (cons agentic-ai-lab-sandbox-backend-capability-registry/sandbox-core
         (agentic-ai-lab-user-config-sandbox-backend-capability-registries/add
          selected)))
@@ -61,9 +59,9 @@
 ;;; Merge selected backend capability registries in declaration order. The base
 ;;; registry contributes only sandbox-core so disabled backend modules do not
 ;;; become part of the selected module-system registry.
-;; : (-> PooSandboxBackendCapabilityRegistry [PooUserModuleSelection] PooSandboxBackendCapabilityRegistry)
-(def (agentic-ai-lab-user-config-sandbox-backend-capability-registry/add registry
-                                                                   selected)
+(def (agentic-ai-lab-user-config-sandbox-backend-capability-registry/add
+      (registry :~ agentic-ai-lab-sandbox-backend-capability-registry?)
+      (selected : :list))
   (cond
    ((null? selected) registry)
    ((agentic-ai-lab-user-module-selection-sandbox-backend-capability-registry
@@ -79,20 +77,17 @@
      registry
      (cdr selected)))))
 
-;; : (-> [PooUserModuleSelection] PooSandboxBackendCapabilityRegistry)
-(def (agentic-ai-lab-user-config-sandbox-backend-capability-registry selected)
+(def (agentic-ai-lab-user-config-sandbox-backend-capability-registry (selected : :list))
   (agentic-ai-lab-user-config-sandbox-backend-capability-registry/add
    agentic-ai-lab-sandbox-backend-capability-registry/sandbox-core
    selected))
 
-;; : (-> [PooUserModuleSelection] PooSandboxBackendCapabilityRegistryValidation)
 (def (agentic-ai-lab-user-config-sandbox-backend-capability-registry-validation
-      selected)
+      (selected : :list))
   (agentic-ai-lab-sandbox-backend-capability-registries-validation
    (agentic-ai-lab-user-config-sandbox-backend-capability-registries selected)))
 
-;; : (-> [PooUserModuleSelection] Symbol PooSandboxBackendCapability)
-(def (agentic-ai-lab-user-config-sandbox-backend-capability selected backend-kind)
+(def (agentic-ai-lab-user-config-sandbox-backend-capability (selected : :list) (backend-kind : :symbol))
   (agentic-ai-lab-sandbox-backend-capability-registry-ref
    (agentic-ai-lab-user-config-sandbox-backend-capability-registry selected)
    backend-kind))

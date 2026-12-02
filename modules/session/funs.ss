@@ -18,7 +18,7 @@
         agentic-ai-lab-session-poo-configs->rows
         agentic-ai-lab-session-poo-config-flags)
 
-(def (agentic-ai-lab-session-config-rows/tail rows tail)
+(def (agentic-ai-lab-session-config-rows/tail (rows : :list) (tail : :list)) => :list
   (append rows tail))
 
 (def +agentic-ai-lab-session-config-kind+ 'agentic-ai-lab.session.config)
@@ -51,7 +51,7 @@
    (else
     (error "session POO configs must be a list" configs))))
 
-(def (agentic-ai-lab-session-poo-config-flags prototypes user-config)
+(def (agentic-ai-lab-session-poo-config-flags (prototypes : :list) user-config) => :list
   (let* ((configs (filter agentic-ai-lab-session-poo-config? prototypes))
          (rows (agentic-ai-lab-session-poo-configs->rows configs)))
     (list '+policy

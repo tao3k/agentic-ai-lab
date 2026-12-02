@@ -93,37 +93,38 @@
   (action-authorized? := #f))
 
 (def (org-import-ref? v) => :boolean
-  (and (object? v)
-       (every (lambda (k) (.slot? v k))
-              '(kind from-path raw-path target-path import-kind))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.ai-agentic-context.org-import-ref.v1)
-       (string? (.ref v 'from-path))
-       (string? (.ref v 'raw-path))
-       (string? (.ref v 'target-path))
-       (memq (.ref v 'import-kind) '(import-org contract-file include))
-       #t))
+  (if (and (object? v)
+           (every (lambda (k) (.slot? v k))
+                  '(kind from-path raw-path target-path import-kind))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.ai-agentic-context.org-import-ref.v1)
+           (string? (.ref v 'from-path))
+           (string? (.ref v 'raw-path))
+           (string? (.ref v 'target-path))
+           (memq (.ref v 'import-kind) '(import-org contract-file include)))
+    #t #f))
 
 (def (org-import-graph? v) => :boolean
-  (and (object? v)
-       (every (lambda (k) (.slot? v k))
-              '(kind entry-path ordered-paths ordered-cuts import-edges
-                contract-definitions contract-evaluations contracts-passed?
-                import-digest action-authorized?))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.ai-agentic-context.org-import-graph.v1)
-       (string? (.ref v 'entry-path))
-       (list? (.ref v 'ordered-paths)) (every string? (.ref v 'ordered-paths))
-       (list? (.ref v 'ordered-cuts))
-       (list? (.ref v 'import-edges))
-       (list? (.ref v 'contract-definitions))
-       (list? (.ref v 'contract-evaluations))
-       (boolean? (.ref v 'contracts-passed?))
-       (string? (.ref v 'import-digest))
-       (eq? (.ref v 'action-authorized?) #f)))
+  (if (and (object? v)
+           (every (lambda (k) (.slot? v k))
+                  '(kind entry-path ordered-paths ordered-cuts import-edges
+                    contract-definitions contract-evaluations contracts-passed?
+                    import-digest action-authorized?))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.ai-agentic-context.org-import-graph.v1)
+           (string? (.ref v 'entry-path))
+           (list? (.ref v 'ordered-paths)) (every string? (.ref v 'ordered-paths))
+           (list? (.ref v 'ordered-cuts))
+           (list? (.ref v 'import-edges))
+           (list? (.ref v 'contract-definitions))
+           (list? (.ref v 'contract-evaluations))
+           (boolean? (.ref v 'contracts-passed?))
+           (string? (.ref v 'import-digest))
+           (eq? (.ref v 'action-authorized?) #f))
+    #t #f))
 
 (define-type (OrgImportGraphType @ Type.)
   .element?: org-import-graph?)
 
-(def (split-csv-paths (text : :string))
+(def (split-csv-paths (text : :string)) => :list
   (if (string-empty? (string-trim text))
     '()
     (filter-map
@@ -140,8 +141,9 @@
 
 (def (ends-with-org? (name : :string)) => :boolean
   (let ((len (string-length name)))
-    (and (> len 4)
-         (string-ci=? (substring name (- len 4) len) ".org"))))
+    (if (and (> len 4)
+             (string-ci=? (substring name (- len 4) len) ".org"))
+      #t #f)))
 
 (def (contains-char? (s : :string) (ch : :char)) => :boolean
   (let ((len (string-length s)))
@@ -213,7 +215,7 @@
 ;;;   - `:IMPORT_ORG:` (root or section property, comma-separated)
 ;;;   - `:CONTRACT_FILE:` (root or section property, comma-separated)
 ;;;   - `#+INCLUDE:` (native Orgize `keyword` with `include-path` / `include-unclosed-path`)
-(def (extract-org-import-refs (source-path : :string) view)
+(def (extract-org-import-refs (source-path : :string) view) => :list
   (assert-org-element-graph-view! view)
   (let* ((field-of (org-element-graph-field-of view))
          (records (list-sort (lambda (a b) (< (.ref a 'start) (.ref b 'start)))
@@ -221,7 +223,7 @@
          (base-dir (path-dir-of source-path))
          (seen (make-hash-table))
          (refs '()))
-    (def (record-ref! raw ikind)
+    (def (record-ref! (raw :- :string) (ikind :- :symbol))
       (let* ((target (normalize-confined-org-path base-dir raw))
              (dedup-key (cons target ikind)))
         (unless (hash-get seen dedup-key)
@@ -265,7 +267,7 @@
 ;;; (Lean 4 Slice 69 Section 1)
 ;;; ---------------------------------------------------------------------------
 
-(def (org-document-todo-directives view)
+(def (org-document-todo-directives (view :~ object?)) => :list
   (let ((field-of (org-element-graph-field-of view))
         (kind-of (org-element-graph-kind-of view)))
     (filter-map
@@ -281,7 +283,7 @@
                    v))))
      (org-element-graph-records view))))
 
-(def (canonical-org-query-sexp q)
+(def (canonical-org-query-sexp q) => :list
   (list (org-element-query-node-kind q)
         (org-element-query-relation q)
         (org-element-query-target q)
@@ -320,27 +322,28 @@
 ;;; chains rooted at `'scope`. Any `'any`, `'descendant-of`, or headline/section
 ;;; node kind returns `#f` and evaluates against the full document view.
 (def (org-contract-definition-root-header-only? def-obj) => :boolean
-  (and (eq? (org-contract-definition-scope def-obj) 'document)
-       (every
-        (lambda (a)
-          (let loop ((bs (org-contract-assertion-bindings a))
-                     (allowed '(scope)))
-            (if (null? bs)
-              (let ((q (org-contract-assertion-query a)))
-                (and (memq (org-element-query-relation q) '(at child-of))
-                     (not (member (org-element-query-node-kind q)
-                                  '("headline" "inlinetask" "section")))
-                     (and (member (org-element-query-target q) allowed) #t)))
-              (let* ((b (car bs))
-                     (q (org-contract-binding-query b)))
-                (and (memq (org-element-query-relation q) '(at child-of))
-                     (not (member (org-element-query-node-kind q)
-                                  '("headline" "inlinetask" "section")))
-                     (and (member (org-element-query-target q) allowed) #t)
-                     (loop (cdr bs) (cons (org-contract-binding-name b) allowed)))))))
-        (org-contract-definition-assertions def-obj))))
+  (if (and (eq? (org-contract-definition-scope def-obj) 'document)
+           (every
+            (lambda (a)
+              (let loop ((bs (org-contract-assertion-bindings a))
+                         (allowed '(scope)))
+                (if (null? bs)
+                  (let ((q (org-contract-assertion-query a)))
+                    (and (memq (org-element-query-relation q) '(at child-of))
+                         (not (member (org-element-query-node-kind q)
+                                      '("headline" "inlinetask" "section")))
+                         (and (member (org-element-query-target q) allowed) #t)))
+                  (let* ((b (car bs))
+                         (q (org-contract-binding-query b)))
+                    (and (memq (org-element-query-relation q) '(at child-of))
+                         (not (member (org-element-query-node-kind q)
+                                      '("headline" "inlinetask" "section")))
+                         (and (member (org-element-query-target q) allowed) #t)
+                         (loop (cdr bs) (cons (org-contract-binding-name b) allowed)))))))
+            (org-contract-definition-assertions def-obj)))
+    #t #f))
 
-(def (record-canonical-fields-alist r)
+(def (record-canonical-fields-alist r) => :list
   (let ((ftbl (and (object? r) (.slot? r 'fields) (.ref r 'fields))))
     (if (hash-table? ftbl)
       (let ((pairs '()))
@@ -348,7 +351,7 @@
         (list-sort (lambda (a b) (string<? (car a) (car b))) pairs))
       '())))
 
-(def (canonical-projected-records-digest sub-recs id-of parent-of kind-of) => :string
+(def (canonical-projected-records-digest (sub-recs : :list) (id-of : :procedure) (parent-of : :procedure) (kind-of : :procedure)) => :string
   (let ((id->rel (make-hash-table))
         (idx 0))
     (for-each
@@ -367,7 +370,7 @@
                          sub-recs)))))
       (using (s : :string) s))))
 
-(def (project-org-subtree-view view root-id by-id by-parent)
+(def (project-org-subtree-view (view :~ object?) root-id (by-id :~ hash-table?) (by-parent :~ hash-table?))
   (let* ((recs (org-element-graph-records view))
          (id-of (org-element-graph-id-of view))
          (parent-of (org-element-graph-parent-of view))
@@ -384,7 +387,7 @@
            (unit-dig (canonical-projected-records-digest sub-recs id-of sub-parent-of kind-of)))
       (values sub-view unit-dig))))
 
-(def (project-org-root-header-view view by-id by-parent)
+(def (project-org-root-header-view (view :~ object?) (by-id :~ hash-table?) (by-parent :~ hash-table?))
   (let* ((recs (org-element-graph-records view))
          (id-of (org-element-graph-id-of view))
          (parent-of (org-element-graph-parent-of view))
@@ -420,7 +423,7 @@
     (hash-clear! *org-unit-contract-eval-memo*))
   (hash-put! *org-unit-contract-eval-memo* key val))
 
-(def (org-contract-memo-stats)
+(def (org-contract-memo-stats) => :list
   (list (cons 'file-memo-entries (hash-length *org-contract-eval-memo*))
         (cons 'unit-memo-entries (hash-length *org-unit-contract-eval-memo*))
         (cons 'unit-memo-hits *org-unit-contract-eval-hits*)
@@ -432,7 +435,7 @@
 (def (evaluate-org-document-contracts
       (source-path : :string)
       view
-      (external-contract-defs :~ list? := '())
+      (external-contract-defs : :list := '())
       (strict-contract-ref? : :boolean := #t)
       (evaluate-local-definitions? : :boolean := #t))
   (assert-org-element-graph-view! view)
@@ -597,7 +600,7 @@
             (action-authorized? := #f))))))
 
 ;;; Pure in-memory `(path . org-text)` alist resolver for testing & pure hosts.
-(def (make-memory-org-source-resolver (entries :~ list?))
+(def (make-memory-org-source-resolver (entries : :list)) => :procedure
   (let ((table (make-hash-table)))
     (for-each
      (lambda (pr)
@@ -637,15 +640,18 @@
 ;;;   - Universal Contract Confirmation on EVERY document in the closure
 ;;;   - Cross-file global unique `:ID:` enforcement (when `unique-global-ids?` is `#t`)
 (def (resolve-org-import-graph
-      (entry-path : :string)
-      (read-source-fn : :procedure)
-      catalog: (catalog : :t := DefaultOrgContractCatalog)
-      generation: (generation : :fixnum := 1)
-      max-files: (max-files : :fixnum := 64)
-      max-depth: (max-depth : :fixnum := 16)
-      unique-global-ids?: (unique-global-ids? : :boolean := #t)
-      extra-contract-definitions: (extra-contract-definitions :~ list? := '()))
-  (unless (and (<= 1 max-files 64) (<= 1 max-depth 32))
+      entry-path
+      read-source-fn
+      catalog: (catalog DefaultOrgContractCatalog)
+      generation: (generation 1)
+      max-files: (max-files 64)
+      max-depth: (max-depth 16)
+      unique-global-ids?: (unique-global-ids? #t)
+      extra-contract-definitions: (extra-contract-definitions '()))
+  (unless (and (string? entry-path) (procedure? read-source-fn)
+               (fixnum? generation) (fixnum? max-files) (fixnum? max-depth)
+               (boolean? unique-global-ids?) (list? extra-contract-definitions)
+               (<= 1 max-files 64) (<= 1 max-depth 32))
     (error "Invalid Org import graph bounds" max-files max-depth))
   (let ((root-canonical (normalize-confined-org-path "" entry-path))
         (visiting (make-hash-table))
@@ -659,7 +665,7 @@
         (all-defs '())
         (global-ids (make-hash-table))
         (file-count 0))
-    (def (visit! canonical-path depth stack visit-kind)
+    (def (visit! (canonical-path :- :string) (depth :- :fixnum) (stack :- :list) (visit-kind :- :symbol))
       (when (hash-get visiting canonical-path)
         (error "Circular Org import cycle detected"
                (reverse (cons canonical-path stack))))

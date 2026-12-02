@@ -22,7 +22,6 @@
 ;;; Boundary: runtime manifest alists are the bounded ABI projection from
 ;;; internal durable runtime state into policy and handoff receipts.
 ;; agentic-ai-lab-durable-runtime-manifest-alist
-;; : (-> PooDurablePolicy PooDurableRuntimeStoreContract PooDurableRuntimeStoreBackend Alist)
 ;; | doc m%
 ;;   Project durable policy, store, and backend receipts into one manifest row.
 ;;   # Examples
@@ -30,7 +29,7 @@
 ;;   (agentic-ai-lab-durable-runtime-manifest-alist policy store backend)
 ;;   ;; => durable runtime envelope rows
 ;;   ```
-(def (agentic-ai-lab-durable-runtime-manifest-alist policy store-contract backend)
+(def (agentic-ai-lab-durable-runtime-manifest-alist policy store-contract backend) => :list
   (let* ((policy-row
           (agentic-ai-lab-durable-policy-runtime-manifest-alist policy))
          (store-row
@@ -112,7 +111,6 @@
    (agentic-ai-lab-durable-runtime-manifest-alist policy store-contract backend)))
 
 ;; agentic-ai-lab-durable-runtime-manifest-bytes
-;; : (-> PooDurablePolicy PooDurableRuntimeStoreContract PooDurableRuntimeStoreBackend U8Vector)
 ;; | doc m%
 ;;   Serialize the durable runtime envelope as UTF-8 bytes for FFI handoff.
 ;;   # Examples
@@ -120,12 +118,11 @@
 ;;   (agentic-ai-lab-durable-runtime-manifest-bytes policy store backend)
 ;;   ;; => UTF-8 manifest bytes
 ;;   ```
-(def (agentic-ai-lab-durable-runtime-manifest-bytes policy store-contract backend)
+(def (agentic-ai-lab-durable-runtime-manifest-bytes policy store-contract backend) => :u8vector
   (string->utf8
    (agentic-ai-lab-durable-runtime-manifest-string policy store-contract backend)))
 
 ;; agentic-ai-lab-durable-runtime-manifest-ref
-;; : (-> Alist Symbol Datum Datum)
 ;; | doc m%
 ;;   Read KEY from a manifest row list, returning DEFAULT when absent.
 ;;   # Examples
@@ -133,12 +130,11 @@
 ;;   (agentic-ai-lab-durable-runtime-manifest-ref rows 'schema #f)
 ;;   ;; => schema value or #f
 ;;   ```
-(def (agentic-ai-lab-durable-runtime-manifest-ref row key default)
+(def (agentic-ai-lab-durable-runtime-manifest-ref (row : :list) (key : :symbol) default)
   (let ((cell (assq key row)))
     (if cell (cdr cell) default)))
 
-;; : (-> Alist String)
-(def (agentic-ai-lab-durable-runtime-manifest-lines->string rows)
+(def (agentic-ai-lab-durable-runtime-manifest-lines->string (rows : :list))
   (call-with-output-string
    (lambda (port)
      (for-each
@@ -149,7 +145,6 @@
         (newline port))
       rows))))
 
-;; : (-> Datum String)
 (def (agentic-ai-lab-durable-runtime-manifest-value->string value)
   (cond
    ((not value) "")
@@ -162,7 +157,6 @@
           (lambda (port) (write value port))))))
 
 ;; agentic-ai-lab-durable-runtime-manifest-list->string
-;; : (-> [Datum] String)
 ;; | doc m%
 ;;   Serialize a list field as the comma-delimited runtime manifest value form.
 ;;   # Examples
@@ -170,7 +164,7 @@
 ;;   (agentic-ai-lab-durable-runtime-manifest-list->string '(run repair))
 ;;   ;; => "run,repair"
 ;;   ```
-(def (agentic-ai-lab-durable-runtime-manifest-list->string value)
+(def (agentic-ai-lab-durable-runtime-manifest-list->string (value : :list))
   (call-with-output-string
    (lambda (port)
      (let loop ((rest value) (first? #t))

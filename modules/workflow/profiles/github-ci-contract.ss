@@ -148,12 +148,10 @@
      (object-kind . AgenticAILabFunflowGithubCiWorkflow)
      (object-key . funflow/github-ci/workflow))))
 
-;; : (-> YuanxuObjectTypeContract)
 (def (agentic-ai-lab-funflow-github-ci-workflow-contract)
   (yuanxu-json-schema-contract-artifact-object-contract
    agentic-ai-lab-funflow-github-ci-contract-artifact))
 
-;; : (-> Alist)
 (def (agentic-ai-lab-funflow-github-ci-contract-receipt)
   (yuanxu-json-schema-contract-artifact->alist
    agentic-ai-lab-funflow-github-ci-contract-artifact))
@@ -174,13 +172,11 @@
     (cons 'schema-audit +agentic-ai-lab-funflow-github-ci-schema-audit+)
     (cons 'runtime-executed #f))))
 
-;; : (-> AgenticAILabObjectOrAlist YuanxuJsonSchemaObjectContractValidation)
 (def (agentic-ai-lab-funflow-github-ci-validate-workflow workflow)
   (yuanxu-json-schema-contract-artifact-validate
    agentic-ai-lab-funflow-github-ci-contract-artifact
    workflow))
 
-;; : (-> AgenticAILabObjectOrAlist Alist)
 (def (agentic-ai-lab-funflow-github-ci-validate-workflow->alist workflow)
   (yuanxu-json-schema-object-contract-validation->alist
    (agentic-ai-lab-funflow-github-ci-validate-workflow workflow)))

@@ -29,12 +29,13 @@
         agentic-ai-lab-ascent-hypothesis-observe
         agentic-ai-lab-ascent-hypothesis-revise)
 
-(def (valid-organization? value)
-  (and (agentic-ai-lab-organization-bundle? value)
-       (agentic-ai-lab-organization-validation-accepted?
-        (agentic-ai-lab-organization-bundle-validate value))))
+(def (valid-organization? value) => :boolean
+  (if (and (agentic-ai-lab-organization-bundle? value)
+           (agentic-ai-lab-organization-validation-accepted?
+            (agentic-ai-lab-organization-bundle-validate value)))
+    #t #f))
 
-(def (source-pairs expression)
+(def (source-pairs (expression :~ object?))
   (.call UIntTrieSet .list<- (.ref expression 'source-pairs)))
 
 (def (agentic-ai-lab-ascent-prediction pair-value expected-value?)
@@ -45,24 +46,25 @@
       pair: pair-value
       expected-reachable?: expected-value?))
 
-(def (prediction-projection predictions)
+(def (prediction-projection (predictions : :list)) => :list
   (map (lambda (prediction)
          (list (.ref prediction 'pair)
                (.ref prediction 'expected-reachable?)))
        predictions))
 
-(def (valid-prediction-projection? rows radix)
-  (let loop ((remaining rows) (seen '()))
-    (if (null? remaining)
-      #t
-      (let* ((row (car remaining))
-             (pair-value (car row)))
-        (and (exact-integer? pair-value)
-             (<= 0 pair-value)
-             (< pair-value (* radix radix))
-             (boolean? (cadr row))
-             (not (member pair-value seen))
-             (loop (cdr remaining) (cons pair-value seen)))))))
+(def (valid-prediction-projection? (rows : :list) (radix : :fixnum)) => :boolean
+  (if (let loop ((remaining rows) (seen '()))
+        (if (null? remaining)
+          #t
+          (let* ((row (car remaining))
+                 (pair-value (car row)))
+            (and (exact-integer? pair-value)
+                 (<= 0 pair-value)
+                 (< pair-value (* radix radix))
+                 (boolean? (cadr row))
+                 (not (member pair-value seen))
+                 (loop (cdr remaining) (cons pair-value seen))))))
+    #t #f))
 
 (def (agentic-ai-lab-ascent-hypothesis-program identity-value source-id-value
                                          expression prediction-values
@@ -158,7 +160,7 @@
         identity: demand-id
         activation-authority?: #f)))
 
-(def (derive-society base source-id generation-value failed-pairs limit)
+(def (derive-society (base :~ object?) (source-id : :string) (generation-value : :fixnum) (failed-pairs : :list) (limit : :fixnum))
   (let* ((organization-facet (.ref base 'organization))
          (authority-facet (.ref base 'authority))
          (context-facet (.ref base 'context))
@@ -230,7 +232,7 @@
         (error "derived Ascent society failed Bundle validation"))
       derived)))
 
-(def (candidate-observation-identity demand-id failed-pairs verdict)
+(def (candidate-observation-identity (demand-id : :list) (failed-pairs : :list) (verdict : :symbol)) => :list
   (list 'agentic-ai-lab.ascent-hypothesis-observation.v1
         demand-id failed-pairs verdict))
 

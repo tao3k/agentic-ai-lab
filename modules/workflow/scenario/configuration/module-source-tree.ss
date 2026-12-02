@@ -40,7 +40,6 @@
         agentic-ai-lab-module-load-sources
         agentic-ai-lab-module-load-catalog)
 
-;; : (-> [ModuleLoaderBackend] Path [LazyLoadPlan])
 (def (agentic-ai-lab-module-tree-lazy-load-plans backends module-root-path
                                            . maybe-metadata)
   (let (metadata
@@ -51,7 +50,6 @@
      metadata)))
 
 ;;; Boundary: modules lazy plans never call loader handlers.
-;; : (-> [ModuleLoaderBackend] [LazyLoadPlan])
 (def (agentic-ai-lab-src-modules-lazy-load-plans backends . maybe-metadata)
   (let (metadata
         (if (null? maybe-metadata) '() (car maybe-metadata)))
@@ -63,8 +61,7 @@
 ;;; Boundary: the ordinary config root composes maintained values.  Admission
 ;;; reads inert Scheme data and rejects attempts to reopen the maintainer-only
 ;;; .def/.o layer before a lazy plan can expose the source.
-;; : (-> Path PooModuleAuthoringAdmission)
-(def (agentic-ai-lab-user-tree-config-authoring-validate! user-root-path)
+(def (agentic-ai-lab-user-tree-config-authoring-validate! (user-root-path : :string))
   (let* ((source-ref (agentic-ai-lab-user-tree-config-source user-root-path))
          (path (yuanxu-module-source-ref-value source-ref))
          (interface
@@ -87,10 +84,7 @@
 
 ;;; Boundary: user-root tree loading is lazy and never evaluates init.ss or
 ;;; config.ss.  It does admit config.ss as inert data before publishing plans.
-;; : (-> [ModuleLoaderBackend] Path [LazyLoadPlan])
 
-
-;; : (-> [ModuleLoaderBackend] PooModuleLoadPath PooUserModuleSelection [LazyLoadPlan])
 (def (agentic-ai-lab-module-selection-lazy-load-plans backends load-path selection
                                                 . maybe-metadata)
   (yuanxu-module-source-refs->lazy-load-plans
@@ -98,7 +92,6 @@
    (agentic-ai-lab-module-selection-source-refs load-path selection)
    (if (null? maybe-metadata) '() (car maybe-metadata))))
 
-;; : (-> [ModuleLoaderBackend] PooModuleLoadPath [[PooUserModuleSelection]] [LazyLoadPlan])
 (def (agentic-ai-lab-module-bundles-lazy-load-plans backends load-path module-bundles
                                               . maybe-metadata)
   (yuanxu-module-source-refs->lazy-load-plans
@@ -107,8 +100,7 @@
    (if (null? maybe-metadata) '() (car maybe-metadata))))
 
 ;;; Boundary: strict loading raises typed failures before resolver activation.
-;; : (-> [ModuleLoaderBackend] PooModuleSourceRef PooModuleDescriptor)
-(def (agentic-ai-lab-module-load-source backends source-ref)
+(def (agentic-ai-lab-module-load-source (backends : :list) source-ref)
   (let (receipt (yuanxu-module-load-source-receipt backends source-ref))
     (if (.get receipt loaded?)
       (.get receipt module)
@@ -120,16 +112,14 @@
              (cons 'receipt (yuanxu-module-load-receipt->alist receipt)))))))
 
 ;;; Boundary: multi-source loading preserves requested source order.
-;; : (-> [ModuleLoaderBackend] [PooModuleSourceRef] [PooModuleDescriptor])
-(def (agentic-ai-lab-module-load-sources backends source-refs)
+(def (agentic-ai-lab-module-load-sources (backends : :list) (source-refs : :list))
   (if (null? source-refs)
     '()
     (cons (agentic-ai-lab-module-load-source backends (car source-refs))
           (agentic-ai-lab-module-load-sources backends (cdr source-refs)))))
 
 ;;; Boundary: loaded catalogs hand descriptor data to the existing resolver owner.
-;; : (-> CatalogName [ModuleLoaderBackend] [PooModuleSourceRef] PooModuleCatalog)
-(def (agentic-ai-lab-module-load-catalog catalog-name backends source-refs)
+(def (agentic-ai-lab-module-load-catalog catalog-name (backends : :list) (source-refs : :list))
   (make-instance ModuleCatalog name: catalog-name
    entries: (map (lambda (source module)
                    (make-instance ModuleSourceBinding source: source module: module))

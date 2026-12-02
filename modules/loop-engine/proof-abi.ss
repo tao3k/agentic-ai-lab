@@ -58,8 +58,13 @@
 (def +agentic-ai-lab-loop-engine-proof-obligation-count+
   (length +agentic-ai-lab-loop-engine-proof-obligation-tags+))
 
-;; : (-> Symbol Symbol Symbol Symbol Symbol List Alist)
-(def (agentic-ai-lab-loop-engine-proof-obligation name claim source domain case-family evidence-fields)
+(def (agentic-ai-lab-loop-engine-proof-obligation
+      (name : :symbol)
+      (claim : :symbol)
+      (source : :symbol)
+      (domain : :symbol)
+      (case-family : :symbol)
+      (evidence-fields : :list)) => :list
   (list
    (cons 'name name)
    (cons 'claim claim)
@@ -145,9 +150,7 @@
     'proof-case-vector
     '(obligation-tags obligations proof-scope c-abi))))
 
-;; : (forall (k) (-> [(Pair k Fixnum)] Fixnum))
-;; : (-> Alist Fixnum)
-(def (agentic-ai-lab-loop-engine-proof-obligation-mask tags)
+(def (agentic-ai-lab-loop-engine-proof-obligation-mask (tags : :list))
   (foldl (lambda (tag mask) (+ (cdr tag) mask))
          0
          tags))
@@ -157,8 +160,7 @@
   (agentic-ai-lab-loop-engine-proof-obligation-mask
    +agentic-ai-lab-loop-engine-proof-obligation-tags+))
 
-;; : (-> Alist)
-(def (agentic-ai-lab-loop-engine-proof-c-abi)
+(def (agentic-ai-lab-loop-engine-proof-c-abi) => :list
   (list
    (cons 'version +agentic-ai-lab-loop-engine-proof-abi-version+)
    (cons 'required-obligation-mask
@@ -169,13 +171,12 @@
    (cons 'obligation-schema-version
          +agentic-ai-lab-loop-engine-proof-obligation-schema-version+)))
 
-;; : (-> Datum Datum Symbol List List List Alist)
 (def (agentic-ai-lab-loop-engine-proof-manifest request-id
                                           artifact-handle
-                                          runtime-command-contract
-                                          object-families
-                                          receipt-contracts
-                                          runtime-packet-contracts)
+                                          (runtime-command-contract : :symbol)
+                                          (object-families : :list)
+                                          (receipt-contracts : :list)
+                                          (runtime-packet-contracts : :list)) => :list
   (list
    (cons 'kind 'loop-engine-proof-manifest)
    (cons 'contract 'agentic-ai-lab.loop-engine.proof-manifest.v1)

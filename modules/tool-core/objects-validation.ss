@@ -15,16 +15,13 @@
 (export agentic-ai-lab-tool-action-mismatch-bundle
         agentic-ai-lab-tool-policy-catalog-validation-summary)
 
-;; : (-> Symbol Symbol Alist)
-(def (agentic-ai-lab-tool-diagnostic code tool-ref)
+(def (agentic-ai-lab-tool-diagnostic (code : :symbol) (tool-ref : :symbol)) => :list
   (list (cons 'kind 'agentic-ai-lab.tool-core.diagnostic)
         (cons 'schema 'agentic-ai-lab.modules.tool-core.diagnostic.v1)
         (cons 'code code) (cons 'tool-ref tool-ref)
         (cons 'severity 'error) (cons 'runtime-executed #f)))
 
-;; : (forall (a) (-> (List a) (List a) (List a)))
-;; : (-> [Symbol] [Symbol] [Symbol])
-(def (agentic-ai-lab-tool-unsupported-actions requested supported)
+(def (agentic-ai-lab-tool-unsupported-actions (requested : :list) (supported : :list)) => :list
   (cond ((null? requested) '())
         ((or (member (car requested) supported) (member '* supported))
          (agentic-ai-lab-tool-unsupported-actions (cdr requested) supported))
@@ -32,8 +29,7 @@
                     (agentic-ai-lab-tool-unsupported-actions (cdr requested)
                                                        supported)))))
 
-;; : (-> PooSessionToolGrant PooToolSpec MaybeAlist)
-(def (agentic-ai-lab-tool-action-mismatch-row grant spec)
+(def (agentic-ai-lab-tool-action-mismatch-row grant (spec :~ agentic-ai-lab-tool-spec?))
   (let* ((requested (agentic-ai-lab-session-tool-grant-actions grant))
          (supported (agentic-ai-lab-tool-spec-actions spec))
          (unsupported (agentic-ai-lab-tool-unsupported-actions requested supported)))
@@ -44,8 +40,7 @@
                (cons 'supported-actions supported)
                (cons 'unsupported-actions unsupported)))))
 
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-tool-action-diagnostic row)
+(def (agentic-ai-lab-tool-action-diagnostic (row : :list)) => :list
   (list (cons 'kind 'agentic-ai-lab.tool-core.diagnostic)
         (cons 'schema 'agentic-ai-lab.modules.tool-core.diagnostic.v1)
         (cons 'code 'tool-grant-action-not-supported)
@@ -59,8 +54,10 @@
               (agentic-ai-lab-session-alist-ref row 'unsupported-actions '()))
         (cons 'severity 'error) (cons 'runtime-executed #f)))
 
-;; : (-> PooToolCatalog [PooSessionToolGrant] [Alist] [Alist] (Values [Alist] [Alist]))
-(def (agentic-ai-lab-tool-action-mismatch-fold catalog grants rows-rev diagnostics-rev)
+(def (agentic-ai-lab-tool-action-mismatch-fold (catalog :~ agentic-ai-lab-tool-catalog?)
+                                               (grants : :list)
+                                               (rows-rev : :list)
+                                               (diagnostics-rev : :list))
   (match grants
     ([] (values rows-rev diagnostics-rev))
     ([grant . rest]
@@ -76,8 +73,9 @@
              (agentic-ai-lab-tool-action-mismatch-fold catalog rest
                                                   rows-rev diagnostics-rev))))))
 
-;; : (-> PooToolCatalog [PooSessionToolGrant] [PooSessionToolGrant] Alist)
-(def (agentic-ai-lab-tool-action-mismatch-bundle catalog agent-grants hook-grants)
+(def (agentic-ai-lab-tool-action-mismatch-bundle (catalog :~ agentic-ai-lab-tool-catalog?)
+                                                 (agent-grants : :list)
+                                                 (hook-grants : :list)) => :list
   (let-values (((agent-rows-rev agent-diagnostics-rev)
                 (agentic-ai-lab-tool-action-mismatch-fold
                  catalog agent-grants '() '())))
@@ -88,16 +86,15 @@
       (list (cons 'rows (reverse rows-rev))
             (cons 'diagnostics (reverse diagnostics-rev))))))
 
-;; : (forall (a) (-> (List a) (List a) (List a)))
-;; : (-> List List List)
-(def (agentic-ai-lab-tool-reverse-onto values tail)
-  (if (null? values) tail
-      (agentic-ai-lab-tool-reverse-onto (cdr values) (cons (car values) tail))))
+(def (agentic-ai-lab-tool-reverse-onto (vals : :list) (tail : :list)) => :list
+  (if (null? vals) tail
+      (agentic-ai-lab-tool-reverse-onto (cdr vals) (cons (car vals) tail))))
 
-;; : (-> [Symbol] [Symbol] [Symbol] [Alist] [Alist] Alist)
-(def (agentic-ai-lab-tool-validation-summary-finish resolved-rev unresolved-rev
-                                                sandbox-rev unresolved-diagnostics-rev
-                                                sandbox-diagnostics-rev)
+(def (agentic-ai-lab-tool-validation-summary-finish (resolved-rev : :list)
+                                                (unresolved-rev : :list)
+                                                (sandbox-rev : :list)
+                                                (unresolved-diagnostics-rev : :list)
+                                                (sandbox-diagnostics-rev : :list)) => :list
   (list
    (cons 'resolved-tool-refs (reverse resolved-rev))
    (cons 'unresolved-tool-refs (reverse unresolved-rev))
@@ -109,8 +106,9 @@
           unresolved-diagnostics-rev
           (agentic-ai-lab-tool-reverse-onto sandbox-diagnostics-rev '())))))
 
-;; : (-> PooToolCatalog Symbol ToolValidationFoldState ToolValidationFoldState)
-(def (agentic-ai-lab-tool-validation-summary-step catalog tool-ref state)
+(def (agentic-ai-lab-tool-validation-summary-step (catalog :~ agentic-ai-lab-tool-catalog?)
+                                                  (tool-ref : :symbol)
+                                                  (state : :list)) => :list
   (let* ((resolved-rev (list-ref state 0))
          (unresolved-rev (list-ref state 1))
          (sandbox-rev (list-ref state 2))
@@ -137,8 +135,9 @@
                   unresolved-diagnostics-rev)
             sandbox-diagnostics-rev))))
 
-;; : (-> PooToolCatalog [Symbol] ToolValidationFoldState ToolValidationFoldState)
-(def (agentic-ai-lab-tool-validation-summary-fold catalog tool-refs state)
+(def (agentic-ai-lab-tool-validation-summary-fold (catalog :~ agentic-ai-lab-tool-catalog?)
+                                                  (tool-refs : :list)
+                                                  (state : :list)) => :list
   (if (null? tool-refs)
     state
     (agentic-ai-lab-tool-validation-summary-fold
@@ -146,9 +145,8 @@
      (cdr tool-refs)
      (agentic-ai-lab-tool-validation-summary-step catalog (car tool-refs) state))))
 
-;; : (forall (a) (-> PooToolCatalog (List a) Alist))
-;; : (-> PooToolCatalog [Symbol] Alist)
-(def (agentic-ai-lab-tool-policy-catalog-validation-summary catalog tool-refs)
+(def (agentic-ai-lab-tool-policy-catalog-validation-summary (catalog :~ agentic-ai-lab-tool-catalog?)
+                                                            (tool-refs : :list)) => :list
   (match (agentic-ai-lab-tool-validation-summary-fold
           catalog
           tool-refs

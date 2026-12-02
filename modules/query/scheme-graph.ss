@@ -52,29 +52,30 @@
            (error "GQL graph has a dangling relation" from to))
          (hash-put! adjacency from (cons edge (or (hash-get adjacency from) '())))))
      (reverse edges))
-    (def (bind environment pattern id)
+    (def (bind (environment : :list) pattern id)
       (let* ((value (hash-get index id)) (name (.ref pattern 'binding))
              (prior (assoc name environment)))
         (and (hash-get allowed id)
              (eq? (.ref value 'label) (.ref pattern 'label))
              (or (not prior) (equal? (cdr prior) id))
              (if prior environment (cons (cons name id) environment)))))
-    (def (property environment expression)
+    (def (property (environment : :list) expression)
       (let (binding (assoc (.ref expression 'binding) environment))
         (unless binding (error "GQL projection references an unbound node"))
         (let* ((node (hash-get index (cdr binding))) (key (.ref expression 'property)))
           (unless (.slot? node key) (error "GQL node lacks the projected property" key))
           (.ref node key))))
-    (def (where? environment)
-      (or (not predicate)
-          (equal? (property environment (.ref predicate 'left))
-                  (.ref (.ref predicate 'right) 'value))))
-    (def (project environment projection)
+    (def (where? (environment : :list)) => :boolean
+      (if (or (not predicate)
+              (equal? (property environment (.ref predicate 'left))
+                      (.ref (.ref predicate 'right) 'value)))
+        #t #f))
+    (def (project (environment : :list) projection) => :list
       (if projection
         (cons (property environment (.ref projection 'expression))
               (project environment (.ref projection 'next)))
         '()))
-    (def (walk environments previous step)
+    (def (walk (environments : :list) previous step)
       (if (not step) environments
         (let (expanded
               (append-map

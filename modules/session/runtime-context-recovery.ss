@@ -23,16 +23,14 @@
 (def agentic-ai-lab-recovery-decision-prototype
   (object<-alist '((kind . recovery-decision))))
 
-;; : (-> AgenticAILabRuntimeIdentity Symbol Natural AgenticAILabRuntimeContext)
-(def (agentic-ai-lab-runtime-context identity phase generation)
+(def (agentic-ai-lab-runtime-context identity (phase : :symbol) (generation : :fixnum))
   (object<-alist
    `((kind . runtime-context)
      (identity . ,identity)
      (phase . ,phase)
      (generation . ,generation))))
 
-;; : (-> AgenticAILabDemandCellState AgenticAILabDemandCellState AgenticAILabDemandCellState)
-(def (agentic-ai-lab-demand-cell-transition current requested)
+(def (agentic-ai-lab-demand-cell-transition (current : :symbol) (requested : :symbol)) => :symbol
   (cond
    ((eq? current requested) current)
    ((and (eq? current 'pending) (eq? requested 'realizing)) 'realizing)
@@ -40,8 +38,7 @@
    ((and (eq? current 'realizing) (eq? requested 'failed)) 'failed)
    (else 'invalid-transition)))
 
-;; : (-> Condition Boolean Natural AgenticAILabRecoveryDecision)
-(def (agentic-ai-lab-recovery-decision condition continuable? retry-budget)
+(def (agentic-ai-lab-recovery-decision condition (continuable? : :boolean) (retry-budget : :fixnum))
   (object<-alist
    `((kind . recovery-decision)
      (condition . ,condition)
@@ -52,12 +49,13 @@
                   ([#t . #f] 'defer)
                   (else 'abort))))))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-runtime-control-object? value)
-  (and (object? value)
-       (with-catch
-        (lambda (_failure) #f)
-        (lambda ()
-          (case (.ref value 'kind)
-            ((runtime-context demand-cell recovery-decision) #t)
-            (else #f))))))
+(def (agentic-ai-lab-runtime-control-object? value) => :boolean
+  (if (and (object? value)
+           (with-catch
+            (lambda (_failure) #f)
+            (lambda ()
+              (case (.ref value 'kind)
+                ((runtime-context demand-cell recovery-decision) #t)
+                (else #f)))))
+    #t
+    #f))

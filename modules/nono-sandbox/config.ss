@@ -38,8 +38,7 @@
 ;;; Module-level binding flags are user-visible configuration facts. The
 ;;; runtime FFI implementation remains in ffi.ss; this layer only records the
 ;;; selected binding strategy for use-module/module presentation.
-;; : (-> Symbol Symbol)
-(def (agentic-ai-lab-nono-sandbox-binding-config binding-value)
+(def (agentic-ai-lab-nono-sandbox-binding-config (binding-value : :symbol)) => :symbol
   binding-value)
 
 ;;; Boundary: nono sandbox config flags is the policy-visible edge for sandbox
@@ -62,8 +61,7 @@
 
 ;;; Backend wrappers pass their inherited profile object into sandbox-core; nono
 ;;; runtime state stays in ffi.ss while module flags record binding choice.
-;; : (-> Symbol [SandboxProfileForm] PooSandboxProfile)
-(def (agentic-ai-lab-nono-sandbox-profile-config name-value forms)
+(def (agentic-ai-lab-nono-sandbox-profile-config name-value (forms : :list))
   (agentic-ai-lab-sandbox-profile-object-config
    agentic-ai-lab-nono-sandbox-profile-object
    'nono
@@ -72,11 +70,10 @@
 
 ;;; Derived nono profiles keep project/session/branch/task splits on the same
 ;;; POO object merge path as ordinary profile rows.
-;; : (-> PooSandboxProfile Symbol [SandboxProfileForm] Alist PooSandboxProfile)
 (def (agentic-ai-lab-nono-sandbox-profile-derive-config parent-profile
                                                   name-value
-                                                  forms
-                                                  options)
+                                                  (forms : :list)
+                                                  (options : :list))
   (agentic-ai-lab-sandbox-profile-object-derive
    agentic-ai-lab-nono-sandbox-profile-object
    parent-profile

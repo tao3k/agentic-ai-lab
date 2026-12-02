@@ -21,8 +21,7 @@
 
 ;;; Boundary: this constructor centralizes immutable family metadata without
 ;;; introducing a Cedar-specific public macro or runtime registry.
-;; : (-> Symbol POOObject)
-(def (cedar-family-prototype kind-value)
+(def (cedar-family-prototype (kind-value : :symbol))
   (.o (kind kind-value)
       (schema 'agentic-ai-lab.cedar-values.v1)
       (runtime-owner 'runtime.cedar-authority)
@@ -56,32 +55,30 @@
 (def Request. (cedar-family-prototype request-kind))
 (defpoo-object-family request-kind agentic-ai-lab-cedar-authorization-request? (accessors) (projections))
 
-;; : (-> String Boolean Object Unit)
-(def (require-value message accepted? value)
+(def (require-value (message : :string) accepted? value)
   (unless accepted? (error message value)))
 
-;; : (-> Object Boolean)
-(def (text? value) (and (string? value) (> (string-length value) 0)))
-;; : (-> Object Boolean)
-(def (natural? value) (and (exact-integer? value) (<= 0 value 9223372036854775807)))
-;; : (-> Object Boolean)
-(def (positive? value) (and (natural? value) (> value 0)))
-;; : (forall (a) (-> (-> a Boolean) (List a) Boolean))
-;; : (-> Procedure List Boolean)
-(def (every? predicate values)
-  (and (list? values)
-       (let loop ((rest values))
-         (or (null? rest) (and (predicate (car rest)) (loop (cdr rest)))))))
+(def (text? value) => :boolean
+  (if (and (string? value) (> (string-length value) 0)) #t #f))
+(def (natural? value) => :boolean
+  (if (and (exact-integer? value) (<= 0 value 9223372036854775807)) #t #f))
+(def (positive? value) => :boolean
+  (if (and (natural? value) (> value 0)) #t #f))
+(def (every? (predicate : :procedure) vals) => :boolean
+  (if (and (list? vals)
+           (let loop ((rest vals))
+             (or (null? rest) (and (predicate (car rest)) (loop (cdr rest))))))
+    #t #f))
 
-;; : (-> Object Boolean)
-(def (digest? value)
-  (and (string? value) (= (string-length value) 71)
-       (string=? (substring value 0 7) "sha256:")
-       (let loop ((index 7))
-         (or (= index 71)
-             (let (character (string-ref value index))
-               (and (or (char<=? #\0 character #\9) (char<=? #\a character #\f))
-                    (loop (+ index 1))))))))
+(def (digest? value) => :boolean
+  (if (and (string? value) (= (string-length value) 71)
+           (string=? (substring value 0 7) "sha256:")
+           (let loop ((index 7))
+             (or (= index 71)
+                 (let (character (string-ref value index))
+                   (and (or (char<=? #\0 character #\9) (char<=? #\a character #\f))
+                        (loop (+ index 1)))))))
+    #t #f))
 
 ;; : (-> String String CedarPolicy)
 (def (agentic-ai-lab-cedar-policy identity-value source-value)
@@ -218,8 +215,7 @@
    ((vector? value) (list->vector (map context->runtime (vector->list value))))
    (else (error "Cedar context contains an unsupported value" value))))
 
-;; : (-> CedarRuntimeHandoff HashTable)
-(def (handoff->runtime value)
+(def (handoff->runtime (value :~ agentic-ai-lab-cedar-runtime-handoff?))
   (runtime-record
    (cons "sequence" (.ref value 'sequence)) (cons "payload_hex" (.ref value 'payload-hex))
    (cons "semantic_root" (.ref value 'semantic-root))

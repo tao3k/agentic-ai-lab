@@ -12,7 +12,7 @@
                  current-json-read-options
                  json->string
                  string->json)
-        (only-in :clan/poo/object .ref)
+        (only-in :clan/poo/object .ref object?)
         (only-in :std/hash/misc hash-key?)
         (only-in :gerbil/core call-with-output-string display-exception)
         (only-in ../contracts/runtime-v0-abi-schema
@@ -45,7 +45,7 @@
 
 (def (contract-abi-version) +contract-abi-version+)
 
-(def (capability->json capability)
+(def (capability->json (capability :~ object?))
   (hash (name (.ref capability 'name))
         (bit (.ref capability 'bit))))
 
@@ -74,22 +74,22 @@
           (call-with-output-string
            (lambda (port) (display-exception exception port)))))))
 
-(def (json-required object field)
+(def (json-required (object :~ hash-table?) (field : :string))
   (if (hash-key? object field)
     (hash-get object field)
     (error "missing runtime contract field" field)))
 
-(def (json-symbol object field)
+(def (json-symbol (object :~ hash-table?) (field : :string))
   (string->symbol (json-required object field)))
 
-(def (json-list object field)
+(def (json-list (object :~ hash-table?) (field : :string))
   (let (value (json-required object field))
     (cond
      ((list? value) value)
      ((vector? value) (vector->list value))
      (else (error "runtime contract field must be an array" field)))))
 
-(def (json-symbol-list object field)
+(def (json-symbol-list (object :~ hash-table?) (field : :string))
   (map string->symbol (json-list object field)))
 
 (def (runtime-identity->json value)
@@ -98,7 +98,7 @@
    ((string? value) value)
    (else (error "runtime contract identity must be a symbol or string" value))))
 
-(def (source-query-receipt<-json object)
+(def (source-query-receipt<-json (object :~ hash-table?))
   (agentic-ai-lab-runtime-language-source-query-receipt
    (json-required object "source-language")
    (json-required object "source-content-id")
@@ -133,7 +133,7 @@
          (result-count (.ref candidate 'result-count))
          (complete (.ref candidate 'complete?)))))
 
-(def (runtime-query-execution-candidate<-json object)
+(def (runtime-query-execution-candidate<-json (object :~ hash-table?))
   (agentic-ai-lab-query-execution-candidate
    (json-symbol object "provider-identity")
    (json-symbol object "query-identity")
@@ -146,7 +146,7 @@
    (json-required object "result-count")
    (json-required object "complete")))
 
-(def (admission-receipt<-json object)
+(def (admission-receipt<-json (object :~ hash-table?))
   (agentic-ai-lab-runtime-language-admission-receipt
    (source-query-receipt<-json
     (json-required object "source-query-receipt"))
@@ -159,7 +159,7 @@
    (json-symbol object "admission-outcome")
    (json-symbol-list object "failure-codes")))
 
-(def (artifact-projection-receipt<-json object)
+(def (artifact-projection-receipt<-json (object :~ hash-table?))
   (agentic-ai-lab-contract-artifact-projection-receipt
    (json-required object "projection-id")
    (json-required object "contract-id")
@@ -171,14 +171,14 @@
    (json-required object "artifact-id")
    (json-required object "output-digest")))
 
-(def (validation-result contract failures)
+(def (validation-result (contract : :string) (failures : :list))
   (json->string
    (hash (schema +runtime-validation-schema+)
          (contract contract)
          (valid (null? failures))
          (failures (list->vector (map symbol->string failures))))))
 
-(def (contract-validate-payload contract payload)
+(def (contract-validate-payload (contract : :string) (payload : :string))
   (when (> (string-length payload) +runtime-max-input-bytes+)
     (error "runtime contract payload exceeds maximum input bytes"
            (string-length payload) +runtime-max-input-bytes+))

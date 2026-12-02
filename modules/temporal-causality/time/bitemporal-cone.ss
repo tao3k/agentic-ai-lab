@@ -39,16 +39,16 @@
 (def agentic-ai-lab-bitemporal-cone-receipt-kind
   'agentic-ai-lab.temporal-causality.bitemporal-cone-receipt)
 
-(def (%text? x)
-  (and (string? x) (> (string-length x) 0)))
+(def (%text? x) => :boolean
+  (if (and (string? x) (> (string-length x) 0)) #t #f))
 
-(def (%texts? xs)
-  (and (list? xs) (every %text? xs)))
+(def (%texts? xs) => :boolean
+  (if (and (list? xs) (every %text? xs)) #t #f))
 
-(def (%slots? value names)
-  (and (object? value) (every (lambda (name) (.slot? value name)) names)))
+(def (%slots? value (names : :list)) => :boolean
+  (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f))
 
-(def (%digest datum)
+(def (%digest datum) => :string
   (string-append
     "sha256:"
     (hex-encode
@@ -56,57 +56,63 @@
         (string->utf8
           (call-with-output-string (lambda (port) (write datum port))))))))
 
-(def (%observed-bitemporal-axes? axes)
-  (and (agentic-ai-lab-temporal-axes? axes)
-       (let ((ev (.ref axes 'event-instant))
-             (ig (.ref axes 'ingress-instant)))
-         (and (agentic-ai-lab-temporal-instant? ev)
-              (agentic-ai-lab-temporal-instant? ig)
-              (eq? (.ref ev 'modality) 'observed)
-              (eq? (.ref ig 'modality) 'observed)))))
+(def (%observed-bitemporal-axes? axes) => :boolean
+  (if (and (agentic-ai-lab-temporal-axes? axes)
+           (let ((ev (.ref axes 'event-instant))
+                 (ig (.ref axes 'ingress-instant)))
+             (and (agentic-ai-lab-temporal-instant? ev)
+                  (agentic-ai-lab-temporal-instant? ig)
+                  (eq? (.ref ev 'modality) 'observed)
+                  (eq? (.ref ig 'modality) 'observed))))
+    #t
+    #f))
 
-(def (%axes-digest-data axes)
+(def (%axes-digest-data axes) => :list
   (let ((ev (.ref axes 'event-instant))
         (ig (.ref axes 'ingress-instant)))
     (list (.ref axes 'identity)
           (and ev (list (.ref ev 'domain-identity) (.ref ev 'coordinate) (.ref ev 'modality)))
           (and ig (list (.ref ig 'domain-identity) (.ref ig 'coordinate) (.ref ig 'modality))))))
 
-(def (%mutation-shape? value)
-  (and (%slots? value '(kind identity semantic-digest subject-identity axes))
-       (eq? (.ref value 'kind) agentic-ai-lab-bitemporal-mutation-kind)
-       (%text? (.ref value 'identity))
-       (%text? (.ref value 'semantic-digest))
-       (%text? (.ref value 'subject-identity))
-       (%observed-bitemporal-axes? (.ref value 'axes))))
+(def (%mutation-shape? value) => :boolean
+  (if (and (%slots? value '(kind identity semantic-digest subject-identity axes))
+           (eq? (.ref value 'kind) agentic-ai-lab-bitemporal-mutation-kind)
+           (%text? (.ref value 'identity))
+           (%text? (.ref value 'semantic-digest))
+           (%text? (.ref value 'subject-identity))
+           (%observed-bitemporal-axes? (.ref value 'axes)))
+    #t
+    #f))
 
 (define-type (AgenticAILabBitemporalMutation @ Type.)
   .element?: %mutation-shape?)
 
-(def (agentic-ai-lab-bitemporal-mutation? value)
-  (element? AgenticAILabBitemporalMutation value))
+(def (agentic-ai-lab-bitemporal-mutation? value) => :boolean
+  (if (element? AgenticAILabBitemporalMutation value) #t #f))
 
-(def (%cone-receipt-shape? value)
-  (and (%slots? value
-                '(kind identity semantic-digest sealed-axes query-axes
-                       dependency-subjects invalidating-mutation-ids
-                       cone-dirty? incomparable-or-unknown? runtime-executed?))
-       (eq? (.ref value 'kind) agentic-ai-lab-bitemporal-cone-receipt-kind)
-       (%text? (.ref value 'identity))
-       (%text? (.ref value 'semantic-digest))
-       (agentic-ai-lab-temporal-axes? (.ref value 'sealed-axes))
-       (agentic-ai-lab-temporal-axes? (.ref value 'query-axes))
-       (%texts? (.ref value 'dependency-subjects))
-       (%texts? (.ref value 'invalidating-mutation-ids))
-       (boolean? (.ref value 'cone-dirty?))
-       (boolean? (.ref value 'incomparable-or-unknown?))
-       (eq? (.ref value 'runtime-executed?) #f)))
+(def (%cone-receipt-shape? value) => :boolean
+  (if (and (%slots? value
+                    '(kind identity semantic-digest sealed-axes query-axes
+                           dependency-subjects invalidating-mutation-ids
+                           cone-dirty? incomparable-or-unknown? runtime-executed?))
+           (eq? (.ref value 'kind) agentic-ai-lab-bitemporal-cone-receipt-kind)
+           (%text? (.ref value 'identity))
+           (%text? (.ref value 'semantic-digest))
+           (agentic-ai-lab-temporal-axes? (.ref value 'sealed-axes))
+           (agentic-ai-lab-temporal-axes? (.ref value 'query-axes))
+           (%texts? (.ref value 'dependency-subjects))
+           (%texts? (.ref value 'invalidating-mutation-ids))
+           (boolean? (.ref value 'cone-dirty?))
+           (boolean? (.ref value 'incomparable-or-unknown?))
+           (eq? (.ref value 'runtime-executed?) #f))
+    #t
+    #f))
 
 (define-type (AgenticAILabBitemporalConeReceipt @ Type.)
   .element?: %cone-receipt-shape?)
 
-(def (agentic-ai-lab-bitemporal-cone-receipt? value)
-  (element? AgenticAILabBitemporalConeReceipt value))
+(def (agentic-ai-lab-bitemporal-cone-receipt? value) => :boolean
+  (if (element? AgenticAILabBitemporalConeReceipt value) #t #f))
 
 (def (agentic-ai-lab-bitemporal-mutation id subj ax)
   (unless (and (%text? id)

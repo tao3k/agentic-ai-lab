@@ -25,7 +25,7 @@
                  funflow-dag-node funflow-dag-build funflow-canonical-sha256
                  funflow-admit-external-task-sandbox))
 
-(export funflow-flow->durable-dag
+(export cas-store-state singleflight-slot funflow-flow->durable-dag
         FunflowCasStore.
         make-funflow-cas-store
         funflow-cas-store?
@@ -38,7 +38,7 @@
         funflow-cas-peak-compute-count
         FunflowCasStoreExports)
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
@@ -47,15 +47,15 @@
 ;;; 1. Pure Compiler: `control-plane/flow.ss` -> `durable-dag.ss`
 ;;; ---------------------------------------------------------------------------
 
-(def (task-kind->effect-class kind)
+(def (task-kind->effect-class (kind : :symbol))
   (case kind
     ((pure) PureCAS.)
     ((scheme) VerifiedEpistemic.)
     ((external store) FencedEffect.)
     (else FencedEffect.)))
 
-(def (compile-flow-steps flow prefix-id upstream-ids source-cut env-digest
-                         step-code-digests sandbox-profile counter-box nodes-box)
+(def (compile-flow-steps (flow :~ flow?) (prefix-id : :string) (upstream-ids : :list) (source-cut : :string) env-digest
+                         (step-code-digests : :list) sandbox-profile (counter-box :~ box?) (nodes-box :~ box?))
   (let ((next-id (lambda (base)
                    (let ((n (+ 1 (unbox counter-box))))
                      (set-box! counter-box n)
@@ -199,11 +199,12 @@
 (.def FunflowCasStore.
   kind: 'agentic-ai-lab.funflow.cas-store.v1)
 
-(def (safe-key-filename key)
+(def (safe-key-filename key) => :string
   (let* ((s (if (string? key) key (funflow-canonical-sha256 key)))
-         (h (funflow-canonical-sha256 s)))
-    ;; strip "sha256:" prefix so filename is purely hex-safe
-    (substring h 7 (string-length h))))
+         (h (funflow-canonical-sha256 s))
+         ;; strip "sha256:" prefix so filename is purely hex-safe
+         (res (substring h 7 (string-length h))))
+    (using (res : :string) res)))
 
 (def (make-funflow-cas-store root-dir: (root-dir #f))
   (when (and root-dir (not (file-exists? root-dir)))
@@ -222,43 +223,48 @@
         root-dir
         private-state: st)))
 
-(def (funflow-cas-store? v)
-  (and (object? v)
-       (.slot? v 'kind)
-       (eq? (.ref v 'kind) 'agentic-ai-lab.funflow.cas-store.v1)
-       (.slot? v 'private-state)
-       (cas-store-state? (.ref v 'private-state))))
+(def (funflow-cas-store? v) => :boolean
+  (if (and (object? v)
+           (.slot? v 'kind)
+           (eq? (.ref v 'kind) 'agentic-ai-lab.funflow.cas-store.v1)
+           (.slot? v 'private-state)
+           (cas-store-state? (.ref v 'private-state)))
+    #t #f))
 
-(def (store-state store)
+(def (store-state store) => cas-store-state
   (unless (funflow-cas-store? store)
     (error "Expected FunflowCasStore" store))
-  (.ref store 'private-state))
+  (let ((st (.ref store 'private-state)))
+    (using (st : cas-store-state) st)))
 
 (def (funflow-cas-lookup store key)
-  (let* ((st (store-state store))
-         (m (cas-store-state-mutex st)))
-    (mutex-lock! m)
-    (let ((entry (hash-get (cas-store-state-entries st) key)))
-      (mutex-unlock! m)
-      entry)))
+  (let ((st (store-state store)))
+    (using (st :- cas-store-state)
+      (let ((m (cas-store-state-mutex st)))
+        (mutex-lock! m)
+        (let ((entry (hash-get (cas-store-state-entries st) key)))
+          (mutex-unlock! m)
+          entry)))))
 
-(def (funflow-cas-active-compute-count store)
-  (let* ((st (store-state store))
-         (m (cas-store-state-mutex st)))
-    (mutex-lock! m)
-    (let ((n (hash-length (cas-store-state-inflight st))))
-      (mutex-unlock! m)
-      n)))
+(def (funflow-cas-active-compute-count store) => :fixnum
+  (let ((st (store-state store)))
+    (using (st :- cas-store-state)
+      (let ((m (cas-store-state-mutex st)))
+        (mutex-lock! m)
+        (let ((n (hash-length (cas-store-state-inflight st))))
+          (mutex-unlock! m)
+          (using (n : :fixnum) n))))))
 
-(def (funflow-cas-peak-compute-count store)
-  (let* ((st (store-state store))
-         (m (cas-store-state-mutex st)))
-    (mutex-lock! m)
-    (let ((n (cas-store-state-peak-inflight st)))
-      (mutex-unlock! m)
-      n)))
+(def (funflow-cas-peak-compute-count store) => :fixnum
+  (let ((st (store-state store)))
+    (using (st :- cas-store-state)
+      (let ((m (cas-store-state-mutex st)))
+        (mutex-lock! m)
+        (let ((n (cas-store-state-peak-inflight st)))
+          (mutex-unlock! m)
+          (using (n : :fixnum) n))))))
 
-(def (atomic-write-cas-file! root-dir key nonce value)
+(def (atomic-write-cas-file! (root-dir : :string) key (nonce : :fixnum) value)
   (let* ((fname (safe-key-filename key))
          (final-path (path-expand (string-append fname ".cas") root-dir))
          (tmp-path (path-expand (string-append ".tmp-" fname "-" (number->string nonce)) root-dir)))
@@ -278,156 +284,162 @@
 
 (def (funflow-cas-lookup-or-wait! store key compute-thunk
                                   premise-gen: (premise-gen 1))
-  (let* ((st (store-state store))
-         (m (cas-store-state-mutex st)))
-    (let retry ()
-      (mutex-lock! m)
-      (let ((existing (hash-get (cas-store-state-entries st) key)))
-        (cond
-         ;; 1. Live CAS hit at matching premise generation
-         ((and existing (= (.ref existing 'premise-gen) premise-gen))
-          (mutex-unlock! m)
-          (.o bind-these: #f
-              kind: 'agentic-ai-lab.funflow.cas-lookup-result.v1
-              key
-              hit?: #t
-              singleflight-waited?: #f
-              premise-gen
-              value: (.ref existing 'value)
-              file-path: (.ref existing 'file-path)))
-         ;; 2. Another thread is already computing this key -> wait on condvar!
-         ((hash-get (cas-store-state-inflight st) key)
-          => (lambda (slot)
-               (let wait-loop ()
-                 (if (singleflight-slot-done? slot)
-                   (let ((failed? (singleflight-slot-failed? slot))
-                         (res (singleflight-slot-result slot)))
+  (let ((st (store-state store)))
+    (using (st :- cas-store-state)
+      (let ((m (cas-store-state-mutex st)))
+        (let retry ()
+          (mutex-lock! m)
+          (let ((existing (hash-get (cas-store-state-entries st) key)))
+            (cond
+             ;; 1. Live CAS hit at matching premise generation
+             ((and existing (= (.ref existing 'premise-gen) premise-gen))
+              (mutex-unlock! m)
+              (.o bind-these: #f
+                  kind: 'agentic-ai-lab.funflow.cas-lookup-result.v1
+                  key
+                  hit?: #t
+                  singleflight-waited?: #f
+                  premise-gen
+                  value: (.ref existing 'value)
+                  file-path: (.ref existing 'file-path)))
+             ;; 2. Another thread is already computing this key -> wait on condvar!
+             ((hash-get (cas-store-state-inflight st) key)
+              => (lambda (slot)
+                   (using (slot :- singleflight-slot)
+                     (let wait-loop ()
+                       (if (singleflight-slot-done? slot)
+                         (let ((failed? (singleflight-slot-failed? slot))
+                               (res (singleflight-slot-result slot)))
+                           (mutex-unlock! m)
+                           (if failed?
+                             ;; Prior owner crashed before atomic rename -> cleanly retry & take over!
+                             (retry)
+                             (.o bind-these: #f
+                                 kind: 'agentic-ai-lab.funflow.cas-lookup-result.v1
+                                 key
+                                 hit?: #t
+                                 singleflight-waited?: #t
+                                 premise-gen
+                                 value: (.ref res 'value)
+                                 file-path: (.ref res 'file-path))))
+                         (begin
+                           (mutex-unlock! m (singleflight-slot-condvar slot))
+                           (mutex-lock! m)
+                           (wait-loop)))))))
+             ;; 3. Acquire singleflight ownership for `key`, run compute outside mutex,
+             ;;    stage temp file and atomically rename before publishing!
+             (else
+              (let* ((slot (make-singleflight-slot (make-condition-variable 'cas-sf) #f #f #f #f))
+                     (nonce (+ 1 (cas-store-state-nonce-counter st))))
+                (using (slot :- singleflight-slot)
+                  (set! (cas-store-state-nonce-counter st) nonce)
+                  (hash-put! (cas-store-state-inflight st) key slot)
+                  (let ((cur (hash-length (cas-store-state-inflight st))))
+                    (when (> cur (cas-store-state-peak-inflight st))
+                      (set! (cas-store-state-peak-inflight st) cur)))
+                  (mutex-unlock! m)
+                  (with-catch
+                   (lambda (exn)
+                     (mutex-lock! m)
+                     (set! (singleflight-slot-failed? slot) #t)
+                     (set! (singleflight-slot-error slot) exn)
+                     (set! (singleflight-slot-done? slot) #t)
+                     (hash-remove! (cas-store-state-inflight st) key)
+                     (condition-variable-broadcast! (singleflight-slot-condvar slot))
                      (mutex-unlock! m)
-                     (if failed?
-                       ;; Prior owner crashed before atomic rename -> cleanly retry & take over!
-                       (retry)
+                     (raise exn))
+                   (lambda ()
+                     (let* ((val (compute-thunk))
+                            (rdir (cas-store-state-root-dir st))
+                            (fpath (and rdir (atomic-write-cas-file! rdir key nonce val)))
+                            (entry (.o bind-these: #f
+                                       kind: 'agentic-ai-lab.funflow.cas-entry.v1
+                                       key
+                                       value: val
+                                       premise-gen
+                                       file-path: fpath)))
+                       (mutex-lock! m)
+                       (hash-put! (cas-store-state-entries st) key entry)
+                       (set! (singleflight-slot-result slot) entry)
+                       (set! (singleflight-slot-done? slot) #t)
+                       (hash-remove! (cas-store-state-inflight st) key)
+                       (condition-variable-broadcast! (singleflight-slot-condvar slot))
+                       (mutex-unlock! m)
                        (.o bind-these: #f
                            kind: 'agentic-ai-lab.funflow.cas-lookup-result.v1
                            key
-                           hit?: #t
-                           singleflight-waited?: #t
+                           hit?: #f
+                           singleflight-waited?: #f
                            premise-gen
-                           value: (.ref res 'value)
-                           file-path: (.ref res 'file-path))))
-                   (begin
-                     (mutex-unlock! m (singleflight-slot-condvar slot))
-                     (mutex-lock! m)
-                     (wait-loop))))))
-         ;; 3. Acquire singleflight ownership for `key`, run compute outside mutex,
-         ;;    stage temp file and atomically rename before publishing!
-         (else
-          (let* ((slot (make-singleflight-slot (make-condition-variable 'cas-sf) #f #f #f #f))
-                 (nonce (+ 1 (cas-store-state-nonce-counter st))))
-            (set! (cas-store-state-nonce-counter st) nonce)
-            (hash-put! (cas-store-state-inflight st) key slot)
-            (let ((cur (hash-length (cas-store-state-inflight st))))
-              (when (> cur (cas-store-state-peak-inflight st))
-                (set! (cas-store-state-peak-inflight st) cur)))
-            (mutex-unlock! m)
-            (with-catch
-             (lambda (exn)
-               (mutex-lock! m)
-               (set! (singleflight-slot-failed? slot) #t)
-               (set! (singleflight-slot-error slot) exn)
-               (set! (singleflight-slot-done? slot) #t)
-               (hash-remove! (cas-store-state-inflight st) key)
-               (condition-variable-broadcast! (singleflight-slot-condvar slot))
-               (mutex-unlock! m)
-               (raise exn))
-             (lambda ()
-               (let* ((val (compute-thunk))
-                      (rdir (cas-store-state-root-dir st))
-                      (fpath (and rdir (atomic-write-cas-file! rdir key nonce val)))
-                      (entry (.o bind-these: #f
-                                 kind: 'agentic-ai-lab.funflow.cas-entry.v1
-                                 key
-                                 value: val
-                                 premise-gen
-                                 file-path: fpath)))
-                 (mutex-lock! m)
-                 (hash-put! (cas-store-state-entries st) key entry)
-                 (set! (singleflight-slot-result slot) entry)
-                 (set! (singleflight-slot-done? slot) #t)
-                 (hash-remove! (cas-store-state-inflight st) key)
-                 (condition-variable-broadcast! (singleflight-slot-condvar slot))
-                 (mutex-unlock! m)
-                 (.o bind-these: #f
-                     kind: 'agentic-ai-lab.funflow.cas-lookup-result.v1
-                     key
-                     hit?: #f
-                     singleflight-waited?: #f
-                     premise-gen
-                     value: val
-                     file-path: fpath)))))))))))
+                           value: val
+                           file-path: fpath))))))))))))))
 
-(def (funflow-cas-pin-capsule! store capsule-id keys)
-  (let* ((st (store-state store))
-         (m (cas-store-state-mutex st)))
-    (mutex-lock! m)
-    (let* ((prior (hash-ref (cas-store-state-pinned-capsules st) capsule-id '()))
-           (merged (delete-duplicates/hash (append prior keys))))
-      (hash-put! (cas-store-state-pinned-capsules st) capsule-id merged)
-      (mutex-unlock! m)
-      (.o bind-these: #f
-          kind: 'agentic-ai-lab.funflow.cas-capsule-pin.v1
-          capsule-id
-          pinned-keys: merged))))
+(def (funflow-cas-pin-capsule! store capsule-id (keys : :list))
+  (let ((st (store-state store)))
+    (using (st :- cas-store-state)
+      (let ((m (cas-store-state-mutex st)))
+        (mutex-lock! m)
+        (let* ((prior (hash-ref (cas-store-state-pinned-capsules st) capsule-id '()))
+               (merged (delete-duplicates/hash (append prior keys))))
+          (hash-put! (cas-store-state-pinned-capsules st) capsule-id merged)
+          (mutex-unlock! m)
+          (.o bind-these: #f
+              kind: 'agentic-ai-lab.funflow.cas-capsule-pin.v1
+              capsule-id
+              pinned-keys: merged))))))
 
 (def (funflow-cas-pinned-keys store)
-  (let* ((st (store-state store))
-         (m (cas-store-state-mutex st)))
-    (mutex-lock! m)
-    (let ((all-pinned
-           (delete-duplicates/hash
-            (let loop ((rows (hash->list (cas-store-state-pinned-capsules st))) (acc '()))
-              (if (null? rows) acc (loop (cdr rows) (append (cdar rows) acc)))))))
-      (mutex-unlock! m)
-      all-pinned)))
+  (let ((st (store-state store)))
+    (using (st :- cas-store-state)
+      (let ((m (cas-store-state-mutex st)))
+        (mutex-lock! m)
+        (let ((all-pinned
+               (delete-duplicates/hash
+                (let loop ((rows (hash->list (cas-store-state-pinned-capsules st))) (acc '()))
+                  (if (null? rows) acc (loop (cdr rows) (append (cdar rows) acc)))))))
+          (mutex-unlock! m)
+          all-pinned)))))
 
 ;; AuditCapsule-Pinned CAS GC Sweep (Slice 52 / BUG-F5):
 ;; Evicts ONLY entries that are NEITHER pinned by any AuditCapsule NOR active in
 ;; a live DAG; pinned forensic cut=1 artifacts are NEVER deleted.
 (def (funflow-cas-gc-sweep! store active-keys: (active-keys '()))
-  (let* ((st (store-state store))
-         (m (cas-store-state-mutex st)))
-    (mutex-lock! m)
-    (let* ((pinned-set (make-hash-table))
-           (active-set (make-hash-table))
-           (evicted '())
-           (preserved-pinned '()))
-      (for-each
-       (lambda (row)
-         (for-each (lambda (k) (hash-put! pinned-set k #t)) (cdr row)))
-       (hash->list (cas-store-state-pinned-capsules st)))
-      (for-each (lambda (k) (hash-put! active-set k #t)) active-keys)
-      (for-each
-       (lambda (kv)
-         (let ((k (car kv))
-               (entry (cdr kv)))
-           (cond
-            ((hash-get pinned-set k)
-             (set! preserved-pinned (cons k preserved-pinned)))
-            ((hash-get active-set k)
-             (void))
-            (else
-             (hash-remove! (cas-store-state-entries st) k)
-             (let ((fp (.ref entry 'file-path)))
-               (when (and fp (file-exists? fp))
-                 (with-catch void (lambda () (delete-file fp)))))
-             (set! evicted (cons k evicted))))))
-       (hash->list (cas-store-state-entries st)))
-      (let ((retained-count (hash-length (cas-store-state-entries st))))
-        (mutex-unlock! m)
-        (.o bind-these: #f
-            kind: 'agentic-ai-lab.funflow.cas-gc-receipt.v1
-            evicted-keys: (reverse evicted)
-            preserved-pinned-keys: (reverse preserved-pinned)
-            retained-count)))))
+  (let ((st (store-state store)))
+    (using (st :- cas-store-state)
+      (let ((m (cas-store-state-mutex st)))
+        (mutex-lock! m)
+        (let* ((pinned-set (make-hash-table))
+               (active-set (make-hash-table))
+               (evicted '())
+               (preserved-pinned '()))
+          (for-each
+           (lambda (row)
+             (for-each (lambda (k) (hash-put! pinned-set k #t)) (cdr row)))
+           (hash->list (cas-store-state-pinned-capsules st)))
+          (for-each (lambda (k) (hash-put! active-set k #t)) active-keys)
+          (for-each
+           (lambda (kv)
+             (let ((k (car kv))
+                   (entry (cdr kv)))
+               (cond
+                ((hash-get pinned-set k)
+                 (set! preserved-pinned (cons k preserved-pinned)))
+                ((hash-get active-set k)
+                 (void))
+                (else
+                 (hash-remove! (cas-store-state-entries st) k)
+                 (let ((fp (.ref entry 'file-path)))
+                   (when (and fp (file-exists? fp))
+                     (with-catch void (lambda () (delete-file fp)))))
+                 (set! evicted (cons k evicted))))))
+           (hash->list (cas-store-state-entries st)))
+          (let ((retained-count (hash-length (cas-store-state-entries st))))
+            (mutex-unlock! m)
+            (.o bind-these: #f
+                kind: 'agentic-ai-lab.funflow.cas-gc-receipt.v1
+                evicted-keys: (reverse evicted)
+                preserved-pinned-keys: (reverse preserved-pinned)
+                retained-count)))))))
 
 (def FunflowCasStoreExports
   (.o bind-these: #f

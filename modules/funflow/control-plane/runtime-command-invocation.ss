@@ -39,8 +39,9 @@
 (def (make-runtime-command name kind invoker metadata)
   (validate RuntimeCommandContract
     (.o bind-these: #f runtime-command?: #t name kind invoker metadata)))
-(def (runtime-command? value)
-  (and (object? value) (.slot? value 'runtime-command?) (.ref value 'runtime-command?)))
+(def (runtime-command? value) => :boolean
+  (if (and (object? value) (.slot? value 'runtime-command?) (.ref value 'runtime-command?))
+    #t #f))
 (def (runtime-command-name value) (.ref value 'name))
 (def (runtime-command-kind value) (.ref value 'kind))
 (def (runtime-command-invoker value) (.ref value 'invoker))
@@ -100,7 +101,7 @@
 ;;       ;; => ((name . rust) (metadata))
 ;;       ```
 ;;     %
-(def (runtime-command-rows/tail rows tail)
+(def (runtime-command-rows/tail (rows : :list) (tail : :list)) => :list
   (append rows tail))
 
 ;; runtime-command-field-rows/tail
@@ -162,10 +163,7 @@
 ;;; Stdout protocol commands print one runtime-response s-expression. This keeps
 ;;; process-backed tests close to the future Rust CLI contract without forcing
 ;;; each caller to install a custom decoder.
-;; : (forall (response) (-> Alist String response))
-;; : (-> Alist String RuntimeResponseLike)
-;; : (-> Alist String RuntimeResponseLike)
-(def (runtime-command-read-response envelope stdout)
+(def (runtime-command-read-response (envelope : :list) (stdout : :string))
   (with-catch
    (lambda (failure)
      (runtime-command-failure-response envelope
@@ -197,16 +195,12 @@
          runtime-command-read-response
          maybe-metadata))
 
-;; : (-> RuntimeCommandCandidate Alist RuntimeResponseLike)
-(def (runtime-command-call command envelope)
+(def (runtime-command-call command (envelope : :list))
   ((runtime-command-invoker (validate RuntimeCommandContract command)) envelope))
 
 ;;; Runtime command invocation is the narrow process/IPC boundary: the command
 ;;; sees one stable request envelope and must return a normalizable response.
-;; : (forall (result) (-> RuntimeCommand Alist result))
-;; : (-> RuntimeCommand Alist AdapterResult)
-;; : (-> RuntimeCommand Alist AdapterResult)
-(def (runtime-command-result command envelope)
+(def (runtime-command-result command (envelope : :list))
   (with-catch
    (lambda (failure)
      (make-adapter-result

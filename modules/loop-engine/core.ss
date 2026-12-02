@@ -43,8 +43,7 @@
 
 ;;; Section extraction normalizes module flags into list-shaped rows so profile
 ;;; lowering can treat shorthand flags and repeated entries uniformly.
-;; : (-> PooUserModuleSelection Symbol [Value])
-(def (agentic-ai-lab-user-loop-engine-section selection section)
+(def (agentic-ai-lab-user-loop-engine-section selection (section : :symbol))
   (let (entry (yuanxu-user-module-selection-flag-entry selection section))
     (cond
      ((and entry (pair? entry)) (cdr entry))
@@ -54,15 +53,13 @@
 ;;; Boundary: user loop engine use case row name list is the policy-visible
 ;;; edge for module-system, loop, core behavior, keeping validation, lookup, or
 ;;; projection responsibilities centralized for callers.
-;; : (-> Alist [Symbol])
-(def (agentic-ai-lab-user-loop-engine-use-case-row-name-list row)
+(def (agentic-ai-lab-user-loop-engine-use-case-row-name-list row) => :list
   (if (and (pair? row) (symbol? (car row)))
     (list (car row))
     '()))
 
 ;;; Session selector receipts are functional values supplied by session modules.
 ;;; Loop profiles store the values, and this boundary projects them once.
-;; : (-> PooSessionSelectorReceipt Alist)
 (def (agentic-ai-lab-user-loop-engine-session-selector-receipt->row receipt)
   (agentic-ai-lab-user-loop-engine-require
    "loop-engine session-selector-receipts slot requires selector receipts"
@@ -70,7 +67,6 @@
    receipt)
   (agentic-ai-lab-session-selector-receipt->alist receipt))
 
-;; : (-> [PooSessionSelectorReceipt] [Alist])
 (def (agentic-ai-lab-user-loop-engine-session-selector-receipts->rows receipts)
   (cond
    ((null? receipts) '())
@@ -86,7 +82,6 @@
 
 ;;; Session materialization receipts stay runtime-owned; Scheme only carries
 ;;; their report shape into the loop handoff packet.
-;; : (-> PooSessionMaterializationReceipt Alist)
 (def (agentic-ai-lab-user-loop-engine-session-materialization-receipt->row receipt)
   (agentic-ai-lab-user-loop-engine-require
    "loop-engine session-materialization-receipts slot requires materialization receipts"
@@ -94,7 +89,6 @@
    receipt)
   (agentic-ai-lab-session-materialization-receipt->alist receipt))
 
-;; : (-> [PooSessionMaterializationReceipt] [Alist])
 (def (agentic-ai-lab-user-loop-engine-session-materialization-receipts->rows receipts)
   (cond
    ((null? receipts) '())
@@ -110,7 +104,6 @@
 
 ;;; Spec evolution rows are Human Audit inputs. Users attach POO review items to
 ;;; the profile; this owner only projects them into report-only boundary rows.
-;; : (-> SpecEvolutionReviewItem Alist)
 (def (agentic-ai-lab-user-loop-engine-spec-evolution-review-item->row item)
   (agentic-ai-lab-user-loop-engine-require
    "loop-engine spec-evolution-review-items slot requires spec evolution review items"
@@ -118,7 +111,6 @@
    item)
   (spec-evolution-review-item->alist item))
 
-;; : (-> SpecEvolutionReviewItem Alist)
 (def (agentic-ai-lab-user-loop-engine-spec-evolution-review-item->human-audit-row
       item)
   (agentic-ai-lab-user-loop-engine-require
@@ -127,7 +119,6 @@
    item)
   (spec-evolution-review-item->human-audit-review-item item))
 
-;; : (-> SpecEvolutionReviewItem Alist)
 (def (agentic-ai-lab-user-loop-engine-spec-evolution-review-item->manifest-row
       item)
   (agentic-ai-lab-user-loop-engine-require
@@ -136,7 +127,6 @@
    item)
   (spec-evolution-review-item->runtime-manifest-row item))
 
-;; : (-> [SpecEvolutionReviewItem] [Alist])
 (def (agentic-ai-lab-user-loop-engine-spec-evolution-review-items->rows items)
   (cond
    ((null? items) '())
@@ -149,7 +139,6 @@
     (error "loop-engine profile spec-evolution-review-items slot must be a list"
            items))))
 
-;; : (-> [SpecEvolutionReviewItem] [Alist])
 (def (agentic-ai-lab-user-loop-engine-spec-evolution-review-items->human-audit-rows
       items)
   (cond
@@ -164,7 +153,6 @@
     (error "loop-engine profile spec-evolution-review-items slot must be a list"
            items))))
 
-;; : (-> [SpecEvolutionReviewItem] [Alist])
 (def (agentic-ai-lab-user-loop-engine-spec-evolution-review-items->manifest-rows
       items)
   (cond
@@ -183,7 +171,6 @@
 ;;; rows, policy-extension receipts, and runtime ownership facts. Keeping this
 ;;; normalized alist report-only lets presentation and runtime manifest code
 ;;; consume the same shape without rebuilding POO objects.
-;; : (-> AgenticAILabLoopEngineProfilePrototype Alist)
 (def (agentic-ai-lab-user-loop-engine-poo-profile->intent-fields profile)
   (agentic-ai-lab-user-loop-engine-require
    "loop-engine config object must extend loop-engine-profile"
@@ -298,7 +285,6 @@
 ;;; Config filtering accepts mixed helper prototypes from `use-module :config`,
 ;;; but only loop-engine profiles are promoted to module flags; support objects
 ;;; remain local POO extension material for the profile.
-;; : (-> [AgenticAILabLoopEngineConfigPrototype] [AgenticAILabLoopEngineProfilePrototype])
 (def (agentic-ai-lab-user-loop-engine-poo-config-profiles prototypes)
   (cond
    ((null? prototypes) '())
@@ -313,8 +299,7 @@
 ;;; The flag packet is the compatibility bridge from POO user config to
 ;;; the older module-selection surface. It preserves the authored profile for
 ;;; diagnostics and stores normalized intent rows for projection.
-;; : (-> [AgenticAILabLoopEngineConfigPrototype] Alist [UserModuleFlagEntry])
-(def (agentic-ai-lab-user-loop-engine-poo-config-flags prototypes user-config)
+(def (agentic-ai-lab-user-loop-engine-poo-config-flags prototypes user-config) => :list
   (let (profiles (agentic-ai-lab-user-loop-engine-poo-config-profiles prototypes))
     (agentic-ai-lab-user-loop-engine-require
      "loop-engine POO config must define exactly one loop-engine-profile"
@@ -331,7 +316,6 @@
 
 ;;; Selection lookup is read-only: runtime code receives the precomputed intent
 ;;; alist and must not infer or rehydrate profile objects from selection flags.
-;; : (-> PooUserModuleSelection MaybeAlist)
 (def (agentic-ai-lab-user-loop-engine-selection-poo-intent selection)
   (let (entry
         (yuanxu-user-module-selection-flag-entry

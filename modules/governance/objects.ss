@@ -45,10 +45,11 @@
        runtime-executed?: #f
        context: context-value)))
 
-(def (agentic-ai-lab-governance-threat-blocking? threat)
-  (and (memq (.ref threat 'severity) '(high critical))
-       (memq (.ref threat 'phase) '(exposed realized))
-       #t))
+(def (agentic-ai-lab-governance-threat-blocking? threat) => :boolean
+  (if (and (memq (.ref threat 'severity) '(high critical))
+           (memq (.ref threat 'phase) '(exposed realized)))
+    #t
+    #f))
 
 (def (agentic-ai-lab-governance-default-assessment model profile context-value)
   (let* ((threats (.ref model 'threats))

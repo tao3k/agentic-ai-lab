@@ -225,12 +225,12 @@
 ;;; (Lean 4 Slice 74: survives cold restarts with ZERO in-memory replay).
 (def (append-journal-entry-mutation!
       journal
-      (entry-path : :string)
-      (mutation-id : :string)
-      (subject : :string)
-      (valid-time : :fixnum)
-      (knowledge-time : :fixnum)
-      clock-domain: (clock-domain : :string := +default-org-bitemporal-clock-domain+))
+      entry-path
+      mutation-id
+      subject
+      valid-time
+      knowledge-time
+      clock-domain: (clock-domain +default-org-bitemporal-clock-domain+))
   ;; Validate strictly via real `make-org-bitemporal-mutation` before persistence!
   (make-org-bitemporal-mutation mutation-id subject valid-time knowledge-time clock-domain: clock-domain)
   (let* ((canonical-entry (normalize-confined-org-path "" entry-path))

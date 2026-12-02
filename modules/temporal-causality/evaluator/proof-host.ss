@@ -12,16 +12,16 @@
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/policy-host
                  agentic-ai-lab-temporal-support-policy-host-guard-current)
         "derivation.ss" "rule.ss")
-(export agentic-ai-lab-temporal-derivation-context agentic-ai-lab-temporal-proof-host
+(export proof-context proof-host-state agentic-ai-lab-temporal-derivation-context agentic-ai-lab-temporal-proof-host
         agentic-ai-lab-temporal-proof-host-refresh! agentic-ai-lab-temporal-proof-host-register!
         agentic-ai-lab-temporal-proof-host-current
         agentic-ai-lab-temporal-proof-host-watch! agentic-ai-lab-temporal-proof-host-unwatch! agentic-ai-lab-temporal-proof-host-drain!
         agentic-ai-lab-temporal-proof-host-pending? agentic-ai-lab-temporal-proof-host-policy agentic-ai-lab-temporal-proof-host-retained-digest agentic-ai-lab-temporal-proof-host-source-snapshot)
 (defstruct proof-context (admission arguments program journal) final: #t)
 (defstruct proof-host-state (policy-host current proofs owner observers pending busy?) final: #t)
-(def (text? x) (and (string? x) (< 0 (string-length x) 257)))
-(def (tag? x k) (and (object? x) (.slot? x 'kind) (eq? (.ref x 'kind) k)))
-(def (digest x) (string-append "sha256:" (hex-encode (sha256 (string->utf8
+(def (text? x) => :boolean (if (and (string? x) (< 0 (string-length x) 257)) #t #f))
+(def (tag? x (k : :symbol)) => :boolean (if (and (object? x) (.slot? x 'kind) (eq? (.ref x 'kind) k)) #t #f))
+(def (digest x) => :string (string-append "sha256:" (hex-encode (sha256 (string->utf8
   (call-with-output-string (lambda (p) (write x p))))))))
 (def (canonical-program p)
   (let (v (agentic-ai-lab-temporal-rule-program (.ref p 'identity) (.ref p 'catalog-digest)
@@ -41,23 +41,27 @@
          (private-value (make-proof-context verified-value arguments-value (canonical-program program) (canonical-journal journal))))
     (.o kind: 'temporal.derivation-context.v1 semantic-digest: (.ref verified-value 'semantic-digest)
         private-context: private-value)))
-(def (context value)
+(def (context value) => proof-context
   (unless (and (tag? value 'temporal.derivation-context.v1) (.slot? value 'private-context)
                (proof-context? (.ref value 'private-context))) (error "invalid retained proof context"))
-  (let* ((c (.ref value 'private-context))
-         (verified (apply agentic-ai-lab-temporal-mrr-derivation-admission-replay
-                     (cons (proof-context-admission c) (proof-context-arguments c)))))
-    (unless (equal? (.ref value 'semantic-digest) (.ref verified 'semantic-digest))
-      (error "retained proof context digest mismatch")) c))
+  (let (c (.ref value 'private-context))
+    (using (c :- proof-context)
+      (let (verified (apply agentic-ai-lab-temporal-mrr-derivation-admission-replay
+                       (cons (proof-context-admission c) (proof-context-arguments c))))
+        (unless (equal? (.ref value 'semantic-digest) (.ref verified 'semantic-digest))
+          (error "retained proof context digest mismatch"))
+        c))))
 (def (agentic-ai-lab-temporal-proof-host policy-host-value)
   (let (runtime-value (make-proof-host-state policy-host-value (make-hash-table) (make-hash-table) (current-thread) '() #f #f))
     (.o kind: 'temporal.proof-host.v1 private-runtime-state: runtime-value)))
-(def (state host)
+(def (state host) => proof-host-state
   (unless (and (tag? host 'temporal.proof-host.v1) (.slot? host 'private-runtime-state)
                (proof-host-state? (.ref host 'private-runtime-state))) (error "invalid proof host capability"))
   (let (runtime-value (.ref host 'private-runtime-state))
-    (unless (eq? (proof-host-state-owner runtime-value) (current-thread))
-      (error "Temporal proof Host requires its serialized owner thread")) runtime-value))
+    (using (runtime-value :- proof-host-state)
+      (unless (eq? (proof-host-state-owner runtime-value) (current-thread))
+        (error "Temporal proof Host requires its serialized owner thread"))
+      runtime-value)))
 ;;; A Host explicitly registers the catalog and complete append-only journal.
 ;;; Validate the entire refresh before changing any current state.
 (def (agentic-ai-lab-temporal-proof-host-refresh! host identity-value generation-value program journal)
@@ -170,28 +174,30 @@
     (unless (memq observer (proof-host-state-observers s))
       (when (>= (length (proof-host-state-observers s)) 128) (error "Source observer capacity"))
       (set! (proof-host-state-observers s) (cons observer (proof-host-state-observers s)))) observer))
-(def (agentic-ai-lab-temporal-proof-host-unwatch! host observer)
+(def (agentic-ai-lab-temporal-proof-host-unwatch! host observer) => :boolean
   (let (s (state host))
     (when (or (proof-host-state-pending s) (proof-host-state-busy? s))
       (error "Cannot detach observer during propagation"))
     (let (present? (if (memq observer (proof-host-state-observers s)) #t #f))
       (set! (proof-host-state-observers s)
         (filter (lambda (held) (not (eq? held observer))) (proof-host-state-observers s)))
-      present?)))
-(def (agentic-ai-lab-temporal-proof-host-pending? host)
+      (if present? #t #f))))
+(def (agentic-ai-lab-temporal-proof-host-pending? host) => :boolean
   (if (or (proof-host-state-pending (state host)) (proof-host-state-busy? (state host))) #t #f))
-(def (agentic-ai-lab-temporal-proof-host-drain! host)
+(def (agentic-ai-lab-temporal-proof-host-drain! host) => :boolean
   (let (s (state host))
-    (let loop ()
-      (let (pending (proof-host-state-pending s))
-        (cond ((not pending) #t)
-              ((null? pending) (set! (proof-host-state-pending s) #f) #t)
-              (else
-                ;; Keep the batch on failure. Recovery retries against actual
-                ;; current Context state, never restores a pre-event schedule.
-                (.call (car pending) .publish! (car pending))
-                (set! (proof-host-state-pending s) (cdr pending)) (loop)))))))
-(def (source-change s source-id old revised)
+    (if (let loop ()
+          (let (pending (proof-host-state-pending s))
+            (cond ((not pending) #t)
+                  ((null? pending) (set! (proof-host-state-pending s) #f) #t)
+                  (else
+                    ;; Keep the batch on failure. Recovery retries against actual
+                    ;; current Context state, never restores a pre-event schedule.
+                    (.call (car pending) .publish! (car pending))
+                    (set! (proof-host-state-pending s) (cdr pending)) (loop)))))
+      #t
+      #f)))
+(def (source-change (s : proof-host-state) (source-id : :string) old revised)
   (let* ((old-j (.ref old 'journal)) (new-j (.ref revised 'journal))
          (old-ids (map (lambda (r) (.ref r 'identity)) (.ref old-j 'revisions)))
          (changed (delete-duplicates/hash
@@ -227,7 +233,7 @@
     (unless held (error "unknown registered proof"))
     (values (proof-host-state-policy-host s) (caddr held))))
 
-(def (agentic-ai-lab-temporal-proof-host-retained-digest host registration)
+(def (agentic-ai-lab-temporal-proof-host-retained-digest host registration) => :string
   (let* ((s (state host)) (held (hash-get (proof-host-state-proofs s) registration)))
     (unless held (error "Unknown recovered original proof"))
     ;; Reading original evidence is not a current-use admission. Replaying the

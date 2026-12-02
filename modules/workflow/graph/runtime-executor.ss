@@ -9,7 +9,7 @@
 (import (only-in :clan/poo/object .o .ref object? object<-alist)
         :tao3k/yuanxu/graph/types-core)
 
-(export +agentic-ai-lab-graph-branch-choice-kind+
+(export agentic-ai-lab-graph-runtime-receipt-record +agentic-ai-lab-graph-branch-choice-kind+
         +agentic-ai-lab-graph-runtime-policy-kind+
         +agentic-ai-lab-graph-runtime-receipt-kind+
         agentic-ai-lab-graph-runtime-lean-fact-keys
@@ -62,43 +62,33 @@
   transparent: #t
   final: #t)
 
-;; : (-> AgenticAILabGraphRuntimeReceipt Symbol Datum)
-(def (agentic-ai-lab-graph-runtime-receipt-ref receipt key)
+(def (agentic-ai-lab-graph-runtime-receipt-ref receipt (key : :symbol))
   (if (agentic-ai-lab-graph-runtime-receipt-record? receipt)
-    (case key
-      ((kind) (agentic-ai-lab-graph-runtime-receipt-record-kind receipt))
-      ((schema) (agentic-ai-lab-graph-runtime-receipt-record-schema receipt))
-      ((graph-id) (agentic-ai-lab-graph-runtime-receipt-record-graph-id receipt))
-      ((policy-name) (agentic-ai-lab-graph-runtime-receipt-record-policy-name receipt))
-      ((entry-id) (agentic-ai-lab-graph-runtime-receipt-record-entry-id receipt))
-      ((finish-id) (agentic-ai-lab-graph-runtime-receipt-record-finish-id receipt))
-      ((trace) (agentic-ai-lab-graph-runtime-receipt-record-trace receipt))
-      ((fuel-before) (agentic-ai-lab-graph-runtime-receipt-record-fuel-before receipt))
-      ((fuel-after) (agentic-ai-lab-graph-runtime-receipt-record-fuel-after receipt))
-      ((current-id) (agentic-ai-lab-graph-runtime-receipt-record-current-id receipt))
-      ((finished) (agentic-ai-lab-graph-runtime-receipt-record-finished receipt))
-      ((loop-fuel-contained)
-       (agentic-ai-lab-graph-runtime-receipt-record-loop-fuel-contained receipt))
-      ((handoff-reached)
-       (agentic-ai-lab-graph-runtime-receipt-record-handoff-reached receipt))
-      ((sandbox-scope-contained)
-       (agentic-ai-lab-graph-runtime-receipt-record-sandbox-scope-contained receipt))
-      ((tool-permissions-contained)
-       (agentic-ai-lab-graph-runtime-receipt-record-tool-permissions-contained receipt))
-      ((checkpoint-persisted)
-       (agentic-ai-lab-graph-runtime-receipt-record-checkpoint-persisted receipt))
-      ((human-approval-required)
-       (agentic-ai-lab-graph-runtime-receipt-record-human-approval-required receipt))
-      ((human-approved)
-       (agentic-ai-lab-graph-runtime-receipt-record-human-approved receipt))
-      ((human-approval-sound)
-       (agentic-ai-lab-graph-runtime-receipt-record-human-approval-sound receipt))
-      ((subagents-parented)
-       (agentic-ai-lab-graph-runtime-receipt-record-subagents-parented receipt))
-      ((diagnostics) (agentic-ai-lab-graph-runtime-receipt-record-diagnostics receipt))
-      ((runtime-executed)
-       (agentic-ai-lab-graph-runtime-receipt-record-runtime-executed receipt))
-      (else #f))
+    (using ((receipt :- agentic-ai-lab-graph-runtime-receipt-record))
+      (case key
+        ((kind) receipt.kind)
+        ((schema) receipt.schema)
+        ((graph-id) receipt.graph-id)
+        ((policy-name) receipt.policy-name)
+        ((entry-id) receipt.entry-id)
+        ((finish-id) receipt.finish-id)
+        ((trace) receipt.trace)
+        ((fuel-before) receipt.fuel-before)
+        ((fuel-after) receipt.fuel-after)
+        ((current-id) receipt.current-id)
+        ((finished) receipt.finished)
+        ((loop-fuel-contained) receipt.loop-fuel-contained)
+        ((handoff-reached) receipt.handoff-reached)
+        ((sandbox-scope-contained) receipt.sandbox-scope-contained)
+        ((tool-permissions-contained) receipt.tool-permissions-contained)
+        ((checkpoint-persisted) receipt.checkpoint-persisted)
+        ((human-approval-required) receipt.human-approval-required)
+        ((human-approved) receipt.human-approved)
+        ((human-approval-sound) receipt.human-approval-sound)
+        ((subagents-parented) receipt.subagents-parented)
+        ((diagnostics) receipt.diagnostics)
+        ((runtime-executed) receipt.runtime-executed)
+        (else #f)))
     (.ref receipt key)))
 
 ;; : [Symbol]
@@ -115,7 +105,6 @@
     graph.runtime/diagnostics-empty
     graph.runtime/reusable-production-case))
 
-;; : (-> Object Object AgenticAILabGraphBranchChoice)
 (def (agentic-ai-lab-graph-branch-choice from to)
   (let ((from-value from)
         (to-value to))
@@ -123,25 +112,25 @@
         (from from-value)
         (to to-value))))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-graph-branch-choice? value)
-  (and (object? value)
-       (eq? (.ref value 'kind)
-            +agentic-ai-lab-graph-branch-choice-kind+)))
+(def (agentic-ai-lab-graph-branch-choice? value) => :boolean
+  (if (and (object? value)
+           (eq? (.ref value 'kind)
+                +agentic-ai-lab-graph-branch-choice-kind+))
+    #t
+    #f))
 
-;; : (-> Symbol Object Object [AgenticAILabGraphBranchChoice] Nat Boolean Boolean Boolean Boolean Boolean Boolean Boolean AgenticAILabGraphRuntimePolicy)
-(def (agentic-ai-lab-graph-runtime-policy name
+(def (agentic-ai-lab-graph-runtime-policy (name : :symbol)
                                     entry-id
                                     finish-id
-                                    branch-choices
-                                    fuel
-                                    sandbox-scope-contained?
-                                    tool-permissions-contained?
-                                    checkpoint-persisted?
-                                    human-approval-required?
-                                    human-approved?
-                                    subagents-parented?
-                                    handoff-required?)
+                                    (branch-choices : :list)
+                                    (fuel : :fixnum)
+                                    (sandbox-scope-contained? : :boolean)
+                                    (tool-permissions-contained? : :boolean)
+                                    (checkpoint-persisted? : :boolean)
+                                    (human-approval-required? : :boolean)
+                                    (human-approved? : :boolean)
+                                    (subagents-parented? : :boolean)
+                                    (handoff-required? : :boolean))
   (let ((name-value name)
         (entry-id-value entry-id)
         (finish-id-value finish-id)
@@ -170,21 +159,22 @@
       (cons 'subagents-parented subagents-parented-value)
       (cons 'handoff-required handoff-required-value)))))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-graph-runtime-policy? value)
-  (and (object? value)
-       (eq? (.ref value 'kind)
-            +agentic-ai-lab-graph-runtime-policy-kind+)))
-
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-graph-runtime-receipt? value)
-  (or (agentic-ai-lab-graph-runtime-receipt-record? value)
-      (and (object? value)
+(def (agentic-ai-lab-graph-runtime-policy? value) => :boolean
+  (if (and (object? value)
            (eq? (.ref value 'kind)
-                +agentic-ai-lab-graph-runtime-receipt-kind+))))
+                +agentic-ai-lab-graph-runtime-policy-kind+))
+    #t
+    #f))
 
-;; : (-> YuanxuGraph AgenticAILabGraphRuntimePolicy AgenticAILabGraphRuntimeReceipt)
-(def (agentic-ai-lab-graph-runtime-execute graph-value policy)
+(def (agentic-ai-lab-graph-runtime-receipt? value) => :boolean
+  (if (or (agentic-ai-lab-graph-runtime-receipt-record? value)
+          (and (object? value)
+               (eq? (.ref value 'kind)
+                    +agentic-ai-lab-graph-runtime-receipt-kind+)))
+    #t
+    #f))
+
+(def (agentic-ai-lab-graph-runtime-execute graph-value (policy :~ object?))
   (let* ((fuel (.ref policy 'fuel))
          (max-steps (+ 1 (* (+ fuel 1)
                             (+ 1 (length (yuanxu-graph-edges graph-value)))))))
@@ -198,16 +188,15 @@
                   max-steps
                   '())))
 
-;; : (-> YuanxuGraph AgenticAILabGraphRuntimePolicy Object [AgenticAILabGraphBranchChoice] Nat [Object] Nat Nat Alist AgenticAILabGraphRuntimeReceipt)
 (def (runtime-walk graph-value
-                   policy
+                   (policy :~ object?)
                    current-id
-                   branch-choices
-                   fuel
-                   trace-rev
-                   step-count
-                   max-steps
-                   diagnostics-rev)
+                   (branch-choices : :list)
+                   (fuel : :fixnum)
+                   (trace-rev : :list)
+                   (step-count : :fixnum)
+                   (max-steps : :fixnum)
+                   (diagnostics-rev : :list))
   (cond
    ((> step-count max-steps)
     (runtime-receipt graph-value
@@ -270,8 +259,7 @@
                         max-steps
                         diagnostics-rev))))))))
 
-;; : (-> Object [YuanxuGraphEdge] [AgenticAILabGraphBranchChoice] [MaybeEdge [AgenticAILabGraphBranchChoice] MaybeDiagnostic])
-(def (runtime-select-edge current-id edges branch-choices)
+(def (runtime-select-edge current-id (edges : :list) (branch-choices : :list)) => :list
   (let* ((outgoing (runtime-outgoing-edges current-id edges))
          (choice-result
           (runtime-next-branch-choice current-id branch-choices))
@@ -293,21 +281,24 @@
      (else
       (list (car outgoing) branch-choices #f)))))
 
-;; : (-> YuanxuGraph AgenticAILabGraphRuntimePolicy [Object] Nat Object Boolean Alist AgenticAILabGraphRuntimeReceipt)
 (def (runtime-receipt graph-value
-                      policy
-                      trace
-                      fuel-after
+                      (policy :~ object?)
+                      (trace : :list)
+                      (fuel-after : :fixnum)
                       current-id
-                      finished?
-                      diagnostics)
+                      (finished? : :boolean)
+                      (diagnostics : :list)) => agentic-ai-lab-graph-runtime-receipt-record
   (let* ((handoff-reached?
-          (and finished?
-               (or (not (.ref policy 'handoff-required))
-                   (equal? current-id (.ref policy 'finish-id)))))
+          (if (and finished?
+                   (or (not (.ref policy 'handoff-required))
+                       (equal? current-id (.ref policy 'finish-id))))
+            #t
+            #f))
          (human-approval-sound?
-          (or (not (.ref policy 'human-approval-required))
-              (.ref policy 'human-approved)))
+          (if (or (not (.ref policy 'human-approval-required))
+                  (.ref policy 'human-approved))
+            #t
+            #f))
          (loop-fuel-contained?
           (>= fuel-after 0))
          (diagnostics*
@@ -362,16 +353,15 @@
        diagnostics-value
        #t))))
 
-;; : (-> Alist AgenticAILabGraphRuntimePolicy Boolean Boolean Alist)
-(def (runtime-diagnostic-prepend diagnostics ok? code policy-name)
+(def (runtime-diagnostic-prepend (diagnostics : :list) ok? (code : :symbol) policy-name)
   (if ok?
     diagnostics
     (cons (cons code policy-name) diagnostics)))
 
-(def (runtime-final-diagnostics diagnostics
-                                policy
-                                handoff-reached?
-                                human-approval-sound?)
+(def (runtime-final-diagnostics (diagnostics : :list)
+                                (policy :~ object?)
+                                (handoff-reached? : :boolean)
+                                (human-approval-sound? : :boolean))
   (let* ((policy-name (.ref policy 'name))
          (diagnostics
           (runtime-diagnostic-prepend
@@ -411,9 +401,7 @@
            policy-name)))
     diagnostics))
 
-;; : (forall (v) (-> v [(Pair Symbol Object)]))
-;; : (-> AgenticAILabGraphRuntimeReceipt Alist)
-(def (agentic-ai-lab-graph-runtime-receipt->lean-facts receipt)
+(def (agentic-ai-lab-graph-runtime-receipt->lean-facts receipt) => :list
   (let* ((receipt-ref
           (lambda (key)
             (agentic-ai-lab-graph-runtime-receipt-ref receipt key)))
@@ -450,20 +438,19 @@
      (cons 'graph.runtime/reusable-production-case
            reusable-production-case?))))
 
-;; : (forall (v) (-> [(Pair Symbol v)] Boolean))
-;; : (-> Alist Boolean)
-(def (agentic-ai-lab-graph-runtime-lean-fact-contract-complete? facts)
-  (and (andmap (lambda (key)
-                 (and (assq key facts) #t))
-               agentic-ai-lab-graph-runtime-lean-fact-keys)
-       (andmap (lambda (fact)
-                 (and (pair? fact)
-                      (memq (car fact)
-                            agentic-ai-lab-graph-runtime-lean-fact-keys)
-                      #t))
-               facts)))
+(def (agentic-ai-lab-graph-runtime-lean-fact-contract-complete? (facts : :list)) => :boolean
+  (if (and (andmap (lambda (key)
+                     (and (assq key facts) #t))
+                   agentic-ai-lab-graph-runtime-lean-fact-keys)
+           (andmap (lambda (fact)
+                     (and (pair? fact)
+                          (memq (car fact)
+                                agentic-ai-lab-graph-runtime-lean-fact-keys)
+                          #t))
+                   facts))
+    #t
+    #f))
 
-;; : (-> AgenticAILabGraphRuntimeReceipt [String] String)
 (def (agentic-ai-lab-graph-runtime-receipt->lean-module receipt
                                                   . maybe-namespace)
   (let* ((namespace (if (null? maybe-namespace)
@@ -531,28 +518,23 @@
      "    generatedProductionRuntimeReusable\n\n"
      "end " namespace "\n")))
 
-;; : (-> Alist Symbol Boolean)
-(def (runtime-lean-fact facts key)
+(def (runtime-lean-fact (facts : :list) (key : :symbol)) => :boolean
   (let ((cell (assq key facts)))
-    (and cell (cdr cell))))
+    (if (and cell (cdr cell)) #t #f)))
 
-;; : (-> Boolean String)
-(def (runtime-lean-prop value)
+(def (runtime-lean-prop (value : :boolean)) => :string
   (if value "True" "False"))
 
-;; : (-> Boolean String)
-(def (runtime-lean-bool value)
+(def (runtime-lean-bool (value : :boolean)) => :string
   (if value "true" "false"))
 
-;; : (-> Alist String)
-(def (runtime-lean-fact-rows-source facts)
+(def (runtime-lean-fact-rows-source (facts : :list))
   (runtime-lean-fact-rows-source-loop
    agentic-ai-lab-graph-runtime-lean-fact-keys
    facts
    #t))
 
-;; : (-> [Symbol] Alist Boolean String)
-(def (runtime-lean-fact-rows-source-loop keys facts first?)
+(def (runtime-lean-fact-rows-source-loop (keys : :list) (facts : :list) (first? : :boolean))
   (cond
    ((null? keys) "  []")
    (else
@@ -566,8 +548,7 @@
      ")"
      (runtime-lean-fact-rows-source-tail (cdr keys) facts)))))
 
-;; : (-> [Symbol] Alist String)
-(def (runtime-lean-fact-rows-source-tail keys facts)
+(def (runtime-lean-fact-rows-source-tail (keys : :list) (facts : :list))
   (cond
    ((null? keys) "\n  ]")
    (else
@@ -575,12 +556,10 @@
      "\n"
      (runtime-lean-fact-rows-source-loop keys facts #f)))))
 
-;; : (-> AgenticAILabGraphBranchChoice Object)
-(def (agentic-ai-lab-graph-branch-choice-to choice)
+(def (agentic-ai-lab-graph-branch-choice-to (choice :~ object?))
   (.ref choice 'to))
 
-;; : (-> Object [YuanxuGraphEdge] [YuanxuGraphEdge])
-(def (runtime-outgoing-edges current-id edges)
+(def (runtime-outgoing-edges current-id (edges : :list))
   (cond
    ((null? edges) '())
    ((equal? current-id (yuanxu-graph-edge-from (car edges)))
@@ -589,8 +568,7 @@
    (else
     (runtime-outgoing-edges current-id (cdr edges)))))
 
-;; : (-> Object [YuanxuGraphEdge] MaybeEdge)
-(def (runtime-edge-to target-id edges)
+(def (runtime-edge-to target-id (edges : :list))
   (cond
    ((null? edges) #f)
    ((equal? target-id (yuanxu-graph-edge-to (car edges)))
@@ -598,30 +576,29 @@
    (else
     (runtime-edge-to target-id (cdr edges)))))
 
-;; : (-> YuanxuGraphEdge Boolean)
-(def (runtime-loop-edge? edge)
-  (memq (yuanxu-graph-edge-kind edge)
-        '(loop back-edge retry self-loop)))
+(def (runtime-loop-edge? edge) => :boolean
+  (if (memq (yuanxu-graph-edge-kind edge)
+            '(loop back-edge retry self-loop))
+    #t
+    #f))
 
-;; : (-> YuanxuGraphEdge Boolean)
-(def (runtime-conditional-edge? edge)
-  (memq (yuanxu-graph-edge-kind edge)
-        '(conditional branch router)))
+(def (runtime-conditional-edge? edge) => :boolean
+  (if (memq (yuanxu-graph-edge-kind edge)
+            '(conditional branch router))
+    #t
+    #f))
 
-;; : (-> [YuanxuGraphEdge] Boolean)
-(def (runtime-has-conditional-edge? edges)
+(def (runtime-has-conditional-edge? (edges : :list)) => :boolean
   (cond
    ((null? edges) #f)
    ((runtime-conditional-edge? (car edges)) #t)
    (else
     (runtime-has-conditional-edge? (cdr edges)))))
 
-;; : (-> Object [AgenticAILabGraphBranchChoice] [MaybeChoice [AgenticAILabGraphBranchChoice]])
-(def (runtime-next-branch-choice current-id branch-choices)
+(def (runtime-next-branch-choice current-id (branch-choices : :list)) => :list
   (runtime-next-branch-choice/rev current-id branch-choices '()))
 
-;; : (-> Object [AgenticAILabGraphBranchChoice] [AgenticAILabGraphBranchChoice] [MaybeChoice [AgenticAILabGraphBranchChoice]])
-(def (runtime-next-branch-choice/rev current-id branch-choices prefix-rev)
+(def (runtime-next-branch-choice/rev current-id (branch-choices : :list) (prefix-rev : :list)) => :list
   (cond
    ((null? branch-choices)
     (list #f (reverse prefix-rev)))

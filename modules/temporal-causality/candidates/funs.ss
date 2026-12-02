@@ -19,18 +19,18 @@
 (export agentic-ai-lab-candidate-scope agentic-ai-lab-candidate-receipt
         agentic-ai-lab-candidate-check agentic-ai-lab-candidate-exchange)
 
-(def (text? value) (and (string? value) (> (string-length value) 0)))
-(def (unique? values)
-  (= (length values) (length (delete-duplicates/hash values))))
-(def (sorted-text values) (list-sort string<? values))
-(def (sorted-symbols values)
+(def (text? value) => :boolean (if (and (string? value) (> (string-length value) 0)) #t #f))
+(def (unique? (items : :list)) => :boolean
+  (= (length items) (length (delete-duplicates/hash items))))
+(def (sorted-text (items : :list)) (list-sort string<? items))
+(def (sorted-symbols (items : :list))
   (list-sort (lambda (a b) (string<? (symbol->string a) (symbol->string b)))
-             values))
-(def (ordered values)
+             items))
+(def (ordered (items : :list))
   (list-sort (lambda (a b) (string<? (.ref a 'identity) (.ref b 'identity)))
-             values))
-(def (ids values) (map (lambda (value) (.ref value 'identity)) values))
-(def (digest datum)
+             items))
+(def (ids (items : :list)) => :list (map (lambda (value) (.ref value 'identity)) items))
+(def (digest datum) => :string
   (string-append "sha256:"
    (hex-encode (sha256 (string->utf8
     (call-with-output-string (lambda (port) (write datum port))))))))
@@ -107,7 +107,7 @@
     (check-value id (.ref receipt 'identity) (.ref receipt 'semantic-digest)
                  verifier verdict basis)))
 
-(def (replay-check check receipts-by-id)
+(def (replay-check check (receipts-by-id :~ hash-table?))
   (unless (agentic-ai-lab-candidate-check? check)
     (error "invalid candidate check object"))
   (let (receipt (hash-get receipts-by-id (.ref check 'receipt-identity)))

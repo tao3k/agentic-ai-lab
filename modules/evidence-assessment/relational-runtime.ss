@@ -25,7 +25,7 @@
   (cond ((string? value) (name value))
         ((pair? value) (map evidence-datum value))
         (else value)))
-(def (evidence-dispatch request)
+(def (evidence-dispatch (request :~ hash-table?))
   (let (action (name (hash-ref request "action")))
     (if (eq? action 'open)
       (begin
@@ -60,7 +60,7 @@
                    ((fragment) (reasoning-evidence-fragment store snapshot candidate
                                  (hash-ref request "handle") (evidence-datum (hash-ref request "atom")))))))))
           (else (error "unsupported evidence action")))))))
-(def (agentic-ai-lab-assessment-call request)
+(def (agentic-ai-lab-assessment-call (request :~ hash-table?))
   (case (name (hash-ref request "operation"))
     ((trajectory)
      (shape request '("operation" "action") '("task" "sourceIdentity" "trajectory" "event" "includeEvents" "reason"))

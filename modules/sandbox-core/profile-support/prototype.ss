@@ -88,18 +88,16 @@
 ;;; Profile projection is report-only control-plane data. It materializes the
 ;;; POO profile prototype as the existing public sandbox profile object without
 ;;; executing Docker, nono, Cube, or Marlin runtime work.
-;; : (-> PooSandboxProfilePrototype Symbol Value)
-(def (agentic-ai-lab-sandbox-profile-prototype-slot/default prototype slot default)
+(def (agentic-ai-lab-sandbox-profile-prototype-slot/default (prototype :~ object?) (slot : :symbol) default)
   (if (.slot? prototype slot)
     (.ref prototype slot)
     default))
 
 ;;; Public user profiles use `network` and `resources`; older internal
 ;;; projections may still carry `network-policy` and `resource-policy`.
-;; : (-> PooSandboxProfilePrototype Symbol Symbol Value)
-(def (agentic-ai-lab-sandbox-profile-prototype-slot/either prototype
-                                                     public-slot
-                                                     internal-slot
+(def (agentic-ai-lab-sandbox-profile-prototype-slot/either (prototype :~ object?)
+                                                     (public-slot : :symbol)
+                                                     (internal-slot : :symbol)
                                                      default)
   (cond
    ((.slot? prototype public-slot) (.ref prototype public-slot))
@@ -109,8 +107,7 @@
 ;;; Boundary: sandbox profile prototype to profile is the policy-visible edge
 ;;; for sandbox, core behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> Symbol PooSandboxProfilePrototype PooSandboxProfile)
-(def (agentic-ai-lab-sandbox-profile-prototype->profile name-value prototype)
+(def (agentic-ai-lab-sandbox-profile-prototype->profile (name-value : :symbol) (prototype :~ object?))
   (let* ((backend-ref-value
           (agentic-ai-lab-sandbox-profile-prototype-slot/default
            prototype

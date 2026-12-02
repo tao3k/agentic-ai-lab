@@ -12,7 +12,7 @@
 (import (only-in :clan/poo/object .o .ref .slot? object? object<-alist)
         :tao3k/yuanxu/utilities/final-projection-syntax)
 
-(export +agentic-ai-lab-durable-policy-kind+
+(export agentic-ai-lab-durable-policy-diagnostic-record +agentic-ai-lab-durable-policy-kind+
         +agentic-ai-lab-durable-policy-schema+
         +agentic-ai-lab-durable-policy-diagnostic-schema+
         +agentic-ai-lab-durable-policy-receipt-schema+
@@ -93,60 +93,50 @@
   transparent: #t
   final: #t)
 
-;; : (forall (a) (-> PooDurableOptionRows PooDurableOptionKey a a))
-(def (agentic-ai-lab-durable-option options key default-value)
+(def (agentic-ai-lab-durable-option (options : :list) (key : :symbol) default-value)
   (let (entry (assoc key options))
     (if entry (cdr entry) default-value)))
 
-;; : (forall (a) (-> (List a) (List a) (List a)))
-(def (agentic-ai-lab-durable-reverse-onto values tail)
-  (if (null? values)
+(def (agentic-ai-lab-durable-reverse-onto (vals : :list) (tail : :list)) => :list
+  (if (null? vals)
     tail
     (agentic-ai-lab-durable-reverse-onto
-     (cdr values)
-     (cons (car values) tail))))
+     (cdr vals)
+     (cons (car vals) tail))))
 
-;; : (forall (a) (-> PooDurableRequireMessage Bool a a))
-(def (agentic-ai-lab-durable-require message condition value)
+(def (agentic-ai-lab-durable-require (message : :string) condition value)
   (if condition
     value
     (error message value)))
 
-;; : (-> PooDurablePredicate PooDurableValueList Bool)
-(def (agentic-ai-lab-durable-every? predicate values)
+(def (agentic-ai-lab-durable-every? (predicate : :procedure) (vals : :list)) => :boolean
   (cond
-   ((null? values) #t)
-   ((predicate (car values))
-    (agentic-ai-lab-durable-every? predicate (cdr values)))
+   ((null? vals) #t)
+   ((predicate (car vals))
+    (agentic-ai-lab-durable-every? predicate (cdr vals)))
    (else #f)))
 
-;; : (forall (a) (-> a (List a) Bool))
-(def (agentic-ai-lab-durable-member? value values)
-  (if (member value values) #t #f))
+(def (agentic-ai-lab-durable-member? value (vals : :list)) => :boolean
+  (if (member value vals) #t #f))
 
-;; : (-> Datum Bool)
-(def (agentic-ai-lab-durable-symbol-list? values)
-  (and (list? values)
-       (agentic-ai-lab-durable-every? symbol? values)))
+(def (agentic-ai-lab-durable-symbol-list? vals) => :boolean
+  (if (and (list? vals)
+           (agentic-ai-lab-durable-every? symbol? vals))
+    #t #f))
 
-;; : (forall (a) (-> PooDurableSourceObject PooDurableSlotKey a a))
-(def (agentic-ai-lab-durable-slot object key default-value)
+(def (agentic-ai-lab-durable-slot object (key : :symbol) default-value)
   (if (and (object? object) (.slot? object key))
     (.ref object key)
     default-value))
 
-;; : (forall (a) (-> PooDurableIdentityRows PooDurableIdentityKey a a))
-(def (agentic-ai-lab-durable-identity-ref identity key default-value)
+(def (agentic-ai-lab-durable-identity-ref (identity : :list) (key : :symbol) default-value)
   (let (entry (assoc key identity))
     (if entry (cdr entry) default-value)))
 
-;; agentic-ai-lab-durable-policy-diagnostic
-;;   : (-> PooDurableDiagnosticCode PooDurableDiagnosticSlot PooDurableDiagnosticSeverity PooDurableDiagnosticPayload PooDurablePolicyDiagnostic)
-;;   | doc m%
-;;       Diagnostics are fixed internal records; callers use
-;;       `agentic-ai-lab-durable-policy-diagnostic->alist` at the ABI boundary.
-;;     %
-(def (agentic-ai-lab-durable-policy-diagnostic code slot severity payload)
+;;; Diagnostics are fixed internal records; callers use
+;;; `agentic-ai-lab-durable-policy-diagnostic->alist` at the ABI boundary.
+(def (agentic-ai-lab-durable-policy-diagnostic (code : :symbol) (slot : :symbol) (severity : :symbol) (payload : :list))
+  => agentic-ai-lab-durable-policy-diagnostic-record
   (make-agentic-ai-lab-durable-policy-diagnostic-record
    +agentic-ai-lab-durable-policy-diagnostic-schema+
    +agentic-ai-lab-durable-policy-diagnostic-schema+
@@ -157,29 +147,20 @@
    payload
    (agentic-ai-lab-durable-identity-ref payload 'recoverable? #t)))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-durable-policy-diagnostic? value)
+(def (agentic-ai-lab-durable-policy-diagnostic? value) => :boolean
   (agentic-ai-lab-durable-policy-diagnostic-record? value))
 
-;; : (-> PooDurablePolicyDiagnostic PooDurablePolicyDiagnosticRow)
-(def (agentic-ai-lab-durable-policy-diagnostic->alist diagnostic)
-  (list (cons 'kind
-              (agentic-ai-lab-durable-policy-diagnostic-record-kind diagnostic))
-        (cons 'schema
-              (agentic-ai-lab-durable-policy-diagnostic-record-schema diagnostic))
-        (cons 'code
-              (agentic-ai-lab-durable-policy-diagnostic-record-code diagnostic))
-        (cons 'phase
-              (agentic-ai-lab-durable-policy-diagnostic-record-phase diagnostic))
-        (cons 'slot
-              (agentic-ai-lab-durable-policy-diagnostic-record-slot diagnostic))
-        (cons 'severity
-              (agentic-ai-lab-durable-policy-diagnostic-record-severity diagnostic))
-        (cons 'payload
-              (agentic-ai-lab-durable-policy-diagnostic-record-payload diagnostic))
-        (cons 'recoverable?
-              (agentic-ai-lab-durable-policy-diagnostic-record-recoverable?
-               diagnostic))))
+(def (agentic-ai-lab-durable-policy-diagnostic->alist
+      (diagnostic : agentic-ai-lab-durable-policy-diagnostic-record)) => :list
+  (using ((diagnostic :- agentic-ai-lab-durable-policy-diagnostic-record))
+    (list (cons 'kind diagnostic.kind)
+          (cons 'schema diagnostic.schema)
+          (cons 'code diagnostic.code)
+          (cons 'phase diagnostic.phase)
+          (cons 'slot diagnostic.slot)
+          (cons 'severity diagnostic.severity)
+          (cons 'payload diagnostic.payload)
+          (cons 'recoverable? diagnostic.recoverable?))))
 
 ;; : (-> [PooDurablePolicyDiagnostic] [PooDurablePolicyDiagnosticRow])
 (defpoo-final-projection-batch
@@ -281,12 +262,12 @@
    '((metadata . ((scope . shared)
                   (runtime-executed . #f))))))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-durable-policy? value)
-  (and (object? value)
-       (.slot? value 'durable-kind)
-       (eq? (.ref value 'durable-kind)
-            +agentic-ai-lab-durable-policy-kind+)))
+(def (agentic-ai-lab-durable-policy? value) => :boolean
+  (if (and (object? value)
+           (.slot? value 'durable-kind)
+           (eq? (.ref value 'durable-kind)
+                +agentic-ai-lab-durable-policy-kind+))
+    #t #f))
 
 ;; : (-> PooDurablePolicy PooDurablePolicyName)
 (def (agentic-ai-lab-durable-policy-name policy)
@@ -296,11 +277,10 @@
 (def (agentic-ai-lab-durable-policy-scope-ref policy)
   (agentic-ai-lab-durable-slot policy 'durable-scope-ref #f))
 
-;; : (-> PooDurablePolicy PooDurableRequiredSlot PooDurableRequiredSlotValue [PooDurablePolicyDiagnostic])
 (def (agentic-ai-lab-durable-policy-required-symbol-diagnostics policy
-                                                           slot
-                                                           code
-                                                           value)
+                                                           (slot : :symbol)
+                                                           (code : :symbol)
+                                                           value) => :list
   (cond
    ((not value)
     (list
@@ -323,8 +303,7 @@
             (cons 'expected 'symbol)
             (cons 'recoverable? #t)))))))
 
-;; : (-> PooDurablePolicy [PooDurablePolicyDiagnostic])
-(def (agentic-ai-lab-durable-policy-action-class-diagnostics policy)
+(def (agentic-ai-lab-durable-policy-action-class-diagnostics policy) => :list
   (let (action-classes
         (agentic-ai-lab-durable-slot policy 'action-classes #f))
     (cond
@@ -357,8 +336,7 @@
               (cons 'allowed +yuanxu-durable-action-classes+)
               (cons 'recoverable? #t))))))))
 
-;; : (-> PooDurablePolicy [PooDurablePolicyDiagnostic])
-(def (agentic-ai-lab-durable-policy-repair-mode-diagnostics policy)
+(def (agentic-ai-lab-durable-policy-repair-mode-diagnostics policy) => :list
   (let (repair-mode (agentic-ai-lab-durable-slot policy 'repair-mode #f))
     (cond
      ((not repair-mode)
@@ -383,8 +361,7 @@
               (cons 'allowed +agentic-ai-lab-durable-repair-modes+)
               (cons 'recoverable? #t))))))))
 
-;; : (-> PooDurablePolicy [PooDurablePolicyDiagnostic])
-(def (agentic-ai-lab-durable-policy-runtime-owner-diagnostics policy)
+(def (agentic-ai-lab-durable-policy-runtime-owner-diagnostics policy) => :list
   (let (runtime-owner (agentic-ai-lab-durable-slot policy 'runtime-owner #f))
     (if (string? runtime-owner)
       '()
@@ -464,8 +441,7 @@
       (list (cons 'value policy)
             (cons 'recoverable? #t))))))
 
-;; : (-> PooDurablePolicy Bool)
-(def (agentic-ai-lab-durable-policy-valid? policy)
+(def (agentic-ai-lab-durable-policy-valid? policy) => :boolean
   (null? (agentic-ai-lab-durable-policy-diagnostics policy)))
 
 ;;; Durable policy receipts are fixed records until projected at the external

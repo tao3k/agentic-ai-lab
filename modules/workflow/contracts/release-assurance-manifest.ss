@@ -78,21 +78,21 @@
    (agentic-ai-lab-release-assurance-manifest-abi-decision abi-decision))
   (projections))
 
-(def (agentic-ai-lab-release-assurance-manifest-release-id manifest)
+(def (agentic-ai-lab-release-assurance-manifest-release-id (manifest :~ agentic-ai-lab-release-assurance-manifest?))
   (.ref (release-assurance-manifest-release manifest) 'release-id))
-(def (agentic-ai-lab-release-assurance-manifest-source-revision manifest)
+(def (agentic-ai-lab-release-assurance-manifest-source-revision (manifest :~ agentic-ai-lab-release-assurance-manifest?))
   (.ref (release-assurance-manifest-release manifest) 'source-revision))
-(def (agentic-ai-lab-release-assurance-manifest-host manifest)
+(def (agentic-ai-lab-release-assurance-manifest-host (manifest :~ agentic-ai-lab-release-assurance-manifest?))
   (.ref (release-assurance-manifest-environment manifest) 'host))
-(def (agentic-ai-lab-release-assurance-manifest-toolchains manifest)
+(def (agentic-ai-lab-release-assurance-manifest-toolchains (manifest :~ agentic-ai-lab-release-assurance-manifest?))
   (.ref (release-assurance-manifest-environment manifest) 'toolchains))
-(def (agentic-ai-lab-release-assurance-manifest-identities manifest)
+(def (agentic-ai-lab-release-assurance-manifest-identities (manifest :~ agentic-ai-lab-release-assurance-manifest?))
   (.ref (release-assurance-manifest-assurance manifest) 'identities))
-(def (agentic-ai-lab-release-assurance-manifest-tcbs manifest)
+(def (agentic-ai-lab-release-assurance-manifest-tcbs (manifest :~ agentic-ai-lab-release-assurance-manifest?))
   (.ref (release-assurance-manifest-assurance manifest) 'tcbs))
-(def (agentic-ai-lab-release-assurance-manifest-claims manifest)
+(def (agentic-ai-lab-release-assurance-manifest-claims (manifest :~ agentic-ai-lab-release-assurance-manifest?))
   (.ref (release-assurance-manifest-assurance manifest) 'claims))
-(def (agentic-ai-lab-release-assurance-manifest-gates manifest)
+(def (agentic-ai-lab-release-assurance-manifest-gates (manifest :~ agentic-ai-lab-release-assurance-manifest?))
   (.ref (release-assurance-manifest-assurance manifest) 'gates))
 
 (def (agentic-ai-lab-assurance-tcb tcb-id-value family-value components-value)
@@ -175,25 +175,25 @@
    ((string? value) value)
    (else (call-with-output-string (lambda (port) (write value port))))))
 
-(def (assurance-sort values id-of)
+(def (assurance-sort (vals : :list) (id-of : :procedure))
   (list-sort (lambda (left right)
                (string<? (assurance-id->string (id-of left))
                          (assurance-id->string (id-of right))))
-             (append values '())))
+             (append vals '())))
 
-(def (assurance-sort-values values)
+(def (assurance-sort-values (vals : :list))
   (list-sort (lambda (left right)
                (string<? (assurance-id->string left)
                          (assurance-id->string right)))
-             (append values '())))
+             (append vals '())))
 
-(def (assurance-pair-sort values)
+(def (assurance-pair-sort (vals : :list))
   (list-sort (lambda (left right)
                (string<? (assurance-id->string (car left))
                          (assurance-id->string (car right))))
-             (append values '())))
+             (append vals '())))
 
-(def (tcb->canonical value)
+(def (tcb->canonical (value :~ agentic-ai-lab-assurance-tcb?)) => :list
   (list 'tcb
         (agentic-ai-lab-assurance-tcb-id value)
         (agentic-ai-lab-assurance-tcb-family value)
@@ -201,14 +201,14 @@
               (assurance-sort-values
                (agentic-ai-lab-assurance-tcb-components value)))))
 
-(def (evidence->canonical value)
+(def (evidence->canonical (value :~ agentic-ai-lab-assurance-evidence-reference?)) => :list
   (list 'evidence
         (agentic-ai-lab-assurance-evidence-reference-id value)
         (list 'owner (agentic-ai-lab-assurance-evidence-reference-owner value))
         (list 'artifact (agentic-ai-lab-assurance-evidence-reference-artifact value))
         (list 'digest (agentic-ai-lab-assurance-evidence-reference-digest value))))
 
-(def (claim->canonical value)
+(def (claim->canonical (value :~ agentic-ai-lab-assurance-claim?)) => :list
   (list 'claim
         (agentic-ai-lab-assurance-claim-id value)
         (list 'level (agentic-ai-lab-assurance-claim-level value))
@@ -226,7 +226,7 @@
         (list 'failure-state
               (agentic-ai-lab-assurance-claim-failure-state value))))
 
-(def (gate->canonical value)
+(def (gate->canonical (value :~ agentic-ai-lab-assurance-gate-result?)) => :list
   (list 'gate
         (agentic-ai-lab-assurance-gate-result-id value)
         (list 'owner (agentic-ai-lab-assurance-gate-result-owner value))
@@ -235,13 +235,13 @@
               (evidence->canonical
                (agentic-ai-lab-assurance-gate-result-evidence value)))))
 
-(def (abi-decision->canonical value)
+(def (abi-decision->canonical (value :~ agentic-ai-lab-assurance-abi-decision?)) => :list
   (list 'abi-decision
         (list 'version (agentic-ai-lab-assurance-abi-decision-version value))
         (list 'frozen? (agentic-ai-lab-assurance-abi-decision-frozen? value))
         (list 'review (agentic-ai-lab-assurance-abi-decision-review value))))
 
-(def (agentic-ai-lab-release-assurance-manifest-normalize manifest)
+(def (agentic-ai-lab-release-assurance-manifest-normalize (manifest :~ agentic-ai-lab-release-assurance-manifest?)) => :list
   (list +agentic-ai-lab-release-assurance-manifest-schema+
         (list 'release-id
               (agentic-ai-lab-release-assurance-manifest-release-id manifest))
@@ -272,8 +272,8 @@
         (abi-decision->canonical
          (agentic-ai-lab-release-assurance-manifest-abi-decision manifest))))
 
-(def (duplicate-ids values id-of)
-  (let (sorted (assurance-sort values id-of))
+(def (duplicate-ids (vals : :list) (id-of : :procedure))
+  (let (sorted (assurance-sort vals id-of))
     (if (or (null? sorted) (null? (cdr sorted)))
       '()
       (filter-map
@@ -283,17 +283,19 @@
            (and (equal? previous-id current-id) current-id)))
        (map cons sorted (cdr sorted))))))
 
-(def (nonempty-id? value)
-  (or (symbol? value)
-      (and (string? value) (> (string-length value) 0))))
+(def (nonempty-id? value) => :boolean
+  (if (or (symbol? value)
+          (and (string? value) (> (string-length value) 0)))
+    #t
+    #f))
 
-(def (diagnostic code path observed)
+(def (diagnostic (code : :symbol) (path : :list) observed) => :list
   (list (cons 'code code) (cons 'path path) (cons 'observed observed)))
 
 ;;; Validation boundary: accumulate all manifest diagnostics before returning a decision.
 (def (agentic-ai-lab-release-assurance-manifest-validate manifest)
   (let (diagnostics '())
-    (def (reject! code path observed)
+    (def (reject! (code : :symbol) (path : :list) observed)
       (set! diagnostics (cons (diagnostic code path observed) diagnostics)))
     (unless (agentic-ai-lab-release-assurance-manifest? manifest)
       (reject! 'invalid-manifest '(kind) manifest))

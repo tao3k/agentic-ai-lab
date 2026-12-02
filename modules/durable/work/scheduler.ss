@@ -81,7 +81,7 @@
         task-artifact-path: task-p
         task-org-path: task-p)))
 
-(def (default-work-funflow-dag task snapshot)
+(def (default-work-funflow-dag task (snapshot :~ object?))
   (let* ((strategy (opt-ref task 'strategy DurableGovernedStrategy.))
          (dag (funflow-dag-build (.ref snapshot 'dag-nodes) strategy: strategy))
          (cdone (.ref snapshot 'checklist-done))
@@ -98,16 +98,16 @@
         all-checklists-done?: (= cdone ctotal)
         dag)))
 
-(def (index-list items)
+(def (index-list (items : :list))
   (let loop ((rest items) (i 0) (acc '()))
     (if (null? rest)
       (reverse acc)
       (loop (cdr rest) (+ i 1) (cons (list 1 i) acc)))))
 
-(def (run-ascent-work-rules task-id root-done? dag-valid? dag-complete?
+(def (run-ascent-work-rules (task-id : :string) root-done? dag-valid? dag-complete?
                             all-checklists-done? no-open-blockers? no-open-invariants?
-                            already-archived? in-flight-ids pending-effects recovery-ids
-                            ready-ids focused-on-blur? peeked?)
+                            already-archived? (in-flight-ids : :list) (pending-effects : :list) (recovery-ids : :list)
+                            (ready-ids : :list) focused-on-blur? peeked?)
   (let* ((ready-vec (list->vector ready-ids))
          (recov-vec (list->vector recovery-ids))
          (tid-rows '((1)))
@@ -170,7 +170,7 @@
         ready-to-auto-archive?: (pair? (relational-query-name solution 'ready_to_auto_archive))
         tab-visible?: (pair? (relational-query-name solution 'tab_visible)))))
 
-(def (default-work-orchestration-plan task snapshot journal-state)
+(def (default-work-orchestration-plan task (snapshot :~ object?) journal-state)
   (let* ((task-id (.ref snapshot 'task-id))
          (rules (work-effective-rules task (opt-ref snapshot 'rule-overrides #f)))
          (strategy-base (opt-ref task 'strategy DurableGovernedStrategy.))
@@ -223,7 +223,7 @@
         ready-to-auto-archive?: (.ref ascent-facts 'ready-to-auto-archive?)
         tab-visible?: (.ref ascent-facts 'tab-visible?))))
 
-(def (default-project-workbench-tabs owner task-records journal-state peek-set focused-task-id)
+(def (default-project-workbench-tabs owner (task-records : :list) journal-state peek-set focused-task-id)
   (let* ((policy (opt-ref owner 'policy DurableWorkPolicy.))
          (focused-policy (opt-ref policy 'focused-tab-archive 'on-blur))
          (peek-list (if (list? peek-set) peek-set '()))
@@ -314,17 +314,17 @@
 ;;; Fenced Durable Journal Operations (Pure Engine)
 ;;; ---------------------------------------------------------------------------
 
-(def (cas-journal-key task-id node-id)
+(def (cas-journal-key (task-id : :string) node-id) => :string
   (string-append "orchestrator:cas:" task-id ":"
                  (if (symbol? node-id) (symbol->string node-id) node-id)))
 
-(def (archive-journal-key task-id)
+(def (archive-journal-key (task-id : :string)) => :string
   (string-append "orchestrator:archive:" task-id))
 
-(def (reopen-journal-key task-id)
+(def (reopen-journal-key (task-id : :string)) => :string
   (string-append "orchestrator:reopen:" task-id))
 
-(def (durable-work-record-cas! journal task-id node-id fingerprint result-digest)
+(def (durable-work-record-cas! journal (task-id : :string) node-id (fingerprint : :string) result-digest)
   (let* ((key (cas-journal-key task-id node-id))
          (tx-id (string-append key ":" fingerprint))
          (node-symbol (if (symbol? node-id) node-id (string->symbol node-id)))
@@ -337,7 +337,7 @@
     (journal-put-fenced! journal tx-id key entry)
     entry))
 
-(def (durable-work-completed-cas journal task-id dag)
+(def (durable-work-completed-cas journal (task-id : :string) (dag :~ object?))
   (let ((table (make-hash-table-eq)))
     (for-each
      (lambda (node-id)
@@ -347,7 +347,7 @@
      (.ref dag 'node-ids))
     table))
 
-(def (durable-work-commit-archive! journal task snapshot journal-state timestamp)
+(def (durable-work-commit-archive! journal task (snapshot :~ object?) journal-state timestamp)
   (let* ((plan (work-orchestration-plan task snapshot journal-state))
          (task-id (.ref plan 'task-id)))
     (if (not (.ref plan 'ready-to-auto-archive?))
@@ -380,7 +380,7 @@
             receipt
             plan)))))
 
-(def (durable-work-reopen! journal task snapshot timestamp)
+(def (durable-work-reopen! journal task (snapshot :~ object?) timestamp)
   (let* ((task-id (.ref snapshot 'task-id))
          (archived-in-snap? (opt-ref snapshot 'root-archived? #f))
          (archived-in-journal? (and journal (object? (journal-get journal (archive-journal-key task-id))))))

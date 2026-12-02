@@ -58,13 +58,11 @@
 
 ;;; Strand supers follow the same pair-tree convention as flow descriptors so
 ;;; extension-owned strand descriptors can use gerbil-poo C4 composition.
-;; : (-> [Role] [Role])
-(def (flow-strand-descriptor-supers role-supers)
+(def (flow-strand-descriptor-supers (role-supers : :list)) => :list
   (cons flow-strand-descriptor-prototype role-supers))
 
 ;;; Constructor arguments stay symbolic because this layer is a policy catalog:
 ;;; task families and capabilities are matched later by modules and adapters.
-;; : (-> Symbol [Symbol] [Symbol] Symbol Symbol Boolean [Role] FlowStrandDescriptor)
 (def (make-flow-strand-descriptor
       strand-name
       strand-task-families
@@ -73,26 +71,32 @@
       strand-interpreter-owner
       strand-required?
       . maybe-role-supers)
-  (let (role-supers (if (null? maybe-role-supers) '() (car maybe-role-supers)))
-    (poo-core-role-object
-     (slots ((name strand-name)
-             (task-families strand-task-families)
-             (capabilities strand-capabilities)
-             (route strand-route)
-             (interpreter-owner strand-interpreter-owner)
-             (required? strand-required?)
-             (extension-policy 'strand-descriptor)
-             (responsibility
-              (list 'flow-strand
-                    strand-name
-                    strand-route
-                    strand-interpreter-owner))))
-     (supers (flow-strand-descriptor-supers role-supers)))))
+  (using ((strand-name : :symbol)
+          (strand-task-families : :list)
+          (strand-capabilities : :list)
+          (strand-route : :symbol)
+          (strand-interpreter-owner : :symbol)
+          (strand-required? : :boolean))
+    (let (role-supers (if (null? maybe-role-supers) '() (car maybe-role-supers)))
+      (poo-core-role-object
+       (slots ((name strand-name)
+               (task-families strand-task-families)
+               (capabilities strand-capabilities)
+               (route strand-route)
+               (interpreter-owner strand-interpreter-owner)
+               (required? strand-required?)
+               (extension-policy 'strand-descriptor)
+               (responsibility
+                (list 'flow-strand
+                      strand-name
+                      strand-route
+                      strand-interpreter-owner))))
+       (supers (flow-strand-descriptor-supers role-supers))))))
 
-;; : (-> FlowStrandDescriptorCandidate Boolean)
-(def (flow-strand-descriptor? descriptor)
-  (and (object? descriptor)
-       (eq? (.@ descriptor kind) 'flow-strand)))
+(def (flow-strand-descriptor? descriptor) => :boolean
+  (if (and (object? descriptor)
+           (eq? (.@ descriptor kind) 'flow-strand))
+    #t #f))
 
 ;;; Strand registries are immutable POO policy bundles. Extending a registry
 ;;; replaces a same-named strand descriptor, which gives POO extensions a clean
@@ -108,11 +112,10 @@
 
 ;;; Core requirements are registry-level facts, mirroring Funflow's RequiredCore
 ;;; without tying every descriptor to the same backend interpretation contract.
-;; : (-> Symbol [FlowStrandDescriptor] [Symbol] FlowStrandRegistry)
 (def (make-flow-strand-registry
-      registry-name
-      registry-descriptors
-      registry-core-requirements)
+      (registry-name : :symbol)
+      (registry-descriptors : :list)
+      (registry-core-requirements : :list))
   (poo-core-role-object
    (slots ((name registry-name)
            (descriptors registry-descriptors)
@@ -121,10 +124,10 @@
             (list 'flow-strand-registry registry-name))))
    (supers flow-strand-registry-prototype)))
 
-;; : (-> FlowStrandRegistryCandidate Boolean)
-(def (flow-strand-registry? registry)
-  (and (object? registry)
-       (eq? (.@ registry kind) 'flow-strand-registry)))
+(def (flow-strand-registry? registry) => :boolean
+  (if (and (object? registry)
+           (eq? (.@ registry kind) 'flow-strand-registry))
+    #t #f))
 
 ;;; These symbols are the Scheme-side projection of Funflow's RequiredCore:
 ;;; composition/error/caching facts are visible, but execution remains outside.
@@ -187,56 +190,44 @@
 
 ;;; Registry accessors are intentionally shallow: callers inspect the selected
 ;;; strand universe without depending on gerbil-poo slot internals.
-;; : (-> FlowStrandRegistry Symbol)
-(def (flow-strand-registry-name registry)
+(def (flow-strand-registry-name (registry :~ flow-strand-registry?))
   (.@ registry name))
 
-;; : (-> FlowStrandRegistry [FlowStrandDescriptor])
-(def (flow-strand-registry-descriptors registry)
+(def (flow-strand-registry-descriptors (registry :~ flow-strand-registry?))
   (.@ registry descriptors))
 
-;; : (-> FlowStrandRegistry [Symbol])
-(def (flow-strand-registry-core-requirements registry)
+(def (flow-strand-registry-core-requirements (registry :~ flow-strand-registry?))
   (.@ registry core-requirements))
 
 ;;; Descriptor accessors keep strategy and diagnostics code data-driven; they
 ;;; should not infer route or runtime ownership from the strand name.
-;; : (-> FlowStrandDescriptor Symbol)
-(def (flow-strand-name descriptor)
+(def (flow-strand-name (descriptor :~ flow-strand-descriptor?))
   (.@ descriptor name))
 
-;; : (-> FlowStrandDescriptor [Symbol])
-(def (flow-strand-task-families descriptor)
+(def (flow-strand-task-families (descriptor :~ flow-strand-descriptor?))
   (.@ descriptor task-families))
 
-;; : (-> FlowStrandDescriptor [Symbol])
-(def (flow-strand-capabilities descriptor)
+(def (flow-strand-capabilities (descriptor :~ flow-strand-descriptor?))
   (.@ descriptor capabilities))
 
-;; : (-> FlowStrandDescriptor Symbol)
-(def (flow-strand-route descriptor)
+(def (flow-strand-route (descriptor :~ flow-strand-descriptor?))
   (.@ descriptor route))
 
-;; : (-> FlowStrandDescriptor Symbol)
-(def (flow-strand-interpreter-owner descriptor)
+(def (flow-strand-interpreter-owner (descriptor :~ flow-strand-descriptor?))
   (.@ descriptor interpreter-owner))
 
-;; : (-> FlowStrandDescriptor Boolean)
-(def (flow-strand-required? descriptor)
-  (.@ descriptor required?))
+(def (flow-strand-required? (descriptor :~ flow-strand-descriptor?)) => :boolean
+  (if (.@ descriptor required?) #t #f))
 
-;; : (-> FlowStrandDescriptor Symbol)
-(def (flow-strand-extension-policy descriptor)
+(def (flow-strand-extension-policy (descriptor :~ flow-strand-descriptor?))
   (.@ descriptor extension-policy))
 
-;; : (-> FlowStrandDescriptor Symbol Value Value)
-(def (flow-strand-capability descriptor slot default)
+(def (flow-strand-capability (descriptor :~ flow-strand-descriptor?) (slot : :symbol) default)
   (role-slot/default descriptor slot default))
 
 ;;; Lookup stays over descriptor values so extension registries can be tested
 ;;; and inspected before any flow planner consumes them.
-;; : (-> Symbol [FlowStrandDescriptor] MaybeFlowStrandDescriptor)
-(def (find-flow-strand kind descriptors)
+(def (find-flow-strand (kind : :symbol) (descriptors : :list))
   (let (matches
         (filter (lambda (descriptor)
                   (eq? kind (flow-strand-name descriptor)))
@@ -245,8 +236,8 @@
 
 ;;; Same-name replacement is the POO extension point: downstream profiles can
 ;;; refine a strand object without producing duplicate interpreter families.
-;; : (-> [FlowStrandDescriptor] FlowStrandDescriptor [FlowStrandDescriptor])
-(def (flow-strand-descriptors-replace descriptors replacement)
+(def (flow-strand-descriptors-replace (descriptors : :list)
+                                      (replacement :~ flow-strand-descriptor?)) => :list
   (cond
    ((null? descriptors) (list replacement))
    ((eq? (flow-strand-name replacement)
@@ -258,8 +249,8 @@
 
 ;;; Registry extension is value-producing and deterministic; callers decide
 ;;; which registry to pass into category/strategy code.
-;; : (-> FlowStrandRegistry FlowStrandDescriptor FlowStrandRegistry)
-(def (flow-strand-registry-extend registry descriptor)
+(def (flow-strand-registry-extend (registry :~ flow-strand-registry?)
+                                  (descriptor :~ flow-strand-descriptor?))
   (make-flow-strand-registry
    (flow-strand-registry-name registry)
    (flow-strand-descriptors-replace
@@ -280,7 +271,7 @@
 ;;       ;; => registry with deterministic descriptor override order
 ;;       ```
 ;;     %
-(def (flow-strand-registry-merge registry descriptors)
+(def (flow-strand-registry-merge (registry :~ flow-strand-registry?) (descriptors : :list))
   (if (null? descriptors)
     registry
     (let ((base-seen (make-hash-table))
@@ -298,7 +289,7 @@
                (hash-put! base-first key descriptor))
              #f)))
        (flow-strand-registry-descriptors registry))
-      (def (finish-existing/rev remaining result-rev)
+      (def (finish-existing/rev (remaining : :list) (result-rev : :list)) => :list
         (if (null? remaining)
           result-rev
           (let* ((descriptor (car remaining))
@@ -313,14 +304,14 @@
             (finish-existing/rev
              (cdr remaining)
              (cons next-descriptor result-rev)))))
-      (def (finish-new/rev remaining-new-keys result-rev)
+      (def (finish-new/rev (remaining-new-keys : :list) (result-rev : :list)) => :list
         (if (null? remaining-new-keys)
           result-rev
           (finish-new/rev
            (cdr remaining-new-keys)
            (cons (hash-get overrides (car remaining-new-keys))
                  result-rev))))
-      (def (finish new-keys)
+      (def (finish (new-keys : :list))
         (make-flow-strand-registry
          (flow-strand-registry-name registry)
          (reverse
@@ -362,8 +353,7 @@
   (fields ((registry (flow-strand-registry-name registry))
            (kind kind))))
 
-;; : (-> FlowStrandRegistry Symbol FlowStrandDescriptor)
-(def (flow-strand-for-kind-in registry kind)
+(def (flow-strand-for-kind-in (registry :~ flow-strand-registry?) (kind : :symbol))
   (let ((descriptor (find-flow-strand
                      kind
                      (flow-strand-registry-descriptors registry))))
@@ -377,12 +367,10 @@
 
 ;;; The default lookup is a convenience for core Funflow-compatible strands;
 ;;; extension code should use the explicit registry variant.
-;; : (-> Symbol FlowStrandDescriptor)
-(def (flow-strand-for-kind kind)
+(def (flow-strand-for-kind (kind : :symbol))
   (flow-strand-for-kind-in default-flow-strand-registry kind))
 
-;; : (-> FlowStrandRegistry [Symbol])
-(def (flow-strand-names registry)
+(def (flow-strand-names (registry :~ flow-strand-registry?)) => :list
   (map flow-strand-name
        (flow-strand-registry-descriptors registry)))
 
@@ -400,8 +388,7 @@
            (required? (flow-strand-required? descriptor))
            (extension-policy (flow-strand-extension-policy descriptor)))))
 
-;; : (-> [FlowStrandDescriptor] [Alist])
-(def (flow-strand-descriptors->alists descriptors)
+(def (flow-strand-descriptors->alists (descriptors : :list)) => :list
   (map flow-strand-descriptor->alist descriptors))
 
 ;;; The snapshot is for docs, tests, and runtime-manifest discovery. It exposes

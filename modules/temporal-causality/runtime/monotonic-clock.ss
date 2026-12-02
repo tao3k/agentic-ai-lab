@@ -13,7 +13,7 @@ prelude: :gerbil/core
 
 (C-declare "#include <stdio.h>\n#include <string.h>\n#ifdef __APPLE__\n#include <sys/types.h>\n#include <sys/sysctl.h>\n#endif\nstatic char *context_boot_id(void) { static char id[128];\n#ifdef __APPLE__\nsize_t n=sizeof(id); if(sysctlbyname(\"kern.bootsessionuuid\",id,&n,NULL,0)) return NULL;\n#else\nFILE *f=fopen(\"/proc/sys/kernel/random/boot_id\",\"r\"); if(!f) return NULL; if(!fgets(id,sizeof(id),f)){fclose(f);return NULL;} fclose(f);\n#endif\nid[strcspn(id,\"\\r\\n\")]=0; return id; }")
 (def-C-lambda os-boot-id () char-string "context_boot_id")
-(def (runtime-boot-identity)
+(def (runtime-boot-identity) => :string
   (let (value (os-boot-id))
     (unless (and (string? value) (< 0 (string-length value) 128)) (error "Boot identity unavailable"))
     (string-copy value)))

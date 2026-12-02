@@ -21,7 +21,7 @@
       (facet facet-value) (path path-value) (key key-value)
       (semantic-value value)))
 
-(def (agentic-ai-lab-organization-shadow-profile entries-value)
+(def (agentic-ai-lab-organization-shadow-profile (entries-value : :list))
   (.o (kind 'agentic-ai-lab.organization-shadow-profile.draft.1)
       (entries entries-value)))
 
@@ -30,30 +30,32 @@
     (write value port)
     (get-output-string port)))
 
-(def (shadow-fact-identity fact)
+(def (shadow-fact-identity fact) => :list
   (list (.ref fact 'facet) (.ref fact 'path) (.ref fact 'key)))
 
-(def (shadow-fact<? left right)
+(def (shadow-fact<? left right) => :boolean
   (string<? (shadow-write (shadow-fact-identity left))
             (shadow-write (shadow-fact-identity right))))
 
-(def (shadow-sort facts)
+(def (shadow-sort (facts : :list))
   (list-sort shadow-fact<? (append facts '())))
 
-(def (shadow-valid-facet? facet)
-  (memq facet +shadow-facet-order+))
+(def (shadow-valid-facet? facet) => :boolean
+  (if (memq facet +shadow-facet-order+) #t #f))
 
-(def (shadow-value-admissible? value)
-  (or (null? value) (symbol? value) (string? value)
-      (boolean? value) (number? value) (pair? value)))
+(def (shadow-value-admissible? value) => :boolean
+  (if (or (null? value) (symbol? value) (string? value)
+          (boolean? value) (number? value) (pair? value))
+    #t #f))
 
-(def (shadow-valid-fact? fact)
-  (with-catch
-   (lambda (_failure) #f)
-   (lambda ()
-     (and (shadow-valid-facet? (.ref fact 'facet))
-          (pair? (.ref fact 'path))
-          (shadow-value-admissible? (.ref fact 'semantic-value))))))
+(def (shadow-valid-fact? fact) => :boolean
+  (if (with-catch
+       (lambda (_failure) #f)
+       (lambda ()
+         (and (shadow-valid-facet? (.ref fact 'facet))
+              (pair? (.ref fact 'path))
+              (shadow-value-admissible? (.ref fact 'semantic-value)))))
+    #t #f))
 
 (def (shadow-facet-rank facet)
   (let (ranked-tail (memq facet +shadow-facet-order+))
@@ -61,13 +63,13 @@
       (- (length +shadow-facet-order+) (length ranked-tail))
       99)))
 
-(def (shadow-section-facts facet section values)
+(def (shadow-section-facts (facet : :symbol) (section : :symbol) (vals : :list)) => :list
   (map (lambda (value)
          (agentic-ai-lab-organization-shadow-fact
           facet (list section value) 'value value))
-       values))
+       vals))
 
-(def (shadow-facet-facts canonical)
+(def (shadow-facet-facts (canonical : :list)) => :list
   (let ((facet (car canonical))
         (schema (cadr canonical))
         (entities (caddr canonical))
@@ -92,15 +94,16 @@
                               (list-ref canonical 5)
                               (list-ref canonical 6)))))))
 
-(def (agentic-ai-lab-organization-shadow-profile/all facts)
+(def (agentic-ai-lab-organization-shadow-profile/all (facts : :list))
   (agentic-ai-lab-organization-shadow-profile
    (map (lambda (fact) (list (.ref fact 'facet) (.ref fact 'path))) facts)))
 
-(def (shadow-profile-covers? profile fact)
-  (member (list (.ref fact 'facet) (.ref fact 'path))
-          (.ref profile 'entries)))
+(def (shadow-profile-covers? profile fact) => :boolean
+  (if (member (list (.ref fact 'facet) (.ref fact 'path))
+              (.ref profile 'entries))
+    #t #f))
 
-(def (shadow-duplicate-identities facts)
+(def (shadow-duplicate-identities (facts : :list)) => :list
   (let (previous+duplicates
         (foldl
          (lambda (fact state)
@@ -115,14 +118,15 @@
          (shadow-sort facts)))
     (reverse (cdr previous+duplicates))))
 
-(def (shadow-diagnostic code-value path-value expected-value observed-value)
+(def (shadow-diagnostic (code-value : :symbol) path-value expected-value observed-value)
   (.o (kind 'agentic-ai-lab.organization-shadow-diagnostic.draft.1)
       (code code-value) (path path-value)
       (expected expected-value) (observed observed-value)))
 
-(def (shadow-receipt state-value accepted-value? equivalent-value?
-                     compared-value matched-value missing-current-value
-                     missing-bundle-value mismatches-value diagnostics-value)
+(def (shadow-receipt state-value (accepted-value? : :boolean) (equivalent-value? : :boolean)
+                     (compared-value : :list) (matched-value : :list)
+                     (missing-current-value : :list) (missing-bundle-value : :list)
+                     (mismatches-value : :list) (diagnostics-value : :list))
   (.o (kind 'agentic-ai-lab.organization-bundle-shadow-receipt)
       (schema +agentic-ai-lab-organization-shadow-receipt-schema+)
       (bundle-identity (.ref state-value 'identity))
@@ -136,7 +140,7 @@
       (v1-conformant? #f) (diagnostics diagnostics-value)))
 
 ;;; Comparison boundary: report duplicate, missing, and mismatched facts without mutating shadow state.
-(def (agentic-ai-lab-organization-bundle-shadow-compare state current-facts profile)
+(def (agentic-ai-lab-organization-bundle-shadow-compare state (current-facts : :list) profile)
   (let* ((bundle-facts (agentic-ai-lab-organization-bundle-shadow-facts state))
          (all-facts (append current-facts bundle-facts))
          (profile-entry-index

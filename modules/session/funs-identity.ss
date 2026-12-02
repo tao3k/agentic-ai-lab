@@ -9,7 +9,7 @@
 ;;; The owner supplies a persisted creation key (for example, its creation nonce).
 ;;; Distinct Sessions require distinct keys even when their task/scope is equal.
 ;;; Source edits change Context bindings, while this identity remains stable.
-(def (agentic-ai-lab-session-identity namespace creation-key)
+(def (agentic-ai-lab-session-identity namespace creation-key) => :string
   (unless (and (string? namespace)
                (< 0 (string-length namespace) 257)
                (string? creation-key)

@@ -16,13 +16,13 @@
         work-extend!
         work-handover!)
 
-(def (claim-journal-key task-id node-id)
+(def (claim-journal-key (task-id : :string) (node-id : :string)) => :string
   (string-append "orchestrator:claim:" task-id ":" node-id))
 
-(def (work-find-claim claims node-id)
+(def (work-find-claim (claims : :list) (node-id : :string))
   (find (lambda (c) (equal? (.ref c 'node-id) node-id)) claims))
 
-(def (replace-or-append-claim claims next-claim)
+(def (replace-or-append-claim (claims : :list) next-claim)
   (let ((nid (.ref next-claim 'node-id)))
     (append (filter (lambda (c) (not (equal? (.ref c 'node-id) nid))) claims)
             (list next-claim))))

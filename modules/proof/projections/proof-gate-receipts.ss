@@ -17,22 +17,19 @@
         agentic-ai-lab-langgraph-user-interface-proof-receipts
         agentic-ai-lab-langgraph-user-interface-proof-gate-bundle)
 
-;; : (-> Symbol Alist Object)
-(def (agentic-ai-lab-proof-receipt-ref key receipt)
+(def (agentic-ai-lab-proof-receipt-ref (key : :symbol) (receipt : :list))
   (let ((entry (assq key receipt)))
     (if entry
       (cdr entry)
       (error "missing proof receipt key" key receipt))))
 
-;; : (-> Symbol Alist Object Object)
-(def (agentic-ai-lab-proof-receipt-ref/default key receipt default)
+(def (agentic-ai-lab-proof-receipt-ref/default (key : :symbol) (receipt : :list) default)
   (let ((entry (assq key receipt)))
     (if entry
       (cdr entry)
       default)))
 
-;; : (-> Alist Object)
-(def (agentic-ai-lab-composition-receipt-rejection receipt)
+(def (agentic-ai-lab-composition-receipt-rejection (receipt : :list))
   (let ((explicit (agentic-ai-lab-proof-receipt-ref/default 'rejection receipt #f)))
     (if explicit
       explicit
@@ -49,8 +46,7 @@
         'runtime-execution)
        (else #f)))))
 
-;; : (-> Alist Object)
-(def (agentic-ai-lab-scenario-gap-receipt-rejection receipt)
+(def (agentic-ai-lab-scenario-gap-receipt-rejection (receipt : :list))
   (let ((explicit (agentic-ai-lab-proof-receipt-ref/default 'rejection receipt #f)))
     (if explicit
       explicit
@@ -60,8 +56,7 @@
        ((not (agentic-ai-lab-proof-receipt-ref 'accepted-ok receipt)) 'accepted)
        (else #f)))))
 
-;; : (-> Alist Object)
-(def (agentic-ai-lab-control-plane-handoff-receipt-rejection receipt)
+(def (agentic-ai-lab-control-plane-handoff-receipt-rejection (receipt : :list))
   (let ((explicit (agentic-ai-lab-proof-receipt-ref/default 'rejection receipt #f)))
     (if explicit
       explicit
@@ -78,8 +73,7 @@
         'artifacts)
        (else #f)))))
 
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-composition-receipt->proof-facts receipt)
+(def (agentic-ai-lab-composition-receipt->proof-facts (receipt : :list))
   (agentic-ai-lab-composition-contract->proof-facts
    (agentic-ai-lab-proof-receipt-ref 'fact-id receipt)
    (agentic-ai-lab-proof-receipt-ref 'profile-refs-ok receipt)
@@ -89,8 +83,7 @@
    (agentic-ai-lab-proof-receipt-ref 'no-runtime-execution receipt)
    (agentic-ai-lab-composition-receipt-rejection receipt)))
 
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-scenario-gap-receipt->proof-facts receipt)
+(def (agentic-ai-lab-scenario-gap-receipt->proof-facts (receipt : :list))
   (agentic-ai-lab-scenario-gap-runtime-contract->proof-facts
    (agentic-ai-lab-proof-receipt-ref 'fact-id receipt)
    (agentic-ai-lab-proof-receipt-ref 'plan-ok receipt)
@@ -98,8 +91,7 @@
    (agentic-ai-lab-proof-receipt-ref 'accepted-ok receipt)
    (agentic-ai-lab-scenario-gap-receipt-rejection receipt)))
 
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-control-plane-handoff-receipt->proof-facts receipt)
+(def (agentic-ai-lab-control-plane-handoff-receipt->proof-facts (receipt : :list))
   (agentic-ai-lab-control-plane-handoff-contract->proof-facts
    (agentic-ai-lab-proof-receipt-ref 'fact-id receipt)
    (agentic-ai-lab-proof-receipt-ref 'policy-ready receipt)
@@ -110,8 +102,7 @@
    (agentic-ai-lab-proof-receipt-ref 'artifacts-declared receipt)
    (agentic-ai-lab-control-plane-handoff-receipt-rejection receipt)))
 
-;; : (-> Alist Alist)
-(def (agentic-ai-lab-proof-gate-receipts->bundle receipts)
+(def (agentic-ai-lab-proof-gate-receipts->bundle (receipts : :list)) => :list
   (agentic-ai-lab-proof-gate-bundle
    (agentic-ai-lab-composition-receipt->proof-facts
     (agentic-ai-lab-proof-receipt-ref 'composition receipts))
@@ -120,8 +111,7 @@
    (agentic-ai-lab-control-plane-handoff-receipt->proof-facts
     (agentic-ai-lab-proof-receipt-ref 'handoff receipts))))
 
-;; : (-> Alist)
-(def (agentic-ai-lab-langgraph-user-interface-proof-receipts)
+(def (agentic-ai-lab-langgraph-user-interface-proof-receipts) => :list
   (list (cons 'schema 'agentic-ai-lab.user-interface.langgraph.proof-receipts)
         (cons 'composition
               (list (cons 'fact-id 'langgraph-user-interface-composition)
@@ -144,7 +134,6 @@
                     (cons 'execution-deferred #t)
                     (cons 'artifacts-declared #t)))))
 
-;; : (-> Alist)
-(def (agentic-ai-lab-langgraph-user-interface-proof-gate-bundle)
+(def (agentic-ai-lab-langgraph-user-interface-proof-gate-bundle) => :list
   (agentic-ai-lab-proof-gate-receipts->bundle
    (agentic-ai-lab-langgraph-user-interface-proof-receipts)))

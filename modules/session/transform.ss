@@ -12,7 +12,7 @@
         :tao3k/agentic-ai-lab/modules/session/objects)
 
 
-(export agentic-ai-lab-session-transform
+(export agentic-ai-lab-session-memory-receipt-record agentic-ai-lab-session-transform
         agentic-ai-lab-session-transform?
         agentic-ai-lab-session-transform-name
         agentic-ai-lab-session-transform-intent
@@ -60,44 +60,41 @@
   transparent: #t
   final: #t)
 
-;; : (-> PooSessionMemoryReceipt Symbol Datum)
-(def (agentic-ai-lab-session-memory-receipt-ref receipt key)
+(def (agentic-ai-lab-session-memory-receipt-ref receipt (key : :symbol))
   (if (agentic-ai-lab-session-memory-receipt-record? receipt)
-    (case key
-      ((kind) (agentic-ai-lab-session-memory-receipt-record-kind receipt))
-      ((schema) (agentic-ai-lab-session-memory-receipt-record-schema receipt))
-      ((intent-name)
-       (agentic-ai-lab-session-memory-receipt-record-intent-name receipt))
-      ((store-ref) (agentic-ai-lab-session-memory-receipt-record-store-ref receipt))
-      ((scope) (agentic-ai-lab-session-memory-receipt-record-scope receipt))
-      ((recall) (agentic-ai-lab-session-memory-receipt-record-recall receipt))
-      ((commit-policy)
-       (agentic-ai-lab-session-memory-receipt-record-commit-policy receipt))
-      ((transform-name)
-       (agentic-ai-lab-session-memory-receipt-record-transform-name receipt))
-      ((source-session-id)
-       (agentic-ai-lab-session-memory-receipt-record-source-session-id receipt))
-      ((derived-session-id)
-       (agentic-ai-lab-session-memory-receipt-record-derived-session-id receipt))
-      ((runtime-owner)
-       (agentic-ai-lab-session-memory-receipt-record-runtime-owner receipt))
-      ((handoff-required)
-       (agentic-ai-lab-session-memory-receipt-record-handoff-required receipt))
-      ((descriptor-realized?)
-       (agentic-ai-lab-session-memory-receipt-record-descriptor-realized? receipt))
-      ((runtime-executed)
-       (agentic-ai-lab-session-memory-receipt-record-runtime-executed receipt))
-      ((metadata) (agentic-ai-lab-session-memory-receipt-record-metadata receipt))
-      (else #f))
+    (using (receipt :- agentic-ai-lab-session-memory-receipt-record)
+      (case key
+        ((kind) (agentic-ai-lab-session-memory-receipt-record-kind receipt))
+        ((schema) (agentic-ai-lab-session-memory-receipt-record-schema receipt))
+        ((intent-name)
+         (agentic-ai-lab-session-memory-receipt-record-intent-name receipt))
+        ((store-ref) (agentic-ai-lab-session-memory-receipt-record-store-ref receipt))
+        ((scope) (agentic-ai-lab-session-memory-receipt-record-scope receipt))
+        ((recall) (agentic-ai-lab-session-memory-receipt-record-recall receipt))
+        ((commit-policy)
+         (agentic-ai-lab-session-memory-receipt-record-commit-policy receipt))
+        ((transform-name)
+         (agentic-ai-lab-session-memory-receipt-record-transform-name receipt))
+        ((source-session-id)
+         (agentic-ai-lab-session-memory-receipt-record-source-session-id receipt))
+        ((derived-session-id)
+         (agentic-ai-lab-session-memory-receipt-record-derived-session-id receipt))
+        ((runtime-owner)
+         (agentic-ai-lab-session-memory-receipt-record-runtime-owner receipt))
+        ((handoff-required)
+         (agentic-ai-lab-session-memory-receipt-record-handoff-required receipt))
+        ((descriptor-realized?)
+         (agentic-ai-lab-session-memory-receipt-record-descriptor-realized? receipt))
+        ((runtime-executed)
+         (agentic-ai-lab-session-memory-receipt-record-runtime-executed receipt))
+        ((metadata) (agentic-ai-lab-session-memory-receipt-record-metadata receipt))
+        (else #f)))
     (.ref receipt key)))
 
-;; : (-> SessionMemoryKeyCandidate Boolean)
-;; | type SessionMemoryKeyCandidate = (U Symbol String)
-(def (agentic-ai-lab-session-memory-key? value)
-  (or (symbol? value) (string? value)))
+(def (agentic-ai-lab-session-memory-key? value) => :boolean
+  (if (or (symbol? value) (string? value)) #t #f))
 
-;; : (-> Alist Alist Alist)
-(def (agentic-ai-lab-session-transform-rows/tail rows tail)
+(def (agentic-ai-lab-session-transform-rows/tail (rows : :list) tail)
   (foldr cons tail rows))
 
 ;;; Boundary: callers provide explicit field pairs and the runtime function
@@ -106,23 +103,20 @@
 (def (agentic-ai-lab-session-transform-field-rows/tail tail . rows)
   (agentic-ai-lab-session-transform-rows/tail rows tail))
 
-;; : (-> Symbol Alist Alist)
-(def (agentic-ai-lab-session-transform-declaration-metadata/tail declared-by tail)
+(def (agentic-ai-lab-session-transform-declaration-metadata/tail (declared-by : :symbol) tail)
   (agentic-ai-lab-session-transform-field-rows/tail
    tail
    (cons 'declared-by declared-by)
    (cons 'runtime-executed #f)))
 
-;; : (-> Symbol Alist Alist)
-(def (agentic-ai-lab-session-transform-lineage-metadata/tail transform-name tail)
+(def (agentic-ai-lab-session-transform-lineage-metadata/tail (transform-name : :symbol) tail)
   (agentic-ai-lab-session-transform-field-rows/tail
    tail
    (cons 'transform-name transform-name)))
 
-;; : (-> Symbol Symbol Fixnum Alist Alist)
-(def (agentic-ai-lab-session-transform-derived-metadata/tail transform-name
-                                                        source-session-id
-                                                        memory-intent-count
+(def (agentic-ai-lab-session-transform-derived-metadata/tail (transform-name : :symbol)
+                                                        (source-session-id : :symbol)
+                                                        (memory-intent-count : :fixnum)
                                                         tail)
   (agentic-ai-lab-session-transform-field-rows/tail
    tail
@@ -179,50 +173,7 @@
           (cons 'runtime-executed #f)
           (cons 'metadata metadata-value))))
 
-;;; Boundary: session memory intent ref is the policy-visible edge for policy
-;;; behavior, keeping validation, lookup, or projection responsibilities
-;;; centralized for callers.
-;; : (-> PooSessionMemoryIntent Symbol Value Value)
-;; : (-> SessionMemoryIntentCandidate Boolean)
-;; | type SessionMemoryIntentCandidate = (U PooSessionMemoryIntent Alist POOObject)
-;; : (-> PooSessionMemoryIntent Symbol)
-;; : (-> PooSessionMemoryIntent Symbol)
-;; : (-> PooSessionMemoryIntent Symbol)
-;; : (-> PooSessionMemoryIntent [Symbol/String])
-;; : (-> PooSessionMemoryIntent Symbol)
-;; : (-> PooSessionMemoryIntent String)
-;; : (-> PooSessionMemoryIntent Alist)
-;; : (-> PooSessionMemoryIntent Alist)
-;; agentic-ai-lab-session-memory-intent-handoff-bundle
-;;   : (-> [PooSessionMemoryIntent] (Cons [Alist] Fixnum))
-;;   | doc m%
-;;       Project memory intents into report-only handoff rows while returning
-;;       the row count in the same public bundle protocol.
-;;
-;;       # Examples
-;;       ```scheme
-;;       (agentic-ai-lab-session-memory-intent-handoff-bundle intents)
-;;       ;; => (handoff-rows . count)
-;;       ```
-;;     %
-;; : (-> [PooSessionMemoryIntent] [Alist] Fixnum (Cons [Alist] Fixnum))
-;; : (-> [PooSessionMemoryIntent] (Cons [Alist] Fixnum))
-;; agentic-ai-lab-session-memory-intent-count
-;;   : (-> [PooSessionMemoryIntent] Fixnum)
-;;   | doc m%
-;;       Return the cardinality of memory intents when callers do not need to
-;;       allocate handoff rows.
-;;
-;;       # Examples
-;;       ```scheme
-;;       (agentic-ai-lab-session-memory-intent-count intents)
-;;       ;; => count
-;;       ```
-;;     %
-;; : (-> [PooSessionMemoryIntent] Fixnum)
-;; : (-> [PooSessionTransformOption] (Cons Alist [PooSessionMemoryIntent]))
-;; | type PooSessionTransformOption = (U Alist PooSessionMemoryIntent)
-(def (agentic-ai-lab-session-transform-options options)
+(def (agentic-ai-lab-session-transform-options (options : :list))
   (cond
    ((null? options)
     (cons '() '()))
@@ -301,45 +252,38 @@
       (cons 'runtime-executed #f)
       (cons 'metadata metadata-value)))))
 
-;; : (-> POOObject Boolean)
-(def (agentic-ai-lab-session-transform? value)
-  (and (object? value)
-       (eq? (.ref value 'kind) 'agentic-ai-lab.session.transform)))
+(def (agentic-ai-lab-session-transform? value) => :boolean
+  (if (and (object? value)
+           (eq? (.ref value 'kind) 'agentic-ai-lab.session.transform))
+    #t
+    #f))
 
-;; : (-> PooSessionTransform Symbol)
-(def (agentic-ai-lab-session-transform-name transform)
+(def (agentic-ai-lab-session-transform-name (transform :~ object?))
   (.ref transform 'transform-name))
 
-;; : (-> PooSessionTransform Symbol)
-(def (agentic-ai-lab-session-transform-intent transform)
+(def (agentic-ai-lab-session-transform-intent (transform :~ object?))
   (.ref transform 'intent))
 
-;; : (-> PooSessionTransform String)
-(def (agentic-ai-lab-session-transform-description transform)
+(def (agentic-ai-lab-session-transform-description (transform :~ object?))
   (.ref transform 'description))
 
-;; : (-> PooSessionTransform [Symbol])
-(def (agentic-ai-lab-session-transform-capabilities transform)
+(def (agentic-ai-lab-session-transform-capabilities (transform :~ object?))
   (.ref transform 'capabilities))
 
-;; : (-> PooSessionTransform String)
-(def (agentic-ai-lab-session-transform-runtime-owner transform)
+(def (agentic-ai-lab-session-transform-runtime-owner (transform :~ object?))
   (.ref transform 'runtime-owner))
 
-;; : (-> PooSessionTransform Alist)
-(def (agentic-ai-lab-session-transform-metadata transform)
+(def (agentic-ai-lab-session-transform-metadata (transform :~ object?))
   (.ref transform 'metadata))
 
-;; : (-> PooSessionTransform [PooSessionMemoryIntent])
-(def (agentic-ai-lab-session-transform-memory-intents transform)
+(def (agentic-ai-lab-session-transform-memory-intents (transform :~ object?))
   (.ref transform 'memory-intents))
 
 ;;; Handoff intent is the runtime-facing summary. It is plain data so Marlin can
 ;;; consume it without traversing nested POO objects.
-;; : (-> PooSessionTransform PooSession PooSession Alist)
-(def (agentic-ai-lab-session-transform-handoff-intent transform
-                                                source-session
-                                                derived-session)
+(def (agentic-ai-lab-session-transform-handoff-intent (transform :~ object?)
+                                                (source-session :~ object?)
+                                                (derived-session :~ object?)) => :list
   (let* ((memory-intents-value
           (agentic-ai-lab-session-transform-memory-intents transform))
          (memory-handoff-bundle
@@ -370,11 +314,10 @@
 
 ;;; Runtime memory effects stay behind the handoff. The receipt records what
 ;;; would be recalled or committed by the runtime owner.
-;; : (-> PooSessionMemoryIntent PooSessionTransform PooSession PooSession PooSessionMemoryReceipt)
 (def (agentic-ai-lab-session-memory-receipt-row memory-intent
-                                          transform
-                                          source-session
-                                          derived-session)
+                                          (transform :~ object?)
+                                          (source-session :~ object?)
+                                          (derived-session :~ object?)) => :list
   (list
    (cons 'kind 'agentic-ai-lab.session.memory.receipt)
    (cons 'schema 'agentic-ai-lab.modules.session.memory.receipt.v1)
@@ -395,7 +338,6 @@
    (cons 'metadata (agentic-ai-lab-session-memory-intent-metadata memory-intent))))
 
 ;; agentic-ai-lab-session-memory-receipt-row-bundle
-;;   : (-> [PooSessionMemoryIntent] PooSessionTransform PooSession PooSession (Cons [Alist] Fixnum))
 ;;   | doc m%
 ;;       Project memory intents into receipt rows for a derived session and
 ;;       return the row count with the same bundle protocol.
@@ -406,13 +348,12 @@
 ;;       ;; => (receipt-rows . count)
 ;;       ```
 ;;     %
-;; : (-> [PooSessionMemoryIntent] PooSessionTransform PooSession PooSession [Alist] Fixnum (Cons [Alist] Fixnum))
-(def (agentic-ai-lab-session-memory-receipt-row-bundle/rev memory-intents
-                                                        transform
-                                                        source-session
-                                                        derived-session
-                                                        rows-rev
-                                                        count)
+(def (agentic-ai-lab-session-memory-receipt-row-bundle/rev (memory-intents : :list)
+                                                        (transform :~ object?)
+                                                        (source-session :~ object?)
+                                                        (derived-session :~ object?)
+                                                        (rows-rev : :list)
+                                                        (count : :fixnum))
   (if (null? memory-intents)
     (cons rows-rev count)
     (agentic-ai-lab-session-memory-receipt-row-bundle/rev
@@ -428,11 +369,10 @@
            rows-rev)
      (fx+ count 1))))
 
-;; : (-> [PooSessionMemoryIntent] PooSessionTransform PooSession PooSession (Cons [Alist] Fixnum))
-(def (agentic-ai-lab-session-memory-receipt-row-bundle memory-intents
-                                                 transform
-                                                 source-session
-                                                 derived-session)
+(def (agentic-ai-lab-session-memory-receipt-row-bundle (memory-intents : :list)
+                                                 (transform :~ object?)
+                                                 (source-session :~ object?)
+                                                 (derived-session :~ object?)) => :pair
   (let (bundle
         (agentic-ai-lab-session-memory-receipt-row-bundle/rev
          memory-intents
@@ -443,8 +383,7 @@
          0))
     (cons (reverse (car bundle)) (cdr bundle))))
 
-;; : (-> Alist PooSessionMemoryReceipt)
-(def (agentic-ai-lab-session-memory-receipt-row->object row)
+(def (agentic-ai-lab-session-memory-receipt-row->object (row : :list)) => agentic-ai-lab-session-memory-receipt-record
   (make-agentic-ai-lab-session-memory-receipt-record
    (agentic-ai-lab-session-alist-ref row 'kind #f)
    (agentic-ai-lab-session-alist-ref row 'schema #f)
@@ -462,11 +401,10 @@
    (agentic-ai-lab-session-alist-ref row 'runtime-executed #f)
    (agentic-ai-lab-session-alist-ref row 'metadata '())))
 
-;; : (-> PooSessionMemoryIntent PooSessionTransform PooSession PooSession PooSessionMemoryReceipt)
 (def (agentic-ai-lab-session-memory-receipt memory-intent
-                                      transform
-                                      source-session
-                                      derived-session)
+                                      (transform :~ object?)
+                                      (source-session :~ object?)
+                                      (derived-session :~ object?)) => agentic-ai-lab-session-memory-receipt-record
   (agentic-ai-lab-session-memory-receipt-row->object
    (agentic-ai-lab-session-memory-receipt-row
     memory-intent
@@ -474,8 +412,7 @@
     source-session
     derived-session)))
 
-;; : (-> [Alist] [PooSessionMemoryReceipt])
-(def (agentic-ai-lab-session-memory-receipt-rows->objects rows)
+(def (agentic-ai-lab-session-memory-receipt-rows->objects (rows : :list))
   (cond
    ((null? rows) '())
    (else
@@ -600,13 +537,13 @@
       (cons 'runtime-executed #f)
       (cons 'metadata metadata-value)))))
 
-;; : (-> POOObject Boolean)
-(def (agentic-ai-lab-session-transform-receipt? value)
-  (and (object? value)
-       (eq? (.ref value 'kind) 'agentic-ai-lab.session.transform.receipt)))
+(def (agentic-ai-lab-session-transform-receipt? value) => :boolean
+  (if (and (object? value)
+           (eq? (.ref value 'kind) 'agentic-ai-lab.session.transform.receipt))
+    #t
+    #f))
 
-;; : (-> PooSessionTransformReceipt PooSession)
-(def (agentic-ai-lab-session-transform-receipt-derived-session receipt)
+(def (agentic-ai-lab-session-transform-receipt-derived-session (receipt :~ object?))
   (let ((derived-session-id (.ref receipt 'derived-session-id))
         (parent-session-ids (.ref receipt 'parent-session-ids)))
     (agentic-ai-lab-session-value
@@ -627,12 +564,10 @@
          placement-runtime-executed: #f)
      (.ref receipt 'derived-session-metadata))))
 
-;; : (-> PooSessionTransformReceipt Alist)
-(def (agentic-ai-lab-session-transform-receipt-handoff-intent receipt)
+(def (agentic-ai-lab-session-transform-receipt-handoff-intent (receipt :~ object?))
   (.ref receipt 'handoff-intent))
 
 ;; agentic-ai-lab-session-transform-receipt-memory-receipts
-;;   : (-> PooSessionTransformReceipt [PooSessionMemoryReceipt])
 ;;   | doc m%
 ;;       Materialize receipt rows from an inert transform receipt as POO memory
 ;;       receipt objects for downstream inspection.
@@ -643,16 +578,16 @@
 ;;       ;; => memory-receipt-objects
 ;;       ```
 ;;     %
-;; : (-> PooSessionTransformReceipt [PooSessionMemoryReceipt])
-(def (agentic-ai-lab-session-transform-receipt-memory-receipts receipt)
+(def (agentic-ai-lab-session-transform-receipt-memory-receipts (receipt :~ object?))
   (agentic-ai-lab-session-memory-receipt-rows->objects
    (.ref receipt 'memory-receipts)))
 
-;; : (-> POOObject Boolean)
-(def (agentic-ai-lab-session-memory-receipt? value)
-  (or (agentic-ai-lab-session-memory-receipt-record? value)
-      (and (object? value)
-           (eq? (.ref value 'kind) 'agentic-ai-lab.session.memory.receipt))))
+(def (agentic-ai-lab-session-memory-receipt? value) => :boolean
+  (if (or (agentic-ai-lab-session-memory-receipt-record? value)
+          (and (object? value)
+               (eq? (.ref value 'kind) 'agentic-ai-lab.session.memory.receipt)))
+    #t
+    #f))
 
 ;; : (-> PooSessionMemoryReceipt Symbol)
 (def (agentic-ai-lab-session-memory-receipt-name receipt)

@@ -33,7 +33,7 @@
                  temporal-evidence-verdicts temporal-verify))
 (export semantic-call)
 
-(def (required object key)
+(def (required (object :~ hash-table?) (key : :string))
   (or (hash-get object key) (error "missing semantic field" key)))
 (def (identity value)
   (unless (and (string? value) (< 0 (string-length value) 129))
@@ -52,7 +52,7 @@
          (cons 'between (map (lambda (x) (if (equal? x "unknown") 'unknown x))
                              (cdr value))))
         (else value)))
-(def (temporal-call object)
+(def (temporal-call (object :~ hash-table?))
   (let* ((l (required object "lens")) (s (required object "source"))
          (_bounds
           (unless (and (hash-table? l) (hash-table? s)
@@ -93,7 +93,7 @@
           (verification (symbol->string (temporal-verify lens source root answer)))
           (evidence (wire (temporal-evidence-verdicts answer))))))
 
-(def (row-difference expected observed index)
+(def (row-difference (expected : :list) (observed : :list) (index : :fixnum))
   (cond ((equal? expected observed) #f)
         ((null? observed)
          (hash (kind "missing-row") (index index) (expected (car expected))))
@@ -104,7 +104,7 @@
         (else (hash (kind "row-mismatch") (index index)
                     (expected (car expected)) (observed (car observed))))))
 
-(def (temporal-observe object payload)
+(def (temporal-observe (object :~ hash-table?) (payload : :string))
   (let* ((answer (temporal-call (required object "task")))
          (candidate (required object "candidate"))
          (valid (and (hash-table? candidate) (= (hash-length candidate) 2)
@@ -125,7 +125,7 @@
           (requestDigest (hex-encode (sha256 (string->utf8 payload))))
           (verification (hash-get answer 'verification)))))
 
-(def (semantic-call operation payload)
+(def (semantic-call (operation : :string) (payload : :string))
   (let (object (scheme-wire-read payload))
     (cond ((string=? operation "temporal.fact.content")
            (unless (and (= (hash-length object) 6)
@@ -219,7 +219,7 @@
                   (sourceAuthority "caller-declared-not-authenticated"))))
           (else (error "unsupported semantic operation" operation)))))
 
-(def (graph-call object payload)
+(def (graph-call (object :~ hash-table?) (payload : :string))
   (let* ((nodes (required object "nodes"))
          (edges (required object "edges"))
          (limit (required object "stepLimit")))
@@ -290,7 +290,7 @@
             (receipt (string-append "agentic-ai-lab-receipt.v1\nkind=scheme-graph-admission\nplan-digest="
                                     digest "\n"))))))
 
-(def (graph-targets-call object)
+(def (graph-targets-call (object :~ hash-table?))
   (let* ((payload (required object "plan"))
          (plan (scheme-wire-read payload))
          (admission (graph-call plan payload))

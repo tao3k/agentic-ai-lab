@@ -34,7 +34,7 @@
           policy-generation: policy-generation-value policy-digest: policy-digest-value budget: budget-value digest: digest-value
           authority: authority-value parents: parents-value original-proof: original-value admission: admission-value source-snapshot: source-snapshot-value
           query: (export-query (proof-binding-query b))))))
-    (def (parent p)
+    (def (parent (p :- context-parent))
       (let ((sid (context-parent-session p)) (bound (binding (context-parent-binding p))))
         (.o session: sid binding: bound)))
     (let ((rows (map (lambda (id)
@@ -88,7 +88,7 @@
                     (restore-query (and (.slot? value 'query) (.ref value 'query))))))
             (unless (equal? original (.ref value 'original-proof)) (error "Recovered original proof mismatch"))
             (hash-put! versions (.ref value 'digest) b) b))))
-    (def (parent p)
+    (def (parent (p :~ object?)) => context-parent
       (let (b (binding (.ref p 'binding)))
         (make-context-parent (.ref p 'session) b (proof-binding-parents b))))
     (for-each (lambda (value)
@@ -122,7 +122,7 @@
     (set! (session-owner-state-observations s) (make-hash-table-eq))
     (set! (session-owner-state-propagation-log s) (.ref checkpoint 'propagation-log))
     (agentic-ai-lab-ai-agentic-context-session-host-enable-propagation! host)))
-(def (install-query-task! host row provider observed)
+(def (install-query-task! host (row : source-entry) provider observed)
   (let* ((s (state host))
          (binding (make-query-binding provider observed)))
     (let-values (((projection task)

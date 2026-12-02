@@ -7,7 +7,7 @@
 
 (export #t)
 
-(import (only-in :clan/poo/object .ref object<-alist)
+(import (only-in :clan/poo/object .ref object? object<-alist)
         :tao3k/yuanxu/object/role-syntax
         :tao3k/yuanxu/object/syntax
         :tao3k/agentic-ai-lab/modules/workflow/qualification/capability-prototypes
@@ -44,7 +44,6 @@
    (agentic-ai-lab-release-version-matrix-abi-v1-frozen? abi-v1-frozen?))
   (projections))
 
-;; : (-> Symbol AgenticAILabRuntimeAbiVersion AgenticAILabProofVectorVersion Symbol [Path] Boolean AgenticAILabReleaseVersionMatrix)
 (def (agentic-ai-lab-release-version-matrix bundle-schema-value runtime-abi-value
                                       proof-vector-value assurance-schema-value
                                       owner-artifacts-value frozen-value?)
@@ -90,23 +89,24 @@
      src/contract/release-assurance-manifest.ss)
    #f))
 
-;; : (-> AgenticAILabRuntimeAbiVersion AgenticAILabRuntimeAbiVersion Boolean)
-(def (release-runtime-abi=? left right)
-  (andmap identity
-          (list (= (.ref left 'major) (.ref right 'major))
-                (= (.ref left 'minor) (.ref right 'minor)))))
+(def (release-runtime-abi=? (left :~ object?) (right :~ object?)) => :boolean
+  (if (andmap identity
+              (list (= (.ref left 'major) (.ref right 'major))
+                    (= (.ref left 'minor) (.ref right 'minor))))
+    #t
+    #f))
 
-;; : (-> AgenticAILabProofVectorVersion AgenticAILabProofVectorVersion Boolean)
-(def (release-proof-vector=? left right)
-  (andmap identity
-          (list (= (.ref left 'version) (.ref right 'version))
-                (equal? (.ref left 'schema-fingerprint)
-                        (.ref right 'schema-fingerprint))
-                (equal? (.ref left 'vector-domain) (.ref right 'vector-domain))
-                (equal? (.ref left 'theorem-set-domain)
-                        (.ref right 'theorem-set-domain)))))
+(def (release-proof-vector=? (left :~ object?) (right :~ object?)) => :boolean
+  (if (andmap identity
+              (list (= (.ref left 'version) (.ref right 'version))
+                    (equal? (.ref left 'schema-fingerprint)
+                            (.ref right 'schema-fingerprint))
+                    (equal? (.ref left 'vector-domain) (.ref right 'vector-domain))
+                    (equal? (.ref left 'theorem-set-domain)
+                            (.ref right 'theorem-set-domain))))
+    #t
+    #f))
 
-;; : (-> AgenticAILabReleaseVersionMatrix AgenticAILabReleaseVersionMatrixReceipt)
 (def (agentic-ai-lab-ac11-release-version-matrix-verify matrix)
   (let* ((expected (agentic-ai-lab-ac11-current-release-version-matrix))
          (accepted?

@@ -22,7 +22,7 @@
         agentic-ai-lab-memory-catalog-find
         agentic-ai-lab-memory-catalog->alist)
 
-(def (agentic-ai-lab-memory-catalog-summary stores)
+(def (agentic-ai-lab-memory-catalog-summary (stores : :list))
   (cons (map agentic-ai-lab-memory-store-spec-ref stores)
         (length stores)))
 
@@ -52,34 +52,30 @@
                         '()
                         (car maybe-metadata)))))))
 
-;; : (-> POOObject Boolean)
-(def (agentic-ai-lab-memory-catalog? value)
-  (and (object? value)
-       (eq? (agentic-ai-lab-memory-slot value 'kind #f)
-            +agentic-ai-lab-ai-agentic-context-memory-catalog-kind+)))
+(def (agentic-ai-lab-memory-catalog? value) => :boolean
+  (if (and (object? value)
+           (eq? (agentic-ai-lab-memory-slot value 'kind #f)
+                +agentic-ai-lab-ai-agentic-context-memory-catalog-kind+))
+    #t
+    #f))
 
-;; : (-> PooMemoryCatalog Symbol)
-(def (agentic-ai-lab-memory-catalog-ref catalog)
+(def (agentic-ai-lab-memory-catalog-ref (catalog :~ object?))
   (.ref catalog 'catalog-ref))
 
-;; : (-> PooMemoryCatalog [Symbol])
-(def (agentic-ai-lab-memory-catalog-store-refs catalog)
+(def (agentic-ai-lab-memory-catalog-store-refs (catalog :~ object?))
   (.ref catalog 'store-refs))
 
-;; : (-> PooMemoryCatalog Integer)
-(def (agentic-ai-lab-memory-catalog-store-count catalog)
+(def (agentic-ai-lab-memory-catalog-store-count (catalog :~ object?))
   (.ref catalog 'store-count))
 
-;; : (-> [PooMemoryStoreSpec] Symbol MaybePooMemoryStoreSpec)
-(def (agentic-ai-lab-memory-store-spec-find stores store-ref)
+(def (agentic-ai-lab-memory-store-spec-find (stores : :list) (store-ref : :symbol))
   (cond
    ((null? stores) #f)
    ((eq? (agentic-ai-lab-memory-store-spec-ref (car stores)) store-ref) (car stores))
    (else
     (agentic-ai-lab-memory-store-spec-find (cdr stores) store-ref))))
 
-;; : (-> PooMemoryCatalog Symbol MaybePooMemoryStoreSpec)
-(def (agentic-ai-lab-memory-catalog-find catalog store-ref)
+(def (agentic-ai-lab-memory-catalog-find (catalog :~ object?) (store-ref : :symbol))
   (agentic-ai-lab-memory-store-spec-find (.ref catalog 'stores) store-ref))
 ;; : (-> PooMemoryCatalog Alist)
 (defpoo-final-projection

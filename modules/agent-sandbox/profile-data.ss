@@ -54,8 +54,7 @@
 
 
 ;;; Profile accessors keep future bridges away from raw list positions.
-;; : (-> AgentSandboxProfile Symbol Value Value)
-(def (agent-sandbox-profile-ref profile key default)
+(def (agent-sandbox-profile-ref profile (key : :symbol) default)
   (agent-sandbox-alist-ref profile key default))
 
 ;; : (-> AgentSandboxProfile (U Symbol #f))

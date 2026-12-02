@@ -28,22 +28,23 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (org-source-cut? v)
-  (and (object? v) (.slot? v 'kind)
-       (eq? (.ref v 'kind) 'context.org-source.v1)
-       (eq? (.ref v 'active?) #t)))
+(def (org-source-cut? v) => :boolean
+  (if (and (object? v) (.slot? v 'kind)
+           (eq? (.ref v 'kind) 'context.org-source.v1)
+           (eq? (.ref v 'active?) #t))
+    #t #f))
 
-(def (utf8-slice bytes start end)
+(def (utf8-slice (bytes : :u8vector) (start : :fixnum) (end : :fixnum)) => :string
   (utf8->string (subu8vector bytes start end)))
 
-(def (count-lines text)
+(def (count-lines (text : :string)) => :fixnum
   (let ((len (string-length text)))
-    (if (zero? len) 0
+    (if (fxzero? len) 0
       (let loop ((i 0) (n 1))
         (cond
-         ((= i len) (if (char=? (string-ref text (- len 1)) #\newline) (- n 1) n))
-         ((char=? (string-ref text i) #\newline) (loop (+ i 1) (+ n 1)))
-         (else (loop (+ i 1) n)))))))
+         ((fx= i len) (if (char=? (string-ref text (fx- len 1)) #\newline) (fx- n 1) n))
+         ((char=? (string-ref text i) #\newline) (loop (fx+ i 1) (fx+ n 1)))
+         (else (loop (fx+ i 1) n)))))))
 
 (def (split-csv text)
   (if (not (string? text)) '()
@@ -57,17 +58,17 @@
           (loop (cdr chars) '() (if (string-empty? s) acc (cons s acc)))))
        (else (loop (cdr chars) (cons (car chars) cur) acc))))))
 
-(def (timestamp-part record key)
-  (let (values (org-source-element-field record key))
-    (and (pair? values) (null? (cdr values)) (string->number (car values)))))
+(def (timestamp-part record (key : :string))
+  (let (vals (org-source-element-field record key))
+    (and (pair? vals) (null? (cdr vals)) (string->number (car vals)))))
 
-(def (timestamp-epoch timestamp offset-minutes)
+(def (timestamp-epoch timestamp (offset-minutes : :fixnum))
   (let ((year (timestamp-part timestamp "year"))
         (month (timestamp-part timestamp "month"))
         (day (timestamp-part timestamp "day"))
         (hour (or (timestamp-part timestamp "hour") 0))
         (minute (or (timestamp-part timestamp "minute") 0)))
-    (def (leaps y) (- (+ (quotient y 4) (quotient y 400)) (quotient y 100)))
+    (def (leaps (y :- :fixnum)) => :fixnum (fx- (fx+ (fxquotient y 4) (fxquotient y 400)) (fxquotient y 100)))
     (and (not (org-source-element-field timestamp "range-separator"))
          (not (org-source-element-field timestamp "time-range-separator"))
          (andmap exact-integer? (list year month day hour minute))
@@ -116,11 +117,11 @@
   (if (not (string? markers)) 1
     (let ((len (string-length markers)))
       (let loop ((i 0))
-        (if (and (< i len) (char=? (string-ref markers i) #\*))
-          (loop (+ i 1))
-          (max 1 i))))))
+        (if (and (fx< i len) (char=? (string-ref markers i) #\*))
+          (loop (fx+ i 1))
+          (if (fx> i 1) i 1))))))
 
-(def (enclosing-headline-record record by-id)
+(def (enclosing-headline-record (record :~ object?) (by-id :~ hash-table?))
   (let loop ((pid (.ref record 'parent)))
     (and pid
          (let (p (hash-get by-id pid))
@@ -148,11 +149,11 @@
         (edge-order '())
         (deferred-links '())
         (collected-texts '()))
-    (def (add-node! id payload)
+    (def (add-node! (id :- :string) payload)
       (unless (hash-get node-table id)
         (hash-put! node-table id (yuanxu-graph-node id payload))
         (set! node-order (cons id node-order))))
-    (def (add-edge! from to kind)
+    (def (add-edge! (from :- :string) (to :- :string) (kind :- :symbol))
       (let (k (list from to kind))
         (unless (hash-get edge-table k)
           (hash-put! edge-table k (yuanxu-graph-edge from to kind))

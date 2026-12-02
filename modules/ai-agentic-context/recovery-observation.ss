@@ -10,8 +10,8 @@
   (.o identity: #f revision: #f intents: '() journal-heads: '() scans: '()
       workspace-cuts: '() reads: '() history: '() hypotheses: '()
       requirements: '() reconciliations: '()))
-(def (project values slots)
-  (map (lambda (v) (map (lambda (s) (.ref v s)) slots)) values))
+(def (project (vals : :list) (slots : :list)) => :list
+  (map (lambda (v) (map (lambda (s) (.ref v s)) slots)) vals))
 (def (recovery-observation-evaluate context-value)
   (gerbil-ascent-evaluate-program
     (ascent
@@ -82,4 +82,4 @@
       ;; receipt or a hypothesis into historical attribution, replay permission
       ;; or Task success. A changed cut is evaluated as another immutable view.
       (bounds 256 1024 2048))))
-(def (recovery-observation-rows result relation) ((.ref result 'rows-of) relation))
+(def (recovery-observation-rows result (relation : :symbol)) ((.ref result 'rows-of) relation))

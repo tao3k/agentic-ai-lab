@@ -33,14 +33,14 @@
        "invalid loop human audit"
        (list (cons 'errors errors))))))
 
-(def (loop-human-audit-filter predicate values)
+(def (loop-human-audit-filter (predicate : :procedure) (vals : :list))
   (cond
-   ((null? values) '())
-   ((predicate (car values))
-    (cons (car values)
-          (loop-human-audit-filter predicate (cdr values))))
+   ((null? vals) '())
+   ((predicate (car vals))
+    (cons (car vals)
+          (loop-human-audit-filter predicate (cdr vals))))
    (else
-    (loop-human-audit-filter predicate (cdr values)))))
+    (loop-human-audit-filter predicate (cdr vals)))))
 
 (def (loop-human-audit-name audit)
   (loop-human-audit-slot audit 'name #f))
@@ -72,20 +72,20 @@
 (def (loop-human-audit-control-owner audit)
   (loop-human-audit-slot audit 'control-owner #f))
 
-(def (loop-human-audit-decision? decision)
+(def (loop-human-audit-decision? decision) => :boolean
   (loop-human-audit-member? decision +loop-human-audit-decisions+))
 
 (def (loop-human-audit-decision-ref audit pattern default)
   (let (found (assoc pattern (loop-human-audit-decisions audit)))
     (if found (cdr found) default)))
 
-(def (loop-human-audit-review-item reason pattern action-key decision)
+(def (loop-human-audit-review-item reason pattern action-key decision) => :list
   (list (cons 'reason reason)
         (cons 'pattern pattern)
         (cons 'acting_on action-key)
         (cons 'decision decision)))
 
-(def (loop-human-audit-inbox-item->review-item audit item)
+(def (loop-human-audit-inbox-item->review-item audit (item : :list)) => :list
   (let* ((pattern (loop-human-audit-alist-ref item 'pattern #f))
          (decision (loop-human-audit-decision-ref audit pattern 'pending)))
     (loop-human-audit-review-item
@@ -94,7 +94,7 @@
      (loop-human-audit-alist-ref item 'acting_on #f)
      decision)))
 
-(def (loop-human-audit-open-pattern->review-item audit pattern)
+(def (loop-human-audit-open-pattern->review-item audit pattern) => :list
   (loop-human-audit-review-item
    'actionable-pattern
    pattern
@@ -110,7 +110,7 @@
      valid-audit
      contract)))
 
-(def (loop-human-audit-review-items/from-governor-contract audit contract)
+(def (loop-human-audit-review-items/from-governor-contract audit (contract : :list))
   (loop-human-audit-open-review-items/tail
    audit
    (loop-human-audit-alist-ref contract 'open-patterns '())
@@ -119,7 +119,7 @@
     (loop-human-audit-alist-ref contract 'human-inbox-items '())
     '())))
 
-(def (loop-human-audit-open-review-items/tail audit patterns tail)
+(def (loop-human-audit-open-review-items/tail audit (patterns : :list) (tail : :list))
   (cond
    ((null? patterns) tail)
    (else
@@ -129,7 +129,7 @@
            (cdr patterns)
            tail)))))
 
-(def (loop-human-audit-inbox-review-items/tail audit items tail)
+(def (loop-human-audit-inbox-review-items/tail audit (items : :list) (tail : :list))
   (cond
    ((null? items) tail)
    (else
@@ -139,12 +139,12 @@
            (cdr items)
            tail)))))
 
-(def (loop-human-audit-patterns-by-decision audit decision)
+(def (loop-human-audit-patterns-by-decision audit (decision : :symbol))
   (loop-human-audit-patterns-by-decision/from-decisions
    (loop-human-audit-decisions audit)
    decision))
 
-(def (loop-human-audit-patterns-by-decision/from-decisions decisions decision)
+(def (loop-human-audit-patterns-by-decision/from-decisions (decisions : :list) (decision : :symbol))
   (cond
    ((null? decisions) '())
    ((and (pair? (car decisions))
@@ -158,7 +158,7 @@
      (cdr decisions)
      decision))))
 
-(def (loop-human-audit-review-items-pending? review-items)
+(def (loop-human-audit-review-items-pending? (review-items : :list)) => :boolean
   (cond
    ((null? review-items) #f)
    ((eq? (loop-human-audit-alist-ref (car review-items)
@@ -169,7 +169,7 @@
    (else
     (loop-human-audit-review-items-pending? (cdr review-items)))))
 
-(def (loop-human-audit-operation-status review-items)
+(def (loop-human-audit-operation-status (review-items : :list)) => :symbol
   (if (loop-human-audit-review-items-pending? review-items)
     'waiting-human
     'completed))
@@ -180,7 +180,7 @@
     "human-audit:"
     (symbol->string (loop-human-audit-name audit)))))
 
-(def (loop-human-audit->agent-operation* audit review-items)
+(def (loop-human-audit->agent-operation* audit (review-items : :list))
   (make-yuanxu-agent-operation
    (loop-human-audit-operation-id audit)
    'human-audit
@@ -207,7 +207,7 @@
          (review-items (loop-human-audit-review-items valid-audit)))
     (loop-human-audit->agent-operation* valid-audit review-items)))
 
-(def (loop-human-audit->runtime-snapshot* audit review-items)
+(def (loop-human-audit->runtime-snapshot* audit (review-items : :list))
   (make-yuanxu-runtime-snapshot
    'human-audit
    (loop-human-audit-name audit)
@@ -240,7 +240,7 @@
 
 (def (loop-human-audit->contract/validated-governor-contract
       valid-audit
-      governor-contract)
+      (governor-contract : :list)) => :list
   (let* ((state-facts (loop-human-audit-state-facts valid-audit))
          (review-items
           (loop-human-audit-review-items/from-governor-contract

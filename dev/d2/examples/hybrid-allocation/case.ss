@@ -4,8 +4,8 @@
 ;;; Model-authored teaching data only: no coordinates, routes or TS compositor.
 (import :clan/poo/object (only-in "./teaching.ss" TeachingItems TeachingMechanism))
 (export DesignCase)
-(def (at suffix) (string-append "ContextHybridAllocation::HybridNode" suffix))
-(def (picture filename) (string-append "dev/d2/examples/hybrid-allocation/assets/" filename ".svg"))
+(def (at (suffix : :string)) => :string (string-append "ContextHybridAllocation::HybridNode" suffix))
+(def (picture (filename : :string)) => :string (string-append "dev/d2/examples/hybrid-allocation/assets/" filename ".svg"))
 (def DesignCase
   (.o identity: 'hybrid-allocation
       inputs: '("dev/d2/examples/hybrid-allocation/teaching.ss")

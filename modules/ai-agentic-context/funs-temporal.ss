@@ -12,7 +12,7 @@
 (export agentic-ai-lab-ai-agentic-context-temporal-policy
         agentic-ai-lab-ai-agentic-context-temporal-policy-replay
         agentic-ai-lab-ai-agentic-context-temporal-assess)
-(def (instant-row value)
+(def (instant-row value) => :list
   (map (lambda (key) (.ref value key)) '(identity domain-identity coordinate provenance-identity modality)))
 (def (copy-instant value)
   (apply agentic-ai-lab-temporal-instant

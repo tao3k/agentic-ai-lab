@@ -87,33 +87,37 @@
 (def +agentic-ai-lab-cutover-required-legacy-guards+
   '(python-no-ctypes agent-sandbox-zero-consumer))
 
-(def (cutover-present-string? value)
-  (and (string? value) (> (string-length value) 0)))
+(def (cutover-present-string? value) => :boolean
+  (if (and (string? value) (> (string-length value) 0)) #t #f))
 
-(def (cutover-find-guard guards guard-id)
+(def (cutover-find-guard (guards : :list) (guard-id : :symbol))
   (find (lambda (guard) (eq? (.ref guard 'guard-id) guard-id)) guards))
 
-(def (cutover-legacy-guards-valid? guards)
-  (and (list? guards)
-       (andmap
-        (lambda (guard-id)
-          (let (guard (cutover-find-guard guards guard-id))
-            (and guard (.ref guard 'accepted?)
-                 (cutover-present-string? (.ref guard 'artifact)))))
-        +agentic-ai-lab-cutover-required-legacy-guards+)))
+(def (cutover-legacy-guards-valid? guards) => :boolean
+  (if (and (list? guards)
+           (andmap
+            (lambda (guard-id)
+              (let (guard (cutover-find-guard guards guard-id))
+                (and guard (.ref guard 'accepted?)
+                     (cutover-present-string? (.ref guard 'artifact)))))
+            +agentic-ai-lab-cutover-required-legacy-guards+))
+    #t
+    #f))
 
-(def (cutover-external-blocker-valid? blocker)
-  (and blocker
-       (eq? (.ref blocker 'owner) 'asp-provider)
-       (memq (.ref blocker 'code)
-             '(missing-asp-source-index-token-owner-v1
-               missing-semantic-kind))
-       (not (.ref blocker 'product-blocker?))))
+(def (cutover-external-blocker-valid? blocker) => :boolean
+  (if (and blocker
+           (eq? (.ref blocker 'owner) 'asp-provider)
+           (memq (.ref blocker 'code)
+                 '(missing-asp-source-index-token-owner-v1
+                   missing-semantic-kind))
+           (not (.ref blocker 'product-blocker?)))
+    #t
+    #f))
 
-(def (agentic-ai-lab-cutover-readiness-verify input)
+(def (agentic-ai-lab-cutover-readiness-verify (input :~ agentic-ai-lab-cutover-readiness-input?))
   (let ((diagnostics '())
         (revision (agentic-ai-lab-cutover-readiness-source-revision input)))
-    (def (reject! code) (set! diagnostics (cons code diagnostics)))
+    (def (reject! (code : :symbol)) (set! diagnostics (cons code diagnostics)))
     (unless (agentic-ai-lab-qualification-capabilities-valid?
              input
              (list agentic-ai-lab-versioned-capability-valid?

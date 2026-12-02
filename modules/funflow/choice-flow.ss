@@ -39,7 +39,7 @@
         defyuanxu-choice
         ChoiceFlowExports)
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
@@ -50,8 +50,8 @@
    ((string? value) (string->symbol value))
    (else (error "expected symbol or string for choice option" value))))
 
-(def (normalize-symbol-list values)
-  (delete-duplicates/hash (map as-symbol values)))
+(def (normalize-symbol-list (vals : :list))
+  (delete-duplicates/hash (map as-symbol vals)))
 
 (def EpistemicVerdictKind
   (Enum supports refutes inconclusive))
@@ -80,20 +80,22 @@
   sandbox-profile: #f
   env-digest: #f)
 
-(def (choice-flow-plan? value)
-  (and (object? value)
-       (.slot? value 'kind)
-       (eq? (.ref value 'kind) 'agentic-ai-lab.funflow.choice-flow-plan.v1)
-       (.slot? value 'choice-key)
-       (.slot? value 'shared-prefix)
-       (.slot? value 'branches)
-       (object? (.ref value 'branches))
-       (.slot? value 'fenced-tail)))
+(def (choice-flow-plan? value) => :boolean
+  (if (and (object? value)
+           (.slot? value 'kind)
+           (eq? (.ref value 'kind) 'agentic-ai-lab.funflow.choice-flow-plan.v1)
+           (.slot? value 'choice-key)
+           (.slot? value 'shared-prefix)
+           (.slot? value 'branches)
+           (object? (.ref value 'branches))
+           (.slot? value 'fenced-tail))
+    #t #f))
 
-(def (choice-task-entry? value)
-  (and (object? value)
-       (or (and (.slot? value 'flow) (flow? (.ref value 'flow)) (.slot? value 'input))
-           (and (.slot? value 'arrow) (flow? (.ref value 'arrow)) (.slot? value 'input)))))
+(def (choice-task-entry? value) => :boolean
+  (if (and (object? value)
+           (or (and (.slot? value 'flow) (flow? (.ref value 'flow)) (.slot? value 'input))
+               (and (.slot? value 'arrow) (flow? (.ref value 'arrow)) (.slot? value 'input))))
+    #t #f))
 
 (def (make-choice-task-entry
       flow input
@@ -129,17 +131,17 @@
         (sandbox-profile := sandbox-profile)
         (env-digest := env-digest))))
 
-(def (entry-flow entry)
+(def (entry-flow (entry :~ object?))
   (or (opt-ref entry 'flow #f) (opt-ref entry 'arrow #f)))
 
-(def (entry-task-id entry)
+(def (entry-task-id (entry :~ object?))
   (or (opt-ref entry 'task-id #f)
       (string-append "task:choice:" (symbol->string (flow-name (entry-flow entry))))))
 
-(def (entry-effect-class entry)
+(def (entry-effect-class (entry :~ object?))
   (opt-ref entry 'effect-class 'pure-cas))
 
-(def (normalize-entry label allow-fenced? entry)
+(def (normalize-entry (label : :string) (allow-fenced? : :boolean) entry)
   (unless (choice-task-entry? entry)
     (error (string-append label " expects typed ChoiceTaskEntry or FunFlow task objects") entry))
   (let* ((flow (entry-flow entry))
@@ -151,7 +153,7 @@
     (validate (flow-input-contract flow) input)
     entry))
 
-(def (normalize-entries label allow-fenced? value)
+(def (normalize-entries (label : :string) (allow-fenced? : :boolean) value) => :list
   (let ((entries (cond
                   ((list? value) value)
                   ((choice-task-entry? value) (list value))
@@ -184,13 +186,13 @@
   ((_ binding branches option ...)
    (def binding (flow-choice branches option ...))))
 
-(def (effect-symbol->prototype eff)
+(def (effect-symbol->prototype (eff : :symbol))
   (case eff
     ((fenced-effect) FencedEffect.)
     ((verified-epistemic) VerifiedEpistemic.)
     (else PureCAS.)))
 
-(def (validate-world-dag entries strategy)
+(def (validate-world-dag (entries : :list) strategy)
   ;; Map `produces-evidence-id` -> task symbol so `required-evidence-ids` + explicit
   ;; `needs` form the exact FunFlow DAG checked by Tarjan SCC in `funflow-dag-build`.
   (let ((ev->task (make-hash-table)))
@@ -223,7 +225,7 @@
    (else (error "choice-flow-execute expects a list of world objects or a choice solution"
                 worlds-or-solution))))
 
-(def (default-fenced-admitted? world)
+(def (default-fenced-admitted? world) => :boolean
   (let ((ddec (opt-ref world 'dispatch-decision 'fenced-apply)))
     (eq? ddec 'fenced-apply)))
 
@@ -396,7 +398,7 @@
                                    t-results)
                              t-blocked)))))))))))))
 
-(def (extract-epistemic-verdicts exec-receipt)
+(def (extract-epistemic-verdicts (exec-receipt :~ object?))
   (let loop ((ws (.ref exec-receipt 'worlds)) (verdicts '()))
     (if (null? ws)
       (reverse verdicts)

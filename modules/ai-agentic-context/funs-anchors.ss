@@ -11,7 +11,7 @@
 (export agentic-ai-lab-ai-agentic-context-org-anchors
         agentic-ai-lab-ai-agentic-context-org-anchors-replay)
 
-(def (id-properties source)
+(def (id-properties (source : :string))
   (let* ((properties (filter (cut agentic-ai-lab-ai-agentic-context-org-property-key? <> "ID")
                              (agentic-ai-lab-ai-agentic-context-org-properties source)))
          (ids (map (cut .ref <> 'value) properties)))
@@ -23,7 +23,7 @@
       (error "Ambiguous duplicate Org property ID"))
     properties))
 
-(def (agentic-ai-lab-ai-agentic-context-org-anchors source projection expected-scope ids)
+(def (agentic-ai-lab-ai-agentic-context-org-anchors source projection expected-scope ids) => :list
   (unless (and (list? ids) (<= 1 (length ids) 32)
                (every (lambda (id) (and (string? id) (< 0 (string-length id) 257))) ids)
                (= (length ids) (length (delete-duplicates/hash ids))))

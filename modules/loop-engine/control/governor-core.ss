@@ -277,8 +277,6 @@
    (supers loop-governor-node-role)))
 
 ;;; Agent governor nodes model machine-side judges such as auditor/verifier.
-;; : (forall (a) (-> Symbol Symbol [a] LoopGovernorNode))
-;; : (-> Symbol Symbol [Alist] LoopGovernorNode)
 (def (make-loop-governor-agent-node name responsibility . maybe-overrides)
   (poo-core-role-object
    (slot-rows
@@ -294,8 +292,6 @@
            loop-governor-node-prototype)))
 
 ;;; Human governor nodes retain governor lineage while marking human authority.
-;; : (forall (a) (-> Symbol Symbol [a] LoopGovernorNode))
-;; : (-> Symbol Symbol [Alist] LoopGovernorNode)
 (def (make-loop-governor-human-node name responsibility . maybe-overrides)
   (poo-core-role-object
    (slot-rows
@@ -312,8 +308,7 @@
 
 ;;; Default agent judges are POO nodes so downstream contracts can inspect
 ;;; the judge graph without parsing symbols from the aggregate policy alist.
-;; : (-> Unit [LoopGovernorNode])
-(def (loop-governor-default-agent-judge-nodes)
+(def (loop-governor-default-agent-judge-nodes) => :list
   (list (make-loop-governor-agent-node 'agent-auditor 'audit)
         (make-loop-governor-agent-node 'agent-verifier 'verify)
         (make-loop-governor-agent-node 'loop-governor 'govern)))
@@ -349,122 +344,9 @@
            loop-governor-priority-role
            loop-governor-role)))
 
-;; : (-> Symbol LoopStrategyPlan Alist Alist)
-
-;;; Constructor binds a validated strategy plan to governor policy overrides.
-;;; Runtime state snapshots are supplied later to projection helpers.
-;; : (-> Symbol LoopStrategyPlan [Alist] LoopGovernor)
-
-;; : (-> LoopGovernorCandidate Boolean)
-
-;;; Slot probing goes through role helpers so C4-composed overrides keep the
-;;; same access boundary as pattern descriptors and strategy plans.
-;; : (-> LoopGovernor Symbol LoopGovernorSlotValue LoopGovernorSlotValue)
-
-;; : (-> LoopGovernorNodeCandidate Boolean)
-
-;; : (-> LoopGovernorNode Symbol Value Value)
-
-;; : (-> LoopGovernorNode Symbol)
-
-;; : (-> LoopGovernorNode Symbol)
-
-;;; Boundary: loop governor node responsibility is the policy-visible edge for
-;;; loop, core behavior, keeping validation, lookup, or projection
-;;; responsibilities centralized for callers.
-;; : (-> LoopGovernorNode Symbol)
-
-;; : (-> LoopGovernorNode Boolean)
-
-;; : (-> LoopGovernorNode Symbol)
-
-;; : (-> LoopGovernorNode Symbol)
-
-;; : (-> LoopGovernorNode Alist)
-
-;;; Node contracts are the common projection for agent judges and human nodes.
-;; : (-> LoopGovernorNode Alist)
 (include "governor-projection-implementation.inc")
 
-;;; Node contract projection is a map over validated governance nodes, keeping
-;;; review/report consumers independent from the internal role object shape.
-;; : (-> [LoopGovernorNode] [Alist])
-
-;;; Governor alist lookup is local because state facts and policy slots share
-;;; the same simple alist shape but stay semantically separate.
-;; : (-> Alist Symbol AlistValue AlistValue)
-
-;; loop-governor-alist?
-;;   : (-> AgenticAILabValue Boolean)
-;;   | doc m%
-;;       Recognize the alist contract shape used by governor policy slots.
-;;       # Examples
-;;       (loop-governor-alist? '((field . acting_on)))
-;;       # Result
-;;       #t for proper association lists.
-;;     %
-
-;; loop-governor-list-of?
-;;   : (-> (-> AgenticAILabValue Boolean) AgenticAILabValue Boolean)
-;;   | doc m%
-;;       Recognize proper governor lists whose elements satisfy a predicate.
-;;       # Examples
-;;       (loop-governor-list-of? symbol? '(audit verify))
-;;       # Result
-;;       #t when every element satisfies the supplied predicate.
-;;     %
-
-;; : (-> AgenticAILabValue Boolean)
-
-;; : (-> AgenticAILabValue Boolean)
-
-;; : (-> AgenticAILabValue Boolean)
-
-;; : (-> AgenticAILabValue Boolean)
-
-;; loop-governor-node-type-contract->alist
-;;   : (-> Unit Alist)
-;;   | doc m%
-;;       Project the structured contract for governor node POO objects.
-;;       # Examples
-;;       (loop-governor-node-type-contract->alist)
-;;       # Result
-;;       An alist representation suitable for doctor and manifest output.
-;;     %
-
-;; loop-governor-type-contract->alist
-;;   : (-> Unit Alist)
-;;   | doc m%
-;;       Project the structured contract for loop governor POO objects.
-;;       # Examples
-;;       (loop-governor-type-contract->alist)
-;;       # Result
-;;       An alist representation suitable for validator and proof facts.
-;;     %
-
-;; loop-governor-check-slot!
-;;   : (-> YuanxuSlotContract AgenticAILabValue AgenticAILabValue)
-;;   | doc m%
-;;       Execute one governor slot contract through the utilities layer.
-;;       # Examples
-;;       (loop-governor-check-slot! +loop-governor-name-contract+ 'repo)
-;;       # Result
-;;       The original value when valid; otherwise raises a contract error.
-;;     %
-
-;; loop-governor-require-node-slots!
-;;   : (-> Symbol Symbol Symbol Boolean Symbol Symbol Alist Boolean)
-;;   | doc m%
-;;       Enforce generated slot contracts for one governor node projection.
-;;       # Examples
-;;       (loop-governor-require-node-slots!
-;;        'audit 'agent 'verify #f 'gerbil 'marlin-agent-core '())
-;;       # Result
-;;       #t when every node slot satisfies its contract.
-;;     %
-
 ;; loop-governor-require-slots!
-;;   : (-> Symbol LoopStrategyPlan Alist [ActionKey] Alist Alist Alist Alist Alist [LoopGovernorNode] Alist Alist Symbol Symbol Alist Boolean)
 ;;   | doc m%
 ;;       Enforce generated slot contracts for the governor contract boundary.
 ;;       # Examples
@@ -473,7 +355,7 @@
 ;;       # Result
 ;;       #t when every governor slot satisfies its contract.
 ;;     %
-(def (loop-governor-require-slots! name strategy priority-table shared-denylist state-key collision-policy aggregate-budget agent-judges agent-judge-nodes human-inbox handoff control-owner execution-owner metadata)
+(def (loop-governor-require-slots! name strategy priority-table shared-denylist state-key collision-policy aggregate-budget agent-judges agent-judge-nodes human-inbox handoff control-owner execution-owner metadata) => :boolean
   (loop-governor-require-slots/validated!
    name
    strategy
@@ -489,34 +371,6 @@
    control-owner
    execution-owner
    metadata))
-
-;; : (-> LoopGovernor Symbol)
-
-;; : (-> LoopGovernor LoopStrategyPlan)
-
-;; : (-> LoopGovernor Alist)
-
-;; : (-> LoopGovernor [ActionKey])
-
-;; : (-> LoopGovernor Alist)
-
-;; : (-> LoopGovernor Alist)
-
-;; : (-> LoopGovernor Alist)
-
-;; : (-> LoopGovernor Alist)
-
-;; : (-> LoopGovernor [LoopGovernorNode])
-
-;; : (-> LoopGovernor Alist)
-
-;; : (-> LoopGovernor Alist)
-
-;; : (-> LoopGovernor Symbol)
-
-;; : (-> LoopGovernor Symbol)
-
-;; : (-> LoopGovernor Alist)
 
 (def LoopGovernorSymbolType
   (yuanxu-contract-value-type 'Symbol symbol? 'Symbol))
@@ -534,8 +388,7 @@
   (yuanxu-contract-value-type
    '[LoopGovernorNode] loop-governor-node-list? '[LoopGovernorNode]))
 
-;; : (-> LoopGovernorContractKey Symbol YuanxuContractValueType YuanxuSlotContract)
-(def (loop-governor-required-slot key slot value-type)
+(def (loop-governor-required-slot (key : :symbol) (slot : :symbol) value-type)
   (yuanxu-contract-slot key slot value-type #t
                           (map cons '(scope slot)
                                (list 'loop-governor slot))))

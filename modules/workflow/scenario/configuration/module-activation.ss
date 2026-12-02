@@ -14,7 +14,7 @@
 ;;; Run-config lowering is the only place this owner touches core config values.
 ;;; Parser policy should treat this file as the resolver/activation owner.
 
-(import (only-in :clan/poo/object .get)
+(import (only-in :clan/poo/object .get object?)
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/failure
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/task
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/flow
@@ -44,8 +44,7 @@
         agentic-ai-lab-module-activation->run-config)
 
 ;;; Boundary: missing catalog source is a typed config failure, not a loader miss.
-;; : (-> PooModuleCatalog PooModuleSourceRef PooModuleDescriptor)
-(def (resolve-agentic-ai-lab-module-source catalog source-ref)
+(def (resolve-agentic-ai-lab-module-source (catalog :~ object?) source-ref)
   (let (module (resolve-yuanxu-module-source/default catalog source-ref #f))
     (if module
       module
@@ -58,22 +57,19 @@
         (source (yuanxu-module-source-ref->alist source-ref)))))))
 
 ;;; Boundary: multi-source resolution preserves requested source order.
-;; : (-> PooModuleCatalog [PooModuleSourceRef] [PooModuleDescriptor])
-(def (resolve-agentic-ai-lab-module-sources catalog source-refs)
+(def (resolve-agentic-ai-lab-module-sources (catalog :~ object?) (source-refs : :list))
   (if (null? source-refs)
     '()
     (cons (resolve-agentic-ai-lab-module-source catalog (car source-refs))
           (resolve-agentic-ai-lab-module-sources catalog (cdr source-refs)))))
 
 ;;; Boundary: resolve-doctor validates source selection before activation.
-;; : (-> PooModuleCatalog [PooModuleSourceRef] PooModuleDoctorReport)
-(def (agentic-ai-lab-module-resolve-doctor catalog source-refs)
+(def (agentic-ai-lab-module-resolve-doctor (catalog :~ object?) (source-refs : :list))
   (agentic-ai-lab-module-doctor
    (resolve-agentic-ai-lab-module-sources catalog source-refs)))
 
 ;;; Boundary: base activation allows callers to preserve existing registries.
-;; : (-> PooModuleCatalog [PooModuleSourceRef] TaskFamilyRegistry FlowDeclarationRegistry ModuleOptionAlist PooModuleActivation)
-(def (agentic-ai-lab-module-resolve-and-activate-with-base catalog source-refs base-task-registry base-flow-registry base-options)
+(def (agentic-ai-lab-module-resolve-and-activate-with-base (catalog :~ object?) (source-refs : :list) base-task-registry base-flow-registry (base-options : :list))
   (activate-agentic-ai-lab-modules-with-base
    (resolve-agentic-ai-lab-module-sources catalog source-refs)
    base-task-registry
@@ -81,8 +77,7 @@
    base-options))
 
 ;;; Boundary: source-selected activation uses the same activation path as direct modules.
-;; : (-> PooModuleCatalog [PooModuleSourceRef] PooModuleActivation)
-(def (agentic-ai-lab-module-resolve-and-activate catalog source-refs)
+(def (agentic-ai-lab-module-resolve-and-activate (catalog :~ object?) (source-refs : :list))
   (activate-agentic-ai-lab-modules
    (resolve-agentic-ai-lab-module-sources catalog source-refs)))
 
@@ -107,8 +102,7 @@
   composition.activate-agentic-ai-lab-modules-with-base)
 
 ;;; Boundary: run-config lowering keeps modules outside runner internals.
-;; : (-> Symbol Strategy RuntimeAdapter PooModuleActivation RunConfig)
-(def (agentic-ai-lab-module-activation->run-config name strategy adapter activation)
+(def (agentic-ai-lab-module-activation->run-config (name : :symbol) strategy adapter (activation :~ agentic-ai-lab-module-activation?))
   (make-run-config name
                    strategy
                    adapter

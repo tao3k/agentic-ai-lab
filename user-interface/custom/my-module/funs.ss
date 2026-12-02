@@ -6,5 +6,5 @@
 (import "types.ss")
 (export agentic-ai-lab-custom-my-module-identity?)
 
-(def (agentic-ai-lab-custom-my-module-identity? value)
+(def (agentic-ai-lab-custom-my-module-identity? value) => :boolean
   (eq? value +agentic-ai-lab-custom-my-module-identity+))

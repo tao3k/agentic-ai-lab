@@ -171,14 +171,16 @@
         (publish-schedule! row (.ref fence 'schedule))
         (view row #f (.ref observed 'reason) #t))
       observed)))
-(def (worker-for runtime-value token session-id)
+(def (worker-for (runtime-value : session-owner-state) token session-id) => host-worker
   (let (worker (hash-get (session-owner-state-workers runtime-value) token))
     (unless (and worker (equal? session-id (host-worker-session worker)))
-      (error "Unknown or foreign runtime worker capability")) worker))
-(def (observation-for runtime-value token session-id)
+      (error "Unknown or foreign runtime worker capability"))
+    (using (worker : host-worker) worker)))
+(def (observation-for (runtime-value : session-owner-state) token session-id) => runtime-observation
   (let (observation (hash-get (session-owner-state-observations runtime-value) token))
     (unless (and observation (equal? session-id (host-worker-session (runtime-observation-worker observation))))
-      (error "Unknown or foreign runtime observation capability")) observation))
+      (error "Unknown or foreign runtime observation capability"))
+    (using (observation : runtime-observation) observation)))
 (def (agentic-ai-lab-ai-agentic-context-session-host-attach-worker! host session-id revision generation endpoint)
   (let* ((runtime-value (state host)) (row (entry runtime-value session-id))
          (schedule (source-entry-schedule row)) (attempt (.ref schedule 'active)))
@@ -218,7 +220,7 @@
                   (observation (make-runtime-observation worker (string-copy payload))))
               (hash-put! (session-owner-state-observations runtime-value) token observation)
               (set! (host-worker-observation worker) token) token)))))))
-(def (terminal-publication! runtime-value row session-id observation proposal outcome-value applicability)
+(def (terminal-publication! (runtime-value : session-owner-state) (row : source-entry) (session-id : :string) (observation : runtime-observation) (proposal :~ object?) (outcome-value : :symbol) applicability)
   (let* ((worker (runtime-observation-worker observation)) (attempt-value (host-worker-attempt worker))
          (schedule (.ref proposal 'schedule))
          (terminal-value (.o kind: 'agentic-ai-lab.ai-agentic-context.terminal.v1
@@ -277,7 +279,7 @@
                                (observe-grant runtime-value row) (bound-parents-current? runtime-value session-id)))
                      (view row #f 'commit-fence-changed #f))
                     (else (terminal-publication! runtime-value row session-id observation proposal 'completed applicability))))))))))
-(def (recover-owner! host session-id revision generation mode)
+(def (recover-owner! host session-id revision generation (mode : :symbol))
   (let* ((runtime-value (state host)) (row (entry runtime-value session-id)))
     (if (not (owner-match row revision generation)) (view row #f 'stale-revision #f)
       (let* ((schedule (source-entry-schedule row))
@@ -319,7 +321,7 @@
       (let (proposal (agentic-ai-lab-session-close (source-entry-schedule row) revision))
         (if (not (.ref proposal 'accepted?)) (view row #f (.ref proposal 'reason) #f)
           (begin (publish-schedule! row (.ref proposal 'schedule)) (view row #t 'closed #t)))))))
-(def (agentic-ai-lab-ai-agentic-context-session-host-outcomes host session-id)
+(def (agentic-ai-lab-ai-agentic-context-session-host-outcomes host session-id) => :list
   (let* ((runtime-value (state host)) (row (entry runtime-value session-id))
          (terminals (owner-publication-terminals (source-entry-publication row)))
          ;; Cleanup/history without a completed result has no current-use grant.

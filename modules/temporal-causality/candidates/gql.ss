@@ -28,7 +28,7 @@
                  agentic-ai-lab-candidate-receipt agentic-ai-lab-candidate-check))
 (export agentic-ai-lab-gql-candidate-receipt agentic-ai-lab-gql-candidate-row-check)
 
-(def (receipt-digest receipt)
+(def (receipt-digest receipt) => :string
   (string-append
    "sha256:"
    (hex-encode

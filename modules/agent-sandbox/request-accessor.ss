@@ -44,8 +44,7 @@
 ;;; Accessors share one tolerant lookup path so extension consumers can probe
 ;;; optional sandbox fields without forcing every runner to branch by task kind.
 ;;; The shared config lookup keeps every public accessor on one fallback path.
-;; : (-> Task Symbol Value Value)
-(def (task-agent-sandbox-config-ref task key default)
+(def (task-agent-sandbox-config-ref task (key : :symbol) default)
   (let ((config (task-agent-sandbox-config task)))
     (if config
       (let (entry (assoc key config))
@@ -61,8 +60,7 @@
 ;;; call each exported accessor as an ordinary function while every missing
 ;;; field still resolves through the same task-kind guard above.
 ;; | TaskAccessor = (-> Task Value)
-;; : (-> Symbol Value TaskAccessor)
-(def (task-agent-sandbox-accessor key default)
+(def (task-agent-sandbox-accessor (key : :symbol) default) => :procedure
   (lambda (task)
     (task-agent-sandbox-config-ref task key default)))
 

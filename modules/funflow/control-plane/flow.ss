@@ -120,15 +120,18 @@
 
 ;;; Boundary: a flow stores ordered steps plus its input/output contract edge.
 ;;; Invariant: nested flows remain steps until a planner chooses lowering.
-;; : (-> Symbol [Step] Function Flow)
-(def (flow? value)
-  (and (object? value) (.slot? value 'funflow-flow?) (.ref value 'funflow-flow?)))
-(def (branch-step? value)
-  (and (object? value) (.slot? value 'funflow-branch-step?) (.ref value 'funflow-branch-step?)))
-(def (try-step? value)
-  (and (object? value) (.slot? value 'funflow-try-step?) (.ref value 'funflow-try-step?)))
-(def (kleisli-step? value)
-  (and (object? value) (.slot? value 'funflow-kleisli-step?) (.ref value 'funflow-kleisli-step?)))
+(def (flow? value) => :boolean
+  (if (and (object? value) (.slot? value 'funflow-flow?) (.ref value 'funflow-flow?))
+    #t #f))
+(def (branch-step? value) => :boolean
+  (if (and (object? value) (.slot? value 'funflow-branch-step?) (.ref value 'funflow-branch-step?))
+    #t #f))
+(def (try-step? value) => :boolean
+  (if (and (object? value) (.slot? value 'funflow-try-step?) (.ref value 'funflow-try-step?))
+    #t #f))
+(def (kleisli-step? value) => :boolean
+  (if (and (object? value) (.slot? value 'funflow-kleisli-step?) (.ref value 'funflow-kleisli-step?))
+    #t #f))
 
 ;; Forward through Types so nested steps use the same recursive Class
 ;; normalization as callbacks returned by a binder. There is no field walker.
@@ -149,26 +152,29 @@
 ;; The signature describes the actual ordered route, including empty identity
 ;; flows. These relations inspect Types; runtime Function owns value validation.
 (def (step-signature step) (.get step signature))
-(def (flow-edges-match? flow)
-  (let walk ((previous (flow-input-contract flow)) (steps (flow-steps flow)))
-    (if (null? steps)
-      (type-flows? previous (flow-output-contract flow))
-      (let (signature (step-signature (car steps)))
-        (and (type-flows? previous (operation-input signature))
-             (walk (operation-output signature) (cdr steps)))))))
+(def (flow-edges-match? flow) => :boolean
+  (if (let walk ((previous (flow-input-contract flow)) (steps (flow-steps flow)))
+        (if (null? steps)
+          (type-flows? previous (flow-output-contract flow))
+          (let (signature (step-signature (car steps)))
+            (and (type-flows? previous (operation-input signature))
+                 (walk (operation-output signature) (cdr steps))))))
+    #t #f))
 ;; Inspect the runtime carrier parameters instead of reconstructing a Type
 ;; and asking the finite expression checker to infer opaque predicate inclusion.
-(def (pair-output-matches? output left right)
-  (and (memq Pair. (compute-precedence-list! output))
-       (memq Pair. (compute-precedence-list! (.get output right)))
-       (eq? (.get output right right) Null)
-       (type-flows? left (.get output left))
-       (type-flows? right (.get output right left))))
-(def (try-output-matches? output result-type)
-  (and (.slot? output 'variants)
-       (.slot? (.get output variants) 'left) (.slot? (.get output variants) 'right)
-       (eq? (.get output variants left) ExecutionFailureType)
-       (type-flows? result-type (.get output variants right))))
+(def (pair-output-matches? output left right) => :boolean
+  (if (and (memq Pair. (compute-precedence-list! output))
+           (memq Pair. (compute-precedence-list! (.get output right)))
+           (eq? (.get output right right) Null)
+           (type-flows? left (.get output left))
+           (type-flows? right (.get output right left)))
+    #t #f))
+(def (try-output-matches? output result-type) => :boolean
+  (if (and (.slot? output 'variants)
+           (.slot? (.get output variants) 'left) (.slot? (.get output variants) 'right)
+           (eq? (.get output variants left) ExecutionFailureType)
+           (type-flows? result-type (.get output variants right)))
+    #t #f))
 (def BranchContract
   (refine
     (.cc ObjectContract. identity: 'funflow/branch
@@ -332,42 +338,38 @@
 (def FlowOperationsContract
   (.cc ObjectContract. identity: 'funflow/operations responsibilities: FlowOperationTypes))
 
-;; : (-> Symbol Symbol Symbol)
-(def (flow-derived-name base suffix)
+(def (flow-derived-name (base : :symbol) (suffix : :symbol)) => :symbol
   (string->symbol
    (string-append (symbol->string base)
                   "-"
                   (symbol->string suffix))))
 
-;; : (-> Flow Boolean)
-(def (flow-empty? flow)
+(def (flow-empty? (flow :~ flow?)) => :boolean
   (null? (flow-steps flow)))
 
 ;;; Boundary: steps contain branch predicate is the policy-visible edge for
 ;;; core behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Flow Boolean)
-(def (flow-branch-declaration? flow)
+(def (flow-branch-declaration? (flow :~ flow?)) => :boolean
   (steps-contain-branch? (flow-steps flow)))
 
-;; : (-> Flow Boolean)
-(def (flow-task-declaration? flow)
+(def (flow-task-declaration? (flow :~ flow?)) => :boolean
   (let ((steps (flow-steps flow)))
-    (and (not (null? steps))
-         (null? (cdr steps))
-         (task? (car steps)))))
+    (if (and (not (null? steps))
+             (null? (cdr steps))
+             (task? (car steps)))
+      #t #f)))
 
-;; : (-> Flow Boolean)
-(def (flow-sequential-declaration? flow)
-  (and (not (flow-empty? flow))
-       (not (flow-branch-declaration? flow))
-       (not (flow-task-declaration? flow))))
+(def (flow-sequential-declaration? (flow :~ flow?)) => :boolean
+  (if (and (not (flow-empty? flow))
+           (not (flow-branch-declaration? flow))
+           (not (flow-task-declaration? flow)))
+    #t #f))
 
 ;;; Boundary: steps contain branch predicate is the policy-visible edge for
 ;;; core behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> [Step] Boolean)
-(def (steps-contain-branch? steps)
+(def (steps-contain-branch? (steps : :list)) => :boolean
   (cond
    ((null? steps) #f)
    ((branch-step? (car steps)) #t)
@@ -379,20 +381,17 @@
 ;;; Extension contract:
 ;;; - New flow kinds register descriptors instead of changing this dispatch shape.
 ;;; - Structural predicates keep legacy task/branch/sequential flows stable.
-;; : (-> FlowDeclarationRegistry Flow FlowDeclarationDescriptor)
-(def (flow-declaration-descriptor-in registry flow)
+(def (flow-declaration-descriptor-in (registry :~ flow-declaration-registry?) (flow :~ flow?))
   (cond
    ((flow-empty? flow) (flow-declaration-for-kind-in registry 'empty))
    ((flow-branch-declaration? flow) (flow-declaration-for-kind-in registry 'branch))
    ((flow-task-declaration? flow) (flow-declaration-for-kind-in registry 'task))
    (else (flow-declaration-for-kind-in registry 'sequential))))
 
-;; : (-> Flow FlowDeclarationDescriptor)
-(def (flow-declaration-descriptor flow)
+(def (flow-declaration-descriptor (flow :~ flow?))
   (flow-declaration-descriptor-in default-flow-declaration-registry flow))
 
-;; : (-> Flow Nat)
-(def (flow-step-count flow)
+(def (flow-step-count (flow :~ flow?)) => :fixnum
   (length (flow-steps flow)))
 
 
@@ -432,7 +431,6 @@
           first: (list (.get FlowOperationTypes flow-first))
           second: (list (.get FlowOperationTypes flow-second))))
 
-;; : (-> Symbol FlowCategory)
 (def (make-flow-category category-name)
   (validate FlowCategoryContract
    (poo-core-role-object
@@ -445,60 +443,47 @@
 (def default-flow-category
   (make-flow-category 'flow))
 
-;; : (-> FlowCategoryCandidate Boolean)
-(def (flow-category? category)
-  (and (object? category)
-       (eq? (.@ category kind) 'flow-category)))
+(def (flow-category? category) => :boolean
+  (if (and (object? category)
+           (eq? (.@ category kind) 'flow-category))
+    #t #f))
 
-;; : (-> FlowCategory Symbol)
-(def (flow-category-name category)
+(def (flow-category-name (category :~ flow-category?))
   (.@ category name))
 
-;; : (-> FlowCategory Symbol)
-(def (flow-category-arrow category) (.@ category arrow))
+(def (flow-category-arrow (category :~ flow-category?)) (.@ category arrow))
 
-;; : (-> FlowCategory Flow Contract)
 (def (flow-category-domain category flow)
   ((.ref (validate FlowCategoryContract category) 'domain) flow))
 
-;; : (-> FlowCategory Flow Contract)
 (def (flow-category-codomain category flow)
   ((.ref (validate FlowCategoryContract category) 'codomain) flow))
 
-;; : (-> FlowCategory FlowStrandRegistry)
-(def (flow-category-strand-registry category)
+(def (flow-category-strand-registry (category :~ flow-category?))
   (.@ category strand-registry))
 
-;; : (-> FlowCategory Symbol Flow Flow Flow)
 (def (flow-category-compose category name left right)
   ((.ref (validate FlowCategoryContract category) 'compose) name left right))
 
-;; : (-> FlowCategory Symbol Contract Flow)
 (def (flow-category-identity category name contract)
   ((.ref (validate FlowCategoryContract category) 'identity) name contract))
 
-;; : (-> FlowCategory Symbol Function Procedure Flow)
 (def (flow-category-arr category name signature proc)
   ((.ref (validate FlowCategoryContract category) 'arr) name signature proc))
 
-;; : (-> FlowCategory Symbol Flow Procedure Contract Flow)
 (def (flow-category-map category name source signature proc)
   ((.ref (validate FlowCategoryContract category) 'map) name source signature proc))
 
-;; : (-> FlowCategory Symbol Flow Procedure Contract Flow)
 (def (flow-category-bind category name source output binder)
   ((.ref (validate FlowCategoryContract category) 'bind) name source output binder))
 
-;; : (-> FlowCategory Symbol Flow Flow Flow)
 (def (flow-category-fanout category name left right)
   ((.ref (validate FlowCategoryContract category) 'fanout) name left right))
 
 ;;; Category-owned Arrow projections keep pair-routing visible as functional
 ;;; kernel metadata instead of requiring callers to hard-code helper names.
-;; : (-> FlowCategory Symbol Flow Contract Flow)
 (def (flow-category-first category name source second-contract)
   ((.ref (validate FlowCategoryContract category) 'first) name source second-contract))
 
-;; : (-> FlowCategory Symbol Flow Contract Flow)
 (def (flow-category-second category name source first-contract)
   ((.ref (validate FlowCategoryContract category) 'second) name source first-contract))

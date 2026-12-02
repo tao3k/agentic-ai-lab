@@ -17,24 +17,24 @@
         "./types.ss")
 (export agentic-ai-lab-opentofu-read-provider-artifact)
 
-(def (required rows key)
+(def (required rows (key : :symbol))
   (or (yuanxu-contract-object-ref rows key #f)
       (error "provider-schema-field-missing" key)))
 
-(def (decode-input bytes)
+(def (decode-input (bytes : :u8vector))
   (parameterize ((current-json-read-options (JSONReadOptions key-as-symbol: #t)))
     (yuanxu-json-schema-source->json-like
       (call-with-input-string (utf8->string bytes) read-json))))
 
-(def (admit-artifact contract value message)
+(def (admit-artifact (contract :~ object?) value (message : :string))
   (let (result (.call contract .admit value #f))
     (unless (yuanxu-validation-evidence-accepted? result)
       (error message (.get result diagnostics)))))
 
-(def (indexed-artifact directory manifest manifest-input)
+(def (indexed-artifact (directory : :string) manifest (manifest-input : :pair))
   (let ((indexes (make-hash-table-eq)) (reads (make-hash-table test: equal?))
         (snapshots (make-hash-table test: equal?)))
-    (def (verified-input relative expected)
+    (def (verified-input (relative : :string) (expected : :string))
       (let (path (string-append directory "/" relative))
         (unless (file-exists? path)
           (error "build-required: Provider artifact input missing" path))
@@ -83,7 +83,7 @@
          '.index-loaded? (lambda (kind) (hash-key? indexes kind))
          '.entry-read-count (lambda (name kind) (hash-ref reads (cons kind name) 0)))))
 
-(def (agentic-ai-lab-opentofu-read-provider-artifact directory)
+(def (agentic-ai-lab-opentofu-read-provider-artifact (directory : :string))
   (let (path (string-append directory "/manifest.json"))
     (if (not (file-exists? path))
       (.cc (.o) 'status 'build-required 'directory directory 'missing '("manifest.json"))

@@ -24,92 +24,72 @@
 
 ;; Engineering note: workflow-CI focused presentation keeps runtime projection
 ;; memoized so command, handoff, and receipt rows share one projection pass.
-;; : (-> UserConfig ModuleSelections UserSettings SettingKeys PresentationObject)
 (def (agentic-ai-lab-user-config-workflow-cicd-focused-presentation
       config
-      selected-modules
+      (selected-modules : :list)
       setting-object
-      public-setting-keys)
+      (public-setting-keys : :list))
   ;; Shared projections use Gerbil promises; object<-fun supplies the public
   ;; per-slot cache without exposing the POO slot-spec implementation.
   (let ()
-    ;; : (-> Void FeatureFacts)
     (def feature-fact-rows/promise
       (delay (yuanxu-user-config-feature-facts config)))
     (def (feature-fact-rows)
       (force feature-fact-rows/promise))
-    ;; : (-> Void DerivationRows)
     (def sandbox-profile-derivation-rows/promise
       (delay
         (agentic-ai-lab-user-config-sandbox-profile-derivations selected-modules)))
     (def (sandbox-profile-derivation-rows)
       (force sandbox-profile-derivation-rows/promise))
-    ;; : (-> Void SandboxValidation)
     (def sandbox-validation/promise
       (delay
         (agentic-ai-lab-user-config-sandbox-backend-capability-registry-validation
          selected-modules)))
     (def (sandbox-validation)
       (force sandbox-validation/promise))
-    ;; : (-> Void CicdIntents)
     (def cicd-intent-rows/promise
       (delay (agentic-ai-lab-user-config-cicd-intents config)))
     (def (cicd-intent-rows)
       (force cicd-intent-rows/promise))
-    ;; : (-> Void RuntimeProjection)
     (def workflow-projection/promise
       (delay
         (agentic-ai-lab-user-config-workflow-cicd-runtime-projection-object config)))
     (def (workflow-projection)
       (force workflow-projection/promise))
-    ;; : (-> Symbol FieldDefault FieldValue)
-    (def (workflow-field key _default-value)
+    (def (workflow-field (key : :symbol) _default-value)
       (.ref (workflow-projection) key))
-    ;; : (-> Void CicdCheckMaps)
     (def (workflow-check-maps)
       (workflow-field 'check-maps '()))
-    ;; : (-> Void FunctionalDagRows)
     (def workflow-functional-dag-rows/promise
       (delay
         (agentic-ai-lab-user-workflow-cicd-functional-dag-rows
          (workflow-check-maps))))
     (def (workflow-functional-dag-rows)
       (force workflow-functional-dag-rows/promise))
-    ;; : (-> Void PipelineRunRows)
     (def workflow-pipeline-run-rows/promise
       (delay (agentic-ai-lab-user-config-workflow-cicd-pipeline-runs config)))
     (def (workflow-pipeline-run-rows)
       (force workflow-pipeline-run-rows/promise))
-    ;; : (-> Void PipelineResultRows)
     (def workflow-pipeline-result-rows/promise
       (delay (agentic-ai-lab-user-config-workflow-cicd-pipeline-results config)))
     (def (workflow-pipeline-result-rows)
       (force workflow-pipeline-result-rows/promise))
-    ;; : (-> Void RuntimeReadinessRows)
     (def (workflow-readiness-rows)
       (workflow-field 'runtime-readiness '()))
-    ;; : (-> Void RuntimeCommandRows)
     (def (workflow-runtime-command-manifest-rows)
       (workflow-field 'runtime-command-manifests '()))
-    ;; : (-> Void RuntimeCommandSummaryRows)
     (def (workflow-runtime-command-manifest-summary-rows)
       (workflow-field 'runtime-command-manifest-summaries '()))
-    ;; : (-> Void RuntimeAgreementReport)
     (def (workflow-runtime-command-manifest-agreement)
       (workflow-field 'runtime-command-manifest-agreement '()))
-    ;; : (-> Void HandoffAbiRows)
     (def (workflow-marlin-runtime-handoff-abi-rows)
       (workflow-field 'marlin-runtime-handoff-abis '()))
-    ;; : (-> Void HandoffSummaryRows)
     (def (workflow-marlin-runtime-handoff-summary-rows)
       (workflow-field 'marlin-runtime-handoff-summaries '()))
-    ;; : (-> Void ReceiptRows)
     (def (workflow-receipt-rows)
       (workflow-field 'receipts '()))
-    ;; : (-> Void HandoffBundle)
     (def (workflow-handoff-bundle)
       (workflow-field 'marlin-handoff-receipt-bundle '()))
-    ;; : (-> Void PresentationTrace)
     (def presentation-trace-rows/promise
       (delay
         (agentic-ai-lab-user-config-presentation-trace

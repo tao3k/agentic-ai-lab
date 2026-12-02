@@ -8,7 +8,7 @@
 ;;; Intent: borrow Doom's doctor ergonomics while keeping POO values explicit.
 ;;; Parser policy should treat this file as the module-system observation edge.
 
-(import (only-in :clan/poo/object .o .ref .get)
+(import (only-in :clan/poo/object .o .ref .get object?)
         :tao3k/agentic-ai-lab/modules/module-authoring/module-interface
         :tao3k/yuanxu/module-system/source/imports
         :tao3k/yuanxu/module-system/source/objects
@@ -37,15 +37,13 @@
   "agentic-ai-lab.modules.source-doctor-presentation.v1")
 
 ;;; Boundary: import profiles are summarized without resolving source refs.
-;; : (-> ModuleImportProfile Value)
 (def (agentic-ai-lab-module-import-profile-summary profile)
   (cond
    ((agentic-ai-lab-module-config? profile) (agentic-ai-lab-module-name profile))
    (else profile)))
 
 ;;; Boundary: import summaries expose source metadata and profile identity only.
-;; : (-> ModuleImportValue Alist)
-(def (agentic-ai-lab-module-import-summary import-value)
+(def (agentic-ai-lab-module-import-summary import-value) => :list
   (if (yuanxu-import? import-value)
     (let ((source-ref (.ref import-value 'source-ref))
           (profile (.ref import-value 'profile)))
@@ -60,20 +58,17 @@
                 (agentic-ai-lab-module-import-profile-summary import-value)))))
 
 ;;; Boundary: import graph is a per-module projection, not a resolver action.
-;; : (-> PooModuleDescriptor Alist)
-(def (agentic-ai-lab-module-import-graph-entry module)
+(def (agentic-ai-lab-module-import-graph-entry (module :~ object?))
   (cons (agentic-ai-lab-module-name module)
         (map agentic-ai-lab-module-import-summary
              (yuanxu-module-imports module))))
 
 ;;; Boundary: full import graph keeps named imports unresolved for doctor visibility.
-;; : (-> [PooModuleDescriptor] Alist)
-(def (agentic-ai-lab-module-import-graph modules)
+(def (agentic-ai-lab-module-import-graph (modules : :list))
   (map agentic-ai-lab-module-import-graph-entry modules))
 
 ;;; Boundary: contribution summary counts descriptor payloads without interpreting them.
-;; : (-> PooModuleDescriptor Alist)
-(def (agentic-ai-lab-module-contribution-summary module)
+(def (agentic-ai-lab-module-contribution-summary (module :~ object?)) => :list
   (list (cons 'module (agentic-ai-lab-module-name module))
         (cons 'import-count (length (yuanxu-module-imports module)))
         (cons 'task-count (length (agentic-ai-lab-module-task-descriptors module)))
@@ -84,13 +79,11 @@
         (cons 'hook-count (length (agentic-ai-lab-module-hooks module)))))
 
 ;;; Boundary: contribution summaries are intentionally shallow for CLI-sized output.
-;; : (-> [PooModuleDescriptor] [Alist])
-(def (agentic-ai-lab-module-contribution-summaries modules)
+(def (agentic-ai-lab-module-contribution-summaries (modules : :list))
   (map agentic-ai-lab-module-contribution-summary modules))
 
 ;;; Boundary: loader status is a presentation signal, not a strict-load action.
-;; : (-> [ModuleLoadReceipt] Boolean)
-(def (agentic-ai-lab-module-load-receipts-all-loaded? receipts)
+(def (agentic-ai-lab-module-load-receipts-all-loaded? (receipts : :list)) => :boolean
   (cond
    ((null? receipts) #t)
    ((.get (car receipts) loaded?)
@@ -98,8 +91,7 @@
    (else #f)))
 
 ;;; Boundary: missing count is derived from receipts without inspecting sources.
-;; : (-> [ModuleLoadReceipt] Fixnum)
-(def (agentic-ai-lab-module-load-receipts-missing-count receipts)
+(def (agentic-ai-lab-module-load-receipts-missing-count (receipts : :list))
   (cond
    ((null? receipts) 0)
    ((.get (car receipts) loaded?)
@@ -108,16 +100,14 @@
     (+ 1 (agentic-ai-lab-module-load-receipts-missing-count (cdr receipts))))))
 
 ;;; Boundary: empty source lists are distinct from failed source loads.
-;; : (-> [PooModuleSourceRef] [ModuleLoadReceipt] Symbol)
-(def (agentic-ai-lab-module-load-status source-refs receipts)
+(def (agentic-ai-lab-module-load-status (source-refs : :list) (receipts : :list)) => :symbol
   (cond
    ((null? source-refs) 'empty)
    ((agentic-ai-lab-module-load-receipts-all-loaded? receipts) 'ok)
    (else 'error)))
 
 ;;; Boundary: root doctor presentation is the shared data projection for both callers.
-;; : (-> PooModuleDescriptor POOObject)
-(def (agentic-ai-lab-module-root-doctor-presentation root-module)
+(def (agentic-ai-lab-module-root-doctor-presentation (root-module :~ object?))
     (.o kind: agentic-ai-lab-module-doctor-presentation-kind
         config: root-module
         evaluation: (agentic-ai-lab-module-evaluate config)
@@ -147,20 +137,17 @@
 ;;; Boundary: value-catalog doctor mirrors system presentation root selection.
 ;;; Intent: callers can inspect already-built module values without invoking source loaders.
 ;;; Runtime activation remains an explicit resolver step outside this presentation helper.
-;; : (-> PooModuleValueCatalog MaybeModuleName POOObject)
 (def (agenticAiLabModuleDoctorPresentation catalog . maybe-root-module-id)
   (agentic-ai-lab-module-root-doctor-presentation
    (agentic-ai-lab-module-value-catalog-root
     catalog
     (if (null? maybe-root-module-id) #f (car maybe-root-module-id)))))
 
-;; : (-> PooModuleValueCatalog MaybeModuleName POOObject)
 (def agentic-ai-lab-module-doctor-presentation
   agenticAiLabModuleDoctorPresentation)
 
 ;;; Boundary: source doctor ignores failed loads here because receipts retain failures.
-;; : (-> [ModuleLoadReceipt] [PooModuleDescriptor])
-(def (agentic-ai-lab-module-loaded-modules-from-receipts receipts)
+(def (agentic-ai-lab-module-loaded-modules-from-receipts (receipts : :list))
   (cond
    ((null? receipts) '())
    ((.get (car receipts) loaded?)
@@ -170,8 +157,7 @@
     (agentic-ai-lab-module-loaded-modules-from-receipts (cdr receipts)))))
 
 ;;; Boundary: source doctor surfaces loader evidence before descriptor diagnostics.
-;; : (-> [ModuleLoaderBackend] [PooModuleSourceRef] POOObject)
-(def (agenticAiLabModuleSourceDoctorPresentation backends source-refs)
+(def (agenticAiLabModuleSourceDoctorPresentation (backends : :list) (source-refs : :list))
   (let* ((load-receipts-value
          (yuanxu-module-load-source-receipts backends source-refs))
          (loaded-modules

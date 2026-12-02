@@ -21,7 +21,7 @@
            (loop (+ index 1) (+ (* 257 number) (+ 1 (u8vector-ref bytes index))))))))
     (else (error "Expected a portable scope identity" value))))
 
-(def (flag value)
+(def (flag value) => :string
   (if (eq? value #t) "true" "false"))
 
 (def (outcome value)
@@ -31,7 +31,7 @@
     ((unknown) "DurableEffectOutcome.unknown")
     (else (error "Invalid normalized outcome" value))))
 
-(def (scope value revision cut-slot)
+(def (scope value revision (cut-slot : :symbol))
   (display "⟨")
   (display (nat (.ref value 'attempt)))
   (display ", ")
@@ -98,7 +98,7 @@
     (emit-projection snapshot (.ref config 'revision) result interpretation allows-retry)
     (displayln "theorem doc19RemainsOpen : doc19Output.proposed = true ∧ doc19Output.eligible = false := by decide")))
 
-(def (emit-receipt path)
+(def (emit-receipt (path : :string))
   (let* ((bytes (call-with-input-file path read-all-as-string))
          (receipt (journal-unpack bytes)))
     (unless (eq? (.ref receipt 'kind) 'context.workspace-recovery-decision.v1)

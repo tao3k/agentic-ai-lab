@@ -11,11 +11,11 @@
         (only-in :tao3k/yuanxu/module-system/source/admission module-source-read))
 (export profile-test)
 
-(def (cli arguments cache)
+(def (cli (arguments : :list) (cache : :string))
   (run-process (append (list "/usr/bin/env" (string-append "XDG_CACHE_HOME=" cache)
                             nix "--extra-experimental-features" "nix-command flakes") arguments)
     stdin-redirection: #f stderr-redirection: #f coprocess: read-all-as-string check-status: #t))
-(def (eval-databases cache)
+(def (eval-databases (cache : :string))
   (let (directory (path-expand "nix" cache))
     (if (file-exists? directory)
       (foldl (lambda (name result)
@@ -25,7 +25,7 @@
                      (directory-files (path-expand name directory))))
                  result)) '() (directory-files directory))
       '())))
-(def (phases session round mode)
+(def (phases session (round : :fixnum) (mode : :symbol))
   (for-each
     (lambda (phase)
       (let (row (session-timing session phase))
@@ -36,7 +36,7 @@
                    " incremental-gc=" (.get row incremental-gc) " metrics=" (.get row metrics))))
     '(initialize store state settings lock outputs apply result)))
 
-(def (force-result session round attribute label)
+(def (force-result session (round : :fixnum) (attribute : :string) (label : :string))
   (let* ((before (session-timing session 'result))
          (value (timed 'profile-stage round label (cut session-result session attribute)))
          (after (session-timing session 'result)))
@@ -84,7 +84,7 @@
                           (cons policy-source (module-source-read policy-source)))))
           (def aws (demand AwsOnly))
           (def both (demand AwsNull))
-          (def (cli-query input option (attribute "lib.providerArtifacts") (checks observations))
+          (def (cli-query (input : :string) (option : :string) (attribute : :string := "lib.providerArtifacts") (checks : :list := observations))
             (checked-query checks
               (lambda ()
                 (cli (list "eval" "--impure" "--raw" "--no-update-lock-file"
@@ -104,7 +104,7 @@
                     (let (receipt (force-result session 0 "receipt" "cold-derive-and-residual"))
                       (phases session 0 'first-runtime)
                       receipt))))))
-          (def (round number)
+          (def (round (number : :fixnum))
             (def (cli-round)
               (let* ((parent (timed 'profile-cli number 'aws-cold (cut cli-query aws "true")))
                      (hot (timed 'profile-cli number 'aws-hot (cut cli-query aws "true")))
@@ -119,7 +119,7 @@
             (def (prepared-round)
               (call-with-flake-session reference directory "lib.prepared.providerArtifacts" (.o)
                 (lambda (session)
-                  (def (query input) (checked-query observations (cut session-query session input)))
+                  (def (query (input : :string)) (checked-query observations (cut session-query session input)))
                   (def parent (timed 'profile-prepared number 'aws-cold (cut query aws)))
                   (assert 'prepared-input-aws-hot-identical
                     (equal? (timed 'profile-prepared number 'aws-hot (cut query aws)) parent))
@@ -133,7 +133,7 @@
             (def baseline
               (call-with-flake-session reference directory "lib.providerArtifacts" (.o)
                 (lambda (session)
-                  (def (query input)
+                  (def (query (input : :string))
                     (checked-query observations (cut session-query session input)))
                   (.def (Parent receiver [])
                     candidate: AwsOnly
@@ -182,7 +182,7 @@
             (call-with-flake-session reference directory "lib.diagnostic" (.o)
               (lambda (session)
                 (def force-stage (cut force-result session number <> <>))
-                (def (staged input label)
+                (def (staged (input : :string) (label : :string))
                   (checked-query observations
                     (lambda ()
                       (session-apply! session input)

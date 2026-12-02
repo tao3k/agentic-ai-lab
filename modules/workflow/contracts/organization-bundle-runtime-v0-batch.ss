@@ -6,7 +6,7 @@
 ;;; Invariant: batching preserves canonical order and never changes event identity.
 (export #t)
 
-(import (only-in :clan/poo/object .o .ref object<-alist)
+(import (only-in :clan/poo/object .o .ref object? object<-alist)
         (only-in :std/list/list fold))
 
 (def +agentic-ai-lab-runtime-v0-layout-version+ 1)
@@ -20,15 +20,15 @@
   (.o (kind 'agentic-ai-lab.runtime-v0.compact-id.128)
       (high high-value) (low low-value)))
 
-(def (agentic-ai-lab-runtime-v0-identity-entry full-identity-value compact-value)
+(def (agentic-ai-lab-runtime-v0-identity-entry full-identity-value (compact-value :~ object?))
   (.o (kind 'agentic-ai-lab.runtime-v0.identity-entry.1)
       (full-identity full-identity-value)
       (compact compact-value)))
 
-(def (compact-id->list value)
+(def (compact-id->list (value :~ object?)) => :list
   (list (.ref value 'high) (.ref value 'low)))
 
-(def (agentic-ai-lab-runtime-v0-identity-table entries)
+(def (agentic-ai-lab-runtime-v0-identity-table (entries : :list))
   (let (validated-identity-index
         (fold
          (lambda (entry seen)
@@ -73,7 +73,7 @@
          (cons 'required-evidence-bits evidence-bits-value)
          (cons 'reserved0 0))))
 
-(def (agentic-ai-lab-runtime-v0-event->runtime-fields event)
+(def (agentic-ai-lab-runtime-v0-event->runtime-fields (event :~ object?)) => :list
   (list (cons 'layout-version (.ref event 'layout-version))
         (cons 'header-bytes (.ref event 'header-bytes))
         (cons 'event-kind (.ref event 'event-kind))

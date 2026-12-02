@@ -25,11 +25,11 @@
         agentic-ai-lab-temporal-reverse-dependency-plan-from-cuts
         agentic-ai-lab-temporal-reverse-dependency-plan-from-projections)
 
-(def (unique? values)
-  (= (length values) (length (delete-duplicates/hash values))))
-(def (text? value)
-  (and (string? value) (> (string-length value) 0)))
-(def (digest datum)
+(def (unique? (items : :list)) => :boolean
+  (= (length items) (length (delete-duplicates/hash items))))
+(def (text? value) => :boolean
+  (if (and (string? value) (> (string-length value) 0)) #t #f))
+(def (digest datum) => :string
   (string-append
    "sha256:"
    (hex-encode
@@ -169,7 +169,7 @@
        (hash-put! revision-subject (.ref revision 'identity)
                   (.ref revision 'subject-identity)))
      (.ref journal 'revisions))
-    (def (record! snapshot table)
+    (def (record! snapshot (table :~ hash-table?))
       (let (ids (.ref snapshot 'visible-revision-identities))
         (unless (unique? ids)
           (error "duplicate visible revision in temporal cut"))

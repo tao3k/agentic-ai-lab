@@ -36,9 +36,7 @@
 ;; Durable fields are a bounded runtime receipt projection. They are derived
 ;; from validated POO check metadata once, then copied into runtime handoff
 ;; alists so Marlin never has to inspect the POO object graph.
-;; : (forall (a) (-> YuanxuCicdCheck [a]))
-;; : (-> YuanxuCicdCheck [Alist])
-(def (agentic-ai-lab-cicd-check-artifact-provenance check)
+(def (agentic-ai-lab-cicd-check-artifact-provenance check) => :list
   (let ((producer-check (yuanxu-cicd-check-name check))
         (durable-task-id (yuanxu-cicd-check-durable-task-id check))
         (retention (yuanxu-cicd-check-artifact-retention check)))
@@ -52,7 +50,6 @@
             (runtime-executed #f)))
          (yuanxu-cicd-check-artifacts check))))
 
-;; : (-> YuanxuCicdCheck Alist)
 (def (agentic-ai-lab-cicd-check-durable-fields check)
   (yuanxu-cicd-field-rows
    (durable-task-id (yuanxu-cicd-check-durable-task-id check))
@@ -66,8 +63,7 @@
           (yuanxu-cicd-check-name check)))
    (compensation-refs (yuanxu-cicd-check-compensation-refs check))))
 
-;; : (-> YuanxuCicdCheck Alist Alist)
-(def (agentic-ai-lab-cicd-check-runtime-metadata check readiness)
+(def (agentic-ai-lab-cicd-check-runtime-metadata check (readiness : :list))
   (yuanxu-cicd-field-rows/tail
    (agentic-ai-lab-cicd-check-durable-fields check)
    (source 'yuanxu.workflow.cicd.check)
@@ -83,7 +79,6 @@
    (secrets (yuanxu-cicd-check-secrets check))
    (readiness readiness)))
 
-;; : (-> YuanxuCicdCheck Alist)
 (def (agentic-ai-lab-cicd-check-runtime-policy check)
   (yuanxu-cicd-field-rows/tail
    (agentic-ai-lab-cicd-check-durable-fields check)
@@ -95,8 +90,7 @@
 ;; The envelope is intentionally the smallest runtime request shape: it names
 ;; the workflow operation and carries readiness as data, while leaving plan and
 ;; frontier fields inert until a real scheduler supplies them.
-;; : (-> YuanxuCicdCheck Alist Alist)
-(def (agentic-ai-lab-cicd-check-runtime-command-envelope check readiness)
+(def (agentic-ai-lab-cicd-check-runtime-command-envelope check (readiness : :list))
   (yuanxu-cicd-field-rows
    (schema +runtime-request-schema+)
    (operation 'workflow-cicd-check)
@@ -113,7 +107,6 @@
 ;; Public manifest projection is the handoff boundary for one check. It
 ;; validates the POO check, reuses the readiness projector, and delegates final
 ;; manifest shape to class-free runtime command helpers.
-;; : (-> YuanxuCicdCheck [PooSandboxProfile] Alist)
 (def (agentic-ai-lab-cicd-check->runtime-command-manifest check
                                                      . maybe-profile-catalog)
   (yuanxu-cicd-require "runtime command manifest requires a cicd check"
@@ -139,10 +132,9 @@
 
 ;; Receipts are normalized alists so Rust/Marlin can consume them without
 ;; knowing the Gerbil POO object representation.
-;; : (-> YuanxuCicdCheck [PooSandboxProfile] Alist Alist)
 (def (agentic-ai-lab-cicd-check-receipt-fields check
                                           profile-catalog
-                                          runtime-ready)
+                                          (runtime-ready : :list))
   (yuanxu-cicd-field-rows/tail
    (agentic-ai-lab-cicd-check-durable-fields check)
    (schema +yuanxu-cicd-check-receipt-schema+)
@@ -175,7 +167,6 @@
    (status 'ready)
    (runtime-manifest-ready runtime-ready)))
 
-;; : (-> YuanxuCicdCheck [PooSandboxProfile] Alist)
 (def (agentic-ai-lab-cicd-check->receipt check . maybe-profile-catalog)
   (yuanxu-cicd-require "cicd receipt requires a cicd check"
                          (yuanxu-cicd-check? check)
@@ -193,8 +184,7 @@
 
 ;; The map is the whole data-flow: each POO check becomes one immutable
 ;; receipt row, preserving order without a hand-written accumulator.
-;; : (-> [YuanxuCicdCheck] [PooSandboxProfile] [Alist])
-(def (agentic-ai-lab-cicd-checks->receipts checks profile-catalog)
+(def (agentic-ai-lab-cicd-checks->receipts (checks : :list) profile-catalog)
   (cond
    ((null? checks) '())
    (else
@@ -202,7 +192,6 @@
           (agentic-ai-lab-cicd-checks->receipts (cdr checks)
                                           profile-catalog)))))
 
-;; : (-> YuanxuCicdCheckMap [PooSandboxProfile] [Alist])
 (def (agentic-ai-lab-cicd-check-map->receipts check-map . maybe-profile-catalog)
   (yuanxu-cicd-require "cicd receipts require a cicd check-map"
                          (yuanxu-cicd-check-map? check-map)
@@ -216,8 +205,7 @@
 
 ;; Runtime readiness uses the same ordered sequence-map as receipts so every
 ;; check has exactly one handoff row and no runtime side effect is introduced.
-;; : (-> [YuanxuCicdCheck] [PooSandboxProfile] [Alist])
-(def (agentic-ai-lab-cicd-checks->runtime-manifest-readiness checks
+(def (agentic-ai-lab-cicd-checks->runtime-manifest-readiness (checks : :list)
                                                        profile-catalog)
   (cond
    ((null? checks) '())
@@ -229,7 +217,6 @@
            (cdr checks)
            profile-catalog)))))
 
-;; : (-> YuanxuCicdCheckMap [PooSandboxProfile] Alist)
 (def (agentic-ai-lab-cicd-check-map->runtime-manifest-readiness check-map
                                                               . maybe-profile-catalog)
   (yuanxu-cicd-require "runtime manifest readiness requires a cicd check-map"
@@ -254,8 +241,7 @@
 ;; Check-map manifest projection keeps CI/CD orchestration declarative: each
 ;; check contributes one runtime command manifest, and the wrapper records that
 ;; this is still report-only handoff data, not an execution result.
-;; : (-> [YuanxuCicdCheck] [PooSandboxProfile] [Alist])
-(def (agentic-ai-lab-cicd-checks->runtime-command-manifests checks profile-catalog)
+(def (agentic-ai-lab-cicd-checks->runtime-command-manifests (checks : :list) profile-catalog)
   (cond
    ((null? checks) '())
    (else
@@ -266,7 +252,6 @@
            (cdr checks)
            profile-catalog)))))
 
-;; : (-> YuanxuCicdCheckMap [PooSandboxProfile] Alist)
 (def (agentic-ai-lab-cicd-check-map->runtime-command-manifests check-map
                                                           . maybe-profile-catalog)
   (yuanxu-cicd-require "runtime command manifests require a cicd check-map"

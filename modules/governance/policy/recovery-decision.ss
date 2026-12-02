@@ -12,8 +12,8 @@
       outcome-interpreter: (lambda (input) 'unknown)
       retry-policy: (lambda (input outcome) #f)))
 
-(def (known-outcome? value)
-  (memq value '(succeeded failed)))
+(def (known-outcome? value) => :boolean
+  (if (memq value '(succeeded failed)) #t #f))
 
 ;;; The caller admits and scopes the snapshot before calling the kernel.
 ;;; Observations are for the original effect. Guards come from their owners.

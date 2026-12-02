@@ -17,7 +17,7 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (text? x) (and (string? x) (< 0 (string-length x) 257)))
+(def (text? x) => :boolean (if (and (string? x) (< 0 (string-length x) 257)) #t #f))
 
 (def (agentic-ai-lab-ai-agentic-context-project-epistemic
       inquiry-id restriction-digest restriction-cost live-hypotheses selected-ids budget)
@@ -72,7 +72,7 @@
             selected-hypotheses retained-defeaters restriction-digest
             omission-receipt claims-exhaustive?)))))
 
-(def (agentic-ai-lab-ai-agentic-context-admit-security-branch projection branch)
+(def (agentic-ai-lab-ai-agentic-context-admit-security-branch projection (branch :~ object?))
   (unless (agentic-ai-lab-ai-agentic-context-epistemic-projection-shape? projection)
     (error "Security branch gate requires an EpistemicProjection"))
   (let* ((proj-hyps (.ref projection 'selected-hypotheses))
@@ -98,11 +98,13 @@
          (action-authorized? #f))
     (.o kind admitted? reason branch-id branch-kind claims-exhaustive? action-authorized?)))
 
-(def (three-way-distinct? p e a)
-  (and (every text? (list p e a))
-       (not (equal? p e)) (not (equal? p a)) (not (equal? e a))))
+(def (three-way-distinct? p e a) => :boolean
+  (if (and (every text? (list p e a))
+           (not (equal? p e)) (not (equal? p a)) (not (equal? e a)))
+    #t
+    #f))
 
-(def (agentic-ai-lab-ai-agentic-context-admit-consolidation req)
+(def (agentic-ai-lab-ai-agentic-context-admit-consolidation (req :~ object?))
   (let* ((raw-insight-id (.ref req 'insight-id))
          (raw-proposer (.ref req 'proposer))
          (raw-evidence-owner (.ref req 'evidence-owner))
@@ -154,7 +156,7 @@
         org-promoted? semantic-digest)))
 
 (def (agentic-ai-lab-ai-agentic-context-quotient-survives?
-      receipt consumer-read-grant? outcome-still-live? active-premises current-citations)
+      receipt consumer-read-grant? outcome-still-live? (active-premises : :list) (current-citations : :list))
   (unless (agentic-ai-lab-ai-agentic-context-consolidation-receipt-shape? receipt)
     (error "Survival check requires a ConsolidationReceipt"))
   (let* ((cited (.ref receipt 'cited-premises))

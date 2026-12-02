@@ -5,7 +5,7 @@
 (import (only-in :clan/poo/object .o .ref)
         (only-in :std/sync/channel make-channel channel-get channel-try-put)
         "scheduling.ss" "private/scheduling-kernel.ss")
-(export context-owner-ingress ingress-offer! ingress-next! ingress-complete!
+(export ingress context-owner-ingress ingress-offer! ingress-next! ingress-complete!
         ingress-drain! ingress-resources)
 
 ;; Positional queues and locks are private runtime state, not the public API.
@@ -19,10 +19,10 @@
                   0 0 'idle 0 'open) '() '() '() '()
                            (make-mutex 'context-ingress) (make-channel 1) #f))
     (.o kind: 'context.owner-ingress.v1 private-ingress: value)))
-(def (locked client operation)
+(def (locked (client : ingress) (operation : :procedure))
   (mutex-lock! (ingress-lock client))
   (dynamic-wind void operation (lambda () (mutex-unlock! (ingress-lock client)))))
-(def (transition! client operation)
+(def (transition! (client : ingress) (operation : :symbol))
   ;; The same pure algorithm backs the public POO facade. Runtime selection
   ;; needs only private frame scalars; do not allocate a public event/decision
   ;; on every enqueue, dispatch, completion and empty-queue wake.
@@ -44,7 +44,7 @@
           (channel-try-put (ingress-wake client) 'wake))
         accepted)))))
 
-(def (pop! client class-value)
+(def (pop! (client : ingress) (class-value : :symbol))
   (if (eq? class-value 'data)
     (begin
       (when (null? (ingress-data-front client))

@@ -70,7 +70,7 @@
                           expression: (.o (:: @ GraphSyntaxProperty.)
                                           binding: 'h property: 'todoType))))))))
 
-(def (source-elements->query-nodes elements digest)
+(def (source-elements->query-nodes (elements : :list) (digest : :string)) => :list
   (map (lambda (element)
          (.o label: 'OrgHeadline
              identity: (.ref element 'identity)
@@ -81,16 +81,16 @@
              sourceSha256: digest))
        elements))
 
-(def (query-row->result-row values digest)
-  (unless (= (length values) 5)
-    (error "Org Query projection returned an invalid row" values))
+(def (query-row->result-row (vals : :list) (digest : :string))
+  (unless (= (length vals) 5)
+    (error "Org Query projection returned an invalid row" vals))
   (agentic-ai-lab-query-result-row
-   (car values)
+   (car vals)
    (list (agentic-ai-lab-query-result-cell 'source-sha256 digest)
-         (agentic-ai-lab-query-result-cell 'byte-start (cadr values))
-         (agentic-ai-lab-query-result-cell 'byte-end (caddr values))
-         (agentic-ai-lab-query-result-cell 'title (cadddr values))
-         (agentic-ai-lab-query-result-cell 'todo-type (car (cddddr values))))))
+         (agentic-ai-lab-query-result-cell 'byte-start (cadr vals))
+         (agentic-ai-lab-query-result-cell 'byte-end (caddr vals))
+         (agentic-ai-lab-query-result-cell 'title (cadddr vals))
+         (agentic-ai-lab-query-result-cell 'todo-type (car (cddddr vals))))))
 
 (def (open-headlines source previous)
   (let* ((projection (org-source-headline-elements source)))
@@ -179,19 +179,21 @@
   (let (verified (agentic-ai-lab-query-orgize-open-headlines-replay base-source observed))
     (open-headlines source verified)))
 
-(def (agentic-ai-lab-query-orgize-source-observation? value)
-  (and (object? value) (.slot? value 'kind)
-       (eq? (.ref value 'kind)
-            'agentic-ai-lab.query.orgize-source-observation)))
+(def (agentic-ai-lab-query-orgize-source-observation? value) => :boolean
+  (if (and (object? value) (.slot? value 'kind)
+           (eq? (.ref value 'kind)
+                'agentic-ai-lab.query.orgize-source-observation))
+    #t #f))
 
-(def (same-slots? left right names)
-  (and (object? left) (object? right)
-       (let loop ((rest names))
-         (or (null? rest)
-             (and (.slot? left (car rest)) (.slot? right (car rest))
-                  (equal? (.ref left (car rest))
-                          (.ref right (car rest)))
-                  (loop (cdr rest)))))))
+(def (same-slots? left right (names : :list)) => :boolean
+  (if (and (object? left) (object? right)
+           (let loop ((rest names))
+             (or (null? rest)
+                 (and (.slot? left (car rest)) (.slot? right (car rest))
+                      (equal? (.ref left (car rest))
+                              (.ref right (car rest)))
+                      (loop (cdr rest))))))
+    #t #f))
 
 ;;; Replay always re-parses the supplied current bytes through Orgize and
 ;;; re-executes the fixed canonical Query. A digest-valid forged row or altered

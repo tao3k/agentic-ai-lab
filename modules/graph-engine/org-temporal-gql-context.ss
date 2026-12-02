@@ -86,7 +86,7 @@
 
 (def +default-org-bitemporal-clock-domain+ "org.bitemporal.epoch-sec.v1")
 
-(def (opt-ref obj key default)
+(def (opt-ref obj (key : :symbol) default)
   (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
     default))
@@ -105,11 +105,11 @@
 ;;; Constructs a verified `AgenticAILabTemporalAxes` over observed valid-time
 ;;; and knowledge-time coordinates in `clock-domain`.
 (def (make-org-bitemporal-axes
-      (id : :string)
-      (valid-time : :fixnum)
-      (knowledge-time : :fixnum)
-      clock-domain: (clock-domain : :string := +default-org-bitemporal-clock-domain+)
-      provenance: (provenance : :string := "graph-engine:org-context"))
+      id
+      valid-time
+      knowledge-time
+      clock-domain: (clock-domain +default-org-bitemporal-clock-domain+)
+      provenance: (provenance "graph-engine:org-context"))
   (let* ((ev (agentic-ai-lab-temporal-instant
               (string-append id ":vt") clock-domain valid-time provenance 'observed))
          (ig (agentic-ai-lab-temporal-instant
@@ -118,12 +118,12 @@
 
 ;;; Constructs a verified `AgenticAILabBitemporalMutation` targeting `subject`.
 (def (make-org-bitemporal-mutation
-      (id : :string)
-      (subject : :string)
-      (valid-time : :fixnum)
-      (knowledge-time : :fixnum)
-      clock-domain: (clock-domain : :string := +default-org-bitemporal-clock-domain+)
-      provenance: (provenance : :string := "graph-engine:bitemporal-mutation"))
+      id
+      subject
+      valid-time
+      knowledge-time
+      clock-domain: (clock-domain +default-org-bitemporal-clock-domain+)
+      provenance: (provenance "graph-engine:bitemporal-mutation"))
   (agentic-ai-lab-bitemporal-mutation
    id
    subject
@@ -138,15 +138,15 @@
 ;;; Fails closed (`cone-dirty?: #t, incomparable-or-unknown?: #t`) whenever any
 ;;; clock domain is incomparable or missing.
 (def (assess-org-bitemporal-cone
-      (cone-id : :string)
-      (dependency-subjects : :list)
-      (sealed-valid-time : :fixnum)
-      (sealed-knowledge-time : :fixnum)
-      (query-valid-time : :fixnum)
-      (query-knowledge-time : :fixnum)
-      (mutations : :list)
-      sealed-clock-domain: (sealed-clock-domain : :string := +default-org-bitemporal-clock-domain+)
-      query-clock-domain: (query-clock-domain : :string := +default-org-bitemporal-clock-domain+))
+      cone-id
+      dependency-subjects
+      sealed-valid-time
+      sealed-knowledge-time
+      query-valid-time
+      query-knowledge-time
+      mutations
+      sealed-clock-domain: (sealed-clock-domain +default-org-bitemporal-clock-domain+)
+      query-clock-domain: (query-clock-domain +default-org-bitemporal-clock-domain+))
   (let* ((s-axes (make-org-bitemporal-axes
                   (string-append cone-id ":sealed")
                   sealed-valid-time sealed-knowledge-time
@@ -213,16 +213,17 @@
   (action-authorized? := #f))
 
 (def (graph-org-gql-result? v) => :boolean
-  (and (object? v)
-       (every (lambda (k) (.slot? v k))
-              '(kind element-kind gql row-count rows matched-nodes
-                element-space-revision action-authorized?))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-gql-result.v1)
-       (string? (.ref v 'gql))
-       (exact-integer? (.ref v 'row-count))
-       (list? (.ref v 'rows))
-       (list? (.ref v 'matched-nodes))
-       (eq? (.ref v 'action-authorized?) #f)))
+  (if (and (object? v)
+           (every (lambda (k) (.slot? v k))
+                  '(kind element-kind gql row-count rows matched-nodes
+                    element-space-revision action-authorized?))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-gql-result.v1)
+           (string? (.ref v 'gql))
+           (exact-integer? (.ref v 'row-count))
+           (list? (.ref v 'rows))
+           (list? (.ref v 'matched-nodes))
+           (eq? (.ref v 'action-authorized?) #f))
+    #t #f))
 
 (define-type (GraphOrgGqlResultType @ Type.)
   .element?: graph-org-gql-result?)
@@ -256,7 +257,7 @@
             '())))
     (cons 'org-elements (cons kind-sym (append rel-clause pred-clause)))))
 
-(def (project-gql-matched-node node source-texts)
+(def (project-gql-matched-node (node :~ object?) (source-texts : :list)) => :list
   (let* ((sid (opt-ref node 'sourceId ""))
          (bs (opt-ref node 'byteStart 0))
          (be (opt-ref node 'byteEnd 0))
@@ -279,13 +280,13 @@
 ;;; admitted `AiAgenticContextOrgElementGraph.` inside `graph-engine`.
 (def (graph-org-gql-query
       elem-graph
-      element-kind: (element-kind : :string := "headline")
-      relation: (relation :? :string := #f)
-      where-field: (where-field :? :string := #f)
-      where-op: (where-op : :string := "exact")
-      where-value: (where-value : :t := #f)
-      query-id: (query-id : :symbol := 'graph-engine-org-gql)
-      bound: (bound : :fixnum := 128))
+      element-kind: (element-kind "headline")
+      relation: (relation #f)
+      where-field: (where-field #f)
+      where-op: (where-op "exact")
+      where-value: (where-value #f)
+      query-id: (query-id 'graph-engine-org-gql)
+      bound: (bound 128))
   (unless (agentic-ai-lab-ai-agentic-context-org-element-graph-shape? elem-graph)
     (error "graph-org-gql-query expects AiAgenticContextOrgElementGraph"))
   (let* ((selector (build-org-elements-selector element-kind relation where-field where-op where-value))
@@ -324,17 +325,18 @@
   (action-authorized? := #f))
 
 (def (graph-org-structural-impact-result? v) => :boolean
-  (and (object? v)
-       (every (lambda (k) (.slot? v k))
-              '(kind status direction selected-relations changed-property-ids
-                affected-property-ids trajectories unresolved-edge-count
-                action-authorized?))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-structural-impact-result.v1)
-       (symbol? (.ref v 'status))
-       (symbol? (.ref v 'direction))
-       (list? (.ref v 'affected-property-ids))
-       (list? (.ref v 'trajectories))
-       (eq? (.ref v 'action-authorized?) #f)))
+  (if (and (object? v)
+           (every (lambda (k) (.slot? v k))
+                  '(kind status direction selected-relations changed-property-ids
+                    affected-property-ids trajectories unresolved-edge-count
+                    action-authorized?))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-structural-impact-result.v1)
+           (symbol? (.ref v 'status))
+           (symbol? (.ref v 'direction))
+           (list? (.ref v 'affected-property-ids))
+           (list? (.ref v 'trajectories))
+           (eq? (.ref v 'action-authorized?) #f))
+    #t #f))
 
 (define-type (GraphOrgStructuralImpactResultType @ Type.)
   .element?: graph-org-structural-impact-result?)
@@ -344,9 +346,9 @@
 ;;; `PARENT_OF` / `EVOLVED_FROM`).
 (def (graph-org-structural-impact
       elem-graph
-      (changed-ids : :list)
-      relations: (relations : :list := '(DEPENDS_ON PARENT_OF EVOLVED_FROM))
-      direction: (direction : :symbol := 'dependents))
+      changed-ids
+      relations: (relations '(DEPENDS_ON PARENT_OF EVOLVED_FROM))
+      direction: (direction 'dependents))
   (unless (agentic-ai-lab-ai-agentic-context-org-element-graph-shape? elem-graph)
     (error "graph-org-structural-impact expects AiAgenticContextOrgElementGraph"))
   (unless (and (pair? changed-ids) (every string? changed-ids))
@@ -417,17 +419,18 @@
   (action-authorized? := #f))
 
 (def (graph-org-temporal-replay-result? v) => :boolean
-  (and (object? v)
-       (every (lambda (k) (.slot? v k))
-              '(kind entry-path root-event-id start-valid-time end-valid-time
-                as-of-knowledge-time horizon closed? status verification
-                reachable-rows evidence-verdicts cut-complete? event-count
-                action-authorized?))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-temporal-replay-result.v1)
-       (symbol? (.ref v 'status))
-       (symbol? (.ref v 'verification))
-       (list? (.ref v 'reachable-rows))
-       (eq? (.ref v 'action-authorized?) #f)))
+  (if (and (object? v)
+           (every (lambda (k) (.slot? v k))
+                  '(kind entry-path root-event-id start-valid-time end-valid-time
+                    as-of-knowledge-time horizon closed? status verification
+                    reachable-rows evidence-verdicts cut-complete? event-count
+                    action-authorized?))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-temporal-replay-result.v1)
+           (symbol? (.ref v 'status))
+           (symbol? (.ref v 'verification))
+           (list? (.ref v 'reachable-rows))
+           (eq? (.ref v 'action-authorized?) #f))
+    #t #f))
 
 (define-type (GraphOrgTemporalReplayResultType @ Type.)
   .element?: graph-org-temporal-replay-result?)
@@ -445,15 +448,15 @@
 ;;; `agentic-ai-lab-ascent-exchange`, `agentic-ai-lab-ascent-exchange-solve`,
 ;;; and `agentic-ai-lab-ascent-exchange-verify` (`:gerbil-ascent/temporal/lens`).
 (def (graph-org-temporal-lens-replay
-      (entry-path : :string)
-      (causal-event-records : :list)
-      (root-event-id : :string)
-      (start-valid-time : :fixnum)
-      (end-valid-time : :fixnum)
-      (as-of-knowledge-time : :fixnum)
-      horizon: (horizon : :fixnum := 16)
-      closed?: (closed? : :boolean := #t)
-      generation: (generation : :fixnum := 1))
+      entry-path
+      causal-event-records
+      root-event-id
+      start-valid-time
+      end-valid-time
+      as-of-knowledge-time
+      horizon: (horizon 16)
+      closed?: (closed? #t)
+      generation: (generation 1))
   (unless (pair? causal-event-records)
     (error "graph-org-temporal-lens-replay requires non-empty causal event log" entry-path))
   (let* ((ordered
@@ -553,17 +556,18 @@
   (action-authorized? := #f))
 
 (def (graph-org-temporal-fork-result? v) => :boolean
-  (and (object? v)
-       (every (lambda (k) (.slot? v k))
-              '(kind entry-path fork-name root-event-id scope-kind
-                base-status forked-status forked-verification
-                base-reachable-rows forked-reachable-rows
-                added-rows removed-rows base-event-count forked-event-count
-                action-authorized?))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-temporal-fork-result.v1)
-       (symbol? (.ref v 'forked-status))
-       (symbol? (.ref v 'forked-verification))
-       (eq? (.ref v 'action-authorized?) #f)))
+  (if (and (object? v)
+           (every (lambda (k) (.slot? v k))
+                  '(kind entry-path fork-name root-event-id scope-kind
+                    base-status forked-status forked-verification
+                    base-reachable-rows forked-reachable-rows
+                    added-rows removed-rows base-event-count forked-event-count
+                    action-authorized?))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-temporal-fork-result.v1)
+           (symbol? (.ref v 'forked-status))
+           (symbol? (.ref v 'forked-verification))
+           (eq? (.ref v 'action-authorized?) #f))
+    #t #f))
 
 (define-type (GraphOrgTemporalForkResultType @ Type.)
   .element?: graph-org-temporal-fork-result?)
@@ -573,16 +577,17 @@
   (action-authorized? := #f))
 
 (def (graph-org-temporal-compare-result? v) => :boolean
-  (and (object? v)
-       (every (lambda (k) (.slot? v k))
-              '(kind entry-path root-event-id before-generation after-generation
-                before-event-count after-event-count
-                before-status after-status added-rows removed-rows
-                action-authorized?))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-temporal-compare-result.v1)
-       (list? (.ref v 'added-rows))
-       (list? (.ref v 'removed-rows))
-       (eq? (.ref v 'action-authorized?) #f)))
+  (if (and (object? v)
+           (every (lambda (k) (.slot? v k))
+                  '(kind entry-path root-event-id before-generation after-generation
+                    before-event-count after-event-count
+                    before-status after-status added-rows removed-rows
+                    action-authorized?))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-temporal-compare-result.v1)
+           (list? (.ref v 'added-rows))
+           (list? (.ref v 'removed-rows))
+           (eq? (.ref v 'action-authorized?) #f))
+    #t #f))
 
 (define-type (GraphOrgTemporalCompareResultType @ Type.)
   .element?: graph-org-temporal-compare-result?)
@@ -646,17 +651,17 @@
 ;;; `:gerbil-ascent/temporal/lens` `temporal-fork` (Lean 4 Slice 75):
 ;;; base WAL and `.org` files remain 100% immutable and `scope = 'hypothetical`.
 (def (graph-org-temporal-what-if-fork
-      (entry-path : :string)
-      (base-causal-events : :list)
-      (hypothetical-events : :list)
-      (fork-name : :string)
-      (root-event-id : :string)
-      (start-valid-time : :fixnum)
-      (end-valid-time : :fixnum)
-      (as-of-knowledge-time : :fixnum)
-      horizon: (horizon : :fixnum := 16)
-      closed?: (closed? : :boolean := #t)
-      generation: (generation : :fixnum := 1))
+      entry-path
+      base-causal-events
+      hypothetical-events
+      fork-name
+      root-event-id
+      start-valid-time
+      end-valid-time
+      as-of-knowledge-time
+      horizon: (horizon 16)
+      closed?: (closed? #t)
+      generation: (generation 1))
   (unless (and (pair? base-causal-events) (not (string-empty? (string-trim fork-name))))
     (error "graph-org-temporal-what-if-fork requires non-empty base events and fork-name" entry-path))
   (let* ((ordered-base
@@ -738,16 +743,16 @@
 ;;; of the same causal event log via real `:gerbil-ascent/temporal/lens` `temporal-compare`
 ;;; (Lean 4 Slice 75 / Stage 16).
 (def (graph-org-temporal-compare-generations
-      (entry-path : :string)
-      (causal-event-records : :list)
-      (root-event-id : :string)
-      (before-event-count : :fixnum)
-      (after-event-count : :fixnum)
-      (start-valid-time : :fixnum)
-      (end-valid-time : :fixnum)
-      (as-of-knowledge-time : :fixnum)
-      horizon: (horizon : :fixnum := 16)
-      closed?: (closed? : :boolean := #t))
+      entry-path
+      causal-event-records
+      root-event-id
+      before-event-count
+      after-event-count
+      start-valid-time
+      end-valid-time
+      as-of-knowledge-time
+      horizon: (horizon 16)
+      closed?: (closed? #t))
   (let* ((ordered
           (list-sort (lambda (a b)
                        (fx< (causal-log-field a 'logical-position 0)

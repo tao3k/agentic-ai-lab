@@ -2,21 +2,21 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 ;;; One pure transition algorithm. POO remains the public contract; this private
 ;;; positional frame is its explicit runtime projection, never a second DSL.
-(export make-scheduling-frame scheduling-frame-data-capacity scheduling-frame-control-capacity
+(export scheduling-frame make-scheduling-frame scheduling-frame-data-capacity scheduling-frame-control-capacity
         scheduling-frame-burst-limit scheduling-frame-data scheduling-frame-controls
         scheduling-frame-active scheduling-frame-burst scheduling-frame-phase
         scheduling-transition)
 
 (defstruct scheduling-frame (data-capacity control-capacity burst-limit data controls active burst phase) final: #t)
 
-(def (next-frame previous data controls active burst phase)
+(def (next-frame (previous : scheduling-frame) (data : :fixnum) (controls : :fixnum) (active : :symbol) (burst : :fixnum) (phase : :symbol)) => scheduling-frame
   (make-scheduling-frame (scheduling-frame-data-capacity previous)
     (scheduling-frame-control-capacity previous) (scheduling-frame-burst-limit previous)
     data controls active burst phase))
 
 ;; Return the next immutable frame, acceptance, and selected class as runtime
 ;; multiple values. No POO object, closure, list or event is built on refusal.
-(def (scheduling-transition current operation)
+(def (scheduling-transition (current : scheduling-frame) (operation : :symbol))
   (let ((data (scheduling-frame-data current))
         (controls (scheduling-frame-controls current))
         (active (scheduling-frame-active current))

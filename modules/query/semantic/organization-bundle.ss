@@ -80,8 +80,8 @@
       (target-kind target-kind-value)
       (target-id target-id-value)))
 
-(def (agentic-ai-lab-organization-facet facet-name-value entities-value relations-value
-                                  constraints-value)
+(def (agentic-ai-lab-organization-facet facet-name-value (entities-value : :list)
+                                  (relations-value : :list) (constraints-value : :list))
   (.o (kind (case facet-name-value
               ((organization) 'agentic-ai-lab.organization-facet.organization)
               ((authority) 'agentic-ai-lab.organization-facet.authority)
@@ -96,22 +96,27 @@
       (constraints constraints-value)))
 
 (def (agentic-ai-lab-organization-organization-facet entities . rest)
-  (agentic-ai-lab-organization-facet 'organization entities
-                               (if (pair? rest) (car rest) '())
-                               (if (and (pair? rest) (pair? (cdr rest)))
-                                 (cadr rest) '())))
+  (using (entities : :list)
+    (agentic-ai-lab-organization-facet 'organization entities
+                                 (if (pair? rest) (car rest) '())
+                                 (if (and (pair? rest) (pair? (cdr rest)))
+                                   (cadr rest) '()))))
 (def (agentic-ai-lab-organization-authority-facet entities relations . constraints)
-  (agentic-ai-lab-organization-facet 'authority entities relations
-                               (if (pair? constraints) (car constraints) '())))
+  (using ((entities : :list) (relations : :list))
+    (agentic-ai-lab-organization-facet 'authority entities relations
+                                 (if (pair? constraints) (car constraints) '()))))
 (def (agentic-ai-lab-organization-context-facet entities . constraints)
-  (agentic-ai-lab-organization-facet 'context entities '()
-                               (if (pair? constraints) (car constraints) '())))
+  (using (entities : :list)
+    (agentic-ai-lab-organization-facet 'context entities '()
+                                 (if (pair? constraints) (car constraints) '()))))
 (def (agentic-ai-lab-organization-protocol-facet entities relations . constraints)
-  (agentic-ai-lab-organization-facet 'protocol entities relations
-                               (if (pair? constraints) (car constraints) '())))
+  (using ((entities : :list) (relations : :list))
+    (agentic-ai-lab-organization-facet 'protocol entities relations
+                                 (if (pair? constraints) (car constraints) '()))))
 (def (agentic-ai-lab-organization-evidence-facet entities relations . constraints)
-  (agentic-ai-lab-organization-facet 'evidence entities relations
-                               (if (pair? constraints) (car constraints) '())))
+  (using ((entities : :list) (relations : :list))
+    (agentic-ai-lab-organization-facet 'evidence entities relations
+                                 (if (pair? constraints) (car constraints) '()))))
 (def (agentic-ai-lab-organization-empty-organization-facet)
   (agentic-ai-lab-organization-organization-facet '()))
 (def (agentic-ai-lab-organization-empty-authority-facet)
@@ -133,13 +138,14 @@
       (protocol protocol-value)
       (evidence evidence-value)))
 
-(def (agentic-ai-lab-organization-object? value expected-kind)
-  (and (object? value)
-       (with-catch
-        (lambda (_failure) #f)
-        (lambda () (eq? (.ref value 'kind) expected-kind)))))
+(def (agentic-ai-lab-organization-object? value (expected-kind : :symbol)) => :boolean
+  (if (and (object? value)
+           (with-catch
+            (lambda (_failure) #f)
+            (lambda () (eq? (.ref value 'kind) expected-kind))))
+    #t #f))
 
-(def (agentic-ai-lab-organization-bundle? value)
+(def (agentic-ai-lab-organization-bundle? value) => :boolean
   (agentic-ai-lab-organization-object? value +agentic-ai-lab-organization-bundle-schema+))
 
 (def (agentic-ai-lab-organization-object-id value)
@@ -154,25 +160,25 @@
       (write value port)
       (get-output-string port)))))
 
-(def (semantic-object<? left right)
+(def (semantic-object<? left right) => :boolean
   (string<? (semantic-id-string (agentic-ai-lab-organization-object-id left))
             (semantic-id-string (agentic-ai-lab-organization-object-id right))))
 
-(def (semantic-sort objects)
+(def (semantic-sort (objects : :list))
   (list-sort semantic-object<? (append objects '())))
 
-(def (semantic-symbol-sort values)
+(def (semantic-symbol-sort (vals : :list))
   (list-sort (lambda (left right)
                (string<? (semantic-id-string left) (semantic-id-string right)))
-             (append values '())))
+             (append vals '())))
 
-(def (principal->canonical value)
+(def (principal->canonical value) => :list
   (list 'principal (agentic-ai-lab-organization-object-id value)))
 
-(def (role->canonical value)
+(def (role->canonical value) => :list
   (list 'role (agentic-ai-lab-organization-object-id value)))
 
-(def (agent->canonical value)
+(def (agent->canonical value) => :list
   (list 'agent
         (agentic-ai-lab-organization-object-id value)
         (list 'principal (.ref value 'principal-id))
@@ -182,45 +188,46 @@
         (cons 'context-visible
               (semantic-symbol-sort (.ref value 'context-visible)))))
 
-(def (capability->canonical value)
+(def (capability->canonical value) => :list
   (list 'capability
         (agentic-ai-lab-organization-object-id value)
         (list 'delegable? (.ref value 'delegable?))))
 
-(def (delegation->canonical value)
+(def (delegation->canonical value) => :list
   (list 'delegation
         (list 'parent (.ref value 'parent-id))
         (list 'child (.ref value 'child-id))
         (list 'capability (.ref value 'capability-id))))
 
-(def (context-projection->canonical value)
+(def (context-projection->canonical value) => :list
   (list 'context-projection
         (list 'agent (.ref value 'agent-id))
         (cons 'visible (semantic-symbol-sort (.ref value 'visible)))))
 
-(def (tool-effect->canonical value)
+(def (tool-effect->canonical value) => :list
   (list 'tool-effect
         (agentic-ai-lab-organization-object-id value)
         (list 'capability (.ref value 'capability-id))
         (list 'effect-kind (.ref value 'effect-kind))))
-(def (protocol-transition->canonical value)
+(def (protocol-transition->canonical value) => :list
   (list 'protocol-transition (agentic-ai-lab-organization-object-id value)
         (cons 'participants (semantic-symbol-sort (.ref value 'participants)))
         (list 'capability (.ref value 'capability-id))))
-(def (evidence-obligation->canonical value)
+(def (evidence-obligation->canonical value) => :list
   (list 'evidence-obligation (agentic-ai-lab-organization-object-id value)
         (list 'subject (.ref value 'subject-id))
         (list 'target-kind (.ref value 'target-kind))
         (list 'target (.ref value 'target-id))))
 
-(def (semantic-kind=? value kind)
-  (and (object? value)
-       (with-catch (lambda (_failure) #f)
-                   (lambda () (eq? (.ref value 'kind) kind)))))
-(def (facet-entities facet kind)
+(def (semantic-kind=? value (kind : :symbol)) => :boolean
+  (if (and (object? value)
+           (with-catch (lambda (_failure) #f)
+                       (lambda () (eq? (.ref value 'kind) kind))))
+    #t #f))
+(def (facet-entities facet (kind : :symbol))
   (filter (lambda (value) (semantic-kind=? value kind))
           (.ref facet 'entities)))
-(def (facet-relations facet kind)
+(def (facet-relations facet (kind : :symbol))
   (filter (lambda (value) (semantic-kind=? value kind))
           (.ref facet 'relations)))
 (def (facet->canonical facet)
@@ -247,7 +254,7 @@
                    (semantic-sort (.ref facet 'relations))))
         (cons 'constraints (semantic-symbol-sort (.ref facet 'constraints)))))
 
-(def (agentic-ai-lab-organization-bundle-normalize/object bundle)
+(def (agentic-ai-lab-organization-bundle-normalize/object bundle) => :list
   (unless (agentic-ai-lab-organization-bundle? bundle)
     (error "expected POO organization Bundle" bundle))
   (list +agentic-ai-lab-organization-bundle-schema+
@@ -294,24 +301,25 @@
         (digest digest-value)
         (epoch (.ref bundle 'epoch)))))
 
-(def (agentic-ai-lab-organization-bundle-identity->alist identity)
+(def (agentic-ai-lab-organization-bundle-identity->alist identity) => :list
   (list (cons 'algorithm (.ref identity 'algorithm))
         (cons 'digest (.ref identity 'digest))
         (cons 'epoch (.ref identity 'epoch))))
 
-(def (stable-semantic-value? value)
+(def (stable-semantic-value? value) => :boolean
   (cond
    ((or (null? value) (symbol? value) (string? value)
         (boolean? value) (number? value)) #t)
    ((pair? value)
-    (and (stable-semantic-value? (car value))
-         (stable-semantic-value? (cdr value))))
+    (if (and (stable-semantic-value? (car value))
+             (stable-semantic-value? (cdr value)))
+      #t #f))
    (else #f)))
 
-(def (semantic-index objects)
+(def (semantic-index (objects : :list))
   (agentic-ai-lab-semantic-index-by agentic-ai-lab-organization-object-id objects))
 
-(def (semantic-duplicate-ids objects)
+(def (semantic-duplicate-ids (objects : :list))
   (agentic-ai-lab-semantic-adjacent-duplicate-identities
    agentic-ai-lab-organization-object-id (semantic-sort objects)))
 
@@ -319,12 +327,13 @@
 
 (def semantic-unique-count agentic-ai-lab-semantic-unique-count)
 
-(def (semantic-proper-subset? child parent)
-  (and (semantic-subset? child parent)
-       (< (semantic-unique-count child)
-          (semantic-unique-count parent))))
+(def (semantic-proper-subset? (child : :list) (parent : :list)) => :boolean
+  (if (and (semantic-subset? child parent)
+           (< (semantic-unique-count child)
+              (semantic-unique-count parent)))
+    #t #f))
 
-(def (diagnostic code path expected observed)
+(def (diagnostic (code : :symbol) (path : :list) expected observed) => :list
   (list (cons 'code code)
         (cons 'path path)
         (cons 'expected expected)
@@ -368,7 +377,7 @@
                            (car maybe-identity)
                            (agentic-ai-lab-organization-bundle-identity bundle)))
          (diagnostic-values '()))
-    (def (reject! code path expected observed)
+    (def (reject! (code : :symbol) (path : :list) expected observed)
       (set! diagnostic-values
             (cons (diagnostic code path expected observed) diagnostic-values)))
     (for-each
@@ -558,8 +567,8 @@
             bundle
             maybe-identity))))
 
-(def (agentic-ai-lab-organization-validation-accepted? receipt)
-  (.ref receipt 'accepted?))
+(def (agentic-ai-lab-organization-validation-accepted? receipt) => :boolean
+  (if (.ref receipt 'accepted?) #t #f))
 
 (def (agentic-ai-lab-organization-validation-diagnostics receipt)
   (.ref receipt 'diagnostics))

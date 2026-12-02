@@ -18,8 +18,7 @@
 ;;; Boundary: session by id is the policy-visible edge for object behavior,
 ;;; keeping validation, lookup, or projection responsibilities centralized for
 ;;; callers.
-;; : (-> [PooSession] Symbol MaybePooSession)
-(def (agentic-ai-lab-session-by-id sessions session-id)
+(def (agentic-ai-lab-session-by-id (sessions : :list) (session-id : :symbol))
   (cond
    ((null? sessions) #f)
    ((eq? (agentic-ai-lab-session-id (car sessions)) session-id) (car sessions))
@@ -29,12 +28,10 @@
 ;;; Boundary: session lineage edge pairs is the policy-visible edge for object
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> PooSession [Pair])
-(def (agentic-ai-lab-session-lineage-edge-pairs session)
+(def (agentic-ai-lab-session-lineage-edge-pairs session) => :list
   (reverse (agentic-ai-lab-session-lineage-edge-pairs/rev session '())))
 
-;; : (-> PooSession [Pair] [Pair])
-(def (agentic-ai-lab-session-lineage-edge-pairs/rev session edge-pairs)
+(def (agentic-ai-lab-session-lineage-edge-pairs/rev session (edge-pairs : :list))
   (let ((session-id (agentic-ai-lab-session-id session))
         (parent-session-ids
          (agentic-ai-lab-session-lineage-parent-session-ids
@@ -47,8 +44,7 @@
 ;;; Boundary: session graph edge pairs is the policy-visible edge for object
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> [PooSession] [Pair])
-(def (agentic-ai-lab-session-graph-edge-pairs sessions)
+(def (agentic-ai-lab-session-graph-edge-pairs (sessions : :list)) => :list
   (reverse
    (foldl (lambda (session edge-pair-values)
             (agentic-ai-lab-session-lineage-edge-pairs/rev
@@ -60,8 +56,7 @@
 ;;; Boundary: session index is the policy-visible edge for object behavior,
 ;;; keeping validation, lookup, or projection responsibilities centralized for
 ;;; callers.
-;; : (-> [PooSession] HashTable)
-(def (agentic-ai-lab-session-index sessions)
+(def (agentic-ai-lab-session-index (sessions : :list))
   (let (index (make-hash-table))
     (for-each
      (lambda (session)
@@ -71,28 +66,28 @@
 
 ;;; Cycle detection walks parent links by session id only. Missing parents are
 ;;; treated as external roots so partial user-interface cases remain inspectable.
-;; : (-> [PooSession] Symbol [Symbol] Boolean)
-(def (agentic-ai-lab-session-graph-acyclic-from? sessions session-id path)
+(def (agentic-ai-lab-session-graph-acyclic-from? (sessions : :list) (session-id : :symbol) (path : :list)) => :boolean
   (cond
    ((memq session-id path) #f)
    (else
     (let (session (agentic-ai-lab-session-by-id sessions session-id))
       (if session
-        (agentic-ai-lab-session-every?
-         (lambda (parent-id)
-           (agentic-ai-lab-session-graph-acyclic-from?
-            sessions
-            parent-id
-            (cons session-id path)))
-          (agentic-ai-lab-session-lineage-parent-session-ids
-           (agentic-ai-lab-session-value-lineage session)))
+        (if (agentic-ai-lab-session-every?
+             (lambda (parent-id)
+               (agentic-ai-lab-session-graph-acyclic-from?
+                sessions
+                parent-id
+                (cons session-id path)))
+             (agentic-ai-lab-session-lineage-parent-session-ids
+              (agentic-ai-lab-session-value-lineage session)))
+          #t
+          #f)
         #t)))))
 
 ;;; Boundary: session graph acyclic from index predicate is the policy-visible
 ;;; edge for object behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> HashTable HashTable Symbol Boolean)
-(def (agentic-ai-lab-session-graph-acyclic-from-index? session-index visit-states session-id)
+(def (agentic-ai-lab-session-graph-acyclic-from-index? (session-index :~ hash-table?) (visit-states :~ hash-table?) (session-id : :symbol)) => :boolean
   (let (state (hash-get visit-states session-id))
     (cond
      ((eq? state 'visiting) #f)
@@ -112,31 +107,32 @@
                    (agentic-ai-lab-session-lineage-parent-session-ids
                     (agentic-ai-lab-session-value-lineage session))))
               (if acyclic?
-                (hash-put! visit-states session-id 'done)
-                #f)
-              acyclic?))
+                (begin
+                  (hash-put! visit-states session-id 'done)
+                  #t)
+                #f)))
           #t))))))
 
 ;;; Boundary: session graph acyclic predicate is the policy-visible edge for
 ;;; object behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> [PooSession] Boolean)
-(def (agentic-ai-lab-session-graph-acyclic? sessions)
+(def (agentic-ai-lab-session-graph-acyclic? (sessions : :list)) => :boolean
   (let ((session-index (agentic-ai-lab-session-index sessions))
         (visit-states (make-hash-table)))
-    (agentic-ai-lab-session-every?
-     (lambda (session)
-       (agentic-ai-lab-session-graph-acyclic-from-index?
-        session-index
-        visit-states
-        (agentic-ai-lab-session-id session)))
-     sessions)))
+    (if (agentic-ai-lab-session-every?
+         (lambda (session)
+           (agentic-ai-lab-session-graph-acyclic-from-index?
+            session-index
+            visit-states
+            (agentic-ai-lab-session-id session)))
+         sessions)
+      #t
+      #f)))
 
 ;;; The graph presentation is intentionally compact. It exposes ids, edges,
 ;;; placement refs, and runtime flags without embedding the full session object
 ;;; graph in downstream receipts.
-;; : (-> [PooSession] List)
-(def (agentic-ai-lab-session-graph-presentation-summary sessions)
+(def (agentic-ai-lab-session-graph-presentation-summary (sessions : :list))
   (foldl (lambda (session summary)
            (let* ((session-count-value (car summary))
                   (session-id-values (cadr summary))

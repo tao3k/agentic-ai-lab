@@ -38,7 +38,7 @@
         (reasons reason-list)
         (decision-digest decision-hash))))
 
-(def (agentic-ai-lab-cedar-decision-permit? decision)
+(def (agentic-ai-lab-cedar-decision-permit? decision) => :boolean
   (eq? (.ref decision 'outcome) 'permit))
 
 (def (agentic-ai-lab-cedar-decision->semantic-root decision bundle-digest

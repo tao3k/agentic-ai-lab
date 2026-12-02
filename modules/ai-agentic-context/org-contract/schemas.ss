@@ -31,20 +31,22 @@
 (.defgeneric (org-contract-schema-admit! schema at-root section-drawers)
   slot: .admit-properties)
 
-(def (text? v) (and (string? v) (< 0 (string-length v) 257)))
+(def (text? v) => :boolean (if (and (string? v) (< 0 (string-length v) 257)) #t #f))
 
-(def (sha256-session-id? text)
-  (and (text? text)
-       (= (string-length text) 71)
-       (string=? (substring text 0 7) "sha256:")
-       (andmap (lambda (ch) (or (char<=? #\0 ch #\9) (char<=? #\a ch #\f)))
-               (string->list (substring text 7 71)))))
+(def (sha256-session-id? text) => :boolean
+  (if (and (text? text)
+           (= (string-length text) 71)
+           (string=? (substring text 0 7) "sha256:")
+           (andmap (lambda (ch) (or (char<=? #\0 ch #\9) (char<=? #\a ch #\f)))
+                   (string->list (substring text 7 71))))
+    #t
+    #f))
 
-(def (drawer-value props key)
+(def (drawer-value (props : :list) (key : :string))
   (let (p (find (cut agentic-ai-lab-ai-agentic-context-org-property-key? <> key) props))
     (and p (.ref p 'value))))
 
-(def (section-drawers props)
+(def (section-drawers (props : :list))
   (let loop ((rest props) (groups '()))
     (if (null? rest)
       (map (lambda (g) (reverse (cdr g))) (reverse groups))
@@ -57,7 +59,7 @@
                     (map (lambda (g) (if (equal? (car g) k) (cons k (cons p (cdr g))) g)) groups))
               (loop (cdr rest) (cons (list k p) groups)))))))))
 
-(def (admit-root-groups! schema-identity required-groups at-root)
+(def (admit-root-groups! (schema-identity : :string) (required-groups : :list) (at-root : :procedure))
   (for-each
    (lambda (keys)
      (unless (find (lambda (k) (text? (at-root k))) keys)
@@ -175,21 +177,25 @@
         family)))
 
 (def (valid-trust-role-text? val) => :boolean
-  (and (text? val)
-       (agentic-ai-lab-ai-agentic-context-trust-role?
-        (string->symbol (string-downcase (string-trim val))))))
+  (if (and (text? val)
+           (agentic-ai-lab-ai-agentic-context-trust-role?
+            (string->symbol (string-downcase (string-trim val)))))
+    #t
+    #f))
 
 (def (valid-disclosure-floor-text? val) => :boolean
-  (and (text? val)
-       (member (string-upcase (string-trim val))
-               '("0" "1" "2" "3" "L0" "L1" "L2" "L3"))
-       #t))
+  (if (and (text? val)
+           (member (string-upcase (string-trim val))
+                   '("0" "1" "2" "3" "L0" "L1" "L2" "L3")))
+    #t
+    #f))
 
 (def (valid-obligation-kind-text? val) => :boolean
-  (and (text? val)
-       (member (string-downcase (string-trim val))
-               '("gate" "obligation" "guidance" "hypothesis" "facet"))
-       #t))
+  (if (and (text? val)
+           (member (string-downcase (string-trim val))
+                   '("gate" "obligation" "guidance" "hypothesis" "facet")))
+    #t
+    #f))
 
 (def GovernedRulesOrgContractSchema.
   (let ((family "context.governance.rules")
@@ -246,9 +252,11 @@
         (design) (reference) (governed-rules))))
 
 (def (org-contract-schema? v) => :boolean
-  (and (object? v) (.slot? v 'kind)
-       (eq? (.ref v 'kind) 'context.org-contract-schema.v1)
-       (text? (.ref v 'identity))))
+  (if (and (object? v) (.slot? v 'kind)
+           (eq? (.ref v 'kind) 'context.org-contract-schema.v1)
+           (text? (.ref v 'identity)))
+    #t
+    #f))
 
 ;;; Fail-closed catalog lookup: unregistered or misspelled CONTRACT_ID values
 ;;; are NEVER silently downgraded to the permissive base `OrgContractSchema.`.

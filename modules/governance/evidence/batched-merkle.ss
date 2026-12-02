@@ -12,16 +12,14 @@
         agentic-ai-lab-batched-merkle-proof
         agentic-ai-lab-batched-merkle-proof-verify?)
 
-;; : (-> Object String)
 (def (canonical-field value)
   (cond
-   ((string? value) value)
+   ((string? value) (using (value :- :string) value))
    ((symbol? value) (symbol->string value))
    ((and (integer? value) (>= value 0)) (number->string value))
    (else (error "non-canonical Batched Merkle field" value))))
 
-;; : (-> String [Object] String)
-(def (canonical-packet domain fields)
+(def (canonical-packet (domain : :string) (fields : :list))
   (foldl
    (lambda (value packet)
      (let (text (canonical-field value))
@@ -31,14 +29,14 @@
    domain
    fields))
 
-;; : (-> String [Object] String)
-(def (merkle-digest domain fields)
+(def (merkle-digest (domain : :string) (fields : :list))
   (hex-encode (sha256 (string->utf8 (canonical-packet domain fields)))))
 
-;; : (-> Symbol Integer String Integer Integer String String String String Symbol PooBatchedEvidenceLeaf)
 (def (agentic-ai-lab-batched-evidence-leaf
-      identity leaf-index token-nonce first-seq last-seq payload-hash
-      semantic-hash previous-root observation-hash effect-outcome)
+      (identity : :symbol) (leaf-index : :integer) (token-nonce : :string)
+      (first-seq : :integer) (last-seq : :integer) (payload-hash : :string)
+      (semantic-hash : :string) (previous-root : :string)
+      (observation-hash : :string) (effect-outcome : :symbol))
   (let* ((canonical
           (list 'poo-flow.batched-evidence-leaf.draft.1 identity leaf-index
                 token-nonce first-seq last-seq payload-hash semantic-hash
@@ -55,12 +53,10 @@
         (observation-digest observation-hash) (outcome effect-outcome)
         (digest leaf-hash))))
 
-;; : (-> String String String)
-(def (node-digest left right)
+(def (node-digest (left : :string) (right : :string))
   (merkle-digest "poo-flow.batched-merkle-node.draft.1|" (list left right)))
 
-;; : (-> [String] [String])
-(def (next-level/reverse digests)
+(def (next-level/reverse (digests : :list))
   (cond
    ((null? digests) '())
    ((null? (cdr digests))
@@ -69,19 +65,16 @@
     (cons (node-digest (car digests) (cadr digests))
           (next-level/reverse (cddr digests))))))
 
-;; : (-> [String] [String])
-(def (next-level digests)
+(def (next-level (digests : :list))
   (next-level/reverse digests))
 
-;; : (-> [String] String)
-(def (root-digest digests)
+(def (root-digest (digests : :list))
   (cond
    ((null? digests) (error "Batched Merkle tree requires at least one leaf"))
    ((null? (cdr digests)) (car digests))
    (else (root-digest (next-level digests)))))
 
-;; : (-> [PooBatchedEvidenceLeaf] PooBatchedMerkleRoot)
-(def (agentic-ai-lab-batched-merkle-root leaves)
+(def (agentic-ai-lab-batched-merkle-root (leaves : :list))
   (let* ((digests (map (lambda (leaf) (.ref leaf 'digest)) leaves))
          (root-hash (root-digest digests)))
     (.o (kind 'poo-flow-batched-merkle-root)
@@ -89,13 +82,11 @@
         (leaf-count (length leaves))
         (digest root-hash))))
 
-;; : (-> Symbol String PooBatchedMerkleProofStep)
-(def (proof-step step-direction sibling)
+(def (proof-step (step-direction : :symbol) (sibling : :string))
   (.o (kind 'poo-flow-batched-merkle-proof-step)
       (direction step-direction) (sibling-digest sibling)))
 
-;; : (-> [String] Integer PooBatchedMerkleProofStep)
-(def (level-proof digests index)
+(def (level-proof (digests : :list) (index : :integer))
   (let* ((count (length digests))
          (right? (even? index))
          (sibling-index
@@ -105,19 +96,8 @@
     (proof-step (if right? 'right 'left)
                 (list-ref digests sibling-index))))
 
-;; agentic-ai-lab-batched-merkle-proof
-;;   : (-> [PooBatchedEvidenceLeaf] Integer PooBatchedMerkleProof)
-;;   | doc m%
-;;       `agentic-ai-lab-batched-merkle-proof` derives the sibling path and root for one leaf.
-;;
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-batched-merkle-proof leaves 0)
-;;       ;; => proof for the first leaf
-;;       ```
-;;     %
-(def (agentic-ai-lab-batched-merkle-proof leaves target-index)
+;; `agentic-ai-lab-batched-merkle-proof` derives the sibling path and root for one leaf.
+(def (agentic-ai-lab-batched-merkle-proof (leaves : :list) target-index)
   (let (leaf-count (length leaves))
     (unless (and (integer? target-index)
                  (>= target-index 0)
@@ -138,8 +118,7 @@
           (leaf-index target-index) (leaf-count leaf-count-value)
           (steps proof-steps) (root-digest proof-root))))))
 
-;; : (-> PooBatchedEvidenceLeaf PooBatchedMerkleProof Boolean)
-(def (agentic-ai-lab-batched-merkle-proof-verify? leaf proof)
+(def (agentic-ai-lab-batched-merkle-proof-verify? leaf proof) => :boolean
   (let ((computed
          (foldl
           (lambda (step current)
@@ -150,4 +129,6 @@
                 (else #f))))
           (.ref leaf 'digest)
           (.ref proof 'steps))))
-    (and computed (equal? computed (.ref proof 'root-digest)))))
+    (if (and computed (equal? computed (.ref proof 'root-digest)))
+      #t
+      #f)))

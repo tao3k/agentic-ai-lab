@@ -25,8 +25,7 @@
 (def agentic-ai-lab-g0-decision-prototype
   (object<-alist '((kind . g0-decision))))
 
-;; : (-> AgenticAILabRequirementId Boolean Boolean AgenticAILabG0Decision)
-(def (agentic-ai-lab-g0-resolve requirement-id observed? authorized?)
+(def (agentic-ai-lab-g0-resolve requirement-id (observed? : :boolean) (authorized? : :boolean))
   (object<-alist
    `((kind . g0-decision)
      (requirement-id . ,requirement-id)
@@ -41,12 +40,13 @@
                   ((policy-denied) 'policy-denied)
                   (else 'admitted))))))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-g0-decision? value)
-  (and (object? value)
-       (with-catch
-        (lambda (_failure) #f)
-        (lambda ()
-          (case (.ref value 'kind)
-            ((g0-decision) #t)
-            (else #f))))))
+(def (agentic-ai-lab-g0-decision? value) => :boolean
+  (if (and (object? value)
+           (with-catch
+            (lambda (_failure) #f)
+            (lambda ()
+              (case (.ref value 'kind)
+                ((g0-decision) #t)
+                (else #f)))))
+    #t
+    #f))

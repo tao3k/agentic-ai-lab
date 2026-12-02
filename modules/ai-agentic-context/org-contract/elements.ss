@@ -15,15 +15,15 @@
 (export context-org-source
         (import: "schemas.ss"))
 
-(def (text? v) (and (string? v) (< 0 (string-length v) 257)))
+(def (text? v) => :boolean (if (and (string? v) (< 0 (string-length v) 257)) #t #f))
 
-(def (contract-properties source)
+(def (contract-properties (source : :string))
   (let (props (agentic-ai-lab-ai-agentic-context-org-properties source))
     (unless (andmap (cut .ref <> 'value) props)
       (error "Empty Org Contract property"))
     props))
 
-(def (property-slot p)
+(def (property-slot p) => :list
   (list (.ref p 'container-kind) (.ref p 'container-start) (string-upcase (.ref p 'key))))
 
 ;;; Consume the shared property projection, including structural ownership of drawers.

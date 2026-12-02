@@ -14,20 +14,20 @@
                  agentic-ai-lab-temporal-dependency-index agentic-ai-lab-temporal-reverse-dependency-plan-from-cuts))
 (export agentic-ai-lab-temporal-support-program agentic-ai-lab-temporal-support-inventory
         agentic-ai-lab-temporal-support-evaluate agentic-ai-lab-temporal-support-reverse-plan)
-(def (text? x) (and (string? x) (< 0 (string-length x) 257)))
-(def (unique? xs) (= (length xs) (length (delete-duplicates/hash xs))))
-(def (digest x)
+(def (text? x) => :boolean (if (and (string? x) (< 0 (string-length x) 257)) #t #f))
+(def (unique? (xs : :list)) => :boolean (= (length xs) (length (delete-duplicates/hash xs))))
+(def (digest x) => :string
   (string-append "sha256:" (hex-encode (sha256 (string->utf8
     (call-with-output-string (lambda (p) (write x p))))))))
-(def (slots? x names)
-  (and (object? x) (every (lambda (name) (.slot? x name)) names)))
-(def (premise-row x)
+(def (slots? x (names : :list)) => :boolean
+  (if (and (object? x) (every (lambda (name) (.slot? x name)) names)) #t #f))
+(def (premise-row x) => :list
   (unless (and (slots? x '(kind subject-identity revision-identity))
                (eq? (.ref x 'kind) 'agentic-ai-lab.temporal-causality.support-premise)
                (text? (.ref x 'subject-identity)) (text? (.ref x 'revision-identity)))
     (error "invalid runtime support premise"))
   (list (.ref x 'subject-identity) (.ref x 'revision-identity)))
-(def (support-row x)
+(def (support-row x) => :list
   (unless (and (slots? x '(kind identity conclusion-identity proof-identity premises conclusion-premises))
                (eq? (.ref x 'kind) 'agentic-ai-lab.temporal-causality.support)
                (every text? (list (.ref x 'identity) (.ref x 'conclusion-identity) (.ref x 'proof-identity)))
@@ -58,7 +58,7 @@
     (unless (unique? ids) (error "duplicate support identity"))
     (unless (every (lambda (row) (member (cadr row) conclusions)) rows)
       (error "support output outside named conclusion inventory"))
-    (def (visit id)
+    (def (visit (id : :string))
       (case (hash-get colors id)
         ((visiting) (error "recursive support requires a separate profile" id))
         ((done) (void))
@@ -102,7 +102,7 @@
               (.ref journal 'revisions))
     (for-each (lambda (id) (hash-put! active (hash-ref revisions id) id))
               (.ref snapshot 'active-revision-identities))
-    (def (premise-status p)
+    (def (premise-status (p : :list)) => :symbol
       (let* ((subject (car p)) (revision (cadr p)) (owner (hash-get revisions revision))
              (selected (hash-get active subject)))
         (unless (and owner (equal? owner subject)) (error "foreign or missing support revision" revision))
@@ -110,7 +110,7 @@
               ((or (member subject (.ref snapshot 'retracted-subject-identities))
                    (member subject (.ref snapshot 'outside-valid-subject-identities))) 'unsupported)
               (else 'unknown))))
-    (def (evaluate id)
+    (def (evaluate (id : :string))
       (or (hash-get states id)
           (let* ((alternatives (filter (lambda (r) (equal? (cadr r) id)) rows))
                  (outcomes (map (lambda (r)

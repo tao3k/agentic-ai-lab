@@ -69,11 +69,12 @@
          (kind . ((enum . ("provider" "resource" "data"))))
          (entries . ((type . "object") (additionalProperties . ,digest-schema))))))))
 
-(def (slots-satisfy? value requirements)
-  (and (object? value)
-       (every (lambda (row)
-                (and (.slot? value (car row)) ((cdr row) (.ref value (car row)))))
-              requirements)))
+(def (slots-satisfy? value (requirements : :list)) => :boolean
+  (if (and (object? value)
+           (every (lambda (row)
+                    (and (.slot? value (car row)) ((cdr row) (.ref value (car row)))))
+                  requirements))
+    #t #f))
 
 (define-type (CollectionAuthorityType @ Type.)
   .element?:
@@ -154,7 +155,7 @@
 
 ;; Reuse the selected resource's projection Type and exact Schema observations.
 ;; The publication checks the final execution receiver, never a parent receipt.
-(def (execution-admission resource-contract)
+(def (execution-admission (resource-contract :~ object?))
   (.cc (yuanxu-predicate-contract 'opentofu/execution object? (lambda (_v _c) '()))
     'source-inputs (.get resource-contract source-inputs)
     'value-contract

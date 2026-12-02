@@ -11,7 +11,7 @@
 
 (import :tao3k/agentic-ai-lab/modules/agent-sandbox/projection-syntax)
 
-(export +sandbox-volume-modes+
+(export sandbox-volume-binding sandbox-port-binding sandbox-env-binding sandbox-resource-set +sandbox-volume-modes+
         +sandbox-port-protocols+
         +sandbox-env-sources+
         make-sandbox-volume-binding
@@ -110,86 +110,72 @@
 
 ;;; Boundary: empty resource sets are the monoidal zero for sandbox resource
 ;;; composition across Docker, nono, and Cube setup layers.
-;; : (-> Unit SandboxResourceSet)
-(def (make-empty-sandbox-resource-set)
+(def (make-empty-sandbox-resource-set) => sandbox-resource-set
   (make-sandbox-resource-set '() '() '()))
 
 ;;; Boundary: Docker read-only flags are a backend projection of neutral
 ;;; sandbox volume modes, not a separate binding type.
-;; : (-> SandboxVolumeBinding Boolean)
-(def (sandbox-volume-binding-read-only? binding)
-  (eq? (sandbox-volume-binding-mode binding) 'read))
+(def (sandbox-volume-binding-read-only? (binding : sandbox-volume-binding)) => :boolean
+  (using ((binding :- sandbox-volume-binding))
+    (eq? binding.mode 'read)))
 
 ;;; Boundary: shared volume request data includes both neutral mode and Docker's
 ;;; derived read-only flag so backend adapters can choose their runtime field.
-;; : (-> SandboxVolumeBinding Alist)
-(def (sandbox-volume-binding->request binding)
-  (agent-sandbox-field-rows
-   (store-item (sandbox-volume-binding-store-item binding))
-   (mount-path (sandbox-volume-binding-mount-path binding))
-   (mode (sandbox-volume-binding-mode binding))
-   (read-only? (sandbox-volume-binding-read-only? binding))))
+(def (sandbox-volume-binding->request (binding : sandbox-volume-binding)) => :list
+  (using ((binding :- sandbox-volume-binding))
+    (agent-sandbox-field-rows
+     (store-item binding.store-item)
+     (mount-path binding.mount-path)
+     (mode binding.mode)
+     (read-only? (sandbox-volume-binding-read-only? binding)))))
 
 ;;; Boundary: port request data is neutral enough for Docker port publishing,
 ;;; Cube network declarations, and nono sandbox request projection.
-;; : (-> SandboxPortBinding Alist)
-(def (sandbox-port-binding->request binding)
-  (agent-sandbox-field-rows
-   (name (sandbox-port-binding-name binding))
-   (container-port (sandbox-port-binding-container-port binding))
-   (host-port (sandbox-port-binding-host-port binding))
-   (protocol (sandbox-port-binding-protocol binding))))
+(def (sandbox-port-binding->request (binding : sandbox-port-binding)) => :list
+  (using ((binding :- sandbox-port-binding))
+    (agent-sandbox-field-rows
+     (name binding.name)
+     (container-port binding.container-port)
+     (host-port binding.host-port)
+     (protocol binding.protocol))))
 
 ;;; Boundary: env request data keeps the source tag attached to the value so
 ;;; runtime adapters can resolve secrets without Scheme-side IO.
-;; : (-> SandboxEnvBinding Alist)
-(def (sandbox-env-binding->request binding)
-  (agent-sandbox-field-rows
-   (name (sandbox-env-binding-name binding))
-   (value (sandbox-env-binding-value binding))
-   (source (sandbox-env-binding-source binding))))
+(def (sandbox-env-binding->request (binding : sandbox-env-binding)) => :list
+  (using ((binding :- sandbox-env-binding))
+    (agent-sandbox-field-rows
+     (name binding.name)
+     (value binding.value)
+     (source binding.source))))
 
 ;;; Boundary: sequence projection stays a pure map over POO bindings; backend
 ;;; adapters receive plain request data after this edge.
-;; : (forall (a) (-> [SandboxVolumeBinding] [a]))
-;; : (-> [SandboxVolumeBinding] [Alist])
-(def (sandbox-volume-bindings->request bindings)
+(def (sandbox-volume-bindings->request (bindings : :list)) => :list
   (map sandbox-volume-binding->request bindings))
 
 ;;; Boundary: port projection is shared by sandbox backends and avoids each
 ;;; extension open-coding the same request field names.
-;; : (forall (a) (-> [SandboxPortBinding] [a]))
-;; : (-> [SandboxPortBinding] [Alist])
-(def (sandbox-port-bindings->request bindings)
+(def (sandbox-port-bindings->request (bindings : :list)) => :list
   (map sandbox-port-binding->request bindings))
 
 ;;; Boundary: env projection is shared by sandbox backends and preserves source
 ;;; metadata through the runtime handoff.
-;; : (forall (a) (-> [SandboxEnvBinding] [a]))
-;; : (-> [SandboxEnvBinding] [Alist])
-(def (sandbox-env-bindings->request bindings)
+(def (sandbox-env-bindings->request (bindings : :list)) => :list
   (map sandbox-env-binding->request bindings))
 
 ;;; Boundary: resource-set projection is report-only request data, not sandbox
 ;;; setup; execution remains in Rust/Marlin runtime adapters.
-;; : (-> SandboxResourceSet Alist)
-(def (sandbox-resource-set->request resource-set)
-  (agent-sandbox-field-rows
-   (volumes
-    (sandbox-volume-bindings->request
-     (sandbox-resource-set-volumes resource-set)))
-   (ports
-    (sandbox-port-bindings->request
-     (sandbox-resource-set-ports resource-set)))
-   (env
-    (sandbox-env-bindings->request
-     (sandbox-resource-set-env resource-set)))))
+(def (sandbox-resource-set->request (resource-set : sandbox-resource-set)) => :list
+  (using ((resource-set :- sandbox-resource-set))
+    (agent-sandbox-field-rows
+     (volumes (sandbox-volume-bindings->request resource-set.volumes))
+     (ports (sandbox-port-bindings->request resource-set.ports))
+     (env (sandbox-env-bindings->request resource-set.env)))))
 
 ;;; Boundary: sandbox volume mount seen predicate is the policy-visible edge
 ;;; for sandbox behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> MountPath [SandboxVolumeBinding] Boolean)
-(def (sandbox-volume-mount-seen? mount bindings)
+(def (sandbox-volume-mount-seen? mount (bindings : :list)) => :boolean
   (cond
    ((not mount) #f)
    ((null? bindings) #f)
@@ -198,8 +184,7 @@
 
 ;;; Boundary: volume merge is left-biased by mount path so earlier composition
 ;;; layers keep priority when several sandbox modules bind the same path.
-;; : (-> [SandboxVolumeBinding] [SandboxVolumeBinding] [SandboxVolumeBinding] [SandboxVolumeBinding])
-(def (sandbox-volume-bindings-merge/rev seen right additions-rev)
+(def (sandbox-volume-bindings-merge/rev (seen : :list) (right : :list) (additions-rev : :list)) => :list
   (if (null? right)
     additions-rev
     (let (binding (car right))
@@ -212,8 +197,7 @@
          (cdr right)
          (cons binding additions-rev))))))
 
-;; : (-> [SandboxVolumeBinding] [SandboxVolumeBinding] [SandboxVolumeBinding])
-(def (sandbox-volume-bindings-merge left right)
+(def (sandbox-volume-bindings-merge (left : :list) (right : :list))
   (agent-sandbox-rows/tail
    left
    (reverse (sandbox-volume-bindings-merge/rev left right '()))))
@@ -221,21 +205,20 @@
 ;;; Boundary: sandbox port seen predicate is the policy-visible edge for
 ;;; sandbox behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> SandboxPortBinding [SandboxPortBinding] Boolean)
-(def (sandbox-port-seen? binding bindings)
-  (cond
-   ((null? bindings) #f)
-   ((and (equal? (sandbox-port-binding-container-port binding)
-                 (sandbox-port-binding-container-port (car bindings)))
-         (equal? (sandbox-port-binding-protocol binding)
-                 (sandbox-port-binding-protocol (car bindings))))
-    #t)
-   (else (sandbox-port-seen? binding (cdr bindings)))))
+(def (sandbox-port-seen? (binding : sandbox-port-binding) (bindings : :list)) => :boolean
+  (using ((binding :- sandbox-port-binding))
+    (cond
+     ((null? bindings) #f)
+     ((and (equal? binding.container-port
+                   (sandbox-port-binding-container-port (car bindings)))
+           (equal? binding.protocol
+                   (sandbox-port-binding-protocol (car bindings))))
+      #t)
+     (else (sandbox-port-seen? binding (cdr bindings))))))
 
 ;;; Boundary: port merge is left-biased by container port and protocol, which
 ;;; matches provider behavior where one endpoint cannot have two meanings.
-;; : (-> [SandboxPortBinding] [SandboxPortBinding] [SandboxPortBinding] [SandboxPortBinding])
-(def (sandbox-port-bindings-merge/rev seen right additions-rev)
+(def (sandbox-port-bindings-merge/rev (seen : :list) (right : :list) (additions-rev : :list)) => :list
   (if (null? right)
     additions-rev
     (let (binding (car right))
@@ -246,8 +229,7 @@
          (cdr right)
          (cons binding additions-rev))))))
 
-;; : (-> [SandboxPortBinding] [SandboxPortBinding] [SandboxPortBinding])
-(def (sandbox-port-bindings-merge left right)
+(def (sandbox-port-bindings-merge (left : :list) (right : :list))
   (agent-sandbox-rows/tail
    left
    (reverse (sandbox-port-bindings-merge/rev left right '()))))
@@ -255,8 +237,7 @@
 ;;; Boundary: sandbox env name seen predicate is the policy-visible edge for
 ;;; sandbox behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> Symbol [SandboxEnvBinding] Boolean)
-(def (sandbox-env-name-seen? name bindings)
+(def (sandbox-env-name-seen? name (bindings : :list)) => :boolean
   (cond
    ((null? bindings) #f)
    ((equal? name (sandbox-env-binding-name (car bindings))) #t)
@@ -264,8 +245,7 @@
 
 ;;; Boundary: env merge is left-biased by variable name so outer policy can
 ;;; deliberately override inner module defaults.
-;; : (-> [SandboxEnvBinding] [SandboxEnvBinding] [SandboxEnvBinding] [SandboxEnvBinding])
-(def (sandbox-env-bindings-merge/rev seen right additions-rev)
+(def (sandbox-env-bindings-merge/rev (seen : :list) (right : :list) (additions-rev : :list)) => :list
   (if (null? right)
     additions-rev
     (let (binding (car right))
@@ -276,23 +256,18 @@
          (cdr right)
          (cons binding additions-rev))))))
 
-;; : (-> [SandboxEnvBinding] [SandboxEnvBinding] [SandboxEnvBinding])
-(def (sandbox-env-bindings-merge left right)
+(def (sandbox-env-bindings-merge (left : :list) (right : :list))
   (agent-sandbox-rows/tail
    left
    (reverse (sandbox-env-bindings-merge/rev left right '()))))
 
 ;;; Boundary: full resource-set merge composes the three reusable sandbox axes
 ;;; without knowing which backend will later consume the request.
-;; : (-> SandboxResourceSet SandboxResourceSet SandboxResourceSet)
-(def (sandbox-resource-set-merge left right)
-  (make-sandbox-resource-set
-   (sandbox-volume-bindings-merge
-    (sandbox-resource-set-volumes left)
-    (sandbox-resource-set-volumes right))
-   (sandbox-port-bindings-merge
-    (sandbox-resource-set-ports left)
-    (sandbox-resource-set-ports right))
-   (sandbox-env-bindings-merge
-    (sandbox-resource-set-env left)
-    (sandbox-resource-set-env right))))
+(def (sandbox-resource-set-merge (left : sandbox-resource-set) (right : sandbox-resource-set))
+  => sandbox-resource-set
+  (using ((left :- sandbox-resource-set)
+          (right :- sandbox-resource-set))
+    (make-sandbox-resource-set
+     (sandbox-volume-bindings-merge left.volumes right.volumes)
+     (sandbox-port-bindings-merge left.ports right.ports)
+     (sandbox-env-bindings-merge left.env right.env))))

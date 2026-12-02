@@ -13,7 +13,7 @@
 (export agentic-ai-lab-proof-case-vector-write!
         agentic-ai-lab-proof-case-vector-digest)
 
-(def (write-u32-le! target offset value)
+(def (write-u32-le! (target : :u8vector) (offset : :fixnum) value)
   (unless (and (exact-integer? value) (<= 0 value #xffffffff))
     (error "proof vector u32 out of range" value))
   (for-each
@@ -24,7 +24,7 @@
       (bitwise-and (arithmetic-shift value (- (* index 8))) #xff)))
    (iota 4)))
 
-(def (write-u64-le! target offset value)
+(def (write-u64-le! (target : :u8vector) (offset : :fixnum) value)
   (unless (and (exact-integer? value) (<= 0 value #xffffffffffffffff))
     (error "proof vector u64 out of range" value))
   (for-each
@@ -35,7 +35,7 @@
       (bitwise-and (arithmetic-shift value (- (* index 8))) #xff)))
    (iota 8)))
 
-(def (copy-u8vector! source target offset)
+(def (copy-u8vector! (source : :u8vector) (target : :u8vector) (offset : :fixnum))
   (for-each
    (lambda (index)
      (u8vector-set! target (+ offset index) (u8vector-ref source index)))
@@ -80,7 +80,7 @@
     ((diagnostic) agentic-ai-lab-proof-durability-diagnostic)
     (else (error "unsupported proof durability" durability))))
 
-(def (agentic-ai-lab-proof-case-vector-write! proof-case target)
+(def (agentic-ai-lab-proof-case-vector-write! proof-case (target : :u8vector)) => :u8vector
   (unless (eq? (.ref proof-case 'kind) 'agentic-ai-lab-authorized-effect-proof-case)
     (error "proof vector requires AuthorizedEffectProofCase" proof-case))
   (unless (= (u8vector-length target) agentic-ai-lab-proof-case-vector-size)
@@ -131,7 +131,7 @@
                  (durability-tag (.ref proof-case 'durability)))
   target)
 
-(def (agentic-ai-lab-proof-case-vector-digest vector)
+(def (agentic-ai-lab-proof-case-vector-digest (vector : :u8vector))
   (unless (= (u8vector-length vector) agentic-ai-lab-proof-case-vector-size)
     (error "proof vector digest requires canonical vector size"
            (u8vector-length vector)))

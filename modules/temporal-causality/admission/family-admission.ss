@@ -21,41 +21,47 @@
         agentic-ai-lab-temporal-source-snapshot agentic-ai-lab-temporal-source-snapshot-replay
         agentic-ai-lab-temporal-family-admit agentic-ai-lab-temporal-family-admission-replay)
 
-(def (text? v) (and (string? v) (< 0 (string-length v) 129)))
-(def (slots? v names)
-  (and (object? v) (every (lambda (s) (.slot? v s)) names)))
+(def (text? v) => :boolean (if (and (string? v) (< 0 (string-length v) 129)) #t #f))
+(def (slots? v (names : :list)) => :boolean
+  (if (and (object? v) (every (lambda (s) (.slot? v s)) names)) #t #f))
 (def metadata '(identity authority-identity subject-identity scope-identity
                        cut-digest projection-digest policy-identity generation))
-(def (snapshot-shape? v)
-  (and (slots? v (append '(kind semantic-digest model) metadata))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.temporal-causality.source-snapshot.v1)
-       (every text? (map (lambda (s) (.ref v s)) (reverse (cdr (reverse metadata)))))
-       (string? (.ref v 'semantic-digest))
-       (exact-integer? (.ref v 'generation)) (>= (.ref v 'generation) 0)
-       (agentic-ai-lab-temporal-model? (.ref v 'model))))
+(def (snapshot-shape? v) => :boolean
+  (if (and (slots? v (append '(kind semantic-digest model) metadata))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.temporal-causality.source-snapshot.v1)
+           (every text? (map (lambda (s) (.ref v s)) (reverse (cdr (reverse metadata)))))
+           (string? (.ref v 'semantic-digest))
+           (exact-integer? (.ref v 'generation)) (>= (.ref v 'generation) 0)
+           (agentic-ai-lab-temporal-model? (.ref v 'model)))
+    #t
+    #f))
 (define-type (AgenticAILabTemporalSourceSnapshot @ Type.) .element?: snapshot-shape?)
-(def (agentic-ai-lab-temporal-source-snapshot? v) (element? AgenticAILabTemporalSourceSnapshot v))
-(def (admission-shape? v)
-  (and (slots? v '(kind semantic-digest source-digest model-digest query-identity
-                        classification conclusion source model query conclusion-identity
-                        source-authenticated? action-authorized?))
-       (eq? (.ref v 'kind) 'agentic-ai-lab.temporal-causality.family-admission.v1)
-       (every string? (map (lambda (s) (.ref v s))
-                          '(semantic-digest source-digest model-digest query-identity)))
-       (memq (.ref v 'classification) '(possible necessary refuted))
-       (agentic-ai-lab-temporal-conclusion-revision? (.ref v 'conclusion))
-       (agentic-ai-lab-temporal-source-snapshot? (.ref v 'source))
-       (agentic-ai-lab-temporal-model? (.ref v 'model))
-       (agentic-ai-lab-temporal-query? (.ref v 'query))
-       (text? (.ref v 'conclusion-identity))
-       (eq? (.ref v 'source-authenticated?) #f)
-       (eq? (.ref v 'action-authorized?) #f)))
+(def (agentic-ai-lab-temporal-source-snapshot? v) => :boolean
+  (if (element? AgenticAILabTemporalSourceSnapshot v) #t #f))
+(def (admission-shape? v) => :boolean
+  (if (and (slots? v '(kind semantic-digest source-digest model-digest query-identity
+                            classification conclusion source model query conclusion-identity
+                            source-authenticated? action-authorized?))
+           (eq? (.ref v 'kind) 'agentic-ai-lab.temporal-causality.family-admission.v1)
+           (every string? (map (lambda (s) (.ref v s))
+                              '(semantic-digest source-digest model-digest query-identity)))
+           (memq (.ref v 'classification) '(possible necessary refuted))
+           (agentic-ai-lab-temporal-conclusion-revision? (.ref v 'conclusion))
+           (agentic-ai-lab-temporal-source-snapshot? (.ref v 'source))
+           (agentic-ai-lab-temporal-model? (.ref v 'model))
+           (agentic-ai-lab-temporal-query? (.ref v 'query))
+           (text? (.ref v 'conclusion-identity))
+           (eq? (.ref v 'source-authenticated?) #f)
+           (eq? (.ref v 'action-authorized?) #f))
+    #t
+    #f))
 (define-type (AgenticAILabTemporalFamilyAdmission @ Type.) .element?: admission-shape?)
-(def (agentic-ai-lab-temporal-family-admission? v) (element? AgenticAILabTemporalFamilyAdmission v))
-(def (digest row)
+(def (agentic-ai-lab-temporal-family-admission? v) => :boolean
+  (if (element? AgenticAILabTemporalFamilyAdmission v) #t #f))
+(def (digest row) => :string
   (string-append "sha256:" (hex-encode (sha256 (string->utf8
     (call-with-output-string (lambda (p) (write row p))))))))
-(def (evidence-row model)
+(def (evidence-row model) => :list
   (let (model (agentic-ai-lab-temporal-model-replay model))
     (list
      (map (lambda (d) (list (.ref d 'identity) (.ref d 'clock-role))) (.ref model 'domains))

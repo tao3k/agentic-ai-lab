@@ -41,33 +41,29 @@
 ;;; Parsed `nono why --json` receipts become profile candidates, not runtime
 ;;; actions. JSON decoding belongs to CLI/Marlin; this module only projects the
 ;;; resulting alist into the common candidate contract.
-;; : (-> Alist Symbol Value Value)
-(def (nono-why-json-ref why key default)
+(def (nono-why-json-ref why (key : :symbol) default)
   (let (entry (nono-why-json-entry why key))
     (if entry
       (nono-why-json-entry-value entry)
       default)))
 
-;; : (-> Alist Symbol Pair)
-(def (nono-why-json-entry why key)
+(def (nono-why-json-entry why (key : :symbol))
   (or (and why (assoc key why))
       (and why (assoc (symbol->string key) why))))
 
-;; : (-> Pair Value)
-(def (nono-why-json-entry-value entry)
+(def (nono-why-json-entry-value (entry : :pair))
   (cdr entry))
 
-;; : (-> Value Symbol Boolean)
-(def (nono-why-json-symbol=? value symbol)
-  (or (eq? value symbol)
-      (and (string? value)
-           (string=? value (symbol->string symbol)))))
+(def (nono-why-json-symbol=? value (symbol : :symbol)) => :boolean
+  (if (or (eq? value symbol)
+          (and (string? value)
+               (string=? value (symbol->string symbol))))
+    #t #f))
 
 ;;; Boundary: nono why json choice action is the policy-visible edge for
 ;;; sandbox behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> Value Symbol)
-(def (nono-why-json-choice-action status)
+(def (nono-why-json-choice-action status) => :symbol
   (if (nono-why-json-symbol=? status 'denied)
     'grant
     'skip))
@@ -75,15 +71,13 @@
 ;;; Boundary: nono why json choice section is the policy-visible edge for
 ;;; sandbox behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> Value Symbol)
-(def (nono-why-json-choice-section reason)
+(def (nono-why-json-choice-section reason) => :symbol
   (if (or (nono-why-json-symbol=? reason 'path_not_granted)
           (nono-why-json-symbol=? reason 'granted_path))
     'filesystem
     'nono-why))
 
-;; : (-> Alist Alist Alist)
-(def (nono-why-json-choice-value why options)
+(def (nono-why-json-choice-value why (options : :list)) => :list
   (let* ((path (agent-sandbox-option
                 options
                 'path

@@ -37,26 +37,22 @@
 
 ;;; Workflow options stay alist-shaped so this composition layer can pass
 ;;; caller metadata through without owning Docker or Store schema validation.
-;; : (-> Alist Symbol Value Value)
-(def (workflow-option options key default)
+(def (workflow-option (options : :list) (key : :symbol) default)
   (let (entry (workflow-option-entry options key))
     (if entry
       (workflow-option-entry-value entry)
       default)))
 
-;; : (-> Alist Symbol Pair)
-(def (workflow-option-entry options key)
+(def (workflow-option-entry (options : :list) (key : :symbol))
   (assoc key options))
 
-;; : (-> Pair Value)
-(def (workflow-option-entry-value entry)
+(def (workflow-option-entry-value (entry : :pair))
   (cdr entry))
 
 ;;; Boundary:
 ;;; - Option filtering keeps control callbacks out of exported descriptor metadata.
 ;;; - Metadata remains inert data for runtime manifests.
-;; : (-> Alist Symbol Alist Alist)
-(def (workflow-options-without/rev options key result-rev)
+(def (workflow-options-without/rev (options : :list) (key : :symbol) (result-rev : :list))
   (cond
    ((null? options) result-rev)
    ((workflow-option-entry-key? (car options) key)
@@ -67,22 +63,18 @@
      key
      (cons (car options) result-rev)))))
 
-;; : (-> Alist Symbol Alist)
-(def (workflow-options-without options key)
+(def (workflow-options-without (options : :list) (key : :symbol))
   (reverse (workflow-options-without/rev options key '())))
 
-;; : (-> List List List)
-(def (workflow-values/tail values tail)
-  (foldr cons tail values))
+(def (workflow-values/tail (vals : :list) (tail : :list))
+  (foldr cons tail vals))
 
-;; : (-> Pair Symbol Boolean)
-(def (workflow-option-entry-key? entry key)
+(def (workflow-option-entry-key? (entry : :pair) (key : :symbol)) => :boolean
   (eq? (car entry) key))
 
 ;;; Boundary:
 ;;; - Runtime manifests are argv-shaped, so every projected value becomes text.
 ;;; - Symbols stay readable while structured values use s-expression spelling.
-;; : (-> RuntimeValue CliArgument)
 (def (workflow-cli-string value)
   (cond
    ((not value) "")
@@ -92,7 +84,6 @@
 
 ;;; The Docker+Store config composes capabilities and task registries while
 ;;; keeping both backend contracts behind the same runtime command boundary.
-;; : (-> [Alist] RunConfig)
 (def (make-docker-store-run-config . maybe-options)
   (let* ((options (if (null? maybe-options) '() (car maybe-options)))
          (command (workflow-option options 'runtime-command #f)))
@@ -113,8 +104,7 @@
 ;;; CCompilation's public Scheme result is a descriptor-shaped Docker flow.
 ;;; The runtime command owns image pulls, volume realization, compilation, and
 ;;; process handles; this constructor owns the tutorial's stable request shape.
-;; : (-> Symbol Flow)
-(def (make-ccompilation-flow name)
+(def (make-ccompilation-flow (name : :symbol))
   (docker-flow
    name
    "gcc:9.3.0"
@@ -133,8 +123,7 @@
 
 ;;; The store handoff mirrors the tutorial's post-compile artifact boundary:
 ;;; Docker produces a process/artifact result, Store records a durable manifest.
-;; : (-> Symbol Flow)
-(def (make-ccompilation-store-workflow name)
+(def (make-ccompilation-store-workflow (name : :symbol))
   (flow-then name
              (make-ccompilation-flow 'compile-c)
              (store-flow
@@ -144,8 +133,7 @@
                 (path . "/output/main"))
 	      (Fun AdapterResult <- Any))))
 
-;; : (-> Symbol Flow)
-(def (make-tensorflow-train-flow name)
+(def (make-tensorflow-train-flow (name : :symbol))
   (docker-flow
    name
    "tensorflow/tensorflow:2.3.0"
@@ -159,8 +147,7 @@
    'trained-model
    (Fun AdapterResult <- Unit)))
 
-;; : (-> Symbol Flow)
-(def (make-tensorflow-inference-flow name)
+(def (make-tensorflow-inference-flow (name : :symbol))
   (docker-flow
    name
    "tensorflow/tensorflow:2.3.0"
@@ -179,8 +166,7 @@
 ;;; TensorflowDocker is represented as a two-step external workflow. It keeps
 ;;; the visible training/inference milestones inspectable while leaving model
 ;;; training, image rendering, and filesystem writes to the runtime owner.
-;; : (-> Symbol Flow)
-(def (make-tensorflow-workflow name)
+(def (make-tensorflow-workflow (name : :symbol))
   (flow-then name
              (make-tensorflow-train-flow 'train-mnist)
              (make-tensorflow-inference-flow 'infer-mnist)))
@@ -188,8 +174,7 @@
 ;;; Boundary:
 ;;; - makefile-tool parsing is a runtime-owned external task.
 ;;; - Scheme owns only the tutorial-visible project descriptor.
-;; : (-> Symbol Flow)
-(def (make-makefile-tool-parse-flow name)
+(def (make-makefile-tool-parse-flow (name : :symbol))
   (external-flow
    name
    'makefile-tool-parse
@@ -201,8 +186,7 @@
 ;;; Boundary:
 ;;; - makefile-tool execution is a runtime-owned external task.
 ;;; - The output contract models the notebook's process-output result.
-;; : (-> Symbol Flow)
-(def (make-makefile-tool-run-flow name)
+(def (make-makefile-tool-run-flow (name : :symbol))
   (external-flow
    name
    'makefile-tool-run
@@ -214,8 +198,7 @@
 ;;; Boundary:
 ;;; - This workflow preserves the tutorial's parse-then-run milestone shape.
 ;;; - Rust or another adapter owns Makefile execution and filesystem effects.
-;; : (-> Symbol Flow)
-(def (make-makefile-tool-workflow name)
+(def (make-makefile-tool-workflow (name : :symbol))
   (flow-then name
              (make-makefile-tool-parse-flow 'makefile-tool-parse)
              (make-makefile-tool-run-flow 'makefile-tool-run)))
@@ -224,10 +207,7 @@
 ;;; - This argument builder is the Rust CLI handoff for makefile-tool requests.
 ;;; - It serializes request metadata without running Makefile or process work.
 ;; | RuntimeArgumentBuilder = (-> RuntimeEnvelope [String])
-;; : (-> [Alist] RuntimeArgumentBuilder)
-;; : (forall (o) (-> [o] RuntimeArgumentBuilder))
 ;; make-makefile-tool-runtime-arguments
-;;   : (-> [Alist] RuntimeArgumentBuilder)
 ;;   | contract: options produce an envelope serializer, not runtime execution
 ;;   | doc m%
 ;;   | # Examples
@@ -282,8 +262,7 @@
 ;;; Boundary: workflow envelope ref is the policy-visible edge for workflow
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Alist Symbol Value Value)
-(def (workflow-envelope-ref envelope key default)
+(def (workflow-envelope-ref (envelope : :list) (key : :symbol) default)
   (let (entry (workflow-option-entry envelope key))
     (if entry
       (workflow-option-entry-value entry)
@@ -292,7 +271,6 @@
 ;;; Boundary:
 ;;; - The descriptor is inert until materialized by runtime-adapter code.
 ;;; - Tests may override =arguments= to emulate a runtime response through /bin/echo.
-;; : (-> Symbol String [Alist] RuntimeCommandDescriptorValue)
 (def (make-makefile-tool-runtime-command-descriptor name executable . maybe-options)
   (let* ((options (if (null? maybe-options) '() (car maybe-options)))
          (arguments (workflow-option

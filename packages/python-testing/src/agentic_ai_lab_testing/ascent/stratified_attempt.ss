@@ -14,7 +14,7 @@
 
 (export main)
 
-(def (emit label value)
+(def (emit (label : :string) value)
   (display label)
   (display "\t")
   (write value)

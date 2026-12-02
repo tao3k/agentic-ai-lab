@@ -20,16 +20,14 @@
         agent-sandbox-profile-resource-policy-filesystem-diagnostics
         agent-sandbox-validate-profile)
 
-;; : (-> Symbol Value ValidationError)
-(def (agent-sandbox-validation-error field code)
+(def (agent-sandbox-validation-error (field : :symbol) (code : :symbol))
   (agent-sandbox-field-rows
    (field field)
    (code code)))
 
 ;;; Validation errors are data, not strings, so tests and Marlin bridge code can
 ;;; distinguish missing fields from schema mismatch without parsing messages.
-;; : (-> Alist [(Symbol Value -> Boolean)] [ValidationError] [ValidationError])
-(def (agent-sandbox-required-field-errors/rev alist specs errors-rev)
+(def (agent-sandbox-required-field-errors/rev alist (specs : :list) (errors-rev : :list)) => :list
   (if (null? specs)
     errors-rev
     (let* ((spec (car specs))
@@ -44,16 +42,14 @@
          (cons (agent-sandbox-validation-error key 'missing-or-invalid)
                errors-rev))))))
 
-;; : (-> Alist [(Symbol Value -> Boolean)] [ValidationError])
-(def (agent-sandbox-required-field-errors alist specs)
+(def (agent-sandbox-required-field-errors alist (specs : :list))
   (reverse (agent-sandbox-required-field-errors/rev alist specs '())))
 
 ;;; Profile validation checks the contract-owned fields only. Backend-specific
 ;;; policy contents remain descriptor/runtime concerns.
 ;; | AgentSandboxRequiredFieldValue = (U Symbol String Pair #f)
-;; : (-> AgentSandboxRequiredFieldValue Boolean)
-(def (agent-sandbox-profile-required-value? value)
-  (and value #t))
+(def (agent-sandbox-profile-required-value? value) => :boolean
+  (if value #t #f))
 
 ;;; Boundary: agent sandbox profile validation errors is the policy-visible
 ;;; edge for sandbox behavior, keeping validation, lookup, or projection
@@ -84,13 +80,14 @@
 ;;; A bare symbol or `(filesystem . scoped)` is an unsafe marker: it says a
 ;;; filesystem sandbox exists without naming the scope and materialization hook.
 ;; | AgentSandboxCapability = (U Symbol Pair)
-;; : (-> AgentSandboxCapability Boolean)
-(def (agent-sandbox-profile-filesystem-capability? capability)
+(def (agent-sandbox-profile-filesystem-capability? capability) => :boolean
   (cond
    ((symbol? capability)
-    (or (eq? capability 'filesystem)
-        (eq? capability 'filesystem-read)
-        (eq? capability 'filesystem-write)))
+    (if (or (eq? capability 'filesystem)
+            (eq? capability 'filesystem-read)
+            (eq? capability 'filesystem-write))
+      #t
+      #f))
    ((pair? capability)
     (agent-sandbox-profile-filesystem-capability? (car capability)))
    (else #f)))
@@ -98,8 +95,7 @@
 ;;; Boundary: agent sandbox profile capabilities have filesystem predicate is
 ;;; the policy-visible edge for sandbox behavior, keeping validation, lookup,
 ;;; or projection responsibilities centralized for callers.
-;; : (-> Capabilities Boolean)
-(def (agent-sandbox-profile-capabilities-have-filesystem? capabilities)
+(def (agent-sandbox-profile-capabilities-have-filesystem? capabilities) => :boolean
   (cond
    ((null? capabilities) #f)
    ((not (pair? capabilities)) #f)
@@ -111,8 +107,7 @@
 ;;; Boundary: agent sandbox profile resource policy filesystem entry is the
 ;;; policy-visible edge for sandbox behavior, keeping validation, lookup, or
 ;;; projection responsibilities centralized for callers.
-;; : (-> AgentSandboxResourcePolicyEntry Boolean)
-(def (agent-sandbox-profile-resource-policy-filesystem-entry? resource)
+(def (agent-sandbox-profile-resource-policy-filesystem-entry? resource) => :boolean
   (cond
    ((symbol? resource)
     (eq? resource 'filesystem))
@@ -123,8 +118,7 @@
 ;;; Boundary: agent sandbox profile resource policy has filesystem predicate is
 ;;; the policy-visible edge for sandbox behavior, keeping validation, lookup,
 ;;; or projection responsibilities centralized for callers.
-;; : (-> ResourcePolicy Boolean)
-(def (agent-sandbox-profile-resource-policy-has-filesystem? resource-policy)
+(def (agent-sandbox-profile-resource-policy-has-filesystem? resource-policy) => :boolean
   (cond
    ((null? resource-policy) #f)
    ((not (pair? resource-policy)) #f)
@@ -137,8 +131,7 @@
 ;;; Boundary: agent sandbox profile resource policy spec has key predicate is
 ;;; the policy-visible edge for sandbox behavior, keeping validation, lookup,
 ;;; or projection responsibilities centralized for callers.
-;; : (-> AgentSandboxFilesystemResourceSpec Symbol Boolean)
-(def (agent-sandbox-profile-resource-policy-spec-has-key? spec key)
+(def (agent-sandbox-profile-resource-policy-spec-has-key? spec (key : :symbol)) => :boolean
   (cond
    ((null? spec) #f)
    ((not (pair? spec)) #f)
@@ -148,37 +141,41 @@
    (else
     (agent-sandbox-profile-resource-policy-spec-has-key? (cdr spec) key))))
 
-;; : (-> AgentSandboxFilesystemResourceSpec Boolean)
-(def (agent-sandbox-profile-resource-policy-spec-has-anchor? spec)
-  (or (agent-sandbox-profile-resource-policy-spec-has-key? spec 'mounts)
-      (agent-sandbox-profile-resource-policy-spec-has-key? spec 'workspace)
-      (agent-sandbox-profile-resource-policy-spec-has-key? spec 'paths)
-      (agent-sandbox-profile-resource-policy-spec-has-key? spec 'root)
-      (agent-sandbox-profile-resource-policy-spec-has-key? spec 'volume)
-      (agent-sandbox-profile-resource-policy-spec-has-key? spec 'snapshot)))
+(def (agent-sandbox-profile-resource-policy-spec-has-anchor? spec) => :boolean
+  (if (or (agent-sandbox-profile-resource-policy-spec-has-key? spec 'mounts)
+          (agent-sandbox-profile-resource-policy-spec-has-key? spec 'workspace)
+          (agent-sandbox-profile-resource-policy-spec-has-key? spec 'paths)
+          (agent-sandbox-profile-resource-policy-spec-has-key? spec 'root)
+          (agent-sandbox-profile-resource-policy-spec-has-key? spec 'volume)
+          (agent-sandbox-profile-resource-policy-spec-has-key? spec 'snapshot))
+    #t
+    #f))
 
-;; : (-> String String Boolean)
-(def (agent-sandbox-profile-string-prefix? prefix value)
+(def (agent-sandbox-profile-string-prefix? (prefix : :string) (value : :string)) => :boolean
   (let ((prefix-length (string-length prefix))
         (value-length (string-length value)))
-    (and (<= prefix-length value-length)
-         (string=? (substring value 0 prefix-length) prefix))))
+    (if (and (<= prefix-length value-length)
+             (string=? (substring value 0 prefix-length) prefix))
+      #t
+      #f)))
 
-;; : (-> String String Boolean)
-(def (agent-sandbox-profile-string-suffix? suffix value)
+(def (agent-sandbox-profile-string-suffix? (suffix : :string) (value : :string)) => :boolean
   (let ((suffix-length (string-length suffix))
         (value-length (string-length value)))
-    (and (<= suffix-length value-length)
-         (string=?
-          (substring value (- value-length suffix-length) value-length)
-          suffix))))
+    (if (and (<= suffix-length value-length)
+             (string=?
+              (substring value (- value-length suffix-length) value-length)
+              suffix))
+      #t
+      #f)))
 
-;; : (-> String String Integer Boolean)
-(def (agent-sandbox-profile-string-at? needle value index)
+(def (agent-sandbox-profile-string-at? (needle : :string) (value : :string) (index : :fixnum)) => :boolean
   (let (needle-length (string-length needle))
-    (and (<= (+ index needle-length) (string-length value))
-         (string=? (substring value index (+ index needle-length))
-                   needle))))
+    (if (and (<= (+ index needle-length) (string-length value))
+             (string=? (substring value index (+ index needle-length))
+                       needle))
+      #t
+      #f)))
 
 ;; agent-sandbox-profile-string-contains?
 ;;   : (-> String String Boolean)
@@ -191,62 +188,64 @@
 ;;     (agent-sandbox-profile-string-contains? "nono" "agent-sandbox-profile")
 ;;     ;; result: #f
 ;;     ```
-;; : (-> String String Boolean)
-(def (agent-sandbox-profile-string-contains? needle value)
+(def (agent-sandbox-profile-string-contains? (needle : :string) (value : :string)) => :boolean
   (if (string-contains value needle) #t #f))
 
-;; : (-> String Boolean)
-(def (agent-sandbox-profile-absolute-path? value)
-  (and (> (string-length value) 0)
-       (char=? (string-ref value 0) #\/)))
+(def (agent-sandbox-profile-absolute-path? (value : :string)) => :boolean
+  (if (and (> (string-length value) 0)
+           (char=? (string-ref value 0) #\/))
+    #t
+    #f))
 
-;; : (-> String Boolean)
-(def (agent-sandbox-profile-parent-path? value)
-  (or (string=? value "..")
-      (agent-sandbox-profile-string-prefix? "../" value)
-      (agent-sandbox-profile-string-suffix? "/.." value)
-      (agent-sandbox-profile-string-contains? "/../" value)))
+(def (agent-sandbox-profile-parent-path? (value : :string)) => :boolean
+  (if (or (string=? value "..")
+          (agent-sandbox-profile-string-prefix? "../" value)
+          (agent-sandbox-profile-string-suffix? "/.." value)
+          (agent-sandbox-profile-string-contains? "/../" value))
+    #t
+    #f))
 
-;; : (-> String Boolean)
-(def (agent-sandbox-profile-relative-path-shape? value)
-  (and (string? value)
-       (> (string-length value) 0)
-       (not (agent-sandbox-profile-absolute-path? value))
-       (not (agent-sandbox-profile-parent-path? value))))
+(def (agent-sandbox-profile-relative-path-shape? value) => :boolean
+  (if (and (string? value)
+           (> (string-length value) 0)
+           (not (agent-sandbox-profile-absolute-path? value))
+           (not (agent-sandbox-profile-parent-path? value)))
+    #t
+    #f))
 
-;; : (-> String Boolean)
-(def (agent-sandbox-profile-static-source-path? value)
-  (and (agent-sandbox-profile-relative-path-shape? value)
-       (file-exists? value)))
+(def (agent-sandbox-profile-static-source-path? value) => :boolean
+  (if (and (agent-sandbox-profile-relative-path-shape? value)
+           (file-exists? value))
+    #t
+    #f))
 
-;; : (-> String Boolean)
-(def (agent-sandbox-profile-sandbox-target-path? value)
-  (and (string? value)
-       (> (string-length value) 0)
-       (agent-sandbox-profile-absolute-path? value)
-       (not (agent-sandbox-profile-parent-path? value))))
+(def (agent-sandbox-profile-sandbox-target-path? value) => :boolean
+  (if (and (string? value)
+           (> (string-length value) 0)
+           (agent-sandbox-profile-absolute-path? value)
+           (not (agent-sandbox-profile-parent-path? value)))
+    #t
+    #f))
 
-;; : (-> String Boolean)
-(def (agent-sandbox-profile-env-source? value)
-  (and (string? value)
-       (agent-sandbox-profile-string-prefix? "$" value)
-       (> (string-length value) 1)))
+(def (agent-sandbox-profile-env-source? value) => :boolean
+  (if (and (string? value)
+           (agent-sandbox-profile-string-prefix? "$" value)
+           (> (string-length value) 1))
+    #t
+    #f))
 
 ;;; Boundary: agent sandbox profile path join is the policy-visible edge for
 ;;; sandbox behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> String String String)
-(def (agent-sandbox-profile-path-join base path)
+(def (agent-sandbox-profile-path-join (base : :string) (path : :string)) => :string
   (if (string=? base ".")
     path
     (string-append base "/" path)))
 
-;; : (-> Symbol Alist Value)
-(def (agent-sandbox-profile-path-entry-ref key entry default)
+(def (agent-sandbox-profile-path-entry-ref (key : :symbol) entry default)
   (agent-sandbox-alist-ref entry key default))
 
-;; : (-> Symbol Alist ValidationError)
-(def (agent-sandbox-profile-filesystem-diagnostic code payload)
+(def (agent-sandbox-profile-filesystem-diagnostic (code : :symbol) (payload : :list))
   (agent-sandbox-field-rows/tail
    payload
    (field 'resource-policy)
@@ -254,8 +253,7 @@
 
 ;;; Static source diagnostics distinguish runtime/env/static paths before path
 ;;; existence checks, preserving the original resource entry in every error.
-;; : (-> Alist [ValidationError])
-(def (agent-sandbox-profile-static-source-diagnostics entry)
+(def (agent-sandbox-profile-static-source-diagnostics (entry : :list))
   (let* ((source (agent-sandbox-profile-path-entry-ref 'source entry #f))
          (source-kind
           (agent-sandbox-profile-path-entry-ref 'source-kind entry 'static))
@@ -305,8 +303,7 @@
 ;;; Boundary: agent sandbox profile target path diagnostics is the policy-
 ;;; visible edge for sandbox behavior, keeping validation, lookup, or
 ;;; projection responsibilities centralized for callers.
-;; : (-> Alist [ValidationError])
-(def (agent-sandbox-profile-target-path-diagnostics entry)
+(def (agent-sandbox-profile-target-path-diagnostics (entry : :list))
   (let (target (agent-sandbox-profile-path-entry-ref 'target entry #f))
     (if (or (not target)
             (agent-sandbox-profile-sandbox-target-path? target))
@@ -337,17 +334,17 @@
            (agent-sandbox-field-rows
             (entry entry))))))
 
-;; : (-> Alist Boolean)
-(def (agent-sandbox-profile-project-workspace-path-entry? entry)
-  (and (list? entry)
-       (eq? (agent-sandbox-profile-path-entry-ref 'role entry #f)
-            'project-workspace)))
+(def (agent-sandbox-profile-project-workspace-path-entry? entry) => :boolean
+  (if (and (list? entry)
+           (eq? (agent-sandbox-profile-path-entry-ref 'role entry #f)
+                'project-workspace))
+    #t
+    #f))
 
 ;;; Boundary: agent sandbox profile paths have project workspace predicate is
 ;;; the policy-visible edge for sandbox behavior, keeping validation, lookup,
 ;;; or projection responsibilities centralized for callers.
-;; : (-> [Alist] Boolean)
-(def (agent-sandbox-profile-paths-have-project-workspace? entries)
+(def (agent-sandbox-profile-paths-have-project-workspace? entries) => :boolean
   (cond
    ((null? entries) #f)
    ((not (pair? entries)) #f)
@@ -357,12 +354,10 @@
 
 ;;; Path diagnostics fan out over every declared path entry so sandbox profiles
 ;;; can report all bad mounts instead of failing on the first row.
-;; : (-> (-> Alist [ValidationError]) Alist [ValidationError] [ValidationError])
-(def (agent-sandbox-profile-entry-diagnostics/rev entry-diagnostics entry errors)
+(def (agent-sandbox-profile-entry-diagnostics/rev (entry-diagnostics : :procedure) entry (errors : :list))
   (foldl cons errors (entry-diagnostics entry)))
 
-;; : (-> (-> Alist [ValidationError]) [Alist] [ValidationError])
-(def (agent-sandbox-profile-entries-diagnostics entry-diagnostics entries)
+(def (agent-sandbox-profile-entries-diagnostics (entry-diagnostics : :procedure) (entries : :list))
   (foldr
    (lambda (entry tail)
      (foldr cons tail (entry-diagnostics entry)))
@@ -417,9 +412,8 @@
      agent-sandbox-profile-filesystem-mount-entry-diagnostics
      entries))))
 
-;; : (-> ResourcePolicy Symbol Value)
 (def (agent-sandbox-profile-resource-policy-entry-value resource-policy
-                                                        key
+                                                        (key : :symbol)
                                                         default)
   (agent-sandbox-alist-ref resource-policy key default))
 
@@ -461,9 +455,8 @@
 
 ;;; Materialization diagnostics are the structured sandbox gate: a filesystem
 ;;; scope is only valid when at least one concrete anchor can produce it.
-;; : (-> AgentSandboxFilesystemResourceSpec ResourcePolicy [ValidationError])
 (def (agent-sandbox-profile-resource-policy-materialization-diagnostics
-      spec
+      (spec : :list)
       resource-policy)
   (let* ((scope (agent-sandbox-alist-ref spec 'scope #f))
          (paths (agent-sandbox-alist-ref spec 'paths #f))
@@ -547,23 +540,23 @@
        (cdr filesystem-entry)
        resource-policy)))))
 
-;; : (-> AgentSandboxResourcePolicyEntry Boolean)
 (def (agent-sandbox-profile-resource-policy-structured-filesystem-entry?
-      resource)
-  (and (pair? resource)
-       (eq? (car resource) 'filesystem)
-       (list? (cdr resource))
-       (agent-sandbox-profile-resource-policy-spec-has-key? (cdr resource)
-                                                            'scope)
-       (agent-sandbox-profile-resource-policy-spec-has-anchor?
-        (cdr resource))))
+      resource) => :boolean
+  (if (and (pair? resource)
+           (eq? (car resource) 'filesystem)
+           (list? (cdr resource))
+           (agent-sandbox-profile-resource-policy-spec-has-key? (cdr resource)
+                                                                'scope)
+           (agent-sandbox-profile-resource-policy-spec-has-anchor?
+            (cdr resource)))
+    #t
+    #f))
 
 ;;; Boundary: agent sandbox profile resource policy has structured filesystem
 ;;; predicate is the policy-visible edge for sandbox behavior, keeping
 ;;; validation, lookup, or projection responsibilities centralized for callers.
-;; : (-> ResourcePolicy Boolean)
 (def (agent-sandbox-profile-resource-policy-has-structured-filesystem?
-      resource-policy)
+      resource-policy) => :boolean
   (cond
    ((null? resource-policy) #f)
    ((not (pair? resource-policy)) #f)

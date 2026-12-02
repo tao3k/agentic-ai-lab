@@ -8,7 +8,7 @@
 ;;; official persistent set on demand. Private adjacency indexes serve the
 ;;; bounded semi-naive hot path.
 
-(import (only-in :clan/poo/object .o .ref .call)
+(import (only-in :clan/poo/object .o .ref .call object?)
         (only-in :clan/poo/trie UIntTrieSet)
         (only-in :clan/poo/support/base until)
         (only-in :std/list/list filter)
@@ -32,7 +32,7 @@
 
 ;;; The selected Ascent copy plus recursive transitive rule has an existing
 ;;; bounded Scheme closure. Recognize that rule shape independently of order.
-(def (transitive-pattern rules all position-of)
+(def (transitive-pattern (rules : :list) (all : :vector) (position-of : :procedure))
   (and (= (length rules) 2)
        (let* ((copies (filter (lambda (rule)
                                 (eq? (.ref rule 'kind) 'copy)) rules))
@@ -51,7 +51,7 @@
                      (.o (source-index (position-of source-name))
                          (head-index (position-of head-name)))))))))
 
-(def (agentic-ai-lab-ascent-evaluate-binary-program program)
+(def (agentic-ai-lab-ascent-evaluate-binary-program (program :~ object?))
   (let* ((width (.ref program 'radix))
          (sources (.ref program 'relations))
          (rules (.ref program 'rules))
@@ -83,27 +83,27 @@
            (position-counter 0))
       (def (new-index)
         (if dense? (make-vector width []) (make-hash-table)))
-      (def (index-targets index node)
+      (def (index-targets index (node : :fixnum))
         (if dense? (vector-ref index node) (or (hash-get index node) [])))
-      (def (index-add! index pair)
+      (def (index-add! index (pair : :fixnum))
         (let ((from (quotient pair width)) (to (modulo pair width)))
           (if dense?
             (vector-set! index from (cons to (vector-ref index from)))
             (hash-put! index from (cons to (index-targets index from))))))
       (def (new-seen)
         (if dense? (make-u8vector (* width width) 0) (make-hash-table)))
-      (def (seen? storage pair)
+      (def (seen? storage (pair : :fixnum))
         (if dense? (= (u8vector-ref storage pair) 1)
             (hash-get storage pair)))
-      (def (mark-seen! storage pair)
+      (def (mark-seen! storage (pair : :fixnum))
         (if dense? (u8vector-set! storage pair 1)
             (hash-put! storage pair #t)))
       (def (new-pending-epochs)
         (if dense? (make-vector (* width width) 0) (make-hash-table)))
-      (def (pending-epoch storage pair)
+      (def (pending-epoch storage (pair : :fixnum))
         (if dense? (vector-ref storage pair)
             (hash-get storage pair)))
-      (def (mark-pending! storage pair epoch)
+      (def (mark-pending! storage (pair : :fixnum) (epoch : :fixnum))
         (if dense? (vector-set! storage pair epoch)
             (hash-put! storage pair epoch)))
       (for-each
@@ -166,7 +166,7 @@
            (when (eq? kind 'join)
              (position-of (.ref rule 'right)))))
        rules)
-      (def (publish-result results path-name)
+      (def (publish-result (results : :vector) (path-name : :symbol))
         (.o (relation-names (vector->list names))
             (evaluation-path path-name)
             (pair-list-of
@@ -208,7 +208,7 @@
                       (when (vector-ref all-index i)
                         (vector-set! next-index i (new-index)))
                       (initialize (+ i 1))))
-                  (def (emit! head pair)
+                  (def (emit! (head : :fixnum) (pair : :fixnum))
                     (unless (or (seen? (vector-ref seen head) pair)
                                 (eqv? (pending-epoch
                                        (vector-ref pending-epochs head) pair)
@@ -222,7 +222,7 @@
                         (error "ASCENT output pair budget exceeded" output-limit))
                       (vector-set! pending head
                                    (cons pair (vector-ref pending head)))))
-                  (def (compose! head left-pairs right-index)
+                  (def (compose! (head : :fixnum) (left-pairs : :list) right-index)
                     (for-each
                      (lambda (pair)
                        (let ((origin (quotient pair width))

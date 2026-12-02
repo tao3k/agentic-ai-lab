@@ -16,7 +16,7 @@
         agentic-ai-lab-user-loop-engine-intent-proof-manifest
         agentic-ai-lab-user-loop-engine-proof-manifest/from-manifest)
 
-(def (agentic-ai-lab-user-loop-engine-runtime-command-manifest/from-envelope envelope)
+(def (agentic-ai-lab-user-loop-engine-runtime-command-manifest/from-envelope (envelope : :list))
   (runtime-command-fields->manifest
    +agentic-ai-lab-user-loop-engine-runtime-command-name+
    +agentic-ai-lab-user-loop-engine-runtime-command-executable+
@@ -32,12 +32,12 @@
     (cons 'runtime-executed #f))
    envelope))
 
-(def (agentic-ai-lab-user-loop-engine-intent-runtime-command-manifest intent)
+(def (agentic-ai-lab-user-loop-engine-intent-runtime-command-manifest (intent : :list))
   (agentic-ai-lab-user-loop-engine-runtime-command-manifest/from-envelope
    (agentic-ai-lab-user-loop-engine-intent-runtime-envelope intent)))
 
 (def (agentic-ai-lab-user-loop-engine-runtime-command-manifest-summary/from-manifest
-      manifest)
+      (manifest : :list)) => :list
   (let* ((request
           (agentic-ai-lab-user-loop-engine-intent-ref manifest 'request '()))
          (metadata
@@ -75,11 +75,11 @@
             "marlin-agent-core"))
      (cons 'runtime-executed #f))))
 
-(def (agentic-ai-lab-user-loop-engine-intent-runtime-command-manifest-summary intent)
+(def (agentic-ai-lab-user-loop-engine-intent-runtime-command-manifest-summary (intent : :list)) => :list
   (agentic-ai-lab-user-loop-engine-runtime-command-manifest-summary/from-manifest
    (agentic-ai-lab-user-loop-engine-intent-runtime-command-manifest intent)))
 
-(def (agentic-ai-lab-user-loop-engine-proof-manifest/from-manifest manifest)
+(def (agentic-ai-lab-user-loop-engine-proof-manifest/from-manifest (manifest : :list))
   (agentic-ai-lab-loop-engine-proof-manifest
      (agentic-ai-lab-user-loop-engine-intent-ref manifest 'request-id #f)
      (agentic-ai-lab-user-loop-engine-intent-ref manifest 'artifact-handle #f)
@@ -88,7 +88,7 @@
      +agentic-ai-lab-user-loop-engine-receipt-contracts+
      +agentic-ai-lab-user-loop-engine-runtime-packet-contracts+))
 
-(def (agentic-ai-lab-user-loop-engine-intent-proof-manifest intent)
+(def (agentic-ai-lab-user-loop-engine-intent-proof-manifest (intent : :list)) => :list
   (let (use-case-name
         (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
     (agentic-ai-lab-loop-engine-proof-manifest

@@ -11,7 +11,7 @@ prelude: :gerbil/polydactyl
 
 (export #t)
 
-(import (only-in :clan/poo/object .cc .def .ref)
+(import (only-in :clan/poo/object .cc .def .ref object?)
         (only-in :std/list/walist PureAList? walist->list)
         (only-in :std/encoding/json
                  JSONReadOptions
@@ -44,15 +44,15 @@ prelude: :gerbil/polydactyl
   forbidden-symbols: '()
   diagnostics: '())
 
-(def (symbol-manifest-ref rows key default)
+(def (symbol-manifest-ref (rows : :list) (key : :symbol) default)
   (let (entry (assq key rows))
     (if entry (cdr entry) default)))
 
-(def (symbol-string-list? values)
-  (and (list? values) (andmap string? values)))
+(def (symbol-string-list? vals) => :boolean
+  (if (and (list? vals) (andmap string? vals)) #t #f))
 
-(def (canonical-symbols values)
-  (list-sort string<? (append values '())))
+(def (canonical-symbols (vals : :list))
+  (list-sort string<? (append vals '())))
 
 (def (invalid-symbol-manifest)
   agentic-ai-lab-runtime-symbol-manifest-prototype)
@@ -76,21 +76,21 @@ prelude: :gerbil/polydactyl
                   'forbidden-fragments (symbol-manifest-ref rows 'forbiddenFragments #f)
                   'owners (symbol-manifest-ref rows 'owners #f))))))))
 
-(def (agentic-ai-lab-runtime-symbol-manifest-read-file path)
+(def (agentic-ai-lab-runtime-symbol-manifest-read-file (path : :string))
   (call-with-input-file path agentic-ai-lab-runtime-symbol-manifest-read))
 
-;; : (-> Boolean [String] [String] [String] [Symbol])
-(def (runtime-symbol-manifest-diagnostics shape-valid? expected actual
-                                          forbidden-symbols)
+(def (runtime-symbol-manifest-diagnostics (shape-valid? : :boolean)
+                                          (expected : :list)
+                                          (actual : :list)
+                                          (forbidden-symbols : :list))
   (cond
    ((not shape-valid?) '(invalid-or-unknown-manifest))
    ((not (equal? expected actual)) '(exported-symbol-drift))
    ((pair? forbidden-symbols) '(forbidden-symbol))
    (else '())))
 
-;; : (-> PooRuntimeSymbolManifest [String] [String] [String] Boolean SymbolManifestAnalysis)
-(def (runtime-symbol-manifest-analysis manifest required forbidden
-                                       actual-symbols shape-valid?)
+(def (runtime-symbol-manifest-analysis (manifest :~ object?) required forbidden
+                                       actual-symbols (shape-valid? : :boolean)) => :list
   (if shape-valid?
     (let* ((expected (canonical-symbols required))
            (actual (canonical-symbols actual-symbols))
@@ -103,7 +103,7 @@ prelude: :gerbil/polydactyl
       (list expected actual forbidden-symbols (.ref manifest 'abi)))
     (list '() '() '() #f)))
 
-(def (agentic-ai-lab-runtime-symbol-manifest-verify manifest actual-symbols)
+(def (agentic-ai-lab-runtime-symbol-manifest-verify (manifest :~ object?) actual-symbols)
   (let* ((required (.ref manifest 'required-symbols))
          (forbidden (.ref manifest 'forbidden-fragments))
          (shape-valid?

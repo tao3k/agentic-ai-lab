@@ -79,18 +79,18 @@
         (runtime-executed #f)
         (metadata metadata-value))))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-tool-policy-catalog-validation-receipt? value)
-  (and (object? value)
-       (eq? (agentic-ai-lab-tool-slot value 'kind #f)
-            +agentic-ai-lab-tool-core-policy-validation-receipt-kind+)))
+(def (agentic-ai-lab-tool-policy-catalog-validation-receipt? value) => :boolean
+  (if (and (object? value)
+           (eq? (agentic-ai-lab-tool-slot value 'kind #f)
+                +agentic-ai-lab-tool-core-policy-validation-receipt-kind+))
+    #t #f))
 
-;; : (-> PooToolPolicyCatalogValidationReceipt Boolean)
-(def (agentic-ai-lab-tool-policy-catalog-validation-receipt-valid? receipt)
+(def (agentic-ai-lab-tool-policy-catalog-validation-receipt-valid?
+      (receipt :~ agentic-ai-lab-tool-policy-catalog-validation-receipt?))
   (.ref receipt 'valid?))
 
-;; : (-> PooToolPolicyCatalogValidationReceipt [Alist])
-(def (agentic-ai-lab-tool-policy-catalog-validation-receipt-diagnostics receipt)
+(def (agentic-ai-lab-tool-policy-catalog-validation-receipt-diagnostics
+      (receipt :~ agentic-ai-lab-tool-policy-catalog-validation-receipt?))
   (.ref receipt 'diagnostics))
 
 (defpoo-final-projection

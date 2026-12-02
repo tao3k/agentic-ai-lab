@@ -31,22 +31,23 @@
         agentic-ai-lab-query-bind-execution-receipt/default
         agentic-ai-lab-query-bind-execution-receipt)
 
-(def (agentic-ai-lab-query-source-content-identity query)
+(def (agentic-ai-lab-query-source-content-identity query) => :string
   (unless (agentic-ai-lab-query? query)
     (error "source identity requires a canonical Query" query))
   (string-append
    "sha256:"
    (hex-encode (sha256 (string->utf8 (agentic-ai-lab-query->gql query))))))
 
-(def (candidate-evidence-present? candidate requirement)
-  (case requirement
-    ((source-content-identity)
-     (> (string-length (.ref candidate 'source-content-identity)) 0))
-    ((provenance-root)
-     (> (string-length (.ref candidate 'provenance-root)) 0))
-    ((result-digest)
-     (> (string-length (.ref candidate 'result-digest)) 0))
-    (else #f)))
+(def (candidate-evidence-present? candidate (requirement : :symbol)) => :boolean
+  (if (case requirement
+        ((source-content-identity)
+         (> (string-length (.ref candidate 'source-content-identity)) 0))
+        ((provenance-root)
+         (> (string-length (.ref candidate 'provenance-root)) 0))
+        ((result-digest)
+         (> (string-length (.ref candidate 'result-digest)) 0))
+        (else #f))
+    #t #f))
 
 (def (agentic-ai-lab-query-bind-execution-receipt/default
       provider query admission candidate)

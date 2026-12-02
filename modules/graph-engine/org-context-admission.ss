@@ -45,22 +45,22 @@
 ;;;   3. Universal Org Contract confirmation across every file in the import DAG
 ;;;   4. Full `ObligationGraph.` compilation + fused ASCENT `DisclosureGraph` solve
 (def (admit-agent-org-document
-      (source-path : :string)
-      (candidate-org-text : :string)
-      source-resolver: (source-resolver : :t := #f)
-      catalog: (catalog : :t := DefaultOrgContractCatalog)
-      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'model-proposal)
-      allow-stage1-repair?: (allow-stage1-repair? : :boolean := #f)
-      generation: (generation : :fixnum := 1)
-      cut: (cut : :fixnum := 1)
-      evidence: (evidence :~ list? := '())
-      case-signals: (case-signals :~ list? := '())
-      extra-contract-definitions: (extra-contract-definitions :~ list? := '())
-      allowed-persisted-ids: (allowed-persisted-ids : :t := #t)
-      external-attestations: (external-attestations :~ list? := '())
-      query-valid-time: (query-valid-time :? :fixnum := #f)
-      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
-      bitemporal-mutations: (bitemporal-mutations :~ list? := '()))
+      source-path
+      candidate-org-text
+      source-resolver: (source-resolver #f)
+      catalog: (catalog DefaultOrgContractCatalog)
+      proposer-role: (proposer-role 'model-proposal)
+      allow-stage1-repair?: (allow-stage1-repair? #f)
+      generation: (generation 1)
+      cut: (cut 1)
+      evidence: (evidence '())
+      case-signals: (case-signals '())
+      extra-contract-definitions: (extra-contract-definitions '())
+      allowed-persisted-ids: (allowed-persisted-ids #t)
+      external-attestations: (external-attestations '())
+      query-valid-time: (query-valid-time #f)
+      query-knowledge-time: (query-knowledge-time #f)
+      bitemporal-mutations: (bitemporal-mutations '()))
   (with-catch
    (lambda (exn)
      ;; Never swallow authoritative Yuanxu watchdog stops or fatal runtime interrupts!
@@ -125,7 +125,7 @@
            (diagnostics := #f)
            (document-digest := (digest (list 'agent-org-doc.v1 canonical-path effective-text))))))))
 
-(def (org-headline-todo-type-map elem-graph)
+(def (org-headline-todo-type-map (elem-graph :~ object?))
   (let ((tbl (make-hash-table)))
     (for-each
      (lambda (n)
@@ -137,7 +137,7 @@
      (yuanxu-graph-nodes (.ref elem-graph 'graph)))
     tbl))
 
-(def (org-headline-discharge-receipt-map elem-graph)
+(def (org-headline-discharge-receipt-map (elem-graph :~ object?))
   (let ((tbl (make-hash-table)))
     (for-each
      (lambda (n)
@@ -149,7 +149,7 @@
      (yuanxu-graph-nodes (.ref elem-graph 'graph)))
     tbl))
 
-(def (org-entry-imported-receipt-map elem-graph (canonical-entry : :string))
+(def (org-entry-imported-receipt-map (elem-graph :~ object?) (canonical-entry : :string))
   (let* ((all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes (.ref elem-graph 'graph))))
          (headlines (filter (lambda (n) (eq? (.ref n 'label) 'OrgHeadline)) all-nodes))
          (att-tbl (extract-entry-imported-attestations headlines canonical-entry))
@@ -161,9 +161,9 @@
       (proposer-role : :symbol)
       (canonical-entry : :string)
       before-ig after-ig
-      before-og after-og
-      before-elem-graph after-elem-graph
-      after-frontier)
+      (before-og :~ object?) (after-og :~ object?)
+      (before-elem-graph :~ object?) (after-elem-graph :~ object?)
+      (after-frontier :~ object?)) => :list
   (let ((proposer-rank (evidence-authority-rank proposer-role))
         (user-rank (evidence-authority-rank 'user-intent))
         (violations '())
@@ -262,51 +262,53 @@
 ;;; `OrgCompiledContextGraph.` and `(canonical-path, entry-text)` so callers
 ;;; may reuse baseline compilation strictly Fail-Closed (never trusting stale graphs).
 (def (compiled-graph-matches-entry-text? ccg (canonical-path : :string) (entry-text : :string)) => :boolean
-  (and (org-compiled-context-graph? ccg)
-       (let* ((eg (.ref ccg 'org-element-graph))
-              (pairs (and (object? eg) (.slot? eg 'source-texts) (.ref eg 'source-texts)))
-              (entry (and (list? pairs) (assoc canonical-path pairs))))
-         (and entry (equal? (cdr entry) entry-text)))))
+  (if (and (org-compiled-context-graph? ccg)
+           (let* ((eg (.ref ccg 'org-element-graph))
+                  (pairs (and (object? eg) (.slot? eg 'source-texts) (.ref eg 'source-texts)))
+                  (entry (and (list? pairs) (assoc canonical-path pairs))))
+             (and entry (equal? (cdr entry) entry-text))))
+    #t #f))
 
 (def (admission-receipt-matches-after-text?
       adm
       (canonical-path : :string)
       (after-org-text : :string)
-      (evidence :~ list?)
-      (extra-contract-definitions :~ list?)) => :boolean
-  (and (agent-org-admission-receipt? adm)
-       (eq? (.ref adm 'accepted?) #t)
-       (null? extra-contract-definitions)
-       (equal? (.ref adm 'source-path) canonical-path)
-       (org-import-graph? (.ref adm 'import-graph))
-       (fused-reconcile-disclosure? (.ref adm 'fused-disclosure))
-       (let ((ccg (.ref adm 'compiled-context-graph)))
-         (and (compiled-graph-matches-entry-text? ccg canonical-path after-org-text)
-              (equal? (opt-ref ccg 'caller-evidence (.ref (.ref ccg 'obligation-graph) 'evidence))
-                      evidence)))))
+      (evidence : :list)
+      (extra-contract-definitions : :list)) => :boolean
+  (if (and (agent-org-admission-receipt? adm)
+           (eq? (.ref adm 'accepted?) #t)
+           (null? extra-contract-definitions)
+           (equal? (.ref adm 'source-path) canonical-path)
+           (org-import-graph? (.ref adm 'import-graph))
+           (fused-reconcile-disclosure? (.ref adm 'fused-disclosure))
+           (let ((ccg (.ref adm 'compiled-context-graph)))
+             (and (compiled-graph-matches-entry-text? ccg canonical-path after-org-text)
+                  (equal? (opt-ref ccg 'caller-evidence (.ref (.ref ccg 'obligation-graph) 'evidence))
+                          evidence))))
+    #t #f))
 
 ;;; Admits an Agent-proposed modification `(before-org-text -> after-org-text)`
 ;;; enforcing universal Org Contract confirmation AND Slice 62's monotonic
 ;;; anti-downgrade invariants parameterized by `proposer-role`.
 (def (admit-agent-org-mutation
-      (source-path : :string)
-      (before-org-text : :string)
-      (after-org-text : :string)
-      source-resolver: (source-resolver : :t := #f)
-      catalog: (catalog : :t := DefaultOrgContractCatalog)
-      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'model-proposal)
-      allow-stage1-repair?: (allow-stage1-repair? : :boolean := #f)
-      generation: (generation : :fixnum := 1)
-      cut: (cut : :fixnum := 1)
-      evidence: (evidence :~ list? := '())
-      case-signals: (case-signals :~ list? := '())
-      extra-contract-definitions: (extra-contract-definitions :~ list? := '())
-      before-compiled-graph: (before-compiled-graph : :t := #f)
-      after-admission-receipt: (after-admission-receipt : :t := #f)
-      external-attestations: (external-attestations :~ list? := '())
-      query-valid-time: (query-valid-time :? :fixnum := #f)
-      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
-      bitemporal-mutations: (bitemporal-mutations :~ list? := '()))
+      source-path
+      before-org-text
+      after-org-text
+      source-resolver: (source-resolver #f)
+      catalog: (catalog DefaultOrgContractCatalog)
+      proposer-role: (proposer-role 'model-proposal)
+      allow-stage1-repair?: (allow-stage1-repair? #f)
+      generation: (generation 1)
+      cut: (cut 1)
+      evidence: (evidence '())
+      case-signals: (case-signals '())
+      extra-contract-definitions: (extra-contract-definitions '())
+      before-compiled-graph: (before-compiled-graph #f)
+      after-admission-receipt: (after-admission-receipt #f)
+      external-attestations: (external-attestations '())
+      query-valid-time: (query-valid-time #f)
+      query-knowledge-time: (query-knowledge-time #f)
+      bitemporal-mutations: (bitemporal-mutations '()))
   (let* ((canonical-path (normalize-confined-org-path "" source-path))
          (reuse-before?
           (compiled-graph-matches-entry-text? before-compiled-graph canonical-path before-org-text))

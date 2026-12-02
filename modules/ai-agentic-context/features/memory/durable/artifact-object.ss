@@ -57,8 +57,7 @@
     (published . archived)
     (published . revoked)))
 
-;; : (-> Symbol Symbol)
-(def (agentic-ai-lab-durable-artifact-section-slot key)
+(def (agentic-ai-lab-durable-artifact-section-slot (key : :symbol))
   (case key
     ((:artifact-kind artifact-kind :kind kind) 'artifact-kind)
     ((:artifact-scope artifact-scope :scope scope) 'artifact-scope)
@@ -76,8 +75,7 @@
     ((:explicit-grants explicit-grants :grants grants) 'explicit-grants)
     (else key)))
 
-;; : (-> [Datum] Alist)
-(def (agentic-ai-lab-durable-artifact-sections->alist sections)
+(def (agentic-ai-lab-durable-artifact-sections->alist (sections : :list))
   (match sections
     ([] '())
     ([key]
@@ -86,22 +84,21 @@
      (cons (cons (agentic-ai-lab-durable-artifact-section-slot key) value)
            (agentic-ai-lab-durable-artifact-sections->alist rest)))))
 
-;; : (-> Symbol Symbol [Symbol] Symbol Symbol Datum Datum [Symbol] [Symbol] [Symbol] [Symbol] [Symbol] [Symbol] [Symbol] [Symbol] PooDurableArtifact)
-(def (agentic-ai-lab-durable-artifact/direct artifact-id-value
-                                       artifact-kind-value
-                                       artifact-scope-value
+(def (agentic-ai-lab-durable-artifact/direct (artifact-id-value : :symbol)
+                                       (artifact-kind-value : :symbol)
+                                       (artifact-scope-value : :list)
                                        storage-class-value
-                                       lifecycle-state-value
+                                       (lifecycle-state-value : :symbol)
                                        producer-ref-value
                                        owner-ref-value
-                                       sandbox-scope-value
-                                       checksum-policy-value
-                                       analysis-policy-value
-                                       index-policy-value
-                                       call-policy-value
-                                       publish-policy-value
-                                       retention-policy-value
-                                       explicit-grants-value)
+                                       (sandbox-scope-value : :list)
+                                       (checksum-policy-value : :list)
+                                       (analysis-policy-value : :list)
+                                       (index-policy-value : :list)
+                                       (call-policy-value : :list)
+                                       (publish-policy-value : :list)
+                                       (retention-policy-value : :list)
+                                       (explicit-grants-value : :list))
   (object<-alist
    (list
     (cons 'durable-artifact-kind +agentic-ai-lab-durable-artifact-kind+)
@@ -124,8 +121,7 @@
     (cons 'runtime-executed #f)
     (cons 'source 'agentic-ai-lab.durable.artifact.policy))))
 
-;; : (-> Symbol [Datum] PooDurableArtifact)
-(def (agentic-ai-lab-durable-artifact artifact-id-value sections)
+(def (agentic-ai-lab-durable-artifact (artifact-id-value : :symbol) (sections : :list))
   (let (fields (agentic-ai-lab-durable-artifact-sections->alist sections))
     (agentic-ai-lab-durable-artifact/direct
      artifact-id-value
@@ -144,21 +140,19 @@
      (agentic-ai-lab-artifact-alist-ref fields 'retention-policy '())
      (agentic-ai-lab-artifact-alist-ref fields 'explicit-grants '()))))
 
-;; : (-> Datum Boolean)
-(def (agentic-ai-lab-durable-artifact? artifact)
-  (and (object? artifact)
-       (.slot? artifact 'durable-artifact-kind)
-       (eq? (.ref artifact 'durable-artifact-kind)
-            +agentic-ai-lab-durable-artifact-kind+)))
+(def (agentic-ai-lab-durable-artifact? artifact) => :boolean
+  (if (and (object? artifact)
+           (.slot? artifact 'durable-artifact-kind)
+           (eq? (.ref artifact 'durable-artifact-kind)
+                +agentic-ai-lab-durable-artifact-kind+))
+    #t
+    #f))
 
-;; : (forall (v) (-> v [(Pair Symbol Object)]))
-;; : (-> PooDurableArtifact Alist)
-(def (agentic-ai-lab-durable-artifact->alist artifact)
+(def (agentic-ai-lab-durable-artifact->alist (artifact :~ object?)) => :list
   (map (lambda (field) (cons field (.ref artifact field)))
        +agentic-ai-lab-durable-artifact-fields+))
 
 ;; agentic-ai-lab-artifact-list-has?
-;; : (-> [Datum] Datum Boolean)
 ;; | doc m%
 ;;   Return true when ITEMS contains VALUE using durable policy equality.
 ;;   # Examples
@@ -166,11 +160,10 @@
 ;;   (agentic-ai-lab-artifact-list-has? '(session publish) 'session)
 ;;   ;; => #t
 ;;   ```
-(def (agentic-ai-lab-artifact-list-has? items value)
-  (and (member value items) #t))
+(def (agentic-ai-lab-artifact-list-has? (items : :list) value) => :boolean
+  (if (member value items) #t #f))
 
 ;; agentic-ai-lab-artifact-scope-subset?
-;; : (-> [Symbol] [Symbol] Boolean)
 ;; | doc m%
 ;;   Return true when every actor scope entry is allowed by artifact scope.
 ;;   # Examples
@@ -178,43 +171,47 @@
 ;;   (agentic-ai-lab-artifact-scope-subset? '(session) '(session project))
 ;;   ;; => #t
 ;;   ```
-(def (agentic-ai-lab-artifact-scope-subset? actor-scope artifact-scope)
-  (andmap (lambda (scope-id)
-            (agentic-ai-lab-artifact-list-has? artifact-scope scope-id))
-          actor-scope))
+(def (agentic-ai-lab-artifact-scope-subset? (actor-scope : :list) (artifact-scope : :list)) => :boolean
+  (if (andmap (lambda (scope-id)
+                (agentic-ai-lab-artifact-list-has? artifact-scope scope-id))
+              actor-scope)
+    #t
+    #f))
 
-;; : (-> PooDurableArtifact Datum Boolean)
-(def (agentic-ai-lab-durable-artifact-explicit-grant? artifact actor)
+(def (agentic-ai-lab-durable-artifact-explicit-grant? (artifact :~ object?) actor) => :boolean
   (let ((artifact-id (.ref artifact 'artifact-id))
         (actor-ref (and (object? actor)
                         (.slot? actor 'actor-ref)
                         (.ref actor 'actor-ref))))
-    (or (and (object? actor)
-             (.slot? actor 'artifact-grants)
-             (agentic-ai-lab-artifact-list-has? (.ref actor 'artifact-grants)
-                                          artifact-id))
-        (and actor-ref
-             (agentic-ai-lab-artifact-list-has? (.ref artifact 'explicit-grants)
-                                          actor-ref)))))
+    (if (or (and (object? actor)
+                 (.slot? actor 'artifact-grants)
+                 (agentic-ai-lab-artifact-list-has? (.ref actor 'artifact-grants)
+                                              artifact-id))
+            (and actor-ref
+                 (agentic-ai-lab-artifact-list-has? (.ref artifact 'explicit-grants)
+                                              actor-ref)))
+      #t
+      #f)))
 
-;; : (-> PooDurableArtifact Datum Boolean)
-(def (agentic-ai-lab-durable-artifact-visible? artifact actor)
+(def (agentic-ai-lab-durable-artifact-visible? (artifact :~ object?) actor) => :boolean
   (let ((actor-scope (if (and (object? actor) (.slot? actor 'scope))
                        (.ref actor 'scope)
                        '()))
         (artifact-scope (.ref artifact 'artifact-scope)))
-    (or (agentic-ai-lab-artifact-scope-subset? actor-scope artifact-scope)
-        (agentic-ai-lab-durable-artifact-explicit-grant? artifact actor))))
+    (if (or (agentic-ai-lab-artifact-scope-subset? actor-scope artifact-scope)
+            (agentic-ai-lab-durable-artifact-explicit-grant? artifact actor))
+      #t
+      #f)))
 
-;; : (-> Symbol Symbol Boolean)
-(def (agentic-ai-lab-durable-artifact-lifecycle-transition-allowed? from-state
-                                                              to-state)
-  (agentic-ai-lab-artifact-list-has?
-   +agentic-ai-lab-durable-artifact-lifecycle-edges+
-   (cons from-state to-state)))
+(def (agentic-ai-lab-durable-artifact-lifecycle-transition-allowed? (from-state : :symbol)
+                                                              (to-state : :symbol)) => :boolean
+  (if (agentic-ai-lab-artifact-list-has?
+       +agentic-ai-lab-durable-artifact-lifecycle-edges+
+       (cons from-state to-state))
+    #t
+    #f))
 
-;; : (-> PooDurableArtifact Symbol PooDurableArtifact)
-(def (agentic-ai-lab-durable-artifact-transition artifact to-state)
+(def (agentic-ai-lab-durable-artifact-transition (artifact :~ object?) (to-state : :symbol))
   (let (from-state (.ref artifact 'lifecycle-state))
     (if (agentic-ai-lab-durable-artifact-lifecycle-transition-allowed?
          from-state

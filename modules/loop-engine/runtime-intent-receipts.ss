@@ -21,12 +21,12 @@
         agentic-ai-lab-user-loop-engine-intent-memory-receipt
         agentic-ai-lab-user-loop-engine-intent-compression-receipt)
 
-(def (agentic-ai-lab-user-loop-engine-intent-runtime-action-kind intent)
+(def (agentic-ai-lab-user-loop-engine-intent-runtime-action-kind (intent : :list)) => :symbol
   (if (null? (agentic-ai-lab-user-loop-engine-intent-ref intent 'human-audit '()))
     'run
     'ask-owner))
 
-(def (agentic-ai-lab-user-loop-engine-intent-use-case-refs intent)
+(def (agentic-ai-lab-user-loop-engine-intent-use-case-refs (intent : :list))
   (let ((selected (agentic-ai-lab-user-loop-engine-intent-use-case-name intent)))
     (reverse
      (foldl
@@ -38,8 +38,8 @@
       (agentic-ai-lab-user-loop-engine-intent-ref intent 'use-cases '())))))
 
 (def (agentic-ai-lab-user-loop-engine-intent-runtime-readiness-receipts
-      intent
-      sandbox-agreement)
+      (intent : :list)
+      (sandbox-agreement : :list)) => :list
   (list
    (list
     (cons 'kind 'loop-engine-runtime-action-readiness-receipt)
@@ -54,7 +54,7 @@
     (cons 'runtime-owner "marlin-agent-core")
     (cons 'runtime-executed #f))))
 
-(def (agentic-ai-lab-user-loop-engine-intent-runtime-receipt-contract kind)
+(def (agentic-ai-lab-user-loop-engine-intent-runtime-receipt-contract (kind : :symbol))
   (case kind
     ((loop-engine-lineage-receipt)
      'agentic-ai-lab.loop-engine.lineage-receipt.v1)
@@ -68,7 +68,11 @@
      'agentic-ai-lab.loop-engine.compression-receipt.v1)
     (else #f)))
 
-(def (agentic-ai-lab-user-loop-engine-intent-runtime-receipt kind suffix intent fields)
+(def (agentic-ai-lab-user-loop-engine-intent-runtime-receipt
+      (kind : :symbol)
+      (suffix : :string)
+      (intent : :list)
+      (fields : :list))
   (let ((use-case-name
          (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
         (workflow-ref
@@ -86,7 +90,7 @@
       (cons 'runtime-executed #f))
      fields)))
 
-(def (agentic-ai-lab-user-loop-engine-intent-runtime-capability-descriptor intent)
+(def (agentic-ai-lab-user-loop-engine-intent-runtime-capability-descriptor (intent : :list)) => :list
   (let ((capability-receipt
          (agentic-ai-lab-user-loop-engine-capability-receipt->alist
           (agentic-ai-lab-user-loop-engine-intent-capability-receipt intent))))
@@ -108,7 +112,7 @@
      (cons 'runtime-owner "marlin-agent-core")
      (cons 'runtime-executed #f))))
 
-(def (agentic-ai-lab-user-loop-engine-intent-policy-profile-packet intent)
+(def (agentic-ai-lab-user-loop-engine-intent-policy-profile-packet (intent : :list)) => :list
   (let ((use-case-name
          (agentic-ai-lab-user-loop-engine-intent-use-case-name intent)))
     (list
@@ -139,7 +143,7 @@
      (cons 'runtime-owner "marlin-agent-core")
      (cons 'runtime-executed #f))))
 
-(def (agentic-ai-lab-user-loop-engine-intent-runtime-action-packet intent)
+(def (agentic-ai-lab-user-loop-engine-intent-runtime-action-packet (intent : :list)) => :list
   (let* ((use-case-name
           (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
          (sandbox-agreement
@@ -182,7 +186,7 @@
      (cons 'runtime-owner "marlin-agent-core")
      (cons 'runtime-executed #f))))
 
-(def (agentic-ai-lab-user-loop-engine-intent-runtime-receipt-batch-template intent)
+(def (agentic-ai-lab-user-loop-engine-intent-runtime-receipt-batch-template (intent : :list)) => :list
   (list
    (cons 'kind 'loop-engine-runtime-receipt-batch-template)
    (cons 'contract +agentic-ai-lab-user-loop-engine-runtime-receipt-batch-contract+)
@@ -202,7 +206,7 @@
    (cons 'runtime-owner "marlin-agent-core")
    (cons 'runtime-executed #f)))
 
-(def (agentic-ai-lab-user-loop-engine-intent-lineage-receipt intent)
+(def (agentic-ai-lab-user-loop-engine-intent-lineage-receipt (intent : :list))
   (let ((lineage-policy
          (agentic-ai-lab-user-loop-engine-intent-ref intent 'lineage-policy '())))
     (agentic-ai-lab-user-loop-engine-intent-runtime-receipt
@@ -238,7 +242,7 @@
       (cons 'workflow-agreement
             (agentic-ai-lab-user-loop-engine-intent-workflow-agreement intent))))))
 
-(def (agentic-ai-lab-user-loop-engine-intent-selector-receipt intent)
+(def (agentic-ai-lab-user-loop-engine-intent-selector-receipt (intent : :list))
   (let ((selector-policy
          (agentic-ai-lab-user-loop-engine-intent-ref intent 'selector-policy '())))
     (agentic-ai-lab-user-loop-engine-intent-runtime-receipt
@@ -273,7 +277,7 @@
              'policy-extension-receipts
              '()))))))
 
-(def (agentic-ai-lab-user-loop-engine-intent-resource-dispatch-receipt intent)
+(def (agentic-ai-lab-user-loop-engine-intent-resource-dispatch-receipt (intent : :list))
   (let ((resource-policy
          (agentic-ai-lab-user-loop-engine-intent-ref intent 'resource-policy '())))
     (agentic-ai-lab-user-loop-engine-intent-runtime-receipt
@@ -333,7 +337,7 @@
      use-case))))
 
 ;;; Receipt boundary: resolve one memory policy per use case and retain unresolved selections as diagnostics.
-(def (agentic-ai-lab-user-loop-engine-intent-memory-receipt intent)
+(def (agentic-ai-lab-user-loop-engine-intent-memory-receipt (intent : :list))
   (let* ((memory-policies
           (agentic-ai-lab-user-loop-engine-intent-ref intent 'memory-policies '()))
          (available-use-cases
@@ -395,7 +399,7 @@
       (cons 'checkpoint-ref
             (agentic-ai-lab-user-loop-engine-intent-ref intent 'checkpoint-ref #f))))))
 
-(def (agentic-ai-lab-user-loop-engine-intent-compression-receipt intent)
+(def (agentic-ai-lab-user-loop-engine-intent-compression-receipt (intent : :list))
   (let* ((use-case-name
           (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
          (compression-policy

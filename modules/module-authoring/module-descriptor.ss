@@ -71,7 +71,6 @@
         validate-yuanxu-module-imports)
 
 ;;; Boundary: role data anchors module descriptors in the control-plane C4 set.
-;; : (-> Unit Role)
 (def agentic-ai-lab-module-role
   (.o (:: @ control-plane-role)
       (name 'agentic-ai-lab-module)
@@ -83,13 +82,13 @@
       (module-capability 'agentic-ai-lab-descriptor-activation)))
 
 ;;; Product admission is distinct from Core's pure flag query.
-(def (agentic-ai-lab-module-active? descriptor . required-flags)
-  (and (agentic-ai-lab-module-descriptor? descriptor)
-       (yuanxu-module-flags-enabled? descriptor required-flags)))
+(def (agentic-ai-lab-module-active? descriptor . required-flags) => :boolean
+  (if (and (agentic-ai-lab-module-descriptor? descriptor)
+           (yuanxu-module-flags-enabled? descriptor required-flags))
+    #t #f))
 
 ;;; Boundary: descriptor defaults define the product module slot layout.
 ;;; Intent: every module surface lowers into this slot layout.
-;; : (-> Unit PooModuleDescriptorPrototype)
 (def agentic-ai-lab-module-descriptor-prototype
   (poo-core-role-object
    (slots ((kind 'agentic-ai-lab-module)
@@ -120,26 +119,25 @@
 ;;; Boundary: full constructor is the single descriptor slot authority.
 ;;; Intent: all public constructors must pass through one slot assembly point.
 ;;; Doom influence stays explicit in slots instead of hidden loader context.
-;; : (-> ModuleName ModuleImportList TaskFamilyRegistry FlowDeclarationRegistry ModuleOptionAlist MaybeInterface ModuleSchemas ModuleConfig [ModuleExtension] [ModuleScript] ModuleMetadata MaybeSourceRef ModuleGroup [ModuleFlag] [ModuleFeature] ModuleDepth ModulePhaseFiles ModuleHooks PooModuleDescriptor)
 (def (make-agentic-ai-lab-module-descriptor/full
       module-name
-      module-imports
+      (module-imports : :list)
       task-registry
       flow-registry
-      option-values
+      (option-values : :list)
       interface
       schemas
       config
-      extensions
-      scripts
-      metadata
+      (extensions : :list)
+      (scripts : :list)
+      (metadata : :list)
       source-ref
       group
-      flags
-      features
+      (flags : :list)
+      (features : :list)
       depth
-      phase-files
-      hooks)
+      (phase-files : :list)
+      (hooks : :list))
   ;; Shorthand captures constructor values before lexical slot bindings. Only
   ;; options is computed: Interface-backed descriptors have one config authority.
   (let ((name module-name)
@@ -157,19 +155,18 @@
         (config) (schemas) (metadata) (source-ref) (responsibility))))
 
 ;;; Boundary: extended constructor keeps Marlin migration call sites stable.
-;; : (-> ModuleName ModuleImportList TaskFamilyRegistry FlowDeclarationRegistry ModuleOptionAlist MaybeInterface ModuleSchemas ModuleConfig [ModuleExtension] [ModuleScript] ModuleMetadata MaybeSourceRef PooModuleDescriptor)
 (def (make-agentic-ai-lab-module-descriptor/extended
       module-name
-      module-imports
+      (module-imports : :list)
       task-registry
       flow-registry
-      options
+      (options : :list)
       interface
       schemas
       config
-      extensions
-      scripts
-      metadata
+      (extensions : :list)
+      (scripts : :list)
+      (metadata : :list)
       source-ref)
   (make-agentic-ai-lab-module-descriptor/full
    module-name
@@ -193,8 +190,12 @@
 
 ;;; Sparse constructors keep older tests and module rows from repeating the
 ;;; empty interface/schema/script defaults owned by the extended constructor.
-;; : (-> ModuleName ModuleImportList TaskFamilyRegistry FlowDeclarationRegistry ModuleOptionAlist PooModuleDescriptor)
-(def (make-agentic-ai-lab-module-descriptor module-name module-imports task-registry flow-registry options)
+(def (make-agentic-ai-lab-module-descriptor
+      module-name
+      (module-imports : :list)
+      task-registry
+      flow-registry
+      (options : :list))
   (make-agentic-ai-lab-module-descriptor/extended
    module-name
    module-imports
@@ -209,8 +210,10 @@
    '()
    #f))
 
-;; : (-> ModuleName ModuleImportList ModuleOptionAlist PooModuleDescriptor)
-(def (make-empty-agentic-ai-lab-module-descriptor module-name module-imports options)
+(def (make-empty-agentic-ai-lab-module-descriptor
+      module-name
+      (module-imports : :list)
+      (options : :list))
   (make-agentic-ai-lab-module-descriptor
    module-name
    module-imports
@@ -220,7 +223,6 @@
 
 ;;; Boundary: Marlin-style facade lowers sparse user config into a POO descriptor.
 ;;; Intent: preserve Marlin's interface/config split without importing its runtime.
-;; : (-> PooModuleInterface POOObject PooModuleDescriptor)
 (def (agentic-ai-lab-modules interface module-config)
   (let* ((supplied-config
           ;; Config may be supplied under Marlin's `config` slot or as option data.
@@ -287,12 +289,10 @@
      module-phase-files
      module-hooks)))
 
-;; : (-> PooModuleInterface POOObject PooModuleDescriptor)
 (def (agenticAiLabModules interface module-config)
   (agentic-ai-lab-modules interface module-config))
 
-;; : (-> ModuleDescriptorCandidate Boolean)
-(def (agentic-ai-lab-module-config? value)
+(def (agentic-ai-lab-module-config? value) => :boolean
   (agentic-ai-lab-module-descriptor? value))
 
 ;; Interface-backed config is authoritative. Inventory never materializes its
@@ -392,10 +392,10 @@
     (list option ...))))
 
 ;;; Boundary: descriptor predicate is slot-based to allow future C4 variants.
-;; : (-> PooModuleDescriptorCandidate Boolean)
-(def (agentic-ai-lab-module-descriptor? descriptor)
-  (and (object? descriptor)
-       (eq? (.@ descriptor kind) 'agentic-ai-lab-module)))
+(def (agentic-ai-lab-module-descriptor? descriptor) => :boolean
+  (if (and (object? descriptor)
+           (eq? (.@ descriptor kind) 'agentic-ai-lab-module))
+    #t #f))
 
 ;;; Boundary: accessors expose descriptor slots without reinterpreting values.
 (defpoo-object-family
@@ -421,22 +421,18 @@
    (agentic-ai-lab-module-hooks hooks)))
 
 ;;; Boundary: task descriptors are already normalized inside registries.
-;; : (-> PooModuleDescriptor [TaskFamilyDescriptor])
 (def (agentic-ai-lab-module-task-descriptors descriptor)
   (task-family-registry-descriptors (agentic-ai-lab-module-task-registry descriptor)))
 
 ;;; Boundary: flow descriptors are already normalized inside registries.
-;; : (-> PooModuleDescriptor [FlowDeclarationDescriptor])
 (def (agentic-ai-lab-module-flow-descriptors descriptor)
   (flow-declaration-registry-descriptors (agentic-ai-lab-module-flow-registry descriptor)))
 
 ;;; Boundary: module name projection preserves activation order.
-;; : (-> [PooModuleDescriptor] [Symbol])
-(def (agentic-ai-lab-module-names modules)
+(def (agentic-ai-lab-module-names (modules : :list)) => :list
   (map agentic-ai-lab-module-name modules))
 
 ;;; Boundary: import profiles can be descriptor values or closed-world names.
-;; : (-> ModuleImportValue ModuleImportProfile)
 (def (agentic-ai-lab-module-import-profile import-value)
   (if (yuanxu-import? import-value)
     (.ref import-value 'profile)
@@ -445,23 +441,21 @@
 ;;; Boundary: module import config is the policy-visible edge for module-system
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> ModuleImportValue MaybePooModuleDescriptor)
 (def (agentic-ai-lab-module-import-config import-value)
   (let (profile (agentic-ai-lab-module-import-profile import-value))
     (if (agentic-ai-lab-module-config? profile)
       profile
       #f)))
 
-;; : (-> ModuleImportValue Boolean)
-(def (agentic-ai-lab-module-named-import? import-value)
+(def (agentic-ai-lab-module-named-import? import-value) => :boolean
   (let (profile (agentic-ai-lab-module-import-profile import-value))
-    (or (symbol? profile)
-        (string? profile))))
+    (if (or (symbol? profile)
+            (string? profile))
+      #t #f)))
 
 ;;; Boundary: module import name is the policy-visible edge for module-system
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> ModuleImportValue ModuleName)
 (def (agentic-ai-lab-module-import-name import-value)
   (let (profile (agentic-ai-lab-module-import-profile import-value))
     (if (agentic-ai-lab-module-config? profile)
@@ -472,36 +466,31 @@
 ;;; Invariant: only descriptor profiles enter the closure list.
 ;;; Runtime imports remain payloads for the later resolver stage.
 ;;; Names, paths, and runtime payloads are intentionally dropped from the closure list.
-;; : (-> [Value] [PooModuleDescriptor] [PooModuleDescriptor])
-(def (agentic-ai-lab-module-import-configs/rev imports configs-rev)
-  (cond
-   ((null? imports) configs-rev)
-   ((agentic-ai-lab-module-import-config (car imports))
-    => (lambda (module)
-         (agentic-ai-lab-module-import-configs/rev
-          (cdr imports)
-          (cons module configs-rev))))
-   (else
-    (agentic-ai-lab-module-import-configs/rev (cdr imports) configs-rev))))
+(def (agentic-ai-lab-module-import-configs/rev (imports : :list) (configs-rev : :list)) => :list
+  (if (null? imports)
+    configs-rev
+    (let (module (agentic-ai-lab-module-import-config (car imports)))
+      (agentic-ai-lab-module-import-configs/rev
+       (cdr imports)
+       (if module (cons module configs-rev) configs-rev)))))
 
-;; : (-> [Value] [PooModuleDescriptor])
-(def (agentic-ai-lab-module-import-configs imports)
+(def (agentic-ai-lab-module-import-configs (imports : :list)) => :list
   (reverse (agentic-ai-lab-module-import-configs/rev imports '())))
 
 ;;; Core owns the ordered DFS and closed-world lookup. Agentic AI Lab supplies only
 ;;; descriptor projections and source import interpretation.
-(def (agentic-ai-lab-module-closure modules)
+(def (agentic-ai-lab-module-closure (modules : :list))
   (module-closure
    modules
    agentic-ai-lab-module-name
    (lambda (module)
      (agentic-ai-lab-module-import-configs (yuanxu-module-imports module)))))
 
-(def (agentic-ai-lab-module-missing-imports modules)
+(def (agentic-ai-lab-module-missing-imports (modules : :list))
   (agentic-ai-lab-module-missing-imports/closed (agentic-ai-lab-module-closure modules)))
 
 ;; A caller with a preview-owned closure must not expand it a second time.
-(def (agentic-ai-lab-module-missing-imports/closed modules)
+(def (agentic-ai-lab-module-missing-imports/closed (modules : :list))
   (module-missing-imports
    modules
    agentic-ai-lab-module-name
@@ -510,8 +499,7 @@
    agentic-ai-lab-module-import-name))
 
 ;;; Boundary: activation may only proceed after closed-world imports validate.
-;; : (-> [PooModuleDescriptor] Boolean)
-(def (validate-yuanxu-module-imports modules)
+(def (validate-yuanxu-module-imports (modules : :list))
   (let ((missing (agentic-ai-lab-module-missing-imports modules)))
     (if (null? missing)
       #t
@@ -525,16 +513,13 @@
 ;;; Boundary: module all task descriptors is the policy-visible edge for
 ;;; module-system behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> [PooModuleDescriptor] [TaskFamilyDescriptor])
-(def (agentic-ai-lab-module-all-task-descriptors modules)
+(def (agentic-ai-lab-module-all-task-descriptors (modules : :list))
   (foldr append '() (map agentic-ai-lab-module-task-descriptors modules)))
 
 ;;; Boundary: flow aggregation mirrors task aggregation order.
-;; : (-> [PooModuleDescriptor] [FlowDeclarationDescriptor])
-(def (agentic-ai-lab-module-all-flow-descriptors modules)
+(def (agentic-ai-lab-module-all-flow-descriptors (modules : :list))
   (foldr append '() (map agentic-ai-lab-module-flow-descriptors modules)))
 
 ;;; Boundary: option projections stay at the config/run-config edge.
-;; : (-> [PooModuleDescriptor] ModuleOptionAlist)
-(def (agentic-ai-lab-module-all-options modules)
+(def (agentic-ai-lab-module-all-options (modules : :list))
   (foldr append '() (map agentic-ai-lab-module-options modules)))

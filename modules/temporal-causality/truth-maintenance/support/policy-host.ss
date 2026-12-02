@@ -6,7 +6,7 @@
         (only-in :clan/poo/object .o .ref .slot? object? .call)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/objects agentic-ai-lab-temporal-instant)
         "policy.ss")
-(export agentic-ai-lab-temporal-support-policy-host
+(export policy-host-state agentic-ai-lab-temporal-support-policy-host
         agentic-ai-lab-temporal-support-policy-host-refresh!
         agentic-ai-lab-temporal-support-policy-host-guard
         agentic-ai-lab-temporal-support-policy-host-guard-current
@@ -25,16 +25,18 @@
 (def (agentic-ai-lab-temporal-support-policy-host)
   (let (runtime-value (make-policy-host-state (make-hash-table) (make-hash-table) (current-thread) (make-change-feed) #f))
     (.o kind: 'agentic-ai-lab.temporal-causality.policy-host.v1 private-runtime-state: runtime-value)))
-(def (state host)
+(def (state host) => policy-host-state
   (unless (and (object? host) (.slot? host 'kind)
                (eq? (.ref host 'kind) 'agentic-ai-lab.temporal-causality.policy-host.v1)
                (.slot? host 'private-runtime-state)
                (policy-host-state? (.ref host 'private-runtime-state)))
     (error "invalid policy host capability"))
   (let (runtime-value (.ref host 'private-runtime-state))
-    (unless (eq? (policy-host-state-owner runtime-value) (current-thread))
-      (error "Policy Host requires its serialized owner thread")) runtime-value))
-(def (instant-row x)
+    (using (runtime-value :- policy-host-state)
+      (unless (eq? (policy-host-state-owner runtime-value) (current-thread))
+        (error "Policy Host requires its serialized owner thread"))
+      runtime-value)))
+(def (instant-row x) => :list
   (map (lambda (s) (.ref x s)) '(identity domain-identity coordinate provenance-identity modality)))
 (def (canonical-policy p)
   (let (canonical (agentic-ai-lab-temporal-support-policy (.ref p 'identity) (.ref p 'revision-identity)
@@ -133,7 +135,7 @@
               (.o kind: 'agentic-ai-lab.temporal-causality.policy-host-snapshot.v1 policy: policy-value
                   generation: generation-value effective-at: observed trust-basis: 'host-enrolled-monotonic-clock
                   source-authenticated?: #f action-authorized?: #f durable?: #f))))))))
-(def (agentic-ai-lab-temporal-support-policy-host-enroll-clock! host clock-value)
+(def (agentic-ai-lab-temporal-support-policy-host-enroll-clock! host clock-value) => :boolean
   (let (s (state host))
     (change-feed-open! (policy-host-state-feed s))
     (when (policy-host-state-clock s) (error "Runtime clock is already enrolled"))
@@ -143,27 +145,27 @@
 
 ;;; Releasing a runtime lease does not restore authority to a frozen snapshot.
 ;;; Exact capability matching prevents one owner from detaching another clock.
-(def (agentic-ai-lab-temporal-support-policy-host-release-clock! host clock-value)
+(def (agentic-ai-lab-temporal-support-policy-host-release-clock! host clock-value) => :boolean
   (let (s (state host))
     (change-feed-open! (policy-host-state-feed s))
     (unless (eq? (policy-host-state-clock s) clock-value) (error "Foreign clock lease"))
     (set! (policy-host-state-clock s) 'retired-clock)
     #t))
 
-(def (policy-snapshot-digest snapshot)
+(def (policy-snapshot-digest snapshot) => :string
   (string-append (.ref (.ref snapshot 'policy) 'semantic-digest) ":"
     (number->string (.ref snapshot 'generation)) ":"
     (number->string (.ref (.ref snapshot 'effective-at) 'coordinate))))
-(def (agentic-ai-lab-temporal-support-policy-host-unwatch! host observer)
+(def (agentic-ai-lab-temporal-support-policy-host-unwatch! host observer) => :boolean
   (change-feed-unwatch! (policy-host-state-feed (state host)) observer))
 (def (agentic-ai-lab-temporal-support-policy-host-watch! host observer)
   (change-feed-watch! (policy-host-state-feed (state host)) observer))
-(def (agentic-ai-lab-temporal-support-policy-host-drain! host)
+(def (agentic-ai-lab-temporal-support-policy-host-drain! host) => :boolean
   (change-feed-drain! (policy-host-state-feed (state host))))
 (def (agentic-ai-lab-temporal-support-policy-host-history host)
   (reverse (change-feed-history (policy-host-state-feed (state host)))))
 ;;; Registered BEFORE expiry. Only trusted observed-clock refresh fires delivery.
-(def (agentic-ai-lab-temporal-support-policy-host-deadlines host)
+(def (agentic-ai-lab-temporal-support-policy-host-deadlines host) => :list
   (map (lambda (snapshot)
     (let* ((p (.ref snapshot 'policy)) (end-value (.ref p 'end))
            (id-value (.ref p 'identity)) (generation-value (.ref snapshot 'generation)))
@@ -175,7 +177,7 @@
 
 ;;; Owner scheduler calls this at an observed deadline; stale tickets cannot fire
 ;;; against a replacement policy. Refresh performs prepare-before-publication.
-(def (agentic-ai-lab-temporal-support-policy-host-fire-deadline! host id expected-generation observed)
+(def (agentic-ai-lab-temporal-support-policy-host-fire-deadline! host (id : :string) (expected-generation : :integer) observed)
   (let* ((snapshot (begin (change-feed-open! (policy-host-state-feed (state host)))
                      (or (hash-get (policy-host-state-current (state host)) id) (error "Unknown deadline policy"))))
          (p (.ref snapshot 'policy)) (end-value (.ref p 'end)))
@@ -188,7 +190,7 @@
     (agentic-ai-lab-temporal-support-policy-host-refresh! host p (+ expected-generation 1) observed)))
 
 ;;; Raw registration is for the serialized scheduler, never a current-use guard.
-(def (agentic-ai-lab-temporal-support-policy-host-registered host id)
+(def (agentic-ai-lab-temporal-support-policy-host-registered host (id : :string))
   (let (s (state host))
     (change-feed-open! (policy-host-state-feed s))
     (or (hash-get (policy-host-state-current s) id) (error "Unknown registered policy"))))
@@ -196,11 +198,11 @@
 (def (agentic-ai-lab-temporal-support-policy-host-snapshots host) (hash-values (policy-host-state-current (state host))))
 
 (def (policy-host-revisions host) (hash-values (policy-host-state-revisions (state host))))
-(def (policy-host-restore-revisions! host values)
+(def (policy-host-restore-revisions! host (revs : :list))
   (let (s (state host))
     (for-each (lambda (value)
       (let* ((p (canonical-policy value)) (key (list (.ref p 'identity) (.ref p 'revision-identity)))
              (old (hash-get (policy-host-state-revisions s) key)))
         (when (and old (not (equal? (.ref old 'semantic-digest) (.ref p 'semantic-digest))))
           (error "Historical policy revision substitution"))
-        (hash-put! (policy-host-state-revisions s) key p))) values)))
+        (hash-put! (policy-host-state-revisions s) key p))) revs)))

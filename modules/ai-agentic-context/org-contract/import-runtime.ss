@@ -33,19 +33,21 @@
   (atomic-rename? := #t))
 
 (def (org-workspace-writeback-commit? v) => :boolean
-  (and (object? v)
-       (.slot? v 'kind)
-       (eq? (.ref v 'kind) 'agentic-ai-lab.ai-agentic-context.org-workspace-writeback-commit.v1)
-       (.slot? v 'committed?)
-       (boolean? (.ref v 'committed?))
-       (.slot? v 'source-path)
-       (string? (.ref v 'source-path))
-       (.slot? v 'before-digest)
-       (string? (.ref v 'before-digest))
-       (.slot? v 'after-digest)
-       (string? (.ref v 'after-digest))))
+  (if (and (object? v)
+           (.slot? v 'kind)
+           (eq? (.ref v 'kind) 'agentic-ai-lab.ai-agentic-context.org-workspace-writeback-commit.v1)
+           (.slot? v 'committed?)
+           (boolean? (.ref v 'committed?))
+           (.slot? v 'source-path)
+           (string? (.ref v 'source-path))
+           (.slot? v 'before-digest)
+           (string? (.ref v 'before-digest))
+           (.slot? v 'after-digest)
+           (string? (.ref v 'after-digest)))
+    #t
+    #f))
 
-(def (verify-regular-path-segments! (workspace-root : :string) (canonical-rel : :string)) => :string
+(def (verify-regular-path-segments! (workspace-root : :string) (canonical-rel : :string))
   (unless (eq? (file-info-type (file-info workspace-root #f)) 'directory)
     (error "Org workspace root must be a real non-symlink directory" workspace-root))
   (let ((segs (string-split canonical-rel #\/)))
@@ -69,7 +71,7 @@
 
 ;;; Constructs a workspace-confined file reader procedure `(canonical-rel-path -> string)`
 ;;; that rejects symlinks, path escapes, non-regular files, and files > 1 MiB.
-(def (make-confined-org-file-reader (workspace-root : :string))
+(def (make-confined-org-file-reader (workspace-root : :string)) => :procedure
   (let ((norm-root (path-normalize workspace-root)))
     (unless (eq? (file-info-type (file-info norm-root #f)) 'directory)
       (error "Org workspace root must be a real non-symlink directory" workspace-root))
@@ -114,7 +116,7 @@
      (.ref import-graph 'ordered-cuts))
     import-graph))
 
-(def (compute-workspace-doc-digest (canonical-rel : :string) (text : :string)) => :string
+(def (compute-workspace-doc-digest (canonical-rel : :string) (text : :string))
   (digest (list 'org-writeback-doc.v1 canonical-rel text)))
 
 ;;; Confined workspace read returning `(values canonical-rel full-path text doc-digest)`.
@@ -137,7 +139,7 @@
     (cond
      ((eq? k 'agentic-ai-lab.graph-engine.org-writeback-marlin-handoff.v1)
       (let ((al (.ref handoff 'alist)))
-        (def (al-ref key)
+        (def (al-ref (key : :symbol))
           (let ((p (and (list? al) (assq key al))))
             (and p (cdr p))))
         (values (al-ref 'source-path)

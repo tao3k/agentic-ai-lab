@@ -75,30 +75,26 @@
 
 ;;; Boundary: Marlin projections keep alist probing local to avoid exporting
 ;;; core governor internals only for ABI wrapper assembly.
-;; : (-> Alist Symbol AlistValue AlistValue)
-(def (loop-governor-marlin-alist-ref alist key default)
+(def (loop-governor-marlin-alist-ref alist (key : :symbol) default)
   (let (found (and (list? alist) (assoc key alist)))
     (if found (cdr found) default)))
 
 ;;; Boundary: request-envelope validation reports wrapper shape errors without
 ;;; coupling Marlin-specific schemas back into the core governor module.
-;; : (-> Symbol FieldValue [ValidationError])
-(def (loop-governor-marlin-required-field-error/tail field value tail)
+(def (loop-governor-marlin-required-field-error/tail (field : :symbol) value (tail : :list))
   (if value
     tail
     (cons (list (cons 'field field)
                 (cons 'code 'required))
           tail)))
 
-;; : (-> Symbol FieldValue [ValidationError])
-(def (loop-governor-marlin-required-field-error field value)
+(def (loop-governor-marlin-required-field-error (field : :symbol) value)
   (loop-governor-marlin-required-field-error/tail field value '()))
 
 ;;; Boundary: this table is shared discovery for the newer loop-engine handoff.
 ;;; Invariant: it references the loop-engine constants instead of duplicating
 ;;; receipt contracts, object families, or command-shape vocabulary.
-;; : (-> Unit Alist)
-(def (loop-governor-marlin-loop-engine-discovery)
+(def (loop-governor-marlin-loop-engine-discovery) => :list
   (list
    (cons 'schema +loop-governor-marlin-loop-engine-discovery-schema+)
    (cons 'kind 'loop-engine-marlin-discovery)
@@ -125,8 +121,7 @@
 
 ;;; Boundary: ABI manifest publishes the stable marlin-agent-core field set.
 ;;; Invariant: this metadata describes contract shape and never runs a loop.
-;; : (-> Unit Alist)
-(def (loop-governor-marlin-abi-manifest)
+(def (loop-governor-marlin-abi-manifest) => :list
   (list (cons 'schema +loop-governor-marlin-abi-schema+)
         (cons 'producer 'agentic-ai-lab)
         (cons 'consumer 'marlin-agent-core)
@@ -158,7 +153,6 @@
 
 ;;; Boundary: request validation checks only the Marlin ABI wrapper.
 ;;; Intent: governor policy validation stays owned by the nested contract.
-;; : (-> Alist [ValidationError])
 (def (loop-governor-marlin-request-envelope-validation-errors envelope)
   (if (list? envelope)
     (loop-governor-marlin-required-field-error/tail
@@ -186,9 +180,8 @@
           '()))))))
     (list '((field . marlin-request-envelope) (code . not-alist)))))
 
-;; : (-> [Symbol] [Symbol] [Symbol])
-(def (loop-governor-marlin-blocked-patterns conflicting-patterns
-                                             denied-patterns)
+(def (loop-governor-marlin-blocked-patterns (conflicting-patterns : :list)
+                                             (denied-patterns : :list))
   (if (null? conflicting-patterns)
     denied-patterns
     (cons (car conflicting-patterns)
@@ -198,7 +191,6 @@
 
 ;;; Boundary: invalid envelopes fail before leaving the Scheme control plane.
 ;;; Intent: downstream tests inspect typed failures, not malformed strings.
-;; : (-> Alist MarlinRequestEnvelope)
 (def (validate-loop-governor-marlin-request-envelope envelope)
   (let (errors
         (loop-governor-marlin-request-envelope-validation-errors envelope))
@@ -213,7 +205,6 @@
 
 ;;; Boundary: request projection packages governor facts for marlin-agent-core.
 ;;; Invariant: projection never submits, schedules, locks, mutates, or persists.
-;; : (-> LoopGovernor [Alist] [RequestId] MarlinRequestEnvelope)
 (def (loop-governor->marlin-request-envelope
       governor
       states
@@ -282,7 +273,6 @@
 
 ;;; Boundary: L1 receipt projects report-only handoff outcome for a governor.
 ;;; Invariant: no schedule, state write, or external effect is represented.
-;; : (-> LoopGovernor [Alist] [RequestId] Alist)
 (def (loop-governor->l1-run-receipt governor states . maybe-request-id)
   (let* ((request-id (if (null? maybe-request-id)
                        #f
@@ -348,7 +338,6 @@
 
 ;;; Boundary: runtime manifest exposes the govern-loop request for discovery.
 ;;; Intent: Marlin decides if and when to consume the inert request envelope.
-;; : (-> LoopGovernor [Alist] [RequestId] Alist)
 (def (loop-governor->marlin-runtime-manifest
       governor
       states

@@ -69,53 +69,26 @@
 
 ;;; State field lookup exposes the runtime snapshot key as a first-class policy
 ;;; value so downstream contracts can rename it without changing predicates.
-;; : (-> LoopGovernor Symbol)
 (def (loop-governor-state-field governor)
   (loop-governor-alist-ref (loop-governor-state-key governor) 'field 'acting_on))
 
 ;;; Budget limit is the only local budget behavior in this owner.
 ;;; Counting attempts and spending tokens remains runtime-owned state.
-;; : (-> LoopGovernor Integer)
 (def (loop-governor-budget-limit governor)
   (loop-governor-alist-ref (loop-governor-aggregate-budget governor)
                            'max-actionable
                            1))
 
-;;; Pattern action keys come from descriptor metadata when present.
-;;; Falling back to the pattern name keeps report-only examples inspectable.
-;; : (-> LoopPatternDescriptor ActionKey)
 ;;; Runtime state snapshots use the governor state field by convention.
 ;;; Missing or empty values mean no active ownership claim.
-;; : (-> LoopGovernor Alist MaybeActionKey)
-(def (loop-governor-state-action-key governor state)
+(def (loop-governor-state-action-key governor (state : :list))
   (loop-governor-alist-ref state
                            (loop-governor-state-field governor)
                            #f))
 
-;;; Boundary: loop governor member predicate is the policy-visible edge for
-;;; loop behavior, keeping validation, lookup, or projection responsibilities
-;;; centralized for callers.
-;; : (-> ActionKey [ActionKey] Boolean)
-;;; Boundary: loop governor value set is the policy-visible edge for loop
-;;; behavior, keeping validation, lookup, or projection responsibilities
-;;; centralized for callers.
-;; : (-> [Value] HashTable)
-;;; Hash lookup is deliberately truthy instead of mutating policy state. The
-;;; caller owns table construction and this helper only answers membership.
-;; : (-> HashTable Value Boolean)
-;;; Denyset classification checks both action scope and descriptor identity.
-;;; This lets shared denylist policy block broad targets or named patterns.
-;; : (-> LoopPatternDescriptor HashTable Boolean)
-;;; Conflict classification compares the descriptor action key with runtime
-;;; state facts. It never claims or rewrites the state key.
-;; : (-> LoopPatternDescriptor HashTable Boolean)
-;;; Open classification is the intersection that survived static denylist and
-;;; runtime-state conflict checks.
-;; : (-> Boolean Boolean Boolean)
 ;;; Conditional cons keeps the accumulator update branch at the leaf, so the
 ;;; classifier can remain a named reducer instead of nested dispatch.
-;; : (forall (a) (-> Boolean a [a] [a]))
-(def (loop-governor-cons-if condition value tail)
+(def (loop-governor-cons-if condition value (tail : :list))
   (if condition
     (cons value tail)
     tail))
@@ -131,8 +104,7 @@
 ;;       (loop-governor-pattern-classification descriptor denyset stateset)
 ;;       ;; => ((descriptor . descriptor) (denied? . #f) ...)
 ;;     %
-;; : (-> LoopPatternDescriptor HashTable HashTable Alist)
-(def (loop-governor-pattern-classification descriptor denylist-set state-action-key-set)
+(def (loop-governor-pattern-classification descriptor (denylist-set :~ hash-table?) (state-action-key-set :~ hash-table?)) => :list
   (let* ((denied?
           (loop-governor-pattern-denied-by-set? descriptor denylist-set))
          (conflicted?
@@ -156,12 +128,11 @@
 ;;       (loop-governor-classification-accumulate descriptor classification '() '() '())
 ;;       ;; => values open-rev conflicting-rev denied-rev
 ;;     %
-;; : (-> LoopPatternDescriptor Alist [LoopPatternDescriptor] [LoopPatternDescriptor] [LoopPatternDescriptor] (Values Value Value Value))
 (def (loop-governor-classification-accumulate descriptor
-                                              classification
-                                              open-rev
-                                              conflicting-rev
-                                              denied-rev)
+                                              (classification : :list)
+                                              (open-rev : :list)
+                                              (conflicting-rev : :list)
+                                              (denied-rev : :list))
   (values
    (loop-governor-cons-if
     (loop-governor-alist-ref classification 'open? #f)
@@ -179,30 +150,27 @@
 ;;; Boundary: loop governor filter is the policy-visible edge for loop
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Predicate [Value] [Value])
-(def (loop-governor-filter predicate values)
+(def (loop-governor-filter (predicate : :procedure) (vals : :list))
   (cond
-   ((null? values) '())
-   ((predicate (car values))
-    (cons (car values)
-          (loop-governor-filter predicate (cdr values))))
+   ((null? vals) '())
+   ((predicate (car vals))
+    (cons (car vals)
+          (loop-governor-filter predicate (cdr vals))))
    (else
-    (loop-governor-filter predicate (cdr values)))))
+    (loop-governor-filter predicate (cdr vals)))))
 
 ;;; Boundary: loop governor take at most is the policy-visible edge for loop
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> Nat [Value] [Value])
-(def (loop-governor-take-at-most limit values)
+(def (loop-governor-take-at-most (limit : :integer) (vals : :list))
   (cond
    ((<= limit 0) '())
-   ((null? values) '())
+   ((null? vals) '())
    (else
-    (cons (car values)
-          (loop-governor-take-at-most (- limit 1) (cdr values))))))
+    (cons (car vals)
+          (loop-governor-take-at-most (- limit 1) (cdr vals))))))
 
-;; : (-> LoopGovernor [Alist] [ActionKey] [ActionKey])
-(def (loop-governor-state-action-keys/rev governor states action-keys-rev)
+(def (loop-governor-state-action-keys/rev governor (states : :list) (action-keys-rev : :list))
   (cond
    ((null? states) action-keys-rev)
    (else
@@ -214,8 +182,7 @@
          (cons action-key action-keys-rev)
          action-keys-rev))))))
 
-;; : (-> LoopGovernor [Alist] [ActionKey])
-(def (loop-governor-state-action-keys governor states)
+(def (loop-governor-state-action-keys governor (states : :list))
   (reverse (loop-governor-state-action-keys/rev governor states '())))
 
 ;; loop-governor-classify-actionable-patterns/rev
@@ -228,13 +195,12 @@
 ;;       (loop-governor-classify-actionable-patterns/rev patterns denyset stateset '() '() '())
 ;;       ;; => values open-rev conflicting-rev denied-rev
 ;;     %
-;; : (-> [LoopPatternDescriptor] HashTable HashTable [LoopPatternDescriptor] [LoopPatternDescriptor] [LoopPatternDescriptor] (Values Value Value Value))
-(def (loop-governor-classify-actionable-patterns/rev actionable-patterns
-                                                       denylist-set
-                                                       state-action-key-set
-                                                       open-rev
-                                                       conflicting-rev
-                                                       denied-rev)
+(def (loop-governor-classify-actionable-patterns/rev (actionable-patterns : :list)
+                                                       (denylist-set :~ hash-table?)
+                                                       (state-action-key-set :~ hash-table?)
+                                                       (open-rev : :list)
+                                                       (conflicting-rev : :list)
+                                                       (denied-rev : :list))
   (cond
    ((null? actionable-patterns)
     (values open-rev conflicting-rev denied-rev))
@@ -265,8 +231,7 @@
 ;;; Boundary: loop governor classify patterns is the policy-visible edge for
 ;;; loop behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-;; : (-> LoopGovernor [Alist] Alist)
-(def (loop-governor-classify-patterns valid-governor states)
+(def (loop-governor-classify-patterns valid-governor (states : :list))
   (let* ((strategy (loop-governor-strategy valid-governor))
          (selected-patterns
           (loop-strategy-selected-patterns/from-fields
@@ -303,32 +268,31 @@
 
 ;;; Denylist checks both action keys and pattern names so policy authors can
 ;;; block a target scope or a named loop with the same slot.
-;; : (-> LoopGovernor LoopPatternDescriptor Boolean)
 (def (loop-governor-pattern-action-key descriptor)
   (loop-governor-alist-ref (loop-pattern-metadata descriptor)
                            'acting_on
                            (loop-pattern-name descriptor)))
 
-(def (loop-governor-pattern-denied? governor descriptor)
+(def (loop-governor-pattern-denied? governor descriptor) => :boolean
   (let (denylist (loop-governor-shared-denylist governor))
-    (or (loop-governor-member? (loop-governor-pattern-action-key descriptor)
-                               denylist)
-        (loop-governor-member? (loop-pattern-name descriptor)
-                               denylist))))
+    (if (or (loop-governor-member? (loop-governor-pattern-action-key descriptor)
+                                   denylist)
+            (loop-governor-member? (loop-pattern-name descriptor)
+                                   denylist))
+      #t #f)))
 
 ;;; Collision checks compare descriptor action keys with runtime-supplied state
 ;;; facts. The check never claims the target or edits the state snapshot.
-;; : (-> LoopGovernor [Alist] LoopPatternDescriptor Boolean)
-(def (loop-governor-pattern-conflicted? governor states descriptor)
+(def (loop-governor-pattern-conflicted? governor (states : :list) descriptor) => :boolean
   (let (action-key (loop-governor-pattern-action-key descriptor))
-    (and action-key
-         (loop-governor-member?
-          action-key
-          (loop-governor-state-action-keys governor states)))))
+    (if (and action-key
+             (loop-governor-member?
+              action-key
+              (loop-governor-state-action-keys governor states)))
+      #t #f)))
 
 ;;; Denied projection is kept separate from collision projection so doctors can
 ;;; explain policy blocks and state conflicts independently.
-;; : (-> LoopGovernor [LoopPatternDescriptor])
 (def (loop-governor-denied-patterns governor)
   (let (valid-governor (validate-loop-governor governor))
     (loop-governor-alist-ref
@@ -338,8 +302,7 @@
 
 ;;; Conflict projection consumes runtime state facts as an argument.
 ;;; Callers can test state behavior without starting a scheduler.
-;; : (-> LoopGovernor [Alist] [LoopPatternDescriptor])
-(def (loop-governor-conflicting-patterns governor states)
+(def (loop-governor-conflicting-patterns governor (states : :list))
   (let (valid-governor (validate-loop-governor governor))
     (loop-governor-alist-ref
      (loop-governor-classify-patterns valid-governor states)
@@ -348,8 +311,7 @@
 
 ;;; Open patterns are recommendations after static denylist and state conflict
 ;;; checks, then clipped by the aggregate max-actionable budget.
-;; : (-> LoopGovernor [Alist] [LoopPatternDescriptor])
-(def (loop-governor-open-patterns governor states)
+(def (loop-governor-open-patterns governor (states : :list))
   (let (valid-governor (validate-loop-governor governor))
     (loop-governor-alist-ref
      (loop-governor-classify-patterns valid-governor states)
@@ -367,16 +329,14 @@
 ;;       (loop-governor-inbox-item 'acting-on-conflict descriptor 'workspace)
 ;;       ;; => ((reason . acting-on-conflict) (pattern . name) (acting_on . workspace))
 ;;     %
-;; : (-> Symbol LoopPatternDescriptor ActionKey Alist)
-(def (loop-governor-inbox-item reason descriptor action-key)
+(def (loop-governor-inbox-item (reason : :symbol) descriptor action-key) => :list
   (list (cons 'reason reason)
         (cons 'pattern (loop-pattern-name descriptor))
         (cons 'acting_on action-key)))
 
 ;;; Human inbox items describe blocked recommendations as structured data.
 ;;; The inbox target is a later runtime or UI concern.
-;; : (-> LoopGovernor [Alist] [Alist])
-(def (loop-governor-human-inbox-items governor states)
+(def (loop-governor-human-inbox-items governor (states : :list))
   (let* ((valid-governor (validate-loop-governor governor))
          (classified
           (loop-governor-classify-patterns valid-governor states)))
@@ -387,8 +347,7 @@
 ;;; Boundary: loop governor human inbox items from patterns is the policy-
 ;;; visible edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> [LoopPatternDescriptor] [LoopPatternDescriptor] [Alist])
-(def (loop-governor-human-inbox-items/from-patterns denied-patterns conflicting-patterns)
+(def (loop-governor-human-inbox-items/from-patterns (denied-patterns : :list) (conflicting-patterns : :list))
   (loop-governor-human-inbox-items/tail
    denied-patterns
    'shared-denylist
@@ -397,8 +356,7 @@
     'acting-on-conflict
     '())))
 
-;; : (-> [LoopPatternDescriptor] Symbol [Alist] [Alist])
-(def (loop-governor-human-inbox-items/tail descriptors reason tail)
+(def (loop-governor-human-inbox-items/tail (descriptors : :list) (reason : :symbol) (tail : :list))
   (cond
    ((null? descriptors) tail)
    (else
@@ -413,27 +371,24 @@
 
 ;;; Required errors use the same alist shape as strategy validation.
 ;;; That keeps governor findings composable with existing doctor output.
-;; : (-> Symbol FieldValue [ValidationError] [ValidationError])
-(def (loop-governor-required-field-error/tail field value tail)
+(def (loop-governor-required-field-error/tail (field : :symbol) value (tail : :list))
   (if value
     tail
     (cons (list (cons 'field field)
                 (cons 'code 'required))
           tail)))
 
-;; : (-> Symbol FieldValue [ValidationError])
-(def (loop-governor-required-field-error field value)
+(def (loop-governor-required-field-error (field : :symbol) value)
   (loop-governor-required-field-error/tail field value '()))
 
 ;;; Boundary: loop governor field validation error unless is the policy-visible
 ;;; edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> Boolean Symbol Symbol FieldValue [ValidationError] [ValidationError])
 (def (loop-governor-field-validation-error/unless/tail valid?
-                                                        field
-                                                        code
+                                                        (field : :symbol)
+                                                        (code : :symbol)
                                                         value
-                                                        tail)
+                                                        (tail : :list))
   (if valid?
     tail
     (cons (list (cons 'field field)
@@ -441,8 +396,7 @@
                 (cons 'value value))
           tail)))
 
-;; : (-> Boolean Symbol Symbol FieldValue [ValidationError])
-(def (loop-governor-field-validation-error/unless valid? field code value)
+(def (loop-governor-field-validation-error/unless valid? (field : :symbol) (code : :symbol) value)
   (loop-governor-field-validation-error/unless/tail
    valid?
    field
@@ -453,8 +407,7 @@
 ;;; Boundary: loop governor strategy validation errors is the policy-visible
 ;;; edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> LoopStrategyPlan [ValidationError] [ValidationError])
-(def (loop-governor-strategy-validation-errors/tail strategy tail)
+(def (loop-governor-strategy-validation-errors/tail strategy (tail : :list))
   (if (loop-strategy-plan? strategy)
     (let (strategy-errors (loop-strategy-validation-errors strategy))
       (if (null? strategy-errors)
@@ -467,7 +420,6 @@
                 (cons 'code 'not-loop-strategy-plan))
           tail)))
 
-;; : (-> LoopStrategyPlan [ValidationError])
 (def (loop-governor-strategy-validation-errors strategy)
   (loop-governor-strategy-validation-errors/tail strategy '()))
 
@@ -477,7 +429,6 @@
 ;;; Boundary: loop governor agent judge node field errors is the policy-visible
 ;;; edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> [LoopGovernorNode] [ValidationError])
 (def (loop-governor-agent-judge-node-field-errors nodes)
   (if (list? nodes)
     (loop-governor-node-list-validation-errors nodes)
@@ -488,8 +439,7 @@
 ;;; Boundary: loop governor node list validation errors is the policy-visible
 ;;; edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-;; : (-> [Value] [ValidationError])
-(def (loop-governor-node-list-validation-errors nodes)
+(def (loop-governor-node-list-validation-errors (nodes : :list))
   (cond
    ((null? nodes) '())
    ((loop-governor-node? (car nodes))
@@ -502,7 +452,6 @@
 
 ;;; Validation folds strategy-plan errors under the governor boundary.
 ;;; Runtime state remains outside validation because it changes per handoff.
-;; : (-> LoopGovernor [ValidationError])
 (def (loop-governor-validation-errors governor)
   (if (loop-governor? governor)
     (loop-governor-required-field-error/tail
@@ -531,7 +480,6 @@
 
 ;;; Validation is the only gate before governor contracts leave Scheme.
 ;;; Failures stay typed so callers never parse policy strings.
-;; : (-> LoopGovernor LoopGovernor)
 (def (validate-loop-governor governor)
   (let (errors (loop-governor-validation-errors governor))
     (if (null? errors)
@@ -544,14 +492,12 @@
 
 ;;; Pattern-name projection is the compact contract summary for Marlin and
 ;;; doctor output. Full descriptor contracts remain in the nested strategy.
-;; : (-> [LoopPatternDescriptor] [Symbol])
-(def (loop-governor-pattern-names descriptors)
+(def (loop-governor-pattern-names (descriptors : :list))
   (map loop-pattern-name descriptors))
 
 ;;; Governor contracts need strategy identity and ordered names, not 600 full
 ;;; descriptor contracts. Full descriptor projection stays on the strategy API.
-;; : (-> LoopStrategyPlan [LoopPatternDescriptor] [LoopPatternDescriptor] Alist)
-(def (loop-governor-strategy-summary strategy selected-patterns actionable-patterns)
+(def (loop-governor-strategy-summary strategy (selected-patterns : :list) (actionable-patterns : :list)) => :list
   (let (next-pattern
         (if (null? actionable-patterns)
           #f
@@ -580,8 +526,7 @@
 
 ;;; Contract projection is the governor handoff surface for Marlin.
 ;;; It includes state-derived facts but performs no runtime transition.
-;; : (-> LoopGovernor [Alist] Alist)
-(def (loop-governor->contract/validated valid-governor states)
+(def (loop-governor->contract/validated valid-governor (states : :list)) => :list
   (let* ((strategy (loop-governor-strategy valid-governor))
          (classified
           (loop-governor-classify-patterns valid-governor states))
@@ -639,8 +584,7 @@
                 (loop-governor-execution-owner valid-governor))
           (cons 'metadata (loop-governor-metadata valid-governor)))))
 
-;; : (-> LoopGovernor [Alist] Alist)
-(def (loop-governor->contract governor states)
+(def (loop-governor->contract governor (states : :list)) => :list
   (loop-governor->contract/validated
    (validate-loop-governor governor)
    states))

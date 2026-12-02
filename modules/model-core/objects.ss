@@ -62,27 +62,26 @@
   ((_ (field value) ...)
    (list (cons 'field value) ...)))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-model-symbol-list? value)
-  (and (list? value)
-       (agentic-ai-lab-session-every? symbol? value)))
+(def (agentic-ai-lab-model-symbol-list? value) => :boolean
+  (if (and (list? value)
+           (agentic-ai-lab-session-every? symbol? value))
+    #t #f))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-model-alist? value)
-  (and (list? value)
-       (agentic-ai-lab-session-every? pair? value)))
+(def (agentic-ai-lab-model-alist? value) => :boolean
+  (if (and (list? value)
+           (agentic-ai-lab-session-every? pair? value))
+    #t #f))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-model-positive-integer? value)
-  (and (integer? value)
-       (> value 0)))
+(def (agentic-ai-lab-model-positive-integer? value) => :boolean
+  (if (and (integer? value)
+           (> value 0))
+    #t #f))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-model-optional-symbol? value)
-  (or (not value)
-      (symbol? value)))
+(def (agentic-ai-lab-model-optional-symbol? value) => :boolean
+  (if (or (not value)
+          (symbol? value))
+    #t #f))
 
-;; : (-> Symbol Symbol String [Symbol] [Symbol] Integer Integer String Symbol Symbol [Alist] PooModelSpec)
 (def (agentic-ai-lab-model-spec model-ref
                           provider
                           model-id
@@ -169,11 +168,9 @@
     (runtime-executed runtime-executed)
     (metadata metadata))))
 
-;; : (-> [PooModelSpec] (Values [Symbol] Integer))
-(def (agentic-ai-lab-model-catalog-summary models)
+(def (agentic-ai-lab-model-catalog-summary (models : :list))
   (values (map agentic-ai-lab-model-spec-ref models) (length models)))
 
-;; : (-> Symbol [PooModelSpec] [Alist] PooModelCatalog)
 (def (agentic-ai-lab-model-catalog catalog-ref models . maybe-metadata)
   (agentic-ai-lab-session-require "model catalog ref must be a symbol"
                             (symbol? catalog-ref)
@@ -206,7 +203,6 @@
    (agentic-ai-lab-model-catalog-model-count model-count))
   (projections))
 
-;; : (-> Symbol [Symbol] MaybeSymbol [Symbol] Symbol Alist [Alist] PooModelSelectionPolicy)
 (def (agentic-ai-lab-model-selection-policy policy-ref
                                       candidate-model-refs
                                       fallback-model-ref
@@ -256,12 +252,11 @@
    (agentic-ai-lab-model-selection-policy-required-capabilities required-capabilities))
   (projections))
 
-;; : (-> PooModelSelectionPolicy PooModelCatalog Boolean MaybeModelSpec [Alist] PooModelSelectionReceipt)
 (def (agentic-ai-lab-model-selection-receipt policy
-                                      catalog
-                                      valid?
-                                      selected-model
-                                      diagnostics)
+                                             catalog
+                                             (valid? : :boolean)
+                                             selected-model
+                                             (diagnostics : :list))
   (object<-alist
    (agentic-ai-lab-model-field-rows
     (kind +agentic-ai-lab-model-core-selection-receipt-kind+)
@@ -275,24 +270,19 @@
     (diagnostics diagnostics)
     (runtime-executed #f))))
 
-;; : (-> Object Boolean)
-(def (agentic-ai-lab-model-selection-receipt? value)
-  (agentic-ai-lab-model-selection-receipt-value? value))
+(def (agentic-ai-lab-model-selection-receipt? value) => :boolean
+  (if (agentic-ai-lab-model-selection-receipt-value? value) #t #f))
 
-;; : (-> PooModelSelectionReceipt Boolean)
-(def (agentic-ai-lab-model-selection-receipt-valid? receipt)
-  (.ref receipt 'valid?))
+(def (agentic-ai-lab-model-selection-receipt-valid? receipt) => :boolean
+  (if (.ref receipt 'valid?) #t #f))
 
-;; : (-> PooModelSelectionReceipt MaybeSymbol)
 (def (agentic-ai-lab-model-selection-receipt-selected-model-ref receipt)
   (.ref receipt 'selected-model-ref))
 
-;; : (-> PooModelSelectionReceipt [Alist])
 (def (agentic-ai-lab-model-selection-receipt-diagnostics receipt)
   (.ref receipt 'diagnostics))
 
-;; : (-> PooModelSelectionReceipt Alist)
-(def (agentic-ai-lab-model-selection-receipt->alist receipt)
+(def (agentic-ai-lab-model-selection-receipt->alist receipt) => :list
   (agentic-ai-lab-model-field-rows
    (schema (.ref receipt 'schema))
    (policy-ref (.ref receipt 'policy-ref))

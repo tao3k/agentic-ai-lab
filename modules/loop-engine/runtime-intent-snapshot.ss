@@ -15,15 +15,15 @@
 ;;; Runtime intent snapshots are already serialized as bounded alists at this
 ;;; boundary; avoid depending on the heavier runtime snapshot projection owner.
 (def (agentic-ai-lab-user-loop-engine-runtime-snapshot/from-components
-      intent
-      workflow-agreement
+      (intent : :list)
+      (workflow-agreement : :list)
       lineage-receipt
       selector-receipt
       resource-dispatch-receipt
       capability-receipt
       memory-receipt
       compression-receipt
-      sandbox-agreement)
+      (sandbox-agreement : :list)) => :list
   (let* ((use-case-name
           (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
          (workflow-ref
@@ -86,7 +86,7 @@
             (list (cons 'contract 'agentic-ai-lab.loop-governor.v1)
                   (cons 'runtime-owner "marlin-agent-core")))))))
 
-(def (agentic-ai-lab-user-loop-engine-intent-runtime-snapshot intent)
+(def (agentic-ai-lab-user-loop-engine-intent-runtime-snapshot (intent : :list)) => :list
   (agentic-ai-lab-user-loop-engine-runtime-snapshot/from-components
    intent
    (agentic-ai-lab-user-loop-engine-intent-workflow-agreement intent)
