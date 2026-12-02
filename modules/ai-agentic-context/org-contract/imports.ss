@@ -519,12 +519,22 @@
            (final-cuts (reverse ordered-cuts))
            (final-edges (reverse import-edges))
            (final-evals (reverse all-evals))
+           ;; Pure content-addressed import DAG digest (invariant to call-site
+           ;; `generation:` so multi-generation sessions & cold workspace CAS
+           ;; agree identically on unchanged bytes, while any 1-byte change in
+           ;; any file/edge/contract strictly changes the digest).
            (import-digest
             (digest (list 'org-import-graph.v1
                           root-canonical
                           final-paths
                           final-edges
-                          (map (lambda (c) (.ref c 'semantic-digest)) final-cuts)))))
+                          (map (lambda (c)
+                                 (list (.ref c 'identity)
+                                       (.ref c 'source-digest)
+                                       (.ref c 'contract-identity)
+                                       (.ref c 'contract-revision)
+                                       (.ref c 'active?)))
+                               final-cuts)))))
       (.o (:: @ OrgImportGraph.)
           (entry-path := root-canonical)
           (ordered-paths := final-paths)

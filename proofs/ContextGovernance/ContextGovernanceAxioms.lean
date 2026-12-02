@@ -26,6 +26,7 @@ import «62-org-import-dag-contract-closure-and-agent-mutation»
 import «63-org-edit-writeback-and-discharge-backed-transitions»
 import «64-concurrent-worktree-org-writeback-and-import-epoch-consistency»
 import «65-journal-org-atomic-writeback-and-cold-recovery»
+import «66-org-context-session-fleet-workspace-host»
 import «47-end-to-end-context-governance-assurance-closure»
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -61,6 +62,7 @@ run_cmd do
     `OrgEditWritebackAndTransitions,
     `ConcurrentWorktreeOrgWriteback,
     `JournalOrgAtomicWritebackAndRecovery,
+    `OrgContextSessionFleetHost,
     `EndToEndContextGovernanceClosure
   ]
   let mut declCount : Nat := 0

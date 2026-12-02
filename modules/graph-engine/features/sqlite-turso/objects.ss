@@ -13,8 +13,19 @@
                  durable-trunk-close!
                  durable-trunk-execute-handoff!
                  durable-trunk-execute-marlin-dispatch!
+                 durable-trunk-recover-org-writeback
                  durable-trunk-commit-step!
-                 durable-trunk-recover))
+                 durable-trunk-recover)
+        (only-in "./org-workspace-host.ss"
+                 open-org-workspace-session
+                 commit-org-workspace-session-writeback!
+                 commit-org-workspace-fleet-proposals!
+                 claim-org-workspace-anchor!
+                 handover-org-workspace-anchor!
+                 sweep-org-workspace-upstream-invalidation
+                 recover-org-workspace-session!
+                 org-workspace-host-command
+                 org-workspace-host-cli-main))
 
 (export GraphEngineSqliteTursoExports
         GraphEngineSqliteTursoContract
@@ -27,8 +38,18 @@
       (close! := durable-trunk-close!)
       (execute-handoff! := durable-trunk-execute-handoff!)
       (execute-marlin-dispatch! := durable-trunk-execute-marlin-dispatch!)
+      (recover-org-writeback := durable-trunk-recover-org-writeback)
       (commit-step! := durable-trunk-commit-step!)
-      (recover := durable-trunk-recover)))
+      (recover := durable-trunk-recover)
+      (open-org-workspace-session)
+      (commit-org-workspace-session-writeback!)
+      (commit-org-workspace-fleet-proposals!)
+      (claim-org-workspace-anchor!)
+      (handover-org-workspace-anchor!)
+      (sweep-org-workspace-upstream-invalidation)
+      (recover-org-workspace-session!)
+      (org-workspace-host-command)
+      (org-workspace-host-cli-main)))
 
 (define-type (GraphEngineSqliteTursoContract @ Type.)
   identity: 'graph-engine/sqlite-turso-feature

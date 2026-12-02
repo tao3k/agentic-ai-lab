@@ -26,6 +26,7 @@ import «62-org-import-dag-contract-closure-and-agent-mutation»
 import «63-org-edit-writeback-and-discharge-backed-transitions»
 import «64-concurrent-worktree-org-writeback-and-import-epoch-consistency»
 import «65-journal-org-atomic-writeback-and-cold-recovery»
+import «66-org-context-session-fleet-workspace-host»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -262,6 +263,7 @@ structure QuintBoundaryGuardFlags where
   prematureDoneBlocked : Bool
   concurrentOverlapBlocked : Bool
   dualWriteRecoverySound : Bool
+  fleetCommitAndSessionWireSound : Bool
 
 def projectToQuintGuardFlags {HId Payload Digest : Type}
     (omittedIds : List HId)
@@ -339,6 +341,16 @@ def projectToQuintGuardFlags {HId Payload Digest : Type}
     (JournalOrgAtomicWritebackAndRecovery.recoverWorkspaceFromJournal
       (.committed { sourcePath := "work.org", beforeDigest := "d0", afterDigest := "d1" })
       "rogue" == .tamperDriftBlocked "rogue")
+  fleetCommitAndSessionWireSound :=
+    (!(OrgContextSessionFleetHost.commitFleetBatch
+        { walHeadEpoch := 1, walSlotDigest := some "d0", diskDigest := "d0" }
+        { allPairsAnchorDisjoint := false, zeroForeignLeaseViolations := true,
+          importDigestFresh := true, allContractsAdmitted := true,
+          casBeforeDigestMatches := true, pathConfinedNoSymlink := true }
+        "d1").1) &&
+    (!(OrgContextSessionFleetHost.projectSessionWire "work.org" ["g1"] ["g2"] []).actionAuthorized) &&
+    (OrgContextSessionFleetHost.makeWalEventKey "req" 1 "d1" !=
+     OrgContextSessionFleetHost.makeWalEventKey "req" 2 "d1")
 
 theorem leanToQuintBoundaryQuotient_sound {HId Payload Digest : Type}
     (omittedIds : List HId)
@@ -369,7 +381,8 @@ theorem leanToQuintBoundaryQuotient_sound {HId Payload Digest : Type}
     q.pathEscapeAndDowngradeBlocked = true ∧
     q.prematureDoneBlocked = true ∧
     q.concurrentOverlapBlocked = true ∧
-    q.dualWriteRecoverySound = true := by
+    q.dualWriteRecoverySound = true ∧
+    q.fleetCommitAndSessionWireSound = true := by
   dsimp [projectToQuintGuardFlags]
   refine ⟨omissionFlag_true_iff_nonempty_gap omittedIds, beq_iff_eq, ?_, rfl,
           ScopedDetourFunflowConcurrentContext.pureCAS_admitted_without_exhaustiveness,
@@ -380,6 +393,7 @@ theorem leanToQuintBoundaryQuotient_sound {HId Payload Digest : Type}
             ([] : List (Nat × Nat)) 1 1 rfl,
           by simp [YuanxuC4ProfileConvergence.explicitVeto_dominates_implied],
           by simp [DurableWorkEngineCoreChallenge.unclosedAttempt_blocks_autoArchive_fail_closed],
+          rfl,
           rfl,
           rfl,
           rfl,

@@ -134,8 +134,10 @@
                (next-txt (.ref pre 'next-org-text))
                (req-id (.ref dispatch-envelope 'request-id))
                (state-key (string-append "graph-engine:org-writeback:" canonical-rel))
+               (prev-head (journal-verify! journal))
                (ev-id (string-append "org-wb:" req-id
                                      ":" (number->string (journal-epoch journal))
+                                     ":" prev-head
                                      ":" after-dig))
                (wb-record (.o (kind := 'agentic-ai-lab.graph-engine.durable-org-writeback-record.v1)
                               (request-id := req-id)
