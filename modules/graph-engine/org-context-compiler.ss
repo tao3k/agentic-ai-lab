@@ -24,6 +24,8 @@
         (only-in :std/error exception->string)
         (only-in :std/list/list every filter filter-map find delete-duplicates/hash)
         (only-in :std/string/misc string-trim)
+        (only-in :tao3k/yuanxu/ops/progress
+                 current-execution-progress-check)
         (only-in :tao3k/yuanxu/graph/types
                  yuanxu-graph-nodes yuanxu-graph-node-payload)
         (only-in :gerbil-ascent/program/api
@@ -470,6 +472,12 @@
       extra-contract-definitions: (extra-contract-definitions :~ list? := '()))
   (with-catch
    (lambda (exn)
+     ;; Never swallow authoritative Yuanxu watchdog stops or fatal runtime interrupts!
+     (let ((check! (current-execution-progress-check)))
+       (when (procedure? check!) (check!)))
+     (when (or (heap-overflow-exception? exn)
+               (terminated-thread-exception? exn))
+       (raise exn))
      (let ((diag (exception->string exn)))
        (.o (:: @ AgentOrgAdmissionReceipt.)
            (accepted? := #f)

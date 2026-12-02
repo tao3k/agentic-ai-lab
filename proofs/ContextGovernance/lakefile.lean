@@ -36,5 +36,6 @@ lean_lib ContextGovernanceChain where
     `«62-org-import-dag-contract-closure-and-agent-mutation»,
     `«63-org-edit-writeback-and-discharge-backed-transitions»,
     `«64-concurrent-worktree-org-writeback-and-import-epoch-consistency»,
+    `«65-journal-org-atomic-writeback-and-cold-recovery»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]

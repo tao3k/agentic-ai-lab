@@ -35,7 +35,8 @@
                  make-org-element-query-context)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
                  org-source-element-graph
-                 org-edit-op?)
+                 org-edit-op?
+                 org-edit-upsert-properties)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
                  agentic-ai-lab-ai-agentic-context-trust-role?)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-scope
@@ -69,7 +70,9 @@
         analyze-concurrent-org-writebacks
         reconcile-concurrent-org-writebacks
         propagate-upstream-org-change
-        can-archive-org-governed-actor?)
+        can-archive-org-governed-actor?
+        governed-durable-org-claim-writeback
+        governed-durable-org-handover-writeback)
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
@@ -961,3 +964,127 @@
           (can-archive? := (null? rev-reasons))
           (blocking-reasons := rev-reasons)
           (action-authorized? := #f)))))
+
+;;; ---------------------------------------------------------------------------
+;;; 6. Governed Durable Org Claim / Handover Writeback Bridge (Eliminates Bypass)
+;;; ---------------------------------------------------------------------------
+
+;;; Applies a durable shared-context `:OWNER_ACTOR:` lease claim strictly through
+;;; `apply-governed-org-edits` + Slice 64 active-lease exclusivity so durable
+;;; claim writes can NEVER bypass universal Org contracts or Slice 62/63/64!
+(def (governed-durable-org-claim-writeback
+      (source-path : :string)
+      (before-org-text : :string)
+      (node-id : :string)
+      (actor-id : :string)
+      (worktree : :string)
+      (lease-epoch : :fixnum)
+      now: (now : :fixnum := 0)
+      ttl: (ttl : :fixnum := 120)
+      source-resolver: (source-resolver : :t := #f)
+      catalog: (catalog : :t := DefaultOrgContractCatalog)
+      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
+      evidence: (evidence :~ list? := '()))
+  (let* ((canonical-path (normalize-confined-org-path "" source-path))
+         (before-dig (compute-org-document-digest canonical-path before-org-text))
+         (claim-ops
+          (list (org-edit-upsert-properties
+                 node-id
+                 (list (cons "OWNER_ACTOR" actor-id)
+                       (cons "CLAIM_STATE" "claimed-active")
+                       (cons "CLAIM_LEASE_EPOCH" (number->string lease-epoch))
+                       (cons "CLAIM_HEARTBEAT_AT" (number->string now))
+                       (cons "CLAIM_TTL_SEC" (number->string ttl))
+                       (cons "CLAIM_WORKTREE" worktree))
+                 #f)))
+         ;; Delegate directly to `gerbil-ascent` `analyze-concurrent-org-writebacks`
+         ;; so active foreign leases on ANY ancestor OR descendant subtree also block!
+         (probe-prop (make-org-worktree-writeback-proposal
+                      actor-id (string-append "claim:" node-id) worktree 1
+                      canonical-path before-dig claim-ops
+                      proposer-role: proposer-role))
+         (analysis (analyze-concurrent-org-writebacks
+                    canonical-path before-org-text (list probe-prop)
+                    now: now max-proposer-role: proposer-role))
+         (lease-viols (.ref analysis 'lease-conflicts)))
+    (if (pair? lease-viols)
+      (.o (:: @ OrgWritebackReceipt.)
+          (accepted? := #f)
+          (changed? := #f)
+          (reason := 'anchor-lease-conflict)
+          (source-path := canonical-path)
+          (proposer-role)
+          (edit-count := 0)
+          (before-digest := before-dig)
+          (after-digest := #f)
+          (next-org-text := #f)
+          (admission-receipt := #f)
+          (violations := (map (lambda (v)
+                                (list 'anchor-lease-conflict
+                                      (.ref v 'target-anchor)
+                                      (.ref v 'leased-anchor)
+                                      (.ref v 'lease-owner)))
+                              lease-viols))
+          (diagnostics := "Target anchor overlaps an active foreign durable lease"))
+      (apply-governed-org-edits
+       canonical-path
+       before-org-text
+       claim-ops
+       source-resolver: source-resolver
+       catalog: catalog
+       proposer-role: proposer-role
+       evidence: evidence))))
+
+;;; Applies a custody handover of an actively leased anchor strictly through
+;;; `apply-governed-org-edits`, verifying current owner or explicit endorsement.
+(def (governed-durable-org-handover-writeback
+      (source-path : :string)
+      (before-org-text : :string)
+      (node-id : :string)
+      (from-actor-id : :string)
+      (next-actor-id : :string)
+      (next-worktree : :string)
+      (next-lease-epoch : :fixnum)
+      custody-oid: (custody-oid : :string := "custody:transfer")
+      now: (now : :fixnum := 0)
+      ttl: (ttl : :fixnum := 120)
+      source-resolver: (source-resolver : :t := #f)
+      catalog: (catalog : :t := DefaultOrgContractCatalog)
+      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
+      evidence: (evidence :~ list? := '()))
+  (let* ((canonical-path (normalize-confined-org-path "" source-path))
+         (active-leases (extract-org-active-leases before-org-text now))
+         (existing (find (lambda (l) (equal? (.ref l 'anchor-id) node-id)) active-leases)))
+    (if (and existing
+             (not (equal? (.ref existing 'owner-actor) from-actor-id))
+             (< (evidence-authority-rank proposer-role) (evidence-authority-rank 'user-intent)))
+      (.o (:: @ OrgWritebackReceipt.)
+          (accepted? := #f)
+          (changed? := #f)
+          (reason := 'unauthorized-lease-handover)
+          (source-path := canonical-path)
+          (proposer-role)
+          (edit-count := 0)
+          (before-digest := (compute-org-document-digest canonical-path before-org-text))
+          (after-digest := #f)
+          (next-org-text := #f)
+          (admission-receipt := #f)
+          (violations := (list (list 'unauthorized-lease-handover node-id (.ref existing 'owner-actor) from-actor-id)))
+          (diagnostics := "Non-owner handover below user-intent authority rejected fail-closed"))
+      (apply-governed-org-edits
+       canonical-path
+       before-org-text
+       (list (org-edit-upsert-properties
+              node-id
+              (list (cons "OWNER_ACTOR" next-actor-id)
+                    (cons "CLAIM_STATE" "claimed-active")
+                    (cons "CLAIM_LEASE_EPOCH" (number->string next-lease-epoch))
+                    (cons "CLAIM_HEARTBEAT_AT" (number->string now))
+                    (cons "CLAIM_TTL_SEC" (number->string ttl))
+                    (cons "CLAIM_WORKTREE" next-worktree)
+                    (cons "CUSTODY_OID" custody-oid))
+              #f))
+       source-resolver: source-resolver
+       catalog: catalog
+       proposer-role: proposer-role
+       evidence: evidence))))

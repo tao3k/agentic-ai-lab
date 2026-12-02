@@ -14,7 +14,7 @@
 ;;;   against the local SQLite/WAL substrate OR emits a Turso/Marlin substrate
 ;;;   envelope (`plan-turso-substrate-envelope`) for Marlin / `pyturso` handoff.
 
-(import (only-in :clan/poo/object .o .ref)
+(import (only-in :clan/poo/object .o .ref .slot? object?)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/runtime/durable-journal
                  journal-open
                  journal-close!
@@ -27,6 +27,13 @@
                  journal-commit!
                  journal-terminal!
                  journal-verify!)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
+                 normalize-confined-org-path)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/import-runtime
+                 read-confined-workspace-org-digest
+                 verify-workspace-org-cas-preconditions
+                 atomic-write-confined-org-file!
+                 commit-governed-org-writeback-to-workspace!)
         (only-in "../../journal-handoff.ss"
                  plan-trunk-journal-handoff
                  project-recovered-trunk-receipt)
@@ -39,6 +46,7 @@
         durable-trunk-close!
         durable-trunk-execute-handoff!
         durable-trunk-execute-marlin-dispatch!
+        durable-trunk-recover-org-writeback
         durable-trunk-commit-step!
         durable-trunk-recover)
 
@@ -92,32 +100,144 @@
    (plan-trunk-journal-handoff event-id event-payload trunk)))
 
 ;;; Execute a validated `MarlinDispatchEnvelope.` carrying a `journal-handoff`
-;;; against the local SQLite/Turso WAL substrate and emit a real verified
-;;; `MarlinExecutionReceipt.` (`journal-epoch`, `chain-head-hash`, `fencing-epoch`)
-;;; ready for pure `reconcile-marlin-execution-receipt`.
+;;; and/or `operation = 'commit-org-writeback` (Journal-First WAL + POSIX atomic
+;;; rename, Lean 4 Slice 65) against the local SQLite/Turso WAL substrate and
+;;; emit a real verified `MarlinExecutionReceipt.`.
 (def (durable-trunk-execute-marlin-dispatch!
       journal
       dispatch-envelope
       branch-outcomes: (branch-outcomes '())
-      executed-wave-ids: (executed-wave-ids '()))
+      executed-wave-ids: (executed-wave-ids '())
+      workspace-root: (workspace-root #f)
+      expected-import-digest: (expected-import-digest #f)
+      simulate-crash-before-disk-rename?: (simulate-crash-before-disk-rename? #f))
   (unless (marlin-dispatch-envelope? dispatch-envelope)
     (error "durable-trunk-execute-marlin-dispatch!: expected MarlinDispatchEnvelope." dispatch-envelope))
-  (let* ((intent (.ref dispatch-envelope 'journal-handoff))
+  (let* ((op (.ref dispatch-envelope 'operation))
+         (intent (.ref dispatch-envelope 'journal-handoff))
          (commit-res (if intent
                        (durable-trunk-execute-handoff! journal intent)
-                       #f))
-         (head-hash (journal-verify! journal))
-         (j-epoch (if commit-res (.ref commit-res 'journal-epoch) (journal-epoch journal))))
-    (make-marlin-execution-receipt
-     (.ref dispatch-envelope 'request-id)
-     (.ref dispatch-envelope 'task-id)
-     (.ref dispatch-envelope 'fencing-epoch)
-     status: 'ok
-     journal-epoch: j-epoch
-     chain-head-hash: head-hash
-     executed-wave-ids: executed-wave-ids
-     branch-outcomes: branch-outcomes
-     substrate: 'sqlite-turso)))
+                       #f)))
+    (if (eq? op 'commit-org-writeback)
+      (begin
+        (unless (string? workspace-root)
+          (error "durable-trunk-execute-marlin-dispatch!: commit-org-writeback requires workspace-root"))
+        (let* ((wb-handoff (and (.slot? dispatch-envelope 'org-writeback-handoff)
+                                (.ref dispatch-envelope 'org-writeback-handoff)))
+               ;; 1. Fail-Closed CAS + symlink + import-digest check BEFORE touching SQLite!
+               (pre (verify-workspace-org-cas-preconditions
+                     workspace-root wb-handoff
+                     expected-import-digest: expected-import-digest))
+               (canonical-rel (.ref pre 'canonical-rel))
+               (before-dig (.ref pre 'before-digest))
+               (after-dig (.ref pre 'after-digest))
+               (next-txt (.ref pre 'next-org-text))
+               (req-id (.ref dispatch-envelope 'request-id))
+               (state-key (string-append "graph-engine:org-writeback:" canonical-rel))
+               (ev-id (string-append "org-wb:" req-id))
+               (wb-record (.o (kind := 'agentic-ai-lab.graph-engine.durable-org-writeback-record.v1)
+                              (request-id := req-id)
+                              (task-id := (.ref dispatch-envelope 'task-id))
+                              (fencing-epoch := (.ref dispatch-envelope 'fencing-epoch))
+                              (source-path := canonical-rel)
+                              (before-digest := before-dig)
+                              (after-digest := after-dig)
+                              (next-org-text := next-txt)
+                              (status := 'journal-committed))))
+          ;; 2. Journal-First WAL commit (`PRAGMA synchronous=FULL`)
+          (journal-evidence! journal (string-append "ev:" ev-id) wb-record)
+          (journal-receive! journal ev-id (list 'commit-org-writeback canonical-rel before-dig after-dig))
+          (journal-begin! journal ev-id)
+          (journal-put! journal state-key wb-record)
+          (journal-commit! journal)
+          ;; 3. POSIX atomic rename onto confined workspace file (unless crash simulated)
+          (unless simulate-crash-before-disk-rename?
+            (commit-governed-org-writeback-to-workspace!
+             workspace-root wb-handoff
+             expected-import-digest: expected-import-digest))
+          (let ((head-hash (journal-verify! journal)))
+            (make-marlin-execution-receipt
+             req-id
+             (.ref dispatch-envelope 'task-id)
+             (.ref dispatch-envelope 'fencing-epoch)
+             status: (if simulate-crash-before-disk-rename?
+                       'journal-committed-pending-disk-rename
+                       'ok)
+             journal-epoch: (journal-epoch journal)
+             chain-head-hash: head-hash
+             executed-wave-ids: executed-wave-ids
+             branch-outcomes: branch-outcomes
+             substrate: 'sqlite-turso))))
+      (let* ((head-hash (journal-verify! journal))
+             (j-epoch (if commit-res (.ref commit-res 'journal-epoch) (journal-epoch journal))))
+        (make-marlin-execution-receipt
+         (.ref dispatch-envelope 'request-id)
+         (.ref dispatch-envelope 'task-id)
+         (.ref dispatch-envelope 'fencing-epoch)
+         status: 'ok
+         journal-epoch: j-epoch
+         chain-head-hash: head-hash
+         executed-wave-ids: executed-wave-ids
+         branch-outcomes: branch-outcomes
+         substrate: 'sqlite-turso)))))
+
+;;; Cold Journal-First Org Writeback Recovery (Lean 4 Slice 65 Section 2):
+;;; - `disk == after-digest`  -> `already-converged` (0 disk writes, idempotent!)
+;;; - `disk == before-digest` -> `rolled-forward-to-disk` (completes atomic rename!)
+;;; - `disk ∉ {before, after}` -> `external-workspace-drift-detected` (Fail-Closed, 0 overwrite!)
+(def (durable-trunk-recover-org-writeback journal (workspace-root : :string) (source-path : :string))
+  (let* ((head-hash (journal-verify! journal))
+         (canonical-rel (normalize-confined-org-path "" source-path))
+         (state-key (string-append "graph-engine:org-writeback:" canonical-rel))
+         (wb-record (journal-get journal state-key)))
+    (let-values (((_c _fp _live-txt live-dig)
+                  (read-confined-workspace-org-digest workspace-root canonical-rel)))
+      (cond
+       ((not wb-record)
+        (.o (kind := 'agentic-ai-lab.graph-engine.org-writeback-recovery-receipt.v1)
+            (recovered? := #t)
+            (recovery-action := 'no-pending-writeback)
+            (source-path := canonical-rel)
+            (disk-digest := live-dig)
+            (expected-before-digest := #f)
+            (expected-after-digest := #f)
+            (journal-epoch := (journal-epoch journal))
+            (chain-head-hash := head-hash)))
+       ((equal? live-dig (.ref wb-record 'after-digest))
+        (.o (kind := 'agentic-ai-lab.graph-engine.org-writeback-recovery-receipt.v1)
+            (recovered? := #t)
+            (recovery-action := 'already-converged)
+            (source-path := canonical-rel)
+            (disk-digest := live-dig)
+            (expected-before-digest := (.ref wb-record 'before-digest))
+            (expected-after-digest := (.ref wb-record 'after-digest))
+            (journal-epoch := (journal-epoch journal))
+            (chain-head-hash := head-hash)))
+       ((equal? live-dig (.ref wb-record 'before-digest))
+        (let ((commit-res (atomic-write-confined-org-file!
+                           workspace-root
+                           canonical-rel
+                           (.ref wb-record 'next-org-text)
+                           (.ref wb-record 'after-digest))))
+          (.o (kind := 'agentic-ai-lab.graph-engine.org-writeback-recovery-receipt.v1)
+              (recovered? := #t)
+              (recovery-action := 'rolled-forward-to-disk)
+              (source-path := canonical-rel)
+              (disk-digest := (.ref commit-res 'after-digest))
+              (expected-before-digest := (.ref wb-record 'before-digest))
+              (expected-after-digest := (.ref wb-record 'after-digest))
+              (journal-epoch := (journal-epoch journal))
+              (chain-head-hash := head-hash))))
+       (else
+        (.o (kind := 'agentic-ai-lab.graph-engine.org-writeback-recovery-receipt.v1)
+            (recovered? := #f)
+            (recovery-action := 'external-workspace-drift-detected)
+            (source-path := canonical-rel)
+            (disk-digest := live-dig)
+            (expected-before-digest := (.ref wb-record 'before-digest))
+            (expected-after-digest := (.ref wb-record 'after-digest))
+            (journal-epoch := (journal-epoch journal))
+            (chain-head-hash := head-hash)))))))
 
 (def (durable-trunk-recover journal task-flow-registry: (task-flow-registry '()))
   (let* ((head-hash (journal-verify! journal))

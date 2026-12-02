@@ -21,6 +21,11 @@ import «57-obligation-fixpoint-reconciler»
 import «58-delegation-attenuation-and-cedar-toctou-fence»
 import «59-graph-engine-convergent-tree-and-apex-join»
 import «60-unified-cyclic-scc-and-durable-tree-recovery»
+import «61-org-context-obligation-fusion-and-authority-floor»
+import «62-org-import-dag-contract-closure-and-agent-mutation»
+import «63-org-edit-writeback-and-discharge-backed-transitions»
+import «64-concurrent-worktree-org-writeback-and-import-epoch-consistency»
+import «65-journal-org-atomic-writeback-and-cold-recovery»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -252,6 +257,11 @@ structure QuintBoundaryGuardFlags where
   revokedDelegationBlocked : Bool
   branchDirectFinalizationBlocked : Bool
   ungovernedCycleBlocked : Bool
+  modelClaimBelowFloorBlocked : Bool
+  pathEscapeAndDowngradeBlocked : Bool
+  prematureDoneBlocked : Bool
+  concurrentOverlapBlocked : Bool
+  dualWriteRecoverySound : Bool
 
 def projectToQuintGuardFlags {HId Payload Digest : Type}
     (omittedIds : List HId)
@@ -311,6 +321,24 @@ def projectToQuintGuardFlags {HId Payload Digest : Type}
   ungovernedCycleBlocked :=
     !(UnifiedCyclicSccAndDurableRecovery.admitSccExecution
       { isCyclic := true, hasContract := false, cedarGrantLive := true })
+  modelClaimBelowFloorBlocked :=
+    !(OrgContextObligationFusion.evidenceSatisfies .observedFact
+      { tier := .modelProposal, endorsed := true, retracted := false })
+  pathEscapeAndDowngradeBlocked :=
+    (OrgImportAndAgentMutation.confinedOrgPath false false [.parent, .normal "secret.org"]).isNone
+  prematureDoneBlocked :=
+    !(OrgEditWritebackAndTransitions.admitTodoTransition
+      .modelProposal .observedFact .todo .done false)
+  concurrentOverlapBlocked :=
+    !(ConcurrentWorktreeOrgWriteback.admitConcurrentPair
+      (fun a b => a == b) ["sec-a"] ["sec-a"]).isOk
+  dualWriteRecoverySound :=
+    (JournalOrgAtomicWritebackAndRecovery.recoverWorkspaceFromJournal
+      (.committed { sourcePath := "work.org", beforeDigest := "d0", afterDigest := "d1" })
+      "d0" == .rolledForward "d1") &&
+    (JournalOrgAtomicWritebackAndRecovery.recoverWorkspaceFromJournal
+      (.committed { sourcePath := "work.org", beforeDigest := "d0", afterDigest := "d1" })
+      "rogue" == .tamperDriftBlocked "rogue")
 
 theorem leanToQuintBoundaryQuotient_sound {HId Payload Digest : Type}
     (omittedIds : List HId)
@@ -336,7 +364,12 @@ theorem leanToQuintBoundaryQuotient_sound {HId Payload Digest : Type}
     q.rawReactToolCallRejected = true ∧
     q.revokedDelegationBlocked = true ∧
     q.branchDirectFinalizationBlocked = true ∧
-    q.ungovernedCycleBlocked = true := by
+    q.ungovernedCycleBlocked = true ∧
+    q.modelClaimBelowFloorBlocked = true ∧
+    q.pathEscapeAndDowngradeBlocked = true ∧
+    q.prematureDoneBlocked = true ∧
+    q.concurrentOverlapBlocked = true ∧
+    q.dualWriteRecoverySound = true := by
   dsimp [projectToQuintGuardFlags]
   refine ⟨omissionFlag_true_iff_nonempty_gap omittedIds, beq_iff_eq, ?_, rfl,
           ScopedDetourFunflowConcurrentContext.pureCAS_admitted_without_exhaustiveness,
@@ -347,6 +380,11 @@ theorem leanToQuintBoundaryQuotient_sound {HId Payload Digest : Type}
             ([] : List (Nat × Nat)) 1 1 rfl,
           by simp [YuanxuC4ProfileConvergence.explicitVeto_dominates_implied],
           by simp [DurableWorkEngineCoreChallenge.unclosedAttempt_blocks_autoArchive_fail_closed],
+          rfl,
+          rfl,
+          rfl,
+          rfl,
+          rfl,
           rfl,
           rfl,
           rfl,

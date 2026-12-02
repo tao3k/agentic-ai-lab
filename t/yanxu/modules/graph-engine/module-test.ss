@@ -44,6 +44,8 @@
       (check (procedure? (.get scope reconcile-concurrent-org-writebacks)) => #t)
       (check (procedure? (.get scope propagate-upstream-org-change)) => #t)
       (check (procedure? (.get scope can-archive-org-governed-actor?)) => #t)
+      (check (procedure? (.get scope governed-durable-org-claim-writeback)) => #t)
+      (check (procedure? (.get scope governed-durable-org-handover-writeback)) => #t)
       (check (procedure? (.get scope make-governed-context-trunk)) => #t)
       (check (procedure? (.get scope make-org-driven-governed-trunk)) => #t)
       (check (procedure? (.get scope condense-graph-sccs)) => #t)

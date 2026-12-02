@@ -24,6 +24,8 @@
         (only-in :std/error exception->string)
         (only-in :std/list/list every filter find)
         (only-in :std/string/misc string-trim)
+        (only-in :tao3k/yuanxu/ops/progress
+                 current-execution-progress-check)
         (only-in :orgize/languages/org/modules/org-elements/values
                  org-element-graph-records org-element-graph-field-of)
         (only-in :orgize/languages/org/modules/org-elements/query
@@ -146,6 +148,12 @@
      (else
       (with-catch
        (lambda (exn)
+         ;; Never swallow authoritative Yuanxu watchdog stops or fatal runtime interrupts!
+         (let ((check! (current-execution-progress-check)))
+           (when (procedure? check!) (check!)))
+         (when (or (heap-overflow-exception? exn)
+                   (terminated-thread-exception? exn))
+           (raise exn))
          (let ((diag (exception->string exn)))
            (.o (:: @ OrgWritebackReceipt.)
                (accepted? := #f)

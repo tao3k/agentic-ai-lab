@@ -301,6 +301,7 @@
         (check (.ref rec-ab 'accepted?) => #t)
         (check (.ref rec-ab 'reason) => 'org-fleet-rebase-admitted)
         (check (.ref rec-ab 'applied-actor-ids) => '("agent/backend" "agent/frontend"))
+        (check (.ref rec-ba 'reason) => 'org-fleet-rebase-admitted)
         (check (.ref rec-ba 'accepted?) => #t)
         ;; Exact commutativity / canonical determinism across submission permutations!
         (check (.ref rec-ab 'after-digest) => (.ref rec-ba 'after-digest))
