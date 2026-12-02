@@ -134,7 +134,9 @@
                (next-txt (.ref pre 'next-org-text))
                (req-id (.ref dispatch-envelope 'request-id))
                (state-key (string-append "graph-engine:org-writeback:" canonical-rel))
-               (ev-id (string-append "org-wb:" req-id))
+               (ev-id (string-append "org-wb:" req-id
+                                     ":" (number->string (journal-epoch journal))
+                                     ":" after-dig))
                (wb-record (.o (kind := 'agentic-ai-lab.graph-engine.durable-org-writeback-record.v1)
                               (request-id := req-id)
                               (task-id := (.ref dispatch-envelope 'task-id))
@@ -152,9 +154,12 @@
           (journal-commit! journal)
           ;; 3. POSIX atomic rename onto confined workspace file (unless crash simulated)
           (unless simulate-crash-before-disk-rename?
-            (commit-governed-org-writeback-to-workspace!
-             workspace-root wb-handoff
-             expected-import-digest: expected-import-digest))
+            (let-values (((_c _fp _live-txt live-dig)
+                          (read-confined-workspace-org-digest workspace-root canonical-rel)))
+              (unless (equal? live-dig before-dig)
+                (error "Workspace Org file drifted between WAL commit and atomic rename"
+                       canonical-rel before-dig live-dig))
+              (atomic-write-confined-org-file! workspace-root canonical-rel next-txt after-dig)))
           (let ((head-hash (journal-verify! journal)))
             (make-marlin-execution-receipt
              req-id

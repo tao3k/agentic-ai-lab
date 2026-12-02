@@ -70,6 +70,7 @@
         agent-org-admission-receipt?
         org-context->obligation-graph
         fused-ascent-reconcile-and-disclose
+        compiled-graph-matches-entry-text?
         admit-agent-org-document
         admit-agent-org-mutation)
 
@@ -618,6 +619,16 @@
      (.ref before-og 'obligations))
     (reverse violations)))
 
+;;; Verifies exact content identity between an already-compiled
+;;; `OrgCompiledContextGraph.` and `(canonical-path, entry-text)` so callers
+;;; may reuse baseline compilation strictly Fail-Closed (never trusting stale graphs).
+(def (compiled-graph-matches-entry-text? ccg (canonical-path : :string) (entry-text : :string)) => :boolean
+  (and (org-compiled-context-graph? ccg)
+       (let* ((eg (.ref ccg 'org-element-graph))
+              (pairs (and (object? eg) (.slot? eg 'source-texts) (.ref eg 'source-texts)))
+              (entry (and (list? pairs) (assoc canonical-path pairs))))
+         (and entry (equal? (cdr entry) entry-text)))))
+
 ;;; Admits an Agent-proposed modification `(before-org-text -> after-org-text)`
 ;;; enforcing universal Org Contract confirmation AND Slice 62's monotonic
 ;;; anti-downgrade invariants parameterized by `proposer-role`.
@@ -633,19 +644,35 @@
       cut: (cut : :fixnum := 1)
       evidence: (evidence :~ list? := '())
       case-signals: (case-signals :~ list? := '())
-      extra-contract-definitions: (extra-contract-definitions :~ list? := '()))
-  (let ((before-res
-         (admit-agent-org-document
-          source-path before-org-text
-          source-resolver: source-resolver
-          catalog: catalog
-          proposer-role: proposer-role
-          allow-stage1-repair?: #f
-          generation: generation
-          cut: cut
-          evidence: evidence
-          case-signals: case-signals
-          extra-contract-definitions: extra-contract-definitions)))
+      extra-contract-definitions: (extra-contract-definitions :~ list? := '())
+      before-compiled-graph: (before-compiled-graph : :t := #f))
+  (let* ((canonical-path (normalize-confined-org-path "" source-path))
+         (reuse-before?
+          (compiled-graph-matches-entry-text? before-compiled-graph canonical-path before-org-text))
+         (before-res
+          (if reuse-before?
+            (.o (:: @ AgentOrgAdmissionReceipt.)
+                (accepted? := #t)
+                (reason := 'agent-org-document-reused-verified-baseline)
+                (source-path := canonical-path)
+                (proposer-role)
+                (violations := '())
+                (import-graph := (opt-ref before-compiled-graph 'import-graph #f))
+                (compiled-context-graph := before-compiled-graph)
+                (fused-disclosure := #f)
+                (diagnostics := #f)
+                (document-digest := (digest (list 'agent-org-doc.v1 canonical-path before-org-text))))
+            (admit-agent-org-document
+             source-path before-org-text
+             source-resolver: source-resolver
+             catalog: catalog
+             proposer-role: proposer-role
+             allow-stage1-repair?: #f
+             generation: generation
+             cut: cut
+             evidence: evidence
+             case-signals: case-signals
+             extra-contract-definitions: extra-contract-definitions))))
     (if (not (.ref before-res 'accepted?))
       (.o (:: @ AgentOrgAdmissionReceipt.)
           (accepted? := #f)

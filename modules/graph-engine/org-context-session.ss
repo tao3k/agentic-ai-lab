@@ -1,0 +1,406 @@
+;;; -*- Gerbil -*-
+;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+;;; Pure Org-as-Context Session Engine & POO-Free Wire / JSON Projection
+;;; (`modules/graph-engine/org-context-session.ss`).
+;;;
+;;; INVARIANT: 100% PURE functional / POO — ZERO disk I/O, ZERO SQLite
+;;; (Yuanxu INV-6 compliant; real confined filesystem & WAL execution lives in
+;;; optional `features/sqlite-turso/org-workspace-host.ss`).
+;;;
+;;; Unifies Stages 1–5 behind one cohesive immutable session abstraction:
+;;;   1. `open-org-context-session`: resolves `OrgImportGraph.`, compiles
+;;;      `ObligationGraph.`, and runs single-pass fused `gerbil-ascent`
+;;;      `ObligationGraph × DisclosureGraph` solving.
+;;;   2. `org-context-session-with-evidence` / `org-context-session-with-signals`:
+;;;      advances cut / evidence / focus / case-signals immutably and re-solves.
+;;;   3. `org-context-session-apply-edits` / `org-context-session-project-frontier`:
+;;;      runs parser-verified Orgize `org-edit` writebacks gated by universal
+;;;      contracts + Slice 62 anti-downgrade + Slice 63 discharge-backed `DONE`,
+;;;      emitting inert `marlin-handoff` payloads (`runtime-executed?: #f`).
+;;;   4. `org-context-session->wire-alist` & `org-context-session->json-string`:
+;;;      flat POO-free wire alist & native `:std/encoding/json` projection for
+;;;      CLI, IDE, and `marlin-agent-core` host consumers.
+
+(import (only-in :clan/poo/object .def .o .ref .slot? object?)
+        (only-in :clan/poo/type Type. define-type)
+        (only-in :std/encoding/json json->string)
+        (only-in :std/list/list every find)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
+                 agentic-ai-lab-ai-agentic-context-trust-role?)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
+                 DefaultOrgContractCatalog)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
+                 org-import-graph?
+                 normalize-confined-org-path)
+        "obligation-graph.ss"
+        "org-context-compiler.ss"
+        "org-context-writeback.ss"
+        "org-fleet-coordinator.ss")
+
+(export OrgContextSession.
+        OrgContextSessionType
+        org-context-session?
+        open-org-context-session
+        org-context-session-with-evidence
+        org-context-session-with-signals
+        org-context-session-apply-edits
+        org-context-session-project-frontier
+        org-context-session-advance-from-writeback
+        org-context-session->wire-alist
+        org-context-session->json-string)
+
+(def (opt-ref obj key default)
+  (if (and (object? obj) (.slot? obj key))
+    (.ref obj key)
+    default))
+
+(.def OrgContextSession.
+  (kind := 'agentic-ai-lab.graph-engine.org-context-session.v1)
+  (action-authorized? := #f))
+
+(def (org-context-session? v) => :boolean
+  (and (object? v)
+       (every (lambda (k) (.slot? v k))
+              '(kind entry-path entry-org-text entry-doc-digest
+                import-graph compiled-context-graph fused-disclosure
+                source-resolver catalog extra-contract-definitions
+                evidence case-signals focus-property-ids
+                defeater-property-ids drill-downs cut generation
+                action-authorized?))
+       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-context-session.v1)
+       (string? (.ref v 'entry-path))
+       (string? (.ref v 'entry-org-text))
+       (string? (.ref v 'entry-doc-digest))
+       (org-compiled-context-graph? (.ref v 'compiled-context-graph))
+       (fused-reconcile-disclosure? (.ref v 'fused-disclosure))
+       (exact-integer? (.ref v 'cut))
+       (exact-integer? (.ref v 'generation))
+       (eq? (.ref v 'action-authorized?) #f)))
+
+(define-type (OrgContextSessionType @ Type.)
+  .element?: org-context-session?)
+
+(def (resolve-entry-text-from-import-graph (ig :~ org-import-graph?)) => :string
+  (let* ((entry (.ref ig 'entry-path))
+         (cut (find (lambda (c) (equal? (.ref c 'identity) entry))
+                    (.ref ig 'ordered-cuts))))
+    (unless cut
+      (error "OrgImportGraph missing entry cut" entry))
+    (.ref cut 'source)))
+
+;;; Opens a pure immutable `OrgContextSession.` from either an `OrgImportGraph.`
+;;; or `(entry-path, entry-org-text, source-resolver:)`, executing full contract
+;;; confirmation, `ObligationGraph.` compilation, and fused `gerbil-ascent` solve.
+(def (open-org-context-session
+      (entry-path : :string)
+      entry-org-text: (entry-org-text :? :string := #f)
+      import-graph: (import-graph : :t := #f)
+      source-resolver: (source-resolver : :t := #f)
+      catalog: (catalog : :t := DefaultOrgContractCatalog)
+      extra-contract-definitions: (extra-contract-definitions :~ list? := '())
+      evidence: (evidence :~ list? := '())
+      case-signals: (case-signals :~ list? := '())
+      focus-property-ids: (focus-property-ids :~ list? := '())
+      defeater-property-ids: (defeater-property-ids :~ list? := '())
+      drill-downs: (drill-downs :~ list? := '())
+      cut: (cut : :fixnum := 1)
+      generation: (generation : :fixnum := 1)
+      cedar-grant-live?: (cedar-grant-live? : :boolean := #t)
+      mcp-manifest-healthy?: (mcp-manifest-healthy? : :boolean := #t))
+  (let* ((canonical-entry (normalize-confined-org-path "" entry-path))
+         (input-source
+          (cond
+           ((org-import-graph? import-graph) import-graph)
+           ((string? entry-org-text) entry-org-text)
+           ((procedure? source-resolver) (source-resolver canonical-entry))
+           (else (error "open-org-context-session requires entry-org-text, import-graph, or source-resolver"
+                        canonical-entry))))
+         (compiled
+          (org-context->obligation-graph
+           input-source
+           graph-id: (string-append "session:" canonical-entry)
+           source-id: canonical-entry
+           generation: generation
+           catalog: catalog
+           source-resolver: source-resolver
+           extra-contract-definitions: extra-contract-definitions
+           cut: cut
+           evidence: evidence
+           cedar-grant-live?: cedar-grant-live?
+           mcp-manifest-healthy?: mcp-manifest-healthy?))
+         (ig (or (and (org-import-graph? import-graph) import-graph)
+                 (.ref compiled 'import-graph)))
+         (effective-entry-text
+          (cond
+           ((string? entry-org-text) entry-org-text)
+           ((org-import-graph? ig) (resolve-entry-text-from-import-graph ig))
+           ((string? input-source) input-source)
+           (else (error "Unable to resolve entry Org text for session" canonical-entry))))
+         (entry-dig (compute-org-document-digest canonical-entry effective-entry-text))
+         (fused
+          (fused-ascent-reconcile-and-disclose
+           compiled
+           focus-property-ids: focus-property-ids
+           defeater-property-ids: defeater-property-ids
+           drill-downs: drill-downs
+           case-signals: case-signals)))
+    (.o (:: @ OrgContextSession.)
+        (entry-path := canonical-entry)
+        (entry-org-text := effective-entry-text)
+        (entry-doc-digest := entry-dig)
+        (import-graph := ig)
+        (compiled-context-graph := compiled)
+        (fused-disclosure := fused)
+        (source-resolver)
+        (catalog)
+        (extra-contract-definitions)
+        (evidence)
+        (case-signals)
+        (focus-property-ids)
+        (defeater-property-ids)
+        (drill-downs)
+        (cut)
+        (generation))))
+
+(def (re-solve-session
+      (session :~ org-context-session?)
+      next-og
+      next-evidence
+      next-signals
+      next-focus
+      next-defeaters
+      next-drills
+      (next-cut : :fixnum))
+  (let* ((ccg (.ref session 'compiled-context-graph))
+         (fused (fused-ascent-reconcile-and-disclose
+                 ccg
+                 obligation-graph: next-og
+                 focus-property-ids: next-focus
+                 defeater-property-ids: next-defeaters
+                 drill-downs: next-drills
+                 case-signals: next-signals)))
+    (.o (:: @ session)
+        (fused-disclosure := fused)
+        (evidence := next-evidence)
+        (case-signals := next-signals)
+        (focus-property-ids := next-focus)
+        (defeater-property-ids := next-defeaters)
+        (drill-downs := next-drills)
+        (cut := next-cut))))
+
+;;; Appends verified `EvidenceFact.` items to `session`, increments `cut`, and
+;;; re-solves the fused `gerbil-ascent` `ObligationGraph × DisclosureGraph`.
+(def (org-context-session-with-evidence
+      (session :~ org-context-session?)
+      (new-evidence :~ list?))
+  (let* ((next-cut (+ (.ref session 'cut) 1))
+         (cur-og (.ref (.ref session 'fused-disclosure) 'obligation-graph))
+         (next-og
+          (let loop ((rest new-evidence) (g cur-og))
+            (if (null? rest)
+              (obligation-graph-apply-event g (.o (event-kind := 'advance-cut) (cut := next-cut)))
+              (loop (cdr rest) (obligation-graph-with-evidence g (car rest)))))))
+    (re-solve-session
+     session
+     next-og
+     (.ref next-og 'evidence)
+     (.ref session 'case-signals)
+     (.ref session 'focus-property-ids)
+     (.ref session 'defeater-property-ids)
+     (.ref session 'drill-downs)
+     next-cut)))
+
+;;; Updates progressive disclosure focus, drill-downs, or symbolic `case-signals`
+;;; and re-solves the fused `gerbil-ascent` `DisclosureGraph`.
+(def (org-context-session-with-signals
+      (session :~ org-context-session?)
+      case-signals: (case-signals : :t := 'keep)
+      focus-property-ids: (focus-property-ids : :t := 'keep)
+      defeater-property-ids: (defeater-property-ids : :t := 'keep)
+      drill-downs: (drill-downs : :t := 'keep))
+  (let ((next-signals (if (eq? case-signals 'keep) (.ref session 'case-signals) case-signals))
+        (next-focus (if (eq? focus-property-ids 'keep) (.ref session 'focus-property-ids) focus-property-ids))
+        (next-defeaters (if (eq? defeater-property-ids 'keep) (.ref session 'defeater-property-ids) defeater-property-ids))
+        (next-drills (if (eq? drill-downs 'keep) (.ref session 'drill-downs) drill-downs))
+        (cur-og (.ref (.ref session 'fused-disclosure) 'obligation-graph)))
+    (re-solve-session
+     session
+     cur-og
+     (.ref session 'evidence)
+     next-signals
+     next-focus
+     next-defeaters
+     next-drills
+     (.ref session 'cut))))
+
+(def (org-context-session-advance-from-writeback
+      (session :~ org-context-session?)
+      (wb :~ org-writeback-receipt?))
+  (if (and (.ref wb 'accepted?) (string? (.ref wb 'next-org-text)))
+    (let* ((next-txt (.ref wb 'next-org-text))
+           (next-gen (+ (.ref session 'generation) 1))
+           (adm (.ref wb 'admission-receipt))
+           (next-ig (and (object? adm) (opt-ref adm 'import-graph #f)))
+           (next-ccg (and (object? adm) (opt-ref adm 'compiled-context-graph #f)))
+           (adm-fused (and (object? adm) (opt-ref adm 'fused-disclosure #f)))
+           (default-focus? (and (null? (.ref session 'focus-property-ids))
+                                (null? (.ref session 'defeater-property-ids))
+                                (null? (.ref session 'drill-downs))))
+           (next-fused
+            (cond
+             ((and default-focus? (fused-reconcile-disclosure? adm-fused))
+              adm-fused)
+             ((org-compiled-context-graph? next-ccg)
+              (fused-ascent-reconcile-and-disclose
+               next-ccg
+               focus-property-ids: (.ref session 'focus-property-ids)
+               defeater-property-ids: (.ref session 'defeater-property-ids)
+               drill-downs: (.ref session 'drill-downs)
+               case-signals: (.ref session 'case-signals)))
+             (else (.ref session 'fused-disclosure))))
+           (next-cut (.ref (.ref next-fused 'obligation-graph) 'cut)))
+      (.o (:: @ session)
+          (entry-org-text := next-txt)
+          (entry-doc-digest := (.ref wb 'after-digest))
+          (import-graph := (or next-ig (.ref session 'import-graph)))
+          (compiled-context-graph := (or next-ccg (.ref session 'compiled-context-graph)))
+          (fused-disclosure := next-fused)
+          (generation := next-gen)
+          (cut := next-cut)))
+    session))
+
+;;; Applies official Orgize `org-edit-op?` operations to `session` via
+;;; `apply-governed-org-edits` (enforcing full contracts + Slice 62 + Slice 63).
+(def (org-context-session-apply-edits
+      (session :~ org-context-session?)
+      (edit-ops :~ list?)
+      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'model-proposal))
+  (let* ((wb (apply-governed-org-edits
+              (.ref session 'entry-path)
+              (.ref session 'entry-org-text)
+              edit-ops
+              source-resolver: (.ref session 'source-resolver)
+              catalog: (.ref session 'catalog)
+              proposer-role: proposer-role
+              generation: (.ref session 'generation)
+              cut: (.ref session 'cut)
+              evidence: (.ref session 'evidence)
+              case-signals: (.ref session 'case-signals)
+              extra-contract-definitions: (.ref session 'extra-contract-definitions)
+              before-compiled-graph: (.ref session 'compiled-context-graph)))
+         (ok? (.ref wb 'accepted?))
+         (next-session (if ok? (org-context-session-advance-from-writeback session wb) session))
+         (handoff (and ok? (org-writeback-receipt->marlin-handoff wb))))
+    (.o (kind := 'agentic-ai-lab.graph-engine.org-context-session-edit-result.v1)
+        (accepted? := ok?)
+        (changed? := (.ref wb 'changed?))
+        (reason := (.ref wb 'reason))
+        (session := next-session)
+        (writeback-receipt := wb)
+        (marlin-handoff := handoff)
+        (action-authorized? := #f))))
+
+;;; Idempotently projects `session`'s solved frontier onto its owned entry Org
+;;; document via `project-frontier-to-org-edits` (Slice 63).
+(def (org-context-session-project-frontier
+      (session :~ org-context-session?)
+      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact))
+  (let* ((wb (project-frontier-to-org-edits
+              (.ref session 'fused-disclosure)
+              (.ref session 'entry-path)
+              (.ref session 'entry-org-text)
+              source-resolver: (.ref session 'source-resolver)
+              catalog: (.ref session 'catalog)
+              proposer-role: proposer-role
+              generation: (.ref session 'generation)
+              case-signals: (.ref session 'case-signals)
+              extra-contract-definitions: (.ref session 'extra-contract-definitions)
+              before-compiled-graph: (.ref session 'compiled-context-graph)))
+         (ok? (.ref wb 'accepted?))
+         (next-session (if (and ok? (.ref wb 'changed?))
+                         (org-context-session-advance-from-writeback session wb)
+                         session))
+         (handoff (and ok? (org-writeback-receipt->marlin-handoff wb))))
+    (.o (kind := 'agentic-ai-lab.graph-engine.org-context-session-edit-result.v1)
+        (accepted? := ok?)
+        (changed? := (.ref wb 'changed?))
+        (reason := (.ref wb 'reason))
+        (session := next-session)
+        (writeback-receipt := wb)
+        (marlin-handoff := handoff)
+        (action-authorized? := #f))))
+
+;;; Flat, POO-free wire alist projection for CLI, IDE, and Marlin C-ABI consumers.
+(def (org-context-session->wire-alist (session :~ org-context-session?))
+  (let* ((ig (.ref session 'import-graph))
+         (fused (.ref session 'fused-disclosure))
+         (frontier (.ref fused 'frontier))
+         (dg (.ref fused 'disclosure-graph))
+         (discharged (map (lambda (o) (.ref o 'obligation-id))
+                          (.ref frontier 'discharged-obligations)))
+         (unsatisfied (map (lambda (o) (.ref o 'obligation-id))
+                           (.ref frontier 'unsatisfied-obligations)))
+         (blocked (map (lambda (o) (.ref o 'obligation-id))
+                       (.ref frontier 'blocked-on-human-obligations)))
+         (raw-facets (opt-ref dg 'triggeredFacets '()))
+         (facets
+          (map (lambda (f)
+                 (cond
+                  ((and (object? f) (.slot? f 'facetId))
+                   (let ((fid (.ref f 'facetId)))
+                     (if (symbol? fid) (symbol->string fid) fid)))
+                  ((symbol? f) (symbol->string f))
+                  (else f)))
+               raw-facets))
+         (facet-instructions
+          (map (lambda (f)
+                 (if (object? f)
+                   (let* ((fid (opt-ref f 'facetId ""))
+                          (fid-str (if (symbol? fid) (symbol->string fid) fid))
+                          (instr (opt-ref f 'flashInstruction "")))
+                     (list fid-str instr))
+                   (list (if (symbol? f) (symbol->string f) f) "")))
+               raw-facets))
+         (ordered-paths (if (org-import-graph? ig)
+                          (.ref ig 'ordered-paths)
+                          (list (.ref session 'entry-path))))
+         (imp-dig (if (org-import-graph? ig)
+                    (.ref ig 'import-digest)
+                    (.ref session 'entry-doc-digest))))
+    (list
+     (cons 'schema 'agentic-ai-lab.graph-engine.org-context-session-wire.v1)
+     (cons 'entry-path (.ref session 'entry-path))
+     (cons 'entry-doc-digest (.ref session 'entry-doc-digest))
+     (cons 'import-digest imp-dig)
+     (cons 'ordered-paths ordered-paths)
+     (cons 'cut (.ref session 'cut))
+     (cons 'generation (.ref session 'generation))
+     (cons 'frontier-mode (.ref frontier 'frontier-mode))
+     (cons 'governance-healthy? (.ref frontier 'governance-healthy?))
+     (cons 'discharged-obligation-ids discharged)
+     (cons 'unsatisfied-obligation-ids unsatisfied)
+     (cons 'blocked-obligation-ids blocked)
+     (cons 'triggered-facets facets)
+     (cons 'triggered-facet-instructions facet-instructions)
+     (cons 'max-disclosure-depth (.ref fused 'max-disclosure-depth))
+     (cons 'rendered-progressive-org (.ref fused 'rendered-progressive-org))
+     (cons 'action-authorized? #f))))
+
+(def (wire-value->json-datum v)
+  (cond
+   ((object? v) (error "POO object leaked into OrgContextSession JSON wire datum" v))
+   ((symbol? v) (symbol->string v))
+   ((list? v) (map wire-value->json-datum v))
+   (else v)))
+
+;;; Canonical JSON serialization via official `:std/encoding/json` `json->string`.
+(def (org-context-session->json-string (session :~ org-context-session?)) => :string
+  (let* ((alist (org-context-session->wire-alist session))
+         (tbl (list->hash-table
+               (map (lambda (kv)
+                      (cons (symbol->string (car kv))
+                            (wire-value->json-datum (cdr kv))))
+                    alist))))
+    (json->string tbl)))

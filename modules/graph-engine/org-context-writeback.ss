@@ -104,7 +104,8 @@
       cut: (cut : :fixnum := 1)
       evidence: (evidence :~ list? := '())
       case-signals: (case-signals :~ list? := '())
-      extra-contract-definitions: (extra-contract-definitions :~ list? := '()))
+      extra-contract-definitions: (extra-contract-definitions :~ list? := '())
+      before-compiled-graph: (before-compiled-graph : :t := #f))
   (let ((before-dig (digest (list 'org-writeback-doc.v1 source-path before-org-text))))
     (cond
      ((not (every org-edit-op? edit-ops))
@@ -122,16 +123,31 @@
           (violations := (list (list 'invalid-org-edit-op "Every edit must be an official Orgize org-edit-op")))
           (diagnostics := "Non-OrgEditOp rejected fail-closed")))
      ((null? edit-ops)
-      (let ((adm (admit-agent-org-document
-                  source-path before-org-text
-                  source-resolver: source-resolver
-                  catalog: catalog
-                  proposer-role: proposer-role
-                  generation: generation
-                  cut: cut
-                  evidence: evidence
-                  case-signals: case-signals
-                  extra-contract-definitions: extra-contract-definitions)))
+      (let* ((canonical-path (normalize-confined-org-path "" source-path))
+             (reuse-before?
+              (compiled-graph-matches-entry-text? before-compiled-graph canonical-path before-org-text))
+             (adm
+              (if reuse-before?
+                (.o (:: @ AgentOrgAdmissionReceipt.)
+                    (accepted? := #t)
+                    (reason := 'agent-org-document-reused-verified-baseline)
+                    (source-path := canonical-path)
+                    (proposer-role)
+                    (violations := '())
+                    (import-graph := (opt-ref before-compiled-graph 'import-graph #f))
+                    (compiled-context-graph := before-compiled-graph)
+                    (fused-disclosure := #f)
+                    (diagnostics := #f))
+                (admit-agent-org-document
+                 source-path before-org-text
+                 source-resolver: source-resolver
+                 catalog: catalog
+                 proposer-role: proposer-role
+                 generation: generation
+                 cut: cut
+                 evidence: evidence
+                 case-signals: case-signals
+                 extra-contract-definitions: extra-contract-definitions))))
         (.o (:: @ OrgWritebackReceipt.)
             (accepted? := (.ref adm 'accepted?))
             (changed? := #f)
@@ -181,7 +197,8 @@
                       cut: cut
                       evidence: evidence
                       case-signals: case-signals
-                      extra-contract-definitions: extra-contract-definitions))
+                      extra-contract-definitions: extra-contract-definitions
+                      before-compiled-graph: before-compiled-graph))
                 (ok? (.ref adm 'accepted?)))
            (.o (:: @ OrgWritebackReceipt.)
                (accepted? := ok?)
@@ -209,7 +226,8 @@
       proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
       generation: (generation : :fixnum := 1)
       case-signals: (case-signals :~ list? := '())
-      extra-contract-definitions: (extra-contract-definitions :~ list? := '()))
+      extra-contract-definitions: (extra-contract-definitions :~ list? := '())
+      before-compiled-graph: (before-compiled-graph : :t := #f))
   (let* ((canonical-entry (normalize-confined-org-path "" entry-path))
          (og (.ref fused-disclosure 'obligation-graph))
          (frontier (.ref fused-disclosure 'frontier))
@@ -278,7 +296,8 @@
      cut: cut-val
      evidence: (.ref og 'evidence)
      case-signals: case-signals
-     extra-contract-definitions: extra-contract-definitions)))
+     extra-contract-definitions: extra-contract-definitions
+     before-compiled-graph: before-compiled-graph)))
 
 ;;; Pure flat wire / 8-slot rooted C-ABI projection for `marlin-agent-core`
 ;;; host writeback (`runtime-executed?: #f`, `handoff-required?: #t`):

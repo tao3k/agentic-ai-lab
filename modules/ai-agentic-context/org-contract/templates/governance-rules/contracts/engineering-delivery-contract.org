@@ -1,0 +1,64 @@
+:PROPERTIES:
+:ID: engineering-delivery-contract-root
+:CONTRACT_ID: context.governance.rules.v1
+:CONTRACT_REVISION: 1
+:PROJECT_ID: agentic-ai-lab
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Phased Engineering Delivery Org Contract Policy
+#+language: en
+
+* Document Contract: Require TASK_OWNER and PROJECT_ID
+:PROPERTIES:
+:ID: contract-engineering-delivery-doc
+:CONTRACT_ID: contract.engineering-delivery-doc.v1
+:CONTRACT_SCOPE: document
+:END:
+
+#+begin_src scheme :org-contract
+(assert-org-element "eng-delivery.require-task-owner" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "TASK_OWNER"))
+  (expect exactly 1)
+  (message "Engineering delivery Org document must declare root :TASK_OWNER:")
+  (fix "Add :TASK_OWNER: to the document root :PROPERTIES: drawer"))
+
+(assert-org-element "eng-delivery.require-project-id" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "PROJECT_ID"))
+  (expect exactly 1)
+  (message "Engineering delivery Org document must declare root :PROJECT_ID:")
+  (fix "Add :PROJECT_ID: to the document root :PROPERTIES: drawer"))
+#+end_src
+
+* Subtree Contract: Require Evidence & Authority Floor on Deliverable Gates
+:PROPERTIES:
+:ID: contract-engineering-gate
+:CONTRACT_ID: contract.engineering-gate.v1
+:CONTRACT_SCOPE: subtree
+:END:
+
+#+begin_src scheme :org-contract
+(assert-org-element "eng-gate.require-evidence" error
+  (bindings
+   (bind sec-props (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of sec-props)
+                (property key "REQUIRED_EVIDENCE"))
+  (expect exactly 1)
+  (message "Engineering gate subtree must declare :REQUIRED_EVIDENCE:")
+  (fix "Declare :REQUIRED_EVIDENCE: inside the gate's :PROPERTIES: drawer"))
+
+(assert-org-element "eng-gate.require-min-trust-role" error
+  (bindings
+   (bind sec-props (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of sec-props)
+                (property key "MIN_TRUST_ROLE"))
+  (expect exactly 1)
+  (message "Engineering gate subtree must declare :MIN_TRUST_ROLE:")
+  (fix "Declare :MIN_TRUST_ROLE: (observed-fact or user-intent) on the gate"))
+#+end_src

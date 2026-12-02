@@ -80,3 +80,18 @@ execution-plan templates, =ASCENT= deductive rules inspect =Org Elements= AST
 facts and user-case signals to derive triggered structural facets for Flash
 synthesis, =L0..L3= progressive disclosure spans, and two-stage AST/Flash
 repair. See [[file:../../../../docs/10-19-design/org-elements-gql-context-design.org][Org Elements, GQL, and ASCENT Progressive Context Design]].
+
+* Declarative Multi-File Governance Rules Workspace
+
+[[file:governance-rules/work/phased-stage-delivery.org][governance-rules/work/phased-stage-delivery.org]] (=context.governance.rules.v1=)
+demonstrates an executable, self-hosting multi-file Org Context import DAG:
+- =:CONTRACT_FILE: ../contracts/engineering-delivery-contract.org= enforces document-level
+  =:TASK_OWNER:= / =:PROJECT_ID:= and subtree =:CONTRACT_REF: contract.engineering-gate.v1=
+  invariants across all consumer work documents.
+- =:IMPORT_ORG: ../phased-engineering-governance.org= imports reusable symbolic
+  =:org-progressive-rules= facets and upstream engineering gates (=gate-root-audit=,
+  =gate-adversarial-anti-defensive=, =gate-native-clean-impl=, =gate-formal-verification=,
+  =gate-human-push-auth=).
+- Consumed directly by =open-org-workspace-session= / =org-workspace-host-command=
+  for fused =gerbil-ascent= solving, =L0..L3= progressive disclosure, and
+  Journal-First atomic CAS writeback.

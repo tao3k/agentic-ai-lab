@@ -366,6 +366,23 @@
           (error "Missing declared Org import target" canonical-path))
         txt))))
 
+;;; Bounded SHA-256 content-addressed memo table for pure Orgize contract
+;;; evaluations whose `(canonical-path, source-digest, doc-contract-id,
+;;; transitive-import-closure-fingerprints, evaluate-local-definitions?)` are
+;;; byte-for-byte identical. Only admitted (`passed?: #t`) evaluations with empty
+;;; `extra-contract-definitions` are memoized; any 1-byte change in any file in
+;;; the transitive import DAG misses and runs full official Orgize evaluation.
+(def +org-contract-eval-memo-limit+ 256)
+(def *org-contract-eval-memo* (make-hash-table))
+
+(def (org-contract-eval-memo-get (key : :string))
+  (hash-get *org-contract-eval-memo* key))
+
+(def (org-contract-eval-memo-put! (key : :string) val)
+  (when (>= (hash-length *org-contract-eval-memo*) +org-contract-eval-memo-limit+)
+    (hash-clear! *org-contract-eval-memo*))
+  (hash-put! *org-contract-eval-memo* key val))
+
 ;;; Resolves a declarative Org import DAG starting from `entry-path` using
 ;;; caller-supplied `read-source-fn` (pure memory resolver or confined workspace
 ;;; disk reader). Enforces:
@@ -389,6 +406,7 @@
         (visiting (make-hash-table))
         (visited (make-hash-table))
         (defs-by-path (make-hash-table))
+        (closure-digest-by-path (make-hash-table))
         (ordered-paths '())
         (ordered-cuts '())
         (import-edges '())
@@ -415,8 +433,10 @@
           (let* ((view (org-source-element-graph raw-text))
                  (cut (context-org-source canonical-path generation raw-text #t catalog))
                  (doc-contract-id (.ref cut 'contract-identity))
+                 (doc-source-digest (.ref cut 'source-digest))
                  (refs (extract-org-import-refs canonical-path view))
-                 (imported-defs '()))
+                 (imported-defs '())
+                 (imported-fingerprints '()))
             ;; Visit imported targets FIRST (dependency-first topological order!)
             (for-each
              (lambda (ref)
@@ -428,6 +448,7 @@
                  ;; to the importing document; `:IMPORT_ORG:` / `#+INCLUDE:` applies
                  ;; subtree contracts + document contracts matching this doc's CONTRACT_ID.
                  (let* ((target-defs (or (hash-get defs-by-path target) '()))
+                        (target-closure-dig (or (hash-get closure-digest-by-path target) ""))
                         (applicable
                          (if (eq? ikind 'contract-file)
                            target-defs
@@ -435,17 +456,31 @@
                                      (or (eq? (org-contract-definition-scope d) 'subtree)
                                          (equal? (org-contract-definition-id d) doc-contract-id)))
                                    target-defs))))
+                   (set! imported-fingerprints
+                     (cons (list target ikind target-closure-dig) imported-fingerprints))
                    (set! imported-defs (append imported-defs applicable)))))
              refs)
             ;; Confirm EVERY contract on this document!
             ;; Pure `:CONTRACT_FILE:` definition files validate their syntax, catalog schema,
             ;; and any contracts they themselves import; their exported consumer contracts
             ;; apply to every work document importing them (matching Orgize `directory-runtime.ss`).
-            (let ((eval-res (evaluate-org-document-contracts
-                             canonical-path view
-                             (append extra-contract-definitions imported-defs)
-                             #t
-                             (not (eq? visit-kind 'contract-file)))))
+            (let* ((eval-local? (not (eq? visit-kind 'contract-file)))
+                   (memo-key
+                    (and (null? extra-contract-definitions)
+                         (digest (list 'org-contract-eval.v1
+                                       canonical-path
+                                       doc-source-digest
+                                       doc-contract-id
+                                       (reverse imported-fingerprints)
+                                       eval-local?))))
+                   (cached (and memo-key (org-contract-eval-memo-get memo-key)))
+                   (eval-res
+                    (or cached
+                        (evaluate-org-document-contracts
+                         canonical-path view
+                         (append extra-contract-definitions imported-defs)
+                         #t
+                         eval-local?))))
               (unless (.ref eval-res 'passed?)
                 (error "Org Contract verification failed"
                        canonical-path
@@ -454,6 +489,8 @@
                                     (.ref f 'assertion-id)
                                     (.ref f 'message)))
                             (.ref eval-res 'failures))))
+              (when (and memo-key (not cached))
+                (org-contract-eval-memo-put! memo-key eval-res))
               ;; Global unique `:ID:` enforcement across the entire import DAG
               (when unique-global-ids?
                 (for-each
@@ -465,6 +502,12 @@
                      (hash-put! global-ids pid canonical-path)))
                  (.ref cut 'nodes)))
               (hash-put! defs-by-path canonical-path (.ref eval-res 'combined-definitions))
+              (hash-put! closure-digest-by-path
+                         canonical-path
+                         (digest (list 'org-closure.v1
+                                       canonical-path
+                                       doc-source-digest
+                                       (reverse imported-fingerprints))))
               (hash-remove! visiting canonical-path)
               (hash-put! visited canonical-path #t)
               (set! ordered-paths (cons canonical-path ordered-paths))

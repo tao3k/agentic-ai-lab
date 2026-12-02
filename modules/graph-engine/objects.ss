@@ -14,6 +14,7 @@
         "org-context-compiler.ss"
         "org-context-writeback.ss"
         "org-fleet-coordinator.ss"
+        "org-context-session.ss"
         "governed-context-bridge.ss"
         "cyclic-subgraph.ss"
         "task-actor.ss"
@@ -30,6 +31,7 @@
         (import: "org-context-compiler.ss")
         (import: "org-context-writeback.ss")
         (import: "org-fleet-coordinator.ss")
+        (import: "org-context-session.ss")
         (import: "governed-context-bridge.ss")
         (import: "cyclic-subgraph.ss")
         (import: "task-actor.ss")

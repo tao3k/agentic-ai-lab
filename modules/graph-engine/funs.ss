@@ -19,6 +19,7 @@
         "org-context-compiler.ss"
         "org-context-writeback.ss"
         "org-fleet-coordinator.ss"
+        "org-context-session.ss"
         "governed-context-bridge.ss"
         "cyclic-subgraph.ss"
         "task-actor.ss"
@@ -95,6 +96,15 @@
   (can-archive-org-governed-actor?)
   (governed-durable-org-claim-writeback)
   (governed-durable-org-handover-writeback)
+  (org-context-session := OrgContextSession.)
+  (org-context-session?)
+  (open-org-context-session)
+  (org-context-session-with-evidence)
+  (org-context-session-with-signals)
+  (org-context-session-apply-edits)
+  (org-context-session-project-frontier)
+  (org-context-session->wire-alist)
+  (org-context-session->json-string)
   (make-governed-context-trunk)
   (make-org-driven-governed-trunk)
   (governed-trunk->marlin-capsule-vector := governed-trunk-bundle->marlin-capsule-vector)
