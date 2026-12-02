@@ -17,6 +17,7 @@
         "convergent-tree.ss"
         "journal-handoff.ss"
         "org-context-compiler.ss"
+        "org-context-writeback.ss"
         "governed-context-bridge.ss"
         "cyclic-subgraph.ss"
         "task-actor.ss"
@@ -70,10 +71,15 @@
   (org-compiled-context-graph := OrgCompiledContextGraph.)
   (fused-reconcile-disclosure := FusedReconcileDisclosure.)
   (agent-org-admission-receipt := AgentOrgAdmissionReceipt.)
+  (org-writeback-receipt := OrgWritebackReceipt.)
   (org-context->obligation-graph)
   (fused-ascent-reconcile-and-disclose)
   (admit-agent-org-document)
   (admit-agent-org-mutation)
+  (apply-governed-org-edits)
+  (project-frontier-to-org-edits)
+  (org-writeback-receipt->marlin-handoff)
+  (make-typed-org-context-patch)
   (make-governed-context-trunk)
   (make-org-driven-governed-trunk)
   (governed-trunk->marlin-capsule-vector := governed-trunk-bundle->marlin-capsule-vector)

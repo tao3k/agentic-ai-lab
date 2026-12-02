@@ -12,6 +12,7 @@
         "convergent-tree.ss"
         "journal-handoff.ss"
         "org-context-compiler.ss"
+        "org-context-writeback.ss"
         "governed-context-bridge.ss"
         "cyclic-subgraph.ss"
         "task-actor.ss"
@@ -26,6 +27,7 @@
         (import: "convergent-tree.ss")
         (import: "journal-handoff.ss")
         (import: "org-context-compiler.ss")
+        (import: "org-context-writeback.ss")
         (import: "governed-context-bridge.ss")
         (import: "cyclic-subgraph.ss")
         (import: "task-actor.ss")

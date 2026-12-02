@@ -34,5 +34,6 @@ lean_lib ContextGovernanceChain where
     `«60-unified-cyclic-scc-and-durable-tree-recovery»,
     `«61-org-context-obligation-fusion-and-authority-floor»,
     `«62-org-import-dag-contract-closure-and-agent-mutation»,
+    `«63-org-edit-writeback-and-discharge-backed-transitions»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]

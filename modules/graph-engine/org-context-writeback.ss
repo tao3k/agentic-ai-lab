@@ -1,0 +1,315 @@
+;;; -*- Gerbil -*-
+;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+;;; Pure Parser-Verified Org-Edit Writeback & Frontier Projection Engine
+;;; (`modules/graph-engine/org-context-writeback.ss`).
+;;;
+;;; INVARIANT: 100% PURE functional / POO — ZERO disk I/O, ZERO SQLite,
+;;; ZERO regex rewriting (`runtime-executed?: #f`, `handoff-required?: #t`).
+;;; Directly reuses official Orgize `org-edit` (`org-apply-edits`,
+;;; `org-edit-set-todo`, `org-edit-upsert-properties`) and closes the loop with:
+;;;   1. `apply-governed-org-edits`: validates every `org-edit-op?`, applies
+;;;      parser-span-verified edits via Orgize `org-apply-edits`, and runs full
+;;;      `admit-agent-org-mutation` (import DAG + universal contract closure +
+;;;      Slice 62 anti-downgrade + Slice 63 discharge-backed `TODO -> DONE` law).
+;;;   2. `project-frontier-to-org-edits`: idempotently projects a solved
+;;;      `FusedReconcileDisclosure.` frontier onto ONLY the entry document's own
+;;;      obligation headlines (strictly preserving all imported upstream files).
+;;;   3. `org-writeback-receipt->marlin-handoff`: projects any `OrgWritebackReceipt.`
+;;;      into a flat wire alist + 8-slot rooted Scheme C-ABI vector for `marlin-agent-core`.
+
+(import (only-in :clan/poo/object .def .o .ref .slot? object?)
+        (only-in :clan/poo/type Type. define-type)
+        (only-in :std/error exception->string)
+        (only-in :std/list/list every filter find)
+        (only-in :std/string/misc string-trim)
+        (only-in :orgize/languages/org/modules/org-elements/values
+                 org-element-graph-records org-element-graph-field-of)
+        (only-in :orgize/languages/org/modules/org-elements/query
+                 make-org-element-query-context)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
+                 org-source-element-graph
+                 org-edit-op?
+                 org-apply-edits
+                 org-edit-set-todo
+                 org-edit-upsert-properties)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
+                 agentic-ai-lab-ai-agentic-context-trust-role?)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-scope
+                 agentic-ai-lab-ai-agentic-context-digest)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
+                 DefaultOrgContractCatalog)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
+                 normalize-confined-org-path)
+        "org-context-compiler.ss")
+
+(export OrgWritebackReceipt.
+        OrgWritebackReceiptType
+        org-writeback-receipt?
+        apply-governed-org-edits
+        project-frontier-to-org-edits
+        org-writeback-receipt->marlin-handoff)
+
+(def digest agentic-ai-lab-ai-agentic-context-digest)
+
+(.def OrgWritebackReceipt.
+  (kind := 'agentic-ai-lab.graph-engine.org-writeback-receipt.v1)
+  (handoff-required? := #t)
+  (runtime-executed? := #f)
+  (action-authorized? := #f))
+
+(def (org-writeback-receipt? v) => :boolean
+  (and (object? v)
+       (every (lambda (k) (.slot? v k))
+              '(kind accepted? changed? reason source-path proposer-role
+                edit-count before-digest after-digest next-org-text
+                admission-receipt violations handoff-required?
+                runtime-executed? action-authorized?))
+       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-writeback-receipt.v1)
+       (boolean? (.ref v 'accepted?))
+       (boolean? (.ref v 'changed?))
+       (symbol? (.ref v 'reason))
+       (string? (.ref v 'source-path))
+       (agentic-ai-lab-ai-agentic-context-trust-role? (.ref v 'proposer-role))
+       (exact-integer? (.ref v 'edit-count))
+       (>= (.ref v 'edit-count) 0)
+       (string? (.ref v 'before-digest))
+       (list? (.ref v 'violations))
+       (eq? (.ref v 'handoff-required?) #t)
+       (eq? (.ref v 'runtime-executed?) #f)
+       (eq? (.ref v 'action-authorized?) #f)))
+
+(define-type (OrgWritebackReceiptType @ Type.)
+  .element?: org-writeback-receipt?)
+
+(def (opt-ref obj key default)
+  (if (and (object? obj) (.slot? obj key))
+    (.ref obj key)
+    default))
+
+;;; Applies official Orgize `org-edit-op?` operations strictly to `source-path`,
+;;; then gates the result through `admit-agent-org-mutation` (import DAG +
+;;; universal contract closure + Slice 62 anti-downgrade + Slice 63 discharge-backed DONE).
+(def (apply-governed-org-edits
+      (source-path : :string)
+      (before-org-text : :string)
+      (edit-ops :~ list?)
+      source-resolver: (source-resolver : :t := #f)
+      catalog: (catalog : :t := DefaultOrgContractCatalog)
+      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'model-proposal)
+      generation: (generation : :fixnum := 1)
+      cut: (cut : :fixnum := 1)
+      evidence: (evidence :~ list? := '())
+      case-signals: (case-signals :~ list? := '())
+      extra-contract-definitions: (extra-contract-definitions :~ list? := '()))
+  (let ((before-dig (digest (list 'org-writeback-doc.v1 source-path before-org-text))))
+    (cond
+     ((not (every org-edit-op? edit-ops))
+      (.o (:: @ OrgWritebackReceipt.)
+          (accepted? := #f)
+          (changed? := #f)
+          (reason := 'invalid-org-edit-op)
+          (source-path)
+          (proposer-role)
+          (edit-count := (length edit-ops))
+          (before-digest := before-dig)
+          (after-digest := #f)
+          (next-org-text := #f)
+          (admission-receipt := #f)
+          (violations := (list (list 'invalid-org-edit-op "Every edit must be an official Orgize org-edit-op")))
+          (diagnostics := "Non-OrgEditOp rejected fail-closed")))
+     ((null? edit-ops)
+      (let ((adm (admit-agent-org-document
+                  source-path before-org-text
+                  source-resolver: source-resolver
+                  catalog: catalog
+                  proposer-role: proposer-role
+                  generation: generation
+                  cut: cut
+                  evidence: evidence
+                  case-signals: case-signals
+                  extra-contract-definitions: extra-contract-definitions)))
+        (.o (:: @ OrgWritebackReceipt.)
+            (accepted? := (.ref adm 'accepted?))
+            (changed? := #f)
+            (reason := (if (.ref adm 'accepted?) 'org-writeback-noop-converged (.ref adm 'reason)))
+            (source-path := (.ref adm 'source-path))
+            (proposer-role)
+            (edit-count := 0)
+            (before-digest := before-dig)
+            (after-digest := (and (.ref adm 'accepted?) before-dig))
+            (next-org-text := (and (.ref adm 'accepted?) before-org-text))
+            (admission-receipt := adm)
+            (violations := (.ref adm 'violations))
+            (diagnostics := (.ref adm 'diagnostics)))))
+     (else
+      (with-catch
+       (lambda (exn)
+         (let ((diag (exception->string exn)))
+           (.o (:: @ OrgWritebackReceipt.)
+               (accepted? := #f)
+               (changed? := #f)
+               (reason := 'org-edit-apply-failed)
+               (source-path)
+               (proposer-role)
+               (edit-count := (length edit-ops))
+               (before-digest := before-dig)
+               (after-digest := #f)
+               (next-org-text := #f)
+               (admission-receipt := #f)
+               (violations := (list (list 'org-edit-apply-failed diag)))
+               (diagnostics := diag))))
+       (lambda ()
+         (let* ((canonical-path (normalize-confined-org-path "" source-path))
+                (candidate-text (org-apply-edits before-org-text edit-ops))
+                (after-dig (digest (list 'org-writeback-doc.v1 canonical-path candidate-text)))
+                (adm (admit-agent-org-mutation
+                      canonical-path before-org-text candidate-text
+                      source-resolver: source-resolver
+                      catalog: catalog
+                      proposer-role: proposer-role
+                      generation: generation
+                      cut: cut
+                      evidence: evidence
+                      case-signals: case-signals
+                      extra-contract-definitions: extra-contract-definitions))
+                (ok? (.ref adm 'accepted?)))
+           (.o (:: @ OrgWritebackReceipt.)
+               (accepted? := ok?)
+               (changed? := (and ok? (not (equal? before-org-text candidate-text))))
+               (reason := (if ok? 'org-writeback-admitted (.ref adm 'reason)))
+               (source-path := canonical-path)
+               (proposer-role)
+               (edit-count := (length edit-ops))
+               (before-digest := before-dig)
+               (after-digest := (and ok? after-dig))
+               (next-org-text := (and ok? candidate-text))
+               (admission-receipt := adm)
+               (violations := (.ref adm 'violations))
+               (diagnostics := (.ref adm 'diagnostics))))))))))
+
+;;; Idempotently projects a solved `FusedReconcileDisclosure.` frontier onto
+;;; ONLY the entry document's own obligation headlines (Slice 63 Sections 1 & 3),
+;;; leaving all imported upstream documents untouched.
+(def (project-frontier-to-org-edits
+      (fused-disclosure :~ fused-reconcile-disclosure?)
+      (entry-path : :string)
+      (entry-org-text : :string)
+      source-resolver: (source-resolver : :t := #f)
+      catalog: (catalog : :t := DefaultOrgContractCatalog)
+      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
+      generation: (generation : :fixnum := 1)
+      case-signals: (case-signals :~ list? := '())
+      extra-contract-definitions: (extra-contract-definitions :~ list? := '()))
+  (let* ((canonical-entry (normalize-confined-org-path "" entry-path))
+         (og (.ref fused-disclosure 'obligation-graph))
+         (frontier (.ref fused-disclosure 'frontier))
+         (cut-val (.ref og 'cut))
+         (cut-str (string-append "cut-" (number->string cut-val)))
+         (discharged-ids (map (lambda (o) (.ref o 'obligation-id))
+                              (.ref frontier 'discharged-obligations)))
+         (blocked-ids (map (lambda (o) (.ref o 'obligation-id))
+                           (.ref frontier 'blocked-on-human-obligations)))
+         (ob-ids (map (lambda (o) (.ref o 'obligation-id)) (.ref og 'obligations)))
+         ;; Inspect ONLY `entry-org-text`'s own Orgize-parsed headlines, structurally
+         ;; enforcing Slice 63 Section 1 (Owned-Document Boundary) and Section 3
+         ;; (Exact Idempotent Convergence using native Org `TODO | DONE` + properties).
+         (entry-view (org-source-element-graph entry-org-text))
+         (_ctx (make-org-element-query-context entry-view))
+         (field-of (org-element-graph-field-of entry-view))
+         (entry-headlines
+          (filter (lambda (r) (equal? (.ref r 'kind) "headline"))
+                  (list-sort (lambda (a b) (< (.ref a 'start) (.ref b 'start)))
+                             (org-element-graph-records entry-view))))
+         (ops '()))
+    (for-each
+     (lambda (r)
+       (let ((pid (string-trim (or (field-of r "property:ID") "")))
+             (todo-type (or (field-of r "todo-type") ""))
+             (frontier-status (string-trim (or (field-of r "property:FRONTIER_STATUS") "")))
+             (discharged-cut (string-trim (or (field-of r "property:DISCHARGED_AT_CUT") "")))
+             (blocked-cut (string-trim (or (field-of r "property:BLOCKED_AT_CUT") ""))))
+         (when (and (not (string-empty? pid)) (member pid ob-ids))
+           (cond
+            ((member pid discharged-ids)
+             (unless (equal? todo-type "done")
+               (set! ops (append ops (list (org-edit-set-todo pid "DONE")))))
+             (unless (and (equal? frontier-status "discharged")
+                          (equal? discharged-cut cut-str))
+               (set! ops
+                 (append ops
+                         (list (org-edit-upsert-properties
+                                pid
+                                (list (cons "DISCHARGED_AT_CUT" cut-str)
+                                      (cons "FRONTIER_STATUS" "discharged"))
+                                #f))))))
+            ((member pid blocked-ids)
+             ;; Preserve native Org `TODO` keyword (never inject undeclared custom
+             ;; keywords that break Orgize parsing) and stamp canonical properties.
+             (unless (equal? todo-type "todo")
+               (set! ops (append ops (list (org-edit-set-todo pid "TODO")))))
+             (unless (and (equal? frontier-status "blocked-on-human")
+                          (equal? blocked-cut cut-str))
+               (set! ops
+                 (append ops
+                         (list (org-edit-upsert-properties
+                                pid
+                                (list (cons "BLOCKED_AT_CUT" cut-str)
+                                      (cons "FRONTIER_STATUS" "blocked-on-human"))
+                                #f))))))))))
+     entry-headlines)
+    (apply-governed-org-edits
+     canonical-entry
+     entry-org-text
+     ops
+     source-resolver: source-resolver
+     catalog: catalog
+     proposer-role: proposer-role
+     generation: generation
+     cut: cut-val
+     evidence: (.ref og 'evidence)
+     case-signals: case-signals
+     extra-contract-definitions: extra-contract-definitions)))
+
+;;; Pure flat wire / 8-slot rooted C-ABI projection for `marlin-agent-core`
+;;; host writeback (`runtime-executed?: #f`, `handoff-required?: #t`):
+;;;   #(source-path accepted? reason proposer-role before-digest after-digest edit-count next-org-text)
+(def (org-writeback-receipt->marlin-handoff (receipt :~ org-writeback-receipt?))
+  (let* ((source-path (.ref receipt 'source-path))
+         (accepted? (.ref receipt 'accepted?))
+         (changed? (.ref receipt 'changed?))
+         (reason (.ref receipt 'reason))
+         (proposer-role (.ref receipt 'proposer-role))
+         (before-digest (.ref receipt 'before-digest))
+         (after-digest (.ref receipt 'after-digest))
+         (edit-count (.ref receipt 'edit-count))
+         (next-org-text (.ref receipt 'next-org-text))
+         (alist
+          (list (cons 'schema 'agentic-ai-lab.graph-engine.org-writeback-handoff.v1)
+                (cons 'source-path source-path)
+                (cons 'accepted? accepted?)
+                (cons 'changed? changed?)
+                (cons 'reason reason)
+                (cons 'proposer-role proposer-role)
+                (cons 'before-digest before-digest)
+                (cons 'after-digest after-digest)
+                (cons 'edit-count edit-count)
+                (cons 'next-org-text next-org-text)
+                (cons 'handoff-required? #t)
+                (cons 'runtime-executed? #f)))
+         (vec (vector source-path
+                      accepted?
+                      reason
+                      proposer-role
+                      before-digest
+                      after-digest
+                      edit-count
+                      next-org-text)))
+    (.o (kind := 'agentic-ai-lab.graph-engine.org-writeback-marlin-handoff.v1)
+        (runtime-owner := "marlin-agent-core")
+        (handoff-required? := #t)
+        (runtime-executed? := #f)
+        (action-authorized? := #f)
+        (alist)
+        (c-abi-vector := vec))))

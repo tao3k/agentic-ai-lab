@@ -11,6 +11,7 @@
 ;;; 2. Oracle may emit ONLY:
 ;;;    - `TypedFunflowDagPatch.` (contract-checked FunFlow tasks + Slice 55 MCP/CaMeL/MindGuard + Slice 52 nono-sandbox)
 ;;;    - `BoundedCompetingBranches.` (bounded POO branches evaluated against EVERY active hypothesis!)
+;;;    - `TypedOrgContextPatch.` (parser-verified Orgize `org-edit` patch gated by Slice 62/63 + authority ceiling)
 ;;; 3. Deterministic FunFlow frontier executes FIRST via `GovernedFunflowRunner.` (`0 LLM calls`).
 ;;; 4. Every synthesis hole `(hole-id . premise-digest)` is permanently marked attempted
 ;;;    before merging so Datalog fixed-point quiescence holds unconditionally.
@@ -28,6 +29,12 @@
                  ParallelFrontierStrategy.)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/governed-runner
                  governed-funflow-run)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
+                 agentic-ai-lab-ai-agentic-context-trust-role?)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
+                 DefaultOrgContractCatalog)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
+                 normalize-confined-org-path)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-assembly-pipeline
                  agentic-ai-lab-ai-agentic-context-assemble-governed-turn)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-trust-lattice
@@ -39,10 +46,13 @@
                  agentic-ai-lab-ai-agentic-context-digest)
         "obligation-graph.ss"
         "ascent-reconciler.ss"
-        "dag-frontier-scheduler.ss")
+        "dag-frontier-scheduler.ss"
+        "org-context-compiler.ss"
+        "org-context-writeback.ss")
 
 (export make-typed-funflow-dag-patch
         make-bounded-competing-branches
+        make-typed-org-context-patch
         make-raw-tool-call-proposal
         admit-synthesis-proposal
         evaluate-competing-branches
@@ -99,6 +109,36 @@
   (.o (kind := 'bounded-competing-branches)
       (branches) (mcp-registrations) (camel-sink-checks) (mindguard-audit)))
 
+;;; First-class typed Org-as-Context edit proposal backed by official Orgize
+;;; `org-edit-op?` operations. Carries ZERO self-asserted evidence — runtime
+;;; `ObligationGraph.` evidence & authority ceiling are enforced Fail-Closed.
+(def (make-typed-org-context-patch
+      (source-path : :string)
+      (before-org-text : :string)
+      (edit-ops :~ list?)
+      source-resolver: (source-resolver : :t := #f)
+      catalog: (catalog : :t := DefaultOrgContractCatalog)
+      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'model-proposal)
+      generation: (generation : :fixnum := 1)
+      case-signals: (case-signals :~ list? := '())
+      extra-contract-definitions: (extra-contract-definitions :~ list? := '())
+      mcp-registrations: (mcp-registrations :~ list? := '())
+      camel-sink-checks: (camel-sink-checks :~ list? := '())
+      mindguard-audit: (mindguard-audit : :t := #f))
+  (.o (kind := 'typed-org-context-patch)
+      (source-path)
+      (before-org-text)
+      (edit-ops)
+      (source-resolver)
+      (catalog)
+      (proposer-role)
+      (generation)
+      (case-signals)
+      (extra-contract-definitions)
+      (mcp-registrations)
+      (camel-sink-checks)
+      (mindguard-audit)))
+
 ;;; Negative-control constructor representing a forbidden ReAct single-step tool call.
 (def (make-raw-tool-call-proposal tool-name args)
   (.o (kind := 'raw-single-step-tool-call)
@@ -138,12 +178,22 @@
         (action-authorized? := #f))))
 
 ;;; Fail-closed admission gate for stateless leaf `SynthesisOracle` outputs.
-(def (admit-synthesis-proposal proposal max-branches: (max-branches 4))
+(def (admit-synthesis-proposal
+      proposal
+      max-branches: (max-branches : :fixnum := 4)
+      max-proposer-role: (max-proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'model-proposal)
+      authoritative-evidence: (authoritative-evidence :~ list? := '())
+      authoritative-cut: (authoritative-cut : :fixnum := 1)
+      expected-source-path: (expected-source-path :? :string := #f)
+      expected-before-org-text: (expected-before-org-text :? :string := #f)
+      authoritative-source-resolver: (authoritative-source-resolver : :t := #f)
+      authoritative-catalog: (authoritative-catalog : :t := #f)
+      authoritative-extra-contracts: (authoritative-extra-contracts :~ list? := '()))
   (let ((pkind (opt-ref proposal 'kind #f)))
     (cond
      ((eq? pkind 'raw-single-step-tool-call)
       (proposal-denied 'raw-single-step-tool-call-forbidden))
-     ((not (memq pkind '(typed-funflow-dag-patch bounded-competing-branches)))
+     ((not (memq pkind '(typed-funflow-dag-patch bounded-competing-branches typed-org-context-patch)))
       (proposal-denied 'unknown-oracle-proposal-kind))
      (else
       ;; Run Slice 55 MCP shadow check + CaMeL sensitive sink check + MindGuard 0-LLM audit
@@ -191,6 +241,62 @@
                             tasks))
               (proposal-admitted 'typed-funflow-dag-patch-admitted pkind)
               (proposal-denied 'invalid-funflow-dag-patch-contract))))
+         ((eq? pkind 'typed-org-context-patch)
+          (let* ((smuggled-ev (opt-ref proposal 'evidence '()))
+                 (req-role (opt-ref proposal 'proposer-role 'model-proposal))
+                 (src-path (opt-ref proposal 'source-path #f))
+                 (before-txt (opt-ref proposal 'before-org-text #f))
+                 (edit-ops (opt-ref proposal 'edit-ops '())))
+            (cond
+             ((pair? smuggled-ev)
+              (proposal-denied 'oracle-cannot-forge-evidence))
+             ((not (agentic-ai-lab-ai-agentic-context-trust-role? req-role))
+              (proposal-denied 'invalid-proposer-role))
+             ((> (evidence-authority-rank req-role) (evidence-authority-rank max-proposer-role))
+              (proposal-denied 'proposer-role-escalation-blocked))
+             ((not (and (string? src-path) (string? before-txt) (list? edit-ops) (pair? edit-ops)))
+              (proposal-denied 'invalid-org-context-patch-contract))
+             (else
+              (let ((norm-src (with-catch (lambda (_) #f)
+                                          (lambda () (normalize-confined-org-path "" src-path))))
+                    (norm-exp (and (string? expected-source-path)
+                                   (with-catch (lambda (_) #f)
+                                               (lambda () (normalize-confined-org-path "" expected-source-path))))))
+                (cond
+                 ((not norm-src)
+                  (proposal-denied 'org-patch-path-escape-blocked))
+                 ((and (string? expected-source-path) (not (equal? norm-src norm-exp)))
+                  (proposal-denied 'org-patch-source-path-mismatch))
+                 ((and (string? expected-before-org-text) (not (equal? before-txt expected-before-org-text)))
+                  (proposal-denied 'org-patch-baseline-mismatch))
+                 (else
+                  (let ((wb (apply-governed-org-edits
+                             norm-src
+                             before-txt
+                             edit-ops
+                             source-resolver: (or authoritative-source-resolver
+                                                  (opt-ref proposal 'source-resolver #f))
+                             catalog: (or authoritative-catalog
+                                          (opt-ref proposal 'catalog DefaultOrgContractCatalog))
+                             proposer-role: req-role
+                             generation: (opt-ref proposal 'generation 1)
+                             cut: authoritative-cut
+                             evidence: authoritative-evidence
+                             case-signals: (opt-ref proposal 'case-signals '())
+                             extra-contract-definitions:
+                             (if (pair? authoritative-extra-contracts)
+                               authoritative-extra-contracts
+                               (opt-ref proposal 'extra-contract-definitions '())))))
+                    (if (not (.ref wb 'accepted?))
+                      (.o (admitted? := #f)
+                          (reason := (.ref wb 'reason))
+                          (writeback-receipt := wb)
+                          (action-authorized? := #f))
+                      (.o (admitted? := #t)
+                          (reason := 'typed-org-context-patch-admitted)
+                          (proposal-kind := pkind)
+                          (writeback-receipt := wb)
+                          (action-authorized? := #f)))))))))))
          (else
           ;; bounded-competing-branches
           (let ((branches (opt-ref proposal 'branches '())))
@@ -345,7 +451,29 @@
      ((eq? mode 'invoke-typed-synthesis-oracle)
       (let* ((hole (car (.ref frontier 'ready-synthesis-holes)))
              (cut-str (string-append "cut-" (number->string (.ref graph 'cut))))
-             ;; Assemble governed context via ContextAssemblyPipeline (MINJA + KV-Prefix + L3)
+             ;; When `context-spec` supplies an `OrgCompiledContextGraph.`, run live
+             ;; single-pass fused ASCENT solve so the oracle receives genuine L0..L3
+             ;; progressive Org disclosure (folded L1/L2 + L3 defeater unfolding).
+             (compiled-ctx (and context-spec (opt-ref context-spec 'compiled-context-graph #f)))
+             (focus-ids
+              (cond
+               ((and context-spec (object? context-spec) (.slot? context-spec 'focus-property-ids))
+                (.ref context-spec 'focus-property-ids))
+               ((string? (.ref hole 'obligation-id))
+                (list (.ref hole 'obligation-id)))
+               (else '())))
+             (fused
+              (and compiled-ctx
+                   (org-compiled-context-graph? compiled-ctx)
+                   (fused-ascent-reconcile-and-disclose
+                    compiled-ctx
+                    obligation-graph: graph
+                    focus-property-ids: focus-ids
+                    defeater-property-ids: (if context-spec (opt-ref context-spec 'defeater-property-ids '()) '())
+                    drill-downs: (if context-spec (opt-ref context-spec 'drill-downs '()) '())
+                    case-signals: (if context-spec (opt-ref context-spec 'case-signals '()) '())
+                    source-filter: (if context-spec (opt-ref context-spec 'source-filter #f) #f))))
+             ;; Assemble governed context via ContextAssemblyPipeline (MINJA + KV-Prefix + L0..L3)
              (org-text (if context-spec
                          (opt-ref context-spec 'org-text "* TODO Synthesize\n")
                          "* TODO Synthesize\n"))
@@ -358,15 +486,33 @@
                frozen-entries: (if context-spec (opt-ref context-spec 'frozen-entries '()) '())
                memory-candidates: (if context-spec (opt-ref context-spec 'memory-candidates '()) '())
                has-active-defeater?: (pair? (filter (lambda (o) (pair? (.ref o 'active-defeaters)))
-                                                    (.ref graph 'obligations)))))
+                                                    (.ref graph 'obligations)))
+               rendered-org-text: (and fused (.ref fused 'rendered-progressive-org))
+               disclosure-graph: (and fused (.ref fused 'disclosure-graph))
+               org-element-graph: (and fused (.ref fused 'org-element-graph))))
              ;; Permanently record `(hole-id . premise-digest)` FIRST so Datalog can NEVER spin!
              (g-marked (obligation-graph-mark-hole-attempted graph hole))
              (proposal (if (procedure? oracle-fn)
                          (oracle-fn hole assembly (.ref frontier 'unrefuted-hypotheses))
                          #f))
-             (admission (if proposal
-                          (admit-synthesis-proposal proposal max-branches: (.ref hole 'max-branches))
-                          (proposal-denied 'no-oracle-proposal))))
+             (admission
+              (if proposal
+                (admit-synthesis-proposal
+                 proposal
+                 max-branches: (.ref hole 'max-branches)
+                 max-proposer-role: (if context-spec
+                                      (opt-ref context-spec 'oracle-max-proposer-role 'model-proposal)
+                                      'model-proposal)
+                 authoritative-evidence: (.ref graph 'evidence)
+                 authoritative-cut: (.ref graph 'cut)
+                 expected-source-path: (and context-spec (opt-ref context-spec 'source-path #f))
+                 expected-before-org-text: (and context-spec (opt-ref context-spec 'org-text #f))
+                 authoritative-source-resolver: (and context-spec (opt-ref context-spec 'source-resolver #f))
+                 authoritative-catalog: (and context-spec (opt-ref context-spec 'catalog #f))
+                 authoritative-extra-contracts: (if context-spec
+                                                  (opt-ref context-spec 'extra-contract-definitions '())
+                                                  '()))
+                (proposal-denied 'no-oracle-proposal))))
         (if (not (.ref admission 'admitted?))
           (let* ((g-esc (obligation-graph-add-human-inbox
                          g-marked
@@ -380,9 +526,12 @@
                 (graph := g-out) (frontier) (mode) (quiescent? := #f)
                 (llm-calls-used := 1)
                 (oracle-admission := admission)
+                (org-writeback-receipt := (opt-ref admission 'writeback-receipt #f))
+                (fused-disclosure := fused)
                 (context-assembly := assembly)
                 (audit-capsule := cap)))
           (let* ((pkind (.ref admission 'proposal-kind))
+                 (wb (opt-ref admission 'writeback-receipt #f))
                  (g-merged
                   (cond
                    ((eq? pkind 'typed-funflow-dag-patch)
@@ -392,6 +541,16 @@
                                    (.ref proposal 'branches)
                                    (.ref frontier 'unrefuted-hypotheses))))
                       (obligation-graph-record-branch-matrix g-marked matrix)))
+                   ((and (eq? pkind 'typed-org-context-patch)
+                         (org-writeback-receipt? wb)
+                         (.ref wb 'accepted?))
+                    (let* ((adm-rec (.ref wb 'admission-receipt))
+                           (adm-ccg (.ref adm-rec 'compiled-context-graph))
+                           (adm-og (.ref adm-ccg 'obligation-graph))
+                           (g-obs (obligation-graph-with-obligations
+                                   g-marked (.ref adm-og 'obligations))))
+                      (obligation-graph-with-hypotheses
+                       g-obs (.ref adm-og 'hypotheses))))
                    (else g-marked)))
                  (cap (seal-reconcile-capsule g-merged mode (.ref admission 'reason)))
                  (g-out (obligation-graph-append-capsule g-merged cap)))
@@ -399,12 +558,29 @@
                 (graph := g-out) (frontier) (mode) (quiescent? := #f)
                 (llm-calls-used := 1)
                 (oracle-admission := admission)
+                (org-writeback-receipt := wb)
+                (fused-disclosure := fused)
                 (context-assembly := assembly)
                 (audit-capsule := cap)))))))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 3. Dual-Mode Drivers: Offline Batch Fixed-Point + Event-Driven Reactive Stream
 ;;; ---------------------------------------------------------------------------
+
+(def (advance-context-spec-from-writeback ctx-spec wb)
+  (if (and (org-writeback-receipt? wb)
+           (.ref wb 'accepted?)
+           (string? (.ref wb 'next-org-text)))
+    (let* ((adm-rec (.ref wb 'admission-receipt))
+           (next-ccg (and (object? adm-rec) (.ref adm-rec 'compiled-context-graph)))
+           (next-txt (.ref wb 'next-org-text)))
+      (if (object? ctx-spec)
+        (.o (:: @ ctx-spec)
+            (org-text := next-txt)
+            (compiled-context-graph := next-ccg))
+        (.o (org-text := next-txt)
+            (compiled-context-graph := next-ccg))))
+    ctx-spec))
 
 (def (reconcile-to-fixed-point
       graph
@@ -414,7 +590,14 @@
       dag-strategy: (dag-strategy ParallelFrontierStrategy.)
       completed-cas: (completed-cas #f))
   (let ((cap-steps (.ref graph 'max-reconcile-steps)))
-    (let loop ((g graph) (step 0) (llm-total 0) (det-total 0) (cas-total 0) (trace-rev '()))
+    (let loop ((g graph)
+               (cur-ctx context-spec)
+               (last-wb #f)
+               (step 0)
+               (llm-total 0)
+               (det-total 0)
+               (cas-total 0)
+               (trace-rev '()))
       (if (>= step cap-steps)
         (.o (:: @ FixedPointReport.)
             (graph := g)
@@ -423,15 +606,21 @@
             (total-llm-calls := llm-total)
             (total-det-tasks := det-total)
             (total-cas-hits := cas-total)
+            (latest-org-writeback-receipt := last-wb)
             (final-frontier := (ascent-reconcile-frontier g))
             (trace := (reverse trace-rev)))
         (let* ((res (reconcile-once g
                                     oracle-fn: oracle-fn
                                     funflow-runner: funflow-runner
-                                    context-spec: context-spec
+                                    context-spec: cur-ctx
                                     dag-strategy: dag-strategy
                                     completed-cas: completed-cas))
                (g1 (.ref res 'graph))
+               (step-wb (opt-ref res 'org-writeback-receipt #f))
+               (next-wb (if (and (org-writeback-receipt? step-wb) (.ref step-wb 'accepted?))
+                          step-wb
+                          last-wb))
+               (next-ctx (advance-context-spec-from-writeback cur-ctx step-wb))
                (llm1 (+ llm-total (.ref res 'llm-calls-used)))
                (det1 (+ det-total (.ref res 'det-tasks-executed)))
                (cas1 (+ cas-total (.ref res 'cas-hits))))
@@ -443,10 +632,11 @@
                 (total-llm-calls := llm1)
                 (total-det-tasks := det1)
                 (total-cas-hits := cas1)
+                (latest-org-writeback-receipt := next-wb)
                 (final-frontier := (.ref res 'frontier))
                 (final-mode := (.ref res 'mode))
                 (trace := (reverse (cons res trace-rev))))
-            (loop g1 (+ step 1) llm1 det1 cas1 (cons res trace-rev))))))))
+            (loop g1 next-ctx next-wb (+ step 1) llm1 det1 cas1 (cons res trace-rev))))))))
 
 (def (reconcile-event-stream
       initial-graph
@@ -463,7 +653,10 @@
                        context-spec: context-spec
                        dag-strategy: dag-strategy
                        completed-cas: completed-cas))
+         (init-wb (opt-ref init-report 'latest-org-writeback-receipt #f))
          (init-acc (.o (graph := (.ref init-report 'graph))
+                       (ctx := (advance-context-spec-from-writeback context-spec init-wb))
+                       (last-wb := init-wb)
                        (llm := (.ref init-report 'total-llm-calls))
                        (det := (.ref init-report 'total-det-tasks))
                        (cas := (.ref init-report 'total-cas-hits))
@@ -476,10 +669,14 @@
                           g-ev
                           oracle-fn: oracle-fn
                           funflow-runner: funflow-runner
-                          context-spec: context-spec
+                          context-spec: (.ref acc 'ctx)
                           dag-strategy: dag-strategy
-                          completed-cas: completed-cas)))
+                          completed-cas: completed-cas))
+                    (rep-wb (opt-ref rep 'latest-org-writeback-receipt #f))
+                    (next-wb (or rep-wb (.ref acc 'last-wb))))
                (.o (graph := (.ref rep 'graph))
+                   (ctx := (advance-context-spec-from-writeback (.ref acc 'ctx) rep-wb))
+                   (last-wb := next-wb)
                    (llm := (+ (.ref acc 'llm) (.ref rep 'total-llm-calls)))
                    (det := (+ (.ref acc 'det) (.ref rep 'total-det-tasks)))
                    (cas := (+ (.ref acc 'cas) (.ref rep 'total-cas-hits)))
@@ -490,6 +687,7 @@
     (.o (kind := 'agentic-ai-lab.loop-engine.event-stream-report.v1)
         (final-graph := final-g)
         (final-frontier := (ascent-reconcile-frontier final-g))
+        (latest-org-writeback-receipt := (.ref final-acc 'last-wb))
         (total-llm-calls := (.ref final-acc 'llm))
         (total-det-tasks := (.ref final-acc 'det))
         (total-cas-hits := (.ref final-acc 'cas))

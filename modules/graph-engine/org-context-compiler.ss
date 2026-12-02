@@ -519,14 +519,32 @@
            (diagnostics := #f)
            (document-digest := (digest (list 'agent-org-doc.v1 canonical-path effective-text))))))))
 
+(def (org-headline-todo-type-map elem-graph)
+  (let ((tbl (make-hash-table)))
+    (for-each
+     (lambda (n)
+       (let ((p (yuanxu-graph-node-payload n)))
+         (when (eq? (.ref p 'label) 'OrgHeadline)
+           (let ((pid (string-trim (opt-ref p 'propertyId ""))))
+             (unless (string-empty? pid)
+               (hash-put! tbl pid (opt-ref p 'todoType "")))))))
+     (yuanxu-graph-nodes (.ref elem-graph 'graph)))
+    tbl))
+
 (def (audit-agent-org-mutation-downgrades
       (proposer-role : :symbol)
       before-ig after-ig
-      before-og after-og)
+      before-og after-og
+      before-elem-graph after-elem-graph
+      after-frontier)
   (let ((proposer-rank (evidence-authority-rank proposer-role))
         (user-rank (evidence-authority-rank 'user-intent))
         (violations '())
-        (after-by-id (make-hash-table)))
+        (after-by-id (make-hash-table))
+        (before-todo-map (org-headline-todo-type-map before-elem-graph))
+        (after-todo-map (org-headline-todo-type-map after-elem-graph))
+        (discharged-ids (map (lambda (o) (.ref o 'obligation-id))
+                             (.ref after-frontier 'discharged-obligations))))
     (for-each
      (lambda (ob) (hash-put! after-by-id (.ref ob 'obligation-id) ob))
      (.ref after-og 'obligations))
@@ -542,13 +560,15 @@
                (cons (list 'contract-import-dropped imp-path) violations))))
          (.ref before-ig 'ordered-paths))))
     ;; 2. Protected obligations (`proposer-rank < ob.min-trust-role`) MUST NOT be
-    ;;    deleted, downgraded in authority/floor, or stripped of evidence/deps/defeaters!
+    ;;    deleted, downgraded in authority/floor, stripped of evidence/deps/defeaters,
+    ;;    or prematurely transitioned to `DONE` without qualified discharge (Slice 63)!
     (for-each
      (lambda (before-ob)
        (let* ((oid (.ref before-ob 'obligation-id))
               (before-role (opt-ref before-ob 'min-trust-role 'observed-fact))
               (before-rank (evidence-authority-rank before-role))
-              (before-floor (opt-ref before-ob 'disclosure-floor 2)))
+              (before-floor (opt-ref before-ob 'disclosure-floor 2))
+              (before-todo (or (hash-get before-todo-map oid) "")))
          (when (< proposer-rank before-rank)
            (let ((after-ob (hash-get after-by-id oid)))
              (if (not after-ob)
@@ -556,10 +576,16 @@
                  (cons (list 'protected-obligation-deleted oid before-role) violations))
                (let* ((after-role (opt-ref after-ob 'min-trust-role 'observed-fact))
                       (after-rank (evidence-authority-rank after-role))
-                      (after-floor (opt-ref after-ob 'disclosure-floor 2)))
+                      (after-floor (opt-ref after-ob 'disclosure-floor 2))
+                      (after-todo (or (hash-get after-todo-map oid) "")))
                  (when (< after-rank before-rank)
                    (set! violations
                      (cons (list 'authority-floor-downgrade-blocked oid before-role after-role) violations)))
+                 (when (and (equal? after-todo "done")
+                            (not (equal? before-todo "done"))
+                            (not (member oid discharged-ids)))
+                   (set! violations
+                     (cons (list 'premature-done-transition-blocked oid before-role) violations)))
                  (for-each
                   (lambda (ev-id)
                     (unless (member ev-id (.ref after-ob 'required-evidence-ids))
@@ -639,10 +665,16 @@
           after-res
           (let* ((before-ig (.ref before-res 'import-graph))
                  (after-ig (.ref after-res 'import-graph))
-                 (before-og (.ref (.ref before-res 'compiled-context-graph) 'obligation-graph))
-                 (after-og (.ref (.ref after-res 'compiled-context-graph) 'obligation-graph))
+                 (before-ccg (.ref before-res 'compiled-context-graph))
+                 (after-ccg (.ref after-res 'compiled-context-graph))
+                 (before-og (.ref before-ccg 'obligation-graph))
+                 (after-og (.ref after-ccg 'obligation-graph))
+                 (after-frontier (.ref (.ref after-res 'fused-disclosure) 'frontier))
                  (violations (audit-agent-org-mutation-downgrades
-                              proposer-role before-ig after-ig before-og after-og))
+                              proposer-role before-ig after-ig before-og after-og
+                              (.ref before-ccg 'org-element-graph)
+                              (.ref after-ccg 'org-element-graph)
+                              after-frontier))
                  (before-ids (map (lambda (o) (.ref o 'obligation-id)) (.ref before-og 'obligations)))
                  (added-ids (filter (lambda (id) (not (member id before-ids)))
                                     (map (lambda (o) (.ref o 'obligation-id)) (.ref after-og 'obligations)))))

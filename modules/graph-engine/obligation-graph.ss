@@ -49,6 +49,7 @@
         obligation-graph-premise-digest
         obligation-graph-hole-attempted?
         obligation-graph-with-evidence
+        obligation-graph-with-obligations
         obligation-graph-with-tasks
         obligation-graph-with-hypotheses
         obligation-graph-mark-task-completed
@@ -330,6 +331,12 @@
          (kept (filter (lambda (e) (not (equal? (.ref e 'evidence-id) eid)))
                        (.ref g 'evidence))))
     (clone-graph g evidence: (append kept (list new-ev)))))
+
+(def (obligation-graph-with-obligations (g :~ obligation-graph?) (new-obs :~ list?))
+  (let* ((new-ids (map (lambda (o) (.ref o 'obligation-id)) new-obs))
+         (kept (filter (lambda (o) (not (member (.ref o 'obligation-id) new-ids)))
+                       (.ref g 'obligations))))
+    (clone-graph g obligations: (append kept new-obs))))
 
 (def (obligation-graph-with-tasks g new-tasks)
   (let* ((new-ids (map (lambda (t) (.ref t 'task-id)) new-tasks))

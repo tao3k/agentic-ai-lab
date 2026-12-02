@@ -7,9 +7,13 @@
         (only-in :std/list/list every delete-duplicates/hash)
         "query-provider.ss"
         "funs-governance-graph.ss"
-        "funs-subtree-mediation.ss")
+        "funs-subtree-mediation.ss"
+        "org-contract/imports.ss")
 (export context-governance-host
         context-governance-enroll-source!
+        context-governance-enroll-import-graph!
+        context-governance-resolve-source
+        context-governance-source-resolver
         context-governance-live-graph
         context-governance-issue-token
         context-governance-commit-subtree!
@@ -58,6 +62,26 @@
       (set! (gov-owner-state-source-ids s)
         (append (gov-owner-state-source-ids s) (list (string-copy sid)))))
     admitted))
+
+(def (context-governance-enroll-import-graph! host (import-graph :~ org-import-graph?))
+  (unless (.ref import-graph 'contracts-passed?)
+    (error "Cannot enroll OrgImportGraph whose contracts did not pass"
+           (.ref import-graph 'entry-path)))
+  (map (lambda (cut)
+         (context-governance-enroll-source! host cut))
+       (.ref import-graph 'ordered-cuts)))
+
+(def (context-governance-resolve-source host (source-id : :string)) => :string
+  (let* ((s (state host))
+         (qhost (gov-owner-state-query-host s))
+         (canonical (normalize-confined-org-path "" source-id))
+         (cut (context-query-current-source qhost canonical)))
+    (.ref cut 'source)))
+
+(def (context-governance-source-resolver host)
+  (state host)
+  (lambda (path)
+    (context-governance-resolve-source host path)))
 
 (def (context-governance-live-graph host)
   (let* ((s (state host))
