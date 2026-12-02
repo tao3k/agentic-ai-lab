@@ -228,7 +228,8 @@ Defined in [[file:73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean
 | Stage 11 | [[file:70-frontier-progressive-disclosure-and-omission-completeness.lean][Slice 70]] | =ascent-reconciler.ss=, =funs-org-progressive-rules.ss=, =org-context-compiler.ss=, =org-context-session.ss=, =org-workspace-host.ss=, =_org_context_host.py= | Frontier-only =L2= / Horizon =L1= / Discharged =L0=, autonomous active-frontier =:RULE_FACET:=, Orgize AST =THINKING= span folding, Two-Zone KV-prefix digest, closed-loop =drill_downs= + =OmissionReceipt= + byte compression telemetry |
 | Stage 12 | [[file:71-attested-durable-discharge-actor-scope-and-budget-shedding.lean][Slice 71]] | =funs-org-elements-gql.ss=, =funs-org-progressive-rules.ss=, =org-context-compiler.ss=, =org-context-writeback.ss=, =org-context-session.ss=, =org-workspace-host.ss=, =_org_context_host.py= | Cryptographically attested durable Org discharge persistence (anti-spoof & premise retraction), fleet-scoped =viewer_actor_id= frontier views sharing one Zone-1 KV-prefix, and safety-monotone =max_disclosed_bytes= budget shedding |
 | Stage 13 | [[file:72-consumer-local-imported-attestation-and-turn-packet-soundness.lean][Slice 72]] | =funs-org-elements-gql.ss=, =funs-org-progressive-rules.ss=, =org-context-compiler.ss=, =org-context-writeback.ss=, =org-context-session.ss=, =_org_context_host.py=, =graph_engine.py= | Consumer-local entry-bound imported-gate discharge attestation ledger (zero upstream mutation, cross-entry replay rejection, upstream tightening invalidation), explicit Two-Zone Turn Packet + structured =actionable_obligations=, and zero-domain-logic Python =OrgProgressiveTurnDriver= |
-| Stage 14 | [[file:73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean][Slice 73]] | =org-temporal-gql-context.ss=, =org-contract/imports.ss=, =org-context-{compiler,writeback,session}.ss=, =org-workspace-host.ss=, =_org_context_host.py=, =templates/clean-delivery/= | Org-First convergence in =graph-engine=: zero-boilerplate clean Org (=* TODO= + =:tool:/:human:= + =:AFTER:=), Soft/Hard Org Contract severity, externalized SQLite WAL Journal ledger (zero hashes in =.org=), native ISO GQL =gql-query=, Org =SCHEDULED=/=DEADLINE= temporal folding/escalation, and real =bitemporal-cone= precision re-opening |
+| Stage 14 | [[file:73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean][Slice 73]] | =org-temporal-gql-context.ss=, =org-contract/imports.ss=, =org-context-{attestation,compiler-core,admission,writeback,session}.ss=, =org-workspace-{cache,journal,session-ops,commands,rpc,host}.ss=, =_org_context_host.py=, =templates/clean-delivery/= | Org-First convergence in =graph-engine=: zero-boilerplate clean Org (=* TODO= + =:tool:/:human:= + =:AFTER:=), Soft/Hard Org Contract severity, externalized SQLite WAL Journal ledger (zero hashes in =.org=), native ISO GQL =gql-query=, Org =SCHEDULED=/=DEADLINE= temporal folding/escalation, and real =bitemporal-cone= precision re-opening |
+| Stage 15 | [[file:74-durable-bitemporal-log-temporal-lens-replay-and-reseal-soundness.lean][Slice 74]] | =org-temporal-gql-context.ss=, =org-context-attestation.ss=, =org-workspace-{journal,commands,rpc}.ss=, =_org_context_host.py=, =graph_engine.py=, =org-temporal-gql-journal-test.ss= | Durable SQLite WAL bitemporal mutation log (=record-mutation=) surviving cold restarts, auto-recovery re-sealing at superseding =(vt', kt')= with zero =.org= pollution, output-sensitive =structural-impact= closure + witness trajectories, real =:gerbil-ascent/temporal/lens= =temporal-replay=, clean 6-verb Python =GraphOrgWorkspace= facade, and repo-wide =<= 1000=-line Scheme modularity |
 
 * Typed Gerbil v0.19 engineering standard
 
@@ -245,6 +246,10 @@ v0.19 Typed Gerbil Scheme* (aligned with =core/module-system/design/44-current-p
   within typed loops.
 - Local single bindings use Gerbil's concise =(let (x expr) ...)= form;
   POO prototypes use =(slot)= punning and =(slot := expr)= syntax.
+- *Strict =<= 1000=-line Scheme module ceiling*: every project =.ss= file
+  under =modules/=, =dev/=, and =t/= MUST stay at or below 1,000 lines by
+  splitting cohesive responsibilities behind thin public re-export facades
+  with strictly acyclic imports.
 - Yuanxu watchdog interrupts (=current-execution-progress-check=,
   =heap-overflow-exception?=, =terminated-thread-exception?=) are NEVER
   swallowed inside =with-catch=.
@@ -269,20 +274,25 @@ history.
 Every claim in this specification is verified Fail-Closed by automated checks:
 
 1. *Lean 4 Proof & Axiom Audit*: =just check-context-governance-lake=
-   (must report 0 =sorry= and 0 custom axioms across all 31 namespaces).
-2. *Org Modularity & Contract Hygiene*:
+   (must report 0 =sorry= and 0 custom axioms across all 35 namespaces).
+2. *Org & Scheme Modularity + Contract Hygiene*:
    =python3 packages/automation/org_modularization.py scan --max-lines 1000 --fail-on-unmodularized=,
+   repo-wide Scheme =.ss <= 1000= lines check,
    =python3 packages/automation/check_license_contract.py=,
    =python3 packages/automation/check_namespace_contract.py=.
 3. *Scheme Serial Fail-Closed Suites*:
    =t/yanxu/modules/ai-agentic-context/org-elements-gql-progressive-test.ss= and
-   all 10 suites under =t/yanxu/modules/graph-engine/=, explicitly testing
-   negative controls (horizon suppression, autonomous active-frontier facets,
-   defeater =L3= preemption, =observed-fact= spoof rejection on =user-intent=
-   gates, Orgize AST thinking folding, =drill_downs= round-trip, and bit-for-bit
-   =zone1_prefix_digest= invariance across turns).
+   all suites under =t/yanxu/modules/graph-engine/= (including
+   =org-json-wire-mutation-cli-test.ss= and =org-temporal-gql-journal-test.ss=),
+   explicitly testing negative controls (horizon suppression, autonomous
+   active-frontier facets, defeater =L3= preemption, =observed-fact= spoof
+   rejection on =user-intent= gates, Orgize AST thinking folding, =drill_downs=
+   round-trip, bit-for-bit =zone1_prefix_digest= invariance, durable WAL
+   mutation reopen + re-seal recovery, =structural-impact=, and real
+   =:gerbil-ascent/temporal/lens= time-travel replay).
 4. *Python Zero-ctypes End-to-End Progressive Loop*:
    =packages/python-runtime/tests/unit/test_org_context_host.py= driving a real
-   multi-turn warm =serve-stdio= progressive disclosure loop and verifying real
-   UTF-8 byte compression, Omission Receipt completeness, targeted =drill_downs=,
-   and KV-prefix invariance.
+   multi-turn warm =serve-stdio= progressive disclosure loop and clean 6-verb
+   =GraphOrgWorkspace= facade verifying real UTF-8 byte compression, Omission
+   Receipt completeness, targeted =drill_downs=, KV-prefix invariance, durable
+   WAL reopen/re-seal, and =temporal_replay=.

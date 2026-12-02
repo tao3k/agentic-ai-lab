@@ -19,8 +19,24 @@
 
 (import (only-in :clan/poo/object .def .o .ref .slot? object?)
         (only-in :clan/poo/type Type. define-type)
-        (only-in :std/list/list every filter find)
+        (only-in :std/list/list every filter find filter-map)
         (only-in :std/string/misc string-trim)
+        (only-in :tao3k/yuanxu/graph/types
+                 yuanxu-graph-nodes yuanxu-graph-node-id yuanxu-graph-node-payload)
+        (only-in :gerbil-ascent/temporal/lens
+                 temporal-status temporal-rows temporal-evidence-verdicts)
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/objects
+                 agentic-ai-lab-temporal-observation
+                 agentic-ai-lab-causal-event)
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/funs
+                 agentic-ai-lab-structural-impact-analyze
+                 agentic-ai-lab-causal-event-graph
+                 agentic-ai-lab-causal-cut)
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/ascent-exchange
+                 agentic-ai-lab-ascent-event-binding
+                 agentic-ai-lab-ascent-exchange
+                 agentic-ai-lab-ascent-exchange-solve
+                 agentic-ai-lab-ascent-exchange-verify)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/objects
                  agentic-ai-lab-temporal-instant
                  agentic-ai-lab-temporal-axes)
@@ -39,12 +55,22 @@
         GraphOrgGqlResult.
         GraphOrgGqlResultType
         graph-org-gql-result?
+        GraphOrgStructuralImpactResult.
+        GraphOrgStructuralImpactResultType
+        graph-org-structural-impact-result?
+        GraphOrgTemporalReplayResult.
+        GraphOrgTemporalReplayResultType
+        graph-org-temporal-replay-result?
         make-org-bitemporal-axes
         make-org-bitemporal-mutation
         assess-org-bitemporal-cone
         assess-org-headline-temporal-schedule
         graph-org-gql-query
-        graph-org-gql-result->wire-alist)
+        graph-org-gql-result->wire-alist
+        graph-org-structural-impact
+        graph-org-structural-impact->wire-alist
+        graph-org-temporal-lens-replay
+        graph-org-temporal-replay->wire-alist)
 
 (def +default-org-bitemporal-clock-domain+ "org.bitemporal.epoch-sec.v1")
 
@@ -274,4 +300,233 @@
         (cons 'rows (.ref res 'rows))
         (cons 'matched_nodes (.ref res 'matched-nodes))
         (cons 'element_space_revision (.ref res 'element-space-revision))
+        (cons 'action_authorized #f)))
+
+;;; ---------------------------------------------------------------------------
+;;; 3. Structural Impact Closure Over Orgize `YuanxuGraph`
+;;;    (Reuses `agentic-ai-lab-structural-impact-analyze`, $O(V + E + witness)$)
+;;; ---------------------------------------------------------------------------
+
+(.def GraphOrgStructuralImpactResult.
+  (kind := 'agentic-ai-lab.graph-engine.org-structural-impact-result.v1)
+  (action-authorized? := #f))
+
+(def (graph-org-structural-impact-result? v) => :boolean
+  (and (object? v)
+       (every (lambda (k) (.slot? v k))
+              '(kind status direction selected-relations changed-property-ids
+                affected-property-ids trajectories unresolved-edge-count
+                action-authorized?))
+       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-structural-impact-result.v1)
+       (symbol? (.ref v 'status))
+       (symbol? (.ref v 'direction))
+       (list? (.ref v 'affected-property-ids))
+       (list? (.ref v 'trajectories))
+       (eq? (.ref v 'action-authorized?) #f)))
+
+(define-type (GraphOrgStructuralImpactResultType @ Type.)
+  .element?: graph-org-structural-impact-result?)
+
+;;; Computes output-sensitive minimal structural impact closure + witness
+;;; trajectories over an admitted Org `YuanxuGraph` (`DEPENDS_ON` / `:AFTER:` /
+;;; `PARENT_OF` / `EVOLVED_FROM`).
+(def (graph-org-structural-impact
+      elem-graph
+      (changed-ids : :list)
+      relations: (relations : :list := '(DEPENDS_ON PARENT_OF EVOLVED_FROM))
+      direction: (direction : :symbol := 'dependents))
+  (unless (agentic-ai-lab-ai-agentic-context-org-element-graph-shape? elem-graph)
+    (error "graph-org-structural-impact expects AiAgenticContextOrgElementGraph"))
+  (unless (and (pair? changed-ids) (every string? changed-ids))
+    (error "graph-org-structural-impact requires non-empty changed-ids string list"))
+  (let* ((ygraph (.ref elem-graph 'graph))
+         (qid->pid (make-hash-table))
+         (pid->qid (make-hash-table))
+         (qid->title (make-hash-table)))
+    (for-each
+     (lambda (n)
+       (let* ((qid (yuanxu-graph-node-id n))
+              (p (yuanxu-graph-node-payload n))
+              (pid (string-trim (opt-ref p 'propertyId "")))
+              (ttl (string-trim (opt-ref p 'title ""))))
+         (hash-put! qid->title qid ttl)
+         (unless (string-empty? pid)
+           (hash-put! qid->pid qid pid)
+           (unless (hash-get pid->qid pid)
+             (hash-put! pid->qid pid qid)))
+         (unless (string-empty? ttl)
+           (unless (hash-get pid->qid ttl)
+             (hash-put! pid->qid ttl qid)))))
+     (yuanxu-graph-nodes ygraph))
+    (let* ((changed-qids
+            (map (lambda (cid)
+                   (or (hash-get pid->qid cid)
+                       (and (hash-get qid->title cid) cid)
+                       (error "Unknown Org headline anchor for structural impact" cid)))
+                 changed-ids))
+           (receipt (agentic-ai-lab-structural-impact-analyze
+                     ygraph changed-qids relations direction (.ref elem-graph 'complete?)))
+           (label-for (lambda (qid) (or (hash-get qid->pid qid) qid)))
+           (affected-pids (map label-for (.ref receipt 'affected-node-ids)))
+           (traj-wire
+            (map (lambda (w)
+                   (list (cons 'target_property_id (label-for (.ref w 'target-node-id)))
+                         (cons 'target_title (or (hash-get qid->title (.ref w 'target-node-id)) ""))
+                         (cons 'node_path (map label-for (.ref w 'node-path)))
+                         (cons 'relation_path (map symbol->string (.ref w 'relation-path)))))
+                 (.ref receipt 'relation-trajectories))))
+      (.o (:: @ GraphOrgStructuralImpactResult.)
+          (status := (.ref receipt 'status))
+          (direction)
+          (selected-relations := relations)
+          (changed-property-ids := (map label-for changed-qids))
+          (affected-property-ids := affected-pids)
+          (trajectories := traj-wire)
+          (unresolved-edge-count := (length (.ref receipt 'unresolved-edges)))))))
+
+(def (graph-org-structural-impact->wire-alist (res :~ graph-org-structural-impact-result?)) => :list
+  (list (cons 'kind (symbol->string (.ref res 'kind)))
+        (cons 'status (symbol->string (.ref res 'status)))
+        (cons 'direction (symbol->string (.ref res 'direction)))
+        (cons 'selected_relations (map symbol->string (.ref res 'selected-relations)))
+        (cons 'changed_property_ids (.ref res 'changed-property-ids))
+        (cons 'affected_property_ids (.ref res 'affected-property-ids))
+        (cons 'trajectories (.ref res 'trajectories))
+        (cons 'unresolved_edge_count (.ref res 'unresolved-edge-count))
+        (cons 'action_authorized #f)))
+
+;;; ---------------------------------------------------------------------------
+;;; 4. Real `:gerbil-ascent/temporal/lens` Time-Travel Causal Replay
+;;;    (Reuses `modules/temporal-causality/ascent-exchange.ss`, Lean 4 Slice 74)
+;;; ---------------------------------------------------------------------------
+
+(.def GraphOrgTemporalReplayResult.
+  (kind := 'agentic-ai-lab.graph-engine.org-temporal-replay-result.v1)
+  (action-authorized? := #f))
+
+(def (graph-org-temporal-replay-result? v) => :boolean
+  (and (object? v)
+       (every (lambda (k) (.slot? v k))
+              '(kind entry-path root-event-id start-valid-time end-valid-time
+                as-of-knowledge-time horizon closed? status verification
+                reachable-rows evidence-verdicts cut-complete? event-count
+                action-authorized?))
+       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-temporal-replay-result.v1)
+       (symbol? (.ref v 'status))
+       (symbol? (.ref v 'verification))
+       (list? (.ref v 'reachable-rows))
+       (eq? (.ref v 'action-authorized?) #f)))
+
+(define-type (GraphOrgTemporalReplayResultType @ Type.)
+  .element?: graph-org-temporal-replay-result?)
+
+(def (causal-log-field rec (key : :symbol) default)
+  (cond
+   ((object? rec) (if (.slot? rec key) (.ref rec key) default))
+   ((list? rec)
+    (let ((pr (assq key rec)))
+      (if pr (cdr pr) default)))
+   (else default)))
+
+;;; Replays a durable Org causal event log through real
+;;; `agentic-ai-lab-causal-event-graph`, `agentic-ai-lab-causal-cut`,
+;;; `agentic-ai-lab-ascent-exchange`, `agentic-ai-lab-ascent-exchange-solve`,
+;;; and `agentic-ai-lab-ascent-exchange-verify` (`:gerbil-ascent/temporal/lens`).
+(def (graph-org-temporal-lens-replay
+      (entry-path : :string)
+      (causal-event-records : :list)
+      (root-event-id : :string)
+      (start-valid-time : :fixnum)
+      (end-valid-time : :fixnum)
+      (as-of-knowledge-time : :fixnum)
+      horizon: (horizon : :fixnum := 16)
+      closed?: (closed? : :boolean := #t)
+      generation: (generation : :fixnum := 1))
+  (unless (pair? causal-event-records)
+    (error "graph-org-temporal-lens-replay requires non-empty causal event log" entry-path))
+  (let* ((ordered
+          (list-sort
+           (lambda (a b)
+             (fx< (causal-log-field a 'logical-position 0)
+                  (causal-log-field b 'logical-position 0)))
+           causal-event-records))
+         (valid-dom "org.temporal-lens.valid-time.v1")
+         (know-dom "org.temporal-lens.knowledge-time.v1")
+         (sym->eid (make-hash-table))
+         (seen-eids (make-hash-table))
+         (causal-events-rev '())
+         (bindings-rev '())
+         (max-pos 0))
+    (let loop ((rest ordered) (idx 0))
+      (unless (null? rest)
+        (let* ((rec (car rest))
+               (eid (causal-log-field rec 'event-id ""))
+               (pos (causal-log-field rec 'logical-position idx))
+               (vt (causal-log-field rec 'valid-time 0))
+               (kt (causal-log-field rec 'knowledge-time 0))
+               (payload-id (causal-log-field rec 'payload-id (string-append eid ":payload")))
+               (raw-parents (causal-log-field rec 'parent-ids '()))
+               (valid-parents (filter (lambda (p) (and (hash-get seen-eids p) #t)) raw-parents))
+               (rsym (string->symbol (string-append "ev" (number->string idx))))
+               (obs (agentic-ai-lab-temporal-observation
+                     (string-append eid ":logical") 'logical-version pos "graph-engine:wal"))
+               (cev (agentic-ai-lab-causal-event
+                     eid entry-path 'observed obs payload-id valid-parents 'observed #t))
+               (v-inst (agentic-ai-lab-temporal-instant
+                        (string-append eid ":vt") valid-dom vt "graph-engine:wal" 'observed))
+               (k-inst (agentic-ai-lab-temporal-instant
+                        (string-append eid ":kt") know-dom kt "graph-engine:wal" 'observed))
+               (bnd (agentic-ai-lab-ascent-event-binding eid rsym v-inst k-inst)))
+          (hash-put! seen-eids eid #t)
+          (hash-put! sym->eid rsym eid)
+          (when (fx> pos max-pos) (set! max-pos pos))
+          (set! causal-events-rev (cons cev causal-events-rev))
+          (set! bindings-rev (cons bnd bindings-rev))
+          (loop (cdr rest) (fx+ idx 1)))))
+    (let* ((c-events (reverse causal-events-rev))
+           (bindings (reverse bindings-rev))
+           (c-graph (agentic-ai-lab-causal-event-graph entry-path c-events))
+           (c-cut (agentic-ai-lab-causal-cut c-graph max-pos))
+           (eff-horizon (if (fx< horizon 1) 1 horizon))
+           (ex (agentic-ai-lab-ascent-exchange
+                c-graph c-cut bindings 'graph-engine-org-wal generation 'org-temporal-clock
+                valid-dom know-dom 'org-wal-cut
+                start-valid-time end-valid-time as-of-knowledge-time eff-horizon closed?))
+           (answer (agentic-ai-lab-ascent-exchange-solve ex root-event-id))
+           (verdict (agentic-ai-lab-ascent-exchange-verify ex root-event-id answer))
+           (raw-rows (temporal-rows answer))
+           (mapped-rows
+            (map (lambda (pair)
+                   (map (lambda (s) (or (hash-get sym->eid s) (symbol->string s))) pair))
+                 raw-rows)))
+      (.o (:: @ GraphOrgTemporalReplayResult.)
+          (entry-path)
+          (root-event-id)
+          (start-valid-time)
+          (end-valid-time)
+          (as-of-knowledge-time)
+          (horizon := eff-horizon)
+          (closed?)
+          (status := (temporal-status answer))
+          (verification := verdict)
+          (reachable-rows := mapped-rows)
+          (evidence-verdicts := (temporal-evidence-verdicts answer))
+          (cut-complete? := (.ref c-cut 'complete?))
+          (event-count := (length c-events))))))
+
+(def (graph-org-temporal-replay->wire-alist (res :~ graph-org-temporal-replay-result?)) => :list
+  (list (cons 'kind (symbol->string (.ref res 'kind)))
+        (cons 'entry_path (.ref res 'entry-path))
+        (cons 'root_event_id (.ref res 'root-event-id))
+        (cons 'start_valid_time (.ref res 'start-valid-time))
+        (cons 'end_valid_time (.ref res 'end-valid-time))
+        (cons 'as_of_knowledge_time (.ref res 'as-of-knowledge-time))
+        (cons 'horizon (.ref res 'horizon))
+        (cons 'closed (.ref res 'closed?))
+        (cons 'status (symbol->string (.ref res 'status)))
+        (cons 'verification (symbol->string (.ref res 'verification)))
+        (cons 'reachable_rows (.ref res 'reachable-rows))
+        (cons 'evidence_verdicts (map symbol->string (.ref res 'evidence-verdicts)))
+        (cons 'cut_complete (.ref res 'cut-complete?))
+        (cons 'event_count (.ref res 'event-count))
         (cons 'action_authorized #f)))

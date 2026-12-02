@@ -319,13 +319,28 @@
          (entry-pid-set (make-hash-table))
          (ledger-headline-pid #f)
          (existing-ledger-raw "")
+         (already-persisted-ids (if (object? before-compiled-graph)
+                                  (opt-ref before-compiled-graph 'persisted-discharged-ids '())
+                                  '()))
+         (ext-att-oids
+          (filter-map (lambda (att)
+                        (cond
+                         ((and (object? att) (.slot? att 'obligation-id)) (.ref att 'obligation-id))
+                         ((and (list? att) (assq 'obligation-id att)) (cdr (assq 'obligation-id att)))
+                         (else #f)))
+                      external-attestations))
          (journal-att-rev '())
          (ops '()))
-    ;; Emit pure external Journal attestations for ALL discharged obligations (local + imported)
+    ;; Emit pure external Journal attestations ONLY for newly discharged or
+    ;; newly re-sealed obligations — never silently overwrite authentic earlier
+    ;; `(sealed-valid-time, sealed-knowledge-time)` coordinates of obligations
+    ;; already cleanly persisted & verified in the Journal!
     (for-each
      (lambda (pid)
        (let ((ob (hash-get ob-by-id pid)))
-         (when ob
+         (when (and ob
+                    (not (and (member pid already-persisted-ids)
+                              (member pid ext-att-oids))))
            (let-values (((_ev-csv tier-str _local-rcpt)
                          (obligation-discharge-attestation ob live-ev)))
              (let* ((req-ev (.ref ob 'required-evidence-ids))

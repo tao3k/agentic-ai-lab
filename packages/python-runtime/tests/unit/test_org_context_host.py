@@ -1050,6 +1050,154 @@ def test_stage14_clean_org_journal_ledger_gql_and_bitemporal_cone(
         )
 
 
+def test_stage15_graph_org_workspace_durable_log_reseal_and_temporal_lens(
+    tmp_path: Path,
+) -> None:
+    """Falsifiable Stage 15 end-to-end verification of `GraphOrgWorkspace`:
+    6-verb clean facade (`view`, `query_gql`, `structural_impact`, `commit`,
+    `record_mutation`, `temporal_replay`), durable WAL bitemporal mutation
+    surviving cold restart, auto-recovery re-sealing at superseding `(vt', kt')`
+    while keeping `.org` 100% pure, and real `:gerbil-ascent/temporal/lens`
+    time-travel replay (historical `partial` with zero future leakage vs full
+    `complete` + `valid`).
+    """
+    from agentic_ai_lab_runtime.graph_engine import (
+        GraphOrgWorkspace,
+        OrgBitemporalMutation,
+        OrgMutationRecordReceipt,
+        OrgStructuralImpactResult,
+        OrgTemporalReplayResult,
+    )
+
+    clean_src = (
+        REPO_ROOT
+        / "modules"
+        / "ai-agentic-context"
+        / "org-contract"
+        / "templates"
+        / "clean-delivery"
+    )
+    ws = tmp_path / "stage15_clean_ws"
+    ws.mkdir(parents=True)
+    for fname in ("template-contract.org", "delivery.org"):
+        (ws / fname).write_text(
+            (clean_src / fname).read_text(encoding="utf-8"), encoding="utf-8"
+        )
+    db = tmp_path / "stage15.sqlite"
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        h = client.for_workspace(ws, db)
+        gw = h.graph_workspace("delivery.org")
+        assert isinstance(gw, GraphOrgWorkspace)
+
+        # 1. Structural impact closure over `:AFTER:` DEPENDS_ON graph
+        imp = gw.structural_impact(["root-audit"], relations=("DEPENDS_ON",))
+        assert isinstance(imp, OrgStructuralImpactResult)
+        assert imp.status == "snapshot-scoped-impact"
+        assert imp.action_authorized is False
+        assert {"root-audit", "impl-verify", "human-push", "future-release"}.issubset(
+            set(imp.affected_property_ids)
+        )
+        assert len(imp.trajectories) >= 3
+
+        # 2. Native ISO GQL query through the same facade
+        gql = gw.query_gql(element_kind="headline", relation="depends-on")
+        assert "DEPENDS_ON" in gql.gql
+        assert gql.row_count >= 3
+
+        # 3. Turn 1 commit `root-audit` at (vt=1796200000, kt=1796200000) in Journal mode
+        rcpt1, pkt1 = gw.commit(
+            (OrgEvidenceSpec("ev:complete:root-audit", "ok", "observed-fact"),),
+            valid_time=1796200000,
+            knowledge_time=1796200000,
+        )
+        assert rcpt1.ok is True
+        assert rcpt1.ledger_mode == "journal"
+        assert rcpt1.journal_attestations_persisted == 1
+        assert [o.obligation_id for o in pkt1.actionable_obligations] == ["impl-verify"]
+
+        # 4. Durably record late-arriving bitemporal mutation in SQLite WAL Journal
+        mrec = gw.record_mutation(
+            OrgBitemporalMutation(
+                id="m-py-late-audit",
+                subject="root-audit",
+                valid_time=1796199000,
+                knowledge_time=1796200500,
+            )
+        )
+        assert isinstance(mrec, OrgMutationRecordReceipt)
+        assert mrec.recorded is True
+        assert mrec.changed is True
+        assert mrec.total_mutations == 1
+        assert mrec.action_authorized is False
+
+    # 5. Cold restart (brand new warm process, ZERO in-memory mutations, ZERO explicit time args):
+    # durable WAL mutation automatically reopens `root-audit`!
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as cold_client:
+        gw2 = cold_client.for_workspace(ws, db).graph_workspace("delivery.org")
+        pkt_cold = gw2.view()
+        assert pkt_cold.bitemporal_invalidated_ids == ("root-audit",)
+        assert [o.obligation_id for o in pkt_cold.actionable_obligations] == ["root-audit"]
+
+        # 6. Auto-recovery re-sealing at superseding (vt'=1796201000, kt'=1796201000)
+        org_before_reseal = (ws / "delivery.org").read_text(encoding="utf-8")
+        rcpt_reseal, pkt_resealed = gw2.commit(
+            (OrgEvidenceSpec("ev:complete:root-audit", "re-audited", "observed-fact"),),
+            valid_time=1796201000,
+            knowledge_time=1796201000,
+        )
+        assert rcpt_reseal.ok is True
+        assert rcpt_reseal.journal_attestations_persisted == 1
+        assert (ws / "delivery.org").read_text(encoding="utf-8") == org_before_reseal
+        assert "sha256:" not in org_before_reseal
+        assert ":DISCHARGE_RECEIPT:" not in org_before_reseal
+        assert pkt_resealed.bitemporal_invalidated_ids == ()
+        assert [o.obligation_id for o in pkt_resealed.actionable_obligations] == ["impl-verify"]
+
+        # 6b. Discharge downstream `impl-verify` to build a 2-hop transitive causal DAG:
+        #     `ev0 -> ev2 -> ev3` AND `ev1 (retroactive mutation) -> ev2 -> ev3`!
+        rcpt_impl, _pkt_impl = gw2.commit(
+            (OrgEvidenceSpec("ev:complete:impl-verify", "tests-green", "observed-fact"),),
+            valid_time=1796201500,
+            knowledge_time=1796201500,
+        )
+        assert rcpt_impl.ok is True
+
+        # 7. Real `:gerbil-ascent/temporal/lens` time-travel replay:
+        #    historical cut -> `partial` (no future leakage); full cut -> `complete` + `valid`!
+        rep_hist = gw2.temporal_replay(
+            start_valid_time=1796190000,
+            end_valid_time=1796210000,
+            as_of_knowledge_time=1796200200,
+        )
+        assert isinstance(rep_hist, OrgTemporalReplayResult)
+        assert rep_hist.status == "partial"
+        assert rep_hist.event_count == 4
+        assert rep_hist.reachable_rows == ()
+        assert rep_hist.action_authorized is False
+
+        rep_full = gw2.temporal_replay(
+            start_valid_time=1796190000,
+            end_valid_time=1796210000,
+            as_of_knowledge_time=1796202000,
+        )
+        assert rep_full.status == "complete"
+        assert rep_full.verification == "valid"
+        assert rep_full.cut_complete is True
+        assert rep_full.event_count == 4
+        assert len(rep_full.reachable_rows) == 2
+        assert len(rep_full.causal_events) == 4
+
+        print(
+            f"\nSTAGE15-TEMPORAL-LENS affected={imp.affected_property_ids} "
+            f"cold_reopened={pkt_cold.bitemporal_invalidated_ids} "
+            f"resealed_clean={pkt_resealed.bitemporal_invalidated_ids == ()} "
+            f"hist={rep_hist.status} full={rep_full.status}/{rep_full.verification} "
+            f"rows={len(rep_full.reachable_rows)}"
+        )
+
+
+
 
 
 

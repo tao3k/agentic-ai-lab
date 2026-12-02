@@ -56,5 +56,8 @@
       (check (procedure? (.get scope make-org-driven-governed-trunk)) => #t)
       (check (procedure? (.get scope condense-graph-sccs)) => #t)
       (check (procedure? (.get scope execute-unified-graph)) => #t)
+      (check (procedure? (.get scope graph-org-gql-query)) => #t)
+      (check (procedure? (.get scope graph-org-structural-impact)) => #t)
+      (check (procedure? (.get scope graph-org-temporal-lens-replay)) => #t)
       ;; Yuanxu INV-6 cold-feature check: default pure GraphEngine NEVER exposes sqlite-turso!
       (check (.slot? scope 'sqlite-turso) => #f))))

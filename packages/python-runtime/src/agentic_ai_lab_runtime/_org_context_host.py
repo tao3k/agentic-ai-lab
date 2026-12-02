@@ -280,6 +280,79 @@ class OrgGqlQueryResult:
 
 
 @dataclass(frozen=True, slots=True)
+class OrgImpactTrajectory:
+    """Witness path emitted by `agentic-ai-lab-structural-impact-analyze`."""
+
+    target_property_id: str
+    target_title: str
+    node_path: tuple[str, ...]
+    relation_path: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class OrgStructuralImpactResult:
+    """Output-sensitive structural impact closure over Orgize `YuanxuGraph`."""
+
+    entry_path: str
+    status: str
+    direction: str
+    selected_relations: tuple[str, ...]
+    changed_property_ids: tuple[str, ...]
+    affected_property_ids: tuple[str, ...]
+    trajectories: tuple[OrgImpactTrajectory, ...]
+    unresolved_edge_count: int
+    action_authorized: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgMutationRecordReceipt:
+    """Durable SQLite WAL receipt for recording a bitemporal mutation (Slice 74)."""
+
+    entry_path: str
+    recorded: bool
+    changed: bool
+    mutation_id: str
+    subject: str
+    total_mutations: int
+    causal_event_id: str
+    action_authorized: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgCausalEventEntry:
+    """Single durable causal event stored in the SQLite WAL causal log."""
+
+    event_id: str
+    obligation_id: str
+    event_kind: str
+    logical_position: int
+    parent_ids: tuple[str, ...]
+    valid_time: int
+    knowledge_time: int
+
+
+@dataclass(frozen=True, slots=True)
+class OrgTemporalReplayResult:
+    """Verified `:gerbil-ascent/temporal/lens` historical cut replay result (Slice 74)."""
+
+    entry_path: str
+    root_event_id: str
+    start_valid_time: int
+    end_valid_time: int
+    as_of_knowledge_time: int
+    horizon: int
+    closed: bool
+    status: str
+    verification: str
+    reachable_rows: tuple[tuple[str, ...], ...]
+    evidence_verdicts: tuple[str, ...]
+    cut_complete: bool
+    event_count: int
+    causal_events: tuple[OrgCausalEventEntry, ...]
+    action_authorized: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
 class OrgActionableObligation:
     """Structured active-frontier obligation affordance for LLM/Agent turn harnesses (Slice 72)."""
 
@@ -1170,6 +1243,164 @@ class OrgWorkspaceClient:
             action_authorized=False,
         )
 
+    def structural_impact(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        changed_ids: Sequence[str],
+        *,
+        relations: Sequence[str] = ("DEPENDS_ON", "PARENT_OF", "EVOLVED_FROM"),
+        direction: Literal["dependents", "dependencies"] = "dependents",
+    ) -> OrgStructuralImpactResult:
+        """Computes output-sensitive structural impact closure over Orgize `YuanxuGraph`."""
+        req: dict[str, Any] = {
+            "command": "structural-impact",
+            "workspace_root": str(workspace_root),
+            "entry_path": entry_rel_path,
+            "changed_ids": list(changed_ids),
+            "relations": list(relations),
+            "direction": direction,
+        }
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-structural-impact-rejected:{payload.get('error', 'unknown')}"
+            )
+        raw_trajs = payload.get("trajectories", ())
+        trajs: list[OrgImpactTrajectory] = []
+        if isinstance(raw_trajs, list):
+            for t in raw_trajs:
+                if isinstance(t, Mapping):
+                    trajs.append(
+                        OrgImpactTrajectory(
+                            target_property_id=str(t.get("target_property_id", "")),
+                            target_title=str(t.get("target_title", "")),
+                            node_path=tuple(str(x) for x in t.get("node_path", ())),
+                            relation_path=tuple(str(x) for x in t.get("relation_path", ())),
+                        )
+                    )
+        return OrgStructuralImpactResult(
+            entry_path=str(payload.get("entry_path", entry_rel_path)),
+            status=str(payload.get("status", "")),
+            direction=str(payload.get("direction", direction)),
+            selected_relations=tuple(str(x) for x in payload.get("selected_relations", ())),
+            changed_property_ids=tuple(str(x) for x in payload.get("changed_property_ids", ())),
+            affected_property_ids=tuple(str(x) for x in payload.get("affected_property_ids", ())),
+            trajectories=tuple(trajs),
+            unresolved_edge_count=int(payload.get("unresolved_edge_count", 0) or 0),
+            action_authorized=False,
+        )
+
+    def record_mutation(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        mutation: OrgBitemporalMutation,
+    ) -> OrgMutationRecordReceipt:
+        """Durably records a bitemporal mutation into the hash-chained SQLite WAL Journal."""
+        req: dict[str, Any] = {
+            "command": "record-mutation",
+            "workspace_root": str(workspace_root),
+            "entry_path": entry_rel_path,
+            "journal_db": str(journal_db),
+            "mutation_id": mutation.id,
+            "subject": mutation.subject,
+            "valid_time": mutation.valid_time,
+            "knowledge_time": mutation.knowledge_time,
+            "clock_domain": mutation.clock_domain,
+        }
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-record-mutation-rejected:{payload.get('error', 'unknown')}"
+            )
+        return OrgMutationRecordReceipt(
+            entry_path=str(payload.get("entry_path", entry_rel_path)),
+            recorded=bool(payload.get("recorded", False)),
+            changed=bool(payload.get("changed", False)),
+            mutation_id=str(payload.get("mutation_id", mutation.id)),
+            subject=str(payload.get("subject", mutation.subject)),
+            total_mutations=int(payload.get("total_mutations", 0) or 0),
+            causal_event_id=str(payload.get("causal_event_id", "")),
+            action_authorized=False,
+        )
+
+    def temporal_replay(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        *,
+        start_valid_time: int,
+        end_valid_time: int,
+        as_of_knowledge_time: int,
+        root_event_id: str | None = None,
+        horizon: int = 16,
+        closed: bool = True,
+    ) -> OrgTemporalReplayResult:
+        """Executes verified `:gerbil-ascent/temporal/lens` historical cut replay from WAL."""
+        req: dict[str, Any] = {
+            "command": "temporal-replay",
+            "workspace_root": str(workspace_root),
+            "entry_path": entry_rel_path,
+            "journal_db": str(journal_db),
+            "start_valid_time": start_valid_time,
+            "end_valid_time": end_valid_time,
+            "as_of_knowledge_time": as_of_knowledge_time,
+            "horizon": horizon,
+            "closed": closed,
+        }
+        if root_event_id is not None:
+            req["root_event_id"] = root_event_id
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-temporal-replay-rejected:{payload.get('error', 'unknown')}"
+            )
+        raw_evs = payload.get("causal_events", ())
+        ev_entries: list[OrgCausalEventEntry] = []
+        if isinstance(raw_evs, list):
+            for e in raw_evs:
+                if isinstance(e, Mapping):
+                    ev_entries.append(
+                        OrgCausalEventEntry(
+                            event_id=str(e.get("event_id", "")),
+                            obligation_id=str(e.get("obligation_id", "")),
+                            event_kind=str(e.get("event_kind", "")),
+                            logical_position=int(e.get("logical_position", 0) or 0),
+                            parent_ids=tuple(str(p) for p in e.get("parent_ids", ())),
+                            valid_time=int(e.get("valid_time", 0) or 0),
+                            knowledge_time=int(e.get("knowledge_time", 0) or 0),
+                        )
+                    )
+        raw_rows = payload.get("reachable_rows", ())
+        rows_t = (
+            tuple(tuple(str(x) for x in r) for r in raw_rows if isinstance(r, list))
+            if isinstance(raw_rows, list)
+            else ()
+        )
+        return OrgTemporalReplayResult(
+            entry_path=str(payload.get("entry_path", entry_rel_path)),
+            root_event_id=str(payload.get("root_event_id", "")),
+            start_valid_time=int(payload.get("start_valid_time", start_valid_time)),
+            end_valid_time=int(payload.get("end_valid_time", end_valid_time)),
+            as_of_knowledge_time=int(payload.get("as_of_knowledge_time", as_of_knowledge_time)),
+            horizon=int(payload.get("horizon", horizon)),
+            closed=bool(payload.get("closed", closed)),
+            status=str(payload.get("status", "")),
+            verification=str(payload.get("verification", "")),
+            reachable_rows=rows_t,
+            evidence_verdicts=tuple(str(v) for v in payload.get("evidence_verdicts", ())),
+            cut_complete=bool(payload.get("cut_complete", False)),
+            event_count=int(payload.get("event_count", len(ev_entries))),
+            causal_events=tuple(ev_entries),
+            action_authorized=False,
+        )
+
     def sweep_upstream_invalidation(
         self,
         workspace_root: str | Path,
@@ -1474,6 +1705,77 @@ class OrgBoundWorkspaceHandle:
             where_value=where_value,
             bound=bound,
             cut=cut,
+        )
+
+    def structural_impact(
+        self,
+        entry_rel_path: str,
+        changed_ids: Sequence[str],
+        *,
+        relations: Sequence[str] = ("DEPENDS_ON", "PARENT_OF", "EVOLVED_FROM"),
+        direction: Literal["dependents", "dependencies"] = "dependents",
+    ) -> OrgStructuralImpactResult:
+        return self.client.structural_impact(
+            self.workspace_root,
+            entry_rel_path,
+            changed_ids,
+            relations=relations,
+            direction=direction,
+        )
+
+    def record_mutation(
+        self,
+        entry_rel_path: str,
+        mutation: OrgBitemporalMutation,
+        *,
+        journal_db: str | Path | None = None,
+    ) -> OrgMutationRecordReceipt:
+        return self.client.record_mutation(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            mutation,
+        )
+
+    def temporal_replay(
+        self,
+        entry_rel_path: str,
+        *,
+        start_valid_time: int,
+        end_valid_time: int,
+        as_of_knowledge_time: int,
+        root_event_id: str | None = None,
+        horizon: int = 16,
+        closed: bool = True,
+        journal_db: str | Path | None = None,
+    ) -> OrgTemporalReplayResult:
+        return self.client.temporal_replay(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            start_valid_time=start_valid_time,
+            end_valid_time=end_valid_time,
+            as_of_knowledge_time=as_of_knowledge_time,
+            root_event_id=root_event_id,
+            horizon=horizon,
+            closed=closed,
+        )
+
+    def graph_workspace(
+        self,
+        entry_rel_path: str,
+        *,
+        viewer_actor_id: str | None = None,
+        max_disclosed_bytes: int | None = None,
+        ledger_mode: LedgerMode = "journal",
+    ) -> GraphOrgWorkspace:
+        """Returns the converged zero-jargon `GraphOrgWorkspace` facade (defaults to clean journal mode)."""
+        return GraphOrgWorkspace(
+            handle=self,
+            entry_rel_path=entry_rel_path,
+            viewer_actor_id=viewer_actor_id,
+            max_disclosed_bytes=max_disclosed_bytes,
+            ledger_mode=ledger_mode,
         )
 
     def sweep_upstream_invalidation(
@@ -1802,3 +2104,141 @@ class OrgProgressiveTurnDriver:
         )
         pkt = self.observe(valid_time=valid_time, knowledge_time=knowledge_time)
         return rcpt, pkt
+
+
+class GraphOrgWorkspace:
+    """Converged zero-jargon `graph-engine` Org workspace facade (defaults to clean `journal` mode).
+
+    Six plain verbs over pure natural-language Org + Orgize `Org Contract` +
+    native ISO GQL + `temporal-causality` (bitemporal cone, structural impact &
+    ASCENT Temporal Lens replay) + externalized SQLite WAL Journal:
+      - `view(...)`
+      - `query_gql(...)`
+      - `structural_impact(...)`
+      - `commit(...)`
+      - `record_mutation(...)`
+      - `temporal_replay(...)`
+    """
+
+    def __init__(
+        self,
+        handle: OrgBoundWorkspaceHandle,
+        entry_rel_path: str,
+        *,
+        viewer_actor_id: str | None = None,
+        max_disclosed_bytes: int | None = None,
+        ledger_mode: LedgerMode = "journal",
+    ) -> None:
+        self._driver = OrgProgressiveTurnDriver(
+            handle=handle,
+            entry_rel_path=entry_rel_path,
+            viewer_actor_id=viewer_actor_id,
+            max_disclosed_bytes=max_disclosed_bytes,
+            ledger_mode=ledger_mode,
+        )
+
+    @property
+    def handle(self) -> OrgBoundWorkspaceHandle:
+        return self._driver.handle
+
+    @property
+    def entry_rel_path(self) -> str:
+        return self._driver.entry_rel_path
+
+    @property
+    def kv_prefix_stable(self) -> bool:
+        return self._driver.kv_prefix_stable
+
+    @property
+    def last_snapshot(self) -> OrgSessionSnapshot | None:
+        return self._driver.last_snapshot
+
+    def view(
+        self,
+        *,
+        drill_downs: Mapping[str, int] | None = None,
+        valid_time: int | None = None,
+        knowledge_time: int | None = None,
+        bitemporal_mutations: Sequence[OrgBitemporalMutation] = (),
+    ) -> OrgAgentTurnPacket:
+        return self._driver.observe(
+            drill_downs=drill_downs,
+            valid_time=valid_time,
+            knowledge_time=knowledge_time,
+            bitemporal_mutations=bitemporal_mutations,
+        )
+
+    def query_gql(
+        self,
+        *,
+        element_kind: str = "headline",
+        relation: str | None = None,
+        where_field: str | None = None,
+        where_op: str = "exact",
+        where_value: Any = None,
+        bound: int = 128,
+    ) -> OrgGqlQueryResult:
+        return self._driver.gql_query(
+            element_kind=element_kind,
+            relation=relation,
+            where_field=where_field,
+            where_op=where_op,
+            where_value=where_value,
+            bound=bound,
+        )
+
+    def structural_impact(
+        self,
+        changed_ids: Sequence[str],
+        *,
+        relations: Sequence[str] = ("DEPENDS_ON", "PARENT_OF", "EVOLVED_FROM"),
+        direction: Literal["dependents", "dependencies"] = "dependents",
+    ) -> OrgStructuralImpactResult:
+        return self._driver.handle.structural_impact(
+            self._driver.entry_rel_path,
+            changed_ids,
+            relations=relations,
+            direction=direction,
+        )
+
+    def commit(
+        self,
+        evidence: Sequence[OrgEvidenceSpec],
+        *,
+        proposer_role: TrustRole = "observed-fact",
+        valid_time: int | None = None,
+        knowledge_time: int | None = None,
+    ) -> tuple[OrgMutationReceipt, OrgAgentTurnPacket]:
+        return self._driver.submit_and_commit(
+            evidence,
+            proposer_role=proposer_role,
+            valid_time=valid_time,
+            knowledge_time=knowledge_time,
+        )
+
+    def record_mutation(
+        self, mutation: OrgBitemporalMutation
+    ) -> OrgMutationRecordReceipt:
+        return self._driver.handle.record_mutation(
+            self._driver.entry_rel_path, mutation
+        )
+
+    def temporal_replay(
+        self,
+        *,
+        start_valid_time: int,
+        end_valid_time: int,
+        as_of_knowledge_time: int,
+        root_event_id: str | None = None,
+        horizon: int = 16,
+        closed: bool = True,
+    ) -> OrgTemporalReplayResult:
+        return self._driver.handle.temporal_replay(
+            self._driver.entry_rel_path,
+            start_valid_time=start_valid_time,
+            end_valid_time=end_valid_time,
+            as_of_knowledge_time=as_of_knowledge_time,
+            root_event_id=root_event_id,
+            horizon=horizon,
+            closed=closed,
+        )
