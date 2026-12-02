@@ -27,6 +27,7 @@ import «63-org-edit-writeback-and-discharge-backed-transitions»
 import «64-concurrent-worktree-org-writeback-and-import-epoch-consistency»
 import «65-journal-org-atomic-writeback-and-cold-recovery»
 import «66-org-context-session-fleet-workspace-host»
+import «67-json-wire-decoder-and-cross-language-host-boundary»
 import «47-end-to-end-context-governance-assurance-closure»
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -63,6 +64,7 @@ run_cmd do
     `ConcurrentWorktreeOrgWriteback,
     `JournalOrgAtomicWritebackAndRecovery,
     `OrgContextSessionFleetHost,
+    `JsonWireCrossLanguageHostBoundary,
     `EndToEndContextGovernanceClosure
   ]
   let mut declCount : Nat := 0

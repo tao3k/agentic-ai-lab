@@ -51,6 +51,17 @@ from ._graph_engine_topology_types import (
     JournalHandoffIntent,
     SubordinateBranchSpec,
 )
+from ._org_context_host import (
+    OrgEditOpSpec,
+    OrgEvidenceSpec,
+    OrgFleetProposalSpec,
+    OrgMutationReceipt,
+    OrgSessionSnapshot,
+    OrgUpstreamSweepResult,
+    OrgWorkspaceClient,
+    TrustRole,
+    validate_host_wire_response,
+)
 
 __all__ = [
     "ActorKind",
@@ -70,6 +81,13 @@ __all__ = [
     "GraphEngineRuntime",
     "JournalHandoffIntent",
     "MemoryTaskActorIndexStore",
+    "OrgEditOpSpec",
+    "OrgEvidenceSpec",
+    "OrgFleetProposalSpec",
+    "OrgMutationReceipt",
+    "OrgSessionSnapshot",
+    "OrgUpstreamSweepResult",
+    "OrgWorkspaceClient",
     "ScopeMode",
     "SettlementOutcome",
     "SteeringMessage",
@@ -81,6 +99,7 @@ __all__ = [
     "TaskActorLookupResult",
     "TaskActorScopeDecision",
     "TaskActorStatus",
+    "TrustRole",
     "TrunkJoinGateResult",
     "WorkbenchTabItem",
     "WorkbenchTabMode",
@@ -90,4 +109,5 @@ __all__ = [
     "coerce_journal_handoff_intent",
     "condense_graph_sccs",
     "plan_disjoint_frontier",
+    "validate_host_wire_response",
 ]

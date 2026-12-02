@@ -24,6 +24,9 @@
                  handover-org-workspace-anchor!
                  sweep-org-workspace-upstream-invalidation
                  recover-org-workspace-session!
+                 decode-json-trust-role
+                 decode-json-evidence-fact
+                 decode-json-org-edit-op
                  org-workspace-host-command
                  org-workspace-host-cli-main))
 
@@ -48,6 +51,9 @@
       (handover-org-workspace-anchor!)
       (sweep-org-workspace-upstream-invalidation)
       (recover-org-workspace-session!)
+      (decode-json-trust-role)
+      (decode-json-evidence-fact)
+      (decode-json-org-edit-op)
       (org-workspace-host-command)
       (org-workspace-host-cli-main)))
 

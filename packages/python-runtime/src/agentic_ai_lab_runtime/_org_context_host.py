@@ -1,0 +1,632 @@
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+"""Typed Fail-Closed Python client for the authoritative Scheme Org-Context Workspace Host.
+
+ARCHITECTURAL BOUNDARY (Lean 4 Slice 67):
+- Python NEVER parses Org files, NEVER evaluates Org contracts or Datalog,
+  NEVER writes SQLite WAL directly, and NEVER uses `ctypes`.
+- Every workspace read, progressive disclosure solve, governed Orgize edit,
+  multi-worktree fleet rebase, durable lease claim/handover, upstream
+  invalidation sweep, and cold WAL recovery executes inside the authoritative
+  Gerbil Scheme `+sqlite-turso` host (`dev/durable/org-context-host.ss`).
+- Every wire response is validated Fail-Closed: any payload claiming
+  `action_authorized=True` / `action-authorized?=True` or exhibiting an
+  inconsistent `(exit_code, ok)` pair raises `GraphEngineError` immediately.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import tempfile
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+
+from ._graph_engine_topology_types import GraphEngineError
+
+TrustRole = Literal["model-proposal", "observed-fact", "user-intent"]
+
+VALID_TRUST_ROLES: frozenset[str] = frozenset(
+    {"model-proposal", "observed-fact", "user-intent"}
+)
+
+VALID_EDIT_OPS: frozenset[str] = frozenset(
+    {
+        "set-todo",
+        "upsert-properties",
+        "delete-properties",
+        "set-checkbox",
+        "append-section",
+    }
+)
+
+
+def _validate_trust_role(role: str) -> TrustRole:
+    if role not in VALID_TRUST_ROLES:
+        raise GraphEngineError(f"unknown-trust-role:{role}")
+    return role  # type: ignore[return-value]
+
+
+@dataclass(frozen=True, slots=True)
+class OrgEvidenceSpec:
+    """Typed evidence fact passed over RFC 8259 JSON to the Scheme Org-Context host."""
+
+    evidence_id: str
+    payload: str
+    origin_tier: TrustRole = "observed-fact"
+    endorsed: bool = True
+    retracted: bool = False
+
+    def __post_init__(self) -> None:
+        if not self.evidence_id.strip():
+            raise GraphEngineError("evidence_id must be non-empty")
+        _validate_trust_role(self.origin_tier)
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "evidence_id": self.evidence_id,
+            "payload": self.payload,
+            "origin_tier": self.origin_tier,
+            "endorsed": self.endorsed,
+            "retracted": self.retracted,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgEditOpSpec:
+    """Typed official Orgize edit operation spec decoded Fail-Closed by Scheme."""
+
+    op: str
+    payload: Mapping[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.op not in VALID_EDIT_OPS:
+            raise GraphEngineError(f"unknown-org-edit-op:{self.op}")
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {"op": self.op}
+        out.update(self.payload)
+        return out
+
+    @classmethod
+    def set_todo(cls, target_id: str, keyword: str) -> OrgEditOpSpec:
+        return cls("set-todo", {"target_id": target_id, "keyword": keyword})
+
+    @classmethod
+    def upsert_properties(
+        cls, target_id: str, properties: Mapping[str, str]
+    ) -> OrgEditOpSpec:
+        return cls(
+            "upsert-properties",
+            {"target_id": target_id, "properties": dict(properties)},
+        )
+
+    @classmethod
+    def delete_properties(cls, target_id: str, keys: Sequence[str]) -> OrgEditOpSpec:
+        return cls("delete-properties", {"target_id": target_id, "keys": list(keys)})
+
+    @classmethod
+    def set_checkbox(
+        cls, target_id: str, item_index: int, checked: bool
+    ) -> OrgEditOpSpec:
+        return cls(
+            "set-checkbox",
+            {"target_id": target_id, "item_index": item_index, "checked": checked},
+        )
+
+    @classmethod
+    def append_section(
+        cls,
+        *,
+        level: int,
+        title: str,
+        todo: str | None = None,
+        properties: Mapping[str, str] | None = None,
+        body: str = "",
+    ) -> OrgEditOpSpec:
+        data: dict[str, Any] = {
+            "level": level,
+            "title": title,
+            "body": body,
+        }
+        if todo is not None:
+            data["todo"] = todo
+        if properties is not None:
+            data["properties"] = dict(properties)
+        return cls("append-section", data)
+
+
+@dataclass(frozen=True, slots=True)
+class OrgFleetProposalSpec:
+    """Concurrent worktree Org writeback proposal for `fleet_rebase`."""
+
+    actor_id: str
+    task_id: str
+    worktree: str
+    base_doc_digest: str
+    edit_ops: tuple[OrgEditOpSpec, ...]
+    fencing_epoch: int = 1
+    base_import_digest: str | None = None
+    proposer_role: TrustRole = "observed-fact"
+
+    def __post_init__(self) -> None:
+        _validate_trust_role(self.proposer_role)
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "actor_id": self.actor_id,
+            "task_id": self.task_id,
+            "worktree": self.worktree,
+            "fencing_epoch": self.fencing_epoch,
+            "base_doc_digest": self.base_doc_digest,
+            "proposer_role": self.proposer_role,
+            "edit_ops": [op.to_wire_dict() for op in self.edit_ops],
+        }
+        if self.base_import_digest is not None:
+            out["base_import_digest"] = self.base_import_digest
+        return out
+
+
+@dataclass(frozen=True, slots=True)
+class OrgSessionSnapshot:
+    """POO-free immutable snapshot of a solved `OrgContextSession.`."""
+
+    schema: str
+    entry_path: str
+    entry_doc_digest: str
+    import_digest: str
+    ordered_paths: tuple[str, ...]
+    cut: int
+    generation: int
+    frontier_mode: str
+    governance_healthy: bool
+    discharged_obligation_ids: tuple[str, ...]
+    unsatisfied_obligation_ids: tuple[str, ...]
+    blocked_obligation_ids: tuple[str, ...]
+    triggered_facets: tuple[str, ...]
+    rendered_progressive_org: str
+    action_authorized: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgMutationReceipt:
+    """Immutable host receipt for governed workspace mutations (`action_authorized=False`)."""
+
+    command: str
+    ok: bool
+    changed: bool
+    reason: str
+    entry_path: str
+    entry_doc_digest: str
+    exit_code: int
+    applied_actor_ids: tuple[str, ...] = ()
+    conflicts: tuple[Mapping[str, Any], ...] = ()
+    lease_conflicts: tuple[Mapping[str, Any], ...] = ()
+    claim_rejections: tuple[Mapping[str, Any], ...] = ()
+    discharged_obligation_ids: tuple[str, ...] = ()
+    unsatisfied_obligation_ids: tuple[str, ...] = ()
+    error: str | None = None
+    action_authorized: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgUpstreamSweepResult:
+    """Selective multi-file upstream Org invalidation sweep result."""
+
+    ok: bool
+    updated_paths: tuple[str, ...]
+    invalidated_entries: tuple[str, ...]
+    unaffected_entries: tuple[str, ...]
+    bitemporal_events: tuple[Mapping[str, Any], ...]
+    action_authorized: Literal[False] = False
+
+
+def validate_host_wire_response(
+    exit_code: int, payload: Mapping[str, Any], *, expect_session_schema: bool = False
+) -> bool:
+    """Enforces Lean 4 Slice 67 Section 2 client non-escalation & exit-code homomorphism."""
+    if not isinstance(payload, Mapping):
+        raise GraphEngineError("wire-response-not-json-object")
+    if bool(payload.get("action_authorized", False)) or bool(
+        payload.get("action-authorized?", False)
+    ):
+        raise GraphEngineError("wire-authority-escalation-blocked")
+
+    if "ok" in payload:
+        ok_val = payload["ok"]
+        if not isinstance(ok_val, bool):
+            raise GraphEngineError("wire-ok-flag-not-boolean")
+        if ok_val and exit_code != 0:
+            raise GraphEngineError(f"wire-exit-code-inconsistent:ok=True,exit={exit_code}")
+        if (not ok_val) and exit_code == 0:
+            raise GraphEngineError("wire-exit-code-inconsistent:ok=False,exit=0")
+        return ok_val
+
+    if expect_session_schema:
+        if exit_code != 0:
+            raise GraphEngineError(
+                f"wire-exit-code-inconsistent:session-missing-ok,exit={exit_code}"
+            )
+        if payload.get("schema") != "agentic-ai-lab.graph-engine.org-context-session-wire.v1":
+            raise GraphEngineError("wire-session-schema-mismatch")
+        return True
+
+    raise GraphEngineError("wire-response-missing-ok-field")
+
+
+def _default_repo_root() -> Path:
+    return Path(__file__).resolve().parents[4]
+
+
+def _build_gerbil_env(repo_root: Path) -> dict[str, str]:
+    env = dict(os.environ)
+    for var in (
+        "SDKROOT",
+        "DEVELOPER_DIR",
+        "CPATH",
+        "LIBRARY_PATH",
+        "C_INCLUDE_PATH",
+        "CPLUS_INCLUDE_PATH",
+        "MACOSX_DEPLOYMENT_TARGET",
+        "DYLD_LIBRARY_PATH",
+        "DYLD_FALLBACK_LIBRARY_PATH",
+    ):
+        env.pop(var, None)
+    gerbil_path = repo_root / ".gerbil"
+    dev_lib = repo_root / "dev" / ".gerbil" / "lib"
+    load_parts = [str(gerbil_path / "lib")]
+    if dev_lib.exists():
+        load_parts.append(str(dev_lib))
+    load_parts.append(str(repo_root))
+    env["GERBIL_PATH"] = str(gerbil_path)
+    env["GERBIL_LOADPATH"] = ":".join(load_parts)
+    return env
+
+
+class OrgWorkspaceClient:
+    """Thin typed Python client over the authoritative Gerbil Scheme Org-Context host."""
+
+    def __init__(
+        self,
+        repo_root: str | Path | None = None,
+        *,
+        timeout_seconds: float = 120.0,
+        max_heap: str = "2G",
+    ) -> None:
+        self.repo_root = Path(repo_root) if repo_root is not None else _default_repo_root()
+        self.cli_script = self.repo_root / "dev" / "durable" / "org-context-host.ss"
+        if not self.cli_script.exists():
+            raise FileNotFoundError(
+                f"Authoritative Org-Context CLI driver missing: {self.cli_script}"
+            )
+        self.timeout_seconds = timeout_seconds
+        self.max_heap = max_heap
+
+    def _invoke_cli(self, *cli_args: str) -> tuple[int, dict[str, Any]]:
+        argv = [
+            "gxi",
+            f"-:max-heap={self.max_heap},debug=q",
+            str(self.cli_script),
+            *cli_args,
+        ]
+        proc = subprocess.run(
+            argv,
+            cwd=str(self.repo_root),
+            env=_build_gerbil_env(self.repo_root),
+            capture_output=True,
+            text=True,
+            timeout=self.timeout_seconds,
+            check=False,
+        )
+        raw_stdout = proc.stdout.strip()
+        if not raw_stdout:
+            raise GraphEngineError(
+                f"org-context-host produced empty stdout (exit={proc.returncode}): {proc.stderr.strip()}"
+            )
+        try:
+            parsed = json.loads(raw_stdout)
+        except json.JSONDecodeError as exc:
+            raise GraphEngineError(
+                f"org-context-host emitted invalid JSON (exit={proc.returncode}): {exc}"
+            ) from exc
+        if not isinstance(parsed, dict):
+            raise GraphEngineError("org-context-host emitted non-object JSON payload")
+        return proc.returncode, parsed
+
+    def _invoke_with_json_request(
+        self,
+        subcommand: str,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        request_payload: Mapping[str, Any],
+    ) -> tuple[int, dict[str, Any]]:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", suffix=".json", delete=False
+        ) as handle:
+            json.dump(request_payload, handle, sort_keys=True)
+            req_path = Path(handle.name)
+        try:
+            return self._invoke_cli(
+                subcommand,
+                str(workspace_root),
+                entry_rel_path,
+                str(journal_db),
+                str(req_path),
+            )
+        finally:
+            req_path.unlink(missing_ok=True)
+
+    @staticmethod
+    def _decode_session(payload: Mapping[str, Any]) -> OrgSessionSnapshot:
+        return OrgSessionSnapshot(
+            schema=str(payload["schema"]),
+            entry_path=str(payload["entry-path"]),
+            entry_doc_digest=str(payload["entry-doc-digest"]),
+            import_digest=str(payload["import-digest"]),
+            ordered_paths=tuple(str(p) for p in payload.get("ordered-paths", ())),
+            cut=int(payload["cut"]),
+            generation=int(payload["generation"]),
+            frontier_mode=str(payload["frontier-mode"]),
+            governance_healthy=bool(payload["governance-healthy?"]),
+            discharged_obligation_ids=tuple(
+                str(x) for x in payload.get("discharged-obligation-ids", ())
+            ),
+            unsatisfied_obligation_ids=tuple(
+                str(x) for x in payload.get("unsatisfied-obligation-ids", ())
+            ),
+            blocked_obligation_ids=tuple(
+                str(x) for x in payload.get("blocked-obligation-ids", ())
+            ),
+            triggered_facets=tuple(str(x) for x in payload.get("triggered-facets", ())),
+            rendered_progressive_org=str(payload.get("rendered-progressive-org", "")),
+            action_authorized=False,
+        )
+
+    @staticmethod
+    def _decode_mutation_receipt(
+        command: str, exit_code: int, payload: Mapping[str, Any]
+    ) -> OrgMutationReceipt:
+        ok = validate_host_wire_response(exit_code, payload)
+        return OrgMutationReceipt(
+            command=command,
+            ok=ok,
+            changed=bool(payload.get("changed", False)),
+            reason=str(payload.get("reason", payload.get("error", ""))),
+            entry_path=str(payload.get("entry_path", "")),
+            entry_doc_digest=str(payload.get("entry_doc_digest", "")),
+            exit_code=exit_code,
+            applied_actor_ids=tuple(str(x) for x in payload.get("applied_actor_ids", ())),
+            conflicts=tuple(payload.get("conflicts", ())),
+            lease_conflicts=tuple(payload.get("lease_conflicts", ())),
+            claim_rejections=tuple(payload.get("claim_rejections", ())),
+            discharged_obligation_ids=tuple(
+                str(x) for x in payload.get("discharged_obligation_ids", ())
+            ),
+            unsatisfied_obligation_ids=tuple(
+                str(x) for x in payload.get("unsatisfied_obligation_ids", ())
+            ),
+            error=str(payload["error"]) if "error" in payload else None,
+            action_authorized=False,
+        )
+
+    def inspect(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        *,
+        signals: Sequence[str] = (),
+        focus_property_ids: Sequence[str] = (),
+    ) -> OrgSessionSnapshot:
+        exit_code, payload = self._invoke_cli(
+            "inspect",
+            str(workspace_root),
+            entry_rel_path,
+            ",".join(signals),
+            ",".join(focus_property_ids),
+        )
+        ok = validate_host_wire_response(
+            exit_code, payload, expect_session_schema=True
+        )
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-inspect-rejected:{payload.get('error', 'unknown')}"
+            )
+        return self._decode_session(payload)
+
+    def sweep_upstream_invalidation(
+        self,
+        workspace_root: str | Path,
+        entry_paths: Sequence[str],
+        updated_paths: Sequence[str],
+    ) -> OrgUpstreamSweepResult:
+        exit_code, payload = self._invoke_cli(
+            "sweep",
+            str(workspace_root),
+            ",".join(entry_paths),
+            ",".join(updated_paths),
+        )
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-sweep-rejected:{payload.get('error', 'unknown')}"
+            )
+        return OrgUpstreamSweepResult(
+            ok=True,
+            updated_paths=tuple(str(x) for x in payload.get("updated_paths", ())),
+            invalidated_entries=tuple(
+                str(x) for x in payload.get("invalidated_entries", ())
+            ),
+            unaffected_entries=tuple(
+                str(x) for x in payload.get("unaffected_entries", ())
+            ),
+            bitemporal_events=tuple(payload.get("bitemporal_events", ())),
+            action_authorized=False,
+        )
+
+    def project_and_commit(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        *,
+        evidence: Sequence[OrgEvidenceSpec] = (),
+        proposer_role: TrustRole = "observed-fact",
+        task_id: str = "py-project-actor",
+        worktree: str = "wt/py",
+        cut: int = 1,
+        case_signals: Sequence[str] = (),
+        focus_property_ids: Sequence[str] = (),
+    ) -> OrgMutationReceipt:
+        _validate_trust_role(proposer_role)
+        req = {
+            "task_id": task_id,
+            "worktree": worktree,
+            "cut": cut,
+            "proposer_role": proposer_role,
+            "evidence": [ev.to_wire_dict() for ev in evidence],
+            "case_signals": list(case_signals),
+            "focus_property_ids": list(focus_property_ids),
+        }
+        exit_code, payload = self._invoke_with_json_request(
+            "project-and-commit", workspace_root, entry_rel_path, journal_db, req
+        )
+        return self._decode_mutation_receipt("project-and-commit", exit_code, payload)
+
+    def apply_edits(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        edit_ops: Sequence[OrgEditOpSpec],
+        *,
+        evidence: Sequence[OrgEvidenceSpec] = (),
+        proposer_role: TrustRole = "model-proposal",
+        task_id: str = "py-edit-actor",
+        worktree: str = "wt/py",
+        cut: int = 1,
+        case_signals: Sequence[str] = (),
+    ) -> OrgMutationReceipt:
+        _validate_trust_role(proposer_role)
+        req = {
+            "task_id": task_id,
+            "worktree": worktree,
+            "cut": cut,
+            "proposer_role": proposer_role,
+            "evidence": [ev.to_wire_dict() for ev in evidence],
+            "edit_ops": [op.to_wire_dict() for op in edit_ops],
+            "case_signals": list(case_signals),
+        }
+        exit_code, payload = self._invoke_with_json_request(
+            "apply-edits", workspace_root, entry_rel_path, journal_db, req
+        )
+        return self._decode_mutation_receipt("apply-edits", exit_code, payload)
+
+    def claim(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        *,
+        node_id: str,
+        actor_id: str,
+        worktree: str = "wt/py",
+        lease_epoch: int = 1,
+        now: int = 0,
+        ttl: int = 120,
+        proposer_role: TrustRole = "observed-fact",
+    ) -> OrgMutationReceipt:
+        _validate_trust_role(proposer_role)
+        req = {
+            "node_id": node_id,
+            "actor_id": actor_id,
+            "task_id": actor_id,
+            "worktree": worktree,
+            "lease_epoch": lease_epoch,
+            "now": now,
+            "ttl": ttl,
+            "proposer_role": proposer_role,
+        }
+        exit_code, payload = self._invoke_with_json_request(
+            "claim", workspace_root, entry_rel_path, journal_db, req
+        )
+        return self._decode_mutation_receipt("claim", exit_code, payload)
+
+    def handover(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        *,
+        node_id: str,
+        from_actor_id: str,
+        next_actor_id: str,
+        worktree: str = "wt/py",
+        lease_epoch: int = 2,
+        custody_oid: str = "custody:transfer",
+        now: int = 0,
+        ttl: int = 120,
+        proposer_role: TrustRole = "observed-fact",
+    ) -> OrgMutationReceipt:
+        _validate_trust_role(proposer_role)
+        req = {
+            "node_id": node_id,
+            "from_actor_id": from_actor_id,
+            "next_actor_id": next_actor_id,
+            "task_id": from_actor_id,
+            "worktree": worktree,
+            "lease_epoch": lease_epoch,
+            "custody_oid": custody_oid,
+            "now": now,
+            "ttl": ttl,
+            "proposer_role": proposer_role,
+        }
+        exit_code, payload = self._invoke_with_json_request(
+            "handover", workspace_root, entry_rel_path, journal_db, req
+        )
+        return self._decode_mutation_receipt("handover", exit_code, payload)
+
+    def fleet_rebase(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        proposals: Sequence[OrgFleetProposalSpec],
+        *,
+        coordinator_id: str = "py-fleet-coord",
+        evidence: Sequence[OrgEvidenceSpec] = (),
+        now: int = 0,
+        max_proposer_role: TrustRole = "observed-fact",
+    ) -> OrgMutationReceipt:
+        _validate_trust_role(max_proposer_role)
+        req = {
+            "coordinator_id": coordinator_id,
+            "now": now,
+            "max_proposer_role": max_proposer_role,
+            "evidence": [ev.to_wire_dict() for ev in evidence],
+            "proposals": [p.to_wire_dict() for p in proposals],
+        }
+        exit_code, payload = self._invoke_with_json_request(
+            "fleet-rebase", workspace_root, entry_rel_path, journal_db, req
+        )
+        return self._decode_mutation_receipt("fleet-rebase", exit_code, payload)
+
+    def recover(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+    ) -> tuple[bool, OrgSessionSnapshot | None, Mapping[str, Any]]:
+        exit_code, payload = self._invoke_cli(
+            "recover", str(workspace_root), entry_rel_path, str(journal_db)
+        )
+        ok = validate_host_wire_response(
+            exit_code, payload, expect_session_schema=(exit_code == 0 and "ok" not in payload)
+        )
+        if not ok:
+            return False, None, payload
+        return True, self._decode_session(payload), payload
