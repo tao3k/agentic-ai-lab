@@ -92,7 +92,11 @@
            ((independent-test? file)
             (loop rest '() 0 (cons [file] (if (null? batch) batches (cons (reverse batch) batches)))))
            ((and (pair? batch)
-                 (or (= size 8)
+                 (or (= size (if (or (string-contains file "/opentofu/")
+                                     (string-contains file "/nix/")
+                                     (string-contains file "/aws/"))
+                               2
+                               8))
                      (not (equal? (path-directory file) (path-directory (car batch))))))
             (loop remaining '() 0 (cons (reverse batch) batches)))
            (else

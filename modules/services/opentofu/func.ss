@@ -34,7 +34,7 @@
         (.o resource: (.o null_resource:
           (.o hello: (.o triggers: (.o message: (.get settings message))))))))))
 
-(def (ref value (key : :symbol) (default #f))
+(def (ref value key (default #f))
   (yuanxu-contract-object-ref value key default))
 (def (nullable (schema : :list)) => :list `((anyOf . (((type . "null")) ,schema))))
 (def (array-schema (item : :list) declaration)
