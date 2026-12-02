@@ -35,6 +35,7 @@ import «71-attested-durable-discharge-actor-scope-and-budget-shedding»
 import «72-consumer-local-imported-attestation-and-turn-packet-soundness»
 import «73-clean-org-journal-ledger-and-bitemporal-cone-reopening»
 import «74-durable-bitemporal-log-temporal-lens-replay-and-reseal-soundness»
+import «75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness»
 import «47-end-to-end-context-governance-assurance-closure»
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -79,6 +80,7 @@ run_cmd do
     `ConsumerLocalImportedAttestationAndTurnPacket,
     `CleanOrgJournalLedgerAndBitemporalCone,
     `DurableBitemporalLogAndTemporalLensReplay,
+    `TransitiveBitemporalCascadeAndCounterfactualFork,
     `EndToEndContextGovernanceClosure
   ]
   let mut declCount : Nat := 0

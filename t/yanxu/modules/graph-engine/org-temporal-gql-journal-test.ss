@@ -514,4 +514,184 @@
                 ;; Transitive 2-hop causal reachability from ev0 -> ev2 (reseal) and ev0 -> ev3 (impl-verify)!
                 (check (length rows) => 2))))
           (lambda ()
+            (delete-tree! ws)))))
+
+    (yuanxu-test-case "3. Stage 16 Transitive 2-Hop Bitemporal Cascade, Root-Focused L3/L1 Disclosure, Counterfactual temporal-fork & Generation temporal-compare"
+      (let* ((ws (copy-clean-workspace! "s16"))
+             (db (path-expand "s16-clean.sqlite" ws))
+             (cache (make-org-workspace-session-cache))
+             (rpc (lambda (req-tbl)
+                    (let-values (((stop? raw)
+                                  (org-workspace-host-handle-json-request
+                                   (json->string req-tbl)
+                                   session-cache: cache)))
+                      (values stop? (parse-json-hash raw))))))
+        (dynamic-wind
+          void
+          (lambda ()
+            ;; 3a. Discharge full 3-hop chain: root-audit -> impl-verify -> human-push (user-intent)
+            (let-values (((_s1 f1)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s16-p1") (cons "command" "project-and-commit")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "journal_db" db) (cons "ledger_mode" "journal")
+                                      (cons "valid_time" 1796200000) (cons "knowledge_time" 1796200000)
+                                      (cons "evidence"
+                                            (list (list->hash-table
+                                                   '(("evidence_id" . "ev:complete:root-audit")
+                                                     ("origin_tier" . "observed-fact")))))))))
+                         ((_s2 f2)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s16-p2") (cons "command" "project-and-commit")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "journal_db" db) (cons "ledger_mode" "journal")
+                                      (cons "valid_time" 1796200100) (cons "knowledge_time" 1796200100)
+                                      (cons "evidence"
+                                            (list (list->hash-table
+                                                   '(("evidence_id" . "ev:complete:impl-verify")
+                                                     ("origin_tier" . "observed-fact")))))))))
+                         ((_s3 f3)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s16-p3") (cons "command" "project-and-commit")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "journal_db" db) (cons "ledger_mode" "journal")
+                                      (cons "proposer_role" "user-intent")
+                                      (cons "valid_time" 1796200200) (cons "knowledge_time" 1796200200)
+                                      (cons "evidence"
+                                            (list (list->hash-table
+                                                   '(("evidence_id" . "ev:complete:human-push")
+                                                     ("origin_tier" . "user-intent"))))))))))
+              (check (hash-ref f1 "ok") => #t)
+              (check (hash-ref f2 "ok") => #t)
+              (check (hash-ref f3 "ok") => #t))
+
+            ;; Verify all 3 hops are cleanly persisted before mutation!
+            (let-values (((_s0 f0)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s16-pre") (cons "command" "inspect")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "journal_db" db) (cons "ledger_mode" "journal"))))))
+              (check (hash-ref f0 "ok") => #t)
+              (let ((pers (hash-ref (hash-ref f0 "result") "persisted-discharged-ids")))
+                (check (and (member "root-audit" pers) #t) => #t)
+                (check (and (member "impl-verify" pers) #t) => #t)
+                (check (and (member "human-push" pers) #t) => #t)))
+
+            ;; 3b. Record retroactive mutation on `root-audit` at (vt=1796199000, kt=1796200500)
+            (let-values (((_sm fm)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s16-rm") (cons "command" "record-mutation")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "journal_db" db)
+                                      (cons "mutation_id" "m-s16-root-cascade")
+                                      (cons "subject" "root-audit")
+                                      (cons "valid_time" 1796199000)
+                                      (cons "knowledge_time" 1796200500))))))
+              (check (hash-ref fm "ok") => #t))
+
+            ;; 3c. Cold restart inspect: 2-HOP TRANSITIVE CASCADE invalidates ALL 3 (`root-audit`,
+            ;; `impl-verify`, `human-push`), while ONLY `root-audit` is root-invalidated (L3) and
+            ;; `impl-verify` + `human-push` stay compact at L1 (`CASCADE_STALE_FROM:`)!
+            (let ((cold-cache (make-org-workspace-session-cache)))
+              (let-values (((_sc raw-c)
+                            (org-workspace-host-handle-json-request
+                             (json->string
+                              (list->hash-table
+                               (list (cons "id" "s16-cold") (cons "command" "inspect")
+                                     (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                     (cons "journal_db" db) (cons "ledger_mode" "journal"))))
+                             session-cache: cold-cache)))
+                (let* ((fc (parse-json-hash raw-c))
+                       (rc (hash-ref fc "result"))
+                       (root-inv (hash-ref rc "bitemporal-root-invalidated-ids"))
+                       (casc-inv (hash-ref rc "bitemporal-cascade-invalidated-ids"))
+                       (zone2 (hash-ref rc "zone2-frontier-text")))
+                  (check (hash-ref fc "ok") => #t)
+                  ;; ZERO silent stale discharges across 2-hop chain!
+                  (check (hash-ref rc "persisted-discharged-ids") => '())
+                  (check (hash-ref rc "active-frontier-obligation-ids") => '("root-audit"))
+                  (check root-inv => '("root-audit"))
+                  (check (and (member "impl-verify" casc-inv) #t) => #t)
+                  (check (and (member "human-push" casc-inv) #t) => #t)
+                  ;; Cascade-stale downstream nodes render compact L1 stubs (NOT L3 explosion)!
+                  (check (and (string-contains zone2 "CASCADE_STALE_FROM:") #t) => #t)
+                  (check (and (string-contains zone2 "[ID: impl-verify | L1]") #t) => #t)
+                  (check (and (string-contains zone2 "[ID: human-push | L1]") #t) => #t))))
+
+            ;; 3d. Re-seal root-audit at (1796201000, 1796201000) -> root-audit clean, impl-verify
+            ;; becomes active frontier while 2-hop human-push remains cascade-stale L1!
+            (let-values (((_sr1 fr1)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s16-reseal1") (cons "command" "project-and-commit")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "journal_db" db) (cons "ledger_mode" "journal")
+                                      (cons "valid_time" 1796201000) (cons "knowledge_time" 1796201000)
+                                      (cons "evidence"
+                                            (list (list->hash-table
+                                                   '(("evidence_id" . "ev:complete:root-audit")
+                                                     ("origin_tier" . "observed-fact"))))))))))
+              (check (hash-ref fr1 "ok") => #t))
+            (let-values (((_si1 fi1)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s16-i1") (cons "command" "inspect")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "journal_db" db) (cons "ledger_mode" "journal"))))))
+              (let ((ri1 (hash-ref fi1 "result")))
+                (check (hash-ref ri1 "persisted-discharged-ids") => '("root-audit"))
+                (check (hash-ref ri1 "active-frontier-obligation-ids") => '("impl-verify"))
+                (check (and (member "human-push" (hash-ref ri1 "bitemporal-cascade-invalidated-ids")) #t) => #t)))
+
+            ;; 3e. Real `:gerbil-ascent/temporal/lens` counterfactual `temporal-fork`:
+            ;; Inject a hypothetical downstream event after the latest reseal WITHOUT mutating WAL or `.org`!
+            (let ((org-before (read-file-string (path-expand "delivery.org" ws))))
+              (let-values (((_sf ff)
+                            (rpc (list->hash-table
+                                  (list (cons "id" "s16-fork") (cons "command" "temporal-fork")
+                                        (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                        (cons "journal_db" db)
+                                        (cons "fork_name" "what-if-release")
+                                        (cons "start_valid_time" 1796190000)
+                                        (cons "end_valid_time" 1796220000)
+                                        (cons "as_of_knowledge_time" 1796215000)
+                                        (cons "hypothetical_events"
+                                              (list (list->hash-table
+                                                     (list (cons "event_id" "hyp:release:signoff")
+                                                           (cons "valid_time" 1796205000)
+                                                           (cons "knowledge_time" 1796205000)
+                                                           (cons "parent_ids" '("ev:discharge:root-audit:seq4")))))))))))
+                (check (hash-ref ff "ok") => #t)
+                (let ((rf (hash-ref ff "result")))
+                  (check (hash-ref rf "scope_kind") => "hypothetical")
+                  (check (hash-ref rf "base_status") => "complete")
+                  (check (hash-ref rf "forked_status") => "complete")
+                  (check (hash-ref rf "forked_verification") => "valid")
+                  (check (hash-ref rf "base_event_count") => 5)
+                  (check (hash-ref rf "forked_event_count") => 6)
+                  (check (length (hash-ref rf "added_rows")) => 1)
+                  (check (hash-ref rf "removed_rows") => '()))
+                ;; Base `.org` and real WAL remain 100% untouched after counterfactual fork!
+                (check (read-file-string (path-expand "delivery.org" ws)) => org-before)))
+
+            ;; 3f. Real `:gerbil-ascent/temporal/lens` generation diff `temporal-compare`:
+            ;; Compare generation 1 (first 2 events: root-audit -> impl-verify) vs generation 2 (all 5 events)!
+            (let-values (((_scmp fcmp)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s16-cmp") (cons "command" "temporal-compare")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "journal_db" db)
+                                      (cons "before_event_count" 2)
+                                      (cons "after_event_count" 5)
+                                      (cons "start_valid_time" 1796190000)
+                                      (cons "end_valid_time" 1796220000)
+                                      (cons "as_of_knowledge_time" 1796215000))))))
+              (check (hash-ref fcmp "ok") => #t)
+              (let ((rcmp (hash-ref fcmp "result")))
+                (check (hash-ref rcmp "before_status") => "complete")
+                (check (hash-ref rcmp "after_status") => "complete")
+                (check (hash-ref rcmp "before_event_count") => 2)
+                (check (hash-ref rcmp "after_event_count") => 5)
+                ;; Append-only growth has ZERO removed rows and >= 2 newly reached rows (`human-push` + `reseal`)!
+                (check (hash-ref rcmp "removed_rows") => '())
+                (check (>= (length (hash-ref rcmp "added_rows")) 2) => #t))))
+          (lambda ()
             (delete-tree! ws)))))))

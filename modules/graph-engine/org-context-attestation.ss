@@ -282,7 +282,7 @@
 ;;;   3. Consumer-local inline imported-gate ledger fallback (stateless mode)
 ;;; Every matching attestation is gated by real `assess-org-bitemporal-cone` when
 ;;; `bitemporal-mutations` are observed (dirty/incomparable cone -> Fail-Closed reopen!).
-;;; Returns `(values valid? synthesized-evidence-facts bitemporal-invalidated? cone-receipt)`.
+;;; Returns `(values valid? synthesized-evidence-facts bitemporal-invalidated? cone-receipt cascade-only?)`.
 (def (verify-persisted-headline-discharge
       h
       (canonical-entry : :string)
@@ -301,7 +301,8 @@
                        (and (list? allowed-persisted-ids)
                             (and (member pid allowed-persisted-ids) #t))))
          (ext-att (and allowed?
-                       (find-external-attestation external-attestations canonical-entry pid))))
+                       (find-external-attestation external-attestations canonical-entry pid)))
+         (own-subjs (cons pid premises)))
     (cond
      ;; 1. Externalized SQLite WAL Journal Attestation (Clean Org Mode — ZERO hashes in `.org`!)
      ((and ext-att
@@ -330,7 +331,7 @@
                      (if (string? d) d +default-org-bitemporal-clock-domain+)))
              (extra-deps (let (ds (attestation-field ext-att 'dependency-subjects '()))
                            (if (list? ds) ds '())))
-             (dep-subjs (append (list pid) premises resolved-deps extra-deps)))
+             (dep-subjs (append own-subjs resolved-deps extra-deps)))
         (let-values (((clean? cone-rec)
                       (check-attested-bitemporal-cone
                        pid dep-subjs svt skt sdom
@@ -347,8 +348,13 @@
                             premise-ids: premises))
                          req-ev)
                     #f
-                    cone-rec)
-            (values #f '() #t cone-rec)))))
+                    cone-rec
+                    #f)
+            (let-values (((own-clean? _own-cone)
+                          (check-attested-bitemporal-cone
+                           pid own-subjs svt skt sdom
+                           query-valid-time query-knowledge-time bitemporal-mutations)))
+              (values #f '() #t cone-rec own-clean?))))))
      (else
       ;; 2. Legacy stateless inline Org receipt / imported-ledger fallback
       (let* ((todo-type (string-trim (opt-ref h 'todoType "")))
@@ -366,7 +372,7 @@
                    (pair? req-ev)
                    (every (lambda (e) (and (member e ev-ids) #t)) req-ev)
                    (equal? rcpt (compute-org-discharge-receipt pid req-ev min-role premises ev-ids tier-sym))))
-             (dep-subjs (append (list pid) premises resolved-deps)))
+             (dep-subjs (append own-subjs resolved-deps)))
         (if direct-valid?
           (let-values (((clean? cone-rec)
                         (check-attested-bitemporal-cone
@@ -384,8 +390,13 @@
                               premise-ids: premises))
                            req-ev)
                       #f
-                      cone-rec)
-              (values #f '() #t cone-rec)))
+                      cone-rec
+                      #f)
+              (let-values (((own-clean? _own-cone)
+                            (check-attested-bitemporal-cone
+                             pid own-subjs 0 0 +default-org-bitemporal-clock-domain+
+                             query-valid-time query-knowledge-time bitemporal-mutations)))
+                (values #f '() #t cone-rec own-clean?))))
           (let ((imp-hit (and allowed?
                               (not (equal? (.ref h 'sourceId) canonical-entry))
                               (hash-get imported-attestations pid))))
@@ -418,9 +429,14 @@
                                     premise-ids: premises))
                                  req-ev)
                             #f
-                            cone-rec)
-                    (values #f '() #t cone-rec))))
-              (values #f '() #f #f)))))))))
+                            cone-rec
+                            #f)
+                    (let-values (((own-clean? _own-cone)
+                                  (check-attested-bitemporal-cone
+                                   pid own-subjs 0 0 +default-org-bitemporal-clock-domain+
+                                   query-valid-time query-knowledge-time bitemporal-mutations)))
+                      (values #f '() #t cone-rec own-clean?)))))
+              (values #f '() #f #f #f)))))))))
 
 ;;; Pure, Fail-Closed single-source compiler from Org Context -> ObligationGraph.
 ;;; Supports BOTH full explicit governance Org files AND zero-boilerplate clean

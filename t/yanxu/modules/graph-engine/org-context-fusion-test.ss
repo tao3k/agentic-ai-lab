@@ -470,7 +470,7 @@
         (check (.ref cold-replay 'hot-applicable?) => #f)
         (check (.ref cold-replay 'llm-calls-used) => 0)))
 
-    (yuanxu-test-case "8. Stage 12 Attested Durable Org Discharge, Fleet Actor-Scoped Views & Safety-Monotone Budget Shedding"
+    (yuanxu-test-case "8. Stage 12 Attested Durable Org Discharge & Anti-Spoof Negative Controls"
       (let* ((gov-org (read-file-string governance-rules-template-path))
              ;; 8a. Discharge `gate-root-audit` via live evidence and project attested receipt to Org text!
              (ev1 (list (make-evidence-fact "ev:root-audit-receipt" 'ok origin-tier: 'observed-fact)
@@ -561,9 +561,26 @@
                                                                retracted?: #t))))
                  (f-ret (fused-ascent-reconcile-and-disclose ccg-ret)))
             (check (ob-ids (.ref (.ref f-ret 'frontier) 'discharged-obligations)) => '())
-            (check (depth-of-headline (.ref f-ret 'disclosure-graph) "gate-root-audit") => 2))
+            (check (depth-of-headline (.ref f-ret 'disclosure-graph) "gate-root-audit") => 2)))))
 
-          ;; 8b. Multi-Agent Actor-Scoped Frontier Views + Fleet Shared Zone-1 KV-Prefix!
+    (yuanxu-test-case "9. Stage 12 Fleet Actor-Scoped Views & Safety-Monotone Budget Shedding"
+      (let* ((gov-org (read-file-string governance-rules-template-path))
+             (ev1 (list (make-evidence-fact "ev:root-audit-receipt" 'ok origin-tier: 'observed-fact)
+                        (make-evidence-fact "ev:arch-leverage-review" 'ok origin-tier: 'observed-fact)))
+             (ccg1 (org-context->obligation-graph gov-org
+                                                  graph-id: "s12-f1"
+                                                  source-id: "phased-engineering-governance.org"
+                                                  evidence: ev1))
+             (fused1 (fused-ascent-reconcile-and-disclose ccg1))
+             (wb1 (project-frontier-to-org-edits
+                   fused1 "phased-engineering-governance.org" gov-org
+                   proposer-role: 'observed-fact
+                   before-compiled-graph: ccg1))
+             (persisted-org (.ref wb1 'next-org-text))
+             (ccg2 (org-context->obligation-graph persisted-org
+                                                 graph-id: "s12-f2"
+                                                 source-id: "phased-engineering-governance.org")))
+          ;; 9a. Multi-Agent Actor-Scoped Frontier Views + Fleet Shared Zone-1 KV-Prefix!
           (let* ((claimed-org
                   (org-apply-edits
                    persisted-org
@@ -604,7 +621,7 @@
             ;; Safety dominance overrides actor scope: defeater on peer node forces L3!
             (check (depth-of-headline (.ref f-alpha-def 'disclosure-graph) "gate-native-clean-impl") => 3))
 
-          ;; 8c. Safety-Monotone Context Budget Shedding (`max-disclosed-bytes:`):
+          ;; 9b. Safety-Monotone Context Budget Shedding (`max-disclosed-bytes:`):
           ;; Sheds L2 active-frontier nodes to L1 with `budget-shed-l1` receipt while NEVER shedding L3!
           (let* ((f-unshed (fused-ascent-reconcile-and-disclose
                             ccg2
@@ -622,4 +639,4 @@
             (check (and (string-contains (.ref f-shed 'rendered-progressive-org)
                                          "observed-fact` CI pass or") #t) => #t)
             ;; Zone-1 KV-Prefix remains bit-for-bit invariant under budget shedding!
-            (check (equal? (.ref f-unshed 'zone1-prefix-digest) (.ref f-shed 'zone1-prefix-digest)) => #t)))))))
+            (check (equal? (.ref f-unshed 'zone1-prefix-digest) (.ref f-shed 'zone1-prefix-digest)) => #t))))))

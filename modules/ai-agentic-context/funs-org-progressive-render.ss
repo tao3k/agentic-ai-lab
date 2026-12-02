@@ -109,6 +109,10 @@
             (string-append ";; SCHEDULED_DEFERRED: "
                            (if (string-empty? (.ref h 'scheduledRaw)) "future" (.ref h 'scheduledRaw))
                            "\n"))
+           ((eq? frole 'bitemporal-cascade-stale)
+            (string-append ";; CASCADE_STALE_FROM: "
+                           (if (string-empty? deps-csv) "upstream" deps-csv)
+                           "\n"))
            ((and (eq? frole 'horizon-blocked) (not (string-empty? deps-csv)))
             (string-append ";; WAITING_ON: " deps-csv "\n"))
            (else "")))

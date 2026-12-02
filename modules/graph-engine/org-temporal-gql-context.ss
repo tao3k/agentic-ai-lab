@@ -24,6 +24,8 @@
         (only-in :tao3k/yuanxu/graph/types
                  yuanxu-graph-nodes yuanxu-graph-node-id yuanxu-graph-node-payload)
         (only-in :gerbil-ascent/temporal/lens
+                 temporal-lens temporal-source temporal-solve temporal-verify
+                 temporal-fork temporal-scope temporal-compare
                  temporal-status temporal-rows temporal-evidence-verdicts)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/objects
                  agentic-ai-lab-temporal-observation
@@ -61,6 +63,12 @@
         GraphOrgTemporalReplayResult.
         GraphOrgTemporalReplayResultType
         graph-org-temporal-replay-result?
+        GraphOrgTemporalForkResult.
+        GraphOrgTemporalForkResultType
+        graph-org-temporal-fork-result?
+        GraphOrgTemporalCompareResult.
+        GraphOrgTemporalCompareResultType
+        graph-org-temporal-compare-result?
         make-org-bitemporal-axes
         make-org-bitemporal-mutation
         assess-org-bitemporal-cone
@@ -70,7 +78,11 @@
         graph-org-structural-impact
         graph-org-structural-impact->wire-alist
         graph-org-temporal-lens-replay
-        graph-org-temporal-replay->wire-alist)
+        graph-org-temporal-replay->wire-alist
+        graph-org-temporal-what-if-fork
+        graph-org-temporal-fork->wire-alist
+        graph-org-temporal-compare-generations
+        graph-org-temporal-compare->wire-alist)
 
 (def +default-org-bitemporal-clock-domain+ "org.bitemporal.epoch-sec.v1")
 
@@ -529,4 +541,264 @@
         (cons 'evidence_verdicts (map symbol->string (.ref res 'evidence-verdicts)))
         (cons 'cut_complete (.ref res 'cut-complete?))
         (cons 'event_count (.ref res 'event-count))
+        (cons 'action_authorized #f)))
+
+;;; ---------------------------------------------------------------------------
+;;; 5. Real `:gerbil-ascent/temporal/lens` Counterfactual `temporal-fork` &
+;;;    Verified Generation `temporal-compare` (Lean 4 Slice 75 / Stage 16)
+;;; ---------------------------------------------------------------------------
+
+(.def GraphOrgTemporalForkResult.
+  (kind := 'agentic-ai-lab.graph-engine.org-temporal-fork-result.v1)
+  (action-authorized? := #f))
+
+(def (graph-org-temporal-fork-result? v) => :boolean
+  (and (object? v)
+       (every (lambda (k) (.slot? v k))
+              '(kind entry-path fork-name root-event-id scope-kind
+                base-status forked-status forked-verification
+                base-reachable-rows forked-reachable-rows
+                added-rows removed-rows base-event-count forked-event-count
+                action-authorized?))
+       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-temporal-fork-result.v1)
+       (symbol? (.ref v 'forked-status))
+       (symbol? (.ref v 'forked-verification))
+       (eq? (.ref v 'action-authorized?) #f)))
+
+(define-type (GraphOrgTemporalForkResultType @ Type.)
+  .element?: graph-org-temporal-fork-result?)
+
+(.def GraphOrgTemporalCompareResult.
+  (kind := 'agentic-ai-lab.graph-engine.org-temporal-compare-result.v1)
+  (action-authorized? := #f))
+
+(def (graph-org-temporal-compare-result? v) => :boolean
+  (and (object? v)
+       (every (lambda (k) (.slot? v k))
+              '(kind entry-path root-event-id before-generation after-generation
+                before-event-count after-event-count
+                before-status after-status added-rows removed-rows
+                action-authorized?))
+       (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-temporal-compare-result.v1)
+       (list? (.ref v 'added-rows))
+       (list? (.ref v 'removed-rows))
+       (eq? (.ref v 'action-authorized?) #f)))
+
+(define-type (GraphOrgTemporalCompareResultType @ Type.)
+  .element?: graph-org-temporal-compare-result?)
+
+(def (take-prefix (xs : :list) (n : :fixnum)) => :list
+  (let loop ((rest xs) (k n) (acc '()))
+    (if (or (null? rest) (fx<= k 0))
+      (reverse acc)
+      (loop (cdr rest) (fx- k 1) (cons (car rest) acc)))))
+
+;;; Builds a detached `(values lens source sym->eid eid->sym)` bundle over an
+;;; ordered list of causal event records for real `temporal-fork` / `temporal-compare`.
+(def (build-temporal-lens-bundle
+      (ordered-records : :list)
+      (source-sym : :symbol)
+      (cut-sym : :symbol)
+      (generation : :fixnum)
+      (clock : :symbol)
+      (start-vt : :fixnum)
+      (end-vt : :fixnum)
+      (as-of-kt : :fixnum)
+      (horizon : :fixnum)
+      (closed? : :boolean))
+  (let ((sym->eid (make-hash-table))
+        (eid->sym (make-hash-table))
+        (rows-rev '())
+        (parents-rev '())
+        (members-rev '()))
+    (let loop ((rest ordered-records) (idx 0))
+      (unless (null? rest)
+        (let* ((rec (car rest))
+               (eid (causal-log-field rec 'event-id ""))
+               (vt (causal-log-field rec 'valid-time 0))
+               (kt (causal-log-field rec 'knowledge-time 0))
+               (raw-parents (causal-log-field rec 'parent-ids '()))
+               (rsym (string->symbol (string-append "ev" (number->string idx)))))
+          (hash-put! sym->eid rsym eid)
+          (hash-put! eid->sym eid rsym)
+          (set! rows-rev (cons (list rsym vt kt) rows-rev))
+          (set! members-rev (cons rsym members-rev))
+          (for-each
+           (lambda (p-eid)
+             (let ((p-sym (hash-get eid->sym p-eid)))
+               (when p-sym
+                 (set! parents-rev (cons (list p-sym rsym) parents-rev)))))
+           raw-parents)
+          (loop (cdr rest) (fx+ idx 1)))))
+    (let* ((eff-horizon (if (fx< horizon 1) 1 horizon))
+           (lens (temporal-lens generation clock start-vt end-vt as-of-kt
+                                cut-sym (reverse members-rev) eff-horizon closed?))
+           (src (temporal-source source-sym generation clock
+                                 (reverse rows-rev) (reverse parents-rev))))
+      (values lens src sym->eid eid->sym))))
+
+(def (map-temporal-rows-to-eids (raw-rows : :list) (sym->eid :~ hash-table?)) => :list
+  (map (lambda (pair)
+         (map (lambda (s) (or (hash-get sym->eid s) (symbol->string s))) pair))
+       raw-rows))
+
+;;; Runs a strictly isolated counterfactual what-if fork via real
+;;; `:gerbil-ascent/temporal/lens` `temporal-fork` (Lean 4 Slice 75):
+;;; base WAL and `.org` files remain 100% immutable and `scope = 'hypothetical`.
+(def (graph-org-temporal-what-if-fork
+      (entry-path : :string)
+      (base-causal-events : :list)
+      (hypothetical-events : :list)
+      (fork-name : :string)
+      (root-event-id : :string)
+      (start-valid-time : :fixnum)
+      (end-valid-time : :fixnum)
+      (as-of-knowledge-time : :fixnum)
+      horizon: (horizon : :fixnum := 16)
+      closed?: (closed? : :boolean := #t)
+      generation: (generation : :fixnum := 1))
+  (unless (and (pair? base-causal-events) (not (string-empty? (string-trim fork-name))))
+    (error "graph-org-temporal-what-if-fork requires non-empty base events and fork-name" entry-path))
+  (let* ((ordered-base
+          (list-sort (lambda (a b)
+                       (fx< (causal-log-field a 'logical-position 0)
+                            (causal-log-field b 'logical-position 0)))
+                     base-causal-events))
+         (base-len (length ordered-base))
+         (normalized-hyp
+          (let loop ((rest hypothetical-events) (pos base-len) (acc '()))
+            (if (null? rest)
+              (reverse acc)
+              (let ((rec (car rest)))
+                (loop (cdr rest)
+                      (fx+ pos 1)
+                      (cons (list (cons 'event-id (causal-log-field rec 'event-id
+                                                                    (string-append "hyp:" fork-name ":" (number->string pos))))
+                                  (cons 'logical-position pos)
+                                  (cons 'valid-time (causal-log-field rec 'valid-time 0))
+                                  (cons 'knowledge-time (causal-log-field rec 'knowledge-time 0))
+                                  (cons 'parent-ids (causal-log-field rec 'parent-ids '())))
+                            acc))))))
+         (combined (append ordered-base normalized-hyp))
+         (clock 'org-temporal-clock)
+         (hyp-src-sym (string->symbol (string-append "org-wal-fork-src-" fork-name)))
+         (hyp-cut-sym (string->symbol (string-append "org-wal-fork-cut-" fork-name))))
+    (let-values (((base-lens base-src base-sym->eid base-eid->sym)
+                  (build-temporal-lens-bundle
+                   ordered-base 'org-wal-base 'org-wal-base-cut generation clock
+                   start-valid-time end-valid-time as-of-knowledge-time horizon closed?))
+                 ((hyp-lens hyp-src hyp-sym->eid _hyp-eid->sym)
+                  (build-temporal-lens-bundle
+                   combined hyp-src-sym hyp-cut-sym generation clock
+                   start-valid-time end-valid-time as-of-knowledge-time horizon closed?)))
+      (let* ((root-sym (or (hash-get base-eid->sym root-event-id)
+                           (error "Unknown root event for temporal-fork" root-event-id)))
+             (base-ans (temporal-solve base-lens base-src root-sym))
+             (forked-ans (temporal-fork base-ans hyp-lens hyp-src))
+             (fork-verdict (temporal-verify hyp-lens hyp-src root-sym forked-ans))
+             (scope-val (temporal-scope forked-ans))
+             (scope-kind (if (pair? scope-val) (car scope-val) 'unknown))
+             (base-rows (map-temporal-rows-to-eids (temporal-rows base-ans) base-sym->eid))
+             (fork-rows (map-temporal-rows-to-eids (temporal-rows forked-ans) hyp-sym->eid))
+             (added (filter (lambda (r) (not (member r base-rows))) fork-rows))
+             (removed (filter (lambda (r) (not (member r fork-rows))) base-rows)))
+        (.o (:: @ GraphOrgTemporalForkResult.)
+            (entry-path)
+            (fork-name)
+            (root-event-id)
+            (scope-kind)
+            (base-status := (temporal-status base-ans))
+            (forked-status := (temporal-status forked-ans))
+            (forked-verification := fork-verdict)
+            (base-reachable-rows := base-rows)
+            (forked-reachable-rows := fork-rows)
+            (added-rows := added)
+            (removed-rows := removed)
+            (base-event-count := base-len)
+            (forked-event-count := (length combined)))))))
+
+(def (graph-org-temporal-fork->wire-alist (res :~ graph-org-temporal-fork-result?)) => :list
+  (list (cons 'kind (symbol->string (.ref res 'kind)))
+        (cons 'entry_path (.ref res 'entry-path))
+        (cons 'fork_name (.ref res 'fork-name))
+        (cons 'root_event_id (.ref res 'root-event-id))
+        (cons 'scope_kind (symbol->string (.ref res 'scope-kind)))
+        (cons 'base_status (symbol->string (.ref res 'base-status)))
+        (cons 'forked_status (symbol->string (.ref res 'forked-status)))
+        (cons 'forked_verification (symbol->string (.ref res 'forked-verification)))
+        (cons 'base_reachable_rows (.ref res 'base-reachable-rows))
+        (cons 'forked_reachable_rows (.ref res 'forked-reachable-rows))
+        (cons 'added_rows (.ref res 'added-rows))
+        (cons 'removed_rows (.ref res 'removed-rows))
+        (cons 'base_event_count (.ref res 'base-event-count))
+        (cons 'forked_event_count (.ref res 'forked-event-count))
+        (cons 'action_authorized #f)))
+
+;;; Compares two complete verified generations (`before-event-count < after-event-count`)
+;;; of the same causal event log via real `:gerbil-ascent/temporal/lens` `temporal-compare`
+;;; (Lean 4 Slice 75 / Stage 16).
+(def (graph-org-temporal-compare-generations
+      (entry-path : :string)
+      (causal-event-records : :list)
+      (root-event-id : :string)
+      (before-event-count : :fixnum)
+      (after-event-count : :fixnum)
+      (start-valid-time : :fixnum)
+      (end-valid-time : :fixnum)
+      (as-of-knowledge-time : :fixnum)
+      horizon: (horizon : :fixnum := 16)
+      closed?: (closed? : :boolean := #t))
+  (let* ((ordered
+          (list-sort (lambda (a b)
+                       (fx< (causal-log-field a 'logical-position 0)
+                            (causal-log-field b 'logical-position 0)))
+                     causal-event-records))
+         (total (length ordered)))
+    (unless (and (fx>= before-event-count 1)
+                 (fx< before-event-count after-event-count)
+                 (fx<= after-event-count total))
+      (error "Invalid generation prefix counts for temporal-compare"
+             before-event-count after-event-count total))
+    (let* ((prefix-a (take-prefix ordered before-event-count))
+           (prefix-b (take-prefix ordered after-event-count))
+           (clock 'org-temporal-clock))
+      (let-values (((lens-a src-a _sym-a eid->sym-a)
+                    (build-temporal-lens-bundle
+                     prefix-a 'org-wal-stream 'org-wal-cut-g1 1 clock
+                     start-valid-time end-valid-time as-of-knowledge-time horizon closed?))
+                   ((lens-b src-b sym->eid-b _eid->sym-b)
+                    (build-temporal-lens-bundle
+                     prefix-b 'org-wal-stream 'org-wal-cut-g2 2 clock
+                     start-valid-time end-valid-time as-of-knowledge-time horizon closed?)))
+        (let* ((root-sym (or (hash-get eid->sym-a root-event-id)
+                             (error "Unknown root event in before-generation for temporal-compare" root-event-id)))
+               (ans-a (temporal-solve lens-a src-a root-sym))
+               (ans-b (temporal-solve lens-b src-b root-sym))
+               (delta (temporal-compare ans-a ans-b))
+               (added (map-temporal-rows-to-eids (car delta) sym->eid-b))
+               (removed (map-temporal-rows-to-eids (cadr delta) sym->eid-b)))
+          (.o (:: @ GraphOrgTemporalCompareResult.)
+              (entry-path)
+              (root-event-id)
+              (before-generation := 1)
+              (after-generation := 2)
+              (before-event-count)
+              (after-event-count)
+              (before-status := (temporal-status ans-a))
+              (after-status := (temporal-status ans-b))
+              (added-rows := added)
+              (removed-rows := removed)))))))
+
+(def (graph-org-temporal-compare->wire-alist (res :~ graph-org-temporal-compare-result?)) => :list
+  (list (cons 'kind (symbol->string (.ref res 'kind)))
+        (cons 'entry_path (.ref res 'entry-path))
+        (cons 'root_event_id (.ref res 'root-event-id))
+        (cons 'before_generation (.ref res 'before-generation))
+        (cons 'after_generation (.ref res 'after-generation))
+        (cons 'before_event_count (.ref res 'before-event-count))
+        (cons 'after_event_count (.ref res 'after-event-count))
+        (cons 'before_status (symbol->string (.ref res 'before-status)))
+        (cons 'after_status (symbol->string (.ref res 'after-status)))
+        (cons 'added_rows (.ref res 'added-rows))
+        (cons 'removed_rows (.ref res 'removed-rows))
         (cons 'action_authorized #f)))

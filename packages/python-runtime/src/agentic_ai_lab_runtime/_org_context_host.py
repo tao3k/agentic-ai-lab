@@ -353,6 +353,61 @@ class OrgTemporalReplayResult:
 
 
 @dataclass(frozen=True, slots=True)
+class OrgHypotheticalCausalEvent:
+    """Hypothetical event injected ONLY into an isolated `temporal-fork` (Slice 75)."""
+
+    event_id: str
+    valid_time: int
+    knowledge_time: int
+    parent_ids: tuple[str, ...] = ()
+
+    def to_wire(self) -> dict[str, Any]:
+        return {
+            "event_id": self.event_id,
+            "valid_time": self.valid_time,
+            "knowledge_time": self.knowledge_time,
+            "parent_ids": list(self.parent_ids),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgTemporalForkResult:
+    """Verified `:gerbil-ascent/temporal/lens` counterfactual `temporal-fork` result (Slice 75)."""
+
+    entry_path: str
+    fork_name: str
+    root_event_id: str
+    scope_kind: str
+    base_status: str
+    forked_status: str
+    forked_verification: str
+    base_reachable_rows: tuple[tuple[str, ...], ...]
+    forked_reachable_rows: tuple[tuple[str, ...], ...]
+    added_rows: tuple[tuple[str, ...], ...]
+    removed_rows: tuple[tuple[str, ...], ...]
+    base_event_count: int
+    forked_event_count: int
+    action_authorized: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgTemporalCompareResult:
+    """Verified `:gerbil-ascent/temporal/lens` generation `temporal-compare` result (Slice 75)."""
+
+    entry_path: str
+    root_event_id: str
+    before_generation: int
+    after_generation: int
+    before_event_count: int
+    after_event_count: int
+    before_status: str
+    after_status: str
+    added_rows: tuple[tuple[str, ...], ...]
+    removed_rows: tuple[tuple[str, ...], ...]
+    action_authorized: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
 class OrgActionableObligation:
     """Structured active-frontier obligation affordance for LLM/Agent turn harnesses (Slice 72)."""
 
@@ -386,6 +441,8 @@ class OrgAgentTurnPacket:
     ledger_mode: LedgerMode = "inline"
     contract_advisories: tuple[OrgContractAdvisory, ...] = ()
     bitemporal_invalidated_ids: tuple[str, ...] = ()
+    bitemporal_root_invalidated_ids: tuple[str, ...] = ()
+    bitemporal_cascade_invalidated_ids: tuple[str, ...] = ()
     temporally_deferred_ids: tuple[str, ...] = ()
     temporally_overdue_ids: tuple[str, ...] = ()
     action_authorized: Literal[False] = False
@@ -440,6 +497,8 @@ class OrgSessionSnapshot:
     ledger_mode: LedgerMode = "inline"
     contract_advisories: tuple[OrgContractAdvisory, ...] = ()
     bitemporal_invalidated_ids: tuple[str, ...] = ()
+    bitemporal_root_invalidated_ids: tuple[str, ...] = ()
+    bitemporal_cascade_invalidated_ids: tuple[str, ...] = ()
     bitemporal_cone_receipts: tuple[Mapping[str, Any], ...] = ()
     temporally_deferred_ids: tuple[str, ...] = ()
     temporally_overdue_ids: tuple[str, ...] = ()
@@ -464,6 +523,8 @@ class OrgSessionSnapshot:
             ledger_mode=self.ledger_mode,
             contract_advisories=self.contract_advisories,
             bitemporal_invalidated_ids=self.bitemporal_invalidated_ids,
+            bitemporal_root_invalidated_ids=self.bitemporal_root_invalidated_ids,
+            bitemporal_cascade_invalidated_ids=self.bitemporal_cascade_invalidated_ids,
             temporally_deferred_ids=self.temporally_deferred_ids,
             temporally_overdue_ids=self.temporally_overdue_ids,
             action_authorized=False,
@@ -1020,6 +1081,12 @@ class OrgWorkspaceClient:
             bitemporal_invalidated_ids=tuple(
                 str(x) for x in payload.get("bitemporal-invalidated-ids", ())
             ),
+            bitemporal_root_invalidated_ids=tuple(
+                str(x) for x in payload.get("bitemporal-root-invalidated-ids", ())
+            ),
+            bitemporal_cascade_invalidated_ids=tuple(
+                str(x) for x in payload.get("bitemporal-cascade-invalidated-ids", ())
+            ),
             bitemporal_cone_receipts=cone_list,
             temporally_deferred_ids=tuple(
                 str(x) for x in payload.get("temporally-deferred-ids", ())
@@ -1401,6 +1468,126 @@ class OrgWorkspaceClient:
             action_authorized=False,
         )
 
+    def temporal_fork(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        *,
+        fork_name: str,
+        hypothetical_events: Sequence[OrgHypotheticalCausalEvent],
+        start_valid_time: int,
+        end_valid_time: int,
+        as_of_knowledge_time: int,
+        root_event_id: str | None = None,
+        horizon: int = 16,
+    ) -> OrgTemporalForkResult:
+        """Executes isolated counterfactual `:gerbil-ascent/temporal/lens` `temporal-fork`."""
+        req: dict[str, Any] = {
+            "command": "temporal-fork",
+            "workspace_root": str(workspace_root),
+            "entry_path": entry_rel_path,
+            "journal_db": str(journal_db),
+            "fork_name": fork_name,
+            "hypothetical_events": [e.to_wire() for e in hypothetical_events],
+            "start_valid_time": start_valid_time,
+            "end_valid_time": end_valid_time,
+            "as_of_knowledge_time": as_of_knowledge_time,
+            "horizon": horizon,
+        }
+        if root_event_id is not None:
+            req["root_event_id"] = root_event_id
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-temporal-fork-rejected:{payload.get('error', 'unknown')}"
+            )
+
+        def _rows(key: str) -> tuple[tuple[str, ...], ...]:
+            raw = payload.get(key, ())
+            return (
+                tuple(tuple(str(x) for x in r) for r in raw if isinstance(r, list))
+                if isinstance(raw, list)
+                else ()
+            )
+
+        return OrgTemporalForkResult(
+            entry_path=str(payload.get("entry_path", entry_rel_path)),
+            fork_name=str(payload.get("fork_name", fork_name)),
+            root_event_id=str(payload.get("root_event_id", "")),
+            scope_kind=str(payload.get("scope_kind", "")),
+            base_status=str(payload.get("base_status", "")),
+            forked_status=str(payload.get("forked_status", "")),
+            forked_verification=str(payload.get("forked_verification", "")),
+            base_reachable_rows=_rows("base_reachable_rows"),
+            forked_reachable_rows=_rows("forked_reachable_rows"),
+            added_rows=_rows("added_rows"),
+            removed_rows=_rows("removed_rows"),
+            base_event_count=int(payload.get("base_event_count", 0) or 0),
+            forked_event_count=int(payload.get("forked_event_count", 0) or 0),
+            action_authorized=False,
+        )
+
+    def temporal_compare(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        *,
+        before_event_count: int,
+        start_valid_time: int,
+        end_valid_time: int,
+        as_of_knowledge_time: int,
+        after_event_count: int | None = None,
+        root_event_id: str | None = None,
+        horizon: int = 16,
+    ) -> OrgTemporalCompareResult:
+        """Compares two complete verified generations via real `temporal-compare`."""
+        req: dict[str, Any] = {
+            "command": "temporal-compare",
+            "workspace_root": str(workspace_root),
+            "entry_path": entry_rel_path,
+            "journal_db": str(journal_db),
+            "before_event_count": before_event_count,
+            "start_valid_time": start_valid_time,
+            "end_valid_time": end_valid_time,
+            "as_of_knowledge_time": as_of_knowledge_time,
+            "horizon": horizon,
+        }
+        if after_event_count is not None:
+            req["after_event_count"] = after_event_count
+        if root_event_id is not None:
+            req["root_event_id"] = root_event_id
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-temporal-compare-rejected:{payload.get('error', 'unknown')}"
+            )
+
+        def _rows(key: str) -> tuple[tuple[str, ...], ...]:
+            raw = payload.get(key, ())
+            return (
+                tuple(tuple(str(x) for x in r) for r in raw if isinstance(r, list))
+                if isinstance(raw, list)
+                else ()
+            )
+
+        return OrgTemporalCompareResult(
+            entry_path=str(payload.get("entry_path", entry_rel_path)),
+            root_event_id=str(payload.get("root_event_id", "")),
+            before_generation=int(payload.get("before_generation", 1) or 1),
+            after_generation=int(payload.get("after_generation", 2) or 2),
+            before_event_count=int(payload.get("before_event_count", before_event_count) or 0),
+            after_event_count=int(payload.get("after_event_count", 0) or 0),
+            before_status=str(payload.get("before_status", "")),
+            after_status=str(payload.get("after_status", "")),
+            added_rows=_rows("added_rows"),
+            removed_rows=_rows("removed_rows"),
+            action_authorized=False,
+        )
+
     def sweep_upstream_invalidation(
         self,
         workspace_root: str | Path,
@@ -1759,6 +1946,58 @@ class OrgBoundWorkspaceHandle:
             root_event_id=root_event_id,
             horizon=horizon,
             closed=closed,
+        )
+
+    def temporal_fork(
+        self,
+        entry_rel_path: str,
+        *,
+        fork_name: str,
+        hypothetical_events: Sequence[OrgHypotheticalCausalEvent],
+        start_valid_time: int,
+        end_valid_time: int,
+        as_of_knowledge_time: int,
+        root_event_id: str | None = None,
+        horizon: int = 16,
+        journal_db: str | Path | None = None,
+    ) -> OrgTemporalForkResult:
+        return self.client.temporal_fork(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            fork_name=fork_name,
+            hypothetical_events=hypothetical_events,
+            start_valid_time=start_valid_time,
+            end_valid_time=end_valid_time,
+            as_of_knowledge_time=as_of_knowledge_time,
+            root_event_id=root_event_id,
+            horizon=horizon,
+        )
+
+    def temporal_compare(
+        self,
+        entry_rel_path: str,
+        *,
+        before_event_count: int,
+        start_valid_time: int,
+        end_valid_time: int,
+        as_of_knowledge_time: int,
+        after_event_count: int | None = None,
+        root_event_id: str | None = None,
+        horizon: int = 16,
+        journal_db: str | Path | None = None,
+    ) -> OrgTemporalCompareResult:
+        return self.client.temporal_compare(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            before_event_count=before_event_count,
+            after_event_count=after_event_count,
+            start_valid_time=start_valid_time,
+            end_valid_time=end_valid_time,
+            as_of_knowledge_time=as_of_knowledge_time,
+            root_event_id=root_event_id,
+            horizon=horizon,
         )
 
     def graph_workspace(
@@ -2241,4 +2480,48 @@ class GraphOrgWorkspace:
             root_event_id=root_event_id,
             horizon=horizon,
             closed=closed,
+        )
+
+    def what_if_fork(
+        self,
+        *,
+        fork_name: str,
+        hypothetical_events: Sequence[OrgHypotheticalCausalEvent],
+        start_valid_time: int,
+        end_valid_time: int,
+        as_of_knowledge_time: int,
+        root_event_id: str | None = None,
+        horizon: int = 16,
+    ) -> OrgTemporalForkResult:
+        return self._driver.handle.temporal_fork(
+            self._driver.entry_rel_path,
+            fork_name=fork_name,
+            hypothetical_events=hypothetical_events,
+            start_valid_time=start_valid_time,
+            end_valid_time=end_valid_time,
+            as_of_knowledge_time=as_of_knowledge_time,
+            root_event_id=root_event_id,
+            horizon=horizon,
+        )
+
+    def compare_generations(
+        self,
+        *,
+        before_event_count: int,
+        start_valid_time: int,
+        end_valid_time: int,
+        as_of_knowledge_time: int,
+        after_event_count: int | None = None,
+        root_event_id: str | None = None,
+        horizon: int = 16,
+    ) -> OrgTemporalCompareResult:
+        return self._driver.handle.temporal_compare(
+            self._driver.entry_rel_path,
+            before_event_count=before_event_count,
+            after_event_count=after_event_count,
+            start_valid_time=start_valid_time,
+            end_valid_time=end_valid_time,
+            as_of_knowledge_time=as_of_knowledge_time,
+            root_event_id=root_event_id,
+            horizon=horizon,
         )

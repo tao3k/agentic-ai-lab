@@ -46,5 +46,6 @@ lean_lib ContextGovernanceChain where
     `«72-consumer-local-imported-attestation-and-turn-packet-soundness»,
     `«73-clean-org-journal-ledger-and-bitemporal-cone-reopening»,
     `«74-durable-bitemporal-log-temporal-lens-replay-and-reseal-soundness»,
+    `«75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]

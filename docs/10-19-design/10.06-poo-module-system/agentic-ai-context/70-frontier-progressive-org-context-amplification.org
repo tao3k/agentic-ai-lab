@@ -230,6 +230,7 @@ Defined in [[file:73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean
 | Stage 13 | [[file:72-consumer-local-imported-attestation-and-turn-packet-soundness.lean][Slice 72]] | =funs-org-elements-gql.ss=, =funs-org-progressive-rules.ss=, =org-context-compiler.ss=, =org-context-writeback.ss=, =org-context-session.ss=, =_org_context_host.py=, =graph_engine.py= | Consumer-local entry-bound imported-gate discharge attestation ledger (zero upstream mutation, cross-entry replay rejection, upstream tightening invalidation), explicit Two-Zone Turn Packet + structured =actionable_obligations=, and zero-domain-logic Python =OrgProgressiveTurnDriver= |
 | Stage 14 | [[file:73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean][Slice 73]] | =org-temporal-gql-context.ss=, =org-contract/imports.ss=, =org-context-{attestation,compiler-core,admission,writeback,session}.ss=, =org-workspace-{cache,journal,session-ops,commands,rpc,host}.ss=, =_org_context_host.py=, =templates/clean-delivery/= | Org-First convergence in =graph-engine=: zero-boilerplate clean Org (=* TODO= + =:tool:/:human:= + =:AFTER:=), Soft/Hard Org Contract severity, externalized SQLite WAL Journal ledger (zero hashes in =.org=), native ISO GQL =gql-query=, Org =SCHEDULED=/=DEADLINE= temporal folding/escalation, and real =bitemporal-cone= precision re-opening |
 | Stage 15 | [[file:74-durable-bitemporal-log-temporal-lens-replay-and-reseal-soundness.lean][Slice 74]] | =org-temporal-gql-context.ss=, =org-context-attestation.ss=, =org-workspace-{journal,commands,rpc}.ss=, =_org_context_host.py=, =graph_engine.py=, =org-temporal-gql-journal-test.ss= | Durable SQLite WAL bitemporal mutation log (=record-mutation=) surviving cold restarts, auto-recovery re-sealing at superseding =(vt', kt')= with zero =.org= pollution, output-sensitive =structural-impact= closure + witness trajectories, real =:gerbil-ascent/temporal/lens= =temporal-replay=, clean 6-verb Python =GraphOrgWorkspace= facade, and repo-wide =<= 1000=-line Scheme modularity |
+| Stage 16 | [[file:75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness.lean][Slice 75]] | =org-context-{attestation,compiler-core,session}.ss=, =funs-org-progressive-{rules,render}.ss=, =org-temporal-gql-context.ss=, =org-workspace-{session-ops,commands,rpc}.ss=, =scheme_modularization.py=, =_org_context_host.py= | Native =gerbil-ascent= N-hop transitive bitemporal cascade invalidation + root-focused progressive disclosure (root =L3= vs cascade-stale =L1= =CASCADE_STALE_FROM= stubs), real =:gerbil-ascent/temporal/lens= counterfactual =temporal-fork= (=what_if_fork=) & verified generation =temporal-compare= (=compare_generations=), and automated =scheme_modularization.py= =<= 1000=-line CI gate |
 
 * Typed Gerbil v0.19 engineering standard
 
@@ -274,10 +275,10 @@ history.
 Every claim in this specification is verified Fail-Closed by automated checks:
 
 1. *Lean 4 Proof & Axiom Audit*: =just check-context-governance-lake=
-   (must report 0 =sorry= and 0 custom axioms across all 35 namespaces).
+   (must report 0 =sorry= and 0 custom axioms across all 36 namespaces).
 2. *Org & Scheme Modularity + Contract Hygiene*:
    =python3 packages/automation/org_modularization.py scan --max-lines 1000 --fail-on-unmodularized=,
-   repo-wide Scheme =.ss <= 1000= lines check,
+   =python3 packages/automation/scheme_modularization.py scan --max-lines 1000 --fail-on-unmodularized=,
    =python3 packages/automation/check_license_contract.py=,
    =python3 packages/automation/check_namespace_contract.py=.
 3. *Scheme Serial Fail-Closed Suites*:

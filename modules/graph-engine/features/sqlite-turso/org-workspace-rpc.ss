@@ -668,6 +668,78 @@
                 (values #f (encode-rpc-frame req-id cmd (if ok? 0 2) ok? parsed-res)))
               (finally
                (durable-trunk-close! j)))))
+          ((equal? cmd "temporal-fork")
+           (let* ((ws (json-req-string req "workspace_root"))
+                  (entry (json-req-string req "entry_path"))
+                  (db-path (json-req-string req "journal_db"))
+                  (fname (json-req-string req "fork_name"))
+                  (root-eid (decode-json-opt-nonempty-string req "root_event_id"))
+                  (svt (json-opt-fixnum req "start_valid_time" 0))
+                  (evt (json-opt-fixnum req "end_valid_time" 0))
+                  (as-of (json-opt-fixnum req "as_of_knowledge_time" 0))
+                  (hor (json-opt-fixnum req "horizon" 16))
+                  (raw-hevs (hash-get req "hypothetical_events"))
+                  (hevs (if (not (hash-key? req "hypothetical_events"))
+                          '()
+                          (begin
+                            (unless (list? raw-hevs)
+                              (error "hypothetical_events must be a JSON array" raw-hevs))
+                            (map (lambda (obj)
+                                   (unless (hash-table? obj)
+                                     (error "hypothetical event must be a JSON object" obj))
+                                   (list (cons 'event-id (json-req-string obj "event_id"))
+                                         (cons 'valid-time (json-opt-fixnum obj "valid_time" 0))
+                                         (cons 'knowledge-time (json-opt-fixnum obj "knowledge_time" 0))
+                                         (cons 'parent-ids (json-opt-string-list obj "parent_ids"))))
+                                 raw-hevs))))
+                  (j (durable-trunk-open db-path)))
+             (try
+              (let* ((res (org-workspace-host-command
+                           'temporal-fork ws entry
+                           journal: j
+                           fork-name: fname
+                           hypothetical-events: hevs
+                           replay-root-event-id: root-eid
+                           replay-start-valid-time: svt
+                           replay-end-valid-time: evt
+                           replay-as-of-knowledge-time: as-of
+                           replay-horizon: hor))
+                     (ok? (.ref res 'ok?))
+                     (parsed-res (parse-json-object-string (.ref res 'json-output))))
+                (values #f (encode-rpc-frame req-id cmd (if ok? 0 2) ok? parsed-res)))
+              (finally
+               (durable-trunk-close! j)))))
+          ((equal? cmd "temporal-compare")
+           (let* ((ws (json-req-string req "workspace_root"))
+                  (entry (json-req-string req "entry_path"))
+                  (db-path (json-req-string req "journal_db"))
+                  (root-eid (decode-json-opt-nonempty-string req "root_event_id"))
+                  (before-cnt (json-opt-fixnum req "before_event_count" 1))
+                  (after-raw (hash-get req "after_event_count"))
+                  (after-cnt (cond ((or (not (hash-key? req "after_event_count")) (not after-raw)) #f)
+                                   ((exact-integer? after-raw) (fx+ after-raw 0))
+                                   (else (error "after_event_count must be integer" after-raw))))
+                  (svt (json-opt-fixnum req "start_valid_time" 0))
+                  (evt (json-opt-fixnum req "end_valid_time" 0))
+                  (as-of (json-opt-fixnum req "as_of_knowledge_time" 0))
+                  (hor (json-opt-fixnum req "horizon" 16))
+                  (j (durable-trunk-open db-path)))
+             (try
+              (let* ((res (org-workspace-host-command
+                           'temporal-compare ws entry
+                           journal: j
+                           compare-before-count: before-cnt
+                           compare-after-count: after-cnt
+                           replay-root-event-id: root-eid
+                           replay-start-valid-time: svt
+                           replay-end-valid-time: evt
+                           replay-as-of-knowledge-time: as-of
+                           replay-horizon: hor))
+                     (ok? (.ref res 'ok?))
+                     (parsed-res (parse-json-object-string (.ref res 'json-output))))
+                (values #f (encode-rpc-frame req-id cmd (if ok? 0 2) ok? parsed-res)))
+              (finally
+               (durable-trunk-close! j)))))
           ((equal? cmd "sweep")
            (let* ((ws (json-req-string req "workspace_root"))
                   (entries (json-opt-string-list req "entry_paths"))

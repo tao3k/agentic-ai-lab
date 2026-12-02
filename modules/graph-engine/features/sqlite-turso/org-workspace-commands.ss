@@ -17,7 +17,11 @@
                  graph-org-structural-impact
                  graph-org-structural-impact->wire-alist
                  graph-org-temporal-lens-replay
-                 graph-org-temporal-replay->wire-alist)
+                 graph-org-temporal-replay->wire-alist
+                 graph-org-temporal-what-if-fork
+                 graph-org-temporal-fork->wire-alist
+                 graph-org-temporal-compare-generations
+                 graph-org-temporal-compare->wire-alist)
         (only-in "../../org-context-session.ss"
                  org-context-session?
                  org-context-session-apply-edits
@@ -83,6 +87,10 @@
       replay-as-of-knowledge-time: (replay-as-of-knowledge-time : :fixnum := 0)
       replay-horizon: (replay-horizon : :fixnum := 16)
       replay-closed?: (replay-closed? : :boolean := #t)
+      fork-name: (fork-name : :string := "what-if")
+      hypothetical-events: (hypothetical-events :~ list? := '())
+      compare-before-count: (compare-before-count : :fixnum := 1)
+      compare-after-count: (compare-after-count :? :fixnum := #f)
       session-cache: (session-cache : :t := #f))
   (case command
     ((inspect reconcile)
@@ -260,6 +268,83 @@
            (command)
            (ok? := #t)
            (replay-result := rres)
+           (wire-alist := wire)
+           (json-output := jout))))
+    ((temporal-fork)
+     (unless journal
+       (error "org-workspace-host-command 'temporal-fork requires journal"))
+     (let* ((canonical-entry (normalize-confined-org-path "" entry-rel-path))
+            (events (load-journal-causal-events journal canonical-entry))
+            (root-eid (or replay-root-event-id
+                          (and (pair? events) (.ref (car events) 'event-id))))
+            (_check (unless (string? root-eid)
+                      (error "No causal events recorded in Journal for temporal-fork" canonical-entry)))
+            (fres (graph-org-temporal-what-if-fork
+                   canonical-entry events hypothetical-events fork-name root-eid
+                   replay-start-valid-time replay-end-valid-time replay-as-of-knowledge-time
+                   horizon: replay-horizon
+                   closed?: replay-closed?))
+            (wire (graph-org-temporal-fork->wire-alist fres))
+            (jout (encode-host-json
+                   (list->hash-table
+                    (list (cons "ok" #t)
+                          (cons "command" "temporal-fork")
+                          (cons "entry_path" canonical-entry)
+                          (cons "fork_name" (.ref fres 'fork-name))
+                          (cons "root_event_id" (.ref fres 'root-event-id))
+                          (cons "scope_kind" (symbol->string (.ref fres 'scope-kind)))
+                          (cons "base_status" (symbol->string (.ref fres 'base-status)))
+                          (cons "forked_status" (symbol->string (.ref fres 'forked-status)))
+                          (cons "forked_verification" (symbol->string (.ref fres 'forked-verification)))
+                          (cons "base_reachable_rows" (.ref fres 'base-reachable-rows))
+                          (cons "forked_reachable_rows" (.ref fres 'forked-reachable-rows))
+                          (cons "added_rows" (.ref fres 'added-rows))
+                          (cons "removed_rows" (.ref fres 'removed-rows))
+                          (cons "base_event_count" (.ref fres 'base-event-count))
+                          (cons "forked_event_count" (.ref fres 'forked-event-count))
+                          (cons "action_authorized" #f))))))
+       (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
+           (command)
+           (ok? := #t)
+           (fork-result := fres)
+           (wire-alist := wire)
+           (json-output := jout))))
+    ((temporal-compare)
+     (unless journal
+       (error "org-workspace-host-command 'temporal-compare requires journal"))
+     (let* ((canonical-entry (normalize-confined-org-path "" entry-rel-path))
+            (events (load-journal-causal-events journal canonical-entry))
+            (root-eid (or replay-root-event-id
+                          (and (pair? events) (.ref (car events) 'event-id))))
+            (_check (unless (string? root-eid)
+                      (error "No causal events recorded in Journal for temporal-compare" canonical-entry)))
+            (eff-after (if (fixnum? compare-after-count) compare-after-count (length events)))
+            (cres (graph-org-temporal-compare-generations
+                   canonical-entry events root-eid
+                   compare-before-count eff-after
+                   replay-start-valid-time replay-end-valid-time replay-as-of-knowledge-time
+                   horizon: replay-horizon
+                   closed?: replay-closed?))
+            (wire (graph-org-temporal-compare->wire-alist cres))
+            (jout (encode-host-json
+                   (list->hash-table
+                    (list (cons "ok" #t)
+                          (cons "command" "temporal-compare")
+                          (cons "entry_path" canonical-entry)
+                          (cons "root_event_id" (.ref cres 'root-event-id))
+                          (cons "before_generation" (.ref cres 'before-generation))
+                          (cons "after_generation" (.ref cres 'after-generation))
+                          (cons "before_event_count" (.ref cres 'before-event-count))
+                          (cons "after_event_count" (.ref cres 'after-event-count))
+                          (cons "before_status" (symbol->string (.ref cres 'before-status)))
+                          (cons "after_status" (symbol->string (.ref cres 'after-status)))
+                          (cons "added_rows" (.ref cres 'added-rows))
+                          (cons "removed_rows" (.ref cres 'removed-rows))
+                          (cons "action_authorized" #f))))))
+       (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
+           (command)
+           (ok? := #t)
+           (compare-result := cres)
            (wire-alist := wire)
            (json-output := jout))))
     ((project-and-commit)

@@ -76,7 +76,7 @@
          (ig (.ref t2-entry 'import-graph))
          (cached-ccg (.ref t2-entry 'compiled-context-graph))
          (cached-og (.ref cached-ccg 'obligation-graph)))
-    (let-values (((eff-ev persisted-ids bt-inv-ids bt-cones)
+    (let-values (((eff-ev persisted-ids bt-inv-ids bt-cones bt-root-ids bt-cascade-ids)
                   (compiled-graph-effective-evidence
                    cached-ccg evidence
                    external-attestations: external-attestations
@@ -98,6 +98,8 @@
                            (obligation-graph := next-og)
                            (persisted-discharged-ids := persisted-ids)
                            (bitemporal-invalidated-ids := bt-inv-ids)
+                           (bitemporal-root-invalidated-ids := bt-root-ids)
+                           (bitemporal-cascade-invalidated-ids := bt-cascade-ids)
                            (bitemporal-cone-receipts := bt-cones)
                            (caller-evidence := evidence)))
              (fused (fused-ascent-reconcile-and-disclose

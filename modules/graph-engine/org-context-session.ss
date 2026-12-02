@@ -514,6 +514,8 @@
                         (cons "fix_hint" (opt-ref adv 'fix-hint "")))))
                raw-advisories))
          (bitemp-inv-ids (opt-ref fused 'bitemporal-invalidated-ids '()))
+         (bitemp-root-inv-ids (opt-ref fused 'bitemporal-root-invalidated-ids '()))
+         (bitemp-cascade-inv-ids (opt-ref fused 'bitemporal-cascade-invalidated-ids '()))
          (raw-cones (opt-ref fused 'bitemporal-cone-receipts '()))
          (cones-wire
           (map (lambda (c)
@@ -560,6 +562,8 @@
      (cons 'ledger-mode ledger-mode-str)
      (cons 'contract-advisories advisories-wire)
      (cons 'bitemporal-invalidated-ids bitemp-inv-ids)
+     (cons 'bitemporal-root-invalidated-ids bitemp-root-inv-ids)
+     (cons 'bitemporal-cascade-invalidated-ids bitemp-cascade-inv-ids)
      (cons 'bitemporal-cone-receipts cones-wire)
      (cons 'temporally-deferred-ids deferred-ids)
      (cons 'temporally-overdue-ids overdue-ids)

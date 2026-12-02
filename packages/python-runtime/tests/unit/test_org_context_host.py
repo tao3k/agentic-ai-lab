@@ -1197,6 +1197,142 @@ def test_stage15_graph_org_workspace_durable_log_reseal_and_temporal_lens(
         )
 
 
+def test_stage16_transitive_cascade_counterfactual_fork_and_generation_compare(
+    tmp_path: Path,
+) -> None:
+    """Falsifiable Stage 16 end-to-end verification via `GraphOrgWorkspace`:
+    2-hop transitive bitemporal cascade (`root-audit <- impl-verify <- human-push`),
+    root-focused L3 vs compact L1 (`CASCADE_STALE_FROM`) progressive disclosure,
+    isolated counterfactual `what_if_fork` (`temporal-fork`), and verified
+    generation diff `compare_generations` (`temporal-compare`).
+    """
+    from agentic_ai_lab_runtime.graph_engine import (
+        OrgBitemporalMutation,
+        OrgHypotheticalCausalEvent,
+        OrgTemporalCompareResult,
+        OrgTemporalForkResult,
+    )
+
+    clean_src = (
+        REPO_ROOT
+        / "modules"
+        / "ai-agentic-context"
+        / "org-contract"
+        / "templates"
+        / "clean-delivery"
+    )
+    ws = tmp_path / "stage16_clean_ws"
+    ws.mkdir(parents=True)
+    for fname in ("template-contract.org", "delivery.org"):
+        (ws / fname).write_text(
+            (clean_src / fname).read_text(encoding="utf-8"), encoding="utf-8"
+        )
+    db = tmp_path / "stage16.sqlite"
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        gw = client.for_workspace(ws, db).graph_workspace("delivery.org")
+
+        # 1. Discharge full 3-hop chain (root-audit -> impl-verify -> human-push)
+        r1, _ = gw.commit(
+            (OrgEvidenceSpec("ev:complete:root-audit", "ok", "observed-fact"),),
+            valid_time=1796200000,
+            knowledge_time=1796200000,
+        )
+        r2, _ = gw.commit(
+            (OrgEvidenceSpec("ev:complete:impl-verify", "ok", "observed-fact"),),
+            valid_time=1796200100,
+            knowledge_time=1796200100,
+        )
+        r3, _ = gw.commit(
+            (OrgEvidenceSpec("ev:complete:human-push", "approved", "user-intent"),),
+            proposer_role="user-intent",
+            valid_time=1796200200,
+            knowledge_time=1796200200,
+        )
+        assert r1.ok and r2.ok and r3.ok
+
+        # 2. Record retroactive mutation on root-audit
+        gw.record_mutation(
+            OrgBitemporalMutation(
+                id="m-py-s16-cascade",
+                subject="root-audit",
+                valid_time=1796199000,
+                knowledge_time=1796200500,
+            )
+        )
+
+    # 3. Cold restart: 2-hop transitive cascade invalidates ALL 3 while keeping downstream L1!
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as cold_client:
+        gw2 = cold_client.for_workspace(ws, db).graph_workspace("delivery.org")
+        pkt = gw2.view()
+        assert pkt.bitemporal_root_invalidated_ids == ("root-audit",)
+        assert set(pkt.bitemporal_cascade_invalidated_ids) == {"impl-verify", "human-push"}
+        assert [o.obligation_id for o in pkt.actionable_obligations] == ["root-audit"]
+        assert "CASCADE_STALE_FROM:" in pkt.zone2_frontier_text
+        assert "[ID: impl-verify | L1]" in pkt.zone2_frontier_text
+        assert "[ID: human-push | L1]" in pkt.zone2_frontier_text
+
+        # Re-seal root-audit at (1796201000, 1796201000)
+        rcpt_rs, pkt_rs = gw2.commit(
+            (OrgEvidenceSpec("ev:complete:root-audit", "re-audited", "observed-fact"),),
+            valid_time=1796201000,
+            knowledge_time=1796201000,
+        )
+        assert rcpt_rs.ok is True
+        assert [o.obligation_id for o in pkt_rs.actionable_obligations] == ["impl-verify"]
+        assert "human-push" in pkt_rs.bitemporal_cascade_invalidated_ids
+
+        # 4. Counterfactual `what_if_fork` (isolated `hypothetical` scope, zero mutation!)
+        org_before = (ws / "delivery.org").read_text(encoding="utf-8")
+        fork = gw2.what_if_fork(
+            fork_name="py-what-if-release",
+            hypothetical_events=(
+                OrgHypotheticalCausalEvent(
+                    event_id="hyp:py:signoff",
+                    valid_time=1796205000,
+                    knowledge_time=1796205000,
+                    parent_ids=("ev:discharge:root-audit:seq4",),
+                ),
+            ),
+            start_valid_time=1796190000,
+            end_valid_time=1796220000,
+            as_of_knowledge_time=1796215000,
+        )
+        assert isinstance(fork, OrgTemporalForkResult)
+        assert fork.scope_kind == "hypothetical"
+        assert fork.base_status == "complete"
+        assert fork.forked_status == "complete"
+        assert fork.forked_verification == "valid"
+        assert fork.base_event_count == 5
+        assert fork.forked_event_count == 6
+        assert len(fork.added_rows) == 1
+        assert fork.removed_rows == ()
+        assert fork.action_authorized is False
+        assert (ws / "delivery.org").read_text(encoding="utf-8") == org_before
+
+        # 5. Verified generation diff `compare_generations` (`temporal-compare`)
+        cmp_res = gw2.compare_generations(
+            before_event_count=2,
+            after_event_count=5,
+            start_valid_time=1796190000,
+            end_valid_time=1796220000,
+            as_of_knowledge_time=1796215000,
+        )
+        assert isinstance(cmp_res, OrgTemporalCompareResult)
+        assert cmp_res.before_status == "complete"
+        assert cmp_res.after_status == "complete"
+        assert cmp_res.removed_rows == ()
+        assert len(cmp_res.added_rows) >= 2
+        assert cmp_res.action_authorized is False
+
+        print(
+            f"\nSTAGE16-CASCADE-FORK-COMPARE roots={pkt.bitemporal_root_invalidated_ids} "
+            f"cascade={pkt.bitemporal_cascade_invalidated_ids} "
+            f"fork_scope={fork.scope_kind}/{fork.forked_verification} "
+            f"fork_added={len(fork.added_rows)} cmp_added={len(cmp_res.added_rows)}"
+        )
+
+
 
 
 

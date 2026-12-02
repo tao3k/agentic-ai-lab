@@ -12,7 +12,8 @@
         (only-in :tao3k/yuanxu/graph/types
                  yuanxu-graph-nodes yuanxu-graph-node-payload)
         (only-in :gerbil-ascent/program/api
-                 relational-compose relational-admit relational-solve)
+                 relational-fragment relational-compose relational-admit
+                 relational-solve relational-query)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
                  org-source-element-graph)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
@@ -59,6 +60,57 @@
         fused-ascent-reconcile-and-disclose)
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
+
+;;; Computes full transitive ancestor dependency map (`pid -> list of transitive
+;;; ancestor pids`) over `:AFTER:` / `:DEPENDS_ON:` edges using native
+;;; `gerbil-ascent` fixed-point reachability (Lean 4 Slice 75).
+(def (compute-transitive-dep-ancestors (direct-deps-alist : :list))
+  (let ((anc-tbl (make-hash-table))
+        (id->idx (make-hash-table))
+        (idx->id-rev '())
+        (next-idx 1)
+        (edge-rows-rev '()))
+    (def (intern! s)
+      (or (hash-get id->idx s)
+          (let ((i next-idx))
+            (hash-put! id->idx s i)
+            (set! idx->id-rev (cons s idx->id-rev))
+            (set! next-idx (fx+ next-idx 1))
+            i)))
+    (for-each
+     (lambda (entry)
+       (let ((c (car entry))
+             (ds (cdr entry)))
+         (when (and (string? c) (pair? ds))
+           (let ((ci (intern! c)))
+             (for-each
+              (lambda (d)
+                (when (and (string? d) (not (string-empty? d)))
+                  (let ((di (intern! d)))
+                    (set! edge-rows-rev (cons (list ci di) edge-rows-rev)))))
+              ds)))))
+     direct-deps-alist)
+    (when (pair? edge-rows-rev)
+      (let* ((idx->id (list->vector (reverse idx->id-rev)))
+             (edge-rows (delete-duplicates/hash (reverse edge-rows-rev)))
+             (frag
+              (relational-fragment
+               (import)
+               (source (dep_edge (child parent) edge-rows))
+               (private (dep_trans (child anc)))
+               (export (dep_trans dep_trans))
+               (rule (dep_trans ?c ?p) (dep_edge ?c ?p))
+               (rule (dep_trans ?c ?a) (dep_edge ?c ?m) (dep_trans ?m ?a))))
+             (sol (relational-solve
+                   (relational-admit (relational-compose (list frag) 1024 4096 4096))))
+             (rows (relational-query sol frag 'dep_trans)))
+        (for-each
+         (lambda (r)
+           (let ((cid (vector-ref idx->id (fx- (car r) 1)))
+                 (aid (vector-ref idx->id (fx- (cadr r) 1))))
+             (hash-put! anc-tbl cid (cons aid (or (hash-get anc-tbl cid) '())))))
+         rows)))
+    anc-tbl))
 
 (.def OrgCompiledContextGraph.
   (kind := 'agentic-ai-lab.graph-engine.org-compiled-context-graph.v1)
@@ -264,6 +316,8 @@
            (persisted-ev-rev '())
            (persisted-ob-ids-rev '())
            (bitemp-inv-ids-rev '())
+           (bitemp-root-ids-rev '())
+           (bitemp-cascade-ids-rev '())
            (bitemp-cones-rev '())
            (ob-specs '())
            (hypotheses '()))
@@ -318,26 +372,8 @@
                                   => (lambda (mapped) mapped))
                                  (else d)))
                               raw-deps)))
-                   (let-values (((p-ok? p-facts bt-inv? cone-rec)
-                                 (verify-persisted-headline-discharge
-                                  h canonical-entry imported-attestations external-attestations
-                                  pid req-ev min-role premises resolved-deps
-                                  allowed-persisted-ids
-                                  query-valid-time query-knowledge-time bitemporal-mutations)))
-                     (when cone-rec
-                       (set! bitemp-cones-rev (cons cone-rec bitemp-cones-rev)))
-                     (when bt-inv?
-                       (set! bitemp-inv-ids-rev (cons pid bitemp-inv-ids-rev)))
-                     (when p-ok?
-                       (set! persisted-ob-ids-rev (cons pid persisted-ob-ids-rev))
-                       (for-each
-                        (lambda (pf)
-                          ;; Caller-supplied live evidence or retractions ALWAYS take precedence!
-                          (unless (member (.ref pf 'evidence-id) caller-ev-ids)
-                            (set! persisted-ev-rev (cons pf persisted-ev-rev))))
-                        p-facts)))
                    (set! ob-specs
-                     (cons (list pid title req-ev resolved-deps defeaters premises min-role floor (.ref h 'identity))
+                     (cons (list pid title req-ev resolved-deps defeaters premises min-role floor (.ref h 'identity) h)
                            ob-specs))))
                 ((equal? kind-raw "hypothesis")
                  (when (hash-get seen-hyp-ids pid)
@@ -354,17 +390,54 @@
                 (else
                  (error "Unsupported :OBLIGATION_KIND: in Org Context" pid kind-raw)))))))
        headlines)
-      ;; Second pass: enforce Fail-Closed `:DEPENDS_ON:` / `:AFTER:` integrity & materialize obligations
+      ;; Second pass: compute native `gerbil-ascent` transitive dependency closure,
+      ;; verify persisted discharges against full transitive bitemporal cones, and
+      ;; partition direct root invalidations (L3) from cascade-only downstream (L1)!
       (let* ((ordered-specs (reverse ob-specs))
+             (trans-anc-tbl
+              (if (pair? bitemporal-mutations)
+                (compute-transitive-dep-ancestors
+                 (map (lambda (sp) (cons (car sp) (list-ref sp 3))) ordered-specs))
+                (make-hash-table)))
+             (_verify-persisted
+              (for-each
+               (lambda (sp)
+                 (with ([pid _title req-ev resolved-deps _defeaters premises min-role _floor _qid h] sp)
+                   (let ((trans-deps (delete-duplicates/hash
+                                      (append resolved-deps (or (hash-get trans-anc-tbl pid) '())))))
+                     (let-values (((p-ok? p-facts bt-inv? cone-rec cascade-only?)
+                                   (verify-persisted-headline-discharge
+                                    h canonical-entry imported-attestations external-attestations
+                                    pid req-ev min-role premises trans-deps
+                                    allowed-persisted-ids
+                                    query-valid-time query-knowledge-time bitemporal-mutations)))
+                       (when cone-rec
+                         (set! bitemp-cones-rev (cons cone-rec bitemp-cones-rev)))
+                       (when bt-inv?
+                         (set! bitemp-inv-ids-rev (cons pid bitemp-inv-ids-rev))
+                         (if cascade-only?
+                           (set! bitemp-cascade-ids-rev (cons pid bitemp-cascade-ids-rev))
+                           (set! bitemp-root-ids-rev (cons pid bitemp-root-ids-rev))))
+                       (when p-ok?
+                         (set! persisted-ob-ids-rev (cons pid persisted-ob-ids-rev))
+                         (for-each
+                          (lambda (pf)
+                            ;; Caller-supplied live evidence or retractions ALWAYS take precedence!
+                            (unless (member (.ref pf 'evidence-id) caller-ev-ids)
+                              (set! persisted-ev-rev (cons pf persisted-ev-rev))))
+                          p-facts))))))
+               ordered-specs))
              (persisted-ev (reverse persisted-ev-rev))
              (persisted-discharged-ids (reverse persisted-ob-ids-rev))
              (bitemporal-invalidated-ids (delete-duplicates/hash (reverse bitemp-inv-ids-rev)))
+             (bitemporal-root-invalidated-ids (delete-duplicates/hash (reverse bitemp-root-ids-rev)))
+             (bitemporal-cascade-invalidated-ids (delete-duplicates/hash (reverse bitemp-cascade-ids-rev)))
              (bitemporal-cone-receipts (reverse bitemp-cones-rev))
              (effective-evidence (append evidence persisted-ev))
              (obligations
               (map
                (lambda (sp)
-                 (with ([pid title req-ev deps defeaters premises min-role floor _qid] sp)
+                 (with ([pid title req-ev deps defeaters premises min-role floor _qid _h] sp)
                    (for-each
                     (lambda (dep-id)
                       (unless (hash-get known-anchors dep-id)
@@ -406,6 +479,8 @@
             (persisted-discharged-ids)
             (persisted-evidence := persisted-ev)
             (bitemporal-invalidated-ids)
+            (bitemporal-root-invalidated-ids)
+            (bitemporal-cascade-invalidated-ids)
             (bitemporal-cone-receipts)
             (caller-evidence := evidence)
             (headline-count := (length headlines))
@@ -413,8 +488,9 @@
             (hypothesis-count := (length hypotheses)))))))
 
 ;;; Merges caller-supplied live `evidence` over verified persisted Org / external
-;;; SQLite Journal attestations (gated by bitemporal causal cones) with ZERO re-parse!
-;;; Returns `(values effective-evidence persisted-discharged-ids bitemporal-invalidated-ids bitemporal-cone-receipts)`.
+;;; SQLite Journal attestations (gated by transitive bitemporal causal cones) with ZERO re-parse!
+;;; Returns `(values effective-evidence persisted-discharged-ids bitemporal-invalidated-ids
+;;;                  bitemporal-cone-receipts bitemporal-root-invalidated-ids bitemporal-cascade-invalidated-ids)`.
 (def (compiled-graph-effective-evidence
       (compiled :~ org-compiled-context-graph?)
       (caller-evidence :~ list?)
@@ -438,7 +514,10 @@
          (persisted-rev '())
          (persisted-ids-rev '())
          (bt-inv-rev '())
-         (bt-cones-rev '()))
+         (bt-root-rev '())
+         (bt-cascade-rev '())
+         (bt-cones-rev '())
+         (cand-specs-rev '()))
     (for-each
      (lambda (h)
        (let ((pid (string-trim (opt-ref h 'propertyId "")))
@@ -468,27 +547,45 @@
                            ((hash-get title->pid (string-trim d)) => (lambda (m) m))
                            (else d)))
                         (headline-raw-deps h))))
-             (let-values (((p-ok? p-facts bt-inv? cone-rec)
+             (set! cand-specs-rev (cons (list h pid req-ev min-role premises resolved-deps) cand-specs-rev))))))
+     headlines)
+    (let* ((cand-specs (reverse cand-specs-rev))
+           (trans-anc-tbl
+            (if (pair? bitemporal-mutations)
+              (compute-transitive-dep-ancestors
+               (map (lambda (sp) (cons (cadr sp) (list-ref sp 5))) cand-specs))
+              (make-hash-table))))
+      (for-each
+       (lambda (sp)
+         (with ([h pid req-ev min-role premises resolved-deps] sp)
+           (let ((trans-deps (delete-duplicates/hash
+                              (append resolved-deps (or (hash-get trans-anc-tbl pid) '())))))
+             (let-values (((p-ok? p-facts bt-inv? cone-rec cascade-only?)
                            (verify-persisted-headline-discharge
                             h canonical-entry imported-attestations external-attestations
-                            pid req-ev min-role premises resolved-deps #t
+                            pid req-ev min-role premises trans-deps #t
                             query-valid-time query-knowledge-time bitemporal-mutations)))
                (when cone-rec
                  (set! bt-cones-rev (cons cone-rec bt-cones-rev)))
                (when bt-inv?
-                 (set! bt-inv-rev (cons pid bt-inv-rev)))
+                 (set! bt-inv-rev (cons pid bt-inv-rev))
+                 (if cascade-only?
+                   (set! bt-cascade-rev (cons pid bt-cascade-rev))
+                   (set! bt-root-rev (cons pid bt-root-rev))))
                (when p-ok?
                  (set! persisted-ids-rev (cons pid persisted-ids-rev))
                  (for-each
                   (lambda (pf)
                     (unless (member (.ref pf 'evidence-id) caller-ev-ids)
                       (set! persisted-rev (cons pf persisted-rev))))
-                  p-facts)))))))
-     headlines)
+                  p-facts))))))
+       cand-specs))
     (values (append caller-evidence (reverse persisted-rev))
             (reverse persisted-ids-rev)
             (delete-duplicates/hash (reverse bt-inv-rev))
-            (reverse bt-cones-rev))))
+            (reverse bt-cones-rev)
+            (delete-duplicates/hash (reverse bt-root-rev))
+            (delete-duplicates/hash (reverse bt-cascade-rev)))))
 
 ;;; Single-pass composed `gerbil-ascent` fixed-point solve combining
 ;;; `ascent-reconciler` (`ObligationGraph.`), `funs-org-progressive-rules`
@@ -514,6 +611,8 @@
          (cfg (or rule-config (.ref compiled 'rule-config)))
          (ob->org (.ref compiled 'obligation->org-node))
          (bitemp-inv-ids (opt-ref compiled 'bitemporal-invalidated-ids '()))
+         (bitemp-root-inv-ids (opt-ref compiled 'bitemporal-root-invalidated-ids bitemp-inv-ids))
+         (bitemp-cascade-inv-ids (opt-ref compiled 'bitemporal-cascade-invalidated-ids '()))
          (bitemp-cones (opt-ref compiled 'bitemporal-cone-receipts '()))
          (contract-advisories (opt-ref compiled 'contract-advisories '()))
          (persisted-ids (opt-ref compiled 'persisted-discharged-ids '()))
@@ -541,8 +640,11 @@
        headlines))
     (let* ((temporally-deferred-ids (delete-duplicates/hash (reverse deferred-ids-rev)))
            (temporally-overdue-ids (delete-duplicates/hash (reverse overdue-ids-rev)))
+           ;; Root-Focused Progressive Disclosure (Lean 4 Slice 75):
+           ;; ONLY directly hit roots + overdue deadlines escalate to L3;
+           ;; cascade-only downstream nodes stay compact at L1 (NO L3 explosion!).
            (temporally-escalated-ids
-            (delete-duplicates/hash (append temporally-overdue-ids bitemp-inv-ids)))
+            (delete-duplicates/hash (append temporally-overdue-ids bitemp-root-inv-ids)))
            (ob-bundle (make-obligation-reconciler-bundle og))
            (pd-bundle (make-progressive-disclosure-bundle
                        elem-graph
@@ -554,6 +656,7 @@
                            (viewer-actor-id)
                            (temporally-deferred-ids)
                            (temporally-escalated-ids)
+                           (bitemporal-cascade-ids := bitemp-cascade-inv-ids)
                            (obligation-bundle := ob-bundle)
                            (obligation->org-node := ob->org))))
            (composed (relational-compose
@@ -588,6 +691,8 @@
           (omission-receipt := (.ref render-bundle 'omission-receipt))
           (contract-advisories)
           (bitemporal-invalidated-ids := bitemp-inv-ids)
+          (bitemporal-root-invalidated-ids := bitemp-root-inv-ids)
+          (bitemporal-cascade-invalidated-ids := bitemp-cascade-inv-ids)
           (bitemporal-cone-receipts := bitemp-cones)
           (temporally-deferred-ids)
           (temporally-overdue-ids)

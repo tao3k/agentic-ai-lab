@@ -102,7 +102,7 @@ and are checked axiom-clean by
   [[file:58-delegation-attenuation-and-cedar-toctou-fence.lean][58]],
   [[file:59-graph-engine-convergent-tree-and-apex-join.lean][59]],
   [[file:60-unified-cyclic-scc-and-durable-tree-recovery.lean][60]].
-- *Org-as-Context × GraphEngine × Frontier Progressive Disclosure (Slices 61–74)*:
+- *Org-as-Context × GraphEngine × Frontier Progressive Disclosure (Slices 61–75)*:
   [[file:61-org-context-obligation-fusion-and-authority-floor.lean][61: Obligation Fusion & Authority Floor]],
   [[file:62-org-import-dag-contract-closure-and-agent-mutation.lean][62: Import DAG & Contract Closure]],
   [[file:63-org-edit-writeback-and-discharge-backed-transitions.lean][63: Orgize Edit Writeback & Discharge Gating]],
@@ -116,18 +116,20 @@ and are checked axiom-clean by
   [[file:71-attested-durable-discharge-actor-scope-and-budget-shedding.lean][71: Attested Durable Discharge, Actor-Scoped Views & Budget Shedding]],
   [[file:72-consumer-local-imported-attestation-and-turn-packet-soundness.lean][72: Consumer-Local Imported Attestation Ledger & Two-Zone Turn Packet]],
   [[file:73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean][73: Clean Org, External Journal Ledger, Soft/Hard Contracts & Bitemporal Cone]],
-  [[file:74-durable-bitemporal-log-temporal-lens-replay-and-reseal-soundness.lean][74: Durable Bitemporal Log, Auto-Recovery Re-Sealing & Temporal Lens Replay]].
+  [[file:74-durable-bitemporal-log-temporal-lens-replay-and-reseal-soundness.lean][74: Durable Bitemporal Log, Auto-Recovery Re-Sealing & Temporal Lens Replay]],
+  [[file:75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness.lean][75: Transitive Bitemporal Cascade, Root-Focused L3/L1 Disclosure & Counterfactual Fork]].
 - *Capstone closure*:
   [[file:47-end-to-end-context-governance-assurance-closure.lean][47: End-to-End Context Governance Closure]].
 
 * Authoritative verification commands
 
 #+begin_src sh
-# 1. Lean 4 proof build + full 35-namespace axiom audit (0 sorry, 0 extra axioms)
+# 1. Lean 4 proof build + full 36-namespace axiom audit (0 sorry, 0 extra axioms)
 just check-context-governance-lake
 
-# 2. Org modularity, SPDX license, and namespace hygiene contracts
+# 2. Org & Scheme modularity, SPDX license, and namespace hygiene contracts
 python3 packages/automation/org_modularization.py scan --max-lines 1000 --fail-on-unmodularized
+python3 packages/automation/scheme_modularization.py scan --max-lines 1000 --fail-on-unmodularized
 python3 packages/automation/check_license_contract.py
 python3 packages/automation/check_namespace_contract.py
 
