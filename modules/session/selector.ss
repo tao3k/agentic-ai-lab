@@ -463,7 +463,7 @@
        (car maybe-metadata)))))
 
 (def (agentic-ai-lab-session-selector-receipt? value) => :boolean
-  (agentic-ai-lab-session-selector-receipt-record? value))
+  (if (agentic-ai-lab-session-selector-receipt-record? value) #t #f))
 
 (def (agentic-ai-lab-session-selector-receipt-selector-id
       (receipt : agentic-ai-lab-session-selector-receipt-record))

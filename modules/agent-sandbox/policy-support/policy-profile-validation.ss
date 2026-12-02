@@ -84,7 +84,7 @@
    payload))
 
 (def (agentic-ai-lab-sandbox-profile-policy-diagnostic? value) => :boolean
-  (agentic-ai-lab-sandbox-profile-policy-diagnostic-entry? value))
+  (if (agentic-ai-lab-sandbox-profile-policy-diagnostic-entry? value) #t #f))
 
 (def (agentic-ai-lab-sandbox-profile-policy-filesystem-capability? capability) => :boolean
   (cond

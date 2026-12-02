@@ -74,7 +74,7 @@
                        (cadr registries))))
 
 (def (runner? runner) => :boolean
-  (runner-state? runner))
+  (if (runner-state? runner) #t #f))
 
 (def (runner-strategy (runner : runner-state))
   (using (runner :- runner-state)

@@ -506,7 +506,7 @@
      metadata)))
 
 (def (agentic-ai-lab-session-policy-validation-receipt? value) => :boolean
-  (agentic-ai-lab-session-policy-validation-receipt-record? value))
+  (if (agentic-ai-lab-session-policy-validation-receipt-record? value) #t #f))
 
 ;;; Keep these as named definitions so policy reports attach diagnostics to
 ;;; stable runtime bindings rather than a top-level accessor macro call.

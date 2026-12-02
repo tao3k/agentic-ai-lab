@@ -59,7 +59,7 @@
   final: #t)
 
 (def (org-workspace-session-cache? x) => :boolean
-  (org-workspace-cache-state? x))
+  (if (org-workspace-cache-state? x) #t #f))
 
 (def (make-org-workspace-session-cache) => org-workspace-cache-state
   (make-org-workspace-cache-state (make-hash-table) (make-hash-table) 0 0 0 0))

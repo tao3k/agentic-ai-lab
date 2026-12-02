@@ -148,7 +148,7 @@
    (agentic-ai-lab-durable-identity-ref payload 'recoverable? #t)))
 
 (def (agentic-ai-lab-durable-policy-diagnostic? value) => :boolean
-  (agentic-ai-lab-durable-policy-diagnostic-record? value))
+  (if (agentic-ai-lab-durable-policy-diagnostic-record? value) #t #f))
 
 (def (agentic-ai-lab-durable-policy-diagnostic->alist
       (diagnostic : agentic-ai-lab-durable-policy-diagnostic-record)) => :list

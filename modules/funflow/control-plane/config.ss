@@ -210,7 +210,7 @@
                            (cadr registries))))
 
 (def (run-config? config) => :boolean
-  (run-config-state? config))
+  (if (run-config-state? config) #t #f))
 
 (def (run-config-name (config : run-config-state))
   (using (config :- run-config-state)

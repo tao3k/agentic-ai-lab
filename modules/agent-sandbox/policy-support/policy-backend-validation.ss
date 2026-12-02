@@ -73,7 +73,7 @@
    payload))
 
 (def (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic? value) => :boolean
-  (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry? value))
+  (if (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry? value) #t #f))
 
 (def (agentic-ai-lab-sandbox-backend-capability-registry-invalid-diagnostics registry
                                                                        (index : :integer)) => :list

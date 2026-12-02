@@ -5,9 +5,10 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 root := justfile_directory() + "/../../.."
 # Reuse the existing test VM setting in standalone Nix qualification.
 vm := "-:max-heap=" + env_var_or_default("GERBIL_TEST_MAX_HEAP", "2G") + ",debug=q"
+build_vm := "-:max-heap=" + env_var_or_default("GERBIL_BUILD_MAX_HEAP", "3G") + ",debug=q"
 
 build library="":
-    cd "{{ root }}" && timeout --signal=TERM --kill-after=5s 1200s gerbil {{ vm }} interactive t/fixtures/nix/build.ss compile {{ if library == "" { "" } else { quote(library) } }}
+    cd "{{ root }}" && timeout --signal=TERM --kill-after=5s 1200s gerbil {{ build_vm }} interactive t/fixtures/nix/build.ss compile {{ if library == "" { "" } else { quote(library) } }}
 
 # Nix-specific approval preparation; Lab owns the restarted publication worker.
 approved-producer workspace:

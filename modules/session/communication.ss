@@ -211,7 +211,7 @@
      #f)))
 
 (def (agentic-ai-lab-session-communication-channel-receipt? value) => :boolean
-  (agentic-ai-lab-session-communication-channel-receipt-record? value))
+  (if (agentic-ai-lab-session-communication-channel-receipt-record? value) #t #f))
 
 ;; Public accessors stay as named functions so policy reports point at stable
 ;; definitions rather than a top-level macro expansion site.
@@ -453,7 +453,7 @@
      #f)))
 
 (def (agentic-ai-lab-session-communication-receipt? value) => :boolean
-  (agentic-ai-lab-session-communication-receipt-record? value))
+  (if (agentic-ai-lab-session-communication-receipt-record? value) #t #f))
 
 ;; Public accessors stay as named functions so policy reports point at stable
 ;; definitions rather than a top-level macro expansion site.
