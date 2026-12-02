@@ -909,6 +909,147 @@ def test_stage13_consumer_local_imported_ledger_and_progressive_turn_driver(
         )
 
 
+def test_stage14_clean_org_journal_ledger_gql_and_bitemporal_cone(
+    tmp_path: Path,
+) -> None:
+    """Falsifiable Stage 14 Org-First Convergence in `graph_engine`:
+    clean natural-language Org + Soft/Hard Org Contract + external SQLite Journal ledger
+    (ZERO hashes in `.org`) + native ISO GQL `gql_query` + `SCHEDULED`/`DEADLINE` +
+    bitemporal causal-cone precision re-opening.
+    """
+    from agentic_ai_lab_runtime.graph_engine import (
+        OrgBitemporalMutation,
+        OrgContractAdvisory,
+        OrgGqlQueryResult,
+    )
+
+    clean_src = (
+        REPO_ROOT
+        / "modules"
+        / "ai-agentic-context"
+        / "org-contract"
+        / "templates"
+        / "clean-delivery"
+    )
+    ws = tmp_path / "stage14_clean_ws"
+    ws.mkdir(parents=True)
+    for fname in ("template-contract.org", "delivery.org"):
+        (ws / fname).write_text(
+            (clean_src / fname).read_text(encoding="utf-8"), encoding="utf-8"
+        )
+    db = tmp_path / "stage14.sqlite"
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        h = client.for_workspace(ws, db)
+        driver = h.turn_driver("delivery.org", ledger_mode="journal")
+
+        # 1. Observe clean natural-language Org (ZERO :OBLIGATION_KIND: / :DISCLOSURE_FLOOR:)
+        pkt1 = driver.observe(valid_time=1796200000, knowledge_time=1796200000)
+        assert pkt1.ledger_mode == "journal"
+        assert pkt1.action_authorized is False
+        assert len(pkt1.contract_advisories) == 1
+        assert isinstance(pkt1.contract_advisories[0], OrgContractAdvisory)
+        assert pkt1.contract_advisories[0].severity == "warning"
+        assert pkt1.contract_advisories[0].assertion_id == "clean-delivery.advise-notes-section"
+        assert [o.obligation_id for o in pkt1.actionable_obligations] == ["root-audit"]
+        assert pkt1.temporally_deferred_ids == ("future-release",)
+        assert pkt1.temporally_overdue_ids == ()
+
+        # 2. Native ISO GQL queries over Orgize Elements & :AFTER: DEPENDS_ON graph
+        gql_human = driver.gql_query(
+            element_kind="headline",
+            where_field="tags",
+            where_op="contains",
+            where_value=":human:",
+        )
+        assert isinstance(gql_human, OrgGqlQueryResult)
+        assert gql_human.action_authorized is False
+        assert "MATCH" in gql_human.gql
+        assert gql_human.row_count == 1
+        assert gql_human.matched_nodes[0].property_id == "human-push"
+        assert "explicit human approval" in gql_human.matched_nodes[0].raw_excerpt
+
+        gql_deps = driver.gql_query(element_kind="headline", relation="depends-on")
+        assert "DEPENDS_ON" in gql_deps.gql
+        assert gql_deps.row_count >= 3
+
+        # 3. Commit root-audit in `ledger_mode="journal"` -> ZERO hashes in `.org`!
+        rcpt, pkt2 = driver.submit_and_commit(
+            (OrgEvidenceSpec("ev:complete:root-audit", "audit-ok", "observed-fact"),),
+            valid_time=1796200000,
+            knowledge_time=1796200000,
+        )
+        assert rcpt.ok is True
+        assert rcpt.ledger_mode == "journal"
+        assert rcpt.journal_attestations_persisted == 1
+        disk_text = (ws / "delivery.org").read_text(encoding="utf-8")
+        assert "* DONE Root Audit" in disk_text
+        assert ":DISCHARGE_RECEIPT:" not in disk_text
+        assert "sha256:" not in disk_text
+        assert "ATTESTED_IMPORTED_DISCHARGES" not in disk_text
+        assert [o.obligation_id for o in pkt2.actionable_obligations] == ["impl-verify"]
+        assert driver.kv_prefix_stable is True
+
+        # 4. Temporal schedule: overdue DEADLINE escalates to L3 while future SCHEDULED stays L1!
+        pkt_overdue = driver.observe(valid_time=1796300000, knowledge_time=1796300000)
+        assert pkt_overdue.temporally_overdue_ids == ("impl-verify",)
+        assert pkt_overdue.temporally_deferred_ids == ("future-release",)
+        assert "SCHEDULED_DEFERRED:" in pkt_overdue.zone2_frontier_text
+
+        # 5. Bitemporal Causal Cone: unrelated mutation stays collapsed; dirty late mutation reopens!
+        pkt_clean_cone = driver.observe(
+            valid_time=1796200500,
+            knowledge_time=1796200500,
+            bitemporal_mutations=(
+                OrgBitemporalMutation(
+                    id="m-unrel",
+                    subject="unrelated-node",
+                    valid_time=1796200100,
+                    knowledge_time=1796200100,
+                ),
+            ),
+        )
+        assert pkt_clean_cone.bitemporal_invalidated_ids == ()
+        assert [o.obligation_id for o in pkt_clean_cone.actionable_obligations] == ["impl-verify"]
+
+        pkt_dirty_cone = driver.observe(
+            valid_time=1796200500,
+            knowledge_time=1796200500,
+            bitemporal_mutations=(
+                OrgBitemporalMutation(
+                    id="m-dirty-root",
+                    subject="root-audit",
+                    valid_time=1796199000,
+                    knowledge_time=1796200500,
+                ),
+            ),
+        )
+        assert pkt_dirty_cone.bitemporal_invalidated_ids == ("root-audit",)
+        assert [o.obligation_id for o in pkt_dirty_cone.actionable_obligations] == ["root-audit"]
+
+        # Incomparable clock domain fails closed and reopens affected causal cone!
+        pkt_incomp = driver.observe(
+            valid_time=1796200500,
+            knowledge_time=1796200500,
+            bitemporal_mutations=(
+                OrgBitemporalMutation(
+                    id="m-alien",
+                    subject="root-audit",
+                    valid_time=10,
+                    knowledge_time=10,
+                    clock_domain="alien.clock.v1",
+                ),
+            ),
+        )
+        assert pkt_incomp.bitemporal_invalidated_ids == ("root-audit",)
+
+        print(
+            f"\nSTAGE14-CONVERGED clean_org_pure=True advisories={len(pkt1.contract_advisories)} "
+            f"gql_deps={gql_deps.row_count} kv_stable={driver.kv_prefix_stable} "
+            f"dirty_reopened={pkt_dirty_cone.bitemporal_invalidated_ids}"
+        )
+
+
 
 
 

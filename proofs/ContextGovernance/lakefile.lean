@@ -44,5 +44,6 @@ lean_lib ContextGovernanceChain where
     `«70-frontier-progressive-disclosure-and-omission-completeness»,
     `«71-attested-durable-discharge-actor-scope-and-budget-shedding»,
     `«72-consumer-local-imported-attestation-and-turn-packet-soundness»,
+    `«73-clean-org-journal-ledger-and-bitemporal-cone-reopening»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]

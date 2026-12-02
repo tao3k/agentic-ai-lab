@@ -490,7 +490,8 @@
                  (error "Unresolved :CONTRACT_REF: in Org document" source-path cref))))))
        records))
     (let ((all-results '())
-          (failures '()))
+          (failures '())
+          (advisories '()))
       (for-each
        (lambda (def-obj)
          (let* ((cid (org-contract-definition-id def-obj))
@@ -556,6 +557,8 @@
                      (let* ((aid (org-contract-result-assertion-id res))
                             (ok? (org-contract-result-passed? res))
                             (adecl (find (lambda (a) (equal? (org-contract-assertion-id a) aid)) assertions))
+                            (sev (or (and adecl (org-contract-assertion-severity adecl)) 'error))
+                            (advisory? (and (memq sev '(warning advisory info)) #t))
                             (msg (or (and adecl (org-contract-assertion-message adecl))
                                      (string-append "Org Contract assertion failed: " aid)))
                             (fix (or (and adecl (org-contract-assertion-fix adecl))
@@ -565,17 +568,20 @@
                                    (contract-id := cid)
                                    (scope-id := target-id)
                                    (assertion-id := aid)
+                                   (severity := sev)
                                    (passed? := ok?))
                                all-results))
                        (unless ok?
-                         (set! failures
-                           (cons (.o (source-path)
-                                     (contract-id := cid)
-                                     (scope-id := target-id)
-                                     (assertion-id := aid)
-                                     (message := msg)
-                                     (fix-hint := fix))
-                                 failures)))))
+                         (let ((diag (.o (source-path)
+                                         (contract-id := cid)
+                                         (scope-id := target-id)
+                                         (assertion-id := aid)
+                                         (severity := sev)
+                                         (message := msg)
+                                         (fix-hint := fix))))
+                           (if advisory?
+                             (set! advisories (cons diag advisories))
+                             (set! failures (cons diag failures)))))))
                    res-list))))
             targets)))
        eval-defs)
@@ -585,6 +591,7 @@
             (passed?)
             (results := (reverse all-results))
             (failures := (reverse failures))
+            (advisories := (reverse advisories))
             (local-definitions := local-defs)
             (combined-definitions := combined-defs)
             (action-authorized? := #f))))))
@@ -757,6 +764,11 @@
            (final-cuts (reverse ordered-cuts))
            (final-edges (reverse import-edges))
            (final-evals (reverse all-evals))
+           (all-advisories
+            (apply append
+                   (map (lambda (ev)
+                          (if (.slot? ev 'advisories) (.ref ev 'advisories) '()))
+                        final-evals)))
            ;; Pure content-addressed import DAG digest (invariant to call-site
            ;; `generation:` so multi-generation sessions & cold workspace CAS
            ;; agree identically on unchanged bytes, while any 1-byte change in
@@ -780,5 +792,6 @@
           (import-edges := final-edges)
           (contract-definitions := all-defs)
           (contract-evaluations := final-evals)
+          (contract-advisories := all-advisories)
           (contracts-passed? := #t)
           (import-digest)))))

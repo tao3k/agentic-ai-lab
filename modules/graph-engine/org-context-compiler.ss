@@ -23,7 +23,7 @@
         (only-in :clan/poo/type Type. define-type)
         (only-in :std/error exception->string)
         (only-in :std/list/list every filter filter-map find delete-duplicates/hash)
-        (only-in :std/string/misc string-trim)
+        (only-in :std/string/misc string-trim string-contains)
         (only-in :tao3k/yuanxu/ops/progress
                  current-execution-progress-check)
         (only-in :tao3k/yuanxu/graph/types
@@ -58,7 +58,8 @@
                  agentic-ai-lab-ai-agentic-context-render-progressive-org
                  agentic-ai-lab-ai-agentic-context-ast-auto-repair)
         "obligation-graph.ss"
-        "ascent-reconciler.ss")
+        "ascent-reconciler.ss"
+        "org-temporal-gql-context.ss")
 
 (export OrgCompiledContextGraph.
         OrgCompiledContextGraphType
@@ -179,6 +180,63 @@
         (unless (agentic-ai-lab-ai-agentic-context-trust-role? sym)
           (error "Invalid :MIN_TRUST_ROLE: in Org Context" context-id trimmed))
         sym))))
+
+;;; Natural-language Org tag -> trust-tier derivation (`:human:` -> `user-intent`,
+;;; `:model:` -> `model-proposal`, `:tool:` or default -> `observed-fact`), while
+;;; honoring explicit `:MIN_TRUST_ROLE:` strictly Fail-Closed when declared.
+(def (infer-trust-role-from-headline h (pid : :string)) => :symbol
+  (let ((explicit (string-trim (opt-ref h 'minTrustRole ""))))
+    (if (not (string-empty? explicit))
+      (parse-trust-role-strict explicit pid)
+      (let ((tags (string-downcase (opt-ref h 'tagsCsv ""))))
+        (cond
+         ((or (string-contains tags ":human:")
+              (string-contains tags ":user:")
+              (string-contains tags ":user-intent:"))
+          'user-intent)
+         ((or (string-contains tags ":model:")
+              (string-contains tags ":model-proposal:"))
+          'model-proposal)
+         (else 'observed-fact))))))
+
+(def (internal-ledger-headline? h) => :boolean
+  (equal? (string-trim (opt-ref h 'attestationLedger "")) "imported-gates"))
+
+(def (headline-is-clean-obligation? h) => :boolean
+  (let ((todo-type (string-trim (opt-ref h 'todoType "")))
+        (pid (string-trim (opt-ref h 'propertyId ""))))
+    (and (not (internal-ledger-headline? h))
+         (not (string-empty? pid))
+         (and (member todo-type '("todo" "done")) #t))))
+
+(def (headline-raw-deps h) => :list
+  (let (res (delete-duplicates/hash
+             (append (split-csv-strings (opt-ref h 'dependsOnCsv ""))
+                     (split-csv-strings (opt-ref h 'afterCsv "")))))
+    (using (res : :list) res)))
+
+(def (headline-effective-required-evidence h (pid : :string)) => :list
+  (let* ((explicit (split-csv-strings (opt-ref h 'requiredEvidenceCsv "")))
+         (res (if (pair? explicit)
+                explicit
+                (if (headline-is-clean-obligation? h)
+                  (list (string-append "ev:complete:" pid))
+                  '()))))
+    (using (res : :list) res)))
+
+(def (attestation-field rec (key : :symbol) default)
+  (cond
+   ((object? rec) (if (.slot? rec key) (.ref rec key) default))
+   ((list? rec)
+    (let ((pr (assq key rec)))
+      (if pr (cdr pr) default)))
+   (else default)))
+
+(def (find-external-attestation (external-attestations : :list) (canonical-entry : :string) (pid : :string))
+  (find (lambda (rec)
+          (and (equal? (attestation-field rec 'entry-path "") canonical-entry)
+               (equal? (attestation-field rec 'obligation-id "") pid)))
+        external-attestations))
 
 (def (parse-disclosure-floor-strict (raw : :string) (context-id : :string)) => :fixnum
   (let ((trimmed (string-trim raw)))
@@ -378,78 +436,182 @@
      headlines)
     tbl))
 
-;;; Verifies an Org headline's persisted discharge properties strictly Fail-Closed
-;;; (Slices 71 & 72):
-;;;   - Entry-local headline: `todoType=done` + `FRONTIER_STATUS=discharged` + valid `:DISCHARGE_RECEIPT:`.
-;;;   - Imported upstream headline: entry-local ledger attestation bound to `canonical-entry`!
-;;; Returns `(values valid? synthesized-evidence-facts)`.
+;;; Checks an attested discharge's bitemporal causal cone (`valid-time x knowledge-time`)
+;;; via real `agentic-ai-lab-bitemporal-cone-assess` (Lean 4 Slice 73).
+;;; Returns `(values clean? cone-receipt-or-#f)`.
+(def (check-attested-bitemporal-cone
+      (pid : :string)
+      (dep-subjects : :list)
+      (sealed-vt : :fixnum)
+      (sealed-kt : :fixnum)
+      (sealed-domain : :string)
+      (query-vt :? :fixnum)
+      (query-kt :? :fixnum)
+      (mutations : :list))
+  (if (null? mutations)
+    (values #t #f)
+    (let* ((qvt (if (fixnum? query-vt) query-vt sealed-vt))
+           (qkt (if (fixnum? query-kt) query-kt sealed-kt))
+           (cone (assess-org-bitemporal-cone
+                  (string-append "cone:" pid)
+                  (delete-duplicates/hash dep-subjects)
+                  sealed-vt sealed-kt qvt qkt mutations
+                  sealed-clock-domain: sealed-domain
+                  query-clock-domain: +default-org-bitemporal-clock-domain+)))
+      (values (and (not (.ref cone 'cone-dirty?))
+                   (not (.ref cone 'incomparable-or-unknown?)))
+              cone))))
+
+;;; Verifies an Org headline's persisted discharge strictly Fail-Closed (Slices 71–73):
+;;;   1. External SQLite WAL Journal attestation (`external-attestations`, ZERO hashes in `.org`)
+;;;   2. Entry-local inline `:DISCHARGE_RECEIPT:` fallback (stateless mode)
+;;;   3. Consumer-local inline imported-gate ledger fallback (stateless mode)
+;;; Every matching attestation is gated by real `assess-org-bitemporal-cone` when
+;;; `bitemporal-mutations` are observed (dirty/incomparable cone -> Fail-Closed reopen!).
+;;; Returns `(values valid? synthesized-evidence-facts bitemporal-invalidated? cone-receipt)`.
 (def (verify-persisted-headline-discharge
       h
       (canonical-entry : :string)
       (imported-attestations :~ hash-table?)
+      (external-attestations : :list)
       (pid : :string)
       (req-ev : :list)
       (min-role : :symbol)
       (premises : :list)
-      (allowed-persisted-ids : :t))
+      (resolved-deps : :list)
+      (allowed-persisted-ids : :t)
+      (query-valid-time :? :fixnum := #f)
+      (query-knowledge-time :? :fixnum := #f)
+      (bitemporal-mutations : :list := '()))
   (let* ((allowed? (or (eq? allowed-persisted-ids #t)
                        (and (list? allowed-persisted-ids)
                             (and (member pid allowed-persisted-ids) #t))))
-         (todo-type (string-trim (opt-ref h 'todoType "")))
-         (fstatus (string-trim (opt-ref h 'frontierStatus "")))
-         (rcpt (string-trim (opt-ref h 'dischargeReceipt "")))
-         (ev-ids (split-csv-strings (opt-ref h 'dischargeEvidenceCsv "")))
-         (tier-sym (parse-optional-trust-role-or-false (opt-ref h 'dischargeTrustTier "")))
-         (direct-valid?
-          (and allowed?
-               (equal? todo-type "done")
-               (equal? fstatus "discharged")
-               (not (string-empty? rcpt))
-               (symbol? tier-sym)
-               (>= (evidence-authority-rank tier-sym) (evidence-authority-rank min-role))
-               (pair? req-ev)
-               (every (lambda (e) (and (member e ev-ids) #t)) req-ev)
-               (equal? rcpt (compute-org-discharge-receipt pid req-ev min-role premises ev-ids tier-sym)))))
-    (if direct-valid?
-      (values #t
-              (map (lambda (eid)
-                     (make-evidence-fact
-                      eid
-                      (list 'persisted-org-discharge pid rcpt)
-                      origin-tier: tier-sym
-                      endorsed?: #t
-                      retracted?: #f
-                      premise-ids: premises))
-                   req-ev))
-      (let ((imp-hit (and allowed?
-                          (not (equal? (.ref h 'sourceId) canonical-entry))
-                          (hash-get imported-attestations pid))))
-        (if (and imp-hit
-                 (let* ((imp-tier (car imp-hit))
-                        (imp-evs (cadr imp-hit))
-                        (imp-rcpt (caddr imp-hit)))
-                   (and (symbol? imp-tier)
-                        (>= (evidence-authority-rank imp-tier) (evidence-authority-rank min-role))
-                        (pair? req-ev)
-                        (every (lambda (e) (and (member e imp-evs) #t)) req-ev)
-                        (equal? imp-rcpt
-                                (compute-org-imported-discharge-receipt
-                                 canonical-entry pid req-ev min-role premises imp-evs imp-tier)))))
-          (let ((imp-tier (car imp-hit))
-                (imp-rcpt (caddr imp-hit)))
+         (ext-att (and allowed?
+                       (find-external-attestation external-attestations canonical-entry pid))))
+    (cond
+     ;; 1. Externalized SQLite WAL Journal Attestation (Clean Org Mode — ZERO hashes in `.org`!)
+     ((and ext-att
+           (let* ((raw-tier (attestation-field ext-att 'trust-tier #f))
+                  (tier-sym (cond ((symbol? raw-tier) raw-tier)
+                                  ((string? raw-tier) (parse-optional-trust-role-or-false raw-tier))
+                                  (else #f)))
+                  (ev-ids (attestation-field ext-att 'evidence-ids '()))
+                  (rcpt (attestation-field ext-att 'receipt "")))
+             (and (symbol? tier-sym)
+                  (>= (evidence-authority-rank tier-sym) (evidence-authority-rank min-role))
+                  (pair? req-ev)
+                  (list? ev-ids)
+                  (every (lambda (e) (and (member e ev-ids) #t)) req-ev)
+                  (equal? rcpt
+                          (compute-org-imported-discharge-receipt
+                           canonical-entry pid req-ev min-role premises ev-ids tier-sym)))))
+      (let* ((raw-tier (attestation-field ext-att 'trust-tier 'observed-fact))
+             (tier-sym (if (symbol? raw-tier) raw-tier (string->symbol raw-tier)))
+             (rcpt (attestation-field ext-att 'receipt ""))
+             (svt (let (v (attestation-field ext-att 'sealed-valid-time 0))
+                    (if (fixnum? v) v 0)))
+             (skt (let (v (attestation-field ext-att 'sealed-knowledge-time 0))
+                    (if (fixnum? v) v 0)))
+             (sdom (let (d (attestation-field ext-att 'clock-domain +default-org-bitemporal-clock-domain+))
+                     (if (string? d) d +default-org-bitemporal-clock-domain+)))
+             (extra-deps (let (ds (attestation-field ext-att 'dependency-subjects '()))
+                           (if (list? ds) ds '())))
+             (dep-subjs (append (list pid) premises resolved-deps extra-deps)))
+        (let-values (((clean? cone-rec)
+                      (check-attested-bitemporal-cone
+                       pid dep-subjs svt skt sdom
+                       query-valid-time query-knowledge-time bitemporal-mutations)))
+          (if clean?
             (values #t
                     (map (lambda (eid)
                            (make-evidence-fact
                             eid
-                            (list 'persisted-imported-org-discharge canonical-entry pid imp-rcpt)
-                            origin-tier: imp-tier
+                            (list 'journal-attested-org-discharge canonical-entry pid rcpt)
+                            origin-tier: tier-sym
                             endorsed?: #t
                             retracted?: #f
                             premise-ids: premises))
-                         req-ev)))
-          (values #f '()))))))
+                         req-ev)
+                    #f
+                    cone-rec)
+            (values #f '() #t cone-rec)))))
+     (else
+      ;; 2. Legacy stateless inline Org receipt / imported-ledger fallback
+      (let* ((todo-type (string-trim (opt-ref h 'todoType "")))
+             (fstatus (string-trim (opt-ref h 'frontierStatus "")))
+             (rcpt (string-trim (opt-ref h 'dischargeReceipt "")))
+             (ev-ids (split-csv-strings (opt-ref h 'dischargeEvidenceCsv "")))
+             (tier-sym (parse-optional-trust-role-or-false (opt-ref h 'dischargeTrustTier "")))
+             (direct-valid?
+              (and allowed?
+                   (equal? todo-type "done")
+                   (equal? fstatus "discharged")
+                   (not (string-empty? rcpt))
+                   (symbol? tier-sym)
+                   (>= (evidence-authority-rank tier-sym) (evidence-authority-rank min-role))
+                   (pair? req-ev)
+                   (every (lambda (e) (and (member e ev-ids) #t)) req-ev)
+                   (equal? rcpt (compute-org-discharge-receipt pid req-ev min-role premises ev-ids tier-sym))))
+             (dep-subjs (append (list pid) premises resolved-deps)))
+        (if direct-valid?
+          (let-values (((clean? cone-rec)
+                        (check-attested-bitemporal-cone
+                         pid dep-subjs 0 0 +default-org-bitemporal-clock-domain+
+                         query-valid-time query-knowledge-time bitemporal-mutations)))
+            (if clean?
+              (values #t
+                      (map (lambda (eid)
+                             (make-evidence-fact
+                              eid
+                              (list 'persisted-org-discharge pid rcpt)
+                              origin-tier: tier-sym
+                              endorsed?: #t
+                              retracted?: #f
+                              premise-ids: premises))
+                           req-ev)
+                      #f
+                      cone-rec)
+              (values #f '() #t cone-rec)))
+          (let ((imp-hit (and allowed?
+                              (not (equal? (.ref h 'sourceId) canonical-entry))
+                              (hash-get imported-attestations pid))))
+            (if (and imp-hit
+                     (let* ((imp-tier (car imp-hit))
+                            (imp-evs (cadr imp-hit))
+                            (imp-rcpt (caddr imp-hit)))
+                       (and (symbol? imp-tier)
+                            (>= (evidence-authority-rank imp-tier) (evidence-authority-rank min-role))
+                            (pair? req-ev)
+                            (every (lambda (e) (and (member e imp-evs) #t)) req-ev)
+                            (equal? imp-rcpt
+                                    (compute-org-imported-discharge-receipt
+                                     canonical-entry pid req-ev min-role premises imp-evs imp-tier)))))
+              (let ((imp-tier (car imp-hit))
+                    (imp-rcpt (caddr imp-hit)))
+                (let-values (((clean? cone-rec)
+                              (check-attested-bitemporal-cone
+                               pid dep-subjs 0 0 +default-org-bitemporal-clock-domain+
+                               query-valid-time query-knowledge-time bitemporal-mutations)))
+                  (if clean?
+                    (values #t
+                            (map (lambda (eid)
+                                   (make-evidence-fact
+                                    eid
+                                    (list 'persisted-imported-org-discharge canonical-entry pid imp-rcpt)
+                                    origin-tier: imp-tier
+                                    endorsed?: #t
+                                    retracted?: #f
+                                    premise-ids: premises))
+                                 req-ev)
+                            #f
+                            cone-rec)
+                    (values #f '() #t cone-rec))))
+              (values #f '() #f #f)))))))))
 
 ;;; Pure, Fail-Closed single-source compiler from Org Context -> ObligationGraph.
+;;; Supports BOTH full explicit governance Org files AND zero-boilerplate clean
+;;; natural-language Org (`* TODO` + `:tool:`/`:human:` tags + `:AFTER:` + native
+;;; `SCHEDULED`/`DEADLINE` + externalized SQLite Journal attestations).
 (def (org-context->obligation-graph
       org-input
       graph-id: (graph-id : :string := "org-context-graph")
@@ -466,7 +628,11 @@
       cedar-grant-live?: (cedar-grant-live? : :boolean := #t)
       mcp-manifest-healthy?: (mcp-manifest-healthy? : :boolean := #t)
       max-reconcile-steps: (max-reconcile-steps : :fixnum := 32)
-      allowed-persisted-ids: (allowed-persisted-ids : :t := #t))
+      allowed-persisted-ids: (allowed-persisted-ids : :t := #t)
+      external-attestations: (external-attestations :~ list? := '())
+      query-valid-time: (query-valid-time :? :fixnum := #f)
+      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
+      bitemporal-mutations: (bitemporal-mutations :~ list? := '()))
   (let-values (((elem-graph import-graph)
                 (admit-org-element-graph org-input graph-id source-id generation
                                          catalog source-resolver
@@ -481,38 +647,52 @@
            (canonical-entry (if (org-import-graph? import-graph)
                               (.ref import-graph 'entry-path)
                               (normalize-confined-org-path "" source-id)))
+           (contract-advisories (if (org-import-graph? import-graph)
+                                  (opt-ref import-graph 'contract-advisories '())
+                                  '()))
            (imported-attestations (extract-entry-imported-attestations headlines canonical-entry))
            (known-anchors (make-hash-table))
+           (title->pid (make-hash-table))
            (seen-ob-ids (make-hash-table))
            (seen-hyp-ids (make-hash-table))
            (caller-ev-ids (map (lambda (e) (.ref e 'evidence-id)) evidence))
            (persisted-ev-rev '())
            (persisted-ob-ids-rev '())
+           (bitemp-inv-ids-rev '())
+           (bitemp-cones-rev '())
            (ob-specs '())
            (hypotheses '()))
       (for-each
        (lambda (h)
-         (let ((pid (string-trim (opt-ref h 'propertyId ""))))
+         (let ((pid (string-trim (opt-ref h 'propertyId "")))
+               (ttl (string-trim (opt-ref h 'title ""))))
            (unless (string-empty? pid)
-             (hash-put! known-anchors pid (.ref h 'identity)))))
+             (hash-put! known-anchors pid (.ref h 'identity))
+             (unless (string-empty? ttl)
+               (unless (hash-get title->pid ttl)
+                 (hash-put! title->pid ttl pid))))))
        headlines)
-      ;; First pass: classify and validate every governed headline
+      ;; First pass: classify and validate every governed or clean natural-language TODO headline
       (for-each
        (lambda (h)
          (let* ((kind-raw (string-downcase (string-trim (opt-ref h 'obligationKind ""))))
-                (req-ev (split-csv-strings (opt-ref h 'requiredEvidenceCsv "")))
+                (explicit-req-ev (split-csv-strings (opt-ref h 'requiredEvidenceCsv "")))
                 (min-role-raw (string-trim (opt-ref h 'minTrustRole "")))
                 (contra-ev (split-csv-strings (opt-ref h 'contradictingEvidenceCsv "")))
+                (after-deps (split-csv-strings (opt-ref h 'afterCsv "")))
+                (clean-ob? (headline-is-clean-obligation? h))
                 (has-gov-decl? (or (not (string-empty? kind-raw))
-                                   (pair? req-ev)
+                                   (pair? explicit-req-ev)
                                    (not (string-empty? min-role-raw))
-                                   (pair? contra-ev))))
+                                   (pair? contra-ev)
+                                   (pair? after-deps)
+                                   clean-ob?)))
            (when has-gov-decl?
              (let ((pid (string-trim (opt-ref h 'propertyId "")))
                    (title (string-trim (opt-ref h 'title "")))
                    (defeaters (split-csv-strings (opt-ref h 'activeDefeaters "")))
                    (premises (split-csv-strings (opt-ref h 'premiseIdsCsv "")))
-                   (deps (split-csv-strings (opt-ref h 'dependsOnCsv ""))))
+                   (raw-deps (headline-raw-deps h)))
                (when (string-empty? pid)
                  (error "Governed Org headline requires non-empty :ID:" title))
                (cond
@@ -522,12 +702,27 @@
                  (when (hash-get seen-ob-ids pid)
                    (error "Duplicate obligation :ID: in Org Context" pid))
                  (hash-put! seen-ob-ids pid #t)
-                 (let ((min-role (parse-trust-role-strict min-role-raw pid))
-                       (floor (parse-disclosure-floor-strict (opt-ref h 'disclosureFloorRaw "") pid)))
-                   (let-values (((p-ok? p-facts)
+                 (let* ((req-ev (headline-effective-required-evidence h pid))
+                        (min-role (infer-trust-role-from-headline h pid))
+                        (floor (parse-disclosure-floor-strict (opt-ref h 'disclosureFloorRaw "") pid))
+                        (resolved-deps
+                         (map (lambda (d)
+                                (cond
+                                 ((hash-get known-anchors d) d)
+                                 ((hash-get title->pid (string-trim d))
+                                  => (lambda (mapped) mapped))
+                                 (else d)))
+                              raw-deps)))
+                   (let-values (((p-ok? p-facts bt-inv? cone-rec)
                                  (verify-persisted-headline-discharge
-                                  h canonical-entry imported-attestations
-                                  pid req-ev min-role premises allowed-persisted-ids)))
+                                  h canonical-entry imported-attestations external-attestations
+                                  pid req-ev min-role premises resolved-deps
+                                  allowed-persisted-ids
+                                  query-valid-time query-knowledge-time bitemporal-mutations)))
+                     (when cone-rec
+                       (set! bitemp-cones-rev (cons cone-rec bitemp-cones-rev)))
+                     (when bt-inv?
+                       (set! bitemp-inv-ids-rev (cons pid bitemp-inv-ids-rev)))
                      (when p-ok?
                        (set! persisted-ob-ids-rev (cons pid persisted-ob-ids-rev))
                        (for-each
@@ -537,7 +732,7 @@
                             (set! persisted-ev-rev (cons pf persisted-ev-rev))))
                         p-facts)))
                    (set! ob-specs
-                     (cons (list pid title req-ev deps defeaters premises min-role floor (.ref h 'identity))
+                     (cons (list pid title req-ev resolved-deps defeaters premises min-role floor (.ref h 'identity))
                            ob-specs))))
                 ((equal? kind-raw "hypothesis")
                  (when (hash-get seen-hyp-ids pid)
@@ -547,17 +742,19 @@
                    (cons (make-hypothesis
                           pid
                           (if (string-empty? title) pid title)
-                          supporting-evidence-ids: req-ev
+                          supporting-evidence-ids: explicit-req-ev
                           contradicting-evidence-ids: contra-ev
                           active-defeaters: defeaters)
                          hypotheses)))
                 (else
                  (error "Unsupported :OBLIGATION_KIND: in Org Context" pid kind-raw)))))))
        headlines)
-      ;; Second pass: enforce Fail-Closed `:DEPENDS_ON:` integrity & materialize obligations
+      ;; Second pass: enforce Fail-Closed `:DEPENDS_ON:` / `:AFTER:` integrity & materialize obligations
       (let* ((ordered-specs (reverse ob-specs))
              (persisted-ev (reverse persisted-ev-rev))
              (persisted-discharged-ids (reverse persisted-ob-ids-rev))
+             (bitemporal-invalidated-ids (delete-duplicates/hash (reverse bitemp-inv-ids-rev)))
+             (bitemporal-cone-receipts (reverse bitemp-cones-rev))
              (effective-evidence (append evidence persisted-ev))
              (obligations
               (map
@@ -600,19 +797,26 @@
             (import-graph)
             (rule-config)
             (obligation->org-node := ob->org-node)
+            (contract-advisories)
             (persisted-discharged-ids)
             (persisted-evidence := persisted-ev)
+            (bitemporal-invalidated-ids)
+            (bitemporal-cone-receipts)
             (caller-evidence := evidence)
             (headline-count := (length headlines))
             (obligation-count := (length obligations))
             (hypothesis-count := (length hypotheses)))))))
 
-;;; Merges caller-supplied live `evidence` over verified persisted Org discharge
-;;; receipts already parsed inside `compiled`'s `org-element-graph` (ZERO re-parse!).
-;;; Returns `(values effective-evidence persisted-discharged-ids)`.
+;;; Merges caller-supplied live `evidence` over verified persisted Org / external
+;;; SQLite Journal attestations (gated by bitemporal causal cones) with ZERO re-parse!
+;;; Returns `(values effective-evidence persisted-discharged-ids bitemporal-invalidated-ids bitemporal-cone-receipts)`.
 (def (compiled-graph-effective-evidence
       (compiled :~ org-compiled-context-graph?)
-      (caller-evidence :~ list?))
+      (caller-evidence :~ list?)
+      external-attestations: (external-attestations :~ list? := '())
+      query-valid-time: (query-valid-time :? :fixnum := #f)
+      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
+      bitemporal-mutations: (bitemporal-mutations :~ list? := '()))
   (let* ((elem-graph (.ref compiled 'org-element-graph))
          (all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes (.ref elem-graph 'graph))))
          (headlines (filter (lambda (n) (eq? (.ref n 'label) 'OrgHeadline)) all-nodes))
@@ -623,26 +827,51 @@
            ((org-import-graph? ig) (.ref ig 'entry-path))
            (else "")))
          (imported-attestations (extract-entry-imported-attestations headlines canonical-entry))
+         (known-anchors (make-hash-table))
+         (title->pid (make-hash-table))
          (caller-ev-ids (map (lambda (e) (.ref e 'evidence-id)) caller-evidence))
          (persisted-rev '())
-         (persisted-ids-rev '()))
+         (persisted-ids-rev '())
+         (bt-inv-rev '())
+         (bt-cones-rev '()))
+    (for-each
+     (lambda (h)
+       (let ((pid (string-trim (opt-ref h 'propertyId "")))
+             (ttl (string-trim (opt-ref h 'title ""))))
+         (unless (string-empty? pid)
+           (hash-put! known-anchors pid (.ref h 'identity))
+           (unless (string-empty? ttl)
+             (unless (hash-get title->pid ttl)
+               (hash-put! title->pid ttl pid))))))
+     headlines)
     (for-each
      (lambda (h)
        (let* ((kind-raw (string-downcase (string-trim (opt-ref h 'obligationKind ""))))
-              (req-ev (split-csv-strings (opt-ref h 'requiredEvidenceCsv "")))
-              (min-role-raw (string-trim (opt-ref h 'minTrustRole "")))
-              (pid (string-trim (opt-ref h 'propertyId ""))))
+              (pid (string-trim (opt-ref h 'propertyId "")))
+              (req-ev (headline-effective-required-evidence h pid)))
          (when (and (not (string-empty? pid))
                     (pair? req-ev)
                     (or (string-empty? kind-raw)
                         (equal? kind-raw "gate")
                         (equal? kind-raw "obligation")))
-           (let ((min-role (parse-trust-role-strict min-role-raw pid))
-                 (premises (split-csv-strings (opt-ref h 'premiseIdsCsv ""))))
-             (let-values (((p-ok? p-facts)
+           (let* ((min-role (infer-trust-role-from-headline h pid))
+                  (premises (split-csv-strings (opt-ref h 'premiseIdsCsv "")))
+                  (resolved-deps
+                   (map (lambda (d)
+                          (cond
+                           ((hash-get known-anchors d) d)
+                           ((hash-get title->pid (string-trim d)) => (lambda (m) m))
+                           (else d)))
+                        (headline-raw-deps h))))
+             (let-values (((p-ok? p-facts bt-inv? cone-rec)
                            (verify-persisted-headline-discharge
-                            h canonical-entry imported-attestations
-                            pid req-ev min-role premises #t)))
+                            h canonical-entry imported-attestations external-attestations
+                            pid req-ev min-role premises resolved-deps #t
+                            query-valid-time query-knowledge-time bitemporal-mutations)))
+               (when cone-rec
+                 (set! bt-cones-rev (cons cone-rec bt-cones-rev)))
+               (when bt-inv?
+                 (set! bt-inv-rev (cons pid bt-inv-rev)))
                (when p-ok?
                  (set! persisted-ids-rev (cons pid persisted-ids-rev))
                  (for-each
@@ -652,11 +881,14 @@
                   p-facts)))))))
      headlines)
     (values (append caller-evidence (reverse persisted-rev))
-            (reverse persisted-ids-rev))))
+            (reverse persisted-ids-rev)
+            (delete-duplicates/hash (reverse bt-inv-rev))
+            (reverse bt-cones-rev))))
 
 ;;; Single-pass composed `gerbil-ascent` fixed-point solve combining
-;;; `ascent-reconciler` (`ObligationGraph.`) and `funs-org-progressive-rules`
-;;; (`OrgElementGraph` L0..L3 progressive disclosure + symbolic facet closure).
+;;; `ascent-reconciler` (`ObligationGraph.`), `funs-org-progressive-rules`
+;;; (`OrgElementGraph` L0..L3 progressive disclosure), and `temporal-causality`
+;;; (`SCHEDULED`/`DEADLINE` applicability + bitemporal causal-cone re-opening).
 (def (fused-ascent-reconcile-and-disclose
       (compiled :~ org-compiled-context-graph?)
       obligation-graph: (obligation-graph : :t := #f)
@@ -667,59 +899,101 @@
       case-signals: (case-signals :~ list? := '())
       viewer-actor-id: (viewer-actor-id :? :string := #f)
       max-disclosed-bytes: (max-disclosed-bytes :? :fixnum := #f)
-      source-filter: (source-filter :? :string := #f))
+      source-filter: (source-filter :? :string := #f)
+      query-valid-time: (query-valid-time :? :fixnum := #f)
+      query-knowledge-time: (query-knowledge-time :? :fixnum := #f))
   (let* ((og (or obligation-graph (.ref compiled 'obligation-graph)))
          (_check-og (unless (obligation-graph? og)
                       (error "fused-ascent-reconcile-and-disclose requires an ObligationGraph" og)))
          (elem-graph (.ref compiled 'org-element-graph))
          (cfg (or rule-config (.ref compiled 'rule-config)))
          (ob->org (.ref compiled 'obligation->org-node))
-         (ob-bundle (make-obligation-reconciler-bundle og))
-         (pd-bundle (make-progressive-disclosure-bundle
-                     elem-graph
-                     (.o (rule-config := cfg)
-                         (focus-property-ids)
-                         (defeater-property-ids)
-                         (drill-downs)
-                         (case-signals)
-                         (viewer-actor-id)
-                         (obligation-bundle := ob-bundle)
-                         (obligation->org-node := ob->org))))
-         (composed (relational-compose
-                    (list (.ref ob-bundle 'fragment)
-                          (.ref pd-bundle 'fragment))
-                    2048 8192 8192))
-         (solution (relational-solve (relational-admit composed)))
-         (frontier (extract-reconcile-frontier-from-solution ob-bundle solution))
-         (disclosure-graph (extract-disclosure-graph-from-solution pd-bundle solution))
-         (render-bundle (agentic-ai-lab-ai-agentic-context-render-progressive-bundle
-                         elem-graph disclosure-graph source-filter max-disclosed-bytes))
-         (rendered (.ref render-bundle 'rendered-progressive-org))
-         (disclosures (.ref disclosure-graph 'headlineDisclosures))
-         (max-h-depth (foldl (lambda (d acc) (max acc (.ref d 'depth))) 0 disclosures))
-         (has-blocker? (or (pair? (.ref frontier 'blocked-on-human-obligations))
-                           (not (.ref frontier 'governance-healthy?))))
-         (max-depth (if has-blocker? 3 max-h-depth)))
-    (.o (:: @ FusedReconcileDisclosure.)
-        (obligation-graph := og)
-        (org-element-graph := elem-graph)
-        (frontier)
-        (disclosure-graph)
-        (render-bundle)
-        (rendered-progressive-org := rendered)
-        (zone1-prefix-text := (.ref render-bundle 'zone1-prefix-text))
-        (zone2-frontier-text := (.ref render-bundle 'zone2-frontier-text))
-        (viewer-actor-id)
-        (max-disclosed-bytes)
-        (budget-shed-count := (.ref render-bundle 'budget-shed-count))
-        (zone1-prefix-digest := (.ref render-bundle 'zone1-prefix-digest))
-        (omission-receipt := (.ref render-bundle 'omission-receipt))
-        (raw-org-bytes := (.ref render-bundle 'raw-org-bytes))
-        (disclosed-slice-bytes := (.ref render-bundle 'disclosed-slice-bytes))
-        (total-rendered-bytes := (.ref render-bundle 'total-rendered-bytes))
-        (omitted-bytes := (.ref render-bundle 'omitted-bytes))
-        (compression-ratio-pct := (.ref render-bundle 'compression-ratio-pct))
-        (max-disclosure-depth := max-depth))))
+         (bitemp-inv-ids (opt-ref compiled 'bitemporal-invalidated-ids '()))
+         (bitemp-cones (opt-ref compiled 'bitemporal-cone-receipts '()))
+         (contract-advisories (opt-ref compiled 'contract-advisories '()))
+         (persisted-ids (opt-ref compiled 'persisted-discharged-ids '()))
+         (all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes (.ref elem-graph 'graph))))
+         (headlines (filter (lambda (n) (eq? (.ref n 'label) 'OrgHeadline)) all-nodes))
+         (ob-ids (map (lambda (o) (.ref o 'obligation-id)) (.ref og 'obligations)))
+         (deferred-ids-rev '())
+         (overdue-ids-rev '()))
+    ;; Evaluate native Org `SCHEDULED` / `DEADLINE` via real `temporal-causality`
+    (when (fixnum? query-valid-time)
+      (for-each
+       (lambda (h)
+         (let ((pid (string-trim (opt-ref h 'propertyId ""))))
+           (when (and (not (string-empty? pid)) (member pid ob-ids))
+             (let* ((sched-ep (let (v (opt-ref h 'scheduledEpoch -1)) (if (fixnum? v) v -1)))
+                    (deadl-ep (let (v (opt-ref h 'deadlineEpoch -1)) (if (fixnum? v) v -1)))
+                    (already-done? (and (member pid persisted-ids) #t))
+                    (status (assess-org-headline-temporal-schedule
+                             pid sched-ep deadl-ep query-valid-time already-done?)))
+               (cond
+                ((eq? status 'deferred)
+                 (set! deferred-ids-rev (cons pid deferred-ids-rev)))
+                ((eq? status 'overdue)
+                 (set! overdue-ids-rev (cons pid overdue-ids-rev))))))))
+       headlines))
+    (let* ((temporally-deferred-ids (delete-duplicates/hash (reverse deferred-ids-rev)))
+           (temporally-overdue-ids (delete-duplicates/hash (reverse overdue-ids-rev)))
+           (temporally-escalated-ids
+            (delete-duplicates/hash (append temporally-overdue-ids bitemp-inv-ids)))
+           (ob-bundle (make-obligation-reconciler-bundle og))
+           (pd-bundle (make-progressive-disclosure-bundle
+                       elem-graph
+                       (.o (rule-config := cfg)
+                           (focus-property-ids)
+                           (defeater-property-ids)
+                           (drill-downs)
+                           (case-signals)
+                           (viewer-actor-id)
+                           (temporally-deferred-ids)
+                           (temporally-escalated-ids)
+                           (obligation-bundle := ob-bundle)
+                           (obligation->org-node := ob->org))))
+           (composed (relational-compose
+                      (list (.ref ob-bundle 'fragment)
+                            (.ref pd-bundle 'fragment))
+                      2048 8192 8192))
+           (solution (relational-solve (relational-admit composed)))
+           (frontier (extract-reconcile-frontier-from-solution ob-bundle solution))
+           (disclosure-graph (extract-disclosure-graph-from-solution pd-bundle solution))
+           (render-bundle (agentic-ai-lab-ai-agentic-context-render-progressive-bundle
+                           elem-graph disclosure-graph source-filter max-disclosed-bytes))
+           (rendered (.ref render-bundle 'rendered-progressive-org))
+           (disclosures (.ref disclosure-graph 'headlineDisclosures))
+           (max-h-depth (foldl (lambda (d acc) (max acc (.ref d 'depth))) 0 disclosures))
+           (has-blocker? (or (pair? (.ref frontier 'blocked-on-human-obligations))
+                             (pair? temporally-escalated-ids)
+                             (not (.ref frontier 'governance-healthy?))))
+           (max-depth (if has-blocker? 3 max-h-depth)))
+      (.o (:: @ FusedReconcileDisclosure.)
+          (obligation-graph := og)
+          (org-element-graph := elem-graph)
+          (frontier)
+          (disclosure-graph)
+          (render-bundle)
+          (rendered-progressive-org := rendered)
+          (zone1-prefix-text := (.ref render-bundle 'zone1-prefix-text))
+          (zone2-frontier-text := (.ref render-bundle 'zone2-frontier-text))
+          (viewer-actor-id)
+          (max-disclosed-bytes)
+          (budget-shed-count := (.ref render-bundle 'budget-shed-count))
+          (zone1-prefix-digest := (.ref render-bundle 'zone1-prefix-digest))
+          (omission-receipt := (.ref render-bundle 'omission-receipt))
+          (contract-advisories)
+          (bitemporal-invalidated-ids := bitemp-inv-ids)
+          (bitemporal-cone-receipts := bitemp-cones)
+          (temporally-deferred-ids)
+          (temporally-overdue-ids)
+          (query-valid-time)
+          (query-knowledge-time)
+          (raw-org-bytes := (.ref render-bundle 'raw-org-bytes))
+          (disclosed-slice-bytes := (.ref render-bundle 'disclosed-slice-bytes))
+          (total-rendered-bytes := (.ref render-bundle 'total-rendered-bytes))
+          (omitted-bytes := (.ref render-bundle 'omitted-bytes))
+          (compression-ratio-pct := (.ref render-bundle 'compression-ratio-pct))
+          (max-disclosure-depth := max-depth)))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Agent Org Document & Mutation Admission Gate (Slice 62)
@@ -742,7 +1016,11 @@
       evidence: (evidence :~ list? := '())
       case-signals: (case-signals :~ list? := '())
       extra-contract-definitions: (extra-contract-definitions :~ list? := '())
-      allowed-persisted-ids: (allowed-persisted-ids : :t := #t))
+      allowed-persisted-ids: (allowed-persisted-ids : :t := #t)
+      external-attestations: (external-attestations :~ list? := '())
+      query-valid-time: (query-valid-time :? :fixnum := #f)
+      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
+      bitemporal-mutations: (bitemporal-mutations :~ list? := '()))
   (with-catch
    (lambda (exn)
      ;; Never swallow authoritative Yuanxu watchdog stops or fatal runtime interrupts!
@@ -784,11 +1062,17 @@
               catalog: catalog
               cut: cut
               evidence: evidence
-              allowed-persisted-ids: allowed-persisted-ids))
+              allowed-persisted-ids: allowed-persisted-ids
+              external-attestations: external-attestations
+              query-valid-time: query-valid-time
+              query-knowledge-time: query-knowledge-time
+              bitemporal-mutations: bitemporal-mutations))
             (fused
              (fused-ascent-reconcile-and-disclose
               compiled
-              case-signals: case-signals)))
+              case-signals: case-signals
+              query-valid-time: query-valid-time
+              query-knowledge-time: query-knowledge-time)))
        (.o (:: @ AgentOrgAdmissionReceipt.)
            (accepted? := #t)
            (reason := 'agent-org-document-admitted)
@@ -978,7 +1262,11 @@
       case-signals: (case-signals :~ list? := '())
       extra-contract-definitions: (extra-contract-definitions :~ list? := '())
       before-compiled-graph: (before-compiled-graph : :t := #f)
-      after-admission-receipt: (after-admission-receipt : :t := #f))
+      after-admission-receipt: (after-admission-receipt : :t := #f)
+      external-attestations: (external-attestations :~ list? := '())
+      query-valid-time: (query-valid-time :? :fixnum := #f)
+      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
+      bitemporal-mutations: (bitemporal-mutations :~ list? := '()))
   (let* ((canonical-path (normalize-confined-org-path "" source-path))
          (reuse-before?
           (compiled-graph-matches-entry-text? before-compiled-graph canonical-path before-org-text))
@@ -1005,7 +1293,11 @@
              cut: cut
              evidence: evidence
              case-signals: case-signals
-             extra-contract-definitions: extra-contract-definitions))))
+             extra-contract-definitions: extra-contract-definitions
+             external-attestations: external-attestations
+             query-valid-time: query-valid-time
+             query-knowledge-time: query-knowledge-time
+             bitemporal-mutations: bitemporal-mutations))))
     (if (not (.ref before-res 'accepted?))
       (.o (:: @ AgentOrgAdmissionReceipt.)
           (accepted? := #f)
@@ -1041,7 +1333,11 @@
                  evidence: evidence
                  case-signals: case-signals
                  extra-contract-definitions: extra-contract-definitions
-                 allowed-persisted-ids: before-persisted-ids))))
+                 allowed-persisted-ids: before-persisted-ids
+                 external-attestations: external-attestations
+                 query-valid-time: query-valid-time
+                 query-knowledge-time: query-knowledge-time
+                 bitemporal-mutations: bitemporal-mutations))))
         (if (not (.ref after-res 'accepted?))
           after-res
           (let* ((before-ig (.ref before-res 'import-graph))

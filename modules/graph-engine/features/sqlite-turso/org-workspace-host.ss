@@ -54,6 +54,19 @@
                  make-graph-cedar-handoff
                  admit-graph-nono-sandbox)
         (only-in "../../task-actor.ss" task-actor? make-task-actor)
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/runtime/durable-journal
+                 journal-get
+                 journal-put!
+                 journal-evidence!
+                 journal-receive!
+                 journal-begin!
+                 journal-commit!
+                 journal-verify!)
+        (only-in "../../org-temporal-gql-context.ss"
+                 +default-org-bitemporal-clock-domain+
+                 make-org-bitemporal-mutation
+                 graph-org-gql-query
+                 graph-org-gql-result->wire-alist)
         (only-in "../../org-context-compiler.ss"
                  org-compiled-context-graph?
                  compiled-graph-effective-evidence
@@ -96,6 +109,8 @@
         decode-json-trust-role
         decode-json-evidence-fact
         decode-json-org-edit-op
+        load-journal-entry-attestations
+        save-journal-entry-attestations!
         org-workspace-host-command
         org-workspace-host-handle-json-request
         org-workspace-host-serve-stdio!
@@ -314,6 +329,72 @@
                                (ordered-file-digests := ordered-digs)
                                (session := sess)))))))))))
 
+;;; ---------------------------------------------------------------------------
+;;; Externalized SQLite WAL Journal Discharge Attestation Ledger (Lean 4 Slice 73)
+;;; Keeps `.org` files 100% pure human text while preserving hash-chained
+;;; anti-spoof, consumer-local isolation, contract-tamper detection, and
+;;; bitemporal causal-cone coordinates in SQLite WAL.
+;;; ---------------------------------------------------------------------------
+
+(def (journal-attestation-state-key (canonical-entry : :string)) => :string
+  (string-append "org-discharge-attestations:" canonical-entry))
+
+(def (load-journal-entry-attestations journal (entry-path : :string)) => :list
+  (if (not journal)
+    '()
+    (let ((canonical-entry (normalize-confined-org-path "" entry-path)))
+      (journal-verify! journal)
+      (let ((raw (journal-get journal (journal-attestation-state-key canonical-entry))))
+        (if (list? raw) raw '())))))
+
+(def (save-journal-entry-attestations! journal (entry-path : :string) (new-attestations : :list)) => :fixnum
+  (if (or (not journal) (null? new-attestations))
+    0
+    (let* ((canonical-entry (normalize-confined-org-path "" entry-path))
+           (state-key (journal-attestation-state-key canonical-entry))
+           (existing (load-journal-entry-attestations journal canonical-entry))
+           (merged-tbl (make-hash-table)))
+      (for-each
+       (lambda (att)
+         (let ((oid (if (object? att) (.ref att 'obligation-id) (cdr (assq 'obligation-id att)))))
+           (hash-put! merged-tbl oid att)))
+       existing)
+      (for-each
+       (lambda (att)
+         (let ((oid (if (object? att) (.ref att 'obligation-id) (cdr (assq 'obligation-id att)))))
+           (hash-put! merged-tbl oid att)))
+       new-attestations)
+      (let ((merged-list '()))
+        (hash-for-each (lambda (_k v) (set! merged-list (cons v merged-list))) merged-tbl)
+        (let* ((sorted
+                (list-sort
+                 (lambda (a b)
+                   (let ((ka (if (object? a) (.ref a 'obligation-id) (cdr (assq 'obligation-id a))))
+                         (kb (if (object? b) (.ref b 'obligation-id) (cdr (assq 'obligation-id b)))))
+                     (string<? ka kb)))
+                 merged-list))
+               (existing-dig (digest (list 'journal-att-list.v1 canonical-entry existing)))
+               (sorted-dig (digest (list 'journal-att-list.v1 canonical-entry sorted))))
+          (if (equal? existing-dig sorted-dig)
+            0
+            (let ((event-id (string-append "att:" canonical-entry ":" sorted-dig)))
+              (for-each
+               (lambda (att)
+                 (let* ((oid (if (object? att) (.ref att 'obligation-id) (cdr (assq 'obligation-id att))))
+                        (rcpt (if (object? att) (.ref att 'receipt) (cdr (assq 'receipt att))))
+                        (ev-key (string-append "att:" canonical-entry ":" oid ":" rcpt)))
+                   (journal-evidence! journal ev-key att)))
+               new-attestations)
+              (journal-receive! journal event-id
+                                (.o (kind := 'agentic-ai-lab.graph-engine.journal-attestation-commit.v1)
+                                    (entry-path := canonical-entry)
+                                    (digest := sorted-dig)
+                                    (count := (length sorted))))
+              (journal-begin! journal event-id)
+              (journal-put! journal state-key sorted)
+              (journal-commit! journal)
+              (length new-attestations))))))))
+
 (def (rebuild-session-from-cached-compiled
       (workspace-root : :string)
       t2-entry
@@ -325,14 +406,24 @@
       (viewer-actor-id :? :string)
       (max-disclosed-bytes :? :fixnum)
       (cut : :fixnum)
-      (generation : :fixnum))
+      (generation : :fixnum)
+      external-attestations: (external-attestations :~ list? := '())
+      query-valid-time: (query-valid-time :? :fixnum := #f)
+      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
+      bitemporal-mutations: (bitemporal-mutations :~ list? := '())
+      ledger-mode: (ledger-mode : :symbol := 'inline))
   (let* ((reader (make-confined-org-file-reader workspace-root))
          (canonical-entry (.ref t2-entry 'entry-path))
          (ig (.ref t2-entry 'import-graph))
          (cached-ccg (.ref t2-entry 'compiled-context-graph))
          (cached-og (.ref cached-ccg 'obligation-graph)))
-    (let-values (((eff-ev persisted-ids)
-                  (compiled-graph-effective-evidence cached-ccg evidence)))
+    (let-values (((eff-ev persisted-ids bt-inv-ids bt-cones)
+                  (compiled-graph-effective-evidence
+                   cached-ccg evidence
+                   external-attestations: external-attestations
+                   query-valid-time: query-valid-time
+                   query-knowledge-time: query-knowledge-time
+                   bitemporal-mutations: bitemporal-mutations)))
       (let* ((next-og (make-obligation-graph
                        (string-append "session:" canonical-entry)
                        cut: cut
@@ -347,6 +438,8 @@
              (next-ccg (.o (:: @ cached-ccg)
                            (obligation-graph := next-og)
                            (persisted-discharged-ids := persisted-ids)
+                           (bitemporal-invalidated-ids := bt-inv-ids)
+                           (bitemporal-cone-receipts := bt-cones)
                            (caller-evidence := evidence)))
              (fused (fused-ascent-reconcile-and-disclose
                      next-ccg
@@ -356,7 +449,9 @@
                      drill-downs: drill-downs
                      case-signals: case-signals
                      viewer-actor-id: viewer-actor-id
-                     max-disclosed-bytes: max-disclosed-bytes)))
+                     max-disclosed-bytes: max-disclosed-bytes
+                     query-valid-time: query-valid-time
+                     query-knowledge-time: query-knowledge-time)))
         (.o (:: @ OrgContextSession.)
             (entry-path := canonical-entry)
             (entry-org-text := (.ref t2-entry 'entry-org-text))
@@ -374,6 +469,11 @@
             (drill-downs)
             (viewer-actor-id)
             (max-disclosed-bytes)
+            (external-attestations)
+            (query-valid-time)
+            (query-knowledge-time)
+            (bitemporal-mutations)
+            (ledger-mode)
             (cut)
             (generation))))))
 
@@ -393,13 +493,23 @@
       drill-downs: (drill-downs :~ list? := '())
       viewer-actor-id: (viewer-actor-id :? :string := #f)
       max-disclosed-bytes: (max-disclosed-bytes :? :fixnum := #f)
+      external-attestations: (external-attestations :~ list? := '())
+      query-valid-time: (query-valid-time :? :fixnum := #f)
+      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
+      bitemporal-mutations: (bitemporal-mutations :~ list? := '())
+      ledger-mode: (ledger-mode : :symbol := 'inline)
       cut: (cut : :fixnum := 1)
       generation: (generation : :fixnum := 1)
       session-cache: (session-cache : :t := #f))
-  (let ((cacheable? (and (org-workspace-session-cache? session-cache)
-                         (eq? catalog DefaultOrgContractCatalog)
-                         (null? extra-contract-definitions)
-                         (null? defeater-property-ids))))
+  (let* ((tier1-eligible? (and (null? external-attestations)
+                               (not (fixnum? query-valid-time))
+                               (not (fixnum? query-knowledge-time))
+                               (null? bitemporal-mutations)
+                               (eq? ledger-mode 'inline)))
+         (cacheable? (and (org-workspace-session-cache? session-cache)
+                          (eq? catalog DefaultOrgContractCatalog)
+                          (null? extra-contract-definitions)
+                          (null? defeater-property-ids))))
     (or
      (and cacheable?
           (using (session-cache : org-workspace-cache-state)
@@ -408,10 +518,11 @@
                    (let* ((canonical-entry (normalize-confined-org-path "" entry-rel-path))
                           (t1 (org-workspace-cache-state-tier1-entries session-cache))
                           (t2 (org-workspace-cache-state-tier2-entries session-cache))
-                          (k1 (workspace-cache-tier1-key
-                               norm-ws canonical-entry evidence case-signals focus-property-ids
-                               drill-downs viewer-actor-id max-disclosed-bytes cut generation))
-                          (e1 (hash-get t1 k1)))
+                          (k1 (and tier1-eligible?
+                                   (workspace-cache-tier1-key
+                                    norm-ws canonical-entry evidence case-signals focus-property-ids
+                                    drill-downs viewer-actor-id max-disclosed-bytes cut generation)))
+                          (e1 (and k1 (hash-get t1 k1))))
                      (cond
                       ((and e1
                             (eq? (.ref (.ref e1 'session) 'action-authorized?) #f)
@@ -429,10 +540,16 @@
                            (let (rebuilt (rebuild-session-from-cached-compiled
                                           workspace-root e2 catalog evidence case-signals
                                           focus-property-ids drill-downs viewer-actor-id
-                                          max-disclosed-bytes cut generation))
+                                          max-disclosed-bytes cut generation
+                                          external-attestations: external-attestations
+                                          query-valid-time: query-valid-time
+                                          query-knowledge-time: query-knowledge-time
+                                          bitemporal-mutations: bitemporal-mutations
+                                          ledger-mode: ledger-mode))
                              (set! (org-workspace-cache-state-compiled-hits session-cache)
                                (fx+ (org-workspace-cache-state-compiled-hits session-cache) 1))
-                             (session-cache-store! session-cache workspace-root rebuilt #t)
+                             (when tier1-eligible?
+                               (session-cache-store! session-cache workspace-root rebuilt #t))
                              rebuilt)
                            (begin
                              (when e2
@@ -459,10 +576,15 @@
                    drill-downs: drill-downs
                    viewer-actor-id: viewer-actor-id
                    max-disclosed-bytes: max-disclosed-bytes
+                   external-attestations: external-attestations
+                   query-valid-time: query-valid-time
+                   query-knowledge-time: query-knowledge-time
+                   bitemporal-mutations: bitemporal-mutations
+                   ledger-mode: ledger-mode
                    cut: cut
                    generation: generation)))
        (when cacheable?
-         (session-cache-store! session-cache workspace-root sess #t))
+         (session-cache-store! session-cache workspace-root sess tier1-eligible?))
        sess))))
 
 ;;; Atomically commits an admitted `OrgWritebackReceipt.` through
@@ -487,15 +609,33 @@
         (marlin-receipt := #f)
         (dispatch-errors := (list (.ref writeback-receipt 'reason)))))
    ((not (.ref writeback-receipt 'changed?))
-    (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-commit-result.v1)
-        (committed? := #t)
-        (changed? := #f)
-        (reason := 'org-workspace-writeback-noop)
-        (session)
-        (marlin-receipt := #f)
-        (dispatch-errors := '())))
+    (let* ((j-atts (if (.slot? writeback-receipt 'journal-attestations)
+                     (.ref writeback-receipt 'journal-attestations)
+                     '()))
+           (l-mode (if (.slot? writeback-receipt 'ledger-mode)
+                     (.ref writeback-receipt 'ledger-mode)
+                     'inline))
+           (persisted-n (if (and (eq? l-mode 'journal) (pair? j-atts))
+                          (save-journal-entry-attestations! journal (.ref session 'entry-path) j-atts)
+                          0)))
+      (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-commit-result.v1)
+          (committed? := #t)
+          (changed? := (fx> persisted-n 0))
+          (reason := (if (fx> persisted-n 0)
+                       'org-workspace-journal-attestations-committed
+                       'org-workspace-writeback-noop))
+          (journal-attestations-persisted := persisted-n)
+          (session)
+          (marlin-receipt := #f)
+          (dispatch-errors := '()))))
    (else
-    (let* ((handoff (org-writeback-receipt->marlin-handoff writeback-receipt))
+    (let* ((j-atts (if (.slot? writeback-receipt 'journal-attestations)
+                     (.ref writeback-receipt 'journal-attestations)
+                     '()))
+           (l-mode (if (.slot? writeback-receipt 'ledger-mode)
+                     (.ref writeback-receipt 'ledger-mode)
+                     'inline))
+           (handoff (org-writeback-receipt->marlin-handoff writeback-receipt))
            (disp (make-graph-marlin-dispatch
                   actor
                   operation: 'commit-org-writeback
@@ -512,11 +652,15 @@
             (committed? := #f)
             (changed? := #f)
             (reason := (car (.ref disp 'errors)))
+            (journal-attestations-persisted := 0)
             (session)
             (marlin-receipt := #f)
             (dispatch-errors := (.ref disp 'errors)))
         (let* ((ig (.ref session 'import-graph))
                (exp-imp (and (object? ig) (.slot? ig 'import-digest) (.ref ig 'import-digest)))
+               (persisted-n (if (and (eq? l-mode 'journal) (pair? j-atts))
+                              (save-journal-entry-attestations! journal (.ref session 'entry-path) j-atts)
+                              0))
                (rcpt (durable-trunk-execute-marlin-dispatch!
                       journal
                       (.ref disp 'envelope)
@@ -539,6 +683,7 @@
               (reason := (if simulate-crash-before-disk-rename?
                            'journal-committed-pending-disk-rename
                            'org-workspace-writeback-committed))
+              (journal-attestations-persisted := persisted-n)
               (session := reloaded)
               (marlin-receipt := rcpt)
               (actor-reconciliation := rec)
@@ -913,36 +1058,104 @@
       drill-downs: (drill-downs :~ list? := '())
       viewer-actor-id: (viewer-actor-id :? :string := #f)
       max-disclosed-bytes: (max-disclosed-bytes :? :fixnum := #f)
+      external-attestations: (external-attestations :~ list? := '())
+      query-valid-time: (query-valid-time :? :fixnum := #f)
+      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
+      bitemporal-mutations: (bitemporal-mutations :~ list? := '())
+      ledger-mode: (ledger-mode : :symbol := 'inline)
+      gql-element-kind: (gql-element-kind : :string := "headline")
+      gql-relation: (gql-relation :? :string := #f)
+      gql-where-field: (gql-where-field :? :string := #f)
+      gql-where-op: (gql-where-op : :string := "exact")
+      gql-where-value: (gql-where-value : :t := #f)
+      gql-bound: (gql-bound : :fixnum := 128)
       session-cache: (session-cache : :t := #f))
   (case command
     ((inspect reconcile)
-     (let ((sess (open-org-workspace-session
-                  workspace-root entry-rel-path
-                  evidence: evidence
-                  case-signals: case-signals
-                  focus-property-ids: focus-property-ids
-                  drill-downs: drill-downs
-                  viewer-actor-id: viewer-actor-id
-                  max-disclosed-bytes: max-disclosed-bytes
-                  cut: cut
-                  session-cache: session-cache)))
+     (let* ((j-atts (if journal (load-journal-entry-attestations journal entry-rel-path) '()))
+            (eff-atts (append j-atts external-attestations))
+            (sess (open-org-workspace-session
+                   workspace-root entry-rel-path
+                   evidence: evidence
+                   case-signals: case-signals
+                   focus-property-ids: focus-property-ids
+                   drill-downs: drill-downs
+                   viewer-actor-id: viewer-actor-id
+                   max-disclosed-bytes: max-disclosed-bytes
+                   external-attestations: eff-atts
+                   query-valid-time: query-valid-time
+                   query-knowledge-time: query-knowledge-time
+                   bitemporal-mutations: bitemporal-mutations
+                   ledger-mode: ledger-mode
+                   cut: cut
+                   session-cache: session-cache)))
        (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
            (command)
            (ok? := #t)
            (session := sess)
            (wire-alist := (org-context-session->wire-alist sess))
            (json-output := (org-context-session->json-string sess)))))
+    ((gql-query)
+     (let* ((sess (open-org-workspace-session
+                   workspace-root entry-rel-path
+                   cut: cut
+                   session-cache: session-cache))
+            (elem-graph (.ref (.ref sess 'compiled-context-graph) 'org-element-graph))
+            (gres (graph-org-gql-query
+                   elem-graph
+                   element-kind: gql-element-kind
+                   relation: gql-relation
+                   where-field: gql-where-field
+                   where-op: gql-where-op
+                   where-value: gql-where-value
+                   bound: gql-bound))
+            (wire (graph-org-gql-result->wire-alist gres))
+            (jout (encode-host-json
+                   (list->hash-table
+                    (list (cons "ok" #t)
+                          (cons "command" "gql-query")
+                          (cons "entry_path" (.ref sess 'entry-path))
+                          (cons "element_kind" (.ref gres 'element-kind))
+                          (cons "gql" (.ref gres 'gql))
+                          (cons "row_count" (.ref gres 'row-count))
+                          (cons "rows" (.ref gres 'rows))
+                          (cons "matched_nodes"
+                                (map (lambda (al)
+                                       (list->hash-table
+                                        (map (lambda (kv) (cons (symbol->string (car kv)) (cdr kv))) al)))
+                                     (.ref gres 'matched-nodes)))
+                          (cons "element_space_revision" (.ref gres 'element-space-revision))
+                          (cons "action_authorized" #f))))))
+       (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
+           (command)
+           (ok? := #t)
+           (session := sess)
+           (gql-result := gres)
+           (wire-alist := wire)
+           (json-output := jout))))
     ((project-and-commit)
      (unless (and journal (task-actor? actor))
        (error "org-workspace-host-command 'project-and-commit requires journal and TaskActor." command))
-     (let* ((sess (open-org-workspace-session
+     (let* ((j-atts (load-journal-entry-attestations journal entry-rel-path))
+            (eff-atts (append j-atts external-attestations))
+            (sess (open-org-workspace-session
                    workspace-root entry-rel-path
                    evidence: evidence
                    case-signals: case-signals
                    focus-property-ids: focus-property-ids
+                   external-attestations: eff-atts
+                   query-valid-time: query-valid-time
+                   query-knowledge-time: query-knowledge-time
+                   bitemporal-mutations: bitemporal-mutations
+                   ledger-mode: ledger-mode
                    cut: cut
                    session-cache: session-cache))
-            (proj (org-context-session-project-frontier sess proposer-role: proposer-role))
+            (proj (org-context-session-project-frontier
+                   sess
+                   proposer-role: proposer-role
+                   ledger-mode: ledger-mode
+                   sealed-valid-time: query-valid-time
+                   sealed-knowledge-time: query-knowledge-time))
             (commit (commit-org-workspace-session-writeback!
                      journal workspace-root sess actor (.ref proj 'writeback-receipt)
                      cedar-handoff: cedar-handoff
@@ -950,6 +1163,9 @@
             (final-sess (.ref commit 'session))
             (ok? (.ref commit 'committed?))
             (changed? (if (.slot? commit 'changed?) (.ref commit 'changed?) #f))
+            (j-persisted (if (.slot? commit 'journal-attestations-persisted)
+                           (.ref commit 'journal-attestations-persisted)
+                           0))
             (_cache-upd (when (and ok? changed? (org-context-session? final-sess))
                           (session-cache-store! session-cache workspace-root final-sess #f)))
             (wire (org-context-session->wire-alist final-sess))
@@ -958,6 +1174,8 @@
                     (list (cons "ok" ok?)
                           (cons "command" "project-and-commit")
                           (cons "changed" changed?)
+                          (cons "ledger_mode" (symbol->string ledger-mode))
+                          (cons "journal_attestations_persisted" j-persisted)
                           (cons "reason" (symbol->string (.ref commit 'reason)))
                           (cons "entry_path" (.ref final-sess 'entry-path))
                           (cons "entry_doc_digest" (.ref final-sess 'entry-doc-digest))
@@ -971,6 +1189,7 @@
            (ok? := ok?)
            (changed? := changed?)
            (reason := (.ref commit 'reason))
+           (journal-attestations-persisted := j-persisted)
            (session := final-sess)
            (commit-result := commit)
            (wire-alist := wire)
@@ -1298,6 +1517,51 @@
      ((and (fixnum? v) (fx> v 0)) (fx+ v 0))
      (else (error "Invalid JSON max_disclosed_bytes field (expected positive integer or null)" v)))))
 
+(def (decode-json-opt-fixnum (tbl :~ hash-table?) (key : :string)) => (Maybe :fixnum)
+  (let (v (hash-get tbl key))
+    (cond
+     ((not v) #f)
+     ((fixnum? v) (fx+ v 0))
+     (else (error "Invalid optional JSON fixnum field" key v)))))
+
+(def (decode-json-opt-nonempty-string (tbl :~ hash-table?) (key : :string)) => (Maybe :string)
+  (let (v (hash-get tbl key))
+    (cond
+     ((not v) #f)
+     ((string? v)
+      (let (s (string-trim v))
+        (if (string-empty? s)
+          (error "Invalid optional non-empty JSON string field" key v)
+          (using (s : :string) s))))
+     (else (error "Invalid optional JSON string field" key v)))))
+
+(def (decode-json-ledger-mode (tbl :~ hash-table?)) => :symbol
+  (let (v (hash-get tbl "ledger_mode"))
+    (cond
+     ((not v) 'inline)
+     ((equal? v "inline") 'inline)
+     ((equal? v "journal") 'journal)
+     (else (error "Unknown ledger_mode in JSON request (expected \"inline\" or \"journal\")" v)))))
+
+(def (decode-json-bitemporal-mutations (tbl :~ hash-table?)) => :list
+  (let (raw (hash-get tbl "bitemporal_mutations"))
+    (cond
+     ((not raw) '())
+     ((list? raw)
+      (map (lambda (obj)
+             (unless (hash-table? obj)
+               (error "bitemporal_mutations entry must be a JSON object" obj))
+             (let* ((mid (json-req-string obj "id"))
+                    (subj (json-req-string obj "subject"))
+                    (vt (hash-get obj "valid_time"))
+                    (kt (hash-get obj "knowledge_time"))
+                    (dom (json-opt-string obj "clock_domain" +default-org-bitemporal-clock-domain+)))
+               (unless (and (fixnum? vt) (fixnum? kt))
+                 (error "bitemporal_mutations entry requires integer valid_time and knowledge_time" mid vt kt))
+               (make-org-bitemporal-mutation mid subj (fx+ vt 0) (fx+ kt 0) clock-domain: dom)))
+           raw))
+     (else (error "JSON bitemporal_mutations field must be a list" raw)))))
+
 (def (decode-json-edit-ops-list tbl)
   (let ((raw (hash-get tbl "edit_ops")))
     (unless (list? raw)
@@ -1356,6 +1620,10 @@
            (ev (decode-json-evidence-list req))
            (sigs (map string->symbol (json-opt-string-list req "case_signals")))
            (focus (json-opt-string-list req "focus_property_ids"))
+           (lmode (decode-json-ledger-mode req))
+           (qvt (decode-json-opt-fixnum req "valid_time"))
+           (qkt (decode-json-opt-fixnum req "knowledge_time"))
+           (bt-muts (decode-json-bitemporal-mutations req))
            (actor (make-cli-host-actor task-id wt epoch))
            (j (durable-trunk-open db-path)))
       (let-values (((cedar nono) (make-cli-cedar-and-nono task-id entry)))
@@ -1366,6 +1634,10 @@
                      cedar-handoff: cedar sandbox-admission: nono
                      evidence: ev case-signals: sigs focus-property-ids: focus
                      proposer-role: role cut: cut-v
+                     ledger-mode: lmode
+                     query-valid-time: qvt
+                     query-knowledge-time: qkt
+                     bitemporal-mutations: bt-muts
                      session-cache: session-cache)))
            (values (if (.ref res 'ok?) 0 2) (.ref res 'json-output)))
          (finally
@@ -1577,15 +1849,52 @@
                   (ev (decode-json-evidence-list req))
                   (viewer (decode-json-opt-viewer-actor req))
                   (max-bytes (decode-json-opt-max-disclosed-bytes req))
+                  (lmode (decode-json-ledger-mode req))
+                  (qvt (decode-json-opt-fixnum req "valid_time"))
+                  (qkt (decode-json-opt-fixnum req "knowledge_time"))
+                  (bt-muts (decode-json-bitemporal-mutations req))
+                  (db-opt (decode-json-opt-nonempty-string req "journal_db"))
+                  (cut-v (json-opt-fixnum req "cut" 1))
+                  (j (and db-opt (file-exists? db-opt) (durable-trunk-open db-opt))))
+             (try
+              (let* ((res (org-workspace-host-command
+                           'inspect ws entry
+                           journal: j
+                           evidence: ev
+                           case-signals: sigs
+                           focus-property-ids: focus
+                           drill-downs: drills
+                           viewer-actor-id: viewer
+                           max-disclosed-bytes: max-bytes
+                           ledger-mode: lmode
+                           query-valid-time: qvt
+                           query-knowledge-time: qkt
+                           bitemporal-mutations: bt-muts
+                           cut: cut-v
+                           session-cache: session-cache))
+                     (ok? (.ref res 'ok?))
+                     (parsed-res (parse-json-object-string (.ref res 'json-output))))
+                (values #f (encode-rpc-frame req-id cmd (if ok? 0 2) ok? parsed-res)))
+              (finally
+               (when j (durable-trunk-close! j))))))
+          ((equal? cmd "gql-query")
+           (let* ((ws (json-req-string req "workspace_root"))
+                  (entry (json-req-string req "entry_path"))
+                  (ekind (json-opt-string req "element_kind" "headline"))
+                  (rel (decode-json-opt-nonempty-string req "relation"))
+                  (wf (decode-json-opt-nonempty-string req "where_field"))
+                  (wop (json-opt-string req "where_op" "exact"))
+                  (wval (hash-get req "where_value"))
+                  (bnd (json-opt-fixnum req "bound" 128))
                   (cut-v (json-opt-fixnum req "cut" 1))
                   (res (org-workspace-host-command
-                        'inspect ws entry
-                        evidence: ev
-                        case-signals: sigs
-                        focus-property-ids: focus
-                        drill-downs: drills
-                        viewer-actor-id: viewer
-                        max-disclosed-bytes: max-bytes
+                        'gql-query ws entry
+                        gql-element-kind: ekind
+                        gql-relation: rel
+                        gql-where-field: wf
+                        gql-where-op: wop
+                        gql-where-value: wval
+                        gql-bound: bnd
                         cut: cut-v
                         session-cache: session-cache))
                   (ok? (.ref res 'ok?))

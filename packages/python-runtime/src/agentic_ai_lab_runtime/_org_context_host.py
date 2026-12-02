@@ -29,10 +29,19 @@ from typing import Any, Literal
 from ._graph_engine_topology_types import GraphEngineError
 
 TrustRole = Literal["model-proposal", "observed-fact", "user-intent"]
+LedgerMode = Literal["inline", "journal"]
 
 VALID_TRUST_ROLES: frozenset[str] = frozenset(
     {"model-proposal", "observed-fact", "user-intent"}
 )
+VALID_LEDGER_MODES: frozenset[str] = frozenset({"inline", "journal"})
+_DEFAULT_BITEMPORAL_CLOCK_DOMAIN = "org.bitemporal.epoch-sec.v1"
+
+
+def _validate_ledger_mode(mode: str) -> LedgerMode:
+    if mode not in VALID_LEDGER_MODES:
+        raise GraphEngineError(f"unknown-ledger-mode:{mode!r}")
+    return mode  # type: ignore[return-value]
 
 VALID_EDIT_OPS: frozenset[str] = frozenset(
     {
@@ -196,6 +205,81 @@ class OrgCompressionMetrics:
 
 
 @dataclass(frozen=True, slots=True)
+class OrgBitemporalMutation:
+    """Observed bi-temporal (`valid_time x knowledge_time`) causal mutation (Slice 73)."""
+
+    id: str
+    subject: str
+    valid_time: int
+    knowledge_time: int
+    clock_domain: str = _DEFAULT_BITEMPORAL_CLOCK_DOMAIN
+
+    def __post_init__(self) -> None:
+        if not self.id.strip() or not self.subject.strip():
+            raise GraphEngineError("invalid-bitemporal-mutation-id-or-subject")
+        if (
+            not isinstance(self.valid_time, int)
+            or isinstance(self.valid_time, bool)
+            or not isinstance(self.knowledge_time, int)
+            or isinstance(self.knowledge_time, bool)
+        ):
+            raise GraphEngineError("invalid-bitemporal-mutation-coordinates")
+        if not self.clock_domain.strip():
+            raise GraphEngineError("invalid-bitemporal-mutation-clock-domain")
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "subject": self.subject,
+            "valid_time": self.valid_time,
+            "knowledge_time": self.knowledge_time,
+            "clock_domain": self.clock_domain,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgContractAdvisory:
+    """Non-blocking `warning`/`info` Org Contract advisory diagnostic (Slice 73)."""
+
+    source_path: str
+    contract_id: str
+    assertion_id: str
+    severity: str
+    message: str
+    fix_hint: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class OrgGqlMatchedNode:
+    """Org Element node returned with exact UTF-8 AST excerpt by native ISO GQL."""
+
+    identity: str
+    label: str
+    source_id: str
+    property_id: str
+    title: str
+    todo_type: str
+    tags_csv: str
+    byte_start: int
+    byte_end: int
+    raw_excerpt: str
+
+
+@dataclass(frozen=True, slots=True)
+class OrgGqlQueryResult:
+    """Result of executing a bounded native ISO GQL query over Orgize Elements."""
+
+    entry_path: str
+    element_kind: str
+    gql: str
+    row_count: int
+    rows: tuple[tuple[Any, ...], ...]
+    matched_nodes: tuple[OrgGqlMatchedNode, ...]
+    element_space_revision: str
+    action_authorized: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
 class OrgActionableObligation:
     """Structured active-frontier obligation affordance for LLM/Agent turn harnesses (Slice 72)."""
 
@@ -226,6 +310,11 @@ class OrgAgentTurnPacket:
     viewer_actor_id: str | None = None
     budget_max_bytes: int | None = None
     budget_shed_count: int = 0
+    ledger_mode: LedgerMode = "inline"
+    contract_advisories: tuple[OrgContractAdvisory, ...] = ()
+    bitemporal_invalidated_ids: tuple[str, ...] = ()
+    temporally_deferred_ids: tuple[str, ...] = ()
+    temporally_overdue_ids: tuple[str, ...] = ()
     action_authorized: Literal[False] = False
 
 
@@ -275,6 +364,12 @@ class OrgSessionSnapshot:
     zone2_frontier_text: str = ""
     omission_receipt: tuple[OrgOmissionEntry, ...] = ()
     compression_metrics: OrgCompressionMetrics | None = None
+    ledger_mode: LedgerMode = "inline"
+    contract_advisories: tuple[OrgContractAdvisory, ...] = ()
+    bitemporal_invalidated_ids: tuple[str, ...] = ()
+    bitemporal_cone_receipts: tuple[Mapping[str, Any], ...] = ()
+    temporally_deferred_ids: tuple[str, ...] = ()
+    temporally_overdue_ids: tuple[str, ...] = ()
     action_authorized: Literal[False] = False
 
     def to_turn_packet(self) -> OrgAgentTurnPacket:
@@ -293,6 +388,11 @@ class OrgSessionSnapshot:
             viewer_actor_id=self.viewer_actor_id,
             budget_max_bytes=self.budget_max_bytes,
             budget_shed_count=self.budget_shed_count,
+            ledger_mode=self.ledger_mode,
+            contract_advisories=self.contract_advisories,
+            bitemporal_invalidated_ids=self.bitemporal_invalidated_ids,
+            temporally_deferred_ids=self.temporally_deferred_ids,
+            temporally_overdue_ids=self.temporally_overdue_ids,
             action_authorized=False,
         )
 
@@ -314,6 +414,8 @@ class OrgMutationReceipt:
     claim_rejections: tuple[Mapping[str, Any], ...] = ()
     discharged_obligation_ids: tuple[str, ...] = ()
     unsatisfied_obligation_ids: tuple[str, ...] = ()
+    ledger_mode: LedgerMode = "inline"
+    journal_attestations_persisted: int = 0
     error: str | None = None
     action_authorized: Literal[False] = False
 
@@ -780,6 +882,25 @@ class OrgWorkspaceClient:
             for pair in raw_facet_instrs:
                 if isinstance(pair, (list, tuple)) and len(pair) >= 2:
                     facet_instr_list.append((str(pair[0]), str(pair[1])))
+        raw_advs = payload.get("contract-advisories", ())
+        advisory_list: list[OrgContractAdvisory] = []
+        if isinstance(raw_advs, list):
+            for item in raw_advs:
+                if isinstance(item, Mapping):
+                    advisory_list.append(
+                        OrgContractAdvisory(
+                            source_path=str(item.get("source_path", "")),
+                            contract_id=str(item.get("contract_id", "")),
+                            assertion_id=str(item.get("assertion_id", "")),
+                            severity=str(item.get("severity", "warning")),
+                            message=str(item.get("message", "")),
+                            fix_hint=str(item.get("fix_hint", "")),
+                        )
+                    )
+        raw_lmode = str(payload.get("ledger-mode", "inline") or "inline")
+        lmode_val: LedgerMode = "journal" if raw_lmode == "journal" else "inline"
+        raw_cones = payload.get("bitemporal-cone-receipts", ())
+        cone_list = tuple(item for item in raw_cones if isinstance(item, Mapping)) if isinstance(raw_cones, list) else ()
         return OrgSessionSnapshot(
             schema=str(payload["schema"]),
             entry_path=str(payload["entry-path"]),
@@ -821,6 +942,18 @@ class OrgWorkspaceClient:
             zone2_frontier_text=str(payload.get("zone2-frontier-text", "")),
             omission_receipt=tuple(omission_entries),
             compression_metrics=comp_metrics,
+            ledger_mode=lmode_val,
+            contract_advisories=tuple(advisory_list),
+            bitemporal_invalidated_ids=tuple(
+                str(x) for x in payload.get("bitemporal-invalidated-ids", ())
+            ),
+            bitemporal_cone_receipts=cone_list,
+            temporally_deferred_ids=tuple(
+                str(x) for x in payload.get("temporally-deferred-ids", ())
+            ),
+            temporally_overdue_ids=tuple(
+                str(x) for x in payload.get("temporally-overdue-ids", ())
+            ),
             action_authorized=False,
         )
 
@@ -847,6 +980,14 @@ class OrgWorkspaceClient:
             unsatisfied_obligation_ids=tuple(
                 str(x) for x in payload.get("unsatisfied_obligation_ids", ())
             ),
+            ledger_mode=(
+                "journal"
+                if str(payload.get("ledger_mode", "inline") or "inline") == "journal"
+                else "inline"
+            ),
+            journal_attestations_persisted=int(
+                payload.get("journal_attestations_persisted", 0) or 0
+            ),
             error=str(payload["error"]) if "error" in payload else None,
             action_authorized=False,
         )
@@ -862,8 +1003,14 @@ class OrgWorkspaceClient:
         evidence: Sequence[OrgEvidenceSpec] = (),
         viewer_actor_id: str | None = None,
         max_disclosed_bytes: int | None = None,
+        journal_db: str | Path | None = None,
+        ledger_mode: LedgerMode = "inline",
+        valid_time: int | None = None,
+        knowledge_time: int | None = None,
+        bitemporal_mutations: Sequence[OrgBitemporalMutation] = (),
         cut: int = 1,
     ) -> OrgSessionSnapshot:
+        _validate_ledger_mode(ledger_mode)
         validated_drills = _validate_drill_downs(drill_downs)
         if not isinstance(cut, int) or isinstance(cut, bool) or cut < 1:
             raise GraphEngineError(f"invalid-cut:{cut!r}")
@@ -884,12 +1031,23 @@ class OrgWorkspaceClient:
             "focus_property_ids": list(focus_property_ids),
             "drill_downs": validated_drills,
             "evidence": [ev.to_wire_dict() for ev in evidence],
+            "ledger_mode": ledger_mode,
             "cut": cut,
         }
         if viewer_actor_id is not None:
             req_opts["viewer_actor_id"] = viewer_actor_id.strip()
         if max_disclosed_bytes is not None:
             req_opts["max_disclosed_bytes"] = max_disclosed_bytes
+        if journal_db is not None:
+            req_opts["journal_db"] = str(journal_db)
+        if valid_time is not None:
+            req_opts["valid_time"] = valid_time
+        if knowledge_time is not None:
+            req_opts["knowledge_time"] = knowledge_time
+        if bitemporal_mutations:
+            req_opts["bitemporal_mutations"] = [
+                m.to_wire_dict() for m in bitemporal_mutations
+            ]
         if self.is_persistent_open:
             exit_code, payload = self._invoke_rpc(
                 {
@@ -904,6 +1062,11 @@ class OrgWorkspaceClient:
             or evidence
             or viewer_actor_id is not None
             or max_disclosed_bytes is not None
+            or journal_db is not None
+            or ledger_mode != "inline"
+            or valid_time is not None
+            or knowledge_time is not None
+            or bitemporal_mutations
             or cut != 1
         ):
             with tempfile.NamedTemporaryFile(
@@ -936,6 +1099,76 @@ class OrgWorkspaceClient:
                 f"org-context-inspect-rejected:{payload.get('error', 'unknown')}"
             )
         return self._decode_session(payload)
+
+    def gql_query(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        *,
+        element_kind: str = "headline",
+        relation: str | None = None,
+        where_field: str | None = None,
+        where_op: str = "exact",
+        where_value: Any = None,
+        bound: int = 128,
+        cut: int = 1,
+    ) -> OrgGqlQueryResult:
+        """Executes a bounded native ISO GQL query over the workspace's Org Element graph."""
+        req: dict[str, Any] = {
+            "command": "gql-query",
+            "workspace_root": str(workspace_root),
+            "entry_path": entry_rel_path,
+            "element_kind": element_kind,
+            "where_op": where_op,
+            "bound": bound,
+            "cut": cut,
+        }
+        if relation is not None:
+            req["relation"] = relation
+        if where_field is not None:
+            req["where_field"] = where_field
+            req["where_value"] = where_value
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-gql-query-rejected:{payload.get('error', 'unknown')}"
+            )
+        raw_nodes = payload.get("matched_nodes", ())
+        matched: list[OrgGqlMatchedNode] = []
+        if isinstance(raw_nodes, list):
+            for item in raw_nodes:
+                if isinstance(item, Mapping):
+                    matched.append(
+                        OrgGqlMatchedNode(
+                            identity=str(item.get("identity", "")),
+                            label=str(item.get("label", "")),
+                            source_id=str(item.get("source_id", "")),
+                            property_id=str(item.get("property_id", "")),
+                            title=str(item.get("title", "")),
+                            todo_type=str(item.get("todo_type", "")),
+                            tags_csv=str(item.get("tags_csv", "")),
+                            byte_start=int(item.get("byte_start", 0) or 0),
+                            byte_end=int(item.get("byte_end", 0) or 0),
+                            raw_excerpt=str(item.get("raw_excerpt", "")),
+                        )
+                    )
+        raw_rows = payload.get("rows", ())
+        rows_tuple = (
+            tuple(tuple(r) for r in raw_rows if isinstance(r, list))
+            if isinstance(raw_rows, list)
+            else ()
+        )
+        return OrgGqlQueryResult(
+            entry_path=str(payload.get("entry_path", entry_rel_path)),
+            element_kind=str(payload.get("element_kind", element_kind)),
+            gql=str(payload.get("gql", "")),
+            row_count=int(payload.get("row_count", len(rows_tuple))),
+            rows=rows_tuple,
+            matched_nodes=tuple(matched),
+            element_space_revision=str(payload.get("element_space_revision", "")),
+            action_authorized=False,
+        )
 
     def sweep_upstream_invalidation(
         self,
@@ -990,17 +1223,31 @@ class OrgWorkspaceClient:
         cut: int = 1,
         case_signals: Sequence[str] = (),
         focus_property_ids: Sequence[str] = (),
+        ledger_mode: LedgerMode = "inline",
+        valid_time: int | None = None,
+        knowledge_time: int | None = None,
+        bitemporal_mutations: Sequence[OrgBitemporalMutation] = (),
     ) -> OrgMutationReceipt:
         _validate_trust_role(proposer_role)
-        req = {
+        _validate_ledger_mode(ledger_mode)
+        req: dict[str, Any] = {
             "task_id": task_id,
             "worktree": worktree,
             "cut": cut,
             "proposer_role": proposer_role,
+            "ledger_mode": ledger_mode,
             "evidence": [ev.to_wire_dict() for ev in evidence],
             "case_signals": list(case_signals),
             "focus_property_ids": list(focus_property_ids),
         }
+        if valid_time is not None:
+            req["valid_time"] = valid_time
+        if knowledge_time is not None:
+            req["knowledge_time"] = knowledge_time
+        if bitemporal_mutations:
+            req["bitemporal_mutations"] = [
+                m.to_wire_dict() for m in bitemporal_mutations
+            ]
         exit_code, payload = self._invoke_with_json_request(
             "project-and-commit", workspace_root, entry_rel_path, journal_db, req
         )
@@ -1180,8 +1427,14 @@ class OrgBoundWorkspaceHandle:
         evidence: Sequence[OrgEvidenceSpec] = (),
         viewer_actor_id: str | None = None,
         max_disclosed_bytes: int | None = None,
+        journal_db: str | Path | None = None,
+        ledger_mode: LedgerMode = "inline",
+        valid_time: int | None = None,
+        knowledge_time: int | None = None,
+        bitemporal_mutations: Sequence[OrgBitemporalMutation] = (),
         cut: int = 1,
     ) -> OrgSessionSnapshot:
+        eff_db = journal_db if journal_db is not None else self.journal_db
         return self.client.inspect(
             self.workspace_root,
             entry_rel_path,
@@ -1191,6 +1444,35 @@ class OrgBoundWorkspaceHandle:
             evidence=evidence,
             viewer_actor_id=viewer_actor_id,
             max_disclosed_bytes=max_disclosed_bytes,
+            journal_db=eff_db if ledger_mode == "journal" or journal_db is not None else None,
+            ledger_mode=ledger_mode,
+            valid_time=valid_time,
+            knowledge_time=knowledge_time,
+            bitemporal_mutations=bitemporal_mutations,
+            cut=cut,
+        )
+
+    def gql_query(
+        self,
+        entry_rel_path: str,
+        *,
+        element_kind: str = "headline",
+        relation: str | None = None,
+        where_field: str | None = None,
+        where_op: str = "exact",
+        where_value: Any = None,
+        bound: int = 128,
+        cut: int = 1,
+    ) -> OrgGqlQueryResult:
+        return self.client.gql_query(
+            self.workspace_root,
+            entry_rel_path,
+            element_kind=element_kind,
+            relation=relation,
+            where_field=where_field,
+            where_op=where_op,
+            where_value=where_value,
+            bound=bound,
             cut=cut,
         )
 
@@ -1215,6 +1497,10 @@ class OrgBoundWorkspaceHandle:
         cut: int = 1,
         case_signals: Sequence[str] = (),
         focus_property_ids: Sequence[str] = (),
+        ledger_mode: LedgerMode = "inline",
+        valid_time: int | None = None,
+        knowledge_time: int | None = None,
+        bitemporal_mutations: Sequence[OrgBitemporalMutation] = (),
     ) -> OrgMutationReceipt:
         return self.client.project_and_commit(
             self.workspace_root,
@@ -1227,6 +1513,10 @@ class OrgBoundWorkspaceHandle:
             cut=cut,
             case_signals=case_signals,
             focus_property_ids=focus_property_ids,
+            ledger_mode=ledger_mode,
+            valid_time=valid_time,
+            knowledge_time=knowledge_time,
+            bitemporal_mutations=bitemporal_mutations,
         )
 
     def apply_edits(
@@ -1352,6 +1642,7 @@ class OrgBoundWorkspaceHandle:
         *,
         viewer_actor_id: str | None = None,
         max_disclosed_bytes: int | None = None,
+        ledger_mode: LedgerMode = "inline",
     ) -> OrgProgressiveTurnDriver:
         """Creates a closed-loop Two-Zone progressive turn driver bound to `entry_rel_path`."""
         return OrgProgressiveTurnDriver(
@@ -1359,6 +1650,7 @@ class OrgBoundWorkspaceHandle:
             entry_rel_path=entry_rel_path,
             viewer_actor_id=viewer_actor_id,
             max_disclosed_bytes=max_disclosed_bytes,
+            ledger_mode=ledger_mode,
         )
 
 
@@ -1367,8 +1659,9 @@ class OrgProgressiveTurnDriver:
 
     Every semantic decision (Orgize parsing, ASCENT frontier solve, attestation
     verification, SQLite WAL writeback) stays strictly inside the Gerbil Scheme host.
-    Relies on Stage 12/13 durable disk attestations so subsequent turns observe the
-    updated frontier purely from disk with ZERO carried-over in-memory evidence.
+    Supports BOTH clean externalized SQLite WAL Journal attestations (`ledger_mode="journal"`)
+    and stateless inline attestations (`ledger_mode="inline"`), plus native ISO GQL
+    drill-down and bitemporal causal-cone observation.
     """
 
     def __init__(
@@ -1378,11 +1671,14 @@ class OrgProgressiveTurnDriver:
         *,
         viewer_actor_id: str | None = None,
         max_disclosed_bytes: int | None = None,
+        ledger_mode: LedgerMode = "inline",
     ) -> None:
+        _validate_ledger_mode(ledger_mode)
         self.handle = handle
         self.entry_rel_path = entry_rel_path
         self.viewer_actor_id = viewer_actor_id
         self.max_disclosed_bytes = max_disclosed_bytes
+        self.ledger_mode: LedgerMode = ledger_mode
         self._history: list[OrgTurnMetrics] = []
         self._baseline_zone1_digest: str | None = None
         self._last_snapshot: OrgSessionSnapshot | None = None
@@ -1437,8 +1733,11 @@ class OrgProgressiveTurnDriver:
         drill_downs: Mapping[str, int] | None = None,
         signals: Sequence[str] = (),
         focus_property_ids: Sequence[str] = (),
+        valid_time: int | None = None,
+        knowledge_time: int | None = None,
+        bitemporal_mutations: Sequence[OrgBitemporalMutation] = (),
     ) -> OrgAgentTurnPacket:
-        """Observes the live progressive frontier purely from disk (ZERO carried-over evidence)."""
+        """Observes the live progressive frontier purely from disk/Journal (ZERO carried-over evidence)."""
         snap = self.handle.inspect(
             self.entry_rel_path,
             signals=signals,
@@ -1446,8 +1745,33 @@ class OrgProgressiveTurnDriver:
             drill_downs=drill_downs,
             viewer_actor_id=self.viewer_actor_id,
             max_disclosed_bytes=self.max_disclosed_bytes,
+            ledger_mode=self.ledger_mode,
+            valid_time=valid_time,
+            knowledge_time=knowledge_time,
+            bitemporal_mutations=bitemporal_mutations,
         )
         return self._record_snapshot(snap)
+
+    def gql_query(
+        self,
+        *,
+        element_kind: str = "headline",
+        relation: str | None = None,
+        where_field: str | None = None,
+        where_op: str = "exact",
+        where_value: Any = None,
+        bound: int = 128,
+    ) -> OrgGqlQueryResult:
+        """Runs a native ISO GQL query over the driver's Org workspace graph."""
+        return self.handle.gql_query(
+            self.entry_rel_path,
+            element_kind=element_kind,
+            relation=relation,
+            where_field=where_field,
+            where_op=where_op,
+            where_value=where_value,
+            bound=bound,
+        )
 
     def drill_down(
         self, node_ids: Sequence[str], *, level: int = 3
@@ -1462,14 +1786,19 @@ class OrgProgressiveTurnDriver:
         proposer_role: TrustRole = "observed-fact",
         task_id: str = "py-turn-driver",
         worktree: str = "wt/driver",
+        valid_time: int | None = None,
+        knowledge_time: int | None = None,
     ) -> tuple[OrgMutationReceipt, OrgAgentTurnPacket]:
-        """Atomically persists verified discharge attestations to disk and observes the next frontier."""
+        """Atomically persists verified discharge attestations and observes the next frontier."""
         rcpt = self.handle.project_and_commit(
             self.entry_rel_path,
             evidence=evidence,
             proposer_role=proposer_role,
             task_id=task_id,
             worktree=worktree,
+            ledger_mode=self.ledger_mode,
+            valid_time=valid_time,
+            knowledge_time=knowledge_time,
         )
-        pkt = self.observe()
+        pkt = self.observe(valid_time=valid_time, knowledge_time=knowledge_time)
         return rcpt, pkt

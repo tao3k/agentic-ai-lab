@@ -60,8 +60,8 @@ The central scientific claim is falsifiable and architectural:
 
 All core invariants are mechanized in Lean 4 inside
 [[file:../../../../proofs/ContextGovernance/lakefile.lean][proofs/ContextGovernance]]
-and audited via =just check-context-governance-lake= (5,432 declarations across
-33 namespaces, zero =sorry=, zero custom axioms):
+and audited via =just check-context-governance-lake= (5,685 declarations across
+34 namespaces, zero =sorry=, zero custom axioms):
 
 ** Frontier vs. Horizon partition and breathing disclosure (Slice 70)
 
@@ -169,7 +169,50 @@ Defined in [[file:72-consumer-local-imported-attestation-and-turn-packet-soundne
   =(zone1_prefix_text, zone2_frontier_text)= splits plus structured
   =actionable_obligations= with exact =missing_evidence_ids=.
 
-** End-to-end Stages 1–13 proof & implementation atlas
+** Org-First Convergence in =graph-engine=: Clean Org, External Journal Ledger, Native GQL & Temporal Causality (Slice 73)
+
+Defined in [[file:73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean][73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean]]:
+
+- *Zero-boilerplate natural-language Org & Soft/Hard Org Contract Templates*
+  (=soft_advisory_contract_never_blocks_admission=,
+  =hard_error_contract_blocks_fail_closed=):
+  Clean natural-language Org documents ([[file:../../../../modules/ai-agentic-context/org-contract/templates/clean-delivery/delivery.org][clean-delivery/delivery.org]]) require
+  ZERO =:OBLIGATION_KIND:=, ZERO =:DISCLOSURE_FLOOR:=, and ZERO secondary
+  =:org-progressive-rules= DSL: native =* TODO= headlines become obligations,
+  Org tags (=:tool:= / =:human:=) map directly to authority tiers, =:AFTER:=
+  resolves dependencies by ID or title, and Orgize native =scheme :org-contract=
+  separates hard =error= boundaries from non-blocking =warning=/=info=
+  advisories so divergent model exploration is never artificially stifled.
+- *Externalized SQLite WAL Journal Ledger (=ledger_mode="journal"=)*
+  (=journal_ledger_keeps_org_text_pure=, =external_journal_spoof_rejected=,
+  =external_journal_cross_entry_replay_blocked=,
+  =external_journal_contract_tamper_invalidated=):
+  All cryptographic discharge attestations (both local and imported) live
+  exclusively inside the hash-chained SQLite WAL Journal
+  (=modules/temporal-causality/runtime/durable-journal.ss=), leaving EVERY
+  =.org= file 100% pure human text (only native =* DONE= transitions, ZERO
+  =sha256:= properties, ZERO machine ledger sections) while preserving strict
+  anti-spoof, sibling isolation, and contract-tamper invalidation.
+- *Native ISO GQL + Temporal Causality Bitemporal Causal Cone*
+  (=bitemporal_clean_cone_stays_collapsed=,
+  =bitemporal_dirty_cone_reopens_to_L3=,
+  =incomparable_clock_domain_marks_cone_dirty=,
+  =unrelated_mutation_preserves_clean_cone=,
+  =scheduled_future_folds_to_L1=, =overdue_deadline_escalates_to_L3=):
+  Converged inside =modules/graph-engine/org-temporal-gql-context.ss=:
+  - Bounded native ISO GQL (=graph-org-gql-query= / RPC =gql-query=) executes
+    real =MATCH ... RETURN ...= queries over Orgize Elements & =DEPENDS_ON= /
+    =HAS_ITEM= edges for exact structural drill-down;
+  - Real =modules/temporal-causality/time/bitemporal-cone.ss= evaluates every
+    sealed discharge against observed =(valid-time x knowledge-time)=
+    mutations: clean cones remain collapsed at =L0=, whereas dirty or
+    incomparable-clock cones reopen and escalate ONLY the affected causal
+    subgraph to =L3=;
+  - Native Org =SCHEDULED:= future tasks fold cleanly to =L1=
+    (=temporally_deferred=), while overdue =DEADLINE:= commitments escalate
+    unconditionally to =L3= (=temporally_overdue=).
+
+** End-to-end Stages 1–14 proof & implementation atlas
 
 | Stage | Lean 4 Slice | Authoritative Gerbil v0.19 / Python Modules | Verified Guarantee |
 |-------+--------------+---------------------------------------------+--------------------|
@@ -185,6 +228,7 @@ Defined in [[file:72-consumer-local-imported-attestation-and-turn-packet-soundne
 | Stage 11 | [[file:70-frontier-progressive-disclosure-and-omission-completeness.lean][Slice 70]] | =ascent-reconciler.ss=, =funs-org-progressive-rules.ss=, =org-context-compiler.ss=, =org-context-session.ss=, =org-workspace-host.ss=, =_org_context_host.py= | Frontier-only =L2= / Horizon =L1= / Discharged =L0=, autonomous active-frontier =:RULE_FACET:=, Orgize AST =THINKING= span folding, Two-Zone KV-prefix digest, closed-loop =drill_downs= + =OmissionReceipt= + byte compression telemetry |
 | Stage 12 | [[file:71-attested-durable-discharge-actor-scope-and-budget-shedding.lean][Slice 71]] | =funs-org-elements-gql.ss=, =funs-org-progressive-rules.ss=, =org-context-compiler.ss=, =org-context-writeback.ss=, =org-context-session.ss=, =org-workspace-host.ss=, =_org_context_host.py= | Cryptographically attested durable Org discharge persistence (anti-spoof & premise retraction), fleet-scoped =viewer_actor_id= frontier views sharing one Zone-1 KV-prefix, and safety-monotone =max_disclosed_bytes= budget shedding |
 | Stage 13 | [[file:72-consumer-local-imported-attestation-and-turn-packet-soundness.lean][Slice 72]] | =funs-org-elements-gql.ss=, =funs-org-progressive-rules.ss=, =org-context-compiler.ss=, =org-context-writeback.ss=, =org-context-session.ss=, =_org_context_host.py=, =graph_engine.py= | Consumer-local entry-bound imported-gate discharge attestation ledger (zero upstream mutation, cross-entry replay rejection, upstream tightening invalidation), explicit Two-Zone Turn Packet + structured =actionable_obligations=, and zero-domain-logic Python =OrgProgressiveTurnDriver= |
+| Stage 14 | [[file:73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean][Slice 73]] | =org-temporal-gql-context.ss=, =org-contract/imports.ss=, =org-context-{compiler,writeback,session}.ss=, =org-workspace-host.ss=, =_org_context_host.py=, =templates/clean-delivery/= | Org-First convergence in =graph-engine=: zero-boilerplate clean Org (=* TODO= + =:tool:/:human:= + =:AFTER:=), Soft/Hard Org Contract severity, externalized SQLite WAL Journal ledger (zero hashes in =.org=), native ISO GQL =gql-query=, Org =SCHEDULED=/=DEADLINE= temporal folding/escalation, and real =bitemporal-cone= precision re-opening |
 
 * Typed Gerbil v0.19 engineering standard
 

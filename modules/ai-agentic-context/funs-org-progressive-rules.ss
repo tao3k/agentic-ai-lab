@@ -416,6 +416,19 @@
                     (if (and (not (string-empty? own)) (not (equal? own viewer-actor)))
                       (loop (cdr hs) (fx+ i 1) (cons (list i) acc))
                       (loop (cdr hs) (fx+ i 1) acc)))))))
+           ;; EDB: Temporal Causality schedule & bitemporal causal-cone overrides (Lean 4 Slice 73)
+           (deferred-rows
+            (delete-duplicates/hash
+             (filter-map (lambda (ref)
+                           (let (idx (resolve-idx ref))
+                             (and idx (list idx))))
+                         (opt-ref options 'temporally-deferred-ids '()))))
+           (escalated-rows
+            (delete-duplicates/hash
+             (filter-map (lambda (ref)
+                           (let (idx (resolve-idx ref))
+                             (and idx (list idx))))
+                         (opt-ref options 'temporally-escalated-ids '()))))
            ;; Optional ObligationGraph <-> OrgHeadline link rows `(ob_idx headline_idx floor)`
            (ob-org-link-rows
             (if (not ob-bundle)
@@ -453,6 +466,8 @@
                   (defeated_node (idx) defeater-rows)
                   (drill_request (idx depth) drill-rows)
                   (peer_owned_node (idx) peer-owned-rows)
+                  (temporally_deferred_node (idx) deferred-rows)
+                  (temporally_escalated_node (idx) escalated-rows)
                   (case_signal (facet) signal-rows)
                   (headline_rule_facet (h_idx facet) headline-rule-facet-rows)
                   (rule_implies (from_facet to_facet) rule-implies-rows)
@@ -462,6 +477,8 @@
                   (linked_discharged_h (idx))
                   (active_frontier_h (idx))
                   (peer_owned_h (idx))
+                  (temporally_deferred_h (idx))
+                  (temporally_escalated_h (idx))
                   (horizon_blocked_h (idx))
                   (disclose_candidate (idx depth))
                   (disclose_depth (idx depth))
@@ -469,6 +486,8 @@
                  (export
                   (active_frontier_h active_frontier_h)
                   (peer_owned_h peer_owned_h)
+                  (temporally_deferred_h temporally_deferred_h)
+                  (temporally_escalated_h temporally_escalated_h)
                   (horizon_blocked_h horizon_blocked_h)
                   (linked_discharged_h linked_discharged_h)
                   (disclose_depth disclose_depth)
@@ -483,29 +502,40 @@
                  (rule (peer_owned_h ?h)
                        (active_frontier_h ?h)
                        (peer_owned_node ?h))
+                 (rule (temporally_deferred_h ?h)
+                       (temporally_deferred_node ?h)
+                       (not (linked_discharged_h ?h)))
+                 (rule (temporally_escalated_h ?h)
+                       (temporally_escalated_node ?h))
                  (rule (horizon_blocked_h ?h)
                        (ob_org_link ?o ?h ?_)
                        (ob_horizon_blocked ?o))
-                 ;; Stratum 4: Frontier & Actor-scoped disclosure candidates (Slices 70 & 71)
+                 ;; Stratum 4: Frontier, Temporal-Causality & Actor-scoped disclosure candidates (Slices 70, 71, 73)
                  (rule (disclose_candidate ?x 0) (headline_node ?x ?_))
                  (rule (disclose_candidate ?x 1) (ready_todo ?x) (not (linked_discharged_h ?x)))
                  ;; Horizon-blocked downstream obligations compress strictly to L1 interface stubs!
                  (rule (disclose_candidate ?h 1) (horizon_blocked_h ?h))
                  ;; Peer-owned active-frontier obligations compress to L1 stubs for other viewers!
                  (rule (disclose_candidate ?h 1) (peer_owned_h ?h))
+                 ;; Future SCHEDULED obligations fold to L1 until valid-time arrives!
+                 (rule (disclose_candidate ?h 1) (temporally_deferred_h ?h))
                  (rule (disclose_candidate ?x ?d) (focus_node ?x ?d))
                  (rule (disclose_candidate ?dep 2)
                        (focus_node ?x ?_) (depends_edge ?x ?dep) (headline_node ?dep 0))
                  (rule (disclose_candidate ?dep 1)
                        (focus_node ?x ?_) (depends_edge ?x ?dep))
-                 ;; ONLY viewer-owned/unassigned active-frontier obligations expand to their floor!
+                 ;; ONLY viewer-owned/unassigned, non-deferred active-frontier obligations expand to their floor!
                  (rule (disclose_candidate ?h ?floor)
                        (ob_org_link ?o ?h ?floor)
                        (ob_active_frontier ?o)
-                       (not (peer_owned_node ?h)))
-                 ;; Safety dominance: active defeaters & human blockers unconditionally force L3!
+                       (not (peer_owned_node ?h))
+                       (not (temporally_deferred_node ?h)))
+                 ;; Safety dominance: active defeaters, human blockers, overdue DEADLINEs, and
+                 ;; dirty/incomparable bitemporal causal cones unconditionally force L3!
                  (rule (disclose_candidate ?x 3) (defeated_node ?x))
                  (rule (disclose_candidate ?p 3) (parent_edge ?p ?c) (defeated_node ?c))
+                 (rule (disclose_candidate ?x 3) (temporally_escalated_node ?x))
+                 (rule (disclose_candidate ?p 3) (parent_edge ?p ?c) (temporally_escalated_node ?c))
                  (rule (disclose_candidate ?h 3)
                        (ob_org_link ?o ?h ?_)
                        (ob_blocked ?o))
@@ -587,6 +617,8 @@
          (facet-rows (relational-query solution frag 'required_facet))
          (active-h-set (make-hash-table))
          (peer-h-set (make-hash-table))
+         (deferred-h-set (make-hash-table))
+         (escalated-h-set (make-hash-table))
          (horizon-h-set (make-hash-table))
          (discharged-h-set (make-hash-table))
          (depth-by-idx (make-hash-table))
@@ -597,6 +629,10 @@
                 (relational-query solution frag 'active_frontier_h))
       (for-each (lambda (r) (hash-put! peer-h-set (car r) #t))
                 (relational-query solution frag 'peer_owned_h))
+      (for-each (lambda (r) (hash-put! deferred-h-set (car r) #t))
+                (relational-query solution frag 'temporally_deferred_h))
+      (for-each (lambda (r) (hash-put! escalated-h-set (car r) #t))
+                (relational-query solution frag 'temporally_escalated_h))
       (for-each (lambda (r) (hash-put! horizon-h-set (car r) #t))
                 (relational-query solution frag 'horizon_blocked_h))
       (for-each (lambda (r) (hash-put! discharged-h-set (car r) #t))
@@ -610,6 +646,8 @@
                        (levelSymbol (vector-ref '#(L0 L1 L2 L3) depth))
                        (frontierRole
                         (cond
+                         ((hash-get escalated-h-set i) 'temporally-escalated)
+                         ((hash-get deferred-h-set i) 'temporally-deferred)
                          ((hash-get peer-h-set i) 'peer-owned)
                          ((hash-get active-h-set i) 'active-frontier)
                          ((hash-get horizon-h-set i) 'horizon-blocked)
@@ -761,6 +799,10 @@
           (cond
            ((and (eq? frole 'peer-owned) (not (string-empty? owner-actor)))
             (string-append ";; OWNED_BY: " owner-actor "\n"))
+           ((eq? frole 'temporally-deferred)
+            (string-append ";; SCHEDULED_DEFERRED: "
+                           (if (string-empty? (.ref h 'scheduledRaw)) "future" (.ref h 'scheduledRaw))
+                           "\n"))
            ((and (eq? frole 'horizon-blocked) (not (string-empty? deps-csv)))
             (string-append ";; WAITING_ON: " deps-csv "\n"))
            (else "")))
@@ -834,8 +876,13 @@
                                           all-nodes)))
                       (outline-lines
                        (map (lambda (h)
-                              (let ((pid (if (string-empty? (.ref h 'propertyId)) "unanchored" (.ref h 'propertyId)))
-                                    (deps (string-trim (opt-ref h 'dependsOnCsv ""))))
+                              (let* ((pid (if (string-empty? (.ref h 'propertyId)) "unanchored" (.ref h 'propertyId)))
+                                     (d1 (string-trim (opt-ref h 'dependsOnCsv "")))
+                                     (d2 (string-trim (opt-ref h 'afterCsv "")))
+                                     (deps (cond
+                                            ((string-empty? d1) d2)
+                                            ((string-empty? d2) d1)
+                                            (else (string-append d1 "," d2)))))
                                 (string-append ";;   - " pid ": " (.ref h 'title)
                                                (if (string-empty? deps) "" (string-append " [deps: " deps "]")))))
                             src-headlines)))
@@ -885,7 +932,12 @@
                                    (depth (or (hash-get depth-by-qid qid) 0))
                                    (frole (or (hash-get role-by-qid qid) 'settled))
                                    (owner-actor (or (hash-get owner-by-qid qid) ""))
-                                   (deps-csv (string-trim (opt-ref h 'dependsOnCsv "")))
+                                   (d1 (string-trim (opt-ref h 'dependsOnCsv "")))
+                                   (d2 (string-trim (opt-ref h 'afterCsv "")))
+                                   (deps-csv (cond
+                                              ((string-empty? d1) d2)
+                                              ((string-empty? d2) d1)
+                                              (else (string-append d1 "," d2))))
                                    (unchecked-its
                                     (filter (lambda (it)
                                               (and (< (.ref it 'byteStart) own-end)

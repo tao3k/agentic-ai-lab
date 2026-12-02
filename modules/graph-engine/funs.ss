@@ -16,6 +16,7 @@
         "delegation-fence.ss"
         "convergent-tree.ss"
         "journal-handoff.ss"
+        "org-temporal-gql-context.ss"
         "org-context-compiler.ss"
         "org-context-writeback.ss"
         "org-fleet-coordinator.ss"
@@ -71,6 +72,13 @@
   (make-graph-cedar-handoff)
   (admit-graph-nono-sandbox)
   (org-compiled-context-graph := OrgCompiledContextGraph.)
+  (org-gql-result := GraphOrgGqlResult.)
+  (make-org-bitemporal-axes)
+  (make-org-bitemporal-mutation)
+  (assess-org-bitemporal-cone)
+  (assess-org-headline-temporal-schedule)
+  (graph-org-gql-query)
+  (graph-org-gql-result->wire-alist)
   (fused-reconcile-disclosure := FusedReconcileDisclosure.)
   (agent-org-admission-receipt := AgentOrgAdmissionReceipt.)
   (org-writeback-receipt := OrgWritebackReceipt.)

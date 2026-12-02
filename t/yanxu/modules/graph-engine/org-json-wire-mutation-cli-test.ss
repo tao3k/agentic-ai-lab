@@ -810,4 +810,258 @@
                     (check (hash-ref (hash-ref ft "result") "persisted-discharged-ids") => '())
                     (check (hash-ref (hash-ref ft "result") "active-frontier-obligation-ids") => '("gate-root-audit")))))))
           (lambda ()
-            (delete-tree! ws)))))))
+            (delete-tree! ws)))))
+
+    (yuanxu-test-case "9. Stage 14 Clean Org-First Convergence in graph-engine: Soft/Hard Org Contract, External SQLite Journal Ledger, Native GQL & Bitemporal Cone"
+      (let* ((clean-src-root
+              (path-expand "modules/ai-agentic-context/org-contract/templates/clean-delivery"
+                           (current-directory)))
+             (ws (path-expand "tmp-stage14-clean-ws" (current-directory)))
+             (ws-multi (copy-s8-workspace! "stage14-multi-journal"))
+             (db (path-expand "s14-clean.sqlite" ws))
+             (db-multi (path-expand "s14-multi.sqlite" ws-multi))
+             (cache (make-org-workspace-session-cache))
+             (rpc (lambda (req-tbl)
+                    (let-values (((stop? raw)
+                                  (org-workspace-host-handle-json-request
+                                   (json->string req-tbl)
+                                   session-cache: cache)))
+                      (values stop? (parse-json-hash raw))))))
+        (delete-tree! ws)
+        (ensure-dir! ws)
+        (for-each
+         (lambda (fname)
+           (write-text-file! (path-expand fname ws)
+                             (read-file-string (path-expand fname clean-src-root))))
+         '("template-contract.org" "delivery.org"))
+        (dynamic-wind
+          void
+          (lambda ()
+            ;; 9a. Clean Natural-Language Org (`delivery.org`): zero boilerplate + soft warning advisory!
+            (let-values (((_s0 f0)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s14-i0") (cons "command" "inspect")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "ledger_mode" "journal")
+                                      (cons "valid_time" 1796200000)
+                                      (cons "knowledge_time" 1796200000))))))
+              (check (hash-ref f0 "ok") => #t)
+              (let* ((r0 (hash-ref f0 "result"))
+                     (advs (hash-ref r0 "contract-advisories"))
+                     (act0 (hash-ref r0 "actionable-obligations")))
+                ;; Soft warning Org Contract surfaces guidance WITHOUT blocking admission!
+                (check (length advs) => 1)
+                (check (hash-ref (car advs) "assertion_id") => "clean-delivery.advise-notes-section")
+                (check (hash-ref (car advs) "severity") => "warning")
+                ;; Clean `* TODO` + `:AFTER: Root Audit` + `:tool:`/`:human:` tags compiled automatically!
+                (check (hash-ref r0 "active-frontier-obligation-ids") => '("root-audit"))
+                (check (length act0) => 1)
+                (check (hash-ref (car act0) "obligation_id") => "root-audit")
+                (check (hash-ref (car act0) "required_evidence_ids") => '("ev:complete:root-audit"))
+                (check (hash-ref (car act0) "min_trust_role") => "observed-fact")
+                ;; Future `SCHEDULED:` headline classified as temporally deferred!
+                (check (hash-ref r0 "temporally-deferred-ids") => '("future-release"))
+                (check (hash-ref r0 "temporally-overdue-ids") => '())))
+
+            ;; 9b. Native ISO GQL `gql-query` over clean Org headlines, `:AFTER:` DEPENDS_ON edges & checklists!
+            (let-values (((_sg1 fg1)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s14-gql1") (cons "command" "gql-query")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "element_kind" "headline")
+                                      (cons "where_field" "tags")
+                                      (cons "where_op" "contains")
+                                      (cons "where_value" ":human:")))))
+                         ((_sg2 fg2)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s14-gql2") (cons "command" "gql-query")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "element_kind" "headline")
+                                      (cons "relation" "depends-on")))))
+                         ((_sg3 fg3)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s14-gql3") (cons "command" "gql-query")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "element_kind" "item")
+                                      (cons "relation" "child-of-headline"))))))
+              (check (hash-ref fg1 "ok") => #t)
+              (let ((rg1 (hash-ref fg1 "result")))
+                (check (and (string-contains (hash-ref rg1 "gql") "MATCH") #t) => #t)
+                (check (hash-ref rg1 "row_count") => 1)
+                (check (hash-ref (car (hash-ref rg1 "matched_nodes")) "property_id") => "human-push"))
+              (check (hash-ref fg2 "ok") => #t)
+              (let ((rg2 (hash-ref fg2 "result")))
+                (check (and (string-contains (hash-ref rg2 "gql") "DEPENDS_ON") #t) => #t)
+                (check (>= (hash-ref rg2 "row_count") 3) => #t))
+              (check (hash-ref fg3 "ok") => #t)
+              (check (hash-ref (hash-ref fg3 "result") "row_count") => 2))
+
+            ;; 9c. Externalized SQLite WAL Journal Ledger (`ledger_mode="journal"`): ZERO machine hashes in `.org`!
+            (let-values (((_sp fp)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s14-p1") (cons "command" "project-and-commit")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "journal_db" db)
+                                      (cons "ledger_mode" "journal")
+                                      (cons "valid_time" 1796200000)
+                                      (cons "knowledge_time" 1796200000)
+                                      (cons "evidence"
+                                            (list (list->hash-table
+                                                   '(("evidence_id" . "ev:complete:root-audit")
+                                                     ("origin_tier" . "observed-fact"))))))))))
+              (check (hash-ref fp "ok") => #t)
+              (let ((rp (hash-ref fp "result"))
+                    (disk-txt (read-file-string (path-expand "delivery.org" ws))))
+                (check (hash-ref rp "ledger_mode") => "journal")
+                (check (hash-ref rp "journal_attestations_persisted") => 1)
+                (check (and (string-contains disk-txt "* DONE Root Audit") #t) => #t)
+                ;; PURE HUMAN ORG INVARIANT: ZERO hashes or machine ledger sections in `.org`!
+                (check (string-contains disk-txt ":DISCHARGE_RECEIPT:") => #f)
+                (check (string-contains disk-txt ":FRONTIER_STATUS:") => #f)
+                (check (string-contains disk-txt "sha256:") => #f)
+                (check (string-contains disk-txt "ATTESTED_IMPORTED_DISCHARGES") => #f)))
+
+            ;; Turn 2 inspect from SQLite WAL Journal with ZERO carried-over evidence!
+            (let-values (((_s1 f1)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s14-i1") (cons "command" "inspect")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "journal_db" db)
+                                      (cons "ledger_mode" "journal")
+                                      (cons "valid_time" 1796200000)
+                                      (cons "knowledge_time" 1796200000))))))
+              (check (hash-ref f1 "ok") => #t)
+              (let ((r1 (hash-ref f1 "result")))
+                (check (hash-ref r1 "persisted-discharged-ids") => '("root-audit"))
+                (check (hash-ref r1 "discharged-obligation-ids") => '("root-audit"))
+                (check (hash-ref r1 "active-frontier-obligation-ids") => '("impl-verify"))))
+
+            ;; Negative control: manual `* DONE` spoof on `human-push` without Journal attestation FAILS CLOSED!
+            (let* ((dpath (path-expand "delivery.org" ws))
+                   (clean-disk (read-file-string dpath))
+                   (pos (string-contains clean-disk "* TODO Human Push Approval"))
+                   (spoofed (string-append (substring clean-disk 0 pos)
+                                           "* DONE Human Push Approval"
+                                           (substring clean-disk (+ pos (string-length "* TODO Human Push Approval"))
+                                                      (string-length clean-disk)))))
+              (write-text-file! dpath spoofed)
+              (let-values (((_ss fs)
+                            (rpc (list->hash-table
+                                  (list (cons "id" "s14-spoof") (cons "command" "inspect")
+                                        (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                        (cons "journal_db" db)
+                                        (cons "ledger_mode" "journal"))))))
+                (check (hash-ref fs "ok") => #t)
+                (check (member "human-push" (hash-ref (hash-ref fs "result") "discharged-obligation-ids")) => #f))
+              (write-text-file! dpath clean-disk))
+
+            ;; 9d. Temporal Schedule Gate: overdue `DEADLINE` escalates to L3 while future `SCHEDULED` stays deferred L1!
+            (let-values (((_sd fd)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s14-overdue") (cons "command" "inspect")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "journal_db" db)
+                                      (cons "ledger_mode" "journal")
+                                      (cons "valid_time" 1796300000)
+                                      (cons "knowledge_time" 1796300000))))))
+              (check (hash-ref fd "ok") => #t)
+              (let ((rd (hash-ref fd "result")))
+                (check (hash-ref rd "temporally-overdue-ids") => '("impl-verify"))
+                (check (hash-ref rd "temporally-deferred-ids") => '("future-release"))
+                (check (hash-ref rd "max-disclosure-depth") => 3)
+                (check (and (string-contains (hash-ref rd "rendered-progressive-org") "SCHEDULED_DEFERRED:") #t) => #t)))
+
+            ;; 9e. Bitemporal Causal-Cone Precision Re-Opening (clean vs dirty vs incomparable clock domain!)
+            (let-values (((_sc fc)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s14-cone-clean") (cons "command" "inspect")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "journal_db" db)
+                                      (cons "ledger_mode" "journal")
+                                      (cons "valid_time" 1796200500)
+                                      (cons "knowledge_time" 1796200500)
+                                      (cons "bitemporal_mutations"
+                                            (list (list->hash-table
+                                                   '(("id" . "m-unrelated")
+                                                     ("subject" . "unrelated-subsystem")
+                                                     ("valid_time" . 1796200100)
+                                                     ("knowledge_time" . 1796200100)))))))))
+                         ((_sr fr)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s14-cone-dirty") (cons "command" "inspect")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "journal_db" db)
+                                      (cons "ledger_mode" "journal")
+                                      (cons "valid_time" 1796200500)
+                                      (cons "knowledge_time" 1796200500)
+                                      (cons "bitemporal_mutations"
+                                            (list (list->hash-table
+                                                   '(("id" . "m-late-audit-change")
+                                                     ("subject" . "root-audit")
+                                                     ("valid_time" . 1796199000)
+                                                     ("knowledge_time" . 1796200500)))))))))
+                         ((_si fi)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s14-cone-incomp") (cons "command" "inspect")
+                                      (cons "workspace_root" ws) (cons "entry_path" "delivery.org")
+                                      (cons "journal_db" db)
+                                      (cons "ledger_mode" "journal")
+                                      (cons "valid_time" 1796200500)
+                                      (cons "knowledge_time" 1796200500)
+                                      (cons "bitemporal_mutations"
+                                            (list (list->hash-table
+                                                   '(("id" . "m-alien-clock")
+                                                     ("subject" . "root-audit")
+                                                     ("valid_time" . 10)
+                                                     ("knowledge_time" . 10)
+                                                     ("clock_domain" . "alien.clock.v1"))))))))))
+              ;; Clean cone: unrelated mutation keeps `root-audit` collapsed & discharged!
+              (check (hash-ref fc "ok") => #t)
+              (let ((rc (hash-ref fc "result")))
+                (check (hash-ref rc "bitemporal-invalidated-ids") => '())
+                (check (hash-ref rc "persisted-discharged-ids") => '("root-audit")))
+              ;; Dirty cone: late-arriving knowledge invalidates & reopens `root-audit` to L3!
+              (check (hash-ref fr "ok") => #t)
+              (let ((rr (hash-ref fr "result")))
+                (check (hash-ref rr "bitemporal-invalidated-ids") => '("root-audit"))
+                (check (hash-ref rr "persisted-discharged-ids") => '())
+                (check (hash-ref rr "active-frontier-obligation-ids") => '("root-audit"))
+                (check (hash-ref rr "max-disclosure-depth") => 3))
+              ;; Incomparable clock domain: Fail-Closed marks cone dirty & reopens `root-audit`!
+              (check (hash-ref fi "ok") => #t)
+              (let ((ri (hash-ref fi "result")))
+                (check (hash-ref ri "bitemporal-invalidated-ids") => '("root-audit"))
+                (check (hash-ref (car (hash-ref ri "bitemporal-cone-receipts")) "incomparable_or_unknown") => #t)))
+
+            ;; 9f. Multi-file imported gate in `ledger_mode="journal"`: ZERO edits to BOTH consumer & upstream `.org`!
+            (let* ((entry-m "work/phased-stage-delivery.org")
+                   (orig-entry-m (read-file-string (path-expand entry-m ws-multi)))
+                   (orig-up-m (read-file-string (path-expand "phased-engineering-governance.org" ws-multi))))
+              (let-values (((_sm fm)
+                            (rpc (list->hash-table
+                                  (list (cons "id" "s14-multi-p1") (cons "command" "project-and-commit")
+                                        (cons "workspace_root" ws-multi) (cons "entry_path" entry-m)
+                                        (cons "journal_db" db-multi)
+                                        (cons "ledger_mode" "journal")
+                                        (cons "valid_time" 1796200000)
+                                        (cons "knowledge_time" 1796200000)
+                                        (cons "evidence"
+                                              (list (list->hash-table '(("evidence_id" . "ev:root-audit-receipt") ("origin_tier" . "observed-fact")))
+                                                    (list->hash-table '(("evidence_id" . "ev:arch-leverage-review") ("origin_tier" . "observed-fact"))))))))))
+                (check (hash-ref fm "ok") => #t)
+                (check (hash-ref (hash-ref fm "result") "journal_attestations_persisted") => 1)
+                ;; BOTH `.org` files stay 100% byte-for-byte untouched!
+                (check (read-file-string (path-expand entry-m ws-multi)) => orig-entry-m)
+                (check (read-file-string (path-expand "phased-engineering-governance.org" ws-multi)) => orig-up-m))
+              ;; Next turn inspect loads imported attestation purely from SQLite WAL Journal!
+              (let-values (((_sm2 fm2)
+                            (rpc (list->hash-table
+                                  (list (cons "id" "s14-multi-i2") (cons "command" "inspect")
+                                        (cons "workspace_root" ws-multi) (cons "entry_path" entry-m)
+                                        (cons "journal_db" db-multi)
+                                        (cons "ledger_mode" "journal"))))))
+                (check (hash-ref fm2 "ok") => #t)
+                (check (hash-ref (hash-ref fm2 "result") "persisted-discharged-ids") => '("gate-root-audit")))))
+          (lambda ()
+            (delete-tree! ws)
+            (delete-tree! ws-multi)))))))

@@ -355,6 +355,7 @@
                        (minTrustRole (string-copy (or (field-of r "property:MIN_TRUST_ROLE") "")))
                        (disclosureFloorRaw (string-copy (or (field-of r "property:DISCLOSURE_FLOOR") "")))
                        (dependsOnCsv (string-copy (or (field-of r "property:DEPENDS_ON") "")))
+                       (afterCsv (string-copy (or (field-of r "property:AFTER") "")))
                        (premiseIdsCsv (string-copy (or (field-of r "property:PREMISE_IDS") "")))
                        (contradictingEvidenceCsv (string-copy (or (field-of r "property:CONTRADICTING_EVIDENCE") "")))
                        (ruleFacet (string-copy (or (field-of r "property:RULE_FACET") "")))
@@ -387,6 +388,11 @@
                       (unless (hash-get headline-by-anchor prop-id)
                         (hash-put! headline-by-anchor prop-id qid))
                       (hash-put! headline-by-anchor (string-append sid "#" prop-id) qid))
+                    (let ((trimmed-title (string-trim title)))
+                      (unless (string-empty? trimmed-title)
+                        (unless (hash-get headline-by-anchor trimmed-title)
+                          (hash-put! headline-by-anchor trimmed-title qid))
+                        (hash-put! headline-by-anchor (string-append sid "#" trimmed-title) qid)))
                     (let ((identity qid)
                           (label 'OrgHeadline)
                           (sourceId sid)
@@ -398,7 +404,7 @@
                             deadlineRaw deadlineEpoch closedRaw cookieValue
                             ownerAgentId reviewerAgentId agentTier taskId componentId
                             activeDefeaters obligationKind requiredEvidenceCsv
-                            minTrustRole disclosureFloorRaw dependsOnCsv
+                            minTrustRole disclosureFloorRaw dependsOnCsv afterCsv
                             premiseIdsCsv contradictingEvidenceCsv
                             ruleFacet ruleSignalsCsv ruleImpliesCsv
                             importOrgCsv contractFileCsv contractRef
@@ -416,7 +422,7 @@
                     (for-each
                      (lambda (dep)
                        (set! deferred-links (cons (list 'depends-on sid qid dep) deferred-links)))
-                     (split-csv dependsOnCsv))
+                     (append (split-csv dependsOnCsv) (split-csv afterCsv)))
                     (when (not (string-empty? originId))
                       (set! deferred-links
                         (cons (list 'evolved-from originSource qid originId) deferred-links)))))))
@@ -726,6 +732,7 @@
      ((or (equal? f "property:MIN_TRUST_ROLE") (equal? f "min-trust-role") (equal? f "minTrustRole")) 'minTrustRole)
      ((or (equal? f "property:DISCLOSURE_FLOOR") (equal? f "disclosure-floor") (equal? f "disclosureFloorRaw")) 'disclosureFloorRaw)
      ((or (equal? f "property:DEPENDS_ON") (equal? f "depends-on") (equal? f "dependsOnCsv")) 'dependsOnCsv)
+     ((or (equal? f "property:AFTER") (equal? f "after") (equal? f "afterCsv")) 'afterCsv)
      ((or (equal? f "property:PREMISE_IDS") (equal? f "premise-ids") (equal? f "premiseIdsCsv")) 'premiseIdsCsv)
      ((or (equal? f "property:CONTRADICTING_EVIDENCE") (equal? f "contradicting-evidence") (equal? f "contradictingEvidenceCsv")) 'contradictingEvidenceCsv)
      ((or (equal? f "property:RULE_FACET") (equal? f "rule-facet") (equal? f "ruleFacet")) 'ruleFacet)

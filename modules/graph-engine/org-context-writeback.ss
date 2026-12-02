@@ -22,7 +22,7 @@
 (import (only-in :clan/poo/object .def .o .ref .slot? object?)
         (only-in :clan/poo/type Type. define-type)
         (only-in :std/error exception->string)
-        (only-in :std/list/list every filter find)
+        (only-in :std/list/list every filter find delete-duplicates/hash)
         (only-in :std/string/misc string-trim)
         (only-in :tao3k/yuanxu/ops/progress
                  current-execution-progress-check)
@@ -45,6 +45,7 @@
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
                  normalize-confined-org-path)
         "obligation-graph.ss"
+        "org-temporal-gql-context.ss"
         "org-context-compiler.ss")
 
 (export OrgWritebackReceipt.
@@ -106,7 +107,11 @@
       evidence: (evidence :~ list? := '())
       case-signals: (case-signals :~ list? := '())
       extra-contract-definitions: (extra-contract-definitions :~ list? := '())
-      before-compiled-graph: (before-compiled-graph : :t := #f))
+      before-compiled-graph: (before-compiled-graph : :t := #f)
+      external-attestations: (external-attestations :~ list? := '())
+      query-valid-time: (query-valid-time :? :fixnum := #f)
+      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
+      bitemporal-mutations: (bitemporal-mutations :~ list? := '()))
   (let ((before-dig (digest (list 'org-writeback-doc.v1 source-path before-org-text))))
     (cond
      ((not (every org-edit-op? edit-ops))
@@ -148,7 +153,11 @@
                  cut: cut
                  evidence: evidence
                  case-signals: case-signals
-                 extra-contract-definitions: extra-contract-definitions))))
+                 extra-contract-definitions: extra-contract-definitions
+                 external-attestations: external-attestations
+                 query-valid-time: query-valid-time
+                 query-knowledge-time: query-knowledge-time
+                 bitemporal-mutations: bitemporal-mutations))))
         (.o (:: @ OrgWritebackReceipt.)
             (accepted? := (.ref adm 'accepted?))
             (changed? := #f)
@@ -199,7 +208,11 @@
                       evidence: evidence
                       case-signals: case-signals
                       extra-contract-definitions: extra-contract-definitions
-                      before-compiled-graph: before-compiled-graph))
+                      before-compiled-graph: before-compiled-graph
+                      external-attestations: external-attestations
+                      query-valid-time: query-valid-time
+                      query-knowledge-time: query-knowledge-time
+                      bitemporal-mutations: bitemporal-mutations))
                 (ok? (.ref adm 'accepted?)))
            (.o (:: @ OrgWritebackReceipt.)
                (accepted? := ok?)
@@ -254,8 +267,13 @@
     (values (string-join sorted-ev ",") (symbol->string best-tier) rcpt)))
 
 ;;; Idempotently projects a solved `FusedReconcileDisclosure.` frontier onto
-;;; ONLY the entry document's own obligation headlines (Slice 63 Sections 1 & 3,
-;;; Slice 71 Section 1 Attested Durable Discharge), leaving imported files untouched.
+;;; ONLY the entry document's own obligation headlines (Slices 63, 71–73).
+;;; In `ledger-mode: 'journal` (Clean Org Mode, Lean 4 Slice 73):
+;;;   - Entry-local discharged headlines receive ONLY native Org `* DONE`
+;;;     (ZERO `:DISCHARGE_RECEIPT:`, ZERO `:FRONTIER_STATUS:`, ZERO hashes!)
+;;;   - Imported discharged gates emit ZERO edits to ANY `.org` file!
+;;;   - All cryptographic discharge attestations + bitemporal seal coordinates
+;;;     are emitted as pure `journal-attestations` for atomic SQLite WAL storage.
 (def (project-frontier-to-org-edits
       (fused-disclosure :~ fused-reconcile-disclosure?)
       (entry-path : :string)
@@ -266,8 +284,18 @@
       generation: (generation : :fixnum := 1)
       case-signals: (case-signals :~ list? := '())
       extra-contract-definitions: (extra-contract-definitions :~ list? := '())
-      before-compiled-graph: (before-compiled-graph : :t := #f))
+      before-compiled-graph: (before-compiled-graph : :t := #f)
+      ledger-mode: (ledger-mode : :symbol := 'inline)
+      sealed-valid-time: (sealed-valid-time : :fixnum := 0)
+      sealed-knowledge-time: (sealed-knowledge-time : :fixnum := 0)
+      external-attestations: (external-attestations :~ list? := '())
+      query-valid-time: (query-valid-time :? :fixnum := #f)
+      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
+      bitemporal-mutations: (bitemporal-mutations :~ list? := '()))
+  (unless (memq ledger-mode '(inline journal))
+    (error "Unsupported ledger-mode (expected 'inline or 'journal)" ledger-mode))
   (let* ((canonical-entry (normalize-confined-org-path "" entry-path))
+         (journal-mode? (eq? ledger-mode 'journal))
          (og (.ref fused-disclosure 'obligation-graph))
          (frontier (.ref fused-disclosure 'frontier))
          (cut-val (.ref og 'cut))
@@ -282,130 +310,166 @@
                         (hash-put! ob-by-id (.ref o 'obligation-id) o)
                         (.ref o 'obligation-id))
                       (.ref og 'obligations)))
-         ;; Inspect ONLY `entry-org-text`'s own Orgize-parsed headlines, structurally
-         ;; enforcing Slice 63 Section 1 (Owned-Document Boundary) and Section 3
-         ;; (Exact Idempotent Convergence using native Org `TODO | DONE` + properties).
          (entry-view (org-source-element-graph entry-org-text))
          (field-of (org-element-graph-field-of entry-view))
-          (entry-headlines
-           (filter (lambda (r) (equal? (.ref r 'kind) "headline"))
-                   (list-sort (lambda (a b) (< (.ref a 'start) (.ref b 'start)))
-                              (org-element-graph-records entry-view))))
-          (entry-pid-set (make-hash-table))
-          (ledger-headline-pid #f)
-          (existing-ledger-raw "")
-          (ops '()))
-     (for-each
-      (lambda (r)
-        (let ((pid (string-trim (or (field-of r "property:ID") "")))
-              (todo-type (or (field-of r "todo-type") ""))
-              (frontier-status (string-trim (or (field-of r "property:FRONTIER_STATUS") "")))
-              (discharged-cut (string-trim (or (field-of r "property:DISCHARGED_AT_CUT") "")))
-              (existing-rcpt (string-trim (or (field-of r "property:DISCHARGE_RECEIPT") "")))
-              (blocked-cut (string-trim (or (field-of r "property:BLOCKED_AT_CUT") "")))
-              (ledger-kind (string-trim (or (field-of r "property:ATTESTATION_LEDGER") ""))))
-          (unless (string-empty? pid)
-            (hash-put! entry-pid-set pid #t))
-          (when (and (equal? ledger-kind "imported-gates") (not (string-empty? pid)))
-            (set! ledger-headline-pid pid)
-            (set! existing-ledger-raw
-              (string-trim (or (field-of r "property:ATTESTED_IMPORTED_DISCHARGES") ""))))
-          (when (and (not (string-empty? pid)) (member pid ob-ids))
-            (cond
-             ((member pid discharged-ids)
-              (let-values (((ev-csv tier-str rcpt)
-                            (obligation-discharge-attestation (hash-get ob-by-id pid) live-ev)))
-                (unless (equal? todo-type "done")
-                  (set! ops (append ops (list (org-edit-set-todo pid "DONE")))))
-                (unless (and (equal? frontier-status "discharged")
-                             (equal? discharged-cut cut-str)
-                             (equal? existing-rcpt rcpt))
-                  (set! ops
-                    (append ops
-                            (list (org-edit-upsert-properties
-                                   pid
-                                   (list (cons "DISCHARGED_AT_CUT" cut-str)
-                                         (cons "DISCHARGE_EVIDENCE_IDS" ev-csv)
-                                         (cons "DISCHARGE_RECEIPT" rcpt)
-                                         (cons "DISCHARGE_TRUST_TIER" tier-str)
-                                         (cons "FRONTIER_STATUS" "discharged"))
-                                   #f)))))))
-             ((member pid blocked-ids)
-              ;; Preserve native Org `TODO` keyword (never inject undeclared custom
-              ;; keywords that break Orgize parsing) and stamp canonical properties.
-              (unless (equal? todo-type "todo")
-                (set! ops (append ops (list (org-edit-set-todo pid "TODO")))))
-              (unless (and (equal? frontier-status "blocked-on-human")
-                           (equal? blocked-cut cut-str))
-                (set! ops
-                  (append ops
-                          (list (org-edit-upsert-properties
-                                 pid
-                                 (list (cons "BLOCKED_AT_CUT" cut-str)
-                                       (cons "FRONTIER_STATUS" "blocked-on-human"))
-                                 #f))))))))))
-      entry-headlines)
-     ;; Consumer-local attested discharge ledger for discharged IMPORTED upstream gates
-     ;; (Lean 4 Slice 72: ZERO mutation of upstream imported files; entry-path bound!).
-     (let ((imported-discharged-ids
-            (filter (lambda (pid) (not (hash-get entry-pid-set pid))) discharged-ids)))
-       (when (pair? imported-discharged-ids)
-         (let ((merged-tbl (make-hash-table)))
-           (for-each
-            (lambda (pr) (hash-put! merged-tbl (car pr) (cdr pr)))
-            (parse-imported-discharge-ledger existing-ledger-raw))
-           (for-each
-            (lambda (pid)
-              (let ((ob (hash-get ob-by-id pid)))
-                (when ob
-                  (let-values (((ev-csv tier-str _local-rcpt)
-                                (obligation-discharge-attestation ob live-ev)))
-                    (let* ((req-ev (.ref ob 'required-evidence-ids))
-                           (min-role (opt-ref ob 'min-trust-role 'observed-fact))
-                           (premises (opt-ref ob 'premise-ids '()))
-                           (sorted-ev (list-sort string<? req-ev))
-                           (tier-sym (string->symbol tier-str))
-                           (imp-rcpt (compute-org-imported-discharge-receipt
-                                      canonical-entry pid req-ev min-role premises sorted-ev tier-sym)))
-                      (when (pair? sorted-ev)
-                        (hash-put! merged-tbl pid (list tier-sym sorted-ev imp-rcpt))))))))
-            imported-discharged-ids)
-           (let ((entries '()))
-             (hash-for-each (lambda (k v) (set! entries (cons (cons k v) entries))) merged-tbl)
-             (when (pair? entries)
-               (let ((next-ledger-str (format-imported-discharge-ledger entries)))
-                 (unless (equal? next-ledger-str existing-ledger-raw)
-                   (if ledger-headline-pid
-                     (set! ops
-                       (append ops
-                               (list (org-edit-upsert-properties
-                                      ledger-headline-pid
-                                      (list (cons "ATTESTATION_LEDGER" "imported-gates")
-                                            (cons "ATTESTED_IMPORTED_DISCHARGES" next-ledger-str))
-                                      #f))))
-                     (set! ops
-                       (append ops
-                               (list (org-edit-append-section
-                                      (make-org-section-spec
-                                       1 "Imported Gate Discharge Attestations"
-                                       properties:
-                                       (list (cons "ID" "imported-discharge-ledger")
-                                             (cons "ATTESTATION_LEDGER" "imported-gates")
+         (entry-headlines
+          (filter (lambda (r) (equal? (.ref r 'kind) "headline"))
+                  (list-sort (lambda (a b) (< (.ref a 'start) (.ref b 'start)))
+                             (org-element-graph-records entry-view))))
+         (entry-pid-set (make-hash-table))
+         (ledger-headline-pid #f)
+         (existing-ledger-raw "")
+         (journal-att-rev '())
+         (ops '()))
+    ;; Emit pure external Journal attestations for ALL discharged obligations (local + imported)
+    (for-each
+     (lambda (pid)
+       (let ((ob (hash-get ob-by-id pid)))
+         (when ob
+           (let-values (((_ev-csv tier-str _local-rcpt)
+                         (obligation-discharge-attestation ob live-ev)))
+             (let* ((req-ev (.ref ob 'required-evidence-ids))
+                    (min-role (opt-ref ob 'min-trust-role 'observed-fact))
+                    (premises (opt-ref ob 'premise-ids '()))
+                    (deps (opt-ref ob 'depends-on '()))
+                    (sorted-ev (list-sort string<? req-ev))
+                    (tier-sym (string->symbol tier-str))
+                    (rcpt (compute-org-imported-discharge-receipt
+                           canonical-entry pid req-ev min-role premises sorted-ev tier-sym))
+                    (dep-subjs (delete-duplicates/hash (cons pid (append premises deps)))))
+               (when (pair? sorted-ev)
+                 (set! journal-att-rev
+                   (cons (.o (kind := 'agentic-ai-lab.graph-engine.journal-discharge-attestation.v1)
+                             (entry-path := canonical-entry)
+                             (obligation-id := pid)
+                             (trust-tier := tier-sym)
+                             (evidence-ids := sorted-ev)
+                             (receipt := rcpt)
+                             (sealed-valid-time)
+                             (sealed-knowledge-time)
+                             (clock-domain := +default-org-bitemporal-clock-domain+)
+                             (dependency-subjects := dep-subjs))
+                         journal-att-rev))))))))
+     discharged-ids)
+    (for-each
+     (lambda (r)
+       (let ((pid (string-trim (or (field-of r "property:ID") "")))
+             (todo-type (or (field-of r "todo-type") ""))
+             (frontier-status (string-trim (or (field-of r "property:FRONTIER_STATUS") "")))
+             (discharged-cut (string-trim (or (field-of r "property:DISCHARGED_AT_CUT") "")))
+             (existing-rcpt (string-trim (or (field-of r "property:DISCHARGE_RECEIPT") "")))
+             (blocked-cut (string-trim (or (field-of r "property:BLOCKED_AT_CUT") "")))
+             (ledger-kind (string-trim (or (field-of r "property:ATTESTATION_LEDGER") ""))))
+         (unless (string-empty? pid)
+           (hash-put! entry-pid-set pid #t))
+         (when (and (equal? ledger-kind "imported-gates") (not (string-empty? pid)))
+           (set! ledger-headline-pid pid)
+           (set! existing-ledger-raw
+             (string-trim (or (field-of r "property:ATTESTED_IMPORTED_DISCHARGES") ""))))
+         (when (and (not (string-empty? pid)) (member pid ob-ids))
+           (cond
+            ((member pid discharged-ids)
+             (unless (equal? todo-type "done")
+               (set! ops (append ops (list (org-edit-set-todo pid "DONE")))))
+             (unless journal-mode?
+               (let-values (((ev-csv tier-str rcpt)
+                             (obligation-discharge-attestation (hash-get ob-by-id pid) live-ev)))
+                 (unless (and (equal? frontier-status "discharged")
+                              (equal? discharged-cut cut-str)
+                              (equal? existing-rcpt rcpt))
+                   (set! ops
+                     (append ops
+                             (list (org-edit-upsert-properties
+                                    pid
+                                    (list (cons "DISCHARGED_AT_CUT" cut-str)
+                                          (cons "DISCHARGE_EVIDENCE_IDS" ev-csv)
+                                          (cons "DISCHARGE_RECEIPT" rcpt)
+                                          (cons "DISCHARGE_TRUST_TIER" tier-str)
+                                          (cons "FRONTIER_STATUS" "discharged"))
+                                    #f))))))))
+            ((member pid blocked-ids)
+             (unless (equal? todo-type "todo")
+               (set! ops (append ops (list (org-edit-set-todo pid "TODO")))))
+             (unless journal-mode?
+               (unless (and (equal? frontier-status "blocked-on-human")
+                            (equal? blocked-cut cut-str))
+                 (set! ops
+                   (append ops
+                           (list (org-edit-upsert-properties
+                                  pid
+                                  (list (cons "BLOCKED_AT_CUT" cut-str)
+                                        (cons "FRONTIER_STATUS" "blocked-on-human"))
+                                  #f)))))))))))
+     entry-headlines)
+    ;; Inline imported-gate ledger only in legacy `'inline` mode; `'journal` keeps `.org` 100% pure!
+    (unless journal-mode?
+      (let ((imported-discharged-ids
+             (filter (lambda (pid) (not (hash-get entry-pid-set pid))) discharged-ids)))
+        (when (pair? imported-discharged-ids)
+          (let ((merged-tbl (make-hash-table)))
+            (for-each
+             (lambda (pr) (hash-put! merged-tbl (car pr) (cdr pr)))
+             (parse-imported-discharge-ledger existing-ledger-raw))
+            (for-each
+             (lambda (pid)
+               (let ((ob (hash-get ob-by-id pid)))
+                 (when ob
+                   (let-values (((_ev-csv tier-str _local-rcpt)
+                                 (obligation-discharge-attestation ob live-ev)))
+                     (let* ((req-ev (.ref ob 'required-evidence-ids))
+                            (min-role (opt-ref ob 'min-trust-role 'observed-fact))
+                            (premises (opt-ref ob 'premise-ids '()))
+                            (sorted-ev (list-sort string<? req-ev))
+                            (tier-sym (string->symbol tier-str))
+                            (imp-rcpt (compute-org-imported-discharge-receipt
+                                       canonical-entry pid req-ev min-role premises sorted-ev tier-sym)))
+                       (when (pair? sorted-ev)
+                         (hash-put! merged-tbl pid (list tier-sym sorted-ev imp-rcpt))))))))
+             imported-discharged-ids)
+            (let ((entries '()))
+              (hash-for-each (lambda (k v) (set! entries (cons (cons k v) entries))) merged-tbl)
+              (when (pair? entries)
+                (let ((next-ledger-str (format-imported-discharge-ledger entries)))
+                  (unless (equal? next-ledger-str existing-ledger-raw)
+                    (if ledger-headline-pid
+                      (set! ops
+                        (append ops
+                                (list (org-edit-upsert-properties
+                                       ledger-headline-pid
+                                       (list (cons "ATTESTATION_LEDGER" "imported-gates")
                                              (cons "ATTESTED_IMPORTED_DISCHARGES" next-ledger-str))
-                                       body: "")))))))))))))
-    (apply-governed-org-edits
-     canonical-entry
-     entry-org-text
-     ops
-     source-resolver: source-resolver
-     catalog: catalog
-     proposer-role: proposer-role
-     generation: generation
-     cut: cut-val
-     evidence: (.ref og 'evidence)
-     case-signals: case-signals
-     extra-contract-definitions: extra-contract-definitions
-     before-compiled-graph: before-compiled-graph)))
+                                       #f))))
+                      (set! ops
+                        (append ops
+                                (list (org-edit-append-section
+                                       (make-org-section-spec
+                                        1 "Imported Gate Discharge Attestations"
+                                        properties:
+                                        (list (cons "ID" "imported-discharge-ledger")
+                                              (cons "ATTESTATION_LEDGER" "imported-gates")
+                                              (cons "ATTESTED_IMPORTED_DISCHARGES" next-ledger-str))
+                                        body: ""))))))))))))))
+    (let* ((journal-attestations (reverse journal-att-rev))
+           (wb (apply-governed-org-edits
+                canonical-entry
+                entry-org-text
+                ops
+                source-resolver: source-resolver
+                catalog: catalog
+                proposer-role: proposer-role
+                generation: generation
+                cut: cut-val
+                evidence: (.ref og 'evidence)
+                case-signals: case-signals
+                extra-contract-definitions: extra-contract-definitions
+                before-compiled-graph: before-compiled-graph
+                external-attestations: (append journal-attestations external-attestations)
+                query-valid-time: query-valid-time
+                query-knowledge-time: query-knowledge-time
+                bitemporal-mutations: bitemporal-mutations)))
+      (.o (:: @ wb)
+          (ledger-mode)
+          (journal-attestations)))))
 
 ;;; Pure flat wire / 8-slot rooted C-ABI projection for `marlin-agent-core`
 ;;; host writeback (`runtime-executed?: #f`, `handoff-required?: #t`):

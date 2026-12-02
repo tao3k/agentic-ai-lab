@@ -95,3 +95,18 @@ demonstrates an executable, self-hosting multi-file Org Context import DAG:
 - Consumed directly by =open-org-workspace-session= / =org-workspace-host-command=
   for fused =gerbil-ascent= solving, =L0..L3= progressive disclosure, and
   Journal-First atomic CAS writeback.
+
+* Clean Org-First Delivery Template (Stage 14)
+
+[[file:clean-delivery/delivery.org][clean-delivery/delivery.org]] paired with
+[[file:clean-delivery/template-contract.org][clean-delivery/template-contract.org]]
+demonstrates the zero-boilerplate Org-First profile converged in =graph-engine=:
+- Plain =* TODO= headlines with native Org tags (=:tool:= / =:human:=), =:AFTER:=
+  dependencies (resolved by ID or title), and native =SCHEDULED:= / =DEADLINE:=
+  timestamps — with ZERO =:OBLIGATION_KIND:=, ZERO =:DISCLOSURE_FLOOR:=, ZERO
+  =:org-progressive-rules= blocks, and ZERO embedded =sha256:= receipts.
+- =template-contract.org= uses official Orgize =scheme :org-contract= with BOTH
+  hard =error= boundaries and soft =warning= advisories so divergent model
+  notes are guided rather than stifled.
+- All cryptographic discharge attestations and bitemporal coordinates live
+  exclusively in the external SQLite WAL Journal (=ledger_mode="journal"=).

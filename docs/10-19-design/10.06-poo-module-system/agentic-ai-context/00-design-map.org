@@ -61,6 +61,7 @@ durable hosts or mutable singletons into pure core modules:
   [[file:../../../../modules/ai-agentic-context/org-contract/import-runtime.ss][org-contract/import-runtime.ss]].
 - *Pure GraphEngine & Org-Context Pipeline*:
   [[file:../../../../modules/graph-engine/ascent-reconciler.ss][ascent-reconciler.ss]],
+  [[file:../../../../modules/graph-engine/org-temporal-gql-context.ss][org-temporal-gql-context.ss]],
   [[file:../../../../modules/graph-engine/org-context-compiler.ss][org-context-compiler.ss]],
   [[file:../../../../modules/graph-engine/org-context-writeback.ss][org-context-writeback.ss]],
   [[file:../../../../modules/graph-engine/org-fleet-coordinator.ss][org-fleet-coordinator.ss]],
@@ -73,9 +74,9 @@ durable hosts or mutable singletons into pure core modules:
   [[file:../../../../packages/python-runtime/src/agentic_ai_lab_runtime/_org_context_host.py][_org_context_host.py]],
   [[file:../../../../packages/python-runtime/src/agentic_ai_lab_runtime/graph_engine.py][graph_engine.py]].
 
-* Lean 4 formal proof slices (Slices 40–72)
+* Lean 4 formal proof slices (Slices 40–73)
 
-All 33 Lean 4 namespaces build together under
+All 34 Lean 4 namespaces build together under
 [[file:../../../../proofs/ContextGovernance/lakefile.lean][proofs/ContextGovernance/lakefile.lean]]
 and are checked axiom-clean by
 [[file:../../../../proofs/ContextGovernance/ContextGovernanceAxioms.lean][ContextGovernanceAxioms.lean]]:
@@ -113,7 +114,8 @@ and are checked axiom-clean by
   [[file:69-incremental-subtree-contract-and-session-cache.lean][69: Subtree Contract Memo & Two-Tier Session Cache]],
   [[file:70-frontier-progressive-disclosure-and-omission-completeness.lean][70: Frontier Progressive Disclosure & Omission Completeness]],
   [[file:71-attested-durable-discharge-actor-scope-and-budget-shedding.lean][71: Attested Durable Discharge, Actor-Scoped Views & Budget Shedding]],
-  [[file:72-consumer-local-imported-attestation-and-turn-packet-soundness.lean][72: Consumer-Local Imported Attestation Ledger & Two-Zone Turn Packet]].
+  [[file:72-consumer-local-imported-attestation-and-turn-packet-soundness.lean][72: Consumer-Local Imported Attestation Ledger & Two-Zone Turn Packet]],
+  [[file:73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean][73: Clean Org, External Journal Ledger, Soft/Hard Contracts & Bitemporal Cone]].
 - *Capstone closure*:
   [[file:47-end-to-end-context-governance-assurance-closure.lean][47: End-to-End Context Governance Closure]].
 

@@ -108,6 +108,11 @@
       drill-downs: (drill-downs :~ list? := '())
       viewer-actor-id: (viewer-actor-id :? :string := #f)
       max-disclosed-bytes: (max-disclosed-bytes :? :fixnum := #f)
+      external-attestations: (external-attestations :~ list? := '())
+      query-valid-time: (query-valid-time :? :fixnum := #f)
+      query-knowledge-time: (query-knowledge-time :? :fixnum := #f)
+      bitemporal-mutations: (bitemporal-mutations :~ list? := '())
+      ledger-mode: (ledger-mode : :symbol := 'inline)
       cut: (cut : :fixnum := 1)
       generation: (generation : :fixnum := 1)
       cedar-grant-live?: (cedar-grant-live? : :boolean := #t)
@@ -132,7 +137,11 @@
            cut: cut
            evidence: evidence
            cedar-grant-live?: cedar-grant-live?
-           mcp-manifest-healthy?: mcp-manifest-healthy?))
+           mcp-manifest-healthy?: mcp-manifest-healthy?
+           external-attestations: external-attestations
+           query-valid-time: query-valid-time
+           query-knowledge-time: query-knowledge-time
+           bitemporal-mutations: bitemporal-mutations))
          (ig (or (and (org-import-graph? import-graph) import-graph)
                  (.ref compiled 'import-graph)))
          (effective-entry-text
@@ -150,7 +159,9 @@
            drill-downs: drill-downs
            case-signals: case-signals
            viewer-actor-id: viewer-actor-id
-           max-disclosed-bytes: max-disclosed-bytes)))
+           max-disclosed-bytes: max-disclosed-bytes
+           query-valid-time: query-valid-time
+           query-knowledge-time: query-knowledge-time)))
     (.o (:: @ OrgContextSession.)
         (entry-path := canonical-entry)
         (entry-org-text := effective-entry-text)
@@ -168,6 +179,11 @@
         (drill-downs)
         (viewer-actor-id)
         (max-disclosed-bytes)
+        (external-attestations)
+        (query-valid-time)
+        (query-knowledge-time)
+        (bitemporal-mutations)
+        (ledger-mode)
         (cut)
         (generation))))
 
@@ -197,7 +213,9 @@
                  drill-downs: next-drills
                  case-signals: next-signals
                  viewer-actor-id: eff-viewer
-                 max-disclosed-bytes: eff-budget)))
+                 max-disclosed-bytes: eff-budget
+                 query-valid-time: (opt-ref session 'query-valid-time #f)
+                 query-knowledge-time: (opt-ref session 'query-knowledge-time #f))))
     (.o (:: @ session)
         (fused-disclosure := fused)
         (evidence := next-evidence)
@@ -281,7 +299,9 @@
                drill-downs: (.ref session 'drill-downs)
                case-signals: (.ref session 'case-signals)
                viewer-actor-id: (opt-ref session 'viewer-actor-id #f)
-               max-disclosed-bytes: (opt-ref session 'max-disclosed-bytes #f)))
+               max-disclosed-bytes: (opt-ref session 'max-disclosed-bytes #f)
+               query-valid-time: (opt-ref session 'query-valid-time #f)
+               query-knowledge-time: (opt-ref session 'query-knowledge-time #f)))
              (else (.ref session 'fused-disclosure))))
            (next-cut (.ref (.ref next-fused 'obligation-graph) 'cut)))
       (.o (:: @ session)
@@ -326,11 +346,19 @@
         (action-authorized? := #f))))
 
 ;;; Idempotently projects `session`'s solved frontier onto its owned entry Org
-;;; document via `project-frontier-to-org-edits` (Slice 63).
+;;; document via `project-frontier-to-org-edits` (Slices 63, 71–73).
 (def (org-context-session-project-frontier
       (session :~ org-context-session?)
-      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact))
-  (let* ((wb (project-frontier-to-org-edits
+      proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
+      ledger-mode: (ledger-mode : :symbol := 'keep)
+      sealed-valid-time: (sealed-valid-time :? :fixnum := #f)
+      sealed-knowledge-time: (sealed-knowledge-time :? :fixnum := #f))
+  (let* ((eff-mode (if (eq? ledger-mode 'keep)
+                     (opt-ref session 'ledger-mode 'inline)
+                     ledger-mode))
+         (svt (or sealed-valid-time (opt-ref session 'query-valid-time #f) 0))
+         (skt (or sealed-knowledge-time (opt-ref session 'query-knowledge-time #f) 0))
+         (wb (project-frontier-to-org-edits
               (.ref session 'fused-disclosure)
               (.ref session 'entry-path)
               (.ref session 'entry-org-text)
@@ -340,7 +368,14 @@
               generation: (.ref session 'generation)
               case-signals: (.ref session 'case-signals)
               extra-contract-definitions: (.ref session 'extra-contract-definitions)
-              before-compiled-graph: (.ref session 'compiled-context-graph)))
+              before-compiled-graph: (.ref session 'compiled-context-graph)
+              ledger-mode: eff-mode
+              sealed-valid-time: svt
+              sealed-knowledge-time: skt
+              external-attestations: (opt-ref session 'external-attestations '())
+              query-valid-time: (opt-ref session 'query-valid-time #f)
+              query-knowledge-time: (opt-ref session 'query-knowledge-time #f)
+              bitemporal-mutations: (opt-ref session 'bitemporal-mutations '())))
          (ok? (.ref wb 'accepted?))
          (next-session (if (and ok? (.ref wb 'changed?))
                          (org-context-session-advance-from-writeback session wb)
@@ -375,7 +410,7 @@
                      (oid (.ref ob 'obligation-id))
                      (d (hash-get disc-by-pid oid))
                      (frole (if d (opt-ref d 'frontierRole 'active-frontier) 'active-frontier)))
-                (if (eq? frole 'peer-owned)
+                (if (or (eq? frole 'peer-owned) (eq? frole 'temporally-deferred))
                   (loop (cdr rest) acc)
                   (let* ((min-role (opt-ref ob 'min-trust-role 'observed-fact))
                          (min-rank (evidence-authority-rank min-role))
@@ -467,6 +502,32 @@
          (budget-max (opt-ref fused 'max-disclosed-bytes #f))
          (budget-shed (opt-ref fused 'budget-shed-count 0))
          (persisted-ids (opt-ref (.ref session 'compiled-context-graph) 'persisted-discharged-ids '()))
+         (raw-advisories (opt-ref fused 'contract-advisories '()))
+         (advisories-wire
+          (map (lambda (adv)
+                 (list->hash-table
+                  (list (cons "source_path" (opt-ref adv 'source-path ""))
+                        (cons "contract_id" (opt-ref adv 'contract-id ""))
+                        (cons "assertion_id" (opt-ref adv 'assertion-id ""))
+                        (cons "severity" (symbol->string (opt-ref adv 'severity 'warning)))
+                        (cons "message" (opt-ref adv 'message ""))
+                        (cons "fix_hint" (opt-ref adv 'fix-hint "")))))
+               raw-advisories))
+         (bitemp-inv-ids (opt-ref fused 'bitemporal-invalidated-ids '()))
+         (raw-cones (opt-ref fused 'bitemporal-cone-receipts '()))
+         (cones-wire
+          (map (lambda (c)
+                 (list->hash-table
+                  (list (cons "identity" (.ref c 'identity))
+                        (cons "dependency_subjects" (.ref c 'dependency-subjects))
+                        (cons "invalidating_mutation_ids" (.ref c 'invalidating-mutation-ids))
+                        (cons "cone_dirty" (.ref c 'cone-dirty?))
+                        (cons "incomparable_or_unknown" (.ref c 'incomparable-or-unknown?))
+                        (cons "semantic_digest" (.ref c 'semantic-digest)))))
+               raw-cones))
+         (deferred-ids (opt-ref fused 'temporally-deferred-ids '()))
+         (overdue-ids (opt-ref fused 'temporally-overdue-ids '()))
+         (ledger-mode-str (symbol->string (opt-ref session 'ledger-mode 'inline)))
          (ordered-paths (if (org-import-graph? ig)
                           (.ref ig 'ordered-paths)
                           (list (.ref session 'entry-path))))
@@ -496,6 +557,12 @@
      (cons 'viewer-actor-id (or viewer-actor ""))
      (cons 'budget-max-bytes (or budget-max 0))
      (cons 'budget-shed-count budget-shed)
+     (cons 'ledger-mode ledger-mode-str)
+     (cons 'contract-advisories advisories-wire)
+     (cons 'bitemporal-invalidated-ids bitemp-inv-ids)
+     (cons 'bitemporal-cone-receipts cones-wire)
+     (cons 'temporally-deferred-ids deferred-ids)
+     (cons 'temporally-overdue-ids overdue-ids)
      (cons 'zone1-prefix-digest zone1-dig)
      (cons 'zone1-prefix-text zone1-txt)
      (cons 'zone2-frontier-text zone2-txt)
@@ -525,6 +592,11 @@
         (viewer-actor-id := (cdr (assq 'viewer-actor-id wire)))
         (budget-max-bytes := (cdr (assq 'budget-max-bytes wire)))
         (budget-shed-count := (cdr (assq 'budget-shed-count wire)))
+        (ledger-mode := (cdr (assq 'ledger-mode wire)))
+        (contract-advisories := (cdr (assq 'contract-advisories wire)))
+        (bitemporal-invalidated-ids := (cdr (assq 'bitemporal-invalidated-ids wire)))
+        (temporally-deferred-ids := (cdr (assq 'temporally-deferred-ids wire)))
+        (temporally-overdue-ids := (cdr (assq 'temporally-overdue-ids wire)))
         (action-authorized? := #f))))
 
 (def (wire-value->json-datum v)
