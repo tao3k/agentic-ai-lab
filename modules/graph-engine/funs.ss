@@ -18,6 +18,7 @@
         "journal-handoff.ss"
         "org-context-compiler.ss"
         "org-context-writeback.ss"
+        "org-fleet-coordinator.ss"
         "governed-context-bridge.ss"
         "cyclic-subgraph.ss"
         "task-actor.ss"
@@ -80,6 +81,18 @@
   (project-frontier-to-org-edits)
   (org-writeback-receipt->marlin-handoff)
   (make-typed-org-context-patch)
+  (org-worktree-writeback-proposal := OrgWorktreeWritebackProposal.)
+  (org-fleet-conflict-report := OrgFleetConflictReport.)
+  (org-fleet-rebase-receipt := OrgFleetRebaseReceipt.)
+  (org-upstream-invalidation-report := OrgUpstreamInvalidationReport.)
+  (compute-org-document-digest)
+  (make-org-worktree-writeback-proposal)
+  (extract-org-anchor-hierarchy)
+  (extract-org-active-leases)
+  (analyze-concurrent-org-writebacks)
+  (reconcile-concurrent-org-writebacks)
+  (propagate-upstream-org-change)
+  (can-archive-org-governed-actor?)
   (make-governed-context-trunk)
   (make-org-driven-governed-trunk)
   (governed-trunk->marlin-capsule-vector := governed-trunk-bundle->marlin-capsule-vector)

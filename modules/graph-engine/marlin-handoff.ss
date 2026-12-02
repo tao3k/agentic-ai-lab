@@ -52,7 +52,7 @@
   'agentic-ai-lab.graph-engine.marlin-receipt.v1)
 
 (def +valid-marlin-operations+
-  '(execute-frontier execute-branch continue-trunk commit-settlement))
+  '(execute-frontier execute-branch continue-trunk commit-settlement commit-org-writeback))
 
 (def +valid-substrate-targets+
   '(none sqlite-turso marlin-store))
@@ -95,6 +95,7 @@
       cedar-handoff: (cedar-handoff #f)
       sandbox-admission: (sandbox-admission #f)
       journal-handoff: (journal-handoff #f)
+      org-writeback-handoff: (org-writeback-handoff #f)
       substrate-target: (substrate-target 'none))
   (let ((errs '())
         (eff-detour (or detour-mode
@@ -112,6 +113,9 @@
     (when (and (eq? eff-detour 'blocker-active)
                (eq? operation 'commit-settlement))
       (set! errs (cons 'blocker-detour-blocks-settlement errs)))
+    (when (and (eq? eff-detour 'blocker-active)
+               (eq? operation 'commit-org-writeback))
+      (set! errs (cons 'blocker-detour-blocks-org-writeback errs)))
     (when (task-actor? actor)
       (unless (or (eq? (.ref actor 'status) 'active)
                   (and (eq? operation 'commit-settlement)
@@ -123,7 +127,25 @@
             (set! errs (cons (.ref gate 'reason) errs)))))
       (when (and (eq? (.ref actor 'scope-mode) 'detached)
                  (or journal-handoff (not (eq? substrate-target 'none))))
-        (set! errs (cons 'detached-actor-cannot-write-project-journal errs))))
+        (set! errs (cons 'detached-actor-cannot-write-project-journal errs)))
+      (when (and (eq? (.ref actor 'scope-mode) 'detached)
+                 (or org-writeback-handoff (eq? operation 'commit-org-writeback)))
+        (set! errs (cons 'detached-actor-cannot-write-org errs))))
+    (when (and (eq? operation 'commit-org-writeback)
+               (not (object? org-writeback-handoff)))
+      (set! errs (cons 'org-writeback-handoff-required errs)))
+    (when org-writeback-handoff
+      (if (not (and (object? org-writeback-handoff)
+                    (eq? (opt-ref org-writeback-handoff 'kind #f)
+                         'agentic-ai-lab.graph-engine.org-writeback-marlin-handoff.v1)))
+        (set! errs (cons 'org-writeback-handoff-invalid errs))
+        (begin
+          (when (opt-ref org-writeback-handoff 'runtime-executed? #f)
+            (set! errs (cons 'org-writeback-handoff-must-be-inert errs)))
+          (let* ((al (opt-ref org-writeback-handoff 'alist '()))
+                 (acc-pair (and (list? al) (assq 'accepted? al))))
+            (unless (and acc-pair (eq? (cdr acc-pair) #t))
+              (set! errs (cons 'org-writeback-handoff-not-accepted errs)))))))
     (when sandbox-admission
       (unless (and (object? sandbox-admission)
                    (opt-ref sandbox-admission 'admitted? #f))
@@ -155,6 +177,7 @@
       cedar-handoff: (cedar-handoff #f)
       sandbox-admission: (sandbox-admission #f)
       journal-handoff: (journal-handoff #f)
+      org-writeback-handoff: (org-writeback-handoff #f)
       substrate-target: (substrate-target 'none)
       request-id: (request-id #f))
   (let ((errs (validate-graph-marlin-dispatch
@@ -165,6 +188,7 @@
                cedar-handoff: cedar-handoff
                sandbox-admission: sandbox-admission
                journal-handoff: journal-handoff
+               org-writeback-handoff: org-writeback-handoff
                substrate-target: substrate-target)))
     (if (pair? errs)
       (.o (admitted? := #f) (errors := errs) (envelope := #f))
@@ -186,7 +210,8 @@
                   (shared-context-cut := (.ref actor 'shared-context-cut))
                   (kv-prefix-digest := (.ref actor 'kv-prefix-digest))
                   (join-node-id) (frontier-plan) (scc-condensation)
-                  (cedar-handoff) (sandbox-admission) (journal-handoff))))
+                  (cedar-handoff) (sandbox-admission) (journal-handoff)
+                  (org-writeback-handoff))))
         (.o (admitted? := #t) (errors := '()) (envelope))))))
 
 ;;; Project a `MarlinDispatchEnvelope.` into a flat, POO-free wire ABI alist for
@@ -195,6 +220,10 @@
   (let* ((cedar (.ref env 'cedar-handoff))
          (sbx (.ref env 'sandbox-admission))
          (jh (.ref env 'journal-handoff))
+         (wbh (opt-ref env 'org-writeback-handoff #f))
+         (wb-al (and (object? wbh) (opt-ref wbh 'alist #f)))
+         (wb-src (and (list? wb-al) (let ((p (assq 'source-path wb-al))) (and p (cdr p)))))
+         (wb-dig (and (list? wb-al) (let ((p (assq 'after-digest wb-al))) (and p (cdr p)))))
          (fp (.ref env 'frontier-plan))
          (scc (.ref env 'scc-condensation)))
     (list
@@ -222,7 +251,9 @@
      (cons 'scc-has-cycles? (if scc (opt-ref scc 'has-cycles? #f) #f))
      (cons 'cedar-policy-valid? (if cedar (opt-ref cedar 'policy-valid? #f) #f))
      (cons 'sandbox-admitted? (if sbx (opt-ref sbx 'admitted? #f) #t))
-     (cons 'journal-event-id (if jh (opt-ref jh 'event-id #f) #f)))))
+     (cons 'journal-event-id (if jh (opt-ref jh 'event-id #f) #f))
+     (cons 'org-writeback-source-path wb-src)
+     (cons 'org-writeback-after-digest wb-dig))))
 
 ;;; Project a `MarlinDispatchEnvelope.` into the exact 7-slot POO-free rooted vector
 ;;; consumed by `marlin-agent-core`'s `marlin_graph_engine_dispatch_vector` C-ABI:
@@ -233,6 +264,7 @@
                ((execute-branch) 'apply-steering)
                ((continue-trunk) 'converge-apex)
                ((commit-settlement) 'commit-settlement)
+               ((commit-org-writeback) 'commit-org-writeback)
                (else (.ref env 'operation))))
          (substrate (case (.ref env 'substrate-target)
                       ((sqlite-turso marlin-store) 'sqlite-turso)

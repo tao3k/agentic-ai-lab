@@ -35,5 +35,6 @@ lean_lib ContextGovernanceChain where
     `«61-org-context-obligation-fusion-and-authority-floor»,
     `«62-org-import-dag-contract-closure-and-agent-mutation»,
     `«63-org-edit-writeback-and-discharge-backed-transitions»,
+    `«64-concurrent-worktree-org-writeback-and-import-epoch-consistency»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]
