@@ -17,6 +17,10 @@
                  durable-trunk-commit-step!
                  durable-trunk-recover)
         (only-in "./org-workspace-host.ss"
+                 make-org-workspace-session-cache
+                 org-workspace-session-cache?
+                 org-workspace-session-cache-stats
+                 org-workspace-session-cache-evict!
                  open-org-workspace-session
                  commit-org-workspace-session-writeback!
                  commit-org-workspace-fleet-proposals!
@@ -46,6 +50,10 @@
       (recover-org-writeback := durable-trunk-recover-org-writeback)
       (commit-step! := durable-trunk-commit-step!)
       (recover := durable-trunk-recover)
+      (make-org-workspace-session-cache)
+      (org-workspace-session-cache?)
+      (org-workspace-session-cache-stats)
+      (org-workspace-session-cache-evict!)
       (open-org-workspace-session)
       (commit-org-workspace-session-writeback!)
       (commit-org-workspace-fleet-proposals!)

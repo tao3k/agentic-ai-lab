@@ -31,8 +31,6 @@
                  relational-solve relational-query)
         (only-in :orgize/languages/org/modules/org-elements/values
                  org-element-graph-records org-element-graph-field-of)
-        (only-in :orgize/languages/org/modules/org-elements/query
-                 make-org-element-query-context)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
                  org-source-element-graph
                  org-edit-op?
@@ -237,7 +235,6 @@
 ;;; edges from official Orgize byte spans, and the ordered list of headline IDs.
 (def (extract-org-anchor-hierarchy (org-text : :string))
   (let* ((view (org-source-element-graph org-text))
-         (_ctx (make-org-element-query-context view))
          (field-of (org-element-graph-field-of view))
          (headlines
           (list-sort (lambda (a b) (< (.ref a 'start) (.ref b 'start)))
@@ -284,7 +281,6 @@
 ;;; properties (active iff `CLAIM_STATE = "claimed-active"` and `now < heartbeat + ttl`).
 (def (extract-org-active-leases (org-text : :string) (now : :fixnum := 0))
   (let* ((view (org-source-element-graph org-text))
-         (_ctx (make-org-element-query-context view))
          (field-of (org-element-graph-field-of view))
          (headlines
           (list-sort (lambda (a b) (< (.ref a 'start) (.ref b 'start)))
@@ -597,7 +593,8 @@
       evidence: (evidence :~ list? := '())
       case-signals: (case-signals :~ list? := '())
       extra-contract-definitions: (extra-contract-definitions :~ list? := '())
-      max-proposer-role: (max-proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact))
+      max-proposer-role: (max-proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
+      before-compiled-graph: (before-compiled-graph : :t := #f))
   (let* ((canonical-path (normalize-confined-org-path "" source-path))
          (before-dig (compute-org-document-digest canonical-path before-org-text))
          (report (analyze-concurrent-org-writebacks
@@ -694,6 +691,7 @@
                         proposals)))
         (let loop ((rest ordered)
                    (cur-text before-org-text)
+                   (cur-ccg before-compiled-graph)
                    (cur-gen generation)
                    (applied-ids '())
                    (receipts-rev '())
@@ -718,7 +716,9 @@
                                cut: cut
                                evidence: evidence
                                case-signals: case-signals
-                               extra-contract-definitions: extra-contract-definitions)))
+                               extra-contract-definitions: extra-contract-definitions
+                               before-compiled-graph: before-compiled-graph
+                               after-admission-receipt: (.ref last-wb 'admission-receipt))))
               (if (not (.ref final-adm 'accepted?))
                 (.o (:: @ OrgFleetRebaseReceipt.)
                     (accepted? := #f)
@@ -782,7 +782,8 @@
                         cut: cut
                         evidence: evidence
                         case-signals: case-signals
-                        extra-contract-definitions: extra-contract-definitions)))
+                        extra-contract-definitions: extra-contract-definitions
+                        before-compiled-graph: cur-ccg)))
               (if (not (.ref wb 'accepted?))
                 (.o (:: @ OrgFleetRebaseReceipt.)
                     (accepted? := #f)
@@ -805,12 +806,15 @@
                                                       (detour-mode := 'blocker-active)
                                                       (reason := (.ref wb 'reason))
                                                       (source-path := canonical-path)))))
-                (loop (cdr rest)
-                      (.ref wb 'next-org-text)
-                      (+ cur-gen 1)
-                      (cons (.ref p 'actor-id) applied-ids)
-                      (cons wb receipts-rev)
-                      (append (reverse (.ref p 'edit-ops)) all-ops-rev)))))))))))
+                (let* ((step-adm (.ref wb 'admission-receipt))
+                       (next-ccg (and (object? step-adm) (opt-ref step-adm 'compiled-context-graph #f))))
+                  (loop (cdr rest)
+                        (.ref wb 'next-org-text)
+                        next-ccg
+                        (+ cur-gen 1)
+                        (cons (.ref p 'actor-id) applied-ids)
+                        (cons wb receipts-rev)
+                        (append (reverse (.ref p 'edit-ops)) all-ops-rev))))))))))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 5. Native `gerbil-ascent` Selective Upstream Policy Invalidation & Archive Gate
@@ -984,7 +988,8 @@
       source-resolver: (source-resolver : :t := #f)
       catalog: (catalog : :t := DefaultOrgContractCatalog)
       proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
-      evidence: (evidence :~ list? := '()))
+      evidence: (evidence :~ list? := '())
+      before-compiled-graph: (before-compiled-graph : :t := #f))
   (let* ((canonical-path (normalize-confined-org-path "" source-path))
          (before-dig (compute-org-document-digest canonical-path before-org-text))
          (claim-ops
@@ -1033,7 +1038,8 @@
        source-resolver: source-resolver
        catalog: catalog
        proposer-role: proposer-role
-       evidence: evidence))))
+       evidence: evidence
+       before-compiled-graph: before-compiled-graph))))
 
 ;;; Applies a custody handover of an actively leased anchor strictly through
 ;;; `apply-governed-org-edits`, verifying current owner or explicit endorsement.
@@ -1051,7 +1057,8 @@
       source-resolver: (source-resolver : :t := #f)
       catalog: (catalog : :t := DefaultOrgContractCatalog)
       proposer-role: (proposer-role :~ agentic-ai-lab-ai-agentic-context-trust-role? := 'observed-fact)
-      evidence: (evidence :~ list? := '()))
+      evidence: (evidence :~ list? := '())
+      before-compiled-graph: (before-compiled-graph : :t := #f))
   (let* ((canonical-path (normalize-confined-org-path "" source-path))
          (active-leases (extract-org-active-leases before-org-text now))
          (existing (find (lambda (l) (equal? (.ref l 'anchor-id) node-id)) active-leases)))
@@ -1087,4 +1094,5 @@
        source-resolver: source-resolver
        catalog: catalog
        proposer-role: proposer-role
-       evidence: evidence))))
+       evidence: evidence
+       before-compiled-graph: before-compiled-graph))))

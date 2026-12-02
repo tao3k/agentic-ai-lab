@@ -28,8 +28,6 @@
                  current-execution-progress-check)
         (only-in :orgize/languages/org/modules/org-elements/values
                  org-element-graph-records org-element-graph-field-of)
-        (only-in :orgize/languages/org/modules/org-elements/query
-                 make-org-element-query-context)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
                  org-source-element-graph
                  org-edit-op?
@@ -242,7 +240,6 @@
          ;; enforcing Slice 63 Section 1 (Owned-Document Boundary) and Section 3
          ;; (Exact Idempotent Convergence using native Org `TODO | DONE` + properties).
          (entry-view (org-source-element-graph entry-org-text))
-         (_ctx (make-org-element-query-context entry-view))
          (field-of (org-element-graph-field-of entry-view))
          (entry-headlines
           (filter (lambda (r) (equal? (.ref r 'kind) "headline"))

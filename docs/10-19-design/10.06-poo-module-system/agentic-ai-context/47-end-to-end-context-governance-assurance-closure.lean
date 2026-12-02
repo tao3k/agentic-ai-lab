@@ -29,6 +29,7 @@ import «65-journal-org-atomic-writeback-and-cold-recovery»
 import «66-org-context-session-fleet-workspace-host»
 import «67-json-wire-decoder-and-cross-language-host-boundary»
 import «68-persistent-jsonl-host-session-isolation»
+import «69-incremental-subtree-contract-and-session-cache»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -268,6 +269,7 @@ structure QuintBoundaryGuardFlags where
   fleetCommitAndSessionWireSound : Bool
   crossLanguageWireBoundarySound : Bool
   persistentJsonlHostSessionSound : Bool
+  incrementalSubtreeAndCacheSound : Bool
 
 def projectToQuintGuardFlags {HId Payload Digest : Type}
     (omittedIds : List HId)
@@ -372,6 +374,19 @@ def projectToQuintGuardFlags {HId Payload Digest : Type}
       { respId := 7, exitCode := 0, ok := true, actionAuthorized := true } with
      | .error (.wireError .authorityEscalationBlocked) => true
      | _ => false)
+  incrementalSubtreeAndCacheSound :=
+    (IncrementalSubtreeContractAndSessionCache.lookupUnitContractMemo
+      [{ key := { contractDigest := 1, todoDirectivesDigest := 2, scopeUnitDigest := 3 },
+         passed := true, resultDigest := 99 }]
+      { contractDigest := 1, todoDirectivesDigest := 2, scopeUnitDigest := 4 }).isNone &&
+    !(IncrementalSubtreeContractAndSessionCache.canReuseBaseline (some 10) 11) &&
+    (IncrementalSubtreeContractAndSessionCache.lookupVerifiedSessionCache
+      [{ key := { workspaceRoot := "ws-a", entryPath := "work.org", paramsDigest := 1 },
+         orderedFileDigests := [("work.org", 42)],
+         sessionDigest := 77,
+         actionAuthorized := false }]
+      (fun _ _ => some 43)
+      { workspaceRoot := "ws-a", entryPath := "work.org", paramsDigest := 1 }).isNone
 
 theorem leanToQuintBoundaryQuotient_sound {HId Payload Digest : Type}
     (omittedIds : List HId)
@@ -405,7 +420,8 @@ theorem leanToQuintBoundaryQuotient_sound {HId Payload Digest : Type}
     q.dualWriteRecoverySound = true ∧
     q.fleetCommitAndSessionWireSound = true ∧
     q.crossLanguageWireBoundarySound = true ∧
-    q.persistentJsonlHostSessionSound = true := by
+    q.persistentJsonlHostSessionSound = true ∧
+    q.incrementalSubtreeAndCacheSound = true := by
   dsimp [projectToQuintGuardFlags]
   refine ⟨omissionFlag_true_iff_nonempty_gap omittedIds, beq_iff_eq, ?_, rfl,
           ScopedDetourFunflowConcurrentContext.pureCAS_admitted_without_exhaustiveness,
@@ -416,6 +432,7 @@ theorem leanToQuintBoundaryQuotient_sound {HId Payload Digest : Type}
             ([] : List (Nat × Nat)) 1 1 rfl,
           by simp [YuanxuC4ProfileConvergence.explicitVeto_dominates_implied],
           by simp [DurableWorkEngineCoreChallenge.unclosedAttempt_blocks_autoArchive_fail_closed],
+          rfl,
           rfl,
           rfl,
           rfl,

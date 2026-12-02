@@ -24,9 +24,22 @@
         (only-in :std/list/list any every find filter filter-map delete-duplicates/hash)
         (only-in :std/string/misc string-trim string-prefix?)
         (only-in :orgize/languages/org/modules/org-elements/values
-                 org-element-graph-records org-element-graph-field-of)
+                 make-org-element-graph-view
+                 org-element-graph-records
+                 org-element-graph-id-of
+                 org-element-graph-parent-of
+                 org-element-graph-kind-of
+                 org-element-graph-field-of
+                 org-element-query-node-kind
+                 org-element-query-relation
+                 org-element-query-target
+                 org-element-query-groups
+                 org-element-clause-kind
+                 org-element-clause-name
+                 org-element-clause-value
+                 org-element-clause-match)
         (only-in :orgize/languages/org/modules/org-elements/query
-                 make-org-element-query-context org-local-path-occurrence?)
+                 org-local-path-occurrence?)
         (only-in :orgize/languages/org/modules/org-contract/source
                  org-source-contract-definitions)
         (only-in :orgize/languages/org/modules/org-contract/evaluation
@@ -36,8 +49,16 @@
                  org-contract-definition-scope
                  org-contract-definition-assertions
                  org-contract-assertion-id
+                 org-contract-assertion-severity
+                 org-contract-assertion-bindings
+                 org-contract-assertion-query
+                 org-contract-assertion-expectation
                  org-contract-assertion-message
                  org-contract-assertion-fix
+                 org-contract-binding-name
+                 org-contract-binding-query
+                 org-contract-expectation-operator
+                 org-contract-expectation-count
                  org-contract-result-assertion-id
                  org-contract-result-passed?)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
@@ -52,6 +73,8 @@
         org-import-graph?
         normalize-confined-org-path
         extract-org-import-refs
+        org-contract-definition-root-header-only?
+        org-contract-memo-stats
         evaluate-org-document-contracts
         make-memory-org-source-resolver
         resolve-org-import-graph)
@@ -179,13 +202,19 @@
               (loop (cdr rest) (cdr stack)))
              (else (loop (cdr rest) (cons seg stack))))))))))
 
+(def (assert-org-element-graph-view! view)
+  (unless (and (object? view)
+               (.slot? view 'kind)
+               (eq? (.ref view 'kind) 'org-element-graph-view))
+    (error "Expected admitted OrgElementGraphView" view)))
+
 ;;; Extracts ALL declarative Org file-path references from an Orgize-parsed
 ;;; `org-source-element-graph` using ONLY native parser-owned records:
 ;;;   - `:IMPORT_ORG:` (root or section property, comma-separated)
 ;;;   - `:CONTRACT_FILE:` (root or section property, comma-separated)
 ;;;   - `#+INCLUDE:` (native Orgize `keyword` with `include-path` / `include-unclosed-path`)
 (def (extract-org-import-refs (source-path : :string) view)
-  (make-org-element-query-context view)
+  (assert-org-element-graph-view! view)
   (let* ((field-of (org-element-graph-field-of view))
          (records (list-sort (lambda (a b) (< (.ref a 'start) (.ref b 'start)))
                              (org-element-graph-records view)))
@@ -231,6 +260,172 @@
      records)
     (reverse refs)))
 
+;;; ---------------------------------------------------------------------------
+;;; Sound Subtree & Root-Header Graph-View Projection + Unit Contract Memo
+;;; (Lean 4 Slice 69 Section 1)
+;;; ---------------------------------------------------------------------------
+
+(def (org-document-todo-directives view)
+  (let ((field-of (org-element-graph-field-of view))
+        (kind-of (org-element-graph-kind-of view)))
+    (filter-map
+     (lambda (r)
+       (and (equal? (kind-of r) "keyword")
+            (let ((k (field-of r "key"))
+                  (v (field-of r "value")))
+              (and (string? k)
+                   (string? v)
+                   (or (string-ci=? k "TODO")
+                       (string-ci=? k "SEQ_TODO")
+                       (string-ci=? k "TYP_TODO"))
+                   v))))
+     (org-element-graph-records view))))
+
+(def (canonical-org-query-sexp q)
+  (list (org-element-query-node-kind q)
+        (org-element-query-relation q)
+        (org-element-query-target q)
+        (map (lambda (grp)
+               (map (lambda (cl)
+                      (list (org-element-clause-kind cl)
+                            (org-element-clause-name cl)
+                            (org-element-clause-value cl)
+                            (org-element-clause-match cl)))
+                    grp))
+             (org-element-query-groups q))))
+
+(def (org-contract-definition-digest def-obj) => :string
+  (let ((s (digest
+            (list 'org-contract-def.v1
+                  (org-contract-definition-id def-obj)
+                  (org-contract-definition-scope def-obj)
+                  (map (lambda (a)
+                         (list (org-contract-assertion-id a)
+                               (org-contract-assertion-severity a)
+                               (map (lambda (b)
+                                      (list (org-contract-binding-name b)
+                                            (canonical-org-query-sexp (org-contract-binding-query b))))
+                                    (org-contract-assertion-bindings a))
+                               (canonical-org-query-sexp (org-contract-assertion-query a))
+                               (org-contract-expectation-operator (org-contract-assertion-expectation a))
+                               (org-contract-expectation-count (org-contract-assertion-expectation a))
+                               (org-contract-assertion-message a)
+                               (org-contract-assertion-fix a)))
+                       (org-contract-definition-assertions def-obj))))))
+    (using (s : :string) s)))
+
+;;; Static Fail-Closed classifier (Lean 4 Slice 69 Section 1):
+;;; Returns `#t` ONLY when a `document`-scoped contract's bindings and assertion
+;;; queries inspect strictly non-headline root records via `'at` / `'child-of`
+;;; chains rooted at `'scope`. Any `'any`, `'descendant-of`, or headline/section
+;;; node kind returns `#f` and evaluates against the full document view.
+(def (org-contract-definition-root-header-only? def-obj) => :boolean
+  (and (eq? (org-contract-definition-scope def-obj) 'document)
+       (every
+        (lambda (a)
+          (let loop ((bs (org-contract-assertion-bindings a))
+                     (allowed '(scope)))
+            (if (null? bs)
+              (let ((q (org-contract-assertion-query a)))
+                (and (memq (org-element-query-relation q) '(at child-of))
+                     (not (member (org-element-query-node-kind q)
+                                  '("headline" "inlinetask" "section")))
+                     (and (member (org-element-query-target q) allowed) #t)))
+              (let* ((b (car bs))
+                     (q (org-contract-binding-query b)))
+                (and (memq (org-element-query-relation q) '(at child-of))
+                     (not (member (org-element-query-node-kind q)
+                                  '("headline" "inlinetask" "section")))
+                     (and (member (org-element-query-target q) allowed) #t)
+                     (loop (cdr bs) (cons (org-contract-binding-name b) allowed)))))))
+        (org-contract-definition-assertions def-obj))))
+
+(def (record-canonical-fields-alist r)
+  (let ((ftbl (and (object? r) (.slot? r 'fields) (.ref r 'fields))))
+    (if (hash-table? ftbl)
+      (let ((pairs '()))
+        (hash-for-each (lambda (k v) (set! pairs (cons (cons k v) pairs))) ftbl)
+        (list-sort (lambda (a b) (string<? (car a) (car b))) pairs))
+      '())))
+
+(def (canonical-projected-records-digest sub-recs id-of parent-of kind-of) => :string
+  (let ((id->rel (make-hash-table))
+        (idx 0))
+    (for-each
+     (lambda (r)
+       (hash-put! id->rel (id-of r) idx)
+       (set! idx (+ idx 1)))
+     sub-recs)
+    (let ((s (digest
+              (list 'org-projected-unit.v1
+                    (map (lambda (r)
+                           (let ((p (parent-of r)))
+                             (list (hash-get id->rel (id-of r))
+                                   (and p (hash-get id->rel p))
+                                   (kind-of r)
+                                   (record-canonical-fields-alist r))))
+                         sub-recs)))))
+      (using (s : :string) s))))
+
+(def (project-org-subtree-view view root-id by-id by-parent)
+  (let* ((recs (org-element-graph-records view))
+         (id-of (org-element-graph-id-of view))
+         (parent-of (org-element-graph-parent-of view))
+         (kind-of (org-element-graph-kind-of view))
+         (field-of (org-element-graph-field-of view))
+         (kept (make-hash-table)))
+    (let walk ((nid root-id))
+      (when (and (hash-get by-id nid) (not (hash-get kept nid)))
+        (hash-put! kept nid #t)
+        (for-each (lambda (ch) (walk (id-of ch))) (or (hash-get by-parent nid) '()))))
+    (let* ((sub-recs (filter (lambda (r) (hash-get kept (id-of r))) recs))
+           (sub-parent-of (lambda (r) (if (equal? (id-of r) root-id) #f (parent-of r))))
+           (sub-view (make-org-element-graph-view sub-recs id-of sub-parent-of kind-of field-of))
+           (unit-dig (canonical-projected-records-digest sub-recs id-of sub-parent-of kind-of)))
+      (values sub-view unit-dig))))
+
+(def (project-org-root-header-view view by-id by-parent)
+  (let* ((recs (org-element-graph-records view))
+         (id-of (org-element-graph-id-of view))
+         (parent-of (org-element-graph-parent-of view))
+         (kind-of (org-element-graph-kind-of view))
+         (field-of (org-element-graph-field-of view))
+         (kept (make-hash-table)))
+    (let walk ((nid 0))
+      (when (and (hash-get by-id nid) (not (hash-get kept nid)))
+        (hash-put! kept nid #t)
+        (for-each
+         (lambda (ch)
+           (unless (member (kind-of ch) '("headline" "inlinetask" "section"))
+             (walk (id-of ch))))
+         (or (hash-get by-parent nid) '()))))
+    (let* ((sub-recs (filter (lambda (r) (hash-get kept (id-of r))) recs))
+           (sub-view (make-org-element-graph-view sub-recs id-of parent-of kind-of field-of))
+           (unit-dig (canonical-projected-records-digest sub-recs id-of parent-of kind-of)))
+      (values sub-view unit-dig))))
+
+(def +org-unit-contract-eval-memo-limit+ 512)
+(def *org-unit-contract-eval-memo* (make-hash-table))
+(def *org-unit-contract-eval-hits* 0)
+(def *org-unit-contract-eval-misses* 0)
+
+(def (org-unit-contract-memo-get (key : :string))
+  (let ((hit (hash-get *org-unit-contract-eval-memo* key)))
+    (when hit
+      (set! *org-unit-contract-eval-hits* (+ *org-unit-contract-eval-hits* 1)))
+    hit))
+
+(def (org-unit-contract-memo-put! (key : :string) val)
+  (when (>= (hash-length *org-unit-contract-eval-memo*) +org-unit-contract-eval-memo-limit+)
+    (hash-clear! *org-unit-contract-eval-memo*))
+  (hash-put! *org-unit-contract-eval-memo* key val))
+
+(def (org-contract-memo-stats)
+  (list (cons 'file-memo-entries (hash-length *org-contract-eval-memo*))
+        (cons 'unit-memo-entries (hash-length *org-unit-contract-eval-memo*))
+        (cons 'unit-memo-hits *org-unit-contract-eval-hits*)
+        (cons 'unit-memo-misses *org-unit-contract-eval-misses*)))
+
 ;;; Evaluates ALL applicable Orgize `:org-contract` definitions (local inline +
 ;;; imported `:CONTRACT_FILE:` / `:IMPORT_ORG:` contracts) and enforces strict
 ;;; `:CONTRACT_REF:` resolution (Fail-Closed).
@@ -240,9 +435,14 @@
       (external-contract-defs :~ list? := '())
       (strict-contract-ref? : :boolean := #t)
       (evaluate-local-definitions? : :boolean := #t))
-  (make-org-element-query-context view)
+  (assert-org-element-graph-view! view)
   (let* ((field-of (org-element-graph-field-of view))
+         (id-of (org-element-graph-id-of view))
+         (parent-of (org-element-graph-parent-of view))
          (records (org-element-graph-records view))
+         (todo-directives (org-document-todo-directives view))
+         (by-id (make-hash-table))
+         (by-parent (make-hash-table))
          (local-defs (org-source-contract-definitions view))
          ;; Deduplicate identical contract IDs from diamond imports while
          ;; preserving every distinct contract definition cleanly.
@@ -252,7 +452,15 @@
          (seen-ids (make-hash-table))
          (combined-defs '())
          (eval-seen-ids (make-hash-table))
-         (eval-defs '()))
+         (eval-defs '())
+         (cached-root-proj #f))
+    (for-each
+     (lambda (r)
+       (hash-put! by-id (id-of r) r)
+       (let ((p (parent-of r)))
+         (when p
+           (hash-put! by-parent p (cons r (or (hash-get by-parent p) '()))))))
+     records)
     (for-each
      (lambda (d)
        (let ((cid (org-contract-definition-id d)))
@@ -288,6 +496,9 @@
          (let* ((cid (org-contract-definition-id def-obj))
                 (scope (org-contract-definition-scope def-obj))
                 (assertions (org-contract-definition-assertions def-obj))
+                (def-digest (org-contract-definition-digest def-obj))
+                (root-header-only? (and (eq? scope 'document)
+                                        (org-contract-definition-root-header-only? def-obj)))
                 (is-local? (and (memq def-obj local-defs) #t))
                 (targets
                  (if (eq? scope 'document)
@@ -308,37 +519,64 @@
            (for-each
             (lambda (target-id)
               (when (not (= target-id 0))
-                (let* ((trec (find (lambda (e) (equal? (.ref e 'id) target-id)) records))
+                (let* ((trec (hash-get by-id target-id))
                        (sid (and trec (field-of trec "property:ID"))))
                   (unless (and (string? sid) (not (string-empty? (string-trim sid))))
                     (error "Addressed Org Contract subtree lacks stable :ID:" source-path cid target-id))))
-              (let ((res-list (org-contract-evaluate-definition def-obj view target-id)))
-                (for-each
-                 (lambda (res)
-                   (let* ((aid (org-contract-result-assertion-id res))
-                          (ok? (org-contract-result-passed? res))
-                          (adecl (find (lambda (a) (equal? (org-contract-assertion-id a) aid)) assertions))
-                          (msg (or (and adecl (org-contract-assertion-message adecl))
-                                   (string-append "Org Contract assertion failed: " aid)))
-                          (fix (or (and adecl (org-contract-assertion-fix adecl))
-                                   "Update the Org document to satisfy the contract assertion.")))
-                     (set! all-results
-                       (cons (.o (source-path)
-                                 (contract-id := cid)
-                                 (scope-id := target-id)
-                                 (assertion-id := aid)
-                                 (passed? := ok?))
-                             all-results))
-                     (unless ok?
-                       (set! failures
+              ;; Project subtree / root-header view and check unit content-addressed memo
+              ;; (Lean 4 Slice 69 Section 1: 100% sound projection + strict invalidation).
+              (let-values (((eval-view unit-memo-key)
+                            (cond
+                             ((eq? scope 'subtree)
+                              (let-values (((sv udig) (project-org-subtree-view view target-id by-id by-parent)))
+                                (values sv (digest (list 'org-unit-contract-eval.v1
+                                                         def-digest todo-directives udig)))))
+                             (root-header-only?
+                              (unless cached-root-proj
+                                (let-values (((rv rdig) (project-org-root-header-view view by-id by-parent)))
+                                  (set! cached-root-proj (cons rv rdig))))
+                              (values (car cached-root-proj)
+                                      (digest (list 'org-unit-contract-eval.v1
+                                                    def-digest todo-directives (cdr cached-root-proj)))))
+                             (else
+                              (values view #f)))))
+                (let* ((cached-res (and unit-memo-key (org-unit-contract-memo-get unit-memo-key)))
+                       (res-list
+                        (if cached-res
+                          cached-res
+                          (begin
+                            (set! *org-unit-contract-eval-misses*
+                              (+ *org-unit-contract-eval-misses* 1))
+                            (let ((live-res (org-contract-evaluate-definition def-obj eval-view target-id)))
+                              (when (and unit-memo-key (every org-contract-result-passed? live-res))
+                                (org-unit-contract-memo-put! unit-memo-key live-res))
+                              live-res)))))
+                  (for-each
+                   (lambda (res)
+                     (let* ((aid (org-contract-result-assertion-id res))
+                            (ok? (org-contract-result-passed? res))
+                            (adecl (find (lambda (a) (equal? (org-contract-assertion-id a) aid)) assertions))
+                            (msg (or (and adecl (org-contract-assertion-message adecl))
+                                     (string-append "Org Contract assertion failed: " aid)))
+                            (fix (or (and adecl (org-contract-assertion-fix adecl))
+                                     "Update the Org document to satisfy the contract assertion.")))
+                       (set! all-results
                          (cons (.o (source-path)
                                    (contract-id := cid)
                                    (scope-id := target-id)
                                    (assertion-id := aid)
-                                   (message := msg)
-                                   (fix-hint := fix))
-                               failures)))))
-                 res-list)))
+                                   (passed? := ok?))
+                               all-results))
+                       (unless ok?
+                         (set! failures
+                           (cons (.o (source-path)
+                                     (contract-id := cid)
+                                     (scope-id := target-id)
+                                     (assertion-id := aid)
+                                     (message := msg)
+                                     (fix-hint := fix))
+                                 failures)))))
+                   res-list))))
             targets)))
        eval-defs)
       (let ((passed? (null? failures)))

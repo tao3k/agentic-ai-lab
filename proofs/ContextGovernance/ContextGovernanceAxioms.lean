@@ -29,6 +29,7 @@ import «65-journal-org-atomic-writeback-and-cold-recovery»
 import «66-org-context-session-fleet-workspace-host»
 import «67-json-wire-decoder-and-cross-language-host-boundary»
 import «68-persistent-jsonl-host-session-isolation»
+import «69-incremental-subtree-contract-and-session-cache»
 import «47-end-to-end-context-governance-assurance-closure»
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -67,6 +68,7 @@ run_cmd do
     `OrgContextSessionFleetHost,
     `JsonWireCrossLanguageHostBoundary,
     `PersistentJsonlHostSessionIsolation,
+    `IncrementalSubtreeContractAndSessionCache,
     `EndToEndContextGovernanceClosure
   ]
   let mut declCount : Nat := 0

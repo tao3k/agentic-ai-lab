@@ -17,6 +17,8 @@
         (only-in :std/string/misc string-contains)
         (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
         (only-in :tao3k/agentic-ai-lab/modules/graph-engine/features/sqlite-turso/org-workspace-host
+                 make-org-workspace-session-cache
+                 org-workspace-session-cache-stats
                  decode-json-trust-role
                  decode-json-evidence-fact
                  decode-json-org-edit-op
@@ -393,4 +395,114 @@
           (check stop-bye => #t)
           (check (hash-ref j-bye "id") => "r-3")
           (check (hash-ref j-bye "exit_code") => 0)
-          (check (hash-ref j-bye "ok") => #t))))))
+          (check (hash-ref j-bye "ok") => #t))))
+
+    (yuanxu-test-case "5. Stage 10 multi-workspace verified session cache, external disk-drift invalidation & unit memo"
+      (let* ((ws-a (copy-s8-workspace! "cache-a"))
+             (ws-b (copy-s8-workspace! "cache-b"))
+             (db-a (path-expand "s10-a.sqlite" ws-a))
+             (cache (make-org-workspace-session-cache))
+             (rpc (lambda (req-tbl)
+                    (let-values (((stop? raw)
+                                  (org-workspace-host-handle-json-request
+                                   (json->string req-tbl)
+                                   session-cache: cache)))
+                      (values stop? (parse-json-hash raw))))))
+        (dynamic-wind
+          void
+          (lambda ()
+            ;; 5a. Cold inspect on ws-a, then warm Tier-1 hit on ws-a, then Tier-2 hit on new signals!
+            (let-values (((_s1 f1) (rpc (list->hash-table
+                                         (list (cons "id" "c-1") (cons "command" "inspect")
+                                               (cons "workspace_root" ws-a)
+                                               (cons "entry_path" "work/phased-stage-delivery.org")))))
+                         ((_s2 f2) (rpc (list->hash-table
+                                         (list (cons "id" "c-2") (cons "command" "inspect")
+                                               (cons "workspace_root" ws-a)
+                                               (cons "entry_path" "work/phased-stage-delivery.org")))))
+                         ((_s3 f3) (rpc (list->hash-table
+                                         (list (cons "id" "c-3") (cons "command" "inspect")
+                                               (cons "workspace_root" ws-a)
+                                               (cons "entry_path" "work/phased-stage-delivery.org")
+                                               (cons "case_signals" '("formal-verification")))))))
+              (check (hash-ref f1 "ok") => #t)
+              (check (hash-ref f2 "ok") => #t)
+              (check (hash-ref f3 "ok") => #t)
+              (check (hash-ref (hash-ref f2 "result") "entry-doc-digest")
+                     => (hash-ref (hash-ref f1 "result") "entry-doc-digest"))
+              (let-values (((_st fst) (rpc (list->hash-table '(("id" . "st-1") ("command" . "cache-stats"))))))
+                (let ((st (hash-ref fst "result")))
+                  (check (hash-ref st "ok") => #t)
+                  (check (hash-ref st "action_authorized") => #f)
+                  (check (>= (hash-ref st "session_hits") 1) => #t)
+                  (check (>= (hash-ref st "compiled_hits") 1) => #t)))
+
+              ;; 5b. Mutate ONE headline on ws-a via claim -> unit contract memo hits on untouched subtrees/root-header!
+              (let* ((st-pre (org-workspace-session-cache-stats cache))
+                     (unit-hits-pre (hash-ref st-pre "unit_memo_hits")))
+                (let-values (((_sc fc) (rpc (list->hash-table
+                                             (list (cons "id" "cl-1") (cons "command" "claim")
+                                                   (cons "workspace_root" ws-a)
+                                                   (cons "entry_path" "work/phased-stage-delivery.org")
+                                                   (cons "journal_db" db-a)
+                                                   (cons "node_id" "gate-stage-architecture")
+                                                   (cons "actor_id" "agent/s10")
+                                                   (cons "now" 10) (cons "ttl" 300))))))
+                  (check (hash-ref fc "ok") => #t)
+                  (let ((st-post (org-workspace-session-cache-stats cache)))
+                    (check (> (hash-ref st-post "unit_memo_hits") unit-hits-pre) => #t))))
+
+              ;; 5c. Populate ws-b in the same multiplexed daemon cache
+              (let-values (((_sb1 fb1) (rpc (list->hash-table
+                                             (list (cons "id" "b-1") (cons "command" "inspect")
+                                                   (cons "workspace_root" ws-b)
+                                                   (cons "entry_path" "work/phased-stage-delivery.org")))))
+                           ((_sb2 fb2) (rpc (list->hash-table
+                                             (list (cons "id" "b-2") (cons "command" "inspect")
+                                                   (cons "workspace_root" ws-b)
+                                                   (cons "entry_path" "work/phased-stage-delivery.org"))))))
+                (check (hash-ref fb1 "ok") => #t)
+                (check (hash-ref fb2 "ok") => #t)
+
+                ;; 5d. External out-of-band disk edit on ws-a forces cache miss on ws-a while ws-b stays cached!
+                (let* ((a-file (path-expand "work/phased-stage-delivery.org" ws-a))
+                       (orig-a (read-file-string a-file)))
+                  (let-values (((_sa0 fa0) (rpc (list->hash-table
+                                                 (list (cons "id" "a-0") (cons "command" "inspect")
+                                                       (cons "workspace_root" ws-a)
+                                                       (cons "entry_path" "work/phased-stage-delivery.org"))))))
+                    (let ((dig-before (hash-ref (hash-ref fa0 "result") "entry-doc-digest"))
+                          (ev-before (hash-ref (org-workspace-session-cache-stats cache) "evictions"))
+                          (hits-before (hash-ref (org-workspace-session-cache-stats cache) "session_hits")))
+                      (write-text-file! a-file (string-append orig-a "\n# external-oob-edit\n"))
+                      (let-values (((_sa1 fa1) (rpc (list->hash-table
+                                                     (list (cons "id" "a-1") (cons "command" "inspect")
+                                                           (cons "workspace_root" ws-a)
+                                                           (cons "entry_path" "work/phased-stage-delivery.org")))))
+                                   ((_sb3 fb3) (rpc (list->hash-table
+                                                     (list (cons "id" "b-3") (cons "command" "inspect")
+                                                           (cons "workspace_root" ws-b)
+                                                           (cons "entry_path" "work/phased-stage-delivery.org"))))))
+                        (check (hash-ref fa1 "ok") => #t)
+                        (check (not (equal? (hash-ref (hash-ref fa1 "result") "entry-doc-digest") dig-before)) => #t)
+                        (check (> (hash-ref (org-workspace-session-cache-stats cache) "evictions") ev-before) => #t)
+                        ;; ws-b hit Tier-1 cleanly despite ws-a drift!
+                        (check (hash-ref fb3 "ok") => #t)
+                        (check (> (hash-ref (org-workspace-session-cache-stats cache) "session_hits") hits-before) => #t)
+
+                        ;; 5e. Selective evict-cache on ws-a leaves ws-b untouched!
+                        (let ((hits-before-ev (hash-ref (org-workspace-session-cache-stats cache) "session_hits")))
+                          (let-values (((_sev fev) (rpc (list->hash-table
+                                                         (list (cons "id" "ev-a") (cons "command" "evict-cache")
+                                                               (cons "workspace_root" ws-a)))))
+                                       ((_sb4 fb4) (rpc (list->hash-table
+                                                         (list (cons "id" "b-4") (cons "command" "inspect")
+                                                               (cons "workspace_root" ws-b)
+                                                               (cons "entry_path" "work/phased-stage-delivery.org"))))))
+                            (check (hash-ref fev "ok") => #t)
+                            (check (> (hash-ref (hash-ref fev "result") "evicted") 0) => #t)
+                            (check (hash-ref fb4 "ok") => #t)
+                            (check (> (hash-ref (org-workspace-session-cache-stats cache) "session_hits") hits-before-ev) => #t))))))))))
+          (lambda ()
+            (delete-tree! ws-a)
+            (delete-tree! ws-b)))))))

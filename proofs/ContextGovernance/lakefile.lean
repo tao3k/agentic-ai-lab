@@ -40,5 +40,6 @@ lean_lib ContextGovernanceChain where
     `«66-org-context-session-fleet-workspace-host»,
     `«67-json-wire-decoder-and-cross-language-host-boundary»,
     `«68-persistent-jsonl-host-session-isolation»,
+    `«69-incremental-subtree-contract-and-session-cache»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]

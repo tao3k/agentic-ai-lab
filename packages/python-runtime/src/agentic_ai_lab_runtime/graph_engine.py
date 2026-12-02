@@ -52,6 +52,8 @@ from ._graph_engine_topology_types import (
     SubordinateBranchSpec,
 )
 from ._org_context_host import (
+    OrgBoundWorkspaceHandle,
+    OrgCacheStats,
     OrgEditOpSpec,
     OrgEvidenceSpec,
     OrgFleetProposalSpec,
@@ -82,6 +84,8 @@ __all__ = [
     "GraphEngineRuntime",
     "JournalHandoffIntent",
     "MemoryTaskActorIndexStore",
+    "OrgBoundWorkspaceHandle",
+    "OrgCacheStats",
     "OrgEditOpSpec",
     "OrgEvidenceSpec",
     "OrgFleetProposalSpec",

@@ -629,6 +629,22 @@
               (entry (and (list? pairs) (assoc canonical-path pairs))))
          (and entry (equal? (cdr entry) entry-text)))))
 
+(def (admission-receipt-matches-after-text?
+      adm
+      (canonical-path : :string)
+      (after-org-text : :string)
+      (evidence :~ list?)
+      (extra-contract-definitions :~ list?)) => :boolean
+  (and (agent-org-admission-receipt? adm)
+       (eq? (.ref adm 'accepted?) #t)
+       (null? extra-contract-definitions)
+       (equal? (.ref adm 'source-path) canonical-path)
+       (org-import-graph? (.ref adm 'import-graph))
+       (fused-reconcile-disclosure? (.ref adm 'fused-disclosure))
+       (let ((ccg (.ref adm 'compiled-context-graph)))
+         (and (compiled-graph-matches-entry-text? ccg canonical-path after-org-text)
+              (equal? (.ref (.ref ccg 'obligation-graph) 'evidence) evidence)))))
+
 ;;; Admits an Agent-proposed modification `(before-org-text -> after-org-text)`
 ;;; enforcing universal Org Contract confirmation AND Slice 62's monotonic
 ;;; anti-downgrade invariants parameterized by `proposer-role`.
@@ -645,7 +661,8 @@
       evidence: (evidence :~ list? := '())
       case-signals: (case-signals :~ list? := '())
       extra-contract-definitions: (extra-contract-definitions :~ list? := '())
-      before-compiled-graph: (before-compiled-graph : :t := #f))
+      before-compiled-graph: (before-compiled-graph : :t := #f)
+      after-admission-receipt: (after-admission-receipt : :t := #f))
   (let* ((canonical-path (normalize-confined-org-path "" source-path))
          (reuse-before?
           (compiled-graph-matches-entry-text? before-compiled-graph canonical-path before-org-text))
@@ -684,18 +701,25 @@
           (compiled-context-graph := #f)
           (fused-disclosure := #f)
           (diagnostics := (.ref before-res 'diagnostics)))
-      (let ((after-res
-             (admit-agent-org-document
-              source-path after-org-text
-              source-resolver: source-resolver
-              catalog: catalog
-              proposer-role: proposer-role
-              allow-stage1-repair?: allow-stage1-repair?
-              generation: (+ generation 1)
-              cut: (+ cut 1)
-              evidence: evidence
-              case-signals: case-signals
-              extra-contract-definitions: extra-contract-definitions)))
+      (let* ((reuse-after?
+              (and (not allow-stage1-repair?)
+                   (admission-receipt-matches-after-text?
+                    after-admission-receipt canonical-path after-org-text
+                    evidence extra-contract-definitions)))
+             (after-res
+              (if reuse-after?
+                after-admission-receipt
+                (admit-agent-org-document
+                 source-path after-org-text
+                 source-resolver: source-resolver
+                 catalog: catalog
+                 proposer-role: proposer-role
+                 allow-stage1-repair?: allow-stage1-repair?
+                 generation: (+ generation 1)
+                 cut: (+ cut 1)
+                 evidence: evidence
+                 case-signals: case-signals
+                 extra-contract-definitions: extra-contract-definitions))))
         (if (not (.ref after-res 'accepted?))
           after-res
           (let* ((before-ig (.ref before-res 'import-graph))
@@ -712,7 +736,9 @@
                               after-frontier))
                  (before-ids (map (lambda (o) (.ref o 'obligation-id)) (.ref before-og 'obligations)))
                  (added-ids (filter (lambda (id) (not (member id before-ids)))
-                                    (map (lambda (o) (.ref o 'obligation-id)) (.ref after-og 'obligations)))))
+                                    (map (lambda (o) (.ref o 'obligation-id)) (.ref after-og 'obligations))))
+                 (after-doc-dig (or (opt-ref after-res 'document-digest #f)
+                                    (digest (list 'agent-org-doc.v1 canonical-path after-org-text)))))
             (if (pair? violations)
               (.o (:: @ AgentOrgAdmissionReceipt.)
                   (accepted? := #f)
@@ -725,7 +751,7 @@
                   (fused-disclosure := #f)
                   (diagnostics := "Agent Org mutation violated monotonic anti-downgrade governance invariants")
                   (before-digest := (.ref before-res 'document-digest))
-                  (after-digest := (.ref after-res 'document-digest)))
+                  (after-digest := after-doc-dig))
               (.o (:: @ AgentOrgAdmissionReceipt.)
                   (accepted? := #t)
                   (reason := 'agent-org-mutation-admitted)
@@ -738,4 +764,4 @@
                   (diagnostics := #f)
                   (added-obligation-ids := added-ids)
                   (before-digest := (.ref before-res 'document-digest))
-                  (after-digest := (.ref after-res 'document-digest))))))))))
+                  (after-digest := after-doc-dig)))))))))

@@ -225,6 +225,24 @@ class OrgUpstreamSweepResult:
     action_authorized: Literal[False] = False
 
 
+@dataclass(frozen=True, slots=True)
+class OrgCacheStats:
+    """Live telemetry from the warm `serve-stdio` content-verified session & unit memo cache."""
+
+    ok: bool
+    session_entries: int
+    compiled_entries: int
+    session_hits: int
+    compiled_hits: int
+    misses: int
+    evictions: int
+    file_memo_entries: int
+    unit_memo_entries: int
+    unit_memo_hits: int
+    unit_memo_misses: int
+    action_authorized: Literal[False] = False
+
+
 def validate_host_wire_response(
     exit_code: int, payload: Mapping[str, Any], *, expect_session_schema: bool = False
 ) -> bool:
@@ -450,6 +468,54 @@ class OrgWorkspaceClient:
     def ping(self) -> bool:
         exit_code, result = self._invoke_rpc({"command": "ping"})
         return exit_code == 0 and bool(result.get("ready", False))
+
+    def cache_stats(self) -> OrgCacheStats:
+        """Queries live Tier-1/Tier-2 session cache & Orgize unit contract memo telemetry."""
+        exit_code, result = self._invoke_rpc({"command": "cache-stats"})
+        ok = validate_host_wire_response(exit_code, result)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-cache-stats-rejected:{result.get('error', 'unknown')}"
+            )
+        return OrgCacheStats(
+            ok=True,
+            session_entries=int(result.get("session_entries", 0)),
+            compiled_entries=int(result.get("compiled_entries", 0)),
+            session_hits=int(result.get("session_hits", 0)),
+            compiled_hits=int(result.get("compiled_hits", 0)),
+            misses=int(result.get("misses", 0)),
+            evictions=int(result.get("evictions", 0)),
+            file_memo_entries=int(result.get("file_memo_entries", 0)),
+            unit_memo_entries=int(result.get("unit_memo_entries", 0)),
+            unit_memo_hits=int(result.get("unit_memo_hits", 0)),
+            unit_memo_misses=int(result.get("unit_memo_misses", 0)),
+            action_authorized=False,
+        )
+
+    def evict_cache(self, workspace_root: str | Path | None = None) -> int:
+        """Evicts cached sessions for one workspace (isolated) or globally across the daemon."""
+        req: dict[str, Any] = {"command": "evict-cache"}
+        if workspace_root is not None:
+            req["workspace_root"] = str(workspace_root)
+        exit_code, result = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, result)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-evict-cache-rejected:{result.get('error', 'unknown')}"
+            )
+        return int(result.get("evicted", 0))
+
+    def for_workspace(
+        self,
+        workspace_root: str | Path,
+        journal_db: str | Path | None = None,
+    ) -> OrgBoundWorkspaceHandle:
+        """Returns a lightweight workspace-bound handle sharing this warm daemon process."""
+        return OrgBoundWorkspaceHandle(
+            client=self,
+            workspace_root=Path(workspace_root),
+            journal_db=Path(journal_db) if journal_db is not None else None,
+        )
 
     def send_raw_rpc_line(self, raw_line: str) -> dict[str, Any]:
         """Sends one raw line to an open `serve-stdio` host (for fault-isolation tests)."""
@@ -829,3 +895,189 @@ class OrgWorkspaceClient:
         if not ok:
             return False, None, payload
         return True, self._decode_session(payload), payload
+
+
+class OrgBoundWorkspaceHandle:
+    """Lightweight multi-workspace view sharing one warm `OrgWorkspaceClient` daemon."""
+
+    def __init__(
+        self,
+        client: OrgWorkspaceClient,
+        workspace_root: Path,
+        journal_db: Path | None = None,
+    ) -> None:
+        self.client = client
+        self.workspace_root = workspace_root
+        self.journal_db = journal_db
+
+    def _require_db(self, journal_db: str | Path | None) -> str | Path:
+        db = journal_db if journal_db is not None else self.journal_db
+        if db is None:
+            raise GraphEngineError("bound-workspace-handle-missing-journal-db")
+        return db
+
+    def inspect(
+        self,
+        entry_rel_path: str,
+        *,
+        signals: Sequence[str] = (),
+        focus_property_ids: Sequence[str] = (),
+    ) -> OrgSessionSnapshot:
+        return self.client.inspect(
+            self.workspace_root,
+            entry_rel_path,
+            signals=signals,
+            focus_property_ids=focus_property_ids,
+        )
+
+    def sweep_upstream_invalidation(
+        self,
+        entry_paths: Sequence[str],
+        updated_paths: Sequence[str],
+    ) -> OrgUpstreamSweepResult:
+        return self.client.sweep_upstream_invalidation(
+            self.workspace_root, entry_paths, updated_paths
+        )
+
+    def project_and_commit(
+        self,
+        entry_rel_path: str,
+        *,
+        journal_db: str | Path | None = None,
+        evidence: Sequence[OrgEvidenceSpec] = (),
+        proposer_role: TrustRole = "observed-fact",
+        task_id: str = "py-project-actor",
+        worktree: str = "wt/py",
+        cut: int = 1,
+        case_signals: Sequence[str] = (),
+        focus_property_ids: Sequence[str] = (),
+    ) -> OrgMutationReceipt:
+        return self.client.project_and_commit(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            evidence=evidence,
+            proposer_role=proposer_role,
+            task_id=task_id,
+            worktree=worktree,
+            cut=cut,
+            case_signals=case_signals,
+            focus_property_ids=focus_property_ids,
+        )
+
+    def apply_edits(
+        self,
+        entry_rel_path: str,
+        edit_ops: Sequence[OrgEditOpSpec],
+        *,
+        journal_db: str | Path | None = None,
+        evidence: Sequence[OrgEvidenceSpec] = (),
+        proposer_role: TrustRole = "model-proposal",
+        task_id: str = "py-edit-actor",
+        worktree: str = "wt/py",
+        cut: int = 1,
+        case_signals: Sequence[str] = (),
+    ) -> OrgMutationReceipt:
+        return self.client.apply_edits(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            edit_ops,
+            evidence=evidence,
+            proposer_role=proposer_role,
+            task_id=task_id,
+            worktree=worktree,
+            cut=cut,
+            case_signals=case_signals,
+        )
+
+    def claim(
+        self,
+        entry_rel_path: str,
+        *,
+        node_id: str,
+        actor_id: str,
+        journal_db: str | Path | None = None,
+        worktree: str = "wt/py",
+        lease_epoch: int = 1,
+        now: int = 0,
+        ttl: int = 120,
+        proposer_role: TrustRole = "observed-fact",
+    ) -> OrgMutationReceipt:
+        return self.client.claim(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            node_id=node_id,
+            actor_id=actor_id,
+            worktree=worktree,
+            lease_epoch=lease_epoch,
+            now=now,
+            ttl=ttl,
+            proposer_role=proposer_role,
+        )
+
+    def handover(
+        self,
+        entry_rel_path: str,
+        *,
+        node_id: str,
+        from_actor_id: str,
+        next_actor_id: str,
+        journal_db: str | Path | None = None,
+        worktree: str = "wt/py",
+        lease_epoch: int = 2,
+        custody_oid: str = "custody:transfer",
+        now: int = 0,
+        ttl: int = 120,
+        proposer_role: TrustRole = "observed-fact",
+    ) -> OrgMutationReceipt:
+        return self.client.handover(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            node_id=node_id,
+            from_actor_id=from_actor_id,
+            next_actor_id=next_actor_id,
+            worktree=worktree,
+            lease_epoch=lease_epoch,
+            custody_oid=custody_oid,
+            now=now,
+            ttl=ttl,
+            proposer_role=proposer_role,
+        )
+
+    def fleet_rebase(
+        self,
+        entry_rel_path: str,
+        proposals: Sequence[OrgFleetProposalSpec],
+        *,
+        journal_db: str | Path | None = None,
+        coordinator_id: str = "py-fleet-coord",
+        evidence: Sequence[OrgEvidenceSpec] = (),
+        now: int = 0,
+        max_proposer_role: TrustRole = "observed-fact",
+    ) -> OrgMutationReceipt:
+        return self.client.fleet_rebase(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            proposals,
+            coordinator_id=coordinator_id,
+            evidence=evidence,
+            now=now,
+            max_proposer_role=max_proposer_role,
+        )
+
+    def recover(
+        self,
+        entry_rel_path: str,
+        *,
+        journal_db: str | Path | None = None,
+    ) -> tuple[bool, OrgSessionSnapshot | None, Mapping[str, Any]]:
+        return self.client.recover(
+            self.workspace_root, entry_rel_path, self._require_db(journal_db)
+        )
+
+    def evict_cache(self) -> int:
+        return self.client.evict_cache(self.workspace_root)

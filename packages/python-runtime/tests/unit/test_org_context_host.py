@@ -13,6 +13,8 @@ import pytest
 
 from agentic_ai_lab_runtime.graph_engine import (
     GraphEngineError,
+    OrgBoundWorkspaceHandle,
+    OrgCacheStats,
     OrgEditOpSpec,
     OrgEvidenceSpec,
     OrgFleetProposalSpec,
@@ -524,4 +526,101 @@ def test_python_persistent_serve_stdio_lifecycle_fault_isolation_and_warm_speed(
     assert client.is_persistent_open is False
     assert elapsed_warm > 0.0
     print(f"\nWARM-SERVE-STDIO-15-OPS-ELAPSED={elapsed_warm:.2f}s")
+
+
+def test_stage10_multi_workspace_verified_cache_external_drift_and_unit_memo(
+    tmp_path: Path,
+) -> None:
+    ws_a = _seed_workspace(tmp_path / "ws_a_container")
+    ws_b = _seed_workspace(tmp_path / "ws_b_container")
+    db_a = tmp_path / "ws-a.sqlite"
+    db_b = tmp_path / "ws-b.sqlite"
+    entry = "work/phased-stage-delivery.org"
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        ha = client.for_workspace(ws_a, db_a)
+        hb = client.for_workspace(ws_b, db_b)
+        assert isinstance(ha, OrgBoundWorkspaceHandle)
+        assert isinstance(hb, OrgBoundWorkspaceHandle)
+
+        # 1. Cold inspect on ws_a -> Tier-1 hit on repeat -> Tier-2 hit on new signals!
+        snap_a1 = ha.inspect(entry)
+        t_hit = time.monotonic()
+        snap_a2 = ha.inspect(entry)
+        hit_ms = (time.monotonic() - t_hit) * 1000.0
+        assert snap_a2 == snap_a1
+
+        snap_a_sig = ha.inspect(entry, signals=("formal-verification",))
+        assert snap_a_sig.cut == 1
+        assert snap_a_sig.generation == 1
+        assert "formal-leverage-facet" in snap_a_sig.triggered_facets
+
+        st1 = client.cache_stats()
+        assert isinstance(st1, OrgCacheStats)
+        assert st1.action_authorized is False
+        assert st1.session_hits >= 1
+        assert st1.compiled_hits >= 1
+
+        # 2. Populate ws_b on the same warm daemon
+        snap_b1 = hb.inspect(entry)
+        snap_b2 = hb.inspect(entry)
+        assert snap_b2 == snap_b1
+        st2 = client.cache_stats()
+        assert st2.compiled_entries == 2
+        assert st2.session_hits > st1.session_hits
+
+        # 3. Single-headline claim on ws_a hits unit contract memo (untouched subtrees + root-header)
+        #    and post-commit inspect hits Tier-2 while preserving exact cut=1, generation=1!
+        unit_hits_before = st2.unit_memo_hits
+        compiled_hits_before = st2.compiled_hits
+        claim_rcpt = ha.claim(
+            entry, node_id="gate-stage-architecture", actor_id="agent/s10-py", now=50, ttl=300
+        )
+        assert claim_rcpt.ok is True
+        assert claim_rcpt.changed is True
+        snap_a_post = ha.inspect(entry)
+        assert snap_a_post.cut == 1
+        assert snap_a_post.generation == 1
+        assert snap_a_post.entry_doc_digest == claim_rcpt.entry_doc_digest
+        assert snap_a_post.entry_doc_digest != snap_a1.entry_doc_digest
+        st3 = client.cache_stats()
+        assert st3.unit_memo_hits > unit_hits_before
+        assert st3.compiled_hits > compiled_hits_before
+
+        # 4. External out-of-band disk edit on ws_a forces Fail-Closed cache miss on ws_a,
+        #    while ws_b remains completely isolated and still hits Tier-1!
+        a_file = ws_a / entry
+        a_file.write_text(
+            a_file.read_text(encoding="utf-8") + "\n# external-oob-human-edit\n",
+            encoding="utf-8",
+        )
+        ev_before_oob = st3.evictions
+        hits_before_oob = st3.session_hits
+        snap_a_oob = ha.inspect(entry)
+        assert snap_a_oob.entry_doc_digest != snap_a_post.entry_doc_digest
+        snap_b3 = hb.inspect(entry)
+        assert snap_b3.entry_doc_digest == snap_b1.entry_doc_digest
+        st4 = client.cache_stats()
+        assert st4.evictions > ev_before_oob
+        assert st4.session_hits > hits_before_oob
+
+        # 5. Selective workspace eviction of ws_a leaves ws_b intact; global clear empties all!
+        ev_a = ha.evict_cache()
+        assert ev_a > 0
+        hits_before_b4 = client.cache_stats().session_hits
+        snap_b4 = hb.inspect(entry)
+        assert snap_b4 == snap_b1
+        assert client.cache_stats().session_hits > hits_before_b4
+
+        ev_all = client.evict_cache()
+        assert ev_all > 0
+        st_final = client.cache_stats()
+        assert st_final.session_entries == 0
+        assert st_final.compiled_entries == 0
+        print(
+            f"\nSTAGE10-TIER1-HIT-MS={hit_ms:.1f}ms "
+            f"SESSION_HITS={st_final.session_hits} COMPILED_HITS={st_final.compiled_hits} "
+            f"UNIT_MEMO_HITS={st_final.unit_memo_hits}"
+        )
+
 

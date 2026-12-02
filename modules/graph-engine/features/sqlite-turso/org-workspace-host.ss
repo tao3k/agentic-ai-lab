@@ -32,8 +32,14 @@
                  org-edit-append-section)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
                  agentic-ai-lab-ai-agentic-context-trust-role?)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-scope
+                 agentic-ai-lab-ai-agentic-context-digest)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
                  DefaultOrgContractCatalog)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
+                 normalize-confined-org-path
+                 org-import-graph?
+                 org-contract-memo-stats)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/import-runtime
                  make-confined-org-file-reader
                  read-confined-workspace-org-digest
@@ -48,16 +54,21 @@
                  make-graph-cedar-handoff
                  admit-graph-nono-sandbox)
         (only-in "../../task-actor.ss" task-actor? make-task-actor)
+        (only-in "../../org-context-compiler.ss"
+                 org-compiled-context-graph?
+                 fused-ascent-reconcile-and-disclose)
         (only-in "../../org-context-writeback.ss"
                  org-writeback-receipt?
                  org-writeback-receipt->marlin-handoff)
         (only-in "../../org-fleet-coordinator.ss"
+                 compute-org-document-digest
                  make-org-worktree-writeback-proposal
                  reconcile-concurrent-org-writebacks
                  propagate-upstream-org-change
                  governed-durable-org-claim-writeback
                  governed-durable-org-handover-writeback)
         (only-in "../../org-context-session.ss"
+                 OrgContextSession.
                  org-context-session?
                  open-org-context-session
                  org-context-session-apply-edits
@@ -70,7 +81,11 @@
                  reconcile-marlin-execution-receipt)
         "adapter.ss")
 
-(export open-org-workspace-session
+(export make-org-workspace-session-cache
+        org-workspace-session-cache?
+        org-workspace-session-cache-stats
+        org-workspace-session-cache-evict!
+        open-org-workspace-session
         commit-org-workspace-session-writeback!
         commit-org-workspace-fleet-proposals!
         claim-org-workspace-anchor!
@@ -85,8 +100,263 @@
         org-workspace-host-serve-stdio!
         org-workspace-host-cli-main)
 
+(def digest agentic-ai-lab-ai-agentic-context-digest)
+
+;;; ---------------------------------------------------------------------------
+;;; Content-Verified Multi-Workspace Live Session Cache (Lean 4 Slice 69 Sec 2)
+;;; ---------------------------------------------------------------------------
+
+(def +workspace-session-cache-limit+ 32)
+
+(def (make-org-workspace-session-cache)
+  (vector 'agentic-ai-lab.graph-engine.org-workspace-session-cache.v1
+          (make-hash-table) ;; 1: Tier-1 full sessions
+          (make-hash-table) ;; 2: Tier-2 compiled graphs (cut/signal-independent)
+          0                 ;; 3: session-hits
+          0                 ;; 4: compiled-hits
+          0                 ;; 5: misses
+          0))               ;; 6: evictions
+
+(def (org-workspace-session-cache? v) => :boolean
+  (and (vector? v)
+       (= (vector-length v) 7)
+       (eq? (vector-ref v 0) 'agentic-ai-lab.graph-engine.org-workspace-session-cache.v1)))
+
+(def (canonical-evidence-wire-key (evidence :~ list?))
+  (map (lambda (e)
+         (list (.ref e 'evidence-id)
+               (if (.slot? e 'payload) (.ref e 'payload) #f)
+               (.ref e 'origin-tier)
+               (.ref e 'endorsed?)
+               (.ref e 'retracted?)
+               (if (.slot? e 'premise-ids) (.ref e 'premise-ids) '())))
+       evidence))
+
+(def (session-ordered-file-digests (sess :~ org-context-session?))
+  (let ((ig (.ref sess 'import-graph)))
+    (if (org-import-graph? ig)
+      (map (lambda (c)
+             (let ((p (.ref c 'identity)))
+               (cons p (compute-org-document-digest p (.ref c 'source)))))
+           (.ref ig 'ordered-cuts))
+      (list (cons (.ref sess 'entry-path) (.ref sess 'entry-doc-digest))))))
+
+(def (workspace-root-real-dir-or-false (ws : :string))
+  (with-catch
+   (lambda (exn)
+     (let ((check! (current-execution-progress-check)))
+       (when (procedure? check!) (check!)))
+     (when (or (heap-overflow-exception? exn)
+               (terminated-thread-exception? exn))
+       (raise exn))
+     #f)
+   (lambda ()
+     (let ((norm (path-normalize ws)))
+       (and (eq? (file-info-type (file-info norm #f)) 'directory)
+            norm)))))
+
+(def (verify-ordered-files-match-disk? (norm-ws : :string) (ordered-digests :~ list?)) => :boolean
+  (and (pair? ordered-digests)
+       (with-catch
+        (lambda (exn)
+          (let ((check! (current-execution-progress-check)))
+            (when (procedure? check!) (check!)))
+          (when (or (heap-overflow-exception? exn)
+                    (terminated-thread-exception? exn))
+            (raise exn))
+          #f)
+        (lambda ()
+          (every
+           (lambda (pr)
+             (let-values (((_c _fp _txt live-dig)
+                           (read-confined-workspace-org-digest norm-ws (car pr))))
+               (equal? live-dig (cdr pr))))
+           ordered-digests)))))
+
+(def (workspace-cache-tier1-key
+      (norm-ws : :string)
+      (canonical-entry : :string)
+      (evidence :~ list?)
+      (case-signals :~ list?)
+      (focus-property-ids :~ list?)
+      (cut : :fixnum)
+      (generation : :fixnum))
+  (digest (list 'org-ws-tier1.v1
+                norm-ws canonical-entry
+                (canonical-evidence-wire-key evidence)
+                case-signals focus-property-ids cut generation)))
+
+(def (workspace-cache-tier2-key (norm-ws : :string) (canonical-entry : :string))
+  (digest (list 'org-ws-tier2.v1 norm-ws canonical-entry)))
+
+(def (session-cache-evict-entry! cache (norm-ws : :string) (canonical-entry : :string))
+  (let ((t1 (vector-ref cache 1))
+        (t2 (vector-ref cache 2))
+        (removed 0)
+        (to-del '()))
+    (hash-for-each
+     (lambda (k entry)
+       (when (and (equal? (.ref entry 'workspace-root) norm-ws)
+                  (equal? (.ref entry 'entry-path) canonical-entry))
+         (set! to-del (cons k to-del))))
+     t1)
+    (for-each (lambda (k) (hash-remove! t1 k) (set! removed (+ removed 1))) to-del)
+    (let ((k2 (workspace-cache-tier2-key norm-ws canonical-entry)))
+      (when (hash-get t2 k2)
+        (hash-remove! t2 k2)
+        (set! removed (+ removed 1))))
+    (when (> removed 0)
+      (vector-set! cache 6 (+ (vector-ref cache 6) removed)))
+    removed))
+
+(def (org-workspace-session-cache-evict! cache (workspace-root :? :string := #f)) => :fixnum
+  (if (not (org-workspace-session-cache? cache))
+    0
+    (let ((t1 (vector-ref cache 1))
+          (t2 (vector-ref cache 2)))
+      (if (string? workspace-root)
+        (let ((norm (or (workspace-root-real-dir-or-false workspace-root)
+                        (path-normalize workspace-root)))
+              (del1 '())
+              (del2 '()))
+          (hash-for-each
+           (lambda (k entry)
+             (when (equal? (.ref entry 'workspace-root) norm)
+               (set! del1 (cons k del1))))
+           t1)
+          (hash-for-each
+           (lambda (k entry)
+             (when (equal? (.ref entry 'workspace-root) norm)
+               (set! del2 (cons k del2))))
+           t2)
+          (for-each (lambda (k) (hash-remove! t1 k)) del1)
+          (for-each (lambda (k) (hash-remove! t2 k)) del2)
+          (let ((n (+ (length del1) (length del2))))
+            (vector-set! cache 6 (+ (vector-ref cache 6) n))
+            (fx+ n 0)))
+        (let ((n (+ (hash-length t1) (hash-length t2))))
+          (hash-clear! t1)
+          (hash-clear! t2)
+          (vector-set! cache 6 (+ (vector-ref cache 6) n))
+          (fx+ n 0))))))
+
+(def (org-workspace-session-cache-stats cache)
+  (let ((memo-al (org-contract-memo-stats)))
+    (list->hash-table
+     (list (cons "ok" #t)
+           (cons "session_entries" (if (org-workspace-session-cache? cache) (hash-length (vector-ref cache 1)) 0))
+           (cons "compiled_entries" (if (org-workspace-session-cache? cache) (hash-length (vector-ref cache 2)) 0))
+           (cons "session_hits" (if (org-workspace-session-cache? cache) (vector-ref cache 3) 0))
+           (cons "compiled_hits" (if (org-workspace-session-cache? cache) (vector-ref cache 4) 0))
+           (cons "misses" (if (org-workspace-session-cache? cache) (vector-ref cache 5) 0))
+           (cons "evictions" (if (org-workspace-session-cache? cache) (vector-ref cache 6) 0))
+           (cons "file_memo_entries" (cdr (assq 'file-memo-entries memo-al)))
+           (cons "unit_memo_entries" (cdr (assq 'unit-memo-entries memo-al)))
+           (cons "unit_memo_hits" (cdr (assq 'unit-memo-hits memo-al)))
+           (cons "unit_memo_misses" (cdr (assq 'unit-memo-misses memo-al)))
+           (cons "action_authorized" #f)))))
+
+(def (session-cache-store! cache (workspace-root : :string) (sess :~ org-context-session?)
+                           (store-tier1? : :boolean := #t))
+  (when (and (org-workspace-session-cache? cache)
+             (eq? (.ref sess 'action-authorized?) #f)
+             (null? (.ref sess 'extra-contract-definitions))
+             (null? (.ref sess 'defeater-property-ids))
+             (null? (.ref sess 'drill-downs)))
+    (let ((norm-ws (workspace-root-real-dir-or-false workspace-root)))
+      (when (string? norm-ws)
+        (let* ((canonical-entry (.ref sess 'entry-path))
+               (ordered-digs (session-ordered-file-digests sess))
+               (t1 (vector-ref cache 1))
+               (t2 (vector-ref cache 2))
+               (k2 (workspace-cache-tier2-key norm-ws canonical-entry)))
+          ;; When disk content for this entry changed, evict stale Tier-1 entries
+          ;; for `(norm-ws, canonical-entry)` cleanly before recording the new state.
+          (let ((prev2 (hash-get t2 k2)))
+            (when (and prev2 (not (equal? (.ref prev2 'ordered-file-digests) ordered-digs)))
+              (session-cache-evict-entry! cache norm-ws canonical-entry)))
+          (when (>= (hash-length t2) +workspace-session-cache-limit+)
+            (hash-clear! t2))
+          (hash-put! t2 k2
+                     (.o (workspace-root := norm-ws)
+                         (entry-path := canonical-entry)
+                         (ordered-file-digests := ordered-digs)
+                         (entry-org-text := (.ref sess 'entry-org-text))
+                         (entry-doc-digest := (.ref sess 'entry-doc-digest))
+                         (import-graph := (.ref sess 'import-graph))
+                         (compiled-context-graph := (.ref sess 'compiled-context-graph))))
+          (when store-tier1?
+            (when (>= (hash-length t1) +workspace-session-cache-limit+)
+              (hash-clear! t1))
+            (let ((k1 (workspace-cache-tier1-key
+                       norm-ws canonical-entry
+                       (.ref sess 'evidence)
+                       (.ref sess 'case-signals)
+                       (.ref sess 'focus-property-ids)
+                       (.ref sess 'cut)
+                       (.ref sess 'generation))))
+              (hash-put! t1 k1
+                         (.o (workspace-root := norm-ws)
+                             (entry-path := canonical-entry)
+                             (ordered-file-digests := ordered-digs)
+                             (session := sess))))))))))
+
+(def (rebuild-session-from-cached-compiled
+      (workspace-root : :string)
+      t2-entry
+      catalog
+      (evidence :~ list?)
+      (case-signals :~ list?)
+      (focus-property-ids :~ list?)
+      (cut : :fixnum)
+      (generation : :fixnum))
+  (let* ((reader (make-confined-org-file-reader workspace-root))
+         (canonical-entry (.ref t2-entry 'entry-path))
+         (ig (.ref t2-entry 'import-graph))
+         (cached-ccg (.ref t2-entry 'compiled-context-graph))
+         (cached-og (.ref cached-ccg 'obligation-graph))
+         (next-og (make-obligation-graph
+                   (string-append "session:" canonical-entry)
+                   cut: cut
+                   obligations: (.ref cached-og 'obligations)
+                   hypotheses: (.ref cached-og 'hypotheses)
+                   evidence: evidence
+                   det-tasks: (.ref cached-og 'det-tasks)
+                   synthesis-holes: (.ref cached-og 'synthesis-holes)
+                   cedar-grant-live?: (.ref cached-og 'cedar-grant-live?)
+                   mcp-manifest-healthy?: (.ref cached-og 'mcp-manifest-healthy?)
+                   max-reconcile-steps: (.ref cached-og 'max-reconcile-steps)))
+         (next-ccg (.o (:: @ cached-ccg)
+                       (obligation-graph := next-og)))
+         (fused (fused-ascent-reconcile-and-disclose
+                 next-ccg
+                 obligation-graph: next-og
+                 focus-property-ids: focus-property-ids
+                 defeater-property-ids: '()
+                 drill-downs: '()
+                 case-signals: case-signals)))
+    (.o (:: @ OrgContextSession.)
+        (entry-path := canonical-entry)
+        (entry-org-text := (.ref t2-entry 'entry-org-text))
+        (entry-doc-digest := (.ref t2-entry 'entry-doc-digest))
+        (import-graph := ig)
+        (compiled-context-graph := next-ccg)
+        (fused-disclosure := fused)
+        (source-resolver := reader)
+        (catalog)
+        (extra-contract-definitions := '())
+        (evidence)
+        (case-signals)
+        (focus-property-ids)
+        (defeater-property-ids := '())
+        (drill-downs := '())
+        (cut)
+        (generation))))
+
 ;;; Opens a live `OrgContextSession.` directly from a real confined workspace
 ;;; directory (rejecting symlinks, path escapes, contract failures & TOCTOU drift).
+;;; When `session-cache:` is provided, reuses Tier-1 (exact session) or Tier-2
+;;; (compiled graph) ONLY after verifying every file's live on-disk SHA-256 digest!
 (def (open-org-workspace-session
       (workspace-root : :string)
       (entry-rel-path : :string)
@@ -98,26 +368,69 @@
       defeater-property-ids: (defeater-property-ids :~ list? := '())
       drill-downs: (drill-downs :~ list? := '())
       cut: (cut : :fixnum := 1)
-      generation: (generation : :fixnum := 1))
-  (let* ((reader (make-confined-org-file-reader workspace-root))
-         (ig (resolve-org-import-graph-from-workspace
-              workspace-root entry-rel-path
-              catalog: catalog
-              generation: generation
-              extra-contract-definitions: extra-contract-definitions)))
-    (open-org-context-session
-     (.ref ig 'entry-path)
-     import-graph: ig
-     source-resolver: reader
-     catalog: catalog
-     extra-contract-definitions: extra-contract-definitions
-     evidence: evidence
-     case-signals: case-signals
-     focus-property-ids: focus-property-ids
-     defeater-property-ids: defeater-property-ids
-     drill-downs: drill-downs
-     cut: cut
-     generation: generation)))
+      generation: (generation : :fixnum := 1)
+      session-cache: (session-cache : :t := #f))
+  (let ((cacheable? (and (org-workspace-session-cache? session-cache)
+                         (eq? catalog DefaultOrgContractCatalog)
+                         (null? extra-contract-definitions)
+                         (null? defeater-property-ids)
+                         (null? drill-downs))))
+    (or
+     (and cacheable?
+          (let ((norm-ws (workspace-root-real-dir-or-false workspace-root)))
+            (and (string? norm-ws)
+                 (let* ((canonical-entry (normalize-confined-org-path "" entry-rel-path))
+                        (t1 (vector-ref session-cache 1))
+                        (t2 (vector-ref session-cache 2))
+                        (k1 (workspace-cache-tier1-key
+                             norm-ws canonical-entry evidence case-signals focus-property-ids cut generation))
+                        (e1 (hash-get t1 k1)))
+                   (cond
+                    ((and e1
+                          (eq? (.ref (.ref e1 'session) 'action-authorized?) #f)
+                          (verify-ordered-files-match-disk? norm-ws (.ref e1 'ordered-file-digests)))
+                     (vector-set! session-cache 3 (+ (vector-ref session-cache 3) 1))
+                     (.ref e1 'session))
+                    (else
+                     (when e1
+                       (session-cache-evict-entry! session-cache norm-ws canonical-entry))
+                     (let* ((k2 (workspace-cache-tier2-key norm-ws canonical-entry))
+                            (e2 (hash-get t2 k2)))
+                       (if (and e2
+                                (verify-ordered-files-match-disk? norm-ws (.ref e2 'ordered-file-digests)))
+                         (let ((rebuilt (rebuild-session-from-cached-compiled
+                                         workspace-root e2 catalog evidence case-signals
+                                         focus-property-ids cut generation)))
+                           (vector-set! session-cache 4 (+ (vector-ref session-cache 4) 1))
+                           (session-cache-store! session-cache workspace-root rebuilt #t)
+                           rebuilt)
+                         (begin
+                           (when e2
+                             (session-cache-evict-entry! session-cache norm-ws canonical-entry))
+                           (vector-set! session-cache 5 (+ (vector-ref session-cache 5) 1))
+                           #f)))))))))
+     (let* ((reader (make-confined-org-file-reader workspace-root))
+            (ig (resolve-org-import-graph-from-workspace
+                 workspace-root entry-rel-path
+                 catalog: catalog
+                 generation: generation
+                 extra-contract-definitions: extra-contract-definitions))
+            (sess (open-org-context-session
+                   (.ref ig 'entry-path)
+                   import-graph: ig
+                   source-resolver: reader
+                   catalog: catalog
+                   extra-contract-definitions: extra-contract-definitions
+                   evidence: evidence
+                   case-signals: case-signals
+                   focus-property-ids: focus-property-ids
+                   defeater-property-ids: defeater-property-ids
+                   drill-downs: drill-downs
+                   cut: cut
+                   generation: generation)))
+       (when cacheable?
+         (session-cache-store! session-cache workspace-root sess #t))
+       sess))))
 
 ;;; Atomically commits an admitted `OrgWritebackReceipt.` through
 ;;; `MarlinDispatchEnvelope.` (`commit-org-writeback`) + Journal-First SQLite WAL
@@ -208,7 +521,8 @@
       extra-contract-definitions: (extra-contract-definitions :~ list? := '())
       evidence: (evidence :~ list? := '())
       case-signals: (case-signals :~ list? := '())
-      focus-property-ids: (focus-property-ids :~ list? := '()))
+      focus-property-ids: (focus-property-ids :~ list? := '())
+      session-cache: (session-cache : :t := #f))
   (let ((rec (durable-trunk-recover-org-writeback journal workspace-root entry-rel-path)))
     (if (not (.ref rec 'recovered?))
       (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-recovery-session.v1)
@@ -223,7 +537,8 @@
                    extra-contract-definitions: extra-contract-definitions
                    evidence: evidence
                    case-signals: case-signals
-                   focus-property-ids: focus-property-ids)))
+                   focus-property-ids: focus-property-ids
+                   session-cache: session-cache)))
         (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-recovery-session.v1)
             (recovered? := #t)
             (recovery-action := (.ref rec 'recovery-action))
@@ -277,7 +592,8 @@
                   extra-contract-definitions: (.ref session 'extra-contract-definitions)
                   live-import-digest: live-imp
                   now: now
-                  max-proposer-role: max-proposer-role))
+                  max-proposer-role: max-proposer-role
+                  before-compiled-graph: (.ref session 'compiled-context-graph)))
          (report (opt-ref rebase 'conflict-report #f))
          (raw-conflicts (if report (opt-ref report 'concurrent-conflicts '()) '()))
          (raw-leases (if report (opt-ref report 'lease-conflicts '()) '()))
@@ -386,7 +702,8 @@
               source-resolver: (.ref session 'source-resolver)
               catalog: (.ref session 'catalog)
               proposer-role: proposer-role
-              evidence: (.ref session 'evidence)))
+              evidence: (.ref session 'evidence)
+              before-compiled-graph: (.ref session 'compiled-context-graph)))
          (commit (commit-org-workspace-session-writeback!
                   journal workspace-root session actor wb
                   cedar-handoff: cedar-handoff
@@ -405,6 +722,7 @@
          (encode-host-json
           (list->hash-table
            (list (cons "ok" (.ref commit 'committed?))
+                 (cons "changed" (if (.slot? commit 'changed?) (.ref commit 'changed?) #f))
                  (cons "operation" "claim")
                  (cons "node_id" node-id)
                  (cons "actor_id" actor-id)
@@ -441,7 +759,8 @@
               source-resolver: (.ref session 'source-resolver)
               catalog: (.ref session 'catalog)
               proposer-role: proposer-role
-              evidence: (.ref session 'evidence)))
+              evidence: (.ref session 'evidence)
+              before-compiled-graph: (.ref session 'compiled-context-graph)))
          (commit (commit-org-workspace-session-writeback!
                   journal workspace-root session actor wb
                   cedar-handoff: cedar-handoff
@@ -461,6 +780,7 @@
          (encode-host-json
           (list->hash-table
            (list (cons "ok" (.ref commit 'committed?))
+                 (cons "changed" (if (.slot? commit 'changed?) (.ref commit 'changed?) #f))
                  (cons "operation" "handover")
                  (cons "node_id" node-id)
                  (cons "from_actor_id" from-actor-id)
@@ -556,7 +876,8 @@
       ttl: (ttl : :fixnum := 120)
       entry-paths: (entry-paths :~ list? := '())
       updated-paths: (updated-paths :~ list? := '())
-      edit-ops: (edit-ops :~ list? := '()))
+      edit-ops: (edit-ops :~ list? := '())
+      session-cache: (session-cache : :t := #f))
   (case command
     ((inspect reconcile)
      (let ((sess (open-org-workspace-session
@@ -564,7 +885,8 @@
                   evidence: evidence
                   case-signals: case-signals
                   focus-property-ids: focus-property-ids
-                  cut: cut)))
+                  cut: cut
+                  session-cache: session-cache)))
        (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
            (command)
            (ok? := #t)
@@ -579,7 +901,8 @@
                    evidence: evidence
                    case-signals: case-signals
                    focus-property-ids: focus-property-ids
-                   cut: cut))
+                   cut: cut
+                   session-cache: session-cache))
             (proj (org-context-session-project-frontier sess proposer-role: proposer-role))
             (commit (commit-org-workspace-session-writeback!
                      journal workspace-root sess actor (.ref proj 'writeback-receipt)
@@ -588,6 +911,8 @@
             (final-sess (.ref commit 'session))
             (ok? (.ref commit 'committed?))
             (changed? (if (.slot? commit 'changed?) (.ref commit 'changed?) #f))
+            (_cache-upd (when (and ok? changed? (org-context-session? final-sess))
+                          (session-cache-store! session-cache workspace-root final-sess #f)))
             (wire (org-context-session->wire-alist final-sess))
             (jout (encode-host-json
                    (list->hash-table
@@ -619,7 +944,8 @@
                    evidence: evidence
                    case-signals: case-signals
                    focus-property-ids: focus-property-ids
-                   cut: cut))
+                   cut: cut
+                   session-cache: session-cache))
             (applied (org-context-session-apply-edits sess edit-ops proposer-role: proposer-role))
             (commit (commit-org-workspace-session-writeback!
                      journal workspace-root sess actor (.ref applied 'writeback-receipt)
@@ -628,6 +954,8 @@
             (final-sess (.ref commit 'session))
             (ok? (.ref commit 'committed?))
             (changed? (if (.slot? commit 'changed?) (.ref commit 'changed?) #f))
+            (_cache-upd (when (and ok? changed? (org-context-session? final-sess))
+                          (session-cache-store! session-cache workspace-root final-sess #f)))
             (wire (org-context-session->wire-alist final-sess))
             (jout (encode-host-json
                    (list->hash-table
@@ -659,7 +987,8 @@
                    evidence: evidence
                    case-signals: case-signals
                    focus-property-ids: focus-property-ids
-                   cut: cut))
+                   cut: cut
+                   session-cache: session-cache))
             (res (commit-org-workspace-fleet-proposals!
                   journal workspace-root sess actor proposals
                   live-actors: live-actors
@@ -667,6 +996,8 @@
                   sandbox-admission: sandbox-admission
                   now: now
                   max-proposer-role: proposer-role)))
+       (when (and (.ref res 'ok?) (.ref res 'changed?) (org-context-session? (.ref res 'session)))
+         (session-cache-store! session-cache workspace-root (.ref res 'session) #f))
        (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
            (command)
            (ok? := (.ref res 'ok?))
@@ -685,12 +1016,15 @@
                    evidence: evidence
                    case-signals: case-signals
                    focus-property-ids: focus-property-ids
-                   cut: cut))
+                   cut: cut
+                   session-cache: session-cache))
             (res (claim-org-workspace-anchor!
                   journal workspace-root sess actor node-id actor-id worktree lease-epoch
                   now: now ttl: ttl proposer-role: proposer-role
                   cedar-handoff: cedar-handoff
                   sandbox-admission: sandbox-admission)))
+       (when (and (.ref res 'ok?) (.ref res 'changed?) (org-context-session? (.ref res 'session)))
+         (session-cache-store! session-cache workspace-root (.ref res 'session) #f))
        (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
            (command)
            (ok? := (.ref res 'ok?))
@@ -707,12 +1041,15 @@
                    evidence: evidence
                    case-signals: case-signals
                    focus-property-ids: focus-property-ids
-                   cut: cut))
+                   cut: cut
+                   session-cache: session-cache))
             (res (handover-org-workspace-anchor!
                   journal workspace-root sess actor node-id from-actor-id next-actor-id worktree lease-epoch
                   custody-oid: custody-oid now: now ttl: ttl proposer-role: proposer-role
                   cedar-handoff: cedar-handoff
                   sandbox-admission: sandbox-admission)))
+       (when (and (.ref res 'ok?) (.ref res 'changed?) (org-context-session? (.ref res 'session)))
+         (session-cache-store! session-cache workspace-root (.ref res 'session) #f))
        (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
            (command)
            (ok? := (.ref res 'ok?))
@@ -739,7 +1076,8 @@
                   journal workspace-root entry-rel-path
                   evidence: evidence
                   case-signals: case-signals
-                  focus-property-ids: focus-property-ids))
+                  focus-property-ids: focus-property-ids
+                  session-cache: session-cache))
             (sess (.ref res 'session)))
        (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
            (command)
@@ -931,7 +1269,8 @@
       (ws : :string)
       (entry : :string)
       (db-path : :string)
-      req)
+      req
+      session-cache: (session-cache : :t := #f))
   (cond
    ((equal? cmd "project-and-commit")
     (let* ((task-id (json-opt-string req "task_id" "cli-project-actor"))
@@ -951,7 +1290,8 @@
                      journal: j actor: actor
                      cedar-handoff: cedar sandbox-admission: nono
                      evidence: ev case-signals: sigs focus-property-ids: focus
-                     proposer-role: role cut: cut-v)))
+                     proposer-role: role cut: cut-v
+                     session-cache: session-cache)))
            (values (if (.ref res 'ok?) 0 2) (.ref res 'json-output)))
          (finally
           (durable-trunk-close! j))))))
@@ -974,7 +1314,8 @@
                      journal: j actor: actor
                      cedar-handoff: cedar sandbox-admission: nono
                      evidence: ev case-signals: sigs focus-property-ids: focus
-                     proposer-role: role cut: cut-v edit-ops: ops)))
+                     proposer-role: role cut: cut-v edit-ops: ops
+                     session-cache: session-cache)))
            (values (if (.ref res 'ok?) 0 2) (.ref res 'json-output)))
          (finally
           (durable-trunk-close! j))))))
@@ -997,7 +1338,8 @@
                      node-id: node-id actor-id: actor-id worktree: wt
                      lease-epoch: lease-epoch now: now-v ttl: ttl-v
                      proposer-role: role
-                     cedar-handoff: cedar sandbox-admission: nono)))
+                     cedar-handoff: cedar sandbox-admission: nono
+                     session-cache: session-cache)))
            (values (if (.ref res 'ok?) 0 2) (.ref res 'json-output)))
          (finally
           (durable-trunk-close! j))))))
@@ -1022,7 +1364,8 @@
                      node-id: node-id from-actor-id: from-id next-actor-id: next-id
                      worktree: wt lease-epoch: lease-epoch custody-oid: custody
                      now: now-v ttl: ttl-v proposer-role: role
-                     cedar-handoff: cedar sandbox-admission: nono)))
+                     cedar-handoff: cedar sandbox-admission: nono
+                     session-cache: session-cache)))
            (values (if (.ref res 'ok?) 0 2) (.ref res 'json-output)))
          (finally
           (durable-trunk-close! j))))))
@@ -1064,7 +1407,8 @@
                      journal: j actor: coord
                      proposals: props live-actors: live-actors
                      evidence: ev now: now-v proposer-role: max-role
-                     cedar-handoff: cedar sandbox-admission: nono)))
+                     cedar-handoff: cedar sandbox-admission: nono
+                     session-cache: session-cache)))
            (values (if (.ref res 'ok?) 0 2) (.ref res 'json-output)))
          (finally
           (durable-trunk-close! j))))))
@@ -1083,10 +1427,13 @@
           (cons "action_authorized" #f)))))
 
 ;;; Handles ONE JSON-Lines RPC request string in a persistent warm host session
-;;; (Lean 4 Slice 68: strict request-ID correlation, per-request fault isolation,
-;;; warm-vs-cold extensional equivalence via SHA-256 content-addressed memo).
+;;; (Lean 4 Slice 68 + Slice 69: strict request-ID correlation, per-request fault
+;;; isolation, content-verified multi-workspace live session cache, warm-vs-cold
+;;; extensional equivalence via live on-disk SHA-256 verification).
 ;;; Returns `(values should-shutdown? response-json-line)`.
-(def (org-workspace-host-handle-json-request (line-str : :string))
+(def (org-workspace-host-handle-json-request
+      (line-str : :string)
+      session-cache: (session-cache : :t := #f))
   (let ((req-id "")
         (cmd ""))
     (with-catch
@@ -1128,6 +1475,24 @@
                      (list (cons "ok" #t)
                            (cons "shutdown" #t)
                            (cons "action_authorized" #f))))))
+          ((equal? cmd "cache-stats")
+           (values #f
+                   (encode-rpc-frame
+                    req-id "cache-stats" 0 #t
+                    (org-workspace-session-cache-stats session-cache))))
+          ((equal? cmd "evict-cache")
+           (let* ((ws-raw (hash-get req "workspace_root"))
+                  (ws-opt (cond ((not ws-raw) #f)
+                                ((string? ws-raw) ws-raw)
+                                (else (error "evict-cache workspace_root must be string or null" ws-raw))))
+                  (evicted (org-workspace-session-cache-evict! session-cache ws-opt)))
+             (values #f
+                     (encode-rpc-frame
+                      req-id "evict-cache" 0 #t
+                      (list->hash-table
+                       (list (cons "ok" #t)
+                             (cons "evicted" evicted)
+                             (cons "action_authorized" #f)))))))
           ((equal? cmd "inspect")
            (let* ((ws (json-req-string req "workspace_root"))
                   (entry (json-req-string req "entry_path"))
@@ -1136,7 +1501,8 @@
                   (res (org-workspace-host-command
                         'inspect ws entry
                         case-signals: sigs
-                        focus-property-ids: focus))
+                        focus-property-ids: focus
+                        session-cache: session-cache))
                   (ok? (.ref res 'ok?))
                   (parsed-res (parse-json-object-string (.ref res 'json-output))))
              (values #f (encode-rpc-frame req-id cmd (if ok? 0 2) ok? parsed-res))))
@@ -1149,7 +1515,8 @@
              (let* ((res (org-workspace-host-command
                           'sweep-upstream-invalidation ws (car entries)
                           entry-paths: entries
-                          updated-paths: updated))
+                          updated-paths: updated
+                          session-cache: session-cache))
                     (ok? (.ref res 'ok?))
                     (parsed-res (parse-json-object-string (.ref res 'json-output))))
                (values #f (encode-rpc-frame req-id cmd (if ok? 0 2) ok? parsed-res)))))
@@ -1159,7 +1526,9 @@
                   (db-path (json-req-string req "journal_db"))
                   (j (durable-trunk-open db-path)))
              (try
-              (let* ((res (org-workspace-host-command 'recover ws entry journal: j))
+              (let* ((res (org-workspace-host-command
+                           'recover ws entry journal: j
+                           session-cache: session-cache))
                      (ok? (.ref res 'ok?))
                      (parsed-res (parse-json-object-string (.ref res 'json-output))))
                 (values #f (encode-rpc-frame req-id cmd (if ok? 0 2) ok? parsed-res)))
@@ -1169,25 +1538,31 @@
            (let* ((ws (json-req-string req "workspace_root"))
                   (entry (json-req-string req "entry_path"))
                   (db-path (json-req-string req "journal_db")))
-             (let-values (((ec jout) (dispatch-json-mutation-request cmd ws entry db-path req)))
+             (let-values (((ec jout) (dispatch-json-mutation-request
+                                      cmd ws entry db-path req
+                                      session-cache: session-cache)))
                (values #f (encode-rpc-frame req-id cmd ec (= ec 0) (parse-json-object-string jout))))))
           (else
            (error "Unknown Org-Context RPC command" cmd))))))))
 
 ;;; Persistent newline-delimited JSON-Lines stdio server (`serve-stdio`).
-;;; Keeps Gerbil + Orgize + SHA-256 content-addressed contract memo warm across
-;;; requests while strictly isolating SQLite WAL handles and faults per request.
+;;; Keeps Gerbil + Orgize + subtree/root-header unit contract memo + two-tier
+;;; content-verified multi-workspace session cache warm across requests while
+;;; strictly isolating SQLite WAL handles and faults per request (Slices 68 & 69).
 (def (org-workspace-host-serve-stdio!) => :fixnum
-  (let loop ()
-    (let ((line (read-line (current-input-port))))
-      (when (string? line)
-        (using (line : :string)
-          (if (string-empty? (string-trim line))
-            (loop)
-            (let-values (((stop? resp-json) (org-workspace-host-handle-json-request line)))
-              (displayln resp-json)
-              (force-output (current-output-port))
-              (unless stop? (loop))))))))
+  (let ((session-cache (make-org-workspace-session-cache)))
+    (let loop ()
+      (let ((line (read-line (current-input-port))))
+        (when (string? line)
+          (using (line : :string)
+            (if (string-empty? (string-trim line))
+              (loop)
+              (let-values (((stop? resp-json)
+                            (org-workspace-host-handle-json-request
+                             line session-cache: session-cache)))
+                (displayln resp-json)
+                (force-output (current-output-port))
+                (unless stop? (loop)))))))))
   0)
 
 ;;; Executable CLI runner returning integer exit code (`0` = admitted/ok, `2` = Fail-Closed).
