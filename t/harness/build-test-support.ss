@@ -18,22 +18,30 @@
           (take (cdr xs) (- n 1) (cons (car xs) chunk)))))))
 
 (def (compile-chunk-isolated! root chunk idx)
-  (let ((spec-file (string-append (or (getenv "TMPDIR" #f) "/tmp")
-                                  "/lab-test-support-chunk-"
-                                  (number->string (##os-getpid)) "-"
-                                  (number->string idx) ".scm")))
+  (let* ((tmp-dir (or (getenv "TMPDIR" #f) "/tmp"))
+         (tag (string-append (number->string (##os-getpid)) "-" (number->string idx)))
+         (spec-file (string-append tmp-dir "/lab-test-support-chunk-" tag ".scm"))
+         (driver-file (string-append tmp-dir "/lab-test-support-driver-" tag ".ss")))
     (try
       (call-with-output-file spec-file
         (lambda (port) (write chunk port)))
+      (call-with-output-file driver-file
+        (lambda (port)
+          (display "(import (only-in :std/make make))\n" port)
+          (display "(export main)\n" port)
+          (display "(def (main)\n" port)
+          (display "  (make (call-with-input-file " port)
+          (write spec-file port)
+          (display " read) srcdir: " port)
+          (write root port)
+          (display "))\n" port)))
       (run-process/batch
-        (list (path-expand "bin/gxi" (gerbil-home))
+        (list "gerbil"
               "-:max-heap=3G,live-ratio=50,debug=q"
-              "-e"
-              (string-append
-                "(import (only-in :std/make make)) "
-                "(make (call-with-input-file " (object->string spec-file) " read) "
-                "srcdir: " (object->string root) ")")))
+              "interactive"
+              driver-file))
       (finally
+        (when (file-exists? driver-file) (delete-file driver-file))
         (when (file-exists? spec-file) (delete-file spec-file))))))
 
 (def (main . files)
@@ -60,9 +68,9 @@
                       ,(string-append "-I" root " -I" (path-expand "bindings/runtime-c/include" root))))))))
       (.get tests std-make-spec)))
   (##gc)
-  ;; Compile test-support closures in bounded 64-target isolated child processes
+  ;; Compile test-support closures in bounded 32-target isolated child processes
   ;; so gx#__module-registry and .for-files state never breach the 4G heap ceiling.
-  (let loop ((chunks (partition-targets spec 64)) (idx 1))
+  (let loop ((chunks (partition-targets spec 32)) (idx 1))
     (unless (null? chunks)
       (compile-chunk-isolated! root (car chunks) idx)
       (loop (cdr chunks) (+ idx 1)))))
