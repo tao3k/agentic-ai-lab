@@ -121,6 +121,7 @@
       "tao3k/agentic-ai-lab/modules/durable/work/entities"
       "tao3k/agentic-ai-lab/modules/durable/work/scheduler"
       "tao3k/agentic-ai-lab/modules/funflow/durable-dag"
+      "tao3k/agentic-ai-lab/modules/funflow/durable-dag-effects"
       "tao3k/agentic-ai-lab/modules/governance/policy/recovery-decision"
       "tao3k/agentic-ai-lab/modules/module-authoring/module-config-syntax"
       "tao3k/agentic-ai-lab/modules/session/durable-policy"
