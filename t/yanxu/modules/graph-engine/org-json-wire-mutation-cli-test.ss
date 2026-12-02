@@ -20,6 +20,7 @@
                  decode-json-trust-role
                  decode-json-evidence-fact
                  decode-json-org-edit-op
+                 org-workspace-host-handle-json-request
                  org-workspace-host-cli-main))
 
 (export graph-engine-org-json-wire-mutation-cli-test)
@@ -343,4 +344,53 @@
                         (check (> (length (hash-ref j5 "conflicts")) 0) => #t)
                         (check (read-file-string (path-expand "work/phased-stage-delivery.org" root)) => disk-ok))))))
           (lambda ()
-            (delete-tree! root)))))))
+            (delete-tree! root)))))
+
+    (yuanxu-test-case "4. serve-stdio JSON-Lines handler preserves request-ID correlation, fault isolation & graceful shutdown"
+      (let-values (((stop-ping raw-ping)
+                    (org-workspace-host-handle-json-request
+                     "{\"id\":\"r-1\",\"command\":\"ping\"}")))
+        (let ((j-ping (parse-json-hash raw-ping)))
+          (check stop-ping => #f)
+          (check (hash-ref j-ping "id") => "r-1")
+          (check (hash-ref j-ping "exit_code") => 0)
+          (check (hash-ref j-ping "ok") => #t)
+          (check (hash-ref j-ping "action_authorized") => #f)
+          (check (hash-ref (hash-ref j-ping "result") "ready") => #t)))
+
+      ;; Malformed JSON line fails closed with exit_code=2 without stopping the host!
+      (let-values (((stop-bad raw-bad)
+                    (org-workspace-host-handle-json-request "{broken-json")))
+        (let ((j-bad (parse-json-hash raw-bad)))
+          (check stop-bad => #f)
+          (check (hash-ref j-bad "exit_code") => 2)
+          (check (hash-ref j-bad "ok") => #f)
+          (check (hash-ref j-bad "action_authorized") => #f)))
+
+      ;; Subsequent valid inspect request succeeds cleanly after malformed line!
+      (let-values (((stop-insp raw-insp)
+                    (org-workspace-host-handle-json-request
+                     (json->string
+                      (list->hash-table
+                       (list (cons "id" "r-2")
+                             (cons "command" "inspect")
+                             (cons "workspace_root" real-governance-rules-root)
+                             (cons "entry_path" "work/phased-stage-delivery.org")
+                             (cons "case_signals" '("phased-delivery"))))))))
+        (let ((j-insp (parse-json-hash raw-insp)))
+          (check stop-insp => #f)
+          (check (hash-ref j-insp "id") => "r-2")
+          (check (hash-ref j-insp "exit_code") => 0)
+          (check (hash-ref j-insp "ok") => #t)
+          (check (hash-ref (hash-ref j-insp "result") "entry-path") => "work/phased-stage-delivery.org")
+          (check (length (hash-ref (hash-ref j-insp "result") "ordered-paths")) => 3)))
+
+      ;; Graceful shutdown returns stop? = #t
+      (let-values (((stop-bye raw-bye)
+                    (org-workspace-host-handle-json-request
+                     "{\"id\":\"r-3\",\"command\":\"shutdown\"}")))
+        (let ((j-bye (parse-json-hash raw-bye)))
+          (check stop-bye => #t)
+          (check (hash-ref j-bye "id") => "r-3")
+          (check (hash-ref j-bye "exit_code") => 0)
+          (check (hash-ref j-bye "ok") => #t))))))

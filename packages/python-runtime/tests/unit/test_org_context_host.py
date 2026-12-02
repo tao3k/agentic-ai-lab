@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import shutil
+import time
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,7 @@ from agentic_ai_lab_runtime.graph_engine import (
     OrgFleetProposalSpec,
     OrgWorkspaceClient,
     validate_host_wire_response,
+    validate_rpc_frame,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -288,3 +290,238 @@ def test_python_client_full_lifecycle_wal_mutations_and_recovery(tmp_path: Path)
     assert rec_snap is not None
     assert rec_snap.entry_path == entry
     assert rec_snap.action_authorized is False
+
+
+def test_slice68_rpc_frame_validation_guards() -> None:
+    # Request-ID mismatch rejected Fail-Closed!
+    with pytest.raises(GraphEngineError, match="rpc-request-id-mismatch"):
+        validate_rpc_frame(
+            "req-7",
+            {
+                "schema": "agentic-ai-lab.graph-engine.org-host-rpc-response.v1",
+                "id": "req-8",
+                "exit_code": 0,
+                "ok": True,
+                "action_authorized": False,
+                "result": {"ok": True},
+            },
+        )
+
+    # Outer or inner action_authorized=True rejected unconditionally!
+    with pytest.raises(GraphEngineError, match="wire-authority-escalation-blocked"):
+        validate_rpc_frame(
+            "req-7",
+            {
+                "schema": "agentic-ai-lab.graph-engine.org-host-rpc-response.v1",
+                "id": "req-7",
+                "exit_code": 0,
+                "ok": True,
+                "action_authorized": True,
+                "result": {"ok": True},
+            },
+        )
+
+    with pytest.raises(GraphEngineError, match="wire-authority-escalation-blocked"):
+        validate_rpc_frame(
+            "req-7",
+            {
+                "schema": "agentic-ai-lab.graph-engine.org-host-rpc-response.v1",
+                "id": "req-7",
+                "exit_code": 0,
+                "ok": True,
+                "action_authorized": False,
+                "result": {"ok": True, "action-authorized?": True},
+            },
+        )
+
+    ec, res = validate_rpc_frame(
+        "req-7",
+        {
+            "schema": "agentic-ai-lab.graph-engine.org-host-rpc-response.v1",
+            "id": "req-7",
+            "exit_code": 0,
+            "ok": True,
+            "action_authorized": False,
+            "result": {"ok": True, "ready": True, "action_authorized": False},
+        },
+    )
+    assert ec == 0
+    assert res["ready"] is True
+
+
+def test_python_persistent_serve_stdio_lifecycle_fault_isolation_and_warm_speed(
+    tmp_path: Path,
+) -> None:
+    ws = _seed_workspace(tmp_path)
+    db = tmp_path / "py-s9-warm-journal.sqlite"
+    entry = "work/phased-stage-delivery.org"
+    entry_file = ws / entry
+    eng_ev = _engineering_evidence()
+
+    t0 = time.monotonic()
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        assert client.is_persistent_open is True
+        assert client.ping() is True
+
+        # 1. Fault isolation: malformed JSON line fails closed without crashing the warm host!
+        bad_frame = client.send_raw_rpc_line("{malformed-jsonl-frame")
+        assert bad_frame["exit_code"] == 2
+        assert bad_frame["ok"] is False
+        assert bad_frame["action_authorized"] is False
+        assert client.is_persistent_open is True
+
+        # 2. inspect + path-escape negative control over the SAME warm session
+        snap0 = client.inspect(
+            ws, entry, signals=("phased-delivery", "formal-verification")
+        )
+        assert snap0.entry_path == entry
+        assert len(snap0.ordered_paths) == 3
+        assert len(snap0.unsatisfied_obligation_ids) == 8
+
+        with pytest.raises(GraphEngineError, match="org-context-inspect-rejected"):
+            client.inspect(ws, "../escape.org")
+        assert client.is_persistent_open is True
+
+        # 3. project_and_commit + idempotent noop + Slice 63 premature DONE block
+        proj1 = client.project_and_commit(
+            ws, entry, db, evidence=eng_ev, proposer_role="observed-fact", cut=1
+        )
+        assert proj1.ok is True
+        assert proj1.changed is True
+        assert len(proj1.discharged_obligation_ids) == 6
+
+        proj2 = client.project_and_commit(
+            ws, entry, db, evidence=eng_ev, proposer_role="observed-fact", cut=1
+        )
+        assert proj2.ok is True
+        assert proj2.changed is False
+        assert proj2.reason == "org-workspace-writeback-noop"
+
+        disk_after_proj = entry_file.read_text(encoding="utf-8")
+        bad_done = client.apply_edits(
+            ws,
+            entry,
+            db,
+            [OrgEditOpSpec.set_todo("gate-stage-ship-approval", "DONE")],
+            evidence=eng_ev,
+            proposer_role="observed-fact",
+        )
+        assert bad_done.ok is False
+        assert bad_done.exit_code == 2
+        assert bad_done.reason == "premature-done-transition-blocked"
+        assert entry_file.read_text(encoding="utf-8") == disk_after_proj
+
+        # 4. claim -> conflict -> handover -> fleet_rebase (disjoint + overlap)
+        assert (
+            client.claim(
+                ws, entry, db, node_id="gate-stage-architecture", actor_id="agent/w-a", now=100, ttl=300
+            ).ok
+            is True
+        )
+        conflict_claim = client.claim(
+            ws, entry, db, node_id="gate-stage-architecture", actor_id="agent/w-b", now=110, ttl=300
+        )
+        assert conflict_claim.ok is False
+        assert conflict_claim.reason == "anchor-lease-conflict"
+
+        assert (
+            client.handover(
+                ws,
+                entry,
+                db,
+                node_id="gate-stage-architecture",
+                from_actor_id="agent/w-a",
+                next_actor_id="agent/w-b",
+                custody_oid="custody:warm-s9",
+                now=120,
+                ttl=300,
+            ).ok
+            is True
+        )
+
+        snap_pre = client.inspect(ws, entry)
+        fleet_ok = client.fleet_rebase(
+            ws,
+            entry,
+            db,
+            [
+                OrgFleetProposalSpec(
+                    actor_id="agent/w-b",
+                    task_id="t-w1",
+                    worktree="wt/w1",
+                    base_doc_digest=snap_pre.entry_doc_digest,
+                    base_import_digest=snap_pre.import_digest,
+                    edit_ops=(
+                        OrgEditOpSpec.upsert_properties("gate-stage-architecture", {"WARM_A": "1"}),
+                    ),
+                ),
+                OrgFleetProposalSpec(
+                    actor_id="agent/w-c",
+                    task_id="t-w2",
+                    worktree="wt/w2",
+                    base_doc_digest=snap_pre.entry_doc_digest,
+                    base_import_digest=snap_pre.import_digest,
+                    edit_ops=(
+                        OrgEditOpSpec.upsert_properties("gate-stage-implementation", {"WARM_B": "2"}),
+                    ),
+                ),
+            ],
+            now=130,
+        )
+        assert fleet_ok.ok is True
+        assert len(fleet_ok.applied_actor_ids) == 2
+
+        disk_fleet = entry_file.read_text(encoding="utf-8")
+        snap_post = client.inspect(ws, entry)
+        fleet_bad = client.fleet_rebase(
+            ws,
+            entry,
+            db,
+            [
+                OrgFleetProposalSpec(
+                    actor_id="agent/w-c",
+                    task_id="t-x1",
+                    worktree="wt/x1",
+                    base_doc_digest=snap_post.entry_doc_digest,
+                    base_import_digest=snap_post.import_digest,
+                    edit_ops=(
+                        OrgEditOpSpec.upsert_properties("gate-stage-implementation", {"K": "1"}),
+                    ),
+                ),
+                OrgFleetProposalSpec(
+                    actor_id="agent/w-d",
+                    task_id="t-x2",
+                    worktree="wt/x2",
+                    base_doc_digest=snap_post.entry_doc_digest,
+                    base_import_digest=snap_post.import_digest,
+                    edit_ops=(
+                        OrgEditOpSpec.upsert_properties("gate-stage-implementation", {"K": "2"}),
+                    ),
+                ),
+            ],
+            now=140,
+        )
+        assert fleet_bad.ok is False
+        assert len(fleet_bad.conflicts) > 0
+        assert entry_file.read_text(encoding="utf-8") == disk_fleet
+
+        # 5. sweep + recover over same warm session
+        sweep = client.sweep_upstream_invalidation(
+            ws,
+            entry_paths=(entry, "work/independent-note.org"),
+            updated_paths=("phased-engineering-governance.org",),
+        )
+        assert sweep.ok is True
+        assert sweep.invalidated_entries == (entry,)
+        assert sweep.unaffected_entries == ("work/independent-note.org",)
+
+        rec_ok, rec_snap, _ = client.recover(ws, entry, db)
+        assert rec_ok is True
+        assert rec_snap is not None
+        assert rec_snap.entry_path == entry
+
+    elapsed_warm = time.monotonic() - t0
+    assert client.is_persistent_open is False
+    assert elapsed_warm > 0.0
+    print(f"\nWARM-SERVE-STDIO-15-OPS-ELAPSED={elapsed_warm:.2f}s")
+

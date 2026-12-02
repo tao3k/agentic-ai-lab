@@ -61,6 +61,7 @@ from ._org_context_host import (
     OrgWorkspaceClient,
     TrustRole,
     validate_host_wire_response,
+    validate_rpc_frame,
 )
 
 __all__ = [
@@ -110,4 +111,5 @@ __all__ = [
     "condense_graph_sccs",
     "plan_disjoint_frontier",
     "validate_host_wire_response",
+    "validate_rpc_frame",
 ]

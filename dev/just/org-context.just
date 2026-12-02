@@ -1,6 +1,11 @@
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
+# Start a persistent warm JSON-Lines stdio server sharing content-addressed contract memo.
+[group('org-context')]
+org-context-serve-stdio:
+    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} gxi {{ gerbil_test_runtime_options }} dev/durable/org-context-host.ss serve-stdio
+
 # Inspect a confined multi-file Org Context workspace and emit canonical JSON.
 [group('org-context')]
 org-context-inspect workspace entry signals="" focus="":

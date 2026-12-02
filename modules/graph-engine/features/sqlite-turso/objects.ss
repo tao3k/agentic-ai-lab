@@ -28,6 +28,8 @@
                  decode-json-evidence-fact
                  decode-json-org-edit-op
                  org-workspace-host-command
+                 org-workspace-host-handle-json-request
+                 org-workspace-host-serve-stdio!
                  org-workspace-host-cli-main))
 
 (export GraphEngineSqliteTursoExports
@@ -55,6 +57,8 @@
       (decode-json-evidence-fact)
       (decode-json-org-edit-op)
       (org-workspace-host-command)
+      (org-workspace-host-handle-json-request)
+      (org-workspace-host-serve-stdio!)
       (org-workspace-host-cli-main)))
 
 (define-type (GraphEngineSqliteTursoContract @ Type.)

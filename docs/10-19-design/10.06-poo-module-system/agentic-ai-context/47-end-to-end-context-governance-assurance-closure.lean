@@ -28,6 +28,7 @@ import «64-concurrent-worktree-org-writeback-and-import-epoch-consistency»
 import «65-journal-org-atomic-writeback-and-cold-recovery»
 import «66-org-context-session-fleet-workspace-host»
 import «67-json-wire-decoder-and-cross-language-host-boundary»
+import «68-persistent-jsonl-host-session-isolation»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -266,6 +267,7 @@ structure QuintBoundaryGuardFlags where
   dualWriteRecoverySound : Bool
   fleetCommitAndSessionWireSound : Bool
   crossLanguageWireBoundarySound : Bool
+  persistentJsonlHostSessionSound : Bool
 
 def projectToQuintGuardFlags {HId Payload Digest : Type}
     (omittedIds : List HId)
@@ -361,6 +363,15 @@ def projectToQuintGuardFlags {HId Payload Digest : Type}
      | .error .authorityEscalationBlocked => true
      | _ => false) &&
     (JsonWireCrossLanguageHostBoundary.emitHostExitCode false != 0)
+  persistentJsonlHostSessionSound :=
+    (match PersistentJsonlHostSessionIsolation.validateRpcFrame 7
+      { respId := 8, exitCode := 0, ok := true, actionAuthorized := false } with
+     | .error .requestIdMismatch => true
+     | _ => false) &&
+    (match PersistentJsonlHostSessionIsolation.validateRpcFrame 7
+      { respId := 7, exitCode := 0, ok := true, actionAuthorized := true } with
+     | .error (.wireError .authorityEscalationBlocked) => true
+     | _ => false)
 
 theorem leanToQuintBoundaryQuotient_sound {HId Payload Digest : Type}
     (omittedIds : List HId)
@@ -393,7 +404,8 @@ theorem leanToQuintBoundaryQuotient_sound {HId Payload Digest : Type}
     q.concurrentOverlapBlocked = true ∧
     q.dualWriteRecoverySound = true ∧
     q.fleetCommitAndSessionWireSound = true ∧
-    q.crossLanguageWireBoundarySound = true := by
+    q.crossLanguageWireBoundarySound = true ∧
+    q.persistentJsonlHostSessionSound = true := by
   dsimp [projectToQuintGuardFlags]
   refine ⟨omissionFlag_true_iff_nonempty_gap omittedIds, beq_iff_eq, ?_, rfl,
           ScopedDetourFunflowConcurrentContext.pureCAS_admitted_without_exhaustiveness,
@@ -404,6 +416,7 @@ theorem leanToQuintBoundaryQuotient_sound {HId Payload Digest : Type}
             ([] : List (Nat × Nat)) 1 1 rfl,
           by simp [YuanxuC4ProfileConvergence.explicitVeto_dominates_implied],
           by simp [DurableWorkEngineCoreChallenge.unclosedAttempt_blocks_autoArchive_fail_closed],
+          rfl,
           rfl,
           rfl,
           rfl,

@@ -258,6 +258,32 @@ def validate_host_wire_response(
     raise GraphEngineError("wire-response-missing-ok-field")
 
 
+def validate_rpc_frame(
+    expected_id: str, frame: Mapping[str, Any]
+) -> tuple[int, dict[str, Any]]:
+    """Enforces Lean 4 Slice 68 Section 1 request-ID correlation & zero-escalation RPC framing."""
+    if not isinstance(frame, Mapping):
+        raise GraphEngineError("rpc-frame-not-json-object")
+    if frame.get("schema") != "agentic-ai-lab.graph-engine.org-host-rpc-response.v1":
+        raise GraphEngineError(f"rpc-frame-schema-mismatch:{frame.get('schema')}")
+    if str(frame.get("id", "")) != expected_id:
+        raise GraphEngineError(
+            f"rpc-request-id-mismatch:expected={expected_id},got={frame.get('id')}"
+        )
+    exit_code_raw = frame.get("exit_code")
+    if not isinstance(exit_code_raw, int) or isinstance(exit_code_raw, bool):
+        raise GraphEngineError("rpc-frame-exit-code-not-int")
+    validate_host_wire_response(exit_code_raw, frame)
+    result = frame.get("result")
+    if not isinstance(result, dict):
+        raise GraphEngineError("rpc-frame-result-not-json-object")
+    if bool(result.get("action_authorized", False)) or bool(
+        result.get("action-authorized?", False)
+    ):
+        raise GraphEngineError("wire-authority-escalation-blocked")
+    return exit_code_raw, result
+
+
 def _default_repo_root() -> Path:
     return Path(__file__).resolve().parents[4]
 
@@ -288,7 +314,14 @@ def _build_gerbil_env(repo_root: Path) -> dict[str, str]:
 
 
 class OrgWorkspaceClient:
-    """Thin typed Python client over the authoritative Gerbil Scheme Org-Context host."""
+    """Thin typed Python client over the authoritative Gerbil Scheme Org-Context host.
+
+    Supports both:
+      - One-shot cold subprocess mode (default)
+      - Persistent warm `serve-stdio` JSON-Lines session mode (`with OrgWorkspaceClient(...) as c:`
+        or `persistent=True`), reusing the warm Gerbil runtime & Lean-proved SHA-256
+        content-addressed contract memo while isolating SQLite WAL handles per request.
+    """
 
     def __init__(
         self,
@@ -296,6 +329,7 @@ class OrgWorkspaceClient:
         *,
         timeout_seconds: float = 120.0,
         max_heap: str = "2G",
+        persistent: bool = False,
     ) -> None:
         self.repo_root = Path(repo_root) if repo_root is not None else _default_repo_root()
         self.cli_script = self.repo_root / "dev" / "durable" / "org-context-host.ss"
@@ -305,6 +339,133 @@ class OrgWorkspaceClient:
             )
         self.timeout_seconds = timeout_seconds
         self.max_heap = max_heap
+        self._proc: subprocess.Popen[str] | None = None
+        self._rpc_seq: int = 0
+        if persistent:
+            self.open()
+
+    @property
+    def is_persistent_open(self) -> bool:
+        return self._proc is not None and self._proc.poll() is None
+
+    def open(self) -> OrgWorkspaceClient:
+        if self.is_persistent_open:
+            return self
+        argv = [
+            "gxi",
+            f"-:max-heap={self.max_heap},debug=q",
+            str(self.cli_script),
+            "serve-stdio",
+        ]
+        self._proc = subprocess.Popen(
+            argv,
+            cwd=str(self.repo_root),
+            env=_build_gerbil_env(self.repo_root),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+        )
+        # Immediate readiness handshake over the warm JSONL pipe
+        if not self.ping():
+            self.close()
+            raise GraphEngineError("serve-stdio-handshake-failed")
+        return self
+
+    def close(self) -> None:
+        proc = self._proc
+        self._proc = None
+        if proc is None:
+            return
+        try:
+            if proc.poll() is None and proc.stdin is not None:
+                try:
+                    self._rpc_seq += 1
+                    frame = json.dumps({"id": f"req-{self._rpc_seq}", "command": "shutdown"})
+                    proc.stdin.write(frame + "\n")
+                    proc.stdin.flush()
+                except OSError:
+                    pass
+                try:
+                    proc.stdin.close()
+                except OSError:
+                    pass
+                try:
+                    proc.wait(timeout=5.0)
+                except subprocess.TimeoutExpired:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=3.0)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait(timeout=2.0)
+        finally:
+            for stream in (proc.stdin, proc.stdout, proc.stderr):
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except OSError:
+                        pass
+
+    def __enter__(self) -> OrgWorkspaceClient:
+        return self.open()
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
+
+    def _invoke_rpc(self, request_obj: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
+        if not self.is_persistent_open or self._proc is None:
+            raise GraphEngineError("serve-stdio-not-open")
+        assert self._proc.stdin is not None and self._proc.stdout is not None
+        self._rpc_seq += 1
+        req_id = f"req-{self._rpc_seq}"
+        wire_req = dict(request_obj)
+        wire_req["id"] = req_id
+        self._proc.stdin.write(json.dumps(wire_req, sort_keys=True) + "\n")
+        self._proc.stdin.flush()
+        raw_line = self._proc.stdout.readline()
+        if not raw_line:
+            stderr_tail = ""
+            if self._proc.stderr is not None:
+                try:
+                    stderr_tail = self._proc.stderr.read().strip()
+                except OSError:
+                    pass
+            self.close()
+            raise GraphEngineError(
+                f"serve-stdio-unexpected-eof:{stderr_tail}"
+            )
+        try:
+            frame = json.loads(raw_line)
+        except json.JSONDecodeError as exc:
+            self.close()
+            raise GraphEngineError(f"serve-stdio-invalid-json:{exc}") from exc
+        try:
+            return validate_rpc_frame(req_id, frame)
+        except GraphEngineError:
+            self.close()
+            raise
+
+    def ping(self) -> bool:
+        exit_code, result = self._invoke_rpc({"command": "ping"})
+        return exit_code == 0 and bool(result.get("ready", False))
+
+    def send_raw_rpc_line(self, raw_line: str) -> dict[str, Any]:
+        """Sends one raw line to an open `serve-stdio` host (for fault-isolation tests)."""
+        if not self.is_persistent_open or self._proc is None:
+            raise GraphEngineError("serve-stdio-not-open")
+        assert self._proc.stdin is not None and self._proc.stdout is not None
+        self._proc.stdin.write(raw_line.rstrip("\n") + "\n")
+        self._proc.stdin.flush()
+        resp_line = self._proc.stdout.readline()
+        if not resp_line:
+            self.close()
+            raise GraphEngineError("serve-stdio-unexpected-eof-on-raw-line")
+        frame = json.loads(resp_line)
+        if not isinstance(frame, dict):
+            raise GraphEngineError("serve-stdio-non-object-frame")
+        return frame
 
     def _invoke_cli(self, *cli_args: str) -> tuple[int, dict[str, Any]]:
         argv = [
@@ -345,6 +506,13 @@ class OrgWorkspaceClient:
         journal_db: str | Path,
         request_payload: Mapping[str, Any],
     ) -> tuple[int, dict[str, Any]]:
+        if self.is_persistent_open:
+            rpc_req = dict(request_payload)
+            rpc_req["command"] = subcommand
+            rpc_req["workspace_root"] = str(workspace_root)
+            rpc_req["entry_path"] = entry_rel_path
+            rpc_req["journal_db"] = str(journal_db)
+            return self._invoke_rpc(rpc_req)
         with tempfile.NamedTemporaryFile(
             mode="w", encoding="utf-8", suffix=".json", delete=False
         ) as handle:
@@ -422,13 +590,24 @@ class OrgWorkspaceClient:
         signals: Sequence[str] = (),
         focus_property_ids: Sequence[str] = (),
     ) -> OrgSessionSnapshot:
-        exit_code, payload = self._invoke_cli(
-            "inspect",
-            str(workspace_root),
-            entry_rel_path,
-            ",".join(signals),
-            ",".join(focus_property_ids),
-        )
+        if self.is_persistent_open:
+            exit_code, payload = self._invoke_rpc(
+                {
+                    "command": "inspect",
+                    "workspace_root": str(workspace_root),
+                    "entry_path": entry_rel_path,
+                    "case_signals": list(signals),
+                    "focus_property_ids": list(focus_property_ids),
+                }
+            )
+        else:
+            exit_code, payload = self._invoke_cli(
+                "inspect",
+                str(workspace_root),
+                entry_rel_path,
+                ",".join(signals),
+                ",".join(focus_property_ids),
+            )
         ok = validate_host_wire_response(
             exit_code, payload, expect_session_schema=True
         )
@@ -444,12 +623,22 @@ class OrgWorkspaceClient:
         entry_paths: Sequence[str],
         updated_paths: Sequence[str],
     ) -> OrgUpstreamSweepResult:
-        exit_code, payload = self._invoke_cli(
-            "sweep",
-            str(workspace_root),
-            ",".join(entry_paths),
-            ",".join(updated_paths),
-        )
+        if self.is_persistent_open:
+            exit_code, payload = self._invoke_rpc(
+                {
+                    "command": "sweep",
+                    "workspace_root": str(workspace_root),
+                    "entry_paths": list(entry_paths),
+                    "updated_paths": list(updated_paths),
+                }
+            )
+        else:
+            exit_code, payload = self._invoke_cli(
+                "sweep",
+                str(workspace_root),
+                ",".join(entry_paths),
+                ",".join(updated_paths),
+            )
         ok = validate_host_wire_response(exit_code, payload)
         if not ok:
             raise GraphEngineError(
@@ -621,9 +810,19 @@ class OrgWorkspaceClient:
         entry_rel_path: str,
         journal_db: str | Path,
     ) -> tuple[bool, OrgSessionSnapshot | None, Mapping[str, Any]]:
-        exit_code, payload = self._invoke_cli(
-            "recover", str(workspace_root), entry_rel_path, str(journal_db)
-        )
+        if self.is_persistent_open:
+            exit_code, payload = self._invoke_rpc(
+                {
+                    "command": "recover",
+                    "workspace_root": str(workspace_root),
+                    "entry_path": entry_rel_path,
+                    "journal_db": str(journal_db),
+                }
+            )
+        else:
+            exit_code, payload = self._invoke_cli(
+                "recover", str(workspace_root), entry_rel_path, str(journal_db)
+            )
         ok = validate_host_wire_response(
             exit_code, payload, expect_session_schema=(exit_code == 0 and "ok" not in payload)
         )
