@@ -56,6 +56,7 @@
     "tao3k/agentic-ai-lab/modules/ai-agentic-context/objects"
     "tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/descendants"
     "tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements"
+    "tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports"
     "tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/schemas"
     "tao3k/agentic-ai-lab/modules/ai-agentic-context/query-provider"
     "tao3k/agentic-ai-lab/modules/ai-agentic-context/types"
