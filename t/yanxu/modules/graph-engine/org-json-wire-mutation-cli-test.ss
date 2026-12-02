@@ -586,4 +586,104 @@
               (check stop-bad => #f)
               (check (hash-ref fbad "exit_code") => 2)
               (check (hash-ref fbad "ok") => #f)
-              (check (hash-ref fbad "action_authorized") => #f))))))))
+              (check (hash-ref fbad "action_authorized") => #f))))))
+
+    (yuanxu-test-case "7. Stage 12 Durable Attested Discharge Persistence, Actor-Scoped Views & Budget Shedding RPC"
+      (let* ((ws (copy-s8-workspace! "stage12-rpc"))
+             (db (path-expand "s12.sqlite" ws))
+             (entry "phased-engineering-governance.org")
+             (cache (make-org-workspace-session-cache))
+             (rpc (lambda (req-tbl)
+                    (let-values (((stop? raw)
+                                  (org-workspace-host-handle-json-request
+                                   (json->string req-tbl)
+                                   session-cache: cache)))
+                      (values stop? (parse-json-hash raw))))))
+        (dynamic-wind
+          void
+          (lambda ()
+            ;; 7a. Turn 1 `project-and-commit` discharges `gate-root-audit` onto disk with `:DISCHARGE_RECEIPT:`
+            (let-values (((_sp fp)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s12-p1")
+                                      (cons "command" "project-and-commit")
+                                      (cons "workspace_root" ws)
+                                      (cons "entry_path" entry)
+                                      (cons "journal_db" db)
+                                      (cons "evidence"
+                                            (list (list->hash-table '(("evidence_id" . "ev:root-audit-receipt") ("origin_tier" . "observed-fact")))
+                                                  (list->hash-table '(("evidence_id" . "ev:arch-leverage-review") ("origin_tier" . "observed-fact"))))))))))
+              (check (hash-ref fp "ok") => #t)
+              (check (hash-ref (hash-ref fp "result") "changed") => #t))
+
+            ;; 7b. Turn 2 fresh `inspect` with ZERO evidence -> persisted receipt advances frontier automatically!
+            (let-values (((_si fi)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s12-i2")
+                                      (cons "command" "inspect")
+                                      (cons "workspace_root" ws)
+                                      (cons "entry_path" entry))))))
+              (check (hash-ref fi "ok") => #t)
+              (let ((ri (hash-ref fi "result")))
+                (check (hash-ref ri "persisted-discharged-ids") => '("gate-root-audit"))
+                (check (hash-ref ri "discharged-obligation-ids") => '("gate-root-audit"))
+                (check (and (member "gate-adversarial-anti-defensive" (hash-ref ri "active-frontier-obligation-ids")) #t) => #t)
+                (check (and (member "gate-native-clean-impl" (hash-ref ri "active-frontier-obligation-ids")) #t) => #t)))
+
+            ;; 7c. Two peer actors claim the two parallel active-frontier gates -> viewer_actor_id scopes each view
+            ;; while preserving bit-for-bit identical `zone1-prefix-digest`!
+            (let-values (((_sc1 fc1)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s12-c1") (cons "command" "claim")
+                                      (cons "workspace_root" ws) (cons "entry_path" entry) (cons "journal_db" db)
+                                      (cons "node_id" "gate-adversarial-anti-defensive")
+                                      (cons "actor_id" "agent/alpha") (cons "now" 10) (cons "ttl" 300)))))
+                         ((_sc2 fc2)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s12-c2") (cons "command" "claim")
+                                      (cons "workspace_root" ws) (cons "entry_path" entry) (cons "journal_db" db)
+                                      (cons "node_id" "gate-native-clean-impl")
+                                      (cons "actor_id" "agent/beta") (cons "now" 20) (cons "ttl" 300))))))
+              (check (hash-ref fc1 "ok") => #t)
+              (check (hash-ref fc2 "ok") => #t))
+
+            (let-values (((_sva fva)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s12-va") (cons "command" "inspect")
+                                      (cons "workspace_root" ws) (cons "entry_path" entry)
+                                      (cons "viewer_actor_id" "agent/alpha")))))
+                         ((_svb fvb)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s12-vb") (cons "command" "inspect")
+                                      (cons "workspace_root" ws) (cons "entry_path" entry)
+                                      (cons "viewer_actor_id" "agent/beta")))))
+                         ((_sbud fbud)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s12-bud") (cons "command" "inspect")
+                                      (cons "workspace_root" ws) (cons "entry_path" entry)
+                                      (cons "drill_downs" (list->hash-table '(("gate-human-push-auth" . 3))))
+                                      (cons "max_disclosed_bytes" 1500)))))
+                         ((_sbad fbad)
+                          (rpc (list->hash-table
+                                (list (cons "id" "s12-bad") (cons "command" "inspect")
+                                      (cons "workspace_root" ws) (cons "entry_path" entry)
+                                      (cons "max_disclosed_bytes" 0))))))
+              (check (hash-ref fva "ok") => #t)
+              (check (hash-ref fvb "ok") => #t)
+              (let ((ra (hash-ref fva "result"))
+                    (rb (hash-ref fvb "result"))
+                    (rbud (hash-ref fbud "result")))
+                (check (hash-ref ra "viewer-actor-id") => "agent/alpha")
+                (check (hash-ref rb "viewer-actor-id") => "agent/beta")
+                (check (hash-ref ra "zone1-prefix-digest") => (hash-ref rb "zone1-prefix-digest"))
+                (check (and (string-contains (hash-ref ra "rendered-progressive-org") "OWNED_BY: agent/beta") #t) => #t)
+                (check (and (string-contains (hash-ref rb "rendered-progressive-org") "OWNED_BY: agent/alpha") #t) => #t)
+                (check (hash-ref fbud "ok") => #t)
+                (check (>= (hash-ref rbud "budget-shed-count") 1) => #t)
+                (check (hash-ref rbud "zone1-prefix-digest") => (hash-ref ra "zone1-prefix-digest"))
+                (check (and (string-contains (hash-ref rbud "rendered-progressive-org") "observed-fact` CI pass or") #t) => #t)
+                ;; Negative control: max_disclosed_bytes=0 rejected fail-closed
+                (check (hash-ref fbad "exit_code") => 2)
+                (check (hash-ref fbad "ok") => #f))))
+          (lambda ()
+            (delete-tree! ws)))))))

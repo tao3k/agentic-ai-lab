@@ -105,6 +105,8 @@
       focus-property-ids: (focus-property-ids :~ list? := '())
       defeater-property-ids: (defeater-property-ids :~ list? := '())
       drill-downs: (drill-downs :~ list? := '())
+      viewer-actor-id: (viewer-actor-id :? :string := #f)
+      max-disclosed-bytes: (max-disclosed-bytes :? :fixnum := #f)
       cut: (cut : :fixnum := 1)
       generation: (generation : :fixnum := 1)
       cedar-grant-live?: (cedar-grant-live? : :boolean := #t)
@@ -145,7 +147,9 @@
            focus-property-ids: focus-property-ids
            defeater-property-ids: defeater-property-ids
            drill-downs: drill-downs
-           case-signals: case-signals)))
+           case-signals: case-signals
+           viewer-actor-id: viewer-actor-id
+           max-disclosed-bytes: max-disclosed-bytes)))
     (.o (:: @ OrgContextSession.)
         (entry-path := canonical-entry)
         (entry-org-text := effective-entry-text)
@@ -161,6 +165,8 @@
         (focus-property-ids)
         (defeater-property-ids)
         (drill-downs)
+        (viewer-actor-id)
+        (max-disclosed-bytes)
         (cut)
         (generation))))
 
@@ -172,15 +178,25 @@
       next-focus
       next-defeaters
       next-drills
-      (next-cut : :fixnum))
+      (next-cut : :fixnum)
+      viewer-actor-id: (viewer-actor-id : :t := 'keep)
+      max-disclosed-bytes: (max-disclosed-bytes : :t := 'keep))
   (let* ((ccg (.ref session 'compiled-context-graph))
+         (eff-viewer (if (eq? viewer-actor-id 'keep)
+                       (opt-ref session 'viewer-actor-id #f)
+                       viewer-actor-id))
+         (eff-budget (if (eq? max-disclosed-bytes 'keep)
+                       (opt-ref session 'max-disclosed-bytes #f)
+                       max-disclosed-bytes))
          (fused (fused-ascent-reconcile-and-disclose
                  ccg
                  obligation-graph: next-og
                  focus-property-ids: next-focus
                  defeater-property-ids: next-defeaters
                  drill-downs: next-drills
-                 case-signals: next-signals)))
+                 case-signals: next-signals
+                 viewer-actor-id: eff-viewer
+                 max-disclosed-bytes: eff-budget)))
     (.o (:: @ session)
         (fused-disclosure := fused)
         (evidence := next-evidence)
@@ -188,6 +204,8 @@
         (focus-property-ids := next-focus)
         (defeater-property-ids := next-defeaters)
         (drill-downs := next-drills)
+        (viewer-actor-id := eff-viewer)
+        (max-disclosed-bytes := eff-budget)
         (cut := next-cut))))
 
 ;;; Appends verified `EvidenceFact.` items to `session`, increments `cut`, and
@@ -247,7 +265,9 @@
            (adm-fused (and (object? adm) (opt-ref adm 'fused-disclosure #f)))
            (default-focus? (and (null? (.ref session 'focus-property-ids))
                                 (null? (.ref session 'defeater-property-ids))
-                                (null? (.ref session 'drill-downs))))
+                                (null? (.ref session 'drill-downs))
+                                (not (opt-ref session 'viewer-actor-id #f))
+                                (not (opt-ref session 'max-disclosed-bytes #f))))
            (next-fused
             (cond
              ((and default-focus? (fused-reconcile-disclosure? adm-fused))
@@ -258,7 +278,9 @@
                focus-property-ids: (.ref session 'focus-property-ids)
                defeater-property-ids: (.ref session 'defeater-property-ids)
                drill-downs: (.ref session 'drill-downs)
-               case-signals: (.ref session 'case-signals)))
+               case-signals: (.ref session 'case-signals)
+               viewer-actor-id: (opt-ref session 'viewer-actor-id #f)
+               max-disclosed-bytes: (opt-ref session 'max-disclosed-bytes #f)))
              (else (.ref session 'fused-disclosure))))
            (next-cut (.ref (.ref next-fused 'obligation-graph) 'cut)))
       (.o (:: @ session)
@@ -388,6 +410,10 @@
                  (cons "omitted_bytes" (opt-ref fused 'omitted-bytes 0))
                  (cons "compression_ratio_pct" (opt-ref fused 'compression-ratio-pct 0)))))
          (zone1-dig (opt-ref fused 'zone1-prefix-digest ""))
+         (viewer-actor (opt-ref fused 'viewer-actor-id #f))
+         (budget-max (opt-ref fused 'max-disclosed-bytes #f))
+         (budget-shed (opt-ref fused 'budget-shed-count 0))
+         (persisted-ids (opt-ref (.ref session 'compiled-context-graph) 'persisted-discharged-ids '()))
          (ordered-paths (if (org-import-graph? ig)
                           (.ref ig 'ordered-paths)
                           (list (.ref session 'entry-path))))
@@ -405,6 +431,7 @@
      (cons 'frontier-mode (.ref frontier 'frontier-mode))
      (cons 'governance-healthy? (.ref frontier 'governance-healthy?))
      (cons 'discharged-obligation-ids discharged)
+     (cons 'persisted-discharged-ids persisted-ids)
      (cons 'unsatisfied-obligation-ids unsatisfied)
      (cons 'active-frontier-obligation-ids active-frontier)
      (cons 'horizon-blocked-obligation-ids horizon-blocked)
@@ -412,6 +439,9 @@
      (cons 'triggered-facets facets)
      (cons 'triggered-facet-instructions facet-instructions)
      (cons 'flash-guidance-prompt guidance)
+     (cons 'viewer-actor-id (or viewer-actor ""))
+     (cons 'budget-max-bytes (or budget-max 0))
+     (cons 'budget-shed-count budget-shed)
      (cons 'zone1-prefix-digest zone1-dig)
      (cons 'omission-receipt omission-wire)
      (cons 'compression-metrics compression-wire)

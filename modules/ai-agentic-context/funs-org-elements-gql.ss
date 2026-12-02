@@ -366,6 +366,13 @@
                        (originModule (string-copy (or (field-of r "property:CONTEXT_ORIGIN_MODULE") "")))
                        (originSource (string-copy (or (field-of r "property:CONTEXT_ORIGIN_SOURCE") "")))
                        (originId (string-copy (or (field-of r "property:CONTEXT_ORIGIN_ID") "")))
+                       (claimOwnerActor (string-copy (or (field-of r "property:OWNER_ACTOR") "")))
+                       (claimState (string-copy (or (field-of r "property:CLAIM_STATE") "")))
+                       (frontierStatus (string-copy (or (field-of r "property:FRONTIER_STATUS") "")))
+                       (dischargedAtCut (string-copy (or (field-of r "property:DISCHARGED_AT_CUT") "")))
+                       (dischargeEvidenceCsv (string-copy (or (field-of r "property:DISCHARGE_EVIDENCE_IDS") "")))
+                       (dischargeTrustTier (string-copy (or (field-of r "property:DISCHARGE_TRUST_TIER") "")))
+                       (dischargeReceipt (string-copy (or (field-of r "property:DISCHARGE_RECEIPT") "")))
                        (byteStart (.ref r 'start))
                        (byteEnd (.ref r 'end)))
                   (let-values (((scheduledRaw scheduledEpoch) (find-plan "SCHEDULED"))
@@ -394,6 +401,9 @@
                             ruleFacet ruleSignalsCsv ruleImpliesCsv
                             importOrgCsv contractFileCsv contractRef
                             originModule originSource originId
+                            claimOwnerActor claimState
+                            frontierStatus dischargedAtCut
+                            dischargeEvidenceCsv dischargeTrustTier dischargeReceipt
                             byteStart byteEnd)))
                     (add-edge! src-node-id qid 'HAS_HEADLINE)
                     (let (parent-h (enclosing-headline-record r by-id))

@@ -70,6 +70,8 @@
         AgentOrgAdmissionReceiptType
         agent-org-admission-receipt?
         org-context->obligation-graph
+        compute-org-discharge-receipt
+        compiled-graph-effective-evidence
         fused-ascent-reconcile-and-disclose
         compiled-graph-matches-entry-text?
         admit-agent-org-document
@@ -270,6 +272,73 @@
     (error "org-context->obligation-graph expects OrgImportGraph, OrgElementGraph, active OrgSource cuts, or Org text"
            org-input))))
 
+(def (sort-unique-strings (xs : :list)) => :list
+  (list-sort string<? (delete-duplicates/hash xs)))
+
+;;; Canonical SHA-256 commitment binding an attested durable Org discharge
+;;; strictly to the obligation's live contract (`ob-id`, `req-ev`, `min-role`,
+;;; `premises`, `ev-ids`, `trust-tier`) — Lean 4 Slice 71 Section 1.
+(def (compute-org-discharge-receipt
+      (ob-id : :string)
+      (req-ev : :list)
+      (min-role : :symbol)
+      (premises : :list)
+      (ev-ids : :list)
+      (trust-tier : :symbol)) => :string
+  (let (s (digest (list 'org-attested-discharge-receipt.v1
+                        ob-id
+                        (sort-unique-strings req-ev)
+                        min-role
+                        (sort-unique-strings premises)
+                        (sort-unique-strings ev-ids)
+                        trust-tier)))
+    (using (s : :string) s)))
+
+(def (parse-optional-trust-role-or-false (raw : :string))
+  (let (trimmed (string-trim raw))
+    (if (string-empty? trimmed)
+      #f
+      (let (sym (string->symbol trimmed))
+        (and (agentic-ai-lab-ai-agentic-context-trust-role? sym) sym)))))
+
+;;; Verifies an Org headline's persisted discharge properties strictly Fail-Closed
+;;; (Slice 71 Section 1). Returns `(values valid? synthesized-evidence-facts)`.
+(def (verify-persisted-headline-discharge
+      h
+      (pid : :string)
+      (req-ev : :list)
+      (min-role : :symbol)
+      (premises : :list)
+      (allowed-persisted-ids : :t))
+  (let* ((todo-type (string-trim (opt-ref h 'todoType "")))
+         (fstatus (string-trim (opt-ref h 'frontierStatus "")))
+         (rcpt (string-trim (opt-ref h 'dischargeReceipt "")))
+         (ev-ids (split-csv-strings (opt-ref h 'dischargeEvidenceCsv "")))
+         (tier-sym (parse-optional-trust-role-or-false (opt-ref h 'dischargeTrustTier "")))
+         (allowed? (or (eq? allowed-persisted-ids #t)
+                       (and (list? allowed-persisted-ids)
+                            (and (member pid allowed-persisted-ids) #t)))))
+    (if (and allowed?
+             (equal? todo-type "done")
+             (equal? fstatus "discharged")
+             (not (string-empty? rcpt))
+             (symbol? tier-sym)
+             (>= (evidence-authority-rank tier-sym) (evidence-authority-rank min-role))
+             (pair? req-ev)
+             (every (lambda (e) (and (member e ev-ids) #t)) req-ev)
+             (equal? rcpt (compute-org-discharge-receipt pid req-ev min-role premises ev-ids tier-sym)))
+      (values #t
+              (map (lambda (eid)
+                     (make-evidence-fact
+                      eid
+                      (list 'persisted-org-discharge pid rcpt)
+                      origin-tier: tier-sym
+                      endorsed?: #t
+                      retracted?: #f
+                      premise-ids: premises))
+                   req-ev))
+      (values #f '()))))
+
 ;;; Pure, Fail-Closed single-source compiler from Org Context -> ObligationGraph.
 (def (org-context->obligation-graph
       org-input
@@ -286,7 +355,8 @@
       synthesis-holes: (synthesis-holes :~ list? := '())
       cedar-grant-live?: (cedar-grant-live? : :boolean := #t)
       mcp-manifest-healthy?: (mcp-manifest-healthy? : :boolean := #t)
-      max-reconcile-steps: (max-reconcile-steps : :fixnum := 32))
+      max-reconcile-steps: (max-reconcile-steps : :fixnum := 32)
+      allowed-persisted-ids: (allowed-persisted-ids : :t := #t))
   (let-values (((elem-graph import-graph)
                 (admit-org-element-graph org-input graph-id source-id generation
                                          catalog source-resolver
@@ -301,6 +371,9 @@
            (known-anchors (make-hash-table))
            (seen-ob-ids (make-hash-table))
            (seen-hyp-ids (make-hash-table))
+           (caller-ev-ids (map (lambda (e) (.ref e 'evidence-id)) evidence))
+           (persisted-ev-rev '())
+           (persisted-ob-ids-rev '())
            (ob-specs '())
            (hypotheses '()))
       (for-each
@@ -337,6 +410,17 @@
                  (hash-put! seen-ob-ids pid #t)
                  (let ((min-role (parse-trust-role-strict min-role-raw pid))
                        (floor (parse-disclosure-floor-strict (opt-ref h 'disclosureFloorRaw "") pid)))
+                   (let-values (((p-ok? p-facts)
+                                 (verify-persisted-headline-discharge
+                                  h pid req-ev min-role premises allowed-persisted-ids)))
+                     (when p-ok?
+                       (set! persisted-ob-ids-rev (cons pid persisted-ob-ids-rev))
+                       (for-each
+                        (lambda (pf)
+                          ;; Caller-supplied live evidence or retractions ALWAYS take precedence!
+                          (unless (member (.ref pf 'evidence-id) caller-ev-ids)
+                            (set! persisted-ev-rev (cons pf persisted-ev-rev))))
+                        p-facts)))
                    (set! ob-specs
                      (cons (list pid title req-ev deps defeaters premises min-role floor (.ref h 'identity))
                            ob-specs))))
@@ -357,6 +441,9 @@
        headlines)
       ;; Second pass: enforce Fail-Closed `:DEPENDS_ON:` integrity & materialize obligations
       (let* ((ordered-specs (reverse ob-specs))
+             (persisted-ev (reverse persisted-ev-rev))
+             (persisted-discharged-ids (reverse persisted-ob-ids-rev))
+             (effective-evidence (append evidence persisted-ev))
              (obligations
               (map
                (lambda (sp)
@@ -385,7 +472,7 @@
                   cut: cut
                   obligations: obligations
                   hypotheses: (reverse hypotheses)
-                  evidence: evidence
+                  evidence: effective-evidence
                   det-tasks: det-tasks
                   synthesis-holes: synthesis-holes
                   cedar-grant-live?: cedar-grant-live?
@@ -397,9 +484,50 @@
             (import-graph)
             (rule-config)
             (obligation->org-node := ob->org-node)
+            (persisted-discharged-ids)
+            (persisted-evidence := persisted-ev)
+            (caller-evidence := evidence)
             (headline-count := (length headlines))
             (obligation-count := (length obligations))
             (hypothesis-count := (length hypotheses)))))))
+
+;;; Merges caller-supplied live `evidence` over verified persisted Org discharge
+;;; receipts already parsed inside `compiled`'s `org-element-graph` (ZERO re-parse!).
+;;; Returns `(values effective-evidence persisted-discharged-ids)`.
+(def (compiled-graph-effective-evidence
+      (compiled :~ org-compiled-context-graph?)
+      (caller-evidence :~ list?))
+  (let* ((elem-graph (.ref compiled 'org-element-graph))
+         (all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes (.ref elem-graph 'graph))))
+         (headlines (filter (lambda (n) (eq? (.ref n 'label) 'OrgHeadline)) all-nodes))
+         (caller-ev-ids (map (lambda (e) (.ref e 'evidence-id)) caller-evidence))
+         (persisted-rev '())
+         (persisted-ids-rev '()))
+    (for-each
+     (lambda (h)
+       (let* ((kind-raw (string-downcase (string-trim (opt-ref h 'obligationKind ""))))
+              (req-ev (split-csv-strings (opt-ref h 'requiredEvidenceCsv "")))
+              (min-role-raw (string-trim (opt-ref h 'minTrustRole "")))
+              (pid (string-trim (opt-ref h 'propertyId ""))))
+         (when (and (not (string-empty? pid))
+                    (pair? req-ev)
+                    (or (string-empty? kind-raw)
+                        (equal? kind-raw "gate")
+                        (equal? kind-raw "obligation")))
+           (let ((min-role (parse-trust-role-strict min-role-raw pid))
+                 (premises (split-csv-strings (opt-ref h 'premiseIdsCsv ""))))
+             (let-values (((p-ok? p-facts)
+                           (verify-persisted-headline-discharge h pid req-ev min-role premises #t)))
+               (when p-ok?
+                 (set! persisted-ids-rev (cons pid persisted-ids-rev))
+                 (for-each
+                  (lambda (pf)
+                    (unless (member (.ref pf 'evidence-id) caller-ev-ids)
+                      (set! persisted-rev (cons pf persisted-rev))))
+                  p-facts)))))))
+     headlines)
+    (values (append caller-evidence (reverse persisted-rev))
+            (reverse persisted-ids-rev))))
 
 ;;; Single-pass composed `gerbil-ascent` fixed-point solve combining
 ;;; `ascent-reconciler` (`ObligationGraph.`) and `funs-org-progressive-rules`
@@ -412,6 +540,8 @@
       defeater-property-ids: (defeater-property-ids :~ list? := '())
       drill-downs: (drill-downs :~ list? := '())
       case-signals: (case-signals :~ list? := '())
+      viewer-actor-id: (viewer-actor-id :? :string := #f)
+      max-disclosed-bytes: (max-disclosed-bytes :? :fixnum := #f)
       source-filter: (source-filter :? :string := #f))
   (let* ((og (or obligation-graph (.ref compiled 'obligation-graph)))
          (_check-og (unless (obligation-graph? og)
@@ -427,6 +557,7 @@
                          (defeater-property-ids)
                          (drill-downs)
                          (case-signals)
+                         (viewer-actor-id)
                          (obligation-bundle := ob-bundle)
                          (obligation->org-node := ob->org))))
          (composed (relational-compose
@@ -437,7 +568,7 @@
          (frontier (extract-reconcile-frontier-from-solution ob-bundle solution))
          (disclosure-graph (extract-disclosure-graph-from-solution pd-bundle solution))
          (render-bundle (agentic-ai-lab-ai-agentic-context-render-progressive-bundle
-                         elem-graph disclosure-graph source-filter))
+                         elem-graph disclosure-graph source-filter max-disclosed-bytes))
          (rendered (.ref render-bundle 'rendered-progressive-org))
          (disclosures (.ref disclosure-graph 'headlineDisclosures))
          (max-h-depth (foldl (lambda (d acc) (max acc (.ref d 'depth))) 0 disclosures))
@@ -451,6 +582,9 @@
         (disclosure-graph)
         (render-bundle)
         (rendered-progressive-org := rendered)
+        (viewer-actor-id)
+        (max-disclosed-bytes)
+        (budget-shed-count := (.ref render-bundle 'budget-shed-count))
         (zone1-prefix-digest := (.ref render-bundle 'zone1-prefix-digest))
         (omission-receipt := (.ref render-bundle 'omission-receipt))
         (raw-org-bytes := (.ref render-bundle 'raw-org-bytes))
@@ -480,7 +614,8 @@
       cut: (cut : :fixnum := 1)
       evidence: (evidence :~ list? := '())
       case-signals: (case-signals :~ list? := '())
-      extra-contract-definitions: (extra-contract-definitions :~ list? := '()))
+      extra-contract-definitions: (extra-contract-definitions :~ list? := '())
+      allowed-persisted-ids: (allowed-persisted-ids : :t := #t))
   (with-catch
    (lambda (exn)
      ;; Never swallow authoritative Yuanxu watchdog stops or fatal runtime interrupts!
@@ -521,7 +656,8 @@
               generation: generation
               catalog: catalog
               cut: cut
-              evidence: evidence))
+              evidence: evidence
+              allowed-persisted-ids: allowed-persisted-ids))
             (fused
              (fused-ascent-reconcile-and-disclose
               compiled
@@ -550,6 +686,18 @@
      (yuanxu-graph-nodes (.ref elem-graph 'graph)))
     tbl))
 
+(def (org-headline-discharge-receipt-map elem-graph)
+  (let ((tbl (make-hash-table)))
+    (for-each
+     (lambda (n)
+       (let ((p (yuanxu-graph-node-payload n)))
+         (when (eq? (.ref p 'label) 'OrgHeadline)
+           (let ((pid (string-trim (opt-ref p 'propertyId ""))))
+             (unless (string-empty? pid)
+               (hash-put! tbl pid (string-trim (opt-ref p 'dischargeReceipt ""))))))))
+     (yuanxu-graph-nodes (.ref elem-graph 'graph)))
+    tbl))
+
 (def (audit-agent-org-mutation-downgrades
       (proposer-role : :symbol)
       before-ig after-ig
@@ -562,13 +710,17 @@
         (after-by-id (make-hash-table))
         (before-todo-map (org-headline-todo-type-map before-elem-graph))
         (after-todo-map (org-headline-todo-type-map after-elem-graph))
+        (before-rcpt-map (org-headline-discharge-receipt-map before-elem-graph))
+        (after-rcpt-map (org-headline-discharge-receipt-map after-elem-graph))
         (discharged-ids (map (lambda (o) (.ref o 'obligation-id))
                              (.ref after-frontier 'discharged-obligations))))
     (for-each
      (lambda (ob) (hash-put! after-by-id (.ref ob 'obligation-id) ob))
      (.ref after-og 'obligations))
     ;; 1. Proposers below `user-intent` MUST NOT drop declared governance imports!
-    (when (< proposer-rank user-rank)
+    (when (and (< proposer-rank user-rank)
+               (org-import-graph? before-ig)
+               (org-import-graph? after-ig))
       (let ((before-entry (.ref before-ig 'entry-path))
             (after-paths (.ref after-ig 'ordered-paths)))
         (for-each
@@ -580,14 +732,16 @@
          (.ref before-ig 'ordered-paths))))
     ;; 2. Protected obligations (`proposer-rank < ob.min-trust-role`) MUST NOT be
     ;;    deleted, downgraded in authority/floor, stripped of evidence/deps/defeaters,
-    ;;    or prematurely transitioned to `DONE` without qualified discharge (Slice 63)!
+    ;;    or prematurely transitioned to `DONE` / stamped with forged receipts without
+    ;;    qualified live discharge (Slices 63 & 71)!
     (for-each
      (lambda (before-ob)
        (let* ((oid (.ref before-ob 'obligation-id))
               (before-role (opt-ref before-ob 'min-trust-role 'observed-fact))
               (before-rank (evidence-authority-rank before-role))
               (before-floor (opt-ref before-ob 'disclosure-floor 2))
-              (before-todo (or (hash-get before-todo-map oid) "")))
+              (before-todo (or (hash-get before-todo-map oid) ""))
+              (before-rcpt (or (hash-get before-rcpt-map oid) "")))
          (when (< proposer-rank before-rank)
            (let ((after-ob (hash-get after-by-id oid)))
              (if (not after-ob)
@@ -596,7 +750,8 @@
                (let* ((after-role (opt-ref after-ob 'min-trust-role 'observed-fact))
                       (after-rank (evidence-authority-rank after-role))
                       (after-floor (opt-ref after-ob 'disclosure-floor 2))
-                      (after-todo (or (hash-get after-todo-map oid) "")))
+                      (after-todo (or (hash-get after-todo-map oid) ""))
+                      (after-rcpt (or (hash-get after-rcpt-map oid) "")))
                  (when (< after-rank before-rank)
                    (set! violations
                      (cons (list 'authority-floor-downgrade-blocked oid before-role after-role) violations)))
@@ -605,6 +760,11 @@
                             (not (member oid discharged-ids)))
                    (set! violations
                      (cons (list 'premature-done-transition-blocked oid before-role) violations)))
+                 (when (and (not (string-empty? after-rcpt))
+                            (not (equal? after-rcpt before-rcpt))
+                            (not (member oid discharged-ids)))
+                   (set! violations
+                     (cons (list 'forged-discharge-receipt-blocked oid before-role) violations)))
                  (for-each
                   (lambda (ev-id)
                     (unless (member ev-id (.ref after-ob 'required-evidence-ids))
@@ -653,7 +813,8 @@
        (fused-reconcile-disclosure? (.ref adm 'fused-disclosure))
        (let ((ccg (.ref adm 'compiled-context-graph)))
          (and (compiled-graph-matches-entry-text? ccg canonical-path after-org-text)
-              (equal? (.ref (.ref ccg 'obligation-graph) 'evidence) evidence)))))
+              (equal? (opt-ref ccg 'caller-evidence (.ref (.ref ccg 'obligation-graph) 'evidence))
+                      evidence)))))
 
 ;;; Admits an Agent-proposed modification `(before-org-text -> after-org-text)`
 ;;; enforcing universal Org Contract confirmation AND Slice 62's monotonic
@@ -711,11 +872,16 @@
           (compiled-context-graph := #f)
           (fused-disclosure := #f)
           (diagnostics := (.ref before-res 'diagnostics)))
-      (let* ((reuse-after?
+      (let* ((before-ccg-early (.ref before-res 'compiled-context-graph))
+             (before-persisted-ids (opt-ref before-ccg-early 'persisted-discharged-ids '()))
+             (reuse-after?
               (and (not allow-stage1-repair?)
                    (admission-receipt-matches-after-text?
                     after-admission-receipt canonical-path after-org-text
-                    evidence extra-contract-definitions)))
+                    evidence extra-contract-definitions)
+                   (every (lambda (pid) (and (member pid before-persisted-ids) #t))
+                          (opt-ref (.ref after-admission-receipt 'compiled-context-graph)
+                                   'persisted-discharged-ids '()))))
              (after-res
               (if reuse-after?
                 after-admission-receipt
@@ -729,7 +895,8 @@
                  cut: (+ cut 1)
                  evidence: evidence
                  case-signals: case-signals
-                 extra-contract-definitions: extra-contract-definitions))))
+                 extra-contract-definitions: extra-contract-definitions
+                 allowed-persisted-ids: before-persisted-ids))))
         (if (not (.ref after-res 'accepted?))
           after-res
           (let* ((before-ig (.ref before-res 'import-graph))

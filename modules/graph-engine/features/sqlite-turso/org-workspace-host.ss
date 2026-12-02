@@ -56,6 +56,7 @@
         (only-in "../../task-actor.ss" task-actor? make-task-actor)
         (only-in "../../org-context-compiler.ss"
                  org-compiled-context-graph?
+                 compiled-graph-effective-evidence
                  fused-ascent-reconcile-and-disclose)
         (only-in "../../org-context-writeback.ss"
                  org-writeback-receipt?
@@ -176,12 +177,15 @@
       (case-signals : :list)
       (focus-property-ids : :list)
       (drill-downs : :list)
+      (viewer-actor-id :? :string)
+      (max-disclosed-bytes :? :fixnum)
       (cut : :fixnum)
       (generation : :fixnum)) => :string
-  (let (s (digest (list 'org-ws-tier1.v2
+  (let (s (digest (list 'org-ws-tier1.v3
                         norm-ws canonical-entry
                         (canonical-evidence-wire-key evidence)
-                        case-signals focus-property-ids drill-downs cut generation)))
+                        case-signals focus-property-ids drill-downs
+                        viewer-actor-id max-disclosed-bytes cut generation)))
     (using (s : :string) s)))
 
 (def (workspace-cache-tier2-key (norm-ws : :string) (canonical-entry : :string)) => :string
@@ -300,6 +304,8 @@
                         (.ref sess 'case-signals)
                         (.ref sess 'focus-property-ids)
                         (.ref sess 'drill-downs)
+                        (opt-ref sess 'viewer-actor-id #f)
+                        (opt-ref sess 'max-disclosed-bytes #f)
                         (.ref sess 'cut)
                         (.ref sess 'generation)))
                 (hash-put! t1 k1
@@ -316,50 +322,60 @@
       (case-signals :~ list?)
       (focus-property-ids :~ list?)
       (drill-downs :~ list?)
+      (viewer-actor-id :? :string)
+      (max-disclosed-bytes :? :fixnum)
       (cut : :fixnum)
       (generation : :fixnum))
   (let* ((reader (make-confined-org-file-reader workspace-root))
          (canonical-entry (.ref t2-entry 'entry-path))
          (ig (.ref t2-entry 'import-graph))
          (cached-ccg (.ref t2-entry 'compiled-context-graph))
-         (cached-og (.ref cached-ccg 'obligation-graph))
-         (next-og (make-obligation-graph
-                   (string-append "session:" canonical-entry)
-                   cut: cut
-                   obligations: (.ref cached-og 'obligations)
-                   hypotheses: (.ref cached-og 'hypotheses)
-                   evidence: evidence
-                   det-tasks: (.ref cached-og 'det-tasks)
-                   synthesis-holes: (.ref cached-og 'synthesis-holes)
-                   cedar-grant-live?: (.ref cached-og 'cedar-grant-live?)
-                   mcp-manifest-healthy?: (.ref cached-og 'mcp-manifest-healthy?)
-                   max-reconcile-steps: (.ref cached-og 'max-reconcile-steps)))
-         (next-ccg (.o (:: @ cached-ccg)
-                       (obligation-graph := next-og)))
-         (fused (fused-ascent-reconcile-and-disclose
-                 next-ccg
-                 obligation-graph: next-og
-                 focus-property-ids: focus-property-ids
-                 defeater-property-ids: '()
-                 drill-downs: drill-downs
-                 case-signals: case-signals)))
-    (.o (:: @ OrgContextSession.)
-        (entry-path := canonical-entry)
-        (entry-org-text := (.ref t2-entry 'entry-org-text))
-        (entry-doc-digest := (.ref t2-entry 'entry-doc-digest))
-        (import-graph := ig)
-        (compiled-context-graph := next-ccg)
-        (fused-disclosure := fused)
-        (source-resolver := reader)
-        (catalog)
-        (extra-contract-definitions := '())
-        (evidence)
-        (case-signals)
-        (focus-property-ids)
-        (defeater-property-ids := '())
-        (drill-downs)
-        (cut)
-        (generation))))
+         (cached-og (.ref cached-ccg 'obligation-graph)))
+    (let-values (((eff-ev persisted-ids)
+                  (compiled-graph-effective-evidence cached-ccg evidence)))
+      (let* ((next-og (make-obligation-graph
+                       (string-append "session:" canonical-entry)
+                       cut: cut
+                       obligations: (.ref cached-og 'obligations)
+                       hypotheses: (.ref cached-og 'hypotheses)
+                       evidence: eff-ev
+                       det-tasks: (.ref cached-og 'det-tasks)
+                       synthesis-holes: (.ref cached-og 'synthesis-holes)
+                       cedar-grant-live?: (.ref cached-og 'cedar-grant-live?)
+                       mcp-manifest-healthy?: (.ref cached-og 'mcp-manifest-healthy?)
+                       max-reconcile-steps: (.ref cached-og 'max-reconcile-steps)))
+             (next-ccg (.o (:: @ cached-ccg)
+                           (obligation-graph := next-og)
+                           (persisted-discharged-ids := persisted-ids)
+                           (caller-evidence := evidence)))
+             (fused (fused-ascent-reconcile-and-disclose
+                     next-ccg
+                     obligation-graph: next-og
+                     focus-property-ids: focus-property-ids
+                     defeater-property-ids: '()
+                     drill-downs: drill-downs
+                     case-signals: case-signals
+                     viewer-actor-id: viewer-actor-id
+                     max-disclosed-bytes: max-disclosed-bytes)))
+        (.o (:: @ OrgContextSession.)
+            (entry-path := canonical-entry)
+            (entry-org-text := (.ref t2-entry 'entry-org-text))
+            (entry-doc-digest := (.ref t2-entry 'entry-doc-digest))
+            (import-graph := ig)
+            (compiled-context-graph := next-ccg)
+            (fused-disclosure := fused)
+            (source-resolver := reader)
+            (catalog)
+            (extra-contract-definitions := '())
+            (evidence)
+            (case-signals)
+            (focus-property-ids)
+            (defeater-property-ids := '())
+            (drill-downs)
+            (viewer-actor-id)
+            (max-disclosed-bytes)
+            (cut)
+            (generation))))))
 
 ;;; Opens a live `OrgContextSession.` directly from a real confined workspace
 ;;; directory (rejecting symlinks, path escapes, contract failures & TOCTOU drift).
@@ -375,6 +391,8 @@
       focus-property-ids: (focus-property-ids :~ list? := '())
       defeater-property-ids: (defeater-property-ids :~ list? := '())
       drill-downs: (drill-downs :~ list? := '())
+      viewer-actor-id: (viewer-actor-id :? :string := #f)
+      max-disclosed-bytes: (max-disclosed-bytes :? :fixnum := #f)
       cut: (cut : :fixnum := 1)
       generation: (generation : :fixnum := 1)
       session-cache: (session-cache : :t := #f))
@@ -391,7 +409,8 @@
                           (t1 (org-workspace-cache-state-tier1-entries session-cache))
                           (t2 (org-workspace-cache-state-tier2-entries session-cache))
                           (k1 (workspace-cache-tier1-key
-                               norm-ws canonical-entry evidence case-signals focus-property-ids drill-downs cut generation))
+                               norm-ws canonical-entry evidence case-signals focus-property-ids
+                               drill-downs viewer-actor-id max-disclosed-bytes cut generation))
                           (e1 (hash-get t1 k1)))
                      (cond
                       ((and e1
@@ -409,7 +428,8 @@
                                   (verify-ordered-files-match-disk? norm-ws (.ref e2 'ordered-file-digests)))
                            (let (rebuilt (rebuild-session-from-cached-compiled
                                           workspace-root e2 catalog evidence case-signals
-                                          focus-property-ids drill-downs cut generation))
+                                          focus-property-ids drill-downs viewer-actor-id
+                                          max-disclosed-bytes cut generation))
                              (set! (org-workspace-cache-state-compiled-hits session-cache)
                                (fx+ (org-workspace-cache-state-compiled-hits session-cache) 1))
                              (session-cache-store! session-cache workspace-root rebuilt #t)
@@ -437,6 +457,8 @@
                    focus-property-ids: focus-property-ids
                    defeater-property-ids: defeater-property-ids
                    drill-downs: drill-downs
+                   viewer-actor-id: viewer-actor-id
+                   max-disclosed-bytes: max-disclosed-bytes
                    cut: cut
                    generation: generation)))
        (when cacheable?
@@ -889,6 +911,8 @@
       updated-paths: (updated-paths :~ list? := '())
       edit-ops: (edit-ops :~ list? := '())
       drill-downs: (drill-downs :~ list? := '())
+      viewer-actor-id: (viewer-actor-id :? :string := #f)
+      max-disclosed-bytes: (max-disclosed-bytes :? :fixnum := #f)
       session-cache: (session-cache : :t := #f))
   (case command
     ((inspect reconcile)
@@ -898,6 +922,8 @@
                   case-signals: case-signals
                   focus-property-ids: focus-property-ids
                   drill-downs: drill-downs
+                  viewer-actor-id: viewer-actor-id
+                  max-disclosed-bytes: max-disclosed-bytes
                   cut: cut
                   session-cache: session-cache)))
        (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
@@ -1254,6 +1280,24 @@
         (list-sort (lambda (a b) (string<? (car a) (car b))) pairs)))
      (else (error "JSON drill_downs field must be a JSON object mapping node_id -> 0..3" raw)))))
 
+(def (decode-json-opt-viewer-actor (tbl :~ hash-table?)) => (Maybe :string)
+  (let (v (hash-get tbl "viewer_actor_id"))
+    (cond
+     ((not v) #f)
+     ((string? v)
+      (let (s (string-trim v))
+        (if (string-empty? s)
+          (error "JSON viewer_actor_id must be non-empty string or null" v)
+          (using (s : :string) s))))
+     (else (error "Invalid JSON viewer_actor_id field" v)))))
+
+(def (decode-json-opt-max-disclosed-bytes (tbl :~ hash-table?)) => (Maybe :fixnum)
+  (let (v (hash-get tbl "max_disclosed_bytes"))
+    (cond
+     ((not v) #f)
+     ((and (fixnum? v) (fx> v 0)) (fx+ v 0))
+     (else (error "Invalid JSON max_disclosed_bytes field (expected positive integer or null)" v)))))
+
 (def (decode-json-edit-ops-list tbl)
   (let ((raw (hash-get tbl "edit_ops")))
     (unless (list? raw)
@@ -1531,6 +1575,8 @@
                   (focus (json-opt-string-list req "focus_property_ids"))
                   (drills (decode-json-drill-downs req))
                   (ev (decode-json-evidence-list req))
+                  (viewer (decode-json-opt-viewer-actor req))
+                  (max-bytes (decode-json-opt-max-disclosed-bytes req))
                   (cut-v (json-opt-fixnum req "cut" 1))
                   (res (org-workspace-host-command
                         'inspect ws entry
@@ -1538,6 +1584,8 @@
                         case-signals: sigs
                         focus-property-ids: focus
                         drill-downs: drills
+                        viewer-actor-id: viewer
+                        max-disclosed-bytes: max-bytes
                         cut: cut-v
                         session-cache: session-cache))
                   (ok? (.ref res 'ok?))
@@ -1656,6 +1704,8 @@
                       (focus (json-opt-string-list req "focus_property_ids"))
                       (drills (decode-json-drill-downs req))
                       (ev (decode-json-evidence-list req))
+                      (viewer (decode-json-opt-viewer-actor req))
+                      (max-bytes (decode-json-opt-max-disclosed-bytes req))
                       (cut-v (json-opt-fixnum req "cut" 1))
                       (res (org-workspace-host-command
                             'inspect ws entry
@@ -1663,6 +1713,8 @@
                             case-signals: sigs
                             focus-property-ids: focus
                             drill-downs: drills
+                            viewer-actor-id: viewer
+                            max-disclosed-bytes: max-bytes
                             cut: cut-v)))
                  (displayln (.ref res 'json-output))
                  (if (.ref res 'ok?) 0 2)))

@@ -391,8 +391,31 @@
               (if (null? hs) (reverse acc)
                 (let ((rf (string-trim (opt-ref (car hs) 'ruleFacet ""))))
                   (if (string-empty? rf)
-                    (loop (cdr hs) (+ i 1) acc)
-                    (loop (cdr hs) (+ i 1) (cons (list i (string->symbol rf)) acc)))))))
+                    (loop (cdr hs) (fx+ i 1) acc)
+                    (loop (cdr hs) (fx+ i 1) (cons (list i (string->symbol rf)) acc)))))))
+           ;; EDB: Multi-Agent Actor-Scoped peer ownership (`viewer-actor-id:`, Lean 4 Slice 71 Sec 2)
+           (viewer-actor-raw (opt-ref options 'viewer-actor-id #f))
+           (viewer-actor (and (string? viewer-actor-raw)
+                              (let (s (string-trim viewer-actor-raw))
+                                (and (not (string-empty? s)) s))))
+           (headline-owner-actor
+            (lambda (h)
+              (let ((c-state (string-trim (opt-ref h 'claimState "")))
+                    (c-owner (string-trim (opt-ref h 'claimOwnerActor "")))
+                    (a-owner (string-trim (opt-ref h 'ownerAgentId ""))))
+                (cond
+                 ((and (equal? c-state "claimed-active") (not (string-empty? c-owner))) c-owner)
+                 ((not (string-empty? a-owner)) a-owner)
+                 (else "")))))
+           (peer-owned-rows
+            (if (not viewer-actor)
+              '()
+              (let loop ((hs headlines) (i 0) (acc '()))
+                (if (null? hs) (reverse acc)
+                  (let (own (headline-owner-actor (car hs)))
+                    (if (and (not (string-empty? own)) (not (equal? own viewer-actor)))
+                      (loop (cdr hs) (fx+ i 1) (cons (list i) acc))
+                      (loop (cdr hs) (fx+ i 1) acc)))))))
            ;; Optional ObligationGraph <-> OrgHeadline link rows `(ob_idx headline_idx floor)`
            (ob-org-link-rows
             (if (not ob-bundle)
@@ -429,6 +452,7 @@
                   (focus_node (idx depth) focus-rows)
                   (defeated_node (idx) defeater-rows)
                   (drill_request (idx depth) drill-rows)
+                  (peer_owned_node (idx) peer-owned-rows)
                   (case_signal (facet) signal-rows)
                   (headline_rule_facet (h_idx facet) headline-rule-facet-rows)
                   (rule_implies (from_facet to_facet) rule-implies-rows)
@@ -437,12 +461,14 @@
                  (private
                   (linked_discharged_h (idx))
                   (active_frontier_h (idx))
+                  (peer_owned_h (idx))
                   (horizon_blocked_h (idx))
                   (disclose_candidate (idx depth))
                   (disclose_depth (idx depth))
                   (required_facet (facet)))
                  (export
                   (active_frontier_h active_frontier_h)
+                  (peer_owned_h peer_owned_h)
                   (horizon_blocked_h horizon_blocked_h)
                   (linked_discharged_h linked_discharged_h)
                   (disclose_depth disclose_depth)
@@ -454,23 +480,29 @@
                  (rule (active_frontier_h ?h)
                        (ob_org_link ?o ?h ?_)
                        (ob_active_frontier ?o))
+                 (rule (peer_owned_h ?h)
+                       (active_frontier_h ?h)
+                       (peer_owned_node ?h))
                  (rule (horizon_blocked_h ?h)
                        (ob_org_link ?o ?h ?_)
                        (ob_horizon_blocked ?o))
-                 ;; Stratum 4: Frontier-aware disclosure candidates (Lean 4 Slice 70)
+                 ;; Stratum 4: Frontier & Actor-scoped disclosure candidates (Slices 70 & 71)
                  (rule (disclose_candidate ?x 0) (headline_node ?x ?_))
                  (rule (disclose_candidate ?x 1) (ready_todo ?x) (not (linked_discharged_h ?x)))
                  ;; Horizon-blocked downstream obligations compress strictly to L1 interface stubs!
                  (rule (disclose_candidate ?h 1) (horizon_blocked_h ?h))
+                 ;; Peer-owned active-frontier obligations compress to L1 stubs for other viewers!
+                 (rule (disclose_candidate ?h 1) (peer_owned_h ?h))
                  (rule (disclose_candidate ?x ?d) (focus_node ?x ?d))
                  (rule (disclose_candidate ?dep 2)
                        (focus_node ?x ?_) (depends_edge ?x ?dep) (headline_node ?dep 0))
                  (rule (disclose_candidate ?dep 1)
                        (focus_node ?x ?_) (depends_edge ?x ?dep))
-                 ;; ONLY active-frontier obligations automatically expand to their disclosure floor!
+                 ;; ONLY viewer-owned/unassigned active-frontier obligations expand to their floor!
                  (rule (disclose_candidate ?h ?floor)
                        (ob_org_link ?o ?h ?floor)
-                       (ob_active_frontier ?o))
+                       (ob_active_frontier ?o)
+                       (not (peer_owned_node ?h)))
                  ;; Safety dominance: active defeaters & human blockers unconditionally force L3!
                  (rule (disclose_candidate ?x 3) (defeated_node ?x))
                  (rule (disclose_candidate ?p 3) (parent_edge ?p ?c) (defeated_node ?c))
@@ -486,11 +518,12 @@
                  (rule (disclose_depth ?x ?d)
                        (headline_node ?x ?_)
                        (reduce ?d (max ?cand) (disclose_candidate ?x ?cand)))
-                 ;; Autonomous active-frontier facet triggering + symbolic implication closure!
+                 ;; Autonomous active-frontier facet triggering (scoped to viewer's active nodes)!
                  (rule (required_facet ?f) (case_signal ?f))
                  (rule (required_facet ?f)
                        (headline_rule_facet ?h ?f)
-                       (active_frontier_h ?h))
+                       (active_frontier_h ?h)
+                       (not (peer_owned_node ?h)))
                  (rule (required_facet ?f)
                        (blocked_trigger_facet ?f)
                        (ob_org_link ?o ?_ ?_)
@@ -537,6 +570,7 @@
       (.o (kind := 'agentic-ai-lab.ai-agentic-context.progressive-disclosure-bundle.v1)
           (fragment := frag)
           (has-obligation-bundle? := (and ob-bundle #t))
+          (viewer-actor-id := viewer-actor)
           (headlines)
           (node-by-idx)
           (facet-specs)
@@ -545,12 +579,14 @@
 (def (extract-disclosure-graph-from-solution bundle solution)
   (let* ((frag (.ref bundle 'fragment))
          (has-ob? (opt-ref bundle 'has-obligation-bundle? #f))
+         (viewer-actor (opt-ref bundle 'viewer-actor-id #f))
          (headlines (.ref bundle 'headlines))
          (node-by-idx (.ref bundle 'node-by-idx))
          (facet-specs (.ref bundle 'facet-specs))
          (depth-rows (relational-query solution frag 'disclose_depth))
          (facet-rows (relational-query solution frag 'required_facet))
          (active-h-set (make-hash-table))
+         (peer-h-set (make-hash-table))
          (horizon-h-set (make-hash-table))
          (discharged-h-set (make-hash-table))
          (depth-by-idx (make-hash-table))
@@ -559,6 +595,8 @@
     (when has-ob?
       (for-each (lambda (r) (hash-put! active-h-set (car r) #t))
                 (relational-query solution frag 'active_frontier_h))
+      (for-each (lambda (r) (hash-put! peer-h-set (car r) #t))
+                (relational-query solution frag 'peer_owned_h))
       (for-each (lambda (r) (hash-put! horizon-h-set (car r) #t))
                 (relational-query solution frag 'horizon_blocked_h))
       (for-each (lambda (r) (hash-put! discharged-h-set (car r) #t))
@@ -572,16 +610,26 @@
                        (levelSymbol (vector-ref '#(L0 L1 L2 L3) depth))
                        (frontierRole
                         (cond
+                         ((hash-get peer-h-set i) 'peer-owned)
                          ((hash-get active-h-set i) 'active-frontier)
                          ((hash-get horizon-h-set i) 'horizon-blocked)
                          ((hash-get discharged-h-set i) 'discharged)
                          (else 'settled)))
+                       (ownerActor
+                        (let ((c-state (string-trim (opt-ref h 'claimState "")))
+                              (c-owner (string-trim (opt-ref h 'claimOwnerActor "")))
+                              (a-owner (string-trim (opt-ref h 'ownerAgentId ""))))
+                          (cond
+                           ((and (equal? c-state "claimed-active") (not (string-empty? c-owner))) c-owner)
+                           ((not (string-empty? a-owner)) a-owner)
+                           (else ""))))
                        (identity (.ref h 'identity))
                        (sourceId (.ref h 'sourceId))
                        (propertyId (.ref h 'propertyId))
                        (title (.ref h 'title)))
-                  (loop (+ i 1)
-                        (cons (.o identity sourceId propertyId title depth levelSymbol frontierRole)
+                  (loop (fx+ i 1)
+                        (cons (.o identity sourceId propertyId title depth levelSymbol
+                                  frontierRole ownerActor)
                               acc))))))
            ;; Preserve deterministic declaration order for registered facets,
            ;; plus append any purely implied custom facet symbols cleanly.
@@ -693,10 +741,47 @@
                  (delta (if (fx> orig-len stub-len) (fx- orig-len stub-len) 0)))
             (loop (cdr rest) te (cons stub (cons pre parts)) (fx+ saved delta))))))))
 
+(defstruct progressive-render-item
+  (source-id property-id qid depth frontier-role owner-actor priority-rank
+   doc-order own-raw-bytes chunk chunk-bytes folded-thinking? saved-thinking
+   l1-chunk l1-bytes shed?)
+  final: #t)
+
+(def (org-priority-rank (prio : :string)) => :fixnum
+  (let (p (string-upcase (string-trim prio)))
+    (cond
+     ((equal? p "A") 0)
+     ((equal? p "B") 1)
+     ((equal? p "C") 2)
+     (else 3))))
+
+(def (format-l1-stub h (frole : :symbol) (owner-actor : :string) (deps-csv : :string)
+                     (items : :list) (budget-note : :string)) => :string
+  (let* ((wait-line
+          (cond
+           ((and (eq? frole 'peer-owned) (not (string-empty? owner-actor)))
+            (string-append ";; OWNED_BY: " owner-actor "\n"))
+           ((and (eq? frole 'horizon-blocked) (not (string-empty? deps-csv)))
+            (string-append ";; WAITING_ON: " deps-csv "\n"))
+           (else "")))
+         (sched (if (string-empty? (.ref h 'scheduledRaw)) ""
+                  (string-append "SCHEDULED: " (.ref h 'scheduledRaw) "\n")))
+         (deadl (if (string-empty? (.ref h 'deadlineRaw)) ""
+                  (string-append "DEADLINE: " (.ref h 'deadlineRaw) "\n")))
+         (checklist (if (null? items) ""
+                      (string-append
+                       (string-join
+                        (map (lambda (it) (string-append "- [ ] " (.ref it 'itemText)))
+                             items)
+                        "\n")
+                       "\n"))))
+    (string-append (format-l0-headline h 'L1) wait-line budget-note sched deadl checklist)))
+
 (def (agentic-ai-lab-ai-agentic-context-render-progressive-bundle
       (elem-graph :~ agentic-ai-lab-ai-agentic-context-org-element-graph-shape?)
       disclosure-graph
-      (source-filter :? :string := #f))
+      (source-filter :? :string := #f)
+      (max-disclosed-bytes :? :fixnum := #f))
   (unless (and (object? disclosure-graph)
                (.slot? disclosure-graph 'headlineDisclosures))
     (error "Invalid progressive Org render inputs"))
@@ -706,14 +791,19 @@
          (items-by-h (make-hash-table))
          (depth-by-qid (make-hash-table))
          (role-by-qid (make-hash-table))
+         (owner-by-qid (make-hash-table))
          (guidance (opt-ref disclosure-graph 'flashGuidancePrompt ""))
          (raw-total-bytes 0)
          (disclosed-slice-bytes 0)
+         (budget-shed-count 0)
+         (doc-seq 0)
+         (all-items-rev '())
          (omission-entries-rev '()))
     (for-each
      (lambda (d)
        (hash-put! depth-by-qid (.ref d 'identity) (.ref d 'depth))
-       (hash-put! role-by-qid (.ref d 'identity) (opt-ref d 'frontierRole 'settled)))
+       (hash-put! role-by-qid (.ref d 'identity) (opt-ref d 'frontierRole 'settled))
+       (hash-put! owner-by-qid (.ref d 'identity) (opt-ref d 'ownerActor "")))
      (.ref disclosure-graph 'headlineDisclosures))
     (for-each
      (lambda (n)
@@ -726,7 +816,8 @@
     (let* ((selected-sources
             (filter (lambda (pr) (or (not source-filter) (equal? (car pr) source-filter)))
                     source-map))
-           ;; Zone 1: Frozen Immutable Document Topology Index (KV-Prefix Stable across turns!)
+           ;; Zone 1: Frozen Immutable Document Topology Index (KV-Prefix Stable across
+           ;; turns, viewers, AND budget shedding — Slices 70 & 71!)
            (zone1-sections
             (map
              (lambda (pr)
@@ -752,8 +843,14 @@
                            "\n"))
            (zone1-prefix-digest
             (agentic-ai-lab-ai-agentic-context-digest (list 'progressive-zone1.v1 zone1-prefix-text)))
-           ;; Zone 2: Volatile Active Frontier, Horizon L1 Stubs, Drill-Downs & Omission Receipt
-           (rendered-sources
+           (budget-note-str
+            (if (and (fixnum? max-disclosed-bytes) (fx> max-disclosed-bytes 0))
+              (string-append ";; BUDGET_SHED: max-disclosed-bytes="
+                             (number->string max-disclosed-bytes)
+                             "; request drill-down L3\n")
+              ""))
+           ;; Pass 1: Build per-headline rendered items (with precomputed L1 fallback for L2 nodes)
+           (source-item-groups
             (map
              (lambda (pr)
                (let* ((sid (car pr))
@@ -766,8 +863,8 @@
                                             (and (eq? (.ref n 'label) 'OrgHeadline)
                                                  (equal? (.ref n 'sourceId) sid)))
                                           all-nodes))))
-                 (set! raw-total-bytes (+ raw-total-bytes (u8vector-length bytes)))
-                 (let ((chunks
+                 (set! raw-total-bytes (fx+ raw-total-bytes (u8vector-length bytes)))
+                 (let ((items
                         (let loop ((hs src-headlines) (acc '()))
                           (if (null? hs) (reverse acc)
                             (let* ((h (car hs))
@@ -777,123 +874,187 @@
                                     (find (lambda (c) (< hstart (.ref c 'byteStart) hend))
                                           (cdr hs)))
                                    (own-end (if first-child (.ref first-child 'byteStart) hend))
-                                   (own-raw-bytes (max 0 (- own-end hstart)))
+                                   (own-raw-bytes (max 0 (fx- own-end hstart)))
                                    (qid (.ref h 'identity))
                                    (pid (if (string-empty? (.ref h 'propertyId)) "unanchored" (.ref h 'propertyId)))
                                    (depth (or (hash-get depth-by-qid qid) 0))
                                    (frole (or (hash-get role-by-qid qid) 'settled))
-                                   (deps-csv (string-trim (opt-ref h 'dependsOnCsv ""))))
+                                   (owner-actor (or (hash-get owner-by-qid qid) ""))
+                                   (deps-csv (string-trim (opt-ref h 'dependsOnCsv "")))
+                                   (unchecked-its
+                                    (filter (lambda (it)
+                                              (and (< (.ref it 'byteStart) own-end)
+                                                   (equal? (.ref it 'checkboxState) "unchecked")))
+                                            (or (hash-get items-by-h qid) '())))
+                                   (l1-fallback
+                                    (format-l1-stub h frole owner-actor deps-csv unchecked-its budget-note-str))
+                                   (l1-fallback-bytes (u8vector-length (string->utf8 l1-fallback))))
                               (let-values (((chunk folded-thinking? saved-thinking)
                                             (case depth
                                               ((0) (values (format-l0-headline h 'L0) #f 0))
-                                              ((1)
-                                               (let* ((its (filter (lambda (it)
-                                                                     (and (< (.ref it 'byteStart) own-end)
-                                                                          (equal? (.ref it 'checkboxState) "unchecked")))
-                                                                   (or (hash-get items-by-h qid) '())))
-                                                      (wait-line
-                                                       (if (and (eq? frole 'horizon-blocked) (not (string-empty? deps-csv)))
-                                                         (string-append ";; WAITING_ON: " deps-csv "\n")
-                                                         ""))
-                                                      (sched (if (string-empty? (.ref h 'scheduledRaw)) ""
-                                                               (string-append "SCHEDULED: " (.ref h 'scheduledRaw) "\n")))
-                                                      (deadl (if (string-empty? (.ref h 'deadlineRaw)) ""
-                                                               (string-append "DEADLINE: " (.ref h 'deadlineRaw) "\n")))
-                                                      (checklist (if (null? its) ""
-                                                                   (string-append
-                                                                    (string-join
-                                                                     (map (lambda (it)
-                                                                            (string-append "- [ ] " (.ref it 'itemText)))
-                                                                          its)
-                                                                     "\n")
-                                                                    "\n"))))
-                                                 (values (string-append (format-l0-headline h 'L1) wait-line sched deadl checklist)
-                                                         #f 0)))
+                                              ((1) (values (format-l1-stub h frole owner-actor deps-csv unchecked-its "")
+                                                           #f 0))
                                               ((2)
-                                               (let-values (((ftxt saved? f?)
+                                               (let-values (((ftxt saved-b f?)
                                                              (fold-thinking-blocks-via-orgize-ast bytes hstart own-end thinking-spans)))
-                                                 (values ftxt f? saved?)))
+                                                 (values ftxt f? saved-b)))
                                               (else (values (utf8-slice bytes hstart own-end) #f 0)))))
                                 (let* ((chunk-bytes (u8vector-length (string->utf8 chunk)))
-                                       (saved-bytes
-                                        (cond
-                                         ((< depth 2) (max 0 (- own-raw-bytes chunk-bytes)))
-                                         ((and (= depth 2) folded-thinking?) saved-thinking)
-                                         (else 0))))
-                                  (set! disclosed-slice-bytes (+ disclosed-slice-bytes chunk-bytes))
-                                  (when (or (< depth 2) (and (= depth 2) folded-thinking?))
-                                    (let ((reason
-                                           (cond
-                                            ((and (= depth 0) (eq? frole 'discharged)) 'discharged-l0)
-                                            ((= depth 0) 'unfocused-l0)
-                                            ((and (= depth 1) (eq? frole 'horizon-blocked)) 'horizon-blocked-l1)
-                                            ((= depth 1) 'summary-l1)
-                                            (else 'thinking-folded-l2))))
-                                      (set! omission-entries-rev
-                                        (cons (.o (property-id := pid)
-                                                  (source-id := sid)
-                                                  (depth)
-                                                  (level := (vector-ref '#(L0 L1 L2 L3) depth))
-                                                  (reason)
-                                                  (omitted-bytes := saved-bytes)
-                                                  (drill-down-level := 3))
-                                              omission-entries-rev))))
-                                  (loop (cdr hs) (cons chunk acc)))))))))
-                   (string-append ";; Source: " sid "\n" (string-join chunks "")))))
-             selected-sources))
-           (omission-entries (reverse omission-entries-rev))
-           (omitted-total-bytes (max 0 (- raw-total-bytes disclosed-slice-bytes)))
-           (compression-pct
-            (if (> raw-total-bytes 0)
-              (quotient (* omitted-total-bytes 100) raw-total-bytes)
-              0))
-           (guidance-section
-            (if (and (string? guidance) (not (string-empty? (string-trim guidance))))
-              (string-append ";; Active Facet Guidance:\n" guidance "\n")
-              ""))
-           (omission-lines
-            (map (lambda (e)
-                   (string-append ";; OMIT " (.ref e 'property-id)
-                                  " level=" (symbol->string (.ref e 'level))
-                                  " reason=" (symbol->string (.ref e 'reason))
-                                  " saved=" (number->string (.ref e 'omitted-bytes)) "B"
-                                  " drill=(" (.ref e 'property-id) " . 3)"))
-                 omission-entries))
-           (omission-section
-            (if (null? omission-lines)
-              ";; === OMISSION RECEIPT: 0 folded nodes (full L3 resolution) ===\n"
-              (string-append ";; === OMISSION RECEIPT (" (number->string (length omission-entries))
-                             " folded nodes | slice=" (number->string disclosed-slice-bytes)
-                             "B / raw=" (number->string raw-total-bytes)
-                             "B | saved=" (number->string compression-pct) "%) ===\n"
-                             (string-join omission-lines "\n") "\n")))
-           (zone2-frontier-text
-            (string-append ";; === ZONE 2: ACTIVE FRONTIER & PROGRESSIVE DISCLOSURE ===\n"
-                           guidance-section
-                           (string-join rendered-sources "\n")
-                           "\n"
-                           omission-section))
-           (full-rendered (string-append zone1-prefix-text zone2-frontier-text))
-           (total-rendered-bytes (u8vector-length (string->utf8 full-rendered))))
-      (.o (kind := 'agentic-ai-lab.ai-agentic-context.progressive-render-bundle.v1)
-          (rendered-progressive-org := full-rendered)
-          (zone1-prefix-text)
-          (zone1-prefix-digest)
-          (zone2-frontier-text)
-          (omission-receipt := omission-entries)
-          (raw-org-bytes := raw-total-bytes)
-          (disclosed-slice-bytes)
-          (total-rendered-bytes)
-          (omitted-bytes := omitted-total-bytes)
-          (compression-ratio-pct := compression-pct)
-          (action-authorized? := #f)))))
+                                       (item (make-progressive-render-item
+                                              sid pid qid depth frole owner-actor
+                                              (org-priority-rank (.ref h 'priority))
+                                              doc-seq own-raw-bytes
+                                              chunk chunk-bytes folded-thinking? saved-thinking
+                                              l1-fallback l1-fallback-bytes #f)))
+                                  (set! doc-seq (fx+ doc-seq 1))
+                                  (set! disclosed-slice-bytes (fx+ disclosed-slice-bytes chunk-bytes))
+                                  (set! all-items-rev (cons item all-items-rev))
+                                  (loop (cdr hs) (cons item acc)))))))))
+                   (cons sid items))))
+             selected-sources)))
+      ;; Pass 2: Safety-Monotone Deterministic Context Budget Shedding (Slice 71 Sec 3)
+      ;; NEVER sheds `depth >= 3` safety/defeater/blocker/drill-down nodes!
+      (when (and (fixnum? max-disclosed-bytes)
+                 (fx> max-disclosed-bytes 0)
+                 (fx> disclosed-slice-bytes max-disclosed-bytes))
+        (let* ((l2-candidates
+                (filter (lambda (it)
+                          (using (it : progressive-render-item)
+                            (and (fx= (progressive-render-item-depth it) 2)
+                                 (fx> (progressive-render-item-chunk-bytes it)
+                                      (progressive-render-item-l1-bytes it)))))
+                        all-items-rev))
+               ;; Shed lowest priority first (`priority-rank` descending), breaking ties by latest doc-order
+               (ordered-shed
+                (list-sort
+                 (lambda (a b)
+                   (using ((a : progressive-render-item) (b : progressive-render-item))
+                     (let ((pa (progressive-render-item-priority-rank a))
+                           (pb (progressive-render-item-priority-rank b)))
+                       (if (not (fx= pa pb))
+                         (fx> pa pb)
+                         (fx> (progressive-render-item-doc-order a)
+                              (progressive-render-item-doc-order b))))))
+                 l2-candidates)))
+          (let loop ((rest ordered-shed))
+            (when (and (pair? rest) (fx> disclosed-slice-bytes max-disclosed-bytes))
+              (let ((it (car rest)))
+                (using (it : progressive-render-item)
+                  (let* ((old-b (progressive-render-item-chunk-bytes it))
+                         (new-b (progressive-render-item-l1-bytes it))
+                         (delta (fx- old-b new-b)))
+                    (set! (progressive-render-item-depth it) 1)
+                    (set! (progressive-render-item-chunk it) (progressive-render-item-l1-chunk it))
+                    (set! (progressive-render-item-chunk-bytes it) new-b)
+                    (set! (progressive-render-item-folded-thinking? it) #f)
+                    (set! (progressive-render-item-shed? it) #t)
+                    (set! disclosed-slice-bytes (fx- disclosed-slice-bytes delta))
+                    (set! budget-shed-count (fx+ budget-shed-count 1)))))
+              (loop (cdr rest))))))
+      ;; Pass 3: Emit Zone-2 sources + Complete Omission Receipt + Compression Metrics
+      (let* ((rendered-sources
+              (map
+               (lambda (grp)
+                 (let ((sid (car grp))
+                       (items (cdr grp)))
+                   (for-each
+                    (lambda (it)
+                      (using (it : progressive-render-item)
+                        (let* ((depth (progressive-render-item-depth it))
+                               (frole (progressive-render-item-frontier-role it))
+                               (shed? (progressive-render-item-shed? it))
+                               (folded? (progressive-render-item-folded-thinking? it))
+                               (saved-bytes
+                                (cond
+                                 ((fx< depth 2)
+                                  (max 0 (fx- (progressive-render-item-own-raw-bytes it)
+                                              (progressive-render-item-chunk-bytes it))))
+                                 ((and (fx= depth 2) folded?)
+                                  (progressive-render-item-saved-thinking it))
+                                 (else 0))))
+                          (when (or (fx< depth 2) (and (fx= depth 2) folded?))
+                            (let ((reason
+                                   (cond
+                                    (shed? 'budget-shed-l1)
+                                    ((and (fx= depth 0) (eq? frole 'discharged)) 'discharged-l0)
+                                    ((fx= depth 0) 'unfocused-l0)
+                                    ((and (fx= depth 1) (eq? frole 'peer-owned)) 'peer-owned-l1)
+                                    ((and (fx= depth 1) (eq? frole 'horizon-blocked)) 'horizon-blocked-l1)
+                                    ((fx= depth 1) 'summary-l1)
+                                    (else 'thinking-folded-l2))))
+                              (set! omission-entries-rev
+                                (cons (.o (property-id := (progressive-render-item-property-id it))
+                                          (source-id := (progressive-render-item-source-id it))
+                                          (depth)
+                                          (level := (vector-ref '#(L0 L1 L2 L3) depth))
+                                          (reason)
+                                          (omitted-bytes := saved-bytes)
+                                          (drill-down-level := 3))
+                                      omission-entries-rev)))))))
+                    items)
+                   (string-append ";; Source: " sid "\n"
+                                  (string-join (map progressive-render-item-chunk items) ""))))
+               source-item-groups))
+             (omission-entries (reverse omission-entries-rev))
+             (omitted-total-bytes (max 0 (fx- raw-total-bytes disclosed-slice-bytes)))
+             (compression-pct
+              (if (fx> raw-total-bytes 0)
+                (quotient (* omitted-total-bytes 100) raw-total-bytes)
+                0))
+             (guidance-section
+              (if (and (string? guidance) (not (string-empty? (string-trim guidance))))
+                (string-append ";; Active Facet Guidance:\n" guidance "\n")
+                ""))
+             (omission-lines
+              (map (lambda (e)
+                     (string-append ";; OMIT " (.ref e 'property-id)
+                                    " level=" (symbol->string (.ref e 'level))
+                                    " reason=" (symbol->string (.ref e 'reason))
+                                    " saved=" (number->string (.ref e 'omitted-bytes)) "B"
+                                    " drill=(" (.ref e 'property-id) " . 3)"))
+                   omission-entries))
+             (omission-section
+              (if (null? omission-lines)
+                ";; === OMISSION RECEIPT: 0 folded nodes (full L3 resolution) ===\n"
+                (string-append ";; === OMISSION RECEIPT (" (number->string (length omission-entries))
+                               " folded nodes | slice=" (number->string disclosed-slice-bytes)
+                               "B / raw=" (number->string raw-total-bytes)
+                               "B | saved=" (number->string compression-pct) "%"
+                               (if (fx> budget-shed-count 0)
+                                 (string-append " | budget-shed=" (number->string budget-shed-count))
+                                 "")
+                               ") ===\n"
+                               (string-join omission-lines "\n") "\n")))
+             (zone2-frontier-text
+              (string-append ";; === ZONE 2: ACTIVE FRONTIER & PROGRESSIVE DISCLOSURE ===\n"
+                             guidance-section
+                             (string-join rendered-sources "\n")
+                             "\n"
+                             omission-section))
+             (full-rendered (string-append zone1-prefix-text zone2-frontier-text))
+             (total-rendered-bytes (u8vector-length (string->utf8 full-rendered))))
+        (.o (kind := 'agentic-ai-lab.ai-agentic-context.progressive-render-bundle.v1)
+            (rendered-progressive-org := full-rendered)
+            (zone1-prefix-text)
+            (zone1-prefix-digest)
+            (zone2-frontier-text)
+            (omission-receipt := omission-entries)
+            (raw-org-bytes := raw-total-bytes)
+            (disclosed-slice-bytes)
+            (total-rendered-bytes)
+            (omitted-bytes := omitted-total-bytes)
+            (compression-ratio-pct := compression-pct)
+            (budget-max-bytes := max-disclosed-bytes)
+            (budget-shed-count)
+            (action-authorized? := #f))))))
 
 (def (agentic-ai-lab-ai-agentic-context-render-progressive-org
       (elem-graph :~ agentic-ai-lab-ai-agentic-context-org-element-graph-shape?)
       disclosure-graph
-      (source-filter :? :string := #f))
+      (source-filter :? :string := #f)
+      (max-disclosed-bytes :? :fixnum := #f))
   (.ref (agentic-ai-lab-ai-agentic-context-render-progressive-bundle
-         elem-graph disclosure-graph source-filter)
+         elem-graph disclosure-graph source-filter max-disclosed-bytes)
         'rendered-progressive-org))
 
 ;;; ---------------------------------------------------------------------------

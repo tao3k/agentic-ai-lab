@@ -73,9 +73,9 @@ durable hosts or mutable singletons into pure core modules:
   [[file:../../../../packages/python-runtime/src/agentic_ai_lab_runtime/_org_context_host.py][_org_context_host.py]],
   [[file:../../../../packages/python-runtime/src/agentic_ai_lab_runtime/graph_engine.py][graph_engine.py]].
 
-* Lean 4 formal proof slices (Slices 40–70)
+* Lean 4 formal proof slices (Slices 40–71)
 
-All 31 Lean 4 namespaces build together under
+All 32 Lean 4 namespaces build together under
 [[file:../../../../proofs/ContextGovernance/lakefile.lean][proofs/ContextGovernance/lakefile.lean]]
 and are checked axiom-clean by
 [[file:../../../../proofs/ContextGovernance/ContextGovernanceAxioms.lean][ContextGovernanceAxioms.lean]]:
@@ -111,7 +111,8 @@ and are checked axiom-clean by
   [[file:67-json-wire-decoder-and-cross-language-host-boundary.lean][67: Fail-Closed JSON Wire & Python Boundary]],
   [[file:68-persistent-jsonl-host-session-isolation.lean][68: Persistent JSONL Host & Fault Isolation]],
   [[file:69-incremental-subtree-contract-and-session-cache.lean][69: Subtree Contract Memo & Two-Tier Session Cache]],
-  [[file:70-frontier-progressive-disclosure-and-omission-completeness.lean][70: Frontier Progressive Disclosure & Omission Completeness]].
+  [[file:70-frontier-progressive-disclosure-and-omission-completeness.lean][70: Frontier Progressive Disclosure & Omission Completeness]],
+  [[file:71-attested-durable-discharge-actor-scope-and-budget-shedding.lean][71: Attested Durable Discharge, Actor-Scoped Views & Budget Shedding]].
 - *Capstone closure*:
   [[file:47-end-to-end-context-governance-assurance-closure.lean][47: End-to-End Context Governance Closure]].
 

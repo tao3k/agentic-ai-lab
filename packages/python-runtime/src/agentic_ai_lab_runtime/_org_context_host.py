@@ -215,7 +215,11 @@ class OrgSessionSnapshot:
     rendered_progressive_org: str
     active_frontier_obligation_ids: tuple[str, ...] = ()
     horizon_blocked_obligation_ids: tuple[str, ...] = ()
+    persisted_discharged_ids: tuple[str, ...] = ()
     flash_guidance_prompt: str = ""
+    viewer_actor_id: str | None = None
+    budget_max_bytes: int | None = None
+    budget_shed_count: int = 0
     zone1_prefix_digest: str = ""
     omission_receipt: tuple[OrgOmissionEntry, ...] = ()
     compression_metrics: OrgCompressionMetrics | None = None
@@ -675,6 +679,10 @@ class OrgWorkspaceClient:
                 omitted_bytes=int(raw_comp.get("omitted_bytes", 0)),
                 compression_ratio_pct=int(raw_comp.get("compression_ratio_pct", 0)),
             )
+        raw_viewer = payload.get("viewer-actor-id", "")
+        viewer_val = str(raw_viewer) if isinstance(raw_viewer, str) and raw_viewer.strip() else None
+        raw_budget_max = int(payload.get("budget-max-bytes", 0) or 0)
+        budget_max_val = raw_budget_max if raw_budget_max > 0 else None
         return OrgSessionSnapshot(
             schema=str(payload["schema"]),
             entry_path=str(payload["entry-path"]),
@@ -702,7 +710,13 @@ class OrgWorkspaceClient:
             horizon_blocked_obligation_ids=tuple(
                 str(x) for x in payload.get("horizon-blocked-obligation-ids", ())
             ),
+            persisted_discharged_ids=tuple(
+                str(x) for x in payload.get("persisted-discharged-ids", ())
+            ),
             flash_guidance_prompt=str(payload.get("flash-guidance-prompt", "")),
+            viewer_actor_id=viewer_val,
+            budget_max_bytes=budget_max_val,
+            budget_shed_count=int(payload.get("budget-shed-count", 0) or 0),
             zone1_prefix_digest=str(payload.get("zone1-prefix-digest", "")),
             omission_receipt=tuple(omission_entries),
             compression_metrics=comp_metrics,
@@ -745,36 +759,56 @@ class OrgWorkspaceClient:
         focus_property_ids: Sequence[str] = (),
         drill_downs: Mapping[str, int] | None = None,
         evidence: Sequence[OrgEvidenceSpec] = (),
+        viewer_actor_id: str | None = None,
+        max_disclosed_bytes: int | None = None,
         cut: int = 1,
     ) -> OrgSessionSnapshot:
         validated_drills = _validate_drill_downs(drill_downs)
         if not isinstance(cut, int) or isinstance(cut, bool) or cut < 1:
             raise GraphEngineError(f"invalid-cut:{cut!r}")
+        if viewer_actor_id is not None and (
+            not isinstance(viewer_actor_id, str) or not viewer_actor_id.strip()
+        ):
+            raise GraphEngineError(f"invalid-viewer-actor-id:{viewer_actor_id!r}")
+        if max_disclosed_bytes is not None and (
+            not isinstance(max_disclosed_bytes, int)
+            or isinstance(max_disclosed_bytes, bool)
+            or max_disclosed_bytes <= 0
+        ):
+            raise GraphEngineError(
+                f"invalid-max-disclosed-bytes:{max_disclosed_bytes!r}"
+            )
+        req_opts: dict[str, Any] = {
+            "case_signals": list(signals),
+            "focus_property_ids": list(focus_property_ids),
+            "drill_downs": validated_drills,
+            "evidence": [ev.to_wire_dict() for ev in evidence],
+            "cut": cut,
+        }
+        if viewer_actor_id is not None:
+            req_opts["viewer_actor_id"] = viewer_actor_id.strip()
+        if max_disclosed_bytes is not None:
+            req_opts["max_disclosed_bytes"] = max_disclosed_bytes
         if self.is_persistent_open:
             exit_code, payload = self._invoke_rpc(
                 {
                     "command": "inspect",
                     "workspace_root": str(workspace_root),
                     "entry_path": entry_rel_path,
-                    "case_signals": list(signals),
-                    "focus_property_ids": list(focus_property_ids),
-                    "drill_downs": validated_drills,
-                    "evidence": [ev.to_wire_dict() for ev in evidence],
-                    "cut": cut,
+                    **req_opts,
                 }
             )
-        elif validated_drills or evidence or cut != 1:
-            req_payload = {
-                "case_signals": list(signals),
-                "focus_property_ids": list(focus_property_ids),
-                "drill_downs": validated_drills,
-                "evidence": [ev.to_wire_dict() for ev in evidence],
-                "cut": cut,
-            }
+        elif (
+            validated_drills
+            or evidence
+            or viewer_actor_id is not None
+            or max_disclosed_bytes is not None
+            or cut != 1
+        ):
             with tempfile.NamedTemporaryFile(
                 mode="w", encoding="utf-8", suffix=".json", delete=False
             ) as handle:
-                json.dump(req_payload, handle, sort_keys=True)
+                json.dump(req_opts, handle, sort_keys=True)
                 req_path = Path(handle.name)
             try:
                 exit_code, payload = self._invoke_cli(
@@ -1043,6 +1077,8 @@ class OrgBoundWorkspaceHandle:
         focus_property_ids: Sequence[str] = (),
         drill_downs: Mapping[str, int] | None = None,
         evidence: Sequence[OrgEvidenceSpec] = (),
+        viewer_actor_id: str | None = None,
+        max_disclosed_bytes: int | None = None,
         cut: int = 1,
     ) -> OrgSessionSnapshot:
         return self.client.inspect(
@@ -1052,6 +1088,8 @@ class OrgBoundWorkspaceHandle:
             focus_property_ids=focus_property_ids,
             drill_downs=drill_downs,
             evidence=evidence,
+            viewer_actor_id=viewer_actor_id,
+            max_disclosed_bytes=max_disclosed_bytes,
             cut=cut,
         )
 

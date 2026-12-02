@@ -56,12 +56,12 @@ The central scientific claim is falsifiable and architectural:
 | KV-cache economics | Prefix invalidated on every edit or history rewrite | Inserting/removing skills mid-prompt invalidates KV cache | Two-Zone KV-Prefix-Stable rendering: frozen Zone-1 Topology Index (=zone1_prefix_digest= invariant across turns and =TODO->DONE= writebacks) followed by volatile Zone-2 Frontier & Omission Receipt |
 | State writeback & durability | Ephemeral chat transcript or fragile regex edits | No unified AST writeback or crash-safe journal | Official Orgize AST editor + Journal-First SQLite WAL + Marlin CAS atomic rename + multi-worktree fleet rebase with ASCENT byte-span conflict detection |
 
-* Core mathematical invariants (Lean 4 Slice 70 + Slices 61–69)
+* Core mathematical invariants (Lean 4 Slices 70–71 + Slices 61–69)
 
 All core invariants are mechanized in Lean 4 inside
 [[file:../../../../proofs/ContextGovernance/lakefile.lean][proofs/ContextGovernance]]
-and audited via =just check-context-governance-lake= (5,028 declarations across
-31 namespaces, zero =sorry=, zero custom axioms):
+and audited via =just check-context-governance-lake= (5,285 declarations across
+32 namespaces, zero =sorry=, zero custom axioms):
 
 ** Frontier vs. Horizon partition and breathing disclosure (Slice 70)
 
@@ -103,7 +103,42 @@ Defined in [[file:70-frontier-progressive-disclosure-and-omission-completeness.l
   frontier advance, drill-downs) mutate only Zone 2, keeping
   =zone1_prefix_digest= bit-for-bit stable across turns.
 
-** End-to-end Stages 1–11 proof & implementation atlas
+** Attested durable Org discharge, multi-agent actor scoping & budget shedding (Slice 71)
+
+Defined in [[file:71-attested-durable-discharge-actor-scope-and-budget-shedding.lean][71-attested-durable-discharge-actor-scope-and-budget-shedding.lean]]:
+
+- *Cryptographically attested durable Org discharge persistence*
+  (=spoofed_done_without_receipt_rejected=,
+  =contract_tamper_invalidates_persisted_receipt=,
+  =retracted_premise_reopens_persisted_discharge=,
+  =untrusted_forged_done_blocked=):
+  =project-frontier-to-org-edits= stamps =:DISCHARGE_EVIDENCE_IDS:=,
+  =:DISCHARGE_TRUST_TIER:=, and a canonical SHA-256 =:DISCHARGE_RECEIPT:= bound
+  to =(obId, reqEv, minTrustRole, premiseIds, evIds, trustTier)=. Subsequent
+  turns and cold restarts verify the receipt on disk and advance the frontier
+  purely from the Org file without replaying historical in-memory evidence,
+  while manual =* DONE= spoofs, post-writeback contract edits, forged
+  untrusted writebacks, and retracted premises all fail closed.
+- *Multi-agent actor-scoped frontier views & fleet-shared KV-prefix*
+  (=peer_owned_active_frontier_compressed_to_L1=,
+  =self_or_unowned_active_frontier_keeps_floor=,
+  =peer_safety_or_drilldown_overrides_actor_scope=,
+  =fleet_zone1_kv_prefix_shared_across_all_viewers=):
+  When =viewer_actor_id= is provided, parallel active-frontier obligations
+  owned/claimed (=:OWNER_ACTOR:= / =:AGENT_ID:=) by a peer actor compress to
+  =L1= (=;; OWNED_BY: <peer>=, Omission Receipt =peer-owned-l1=) and suppress
+  peer-only =:RULE_FACET:= guidance, while active defeaters, human blockers,
+  and explicit drill-downs unconditionally override to =L3= and all =N=
+  concurrent agents share one bit-for-bit identical Zone-1 KV-cache prefix.
+- *Safety-monotone deterministic context budget shedding*
+  (=safety_nodes_never_shed_under_any_budget=,
+  =shed_active_frontier_emits_budget_omission_receipt=):
+  When =max_disclosed_bytes= is active, excess lower-priority =L2= active-frontier
+  nodes shed deterministically to =L1= with explicit =budget-shed-l1= Omission
+  Receipt entries (=drill_down_level = 3=), while =L3= safety/defeater/blocker/
+  drill-down nodes are NEVER shed and Zone-1 prefix digest remains invariant.
+
+** End-to-end Stages 1–12 proof & implementation atlas
 
 | Stage | Lean 4 Slice | Authoritative Gerbil v0.19 / Python Modules | Verified Guarantee |
 |-------+--------------+---------------------------------------------+--------------------|
@@ -117,6 +152,7 @@ Defined in [[file:70-frontier-progressive-disclosure-and-omission-completeness.l
 | Stage 8 | [[file:68-persistent-jsonl-host-session-isolation.lean][Slice 68]] | =org-workspace-host.ss= (=serve-stdio=), =_org_context_host.py= | Persistent JSON-Lines warm daemon, strict request-ID correlation, per-request fault & WAL handle isolation |
 | Stage 9–10 | [[file:69-incremental-subtree-contract-and-session-cache.lean][Slice 69]] | =org-contract/imports.ss= (subtree/root-header SHA-256 unit memo), =org-workspace-host.ss= (Tier-1/Tier-2 cache) | Content-verified multi-workspace session caching + warm-vs-cold extensional equivalence via live on-disk SHA-256 checks |
 | Stage 11 | [[file:70-frontier-progressive-disclosure-and-omission-completeness.lean][Slice 70]] | =ascent-reconciler.ss=, =funs-org-progressive-rules.ss=, =org-context-compiler.ss=, =org-context-session.ss=, =org-workspace-host.ss=, =_org_context_host.py= | Frontier-only =L2= / Horizon =L1= / Discharged =L0=, autonomous active-frontier =:RULE_FACET:=, Orgize AST =THINKING= span folding, Two-Zone KV-prefix digest, closed-loop =drill_downs= + =OmissionReceipt= + byte compression telemetry |
+| Stage 12 | [[file:71-attested-durable-discharge-actor-scope-and-budget-shedding.lean][Slice 71]] | =funs-org-elements-gql.ss=, =funs-org-progressive-rules.ss=, =org-context-compiler.ss=, =org-context-writeback.ss=, =org-context-session.ss=, =org-workspace-host.ss=, =_org_context_host.py= | Cryptographically attested durable Org discharge persistence (anti-spoof & premise retraction), fleet-scoped =viewer_actor_id= frontier views sharing one Zone-1 KV-prefix, and safety-monotone =max_disclosed_bytes= budget shedding |
 
 * Typed Gerbil v0.19 engineering standard
 

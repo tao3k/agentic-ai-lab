@@ -42,6 +42,7 @@
                  DefaultOrgContractCatalog)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
                  normalize-confined-org-path)
+        "obligation-graph.ss"
         "org-context-compiler.ss")
 
 (export OrgWritebackReceipt.
@@ -212,9 +213,47 @@
                (violations := (.ref adm 'violations))
                (diagnostics := (.ref adm 'diagnostics))))))))))
 
+(def (obligation-discharge-attestation ob (live-ev : :list))
+  (let* ((pid (.ref ob 'obligation-id))
+         (req-ev (.ref ob 'required-evidence-ids))
+         (min-role (opt-ref ob 'min-trust-role 'observed-fact))
+         (min-rank (evidence-authority-rank min-role))
+         (premises (opt-ref ob 'premise-ids '()))
+         (best-tier
+          (if (null? req-ev)
+            min-role
+            (let loop ((rest req-ev) (min-found #f))
+              (if (null? rest)
+                (or min-found min-role)
+                (let* ((eid (car rest))
+                       (matching (filter (lambda (e)
+                                           (and (equal? (.ref e 'evidence-id) eid)
+                                                (eq? (.ref e 'endorsed?) #t)
+                                                (not (.ref e 'retracted?))
+                                                (>= (evidence-authority-rank (.ref e 'origin-tier)) min-rank)))
+                                         live-ev))
+                       (tier-for-e
+                        (foldl (lambda (e acc)
+                                 (let ((t (.ref e 'origin-tier)))
+                                   (if (or (not acc)
+                                           (> (evidence-authority-rank t) (evidence-authority-rank acc)))
+                                     t acc)))
+                               #f matching))
+                       (next-min
+                        (cond
+                         ((not tier-for-e) min-found)
+                         ((not min-found) tier-for-e)
+                         ((< (evidence-authority-rank tier-for-e) (evidence-authority-rank min-found))
+                          tier-for-e)
+                         (else min-found))))
+                  (loop (cdr rest) next-min))))))
+         (sorted-ev (list-sort string<? req-ev))
+         (rcpt (compute-org-discharge-receipt pid req-ev min-role premises sorted-ev best-tier)))
+    (values (string-join sorted-ev ",") (symbol->string best-tier) rcpt)))
+
 ;;; Idempotently projects a solved `FusedReconcileDisclosure.` frontier onto
-;;; ONLY the entry document's own obligation headlines (Slice 63 Sections 1 & 3),
-;;; leaving all imported upstream documents untouched.
+;;; ONLY the entry document's own obligation headlines (Slice 63 Sections 1 & 3,
+;;; Slice 71 Section 1 Attested Durable Discharge), leaving imported files untouched.
 (def (project-frontier-to-org-edits
       (fused-disclosure :~ fused-reconcile-disclosure?)
       (entry-path : :string)
@@ -231,11 +270,16 @@
          (frontier (.ref fused-disclosure 'frontier))
          (cut-val (.ref og 'cut))
          (cut-str (string-append "cut-" (number->string cut-val)))
+         (live-ev (obligation-graph-live-evidence og))
          (discharged-ids (map (lambda (o) (.ref o 'obligation-id))
                               (.ref frontier 'discharged-obligations)))
          (blocked-ids (map (lambda (o) (.ref o 'obligation-id))
                            (.ref frontier 'blocked-on-human-obligations)))
-         (ob-ids (map (lambda (o) (.ref o 'obligation-id)) (.ref og 'obligations)))
+         (ob-by-id (make-hash-table))
+         (ob-ids (map (lambda (o)
+                        (hash-put! ob-by-id (.ref o 'obligation-id) o)
+                        (.ref o 'obligation-id))
+                      (.ref og 'obligations)))
          ;; Inspect ONLY `entry-org-text`'s own Orgize-parsed headlines, structurally
          ;; enforcing Slice 63 Section 1 (Owned-Document Boundary) and Section 3
          ;; (Exact Idempotent Convergence using native Org `TODO | DONE` + properties).
@@ -252,21 +296,28 @@
              (todo-type (or (field-of r "todo-type") ""))
              (frontier-status (string-trim (or (field-of r "property:FRONTIER_STATUS") "")))
              (discharged-cut (string-trim (or (field-of r "property:DISCHARGED_AT_CUT") "")))
+             (existing-rcpt (string-trim (or (field-of r "property:DISCHARGE_RECEIPT") "")))
              (blocked-cut (string-trim (or (field-of r "property:BLOCKED_AT_CUT") ""))))
          (when (and (not (string-empty? pid)) (member pid ob-ids))
            (cond
             ((member pid discharged-ids)
-             (unless (equal? todo-type "done")
-               (set! ops (append ops (list (org-edit-set-todo pid "DONE")))))
-             (unless (and (equal? frontier-status "discharged")
-                          (equal? discharged-cut cut-str))
-               (set! ops
-                 (append ops
-                         (list (org-edit-upsert-properties
-                                pid
-                                (list (cons "DISCHARGED_AT_CUT" cut-str)
-                                      (cons "FRONTIER_STATUS" "discharged"))
-                                #f))))))
+             (let-values (((ev-csv tier-str rcpt)
+                           (obligation-discharge-attestation (hash-get ob-by-id pid) live-ev)))
+               (unless (equal? todo-type "done")
+                 (set! ops (append ops (list (org-edit-set-todo pid "DONE")))))
+               (unless (and (equal? frontier-status "discharged")
+                            (equal? discharged-cut cut-str)
+                            (equal? existing-rcpt rcpt))
+                 (set! ops
+                   (append ops
+                           (list (org-edit-upsert-properties
+                                  pid
+                                  (list (cons "DISCHARGED_AT_CUT" cut-str)
+                                        (cons "DISCHARGE_EVIDENCE_IDS" ev-csv)
+                                        (cons "DISCHARGE_RECEIPT" rcpt)
+                                        (cons "DISCHARGE_TRUST_TIER" tier-str)
+                                        (cons "FRONTIER_STATUS" "discharged"))
+                                  #f)))))))
             ((member pid blocked-ids)
              ;; Preserve native Org `TODO` keyword (never inject undeclared custom
              ;; keywords that break Orgize parsing) and stamp canonical properties.

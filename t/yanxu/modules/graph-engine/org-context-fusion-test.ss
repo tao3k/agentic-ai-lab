@@ -33,11 +33,17 @@
                  ascent-reconcile-frontier)
         (only-in :tao3k/agentic-ai-lab/modules/graph-engine/delegation-fence
                  make-capability-envelope)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
+                 org-apply-edits org-edit-set-todo org-edit-upsert-properties)
         (only-in :tao3k/agentic-ai-lab/modules/graph-engine/org-context-compiler
                  org-compiled-context-graph?
                  fused-reconcile-disclosure?
                  org-context->obligation-graph
-                 fused-ascent-reconcile-and-disclose)
+                 compute-org-discharge-receipt
+                 fused-ascent-reconcile-and-disclose
+                 admit-agent-org-mutation)
+        (only-in :tao3k/agentic-ai-lab/modules/graph-engine/org-context-writeback
+                 project-frontier-to-org-edits)
         (only-in :tao3k/agentic-ai-lab/modules/graph-engine/governed-context-bridge
                  make-governed-context-trunk
                  make-org-driven-governed-trunk
@@ -462,4 +468,158 @@
         ;; Zero-LLM AuditCapsule cold forensic replay holds after cut drift!
         (check (.ref cold-replay 'cold-forensic-verified?) => #t)
         (check (.ref cold-replay 'hot-applicable?) => #f)
-        (check (.ref cold-replay 'llm-calls-used) => 0)))))
+        (check (.ref cold-replay 'llm-calls-used) => 0)))
+
+    (yuanxu-test-case "8. Stage 12 Attested Durable Org Discharge, Fleet Actor-Scoped Views & Safety-Monotone Budget Shedding"
+      (let* ((gov-org (read-file-string governance-rules-template-path))
+             ;; 8a. Discharge `gate-root-audit` via live evidence and project attested receipt to Org text!
+             (ev1 (list (make-evidence-fact "ev:root-audit-receipt" 'ok origin-tier: 'observed-fact)
+                        (make-evidence-fact "ev:arch-leverage-review" 'ok origin-tier: 'observed-fact)))
+             (ccg1 (org-context->obligation-graph gov-org
+                                                  graph-id: "s12-t1"
+                                                  source-id: "phased-engineering-governance.org"
+                                                  evidence: ev1))
+             (fused1 (fused-ascent-reconcile-and-disclose ccg1))
+             (wb1 (project-frontier-to-org-edits
+                   fused1 "phased-engineering-governance.org" gov-org
+                   proposer-role: 'observed-fact
+                   before-compiled-graph: ccg1))
+             (persisted-org (.ref wb1 'next-org-text)))
+        (check (.ref wb1 'accepted?) => #t)
+        (check (.ref wb1 'changed?) => #t)
+        (check (and (string-contains persisted-org ":DISCHARGE_RECEIPT:") #t) => #t)
+
+        ;; Turn 2 fresh compile with ZERO caller-supplied evidence -> persisted receipt advances frontier!
+        (let* ((ccg2 (org-context->obligation-graph persisted-org
+                                                    graph-id: "s12-t2"
+                                                    source-id: "phased-engineering-governance.org"))
+               (fused2 (fused-ascent-reconcile-and-disclose ccg2))
+               (fr2 (.ref fused2 'frontier))
+               (dg2 (.ref fused2 'disclosure-graph)))
+          (check (.ref ccg2 'persisted-discharged-ids) => '("gate-root-audit"))
+          (check (ob-ids (.ref fr2 'discharged-obligations)) => '("gate-root-audit"))
+          (check (depth-of-headline dg2 "gate-root-audit") => 0)
+          (check (depth-of-headline dg2 "gate-adversarial-anti-defensive") => 2)
+          (check (depth-of-headline dg2 "gate-native-clean-impl") => 2)
+          (check (depth-of-headline dg2 "gate-formal-verification") => 1)
+
+          ;; Negative Control 1: Manual `* DONE` spoof without receipt NEVER discharges!
+          (let* ((spoofed-org (org-apply-edits gov-org (list (org-edit-set-todo "gate-root-audit" "DONE"))))
+                 (ccg-spoof (org-context->obligation-graph spoofed-org
+                                                           graph-id: "s12-spoof"
+                                                           source-id: "phased-engineering-governance.org"))
+                 (f-spoof (fused-ascent-reconcile-and-disclose ccg-spoof)))
+            (check (.ref ccg-spoof 'persisted-discharged-ids) => '())
+            (check (ob-ids (.ref (.ref f-spoof 'frontier) 'discharged-obligations)) => '())
+            (check (depth-of-headline (.ref f-spoof 'disclosure-graph) "gate-root-audit") => 2))
+
+          ;; Negative Control 2: Post-writeback contract tampering invalidates persisted receipt!
+          (let* ((tampered-org
+                  (org-apply-edits
+                   persisted-org
+                   (list (org-edit-upsert-properties
+                          "gate-root-audit"
+                          '(("REQUIRED_EVIDENCE" . "ev:root-audit-receipt,ev:arch-leverage-review,ev:extra-check"))
+                          #f))))
+                 (ccg-tamp (org-context->obligation-graph tampered-org
+                                                          graph-id: "s12-tamp"
+                                                          source-id: "phased-engineering-governance.org")))
+            (check (.ref ccg-tamp 'persisted-discharged-ids) => '()))
+
+          ;; Negative Control 3: Untrusted `model-proposal` injecting DONE + forged receipt with ZERO live evidence is blocked!
+          (let* ((forged-rcpt (compute-org-discharge-receipt
+                               "gate-root-audit"
+                               '("ev:root-audit-receipt" "ev:arch-leverage-review")
+                               'observed-fact
+                               '("premise:repo-head")
+                               '("ev:root-audit-receipt" "ev:arch-leverage-review")
+                               'observed-fact))
+                 (forged-org
+                  (org-apply-edits
+                   gov-org
+                   (list (org-edit-set-todo "gate-root-audit" "DONE")
+                         (org-edit-upsert-properties
+                          "gate-root-audit"
+                          (list (cons "FRONTIER_STATUS" "discharged")
+                                (cons "DISCHARGE_EVIDENCE_IDS" "ev:arch-leverage-review,ev:root-audit-receipt")
+                                (cons "DISCHARGE_TRUST_TIER" "observed-fact")
+                                (cons "DISCHARGE_RECEIPT" forged-rcpt))
+                          #f))))
+                 (adm-forge (admit-agent-org-mutation
+                             "phased-engineering-governance.org"
+                             gov-org forged-org
+                             proposer-role: 'model-proposal)))
+            (check (.ref adm-forge 'accepted?) => #f))
+
+          ;; Negative Control 4: Retracting `:PREMISE_IDS:` (`premise:repo-head`) reopens persisted discharge!
+          (let* ((ccg-ret (org-context->obligation-graph
+                           persisted-org
+                           graph-id: "s12-ret"
+                           source-id: "phased-engineering-governance.org"
+                           evidence: (list (make-evidence-fact "premise:repo-head" 'stale
+                                                               origin-tier: 'observed-fact
+                                                               retracted?: #t))))
+                 (f-ret (fused-ascent-reconcile-and-disclose ccg-ret)))
+            (check (ob-ids (.ref (.ref f-ret 'frontier) 'discharged-obligations)) => '())
+            (check (depth-of-headline (.ref f-ret 'disclosure-graph) "gate-root-audit") => 2))
+
+          ;; 8b. Multi-Agent Actor-Scoped Frontier Views + Fleet Shared Zone-1 KV-Prefix!
+          (let* ((claimed-org
+                  (org-apply-edits
+                   persisted-org
+                   (list (org-edit-upsert-properties
+                          "gate-adversarial-anti-defensive"
+                          '(("OWNER_ACTOR" . "agent/alpha") ("CLAIM_STATE" . "claimed-active"))
+                          #f)
+                         (org-edit-upsert-properties
+                          "gate-native-clean-impl"
+                          '(("OWNER_ACTOR" . "agent/beta") ("CLAIM_STATE" . "claimed-active"))
+                          #f))))
+                 (ccg-cl (org-context->obligation-graph claimed-org
+                                                        graph-id: "s12-fleet"
+                                                        source-id: "phased-engineering-governance.org"))
+                 (f-alpha (fused-ascent-reconcile-and-disclose ccg-cl viewer-actor-id: "agent/alpha"))
+                 (f-beta (fused-ascent-reconcile-and-disclose ccg-cl viewer-actor-id: "agent/beta"))
+                 (f-alpha-def (fused-ascent-reconcile-and-disclose
+                               ccg-cl
+                               viewer-actor-id: "agent/alpha"
+                               defeater-property-ids: '("gate-native-clean-impl")))
+                 (facets-alpha (map (lambda (f) (.ref f 'facetId))
+                                    (.ref (.ref f-alpha 'disclosure-graph) 'triggeredFacets)))
+                 (facets-beta (map (lambda (f) (.ref f 'facetId))
+                                   (.ref (.ref f-beta 'disclosure-graph) 'triggeredFacets))))
+            ;; Alpha sees own gate at L2 + anti-defensive facet; Beta's gate compressed to L1 OWNED_BY!
+            (check (depth-of-headline (.ref f-alpha 'disclosure-graph) "gate-adversarial-anti-defensive") => 2)
+            (check (depth-of-headline (.ref f-alpha 'disclosure-graph) "gate-native-clean-impl") => 1)
+            (check (and (memq 'anti-defensive-ai-facet facets-alpha) #t) => #t)
+            (check (memq 'native-semantics-facet facets-alpha) => #f)
+            (check (and (string-contains (.ref f-alpha 'rendered-progressive-org) "OWNED_BY: agent/beta") #t) => #t)
+            ;; Beta sees mirror image!
+            (check (depth-of-headline (.ref f-beta 'disclosure-graph) "gate-native-clean-impl") => 2)
+            (check (depth-of-headline (.ref f-beta 'disclosure-graph) "gate-adversarial-anti-defensive") => 1)
+            (check (and (memq 'native-semantics-facet facets-beta) #t) => #t)
+            (check (memq 'anti-defensive-ai-facet facets-beta) => #f)
+            ;; Fleet Shared Zone-1 KV-Prefix Digest is bit-for-bit identical across all viewers!
+            (check (equal? (.ref f-alpha 'zone1-prefix-digest) (.ref f-beta 'zone1-prefix-digest)) => #t)
+            ;; Safety dominance overrides actor scope: defeater on peer node forces L3!
+            (check (depth-of-headline (.ref f-alpha-def 'disclosure-graph) "gate-native-clean-impl") => 3))
+
+          ;; 8c. Safety-Monotone Context Budget Shedding (`max-disclosed-bytes:`):
+          ;; Sheds L2 active-frontier nodes to L1 with `budget-shed-l1` receipt while NEVER shedding L3!
+          (let* ((f-unshed (fused-ascent-reconcile-and-disclose
+                            ccg2
+                            drill-downs: '(("gate-human-push-auth" . 3))))
+                 (f-shed (fused-ascent-reconcile-and-disclose
+                          ccg2
+                          drill-downs: '(("gate-human-push-auth" . 3))
+                          max-disclosed-bytes: 1600))
+                 (shed-reasons (map (lambda (e) (.ref e 'reason)) (.ref f-shed 'omission-receipt))))
+            (check (>= (.ref f-shed 'budget-shed-count) 1) => #t)
+            (check (< (.ref f-shed 'disclosed-slice-bytes) (.ref f-unshed 'disclosed-slice-bytes)) => #t)
+            (check (and (memq 'budget-shed-l1 shed-reasons) #t) => #t)
+            (check (and (string-contains (.ref f-shed 'rendered-progressive-org) "BUDGET_SHED:") #t) => #t)
+            ;; L3 drill-down node is NEVER shed even under tight budget!
+            (check (and (string-contains (.ref f-shed 'rendered-progressive-org)
+                                         "observed-fact` CI pass or") #t) => #t)
+            ;; Zone-1 KV-Prefix remains bit-for-bit invariant under budget shedding!
+            (check (equal? (.ref f-unshed 'zone1-prefix-digest) (.ref f-shed 'zone1-prefix-digest)) => #t)))))))

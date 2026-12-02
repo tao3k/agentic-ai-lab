@@ -702,4 +702,109 @@ def test_stage11_frontier_progressive_amplification_drill_down_and_kv_prefix_sta
     )
 
 
+def test_stage12_attested_durable_discharge_actor_scope_and_budget_shedding(
+    tmp_path: Path,
+) -> None:
+    """Falsifiable Stage 12 end-to-end durable attested discharge, fleet actor scoping & budget shedding."""
+    ws = _seed_workspace(tmp_path / "stage12_ws")
+    db = tmp_path / "stage12.sqlite"
+    entry = "phased-engineering-governance.org"
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        h = client.for_workspace(ws, db)
+
+        # 1. Turn 1: project_and_commit persists `* DONE` + canonical SHA-256 `:DISCHARGE_RECEIPT:` onto disk!
+        ev_root = (
+            OrgEvidenceSpec("ev:root-audit-receipt", "audit-ok", "observed-fact"),
+            OrgEvidenceSpec("ev:arch-leverage-review", "arch-ok", "observed-fact"),
+        )
+        rcpt1 = h.project_and_commit(entry, evidence=ev_root, proposer_role="observed-fact")
+        assert rcpt1.ok is True
+        assert rcpt1.changed is True
+        disk_after_t1 = (ws / entry).read_text(encoding="utf-8")
+        assert ":DISCHARGE_RECEIPT:" in disk_after_t1
+
+        # 2. Turn 2: Fresh inspect with ZERO carried-over evidence advances frontier purely from disk!
+        snap2 = h.inspect(entry)
+        assert snap2.persisted_discharged_ids == ("gate-root-audit",)
+        assert snap2.discharged_obligation_ids == ("gate-root-audit",)
+        assert "gate-adversarial-anti-defensive" in snap2.active_frontier_obligation_ids
+        assert "gate-native-clean-impl" in snap2.active_frontier_obligation_ids
+        assert "anti-defensive-ai-facet" in snap2.triggered_facets
+
+        # 3. Fleet claims: two parallel agents claim the two active-frontier gates!
+        c_alpha = h.claim(
+            entry, node_id="gate-adversarial-anti-defensive", actor_id="agent/alpha", now=10, ttl=300
+        )
+        c_beta = h.claim(
+            entry, node_id="gate-native-clean-impl", actor_id="agent/beta", now=20, ttl=300
+        )
+        assert c_alpha.ok is True and c_beta.ok is True
+
+        snap_alpha = h.inspect(entry, viewer_actor_id="agent/alpha")
+        snap_beta = h.inspect(entry, viewer_actor_id="agent/beta")
+        assert snap_alpha.viewer_actor_id == "agent/alpha"
+        assert snap_beta.viewer_actor_id == "agent/beta"
+        # Both fleet agents share ONE bit-for-bit identical Zone-1 KV-cache prefix!
+        assert snap_alpha.zone1_prefix_digest == snap_beta.zone1_prefix_digest == snap2.zone1_prefix_digest
+        assert "OWNED_BY: agent/beta" in snap_alpha.rendered_progressive_org
+        assert "OWNED_BY: agent/alpha" in snap_beta.rendered_progressive_org
+        assert "anti-defensive-ai-facet" in snap_alpha.triggered_facets
+        assert "native-semantics-facet" not in snap_alpha.triggered_facets
+        assert "native-semantics-facet" in snap_beta.triggered_facets
+        assert "anti-defensive-ai-facet" not in snap_beta.triggered_facets
+        omit_alpha = {o.property_id: o for o in snap_alpha.omission_receipt}
+        assert omit_alpha["gate-native-clean-impl"].reason == "peer-owned-l1"
+
+        # 4. Safety-monotone budget shedding: tight budget sheds L2 active frontier while preserving L3 drill-down!
+        snap_unshed = h.inspect(entry, drill_downs={"gate-human-push-auth": 3})
+        snap_shed = h.inspect(
+            entry, drill_downs={"gate-human-push-auth": 3}, max_disclosed_bytes=1500
+        )
+        assert snap_shed.budget_max_bytes == 1500
+        assert snap_shed.budget_shed_count >= 1
+        assert snap_shed.zone1_prefix_digest == snap2.zone1_prefix_digest
+        assert snap_shed.compression_metrics is not None
+        assert snap_unshed.compression_metrics is not None
+        assert (
+            snap_shed.compression_metrics.disclosed_slice_bytes
+            < snap_unshed.compression_metrics.disclosed_slice_bytes
+        )
+        assert "BUDGET_SHED:" in snap_shed.rendered_progressive_org
+        assert "observed-fact` CI pass or" in snap_shed.rendered_progressive_org
+        assert any(o.reason == "budget-shed-l1" for o in snap_shed.omission_receipt)
+
+        # Negative controls: invalid viewer_actor_id or max_disclosed_bytes rejected Fail-Closed!
+        with pytest.raises(GraphEngineError, match="invalid-viewer-actor-id"):
+            h.inspect(entry, viewer_actor_id="   ")
+        with pytest.raises(GraphEngineError, match="invalid-max-disclosed-bytes"):
+            h.inspect(entry, max_disclosed_bytes=0)
+
+        # 5. Adversarial out-of-band manual `* DONE` spoof on disk without valid receipt NEVER discharges!
+        gov_file = ws / entry
+        spoofed = gov_file.read_text(encoding="utf-8").replace(
+            "* TODO Formal Verification Leverage & Solid Checklist",
+            "* DONE Formal Verification Leverage & Solid Checklist",
+        )
+        gov_file.write_text(spoofed, encoding="utf-8")
+        snap_spoof = h.inspect(entry)
+        assert "gate-formal-verification" not in snap_spoof.persisted_discharged_ids
+        assert "gate-formal-verification" not in snap_spoof.discharged_obligation_ids
+        assert "gate-root-audit" in snap_spoof.persisted_discharged_ids
+
+    # 6. Cold one-shot inspect-json matches warm serve-stdio bit-for-bit on Stage 12 flags!
+    cold = OrgWorkspaceClient(repo_root=REPO_ROOT)
+    snap_cold_alpha = cold.inspect(ws, entry, viewer_actor_id="agent/alpha", max_disclosed_bytes=1500)
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as warm2:
+        snap_warm_alpha = warm2.inspect(ws, entry, viewer_actor_id="agent/alpha", max_disclosed_bytes=1500)
+    assert snap_cold_alpha == snap_warm_alpha
+    print(
+        f"\nSTAGE12-TELEMETRY persisted={snap2.persisted_discharged_ids} "
+        f"alpha_slice={snap_alpha.compression_metrics.disclosed_slice_bytes if snap_alpha.compression_metrics else 0}B "
+        f"shed_slice={snap_shed.compression_metrics.disclosed_slice_bytes if snap_shed.compression_metrics else 0}B "
+        f"shed_count={snap_shed.budget_shed_count} shared_zone1={snap_alpha.zone1_prefix_digest[:16]}..."
+    )
+
+
+
 

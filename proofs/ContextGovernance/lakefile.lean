@@ -42,5 +42,6 @@ lean_lib ContextGovernanceChain where
     `«68-persistent-jsonl-host-session-isolation»,
     `«69-incremental-subtree-contract-and-session-cache»,
     `«70-frontier-progressive-disclosure-and-omission-completeness»,
+    `«71-attested-durable-discharge-actor-scope-and-budget-shedding»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]
