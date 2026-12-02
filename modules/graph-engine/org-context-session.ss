@@ -34,6 +34,11 @@
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
                  org-import-graph?
                  normalize-confined-org-path)
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/objects
+                 agentic-ai-lab-temporal-instant
+                 agentic-ai-lab-temporal-axes)
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/bitemporal-cone
+                 agentic-ai-lab-bitemporal-cone-assess)
         "obligation-graph.ss"
         "org-context-compiler.ss"
         "org-context-writeback.ss"
@@ -84,6 +89,48 @@
 (define-type (OrgContextSessionType @ Type.)
   .element?: org-context-session?)
 
+(def +org-session-clock-domain+ "agentic-ai-lab.graph-engine.bitemporal.v1")
+
+;;; Built-in always-on bi-temporal (`valid-time × knowledge-time`) causal-cone
+;;; assessment for every `OrgContextSession.` solve/evidence/writeback step.
+(def (assess-session-bitemporal-cone entry-path cut discharged-ids (mutations '()))
+  (let* ((eff-cut (if (and (exact-integer? cut) (> cut 0)) cut 1))
+         (sealed-ev (agentic-ai-lab-temporal-instant
+                     (string-append "org-session:ev:sealed:" (number->string eff-cut))
+                     +org-session-clock-domain+ 1 "graph-engine:org-session" 'observed))
+         (sealed-ig (agentic-ai-lab-temporal-instant
+                     (string-append "org-session:ig:sealed:" (number->string eff-cut))
+                     +org-session-clock-domain+ 1 "graph-engine:org-session" 'observed))
+         (query-ev (agentic-ai-lab-temporal-instant
+                    (string-append "org-session:ev:query:" (number->string eff-cut))
+                    +org-session-clock-domain+ eff-cut "graph-engine:org-session" 'observed))
+         (query-ig (agentic-ai-lab-temporal-instant
+                    (string-append "org-session:ig:query:" (number->string eff-cut))
+                    +org-session-clock-domain+ eff-cut "graph-engine:org-session" 'observed))
+         (s-axes (agentic-ai-lab-temporal-axes "org-session:sealed" sealed-ev sealed-ig #f))
+         (q-axes (agentic-ai-lab-temporal-axes "org-session:query" query-ev query-ig #f))
+         (deps (if (pair? discharged-ids)
+                 (map (lambda (x) (if (symbol? x) (symbol->string x) x)) discharged-ids)
+                 (list entry-path))))
+    (agentic-ai-lab-bitemporal-cone-assess
+     (string-append "org-session:cone:" entry-path ":" (number->string eff-cut))
+     deps s-axes q-axes mutations)))
+
+(def (fused-discharged-ids fused)
+  (map (lambda (o) (.ref o 'obligation-id))
+       (.ref (.ref fused 'frontier) 'discharged-obligations)))
+
+(def (append-causal-trajectory prev-log event-kind cut generation discharged-ids cone-receipt)
+  (append
+   (if (list? prev-log) prev-log '())
+   (list (list->hash-table
+          (list (cons "event" (if (symbol? event-kind) (symbol->string event-kind) event-kind))
+                (cons "cut" cut)
+                (cons "generation" generation)
+                (cons "discharged_count" (length discharged-ids))
+                (cons "bitemporal_cone_digest" (.ref cone-receipt 'semantic-digest))
+                (cons "cone_dirty" (.ref cone-receipt 'cone-dirty?)))))))
+
 (def (resolve-entry-text-from-import-graph (ig :~ org-import-graph?)) => :string
   (let* ((entry (.ref ig 'entry-path))
          (cut (find (lambda (c) (equal? (.ref c 'identity) entry))
@@ -113,6 +160,7 @@
       query-valid-time: (query-valid-time #f)
       query-knowledge-time: (query-knowledge-time #f)
       bitemporal-mutations: (bitemporal-mutations '())
+      temporal-mutations: (temporal-mutations '())
       ledger-mode: (ledger-mode 'inline)
       cut: (cut 1)
       generation: (generation 1)
@@ -162,7 +210,13 @@
            viewer-actor-id: viewer-actor-id
            max-disclosed-bytes: max-disclosed-bytes
            query-valid-time: query-valid-time
-           query-knowledge-time: query-knowledge-time)))
+           query-knowledge-time: query-knowledge-time))
+         (discharged-ids (fused-discharged-ids fused))
+         (cone (assess-session-bitemporal-cone
+                canonical-entry cut discharged-ids
+                (append (if (list? bitemporal-mutations) bitemporal-mutations '())
+                        (if (list? temporal-mutations) temporal-mutations '()))))
+         (traj (append-causal-trajectory '() 'open cut generation discharged-ids cone)))
     (.o (:: @ OrgContextSession.)
         (entry-path := canonical-entry)
         (entry-org-text := effective-entry-text)
@@ -170,6 +224,12 @@
         (import-graph := ig)
         (compiled-context-graph := compiled)
         (fused-disclosure := fused)
+        (bitemporal-cone := cone)
+        (bitemporal-cone-digest := (.ref cone 'semantic-digest))
+        (cone-dirty? := (.ref cone 'cone-dirty?))
+        (cone-incomparable-or-unknown? := (.ref cone 'incomparable-or-unknown?))
+        (causal-trajectory := traj)
+        (temporal-mutations)
         (source-resolver)
         (catalog)
         (extra-contract-definitions)
@@ -198,7 +258,9 @@
       next-drills
       next-cut
       viewer-actor-id: (viewer-actor-id 'keep)
-      max-disclosed-bytes: (max-disclosed-bytes 'keep))
+      max-disclosed-bytes: (max-disclosed-bytes 'keep)
+      temporal-mutations: (temporal-mutations 'keep)
+      event-kind: (event-kind 're-solve))
   (let* ((ccg (.ref session 'compiled-context-graph))
          (eff-viewer (if (eq? viewer-actor-id 'keep)
                        (opt-ref session 'viewer-actor-id #f)
@@ -206,6 +268,9 @@
          (eff-budget (if (eq? max-disclosed-bytes 'keep)
                        (opt-ref session 'max-disclosed-bytes #f)
                        max-disclosed-bytes))
+         (eff-muts (if (eq? temporal-mutations 'keep)
+                     (opt-ref session 'temporal-mutations '())
+                     temporal-mutations))
          (fused (fused-ascent-reconcile-and-disclose
                  ccg
                  obligation-graph: next-og
@@ -216,9 +281,23 @@
                  viewer-actor-id: eff-viewer
                  max-disclosed-bytes: eff-budget
                  query-valid-time: (opt-ref session 'query-valid-time #f)
-                 query-knowledge-time: (opt-ref session 'query-knowledge-time #f))))
+                 query-knowledge-time: (opt-ref session 'query-knowledge-time #f)))
+         (discharged-ids (fused-discharged-ids fused))
+         (cone (assess-session-bitemporal-cone
+                (.ref session 'entry-path) next-cut discharged-ids
+                (append (opt-ref session 'bitemporal-mutations '())
+                        (if (list? eff-muts) eff-muts '()))))
+         (traj (append-causal-trajectory
+                (opt-ref session 'causal-trajectory '())
+                event-kind next-cut (.ref session 'generation) discharged-ids cone)))
     (.o (:: @ session)
         (fused-disclosure := fused)
+        (bitemporal-cone := cone)
+        (bitemporal-cone-digest := (.ref cone 'semantic-digest))
+        (cone-dirty? := (.ref cone 'cone-dirty?))
+        (cone-incomparable-or-unknown? := (.ref cone 'incomparable-or-unknown?))
+        (causal-trajectory := traj)
+        (temporal-mutations := eff-muts)
         (evidence := next-evidence)
         (case-signals := next-signals)
         (focus-property-ids := next-focus)
@@ -232,7 +311,8 @@
 ;;; re-solves the fused `gerbil-ascent` `ObligationGraph × DisclosureGraph`.
 (def (org-context-session-with-evidence
       (session :~ org-context-session?)
-      (new-evidence : :list))
+      (new-evidence : :list)
+      temporal-mutations: (temporal-mutations 'keep))
   (let* ((next-cut (+ (.ref session 'cut) 1))
          (cur-og (.ref (.ref session 'fused-disclosure) 'obligation-graph))
          (next-og
@@ -248,7 +328,9 @@
      (.ref session 'focus-property-ids)
      (.ref session 'defeater-property-ids)
      (.ref session 'drill-downs)
-     next-cut)))
+     next-cut
+     temporal-mutations: temporal-mutations
+     event-kind: 'evidence)))
 
 ;;; Updates progressive disclosure focus, drill-downs, or symbolic `case-signals`
 ;;; and re-solves the fused `gerbil-ascent` `DisclosureGraph`.
@@ -304,13 +386,27 @@
                query-valid-time: (opt-ref session 'query-valid-time #f)
                query-knowledge-time: (opt-ref session 'query-knowledge-time #f)))
              (else (.ref session 'fused-disclosure))))
-           (next-cut (.ref (.ref next-fused 'obligation-graph) 'cut)))
+           (next-cut (.ref (.ref next-fused 'obligation-graph) 'cut))
+           (next-discharged (fused-discharged-ids next-fused))
+           (next-cone (assess-session-bitemporal-cone
+                       (.ref session 'entry-path)
+                       next-cut
+                       next-discharged
+                       (opt-ref session 'temporal-mutations '())))
+           (next-traj (append-causal-trajectory
+                       (opt-ref session 'causal-trajectory '())
+                       'writeback next-cut next-gen next-discharged next-cone)))
       (.o (:: @ session)
           (entry-org-text := next-txt)
           (entry-doc-digest := (.ref wb 'after-digest))
           (import-graph := (or next-ig (.ref session 'import-graph)))
           (compiled-context-graph := (or next-ccg (.ref session 'compiled-context-graph)))
           (fused-disclosure := next-fused)
+          (bitemporal-cone := next-cone)
+          (bitemporal-cone-digest := (.ref next-cone 'semantic-digest))
+          (cone-dirty? := (.ref next-cone 'cone-dirty?))
+          (cone-incomparable-or-unknown? := (.ref next-cone 'incomparable-or-unknown?))
+          (causal-trajectory := next-traj)
           (generation := next-gen)
           (cut := next-cut)))
     session))
@@ -575,6 +671,10 @@
      (cons 'compression-metrics compression-wire)
      (cons 'max-disclosure-depth (.ref fused 'max-disclosure-depth))
      (cons 'rendered-progressive-org (.ref fused 'rendered-progressive-org))
+     (cons 'bitemporal-cone-digest (opt-ref session 'bitemporal-cone-digest ""))
+     (cons 'cone-dirty? (opt-ref session 'cone-dirty? #f))
+     (cons 'cone-incomparable-or-unknown? (opt-ref session 'cone-incomparable-or-unknown? #f))
+     (cons 'causal-trajectory (opt-ref session 'causal-trajectory '()))
      (cons 'action-authorized? #f))))
 
 ;;; Projects a solved `OrgContextSession.` into a Two-Zone LLM/Agent Turn Packet
@@ -602,6 +702,10 @@
         (bitemporal-invalidated-ids := (cdr (assq 'bitemporal-invalidated-ids wire)))
         (temporally-deferred-ids := (cdr (assq 'temporally-deferred-ids wire)))
         (temporally-overdue-ids := (cdr (assq 'temporally-overdue-ids wire)))
+        (bitemporal-cone-digest := (cdr (assq 'bitemporal-cone-digest wire)))
+        (cone-dirty? := (cdr (assq 'cone-dirty? wire)))
+        (cone-incomparable-or-unknown? := (cdr (assq 'cone-incomparable-or-unknown? wire)))
+        (causal-trajectory := (cdr (assq 'causal-trajectory wire)))
         (action-authorized? := #f))))
 
 (def (wire-value->json-datum v)
