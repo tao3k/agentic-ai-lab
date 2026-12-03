@@ -2,61 +2,44 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 ;;; Compile only the native dependencies of the maintained Harness inputs.
 (import (only-in :std/make make)
+        (only-in :std/misc/process run-process/batch)
         (only-in :std/source this-source-file)
-        (only-in :gerbil/expander __module-registry module-context? module-context-path)
+        (only-in :gerbil/expander __module-registry)
         (only-in :gerbil/compiler/optimize-base current-compile-optimizer-info)
         (only-in :clan/poo/object .get .call)
         (only-in "../../init.ss" tao3k/agentic-ai-lab.init.exports)
         (only-in "./run-lab-tests.ss" default-test-files))
 
-(def +compile-wave-size+ 20)
-(def +full-prune-live-mb+ 750)
-
-(def (current-live-mb) => :fixnum
-  (let ((stats (##process-statistics)))
-    (quotient (inexact->exact (floor (f64vector-ref stats 17))) (* 1024 1024))))
+(def +compile-wave-size+ 28)
 
 (def (snapshot-registry-keys)
   (let ((keys (make-hash-table)))
     (hash-for-each (lambda (k _v) (hash-put! keys k #t)) __module-registry)
     keys))
 
-(def (compiled-ssi-entry? k v) => :boolean
-  (and (module-context? v)
-       (let ((p (module-context-path v)))
-         (and (string? p) (string-suffix? ".ssi" p)))
-       (or (symbol? k)
-           (and (string? k) (string-suffix? ".ssi" k)))))
-
 ;; Reclaim transient expansion/compiler contexts retained in __module-registry
-;; and current-compile-optimizer-info. After each concurrent wave, always evict
-;; source-expanded (.ss) contexts so newly compiled .ssi artifacts are loaded
-;; cleanly without retaining ~20MB/module source ASTs; keep compiled .ssi library
-;; entries warm across waves unless live heap exceeds +full-prune-live-mb+ (or
-;; full?: #t is requested).
-(def (prune-compiler-caches! (baseline-keys :~ hash-table?) (full? : :boolean := #f))
-  (def (evict-matching! keep-ssi?)
-    (let ((evict '()))
-      (hash-for-each
-        (lambda (k v)
-          (unless (or (hash-key? baseline-keys k)
-                      (and keep-ssi? (compiled-ssi-entry? k v)))
-            (set! evict (cons k evict))))
-        __module-registry)
-      (for-each (lambda (k) (hash-remove! __module-registry k)) evict)))
-  (evict-matching! (not full?))
-  (when full?
-    (current-compile-optimizer-info #f))
-  (##gc)
-  (when (and (not full?) (> (current-live-mb) +full-prune-live-mb+))
-    (evict-matching! #f)
-    (current-compile-optimizer-info #f)
-    (##gc)))
+;; and current-compile-optimizer-info, keeping baseline startup contexts intact.
+(def (prune-compiler-caches! (baseline-keys :~ hash-table?))
+  (let ((evict '()))
+    (hash-for-each
+      (lambda (k _v)
+        (unless (hash-key? baseline-keys k)
+          (set! evict (cons k evict))))
+      __module-registry)
+    (for-each (lambda (k) (hash-remove! __module-registry k)) evict))
+  (current-compile-optimizer-info #f)
+  (##gc))
 
 (def (submodule-prefix-spec? spec) => :boolean
   (and (pair? spec)
        (memq (car spec) '(gsc: static-include: copy:))
        #t))
+
+(def (init-target-spec? spec) => :boolean
+  (or (equal? spec "init")
+      (and (pair? spec)
+           (pair? (cdr spec))
+           (equal? (cadr spec) "init"))))
 
 ;; Partition a topologically ordered buildspec into bounded concurrent waves
 ;; without splitting gsc:/static-include:/copy: prefixes from their owner spec.
@@ -76,6 +59,66 @@
                (if (submodule-prefix-spec? item) count (+ count 1))
                waves))))))
 
+;; Split spec around the root "init" target (if present) so "init" compiles in
+;; the parent process where tao3k/agentic-ai-lab/init is already loaded, while
+;; all other targets compile concurrently in a clean-heap worker process.
+(def (split-around-init (targets : :list))
+  (let loop ((rest targets) (before '()))
+    (cond
+      ((null? rest)
+       (values (reverse before) #f '()))
+      ((init-target-spec? (car rest))
+       (values (reverse before) (car rest) (cdr rest)))
+      (else
+       (loop (cdr rest) (cons (car rest) before))))))
+
+;; Run concurrent std/make waves in a clean Gerbil process (~18MB baseline
+;; instead of the ~421MB Yuanxu discovery heap), reclaiming __module-registry
+;; and optimizer-info after every wave while preserving full GERBIL_BUILD_CORES
+;; parallelism and staying comfortably inside the 4G ceiling.
+(def (compile-waves-clean! (root : :string) (targets : :list) (tag-suffix : :string))
+  (unless (null? targets)
+    (let* ((waves (partition-build-waves targets +compile-wave-size+))
+           (tmp-dir (or (getenv "TMPDIR" #f) "/tmp"))
+           (tag (string-append (number->string (##os-getpid)) "-" tag-suffix))
+           (waves-file (string-append tmp-dir "/lab-test-support-waves-" tag ".scm"))
+           (driver-file (string-append tmp-dir "/lab-test-support-worker-" tag ".ss")))
+      (try
+        (call-with-output-file waves-file
+          (lambda (port) (write waves port)))
+        (call-with-output-file driver-file
+          (lambda (port)
+            (display "(import (only-in :std/make make)\n" port)
+            (display "        (only-in :gerbil/expander __module-registry)\n" port)
+            (display "        (only-in :gerbil/compiler/optimize-base current-compile-optimizer-info))\n" port)
+            (display "(export main)\n" port)
+            (display "(def (main)\n" port)
+            (display "  (def waves (call-with-input-file " port)
+            (write waves-file port)
+            (display " read))\n" port)
+            (display "  (def baseline (make-hash-table))\n" port)
+            (display "  (hash-for-each (lambda (k _v) (hash-put! baseline k #t)) __module-registry)\n" port)
+            (display "  (for-each\n" port)
+            (display "    (lambda (wave)\n" port)
+            (display "      (make wave srcdir: " port)
+            (write root port)
+            (display ")\n" port)
+            (display "      (let ((evict '()))\n" port)
+            (display "        (hash-for-each (lambda (k _v) (unless (hash-key? baseline k) (set! evict (cons k evict)))) __module-registry)\n" port)
+            (display "        (for-each (lambda (k) (hash-remove! __module-registry k)) evict))\n" port)
+            (display "      (current-compile-optimizer-info #f)\n" port)
+            (display "      (##gc))\n" port)
+            (display "    waves))\n" port)))
+        (force-output)
+        (run-process/batch
+          (list "gerbil"
+                "-:max-heap=4G,live-ratio=50,debug=q"
+                "interactive"
+                driver-file))
+        (finally
+          (when (file-exists? driver-file) (delete-file driver-file))
+          (when (file-exists? waves-file) (delete-file waves-file)))))))
+
 (def (main . files)
   (def root (path-expand "../.." (path-directory (this-source-file))))
   (def baseline-keys (snapshot-registry-keys))
@@ -85,7 +128,7 @@
     '(YuanxuModules/json-schema) '()
     (lambda (targets target-root) (make targets srcdir: target-root))
     package-roots?: #t)
-  (prune-compiler-caches! baseline-keys #t)
+  (prune-compiler-caches! baseline-keys)
   (def spec
     (let ((tests
             (.call (.get tao3k/agentic-ai-lab.init.exports tests) .for-files
@@ -100,12 +143,11 @@
                       "-cc-options"
                       ,(string-append "-I" root " -I" (path-expand "bindings/runtime-c/include" root))))))))
       (.get tests std-make-spec)))
-  ;; Release source-expansion contexts from .for-files before concurrent make.
-  (prune-compiler-caches! baseline-keys #t)
-  ;; Compile topologically ordered waves with full GERBIL_BUILD_CORES concurrency,
-  ;; reclaiming per-wave source ASTs and adaptively flushing caches under 4G.
-  (for-each
-    (lambda (wave)
-      (make wave srcdir: root)
-      (prune-compiler-caches! baseline-keys #f))
-    (partition-build-waves spec +compile-wave-size+)))
+  ;; Release source-expansion contexts from .for-files before compiling.
+  (prune-compiler-caches! baseline-keys)
+  (let-values (((before-init init-entry after-init) (split-around-init spec)))
+    (compile-waves-clean! root before-init "pre")
+    (when init-entry
+      (make (list init-entry) srcdir: root)
+      (prune-compiler-caches! baseline-keys))
+    (compile-waves-clean! root after-init "post")))
