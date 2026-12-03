@@ -158,7 +158,7 @@
       fork-key: fork-key-value
       policy: policy-value))
 
-(def (agentic-ai-lab-store-scope-intent (name-value : :symbol) (store-key-value : :symbol) (scope-value : :symbol) (access-value : :symbol))
+(def (agentic-ai-lab-store-scope-intent (name-value : :symbol) (store-key-value : :symbol) (scope-value : :symbol) access-value)
   (.o kind: 'runtime.store-scope
       priority: 'P1
       name: name-value

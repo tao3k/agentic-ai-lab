@@ -61,7 +61,7 @@
    metadata)
   transparent: #t
   final: #t)
-(def (agentic-ai-lab-memory-diagnostic (code : :symbol) (intent :~ object?))
+(def (agentic-ai-lab-memory-diagnostic (code : :symbol) intent)
   (agentic-ai-lab-memory-field-rows
    (kind 'agentic-ai-lab.memory-core.diagnostic)
    (schema 'agentic-ai-lab.modules.memory-core.diagnostic.v1)
@@ -73,7 +73,7 @@
    (severity 'error)
    (runtime-executed #f)))
 
-(def (agentic-ai-lab-memory-store-intent-diagnostics/tail (spec :~ object?) (intent :~ object?) (tail : :list))
+(def (agentic-ai-lab-memory-store-intent-diagnostics/tail (spec :~ object?) intent (tail : :list))
   (let ((scope (agentic-ai-lab-session-memory-intent-scope intent))
         (commit-policy
          (agentic-ai-lab-session-memory-intent-commit-policy intent))
@@ -101,7 +101,7 @@
                                           intent)
               commit-tail)))))
 
-(def (agentic-ai-lab-memory-store-intent-diagnostics (spec :~ object?) (intent :~ object?))
+(def (agentic-ai-lab-memory-store-intent-diagnostics (spec :~ object?) intent)
   (agentic-ai-lab-memory-store-intent-diagnostics/tail spec intent '()))
 
 (def (agentic-ai-lab-memory-policy-catalog-validation-summary-finish
@@ -117,7 +117,7 @@
    (cons 'unresolved-store-refs (reverse unresolved-store-refs-rev))
    (cons 'diagnostics (reverse diagnostics-rev))))
 
-(def (agentic-ai-lab-memory-policy-catalog-intent-diagnostics spec (intent :~ object?))
+(def (agentic-ai-lab-memory-policy-catalog-intent-diagnostics spec intent)
   (if spec
     (agentic-ai-lab-memory-store-intent-diagnostics spec intent)
     (list (agentic-ai-lab-memory-diagnostic

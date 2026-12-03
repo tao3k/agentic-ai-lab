@@ -114,7 +114,7 @@
      (else
       (agentic-ai-lab-memory-option options 'durable-policy-ref #f)))))
 
-(def (agentic-ai-lab-memory-durable-store-diagnostics (spec :~ object?) (intent :~ object?))
+(def (agentic-ai-lab-memory-durable-store-diagnostics (spec :~ object?) intent)
   (agentic-ai-lab-memory-store-intent-diagnostics/tail
    spec
    intent
@@ -123,7 +123,7 @@
      (list (agentic-ai-lab-memory-diagnostic 'memory-store-not-durable
                                        intent)))))
 
-(def (agentic-ai-lab-memory-durable-intent-diagnostics (catalog :~ object?) (intent :~ object?))
+(def (agentic-ai-lab-memory-durable-intent-diagnostics (catalog :~ object?) intent)
   (let (spec
         (agentic-ai-lab-memory-catalog-find
          catalog
