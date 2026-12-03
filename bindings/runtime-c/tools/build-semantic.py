@@ -90,7 +90,7 @@ def main() -> None:
                                      (gxc#find-static-module-file dep))) deps)
                         (displayln "ROOT\\t" (gxc#find-static-module-file ctx))))'''
     expression = expression.replace("DARWIN_HOST", "#t" if platform.system() == "Darwin" else "#f")
-    closure = run([frontend, "env", str(home / "bin/gxi"), "-:max-heap=1G,debug=q",
+    closure = run([frontend, "env", str(home / "bin/gxi"), "-:max-heap=4G,live-ratio=50,debug=q",
                    "-e", "(import :gerbil/compiler/driver :gerbil/expander :std/make "
                          ":tao3k/yuanxu/module-system/building/source-package "
                          ":tao3k/yuanxu/module-system/building/source-closure)",
