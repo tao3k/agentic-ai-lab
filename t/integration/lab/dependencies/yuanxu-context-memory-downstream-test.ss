@@ -175,7 +175,8 @@
             (def result
               (run-script
                 (.cc (.get Ops prototypes Script)
-                  command: command directory: (.get state source) timeout: (and (not (macos-qualification-timing?)) 120)
+                  ;; Wall-clock build budget widened 120->240 for v0.19 typed-gerbil ~1.scm C-codegen volume (tao3k/gerbil#26); idle-timeout stays 60s.
+                  command: command directory: (.get state source) timeout: (and (not (macos-qualification-timing?)) 240)
                   idle-timeout: (and (not (macos-qualification-timing?)) 60)
                   progress: make-compiler-progress-reader
                   environment: (.o GERBIL_PATH: (.get state prefix) GAMBOPT: runtime-options

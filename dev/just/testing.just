@@ -32,10 +32,11 @@ test-dev:
     GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gerbil {{ gerbil_test_runtime_options }} test dev.ss
 
 # Run Lab test batches with the existing fixture environment and aggregate deadline.
+# Aggregate test-root wall-clock budget widened 1200s->1800s for v0.19 typed-gerbil ~1.scm C-codegen volume in integration builds (tao3k/gerbil#26).
 [group('test')]
 [positional-arguments]
 test-root *paths: test-lab-layout
-    {{ lab_test_env }} {{ lab_test_fixtures }} -- {{ gerbil_test_timeout }} 1200s gerbil {{ gerbil_test_runtime_options }} interactive t/harness/run-lab-tests.ss {{ gerbil_test_runtime_options }} {{ lab_test_file_budget }} "$@"
+    {{ lab_test_env }} {{ lab_test_fixtures }} -- {{ gerbil_test_timeout }} 1800s gerbil {{ gerbil_test_runtime_options }} interactive t/harness/run-lab-tests.ss {{ gerbil_test_runtime_options }} {{ lab_test_file_budget }} "$@"
 
 [group('test')]
 test-lab-layout:
