@@ -109,7 +109,7 @@
      (string->utf8
       (call-with-output-string "" (lambda (port) (write datum port))))))))
 
-(def (%sorted-unique-strings xs)
+(def (%sorted-unique-strings (xs : :list)) => :list
   (list-sort string<? (delete-duplicates/hash xs)))
 
 ;; ============================================================================
@@ -308,7 +308,7 @@
         (loop (+ i 1) (cdr rest))))
     (values str->i i->str)))
 
-(def (%entry-strength-ok? entry req-strong-refut? req-strong-all?)
+(def (%entry-strength-ok? entry (req-strong-refut? : :boolean) (req-strong-all? : :boolean))
   ;; Returns (values ok? weak-reason-code)
   ;; weak-reason-code: 0=strong, 1=weak-prose-strength, 2=missing-strong-witness-digest, 3=unrecognized-evidence-kind
   (let* ((dir (.ref entry 'direction))
@@ -327,7 +327,7 @@
      (else
       (values #t 0)))))
 
-(def (%pct num denom)
+(def (%pct (num : :fixnum) (denom : :fixnum)) => :fixnum
   (if (<= denom 0)
     100
     (quotient (* num 100) denom)))
@@ -716,7 +716,7 @@
             (bitemporal-cone-dirty? := cone-dirty?)
             (ascent-derived-counts := counts))))))
 
-(def (evidence-chain-frontier->wire-alist res)
+(def (evidence-chain-frontier->wire-alist res) => :list
   (unless (evidence-chain-frontier-result? res)
     (error "expected EvidenceChainFrontierResult" res))
   (let ((counts (.ref res 'ascent-derived-counts))
