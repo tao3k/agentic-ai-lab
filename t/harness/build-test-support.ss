@@ -3,32 +3,55 @@
 ;;; Compile only the native dependencies of the maintained Harness inputs.
 (import (only-in :std/make make)
         (only-in :std/source this-source-file)
-        (only-in :gerbil/expander __module-registry)
+        (only-in :gerbil/expander __module-registry module-context? module-context-path)
         (only-in :gerbil/compiler/optimize-base current-compile-optimizer-info)
         (only-in :clan/poo/object .get .call)
         (only-in "../../init.ss" tao3k/agentic-ai-lab.init.exports)
         (only-in "./run-lab-tests.ss" default-test-files))
 
-(def +compile-wave-size+ 12)
+(def +compile-wave-size+ 20)
+(def +full-prune-live-mb+ 750)
+
+(def (current-live-mb) => :fixnum
+  (let ((stats (##process-statistics)))
+    (quotient (inexact->exact (floor (f64vector-ref stats 17))) (* 1024 1024))))
 
 (def (snapshot-registry-keys)
   (let ((keys (make-hash-table)))
     (hash-for-each (lambda (k _v) (hash-put! keys k #t)) __module-registry)
     keys))
 
+(def (compiled-ssi-entry? k v) => :boolean
+  (and (module-context? v)
+       (let ((p (module-context-path v)))
+         (and (string? p) (string-suffix? ".ssi" p)))
+       (or (symbol? k)
+           (and (string? k) (string-suffix? ".ssi" k)))))
+
 ;; Reclaim transient expansion/compiler contexts retained in __module-registry
-;; and current-compile-optimizer-info after a completed compilation or
-;; discovery stage, keeping baseline startup contexts intact.
-(def (prune-compiler-caches! (baseline-keys :~ hash-table?))
-  (let ((evict '()))
-    (hash-for-each
-      (lambda (k _v)
-        (unless (hash-key? baseline-keys k)
-          (set! evict (cons k evict))))
-      __module-registry)
-    (for-each (lambda (k) (hash-remove! __module-registry k)) evict))
-  (current-compile-optimizer-info #f)
-  (##gc))
+;; and current-compile-optimizer-info. After each concurrent wave, always evict
+;; source-expanded (.ss) contexts so newly compiled .ssi artifacts are loaded
+;; cleanly without retaining ~20MB/module source ASTs; keep compiled .ssi library
+;; entries warm across waves unless live heap exceeds +full-prune-live-mb+ (or
+;; full?: #t is requested).
+(def (prune-compiler-caches! (baseline-keys :~ hash-table?) (full? : :boolean := #f))
+  (def (evict-matching! keep-ssi?)
+    (let ((evict '()))
+      (hash-for-each
+        (lambda (k v)
+          (unless (or (hash-key? baseline-keys k)
+                      (and keep-ssi? (compiled-ssi-entry? k v)))
+            (set! evict (cons k evict))))
+        __module-registry)
+      (for-each (lambda (k) (hash-remove! __module-registry k)) evict)))
+  (evict-matching! (not full?))
+  (when full?
+    (current-compile-optimizer-info #f))
+  (##gc)
+  (when (and (not full?) (> (current-live-mb) +full-prune-live-mb+))
+    (evict-matching! #f)
+    (current-compile-optimizer-info #f)
+    (##gc)))
 
 (def (submodule-prefix-spec? spec) => :boolean
   (and (pair? spec)
@@ -62,7 +85,7 @@
     '(YuanxuModules/json-schema) '()
     (lambda (targets target-root) (make targets srcdir: target-root))
     package-roots?: #t)
-  (prune-compiler-caches! baseline-keys)
+  (prune-compiler-caches! baseline-keys #t)
   (def spec
     (let ((tests
             (.call (.get tao3k/agentic-ai-lab.init.exports tests) .for-files
@@ -78,11 +101,11 @@
                       ,(string-append "-I" root " -I" (path-expand "bindings/runtime-c/include" root))))))))
       (.get tests std-make-spec)))
   ;; Release source-expansion contexts from .for-files before concurrent make.
-  (prune-compiler-caches! baseline-keys)
+  (prune-compiler-caches! baseline-keys #t)
   ;; Compile topologically ordered waves with full GERBIL_BUILD_CORES concurrency,
-  ;; reclaiming per-wave expander/optimizer caches so live heap stays bounded.
+  ;; reclaiming per-wave source ASTs and adaptively flushing caches under 4G.
   (for-each
     (lambda (wave)
       (make wave srcdir: root)
-      (prune-compiler-caches! baseline-keys))
+      (prune-compiler-caches! baseline-keys #f))
     (partition-build-waves spec +compile-wave-size+)))

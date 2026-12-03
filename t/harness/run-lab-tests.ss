@@ -47,7 +47,9 @@
 
 (def (independent-test? file)
   (member file '("t/library/session/session-independent-test.ss"
-                 "t/yanxu/modules/services/opentofu/deployment-test.ss")))
+                 "t/yanxu/modules/services/opentofu/deployment-test.ss"
+                 "t/yanxu/modules/services/opentofu/publication-test.ss"
+                 "t/yanxu/modules/services/opentofu/selected-graph-test.ss")))
 
 (def (test-batches files)
   ;; Gerbil imports the entire batch before running its Harness.
