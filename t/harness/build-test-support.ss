@@ -34,10 +34,11 @@
           (write spec-file port)
           (display " read) srcdir: " port)
           (write root port)
-          (display "))\n" port)))
+          (display " parallelize: #f))\n" port)))
+      (force-output)
       (run-process/batch
         (list "gerbil"
-              "-:max-heap=3G,live-ratio=50,debug=q"
+              "-:max-heap=4G,live-ratio=50,debug=q"
               "interactive"
               driver-file))
       (finally
@@ -50,7 +51,7 @@
   ;; before compiling test-support targets such as modules/services/opentofu/objects.
   (.call tao3k/agentic-ai-lab.init.exports .compile-selection
     '(YuanxuModules/json-schema) '()
-    (lambda (targets target-root) (make targets srcdir: target-root))
+    (lambda (targets target-root) (make targets srcdir: target-root parallelize: #f))
     package-roots?: #t)
   (##gc)
   (def spec
@@ -68,9 +69,9 @@
                       ,(string-append "-I" root " -I" (path-expand "bindings/runtime-c/include" root))))))))
       (.get tests std-make-spec)))
   (##gc)
-  ;; Compile test-support closures in bounded 32-target isolated child processes
-  ;; so gx#__module-registry and .for-files state never breach the 4G heap ceiling.
-  (let loop ((chunks (partition-targets spec 32)) (idx 1))
+  ;; Compile test-support closures serially (parallelize: #f) in bounded 16-target
+  ;; isolated child processes so concurrent gxc macro expansion never breaches 4G.
+  (let loop ((chunks (partition-targets spec 16)) (idx 1))
     (unless (null? chunks)
       (compile-chunk-isolated! root (car chunks) idx)
       (loop (cdr chunks) (+ idx 1)))))
