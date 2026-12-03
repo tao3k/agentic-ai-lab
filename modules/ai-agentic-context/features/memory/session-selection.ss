@@ -94,7 +94,7 @@
     #f))
 
 (def (agentic-ai-lab-session-org-memory-selection-diagnostics selection intent store context)
-  (using ((selection :~ object?) (intent :~ object?) (store :~ object?) (context :~ object?))
+  (using ((selection :~ object?) (store :~ object?) (context :~ object?))
     (filter
    (lambda (diagnostic) diagnostic)
    (list

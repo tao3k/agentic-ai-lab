@@ -155,7 +155,7 @@
     refs-rev))
 
 (def (agentic-ai-lab-memory-policy-catalog-validation-summary-step catalog intent state)
-  (using ((catalog :~ object?) (intent :~ object?) (state : :list))
+  (using ((catalog :~ object?) (state : :list))
     (match state
     ([seen-store-refs intent-count intent-store-refs-rev
       resolved-store-refs-rev unresolved-store-refs-rev diagnostics-rev]

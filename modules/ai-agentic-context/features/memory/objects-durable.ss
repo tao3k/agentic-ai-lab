@@ -142,7 +142,7 @@
                                               session-id
                                               agent-id
                                               (catalog :~ object?)
-                                              (intent :~ object?)
+                                              intent
                                               (options : :list))
   (let ((durable-policy-ref
          (agentic-ai-lab-memory-durable-policy-ref-from-options options))

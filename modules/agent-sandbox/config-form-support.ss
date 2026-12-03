@@ -67,7 +67,7 @@
 
 ;;; Profile config construction keeps parsing shallow: it only projects rows
 ;;; into POO slots and leaves descriptor validation to the bridge boundary.
-(def (agentic-ai-lab-sandbox-profile-config (name-value : :symbol) (forms : :list))
+(def (agentic-ai-lab-sandbox-profile-config name-value (forms : :list))
   (call-with-values
     (lambda () (agentic-ai-lab-sandbox-profile-backend-values forms))
     (lambda (backend-kind-value backend-ref-value)

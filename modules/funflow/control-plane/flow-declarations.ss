@@ -86,7 +86,7 @@
            (extension-policy 'immutable-registry)))
    (supers flow-role)))
 
-(def (make-flow-declaration-registry (registry-name : :symbol) (registry-descriptors : :list))
+(def (make-flow-declaration-registry registry-name (registry-descriptors : :list))
   (poo-core-role-object
    (slots ((name registry-name)
            (descriptors registry-descriptors)

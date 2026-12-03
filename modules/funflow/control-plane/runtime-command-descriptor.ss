@@ -71,7 +71,7 @@
 (def (runtime-command-fields->manifest (name : :symbol)
                                        (executable : :string)
                                        arguments
-                                       (protocol : :symbol)
+                                       protocol
                                        (metadata : :list)
                                        (envelope : :list)) => :list
   (let* ((checked (validate RuntimeArguments arguments))

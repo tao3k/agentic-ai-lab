@@ -99,7 +99,7 @@
    (list (cons 'before-node before-node)
          (cons 'checkpoint-key checkpoint-key))))
 
-(def (agentic-ai-lab-subgraph-node-intent (name : :symbol) (node : :symbol) (child-graph : :symbol) (parent-state : :symbol) (child-state : :symbol))
+(def (agentic-ai-lab-subgraph-node-intent (name : :symbol) (node : :symbol) (child-graph : :symbol) parent-state child-state)
   (agentic-ai-lab-scenario-gap-intent
    'graph.subgraph-node
    'P0

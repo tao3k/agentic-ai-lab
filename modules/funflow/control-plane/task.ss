@@ -153,7 +153,7 @@
            (extension-policy 'immutable-registry)))
    (supers task-role)))
 
-(def (make-task-family-registry (registry-name : :symbol) (registry-descriptors : :list))
+(def (make-task-family-registry registry-name (registry-descriptors : :list))
   (poo-core-role-object
    (slots ((name registry-name)
            (descriptors registry-descriptors)

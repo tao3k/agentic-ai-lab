@@ -87,7 +87,7 @@
            (agentic-ai-lab-durable-artifact-sections->alist rest))))))
 
 (def (agentic-ai-lab-durable-artifact/direct artifact-id-value artifact-kind-value artifact-scope-value storage-class-value lifecycle-state-value producer-ref-value owner-ref-value sandbox-scope-value checksum-policy-value analysis-policy-value index-policy-value call-policy-value publish-policy-value retention-policy-value explicit-grants-value)
-  (using ((artifact-id-value : :symbol) (artifact-kind-value : :symbol) (artifact-scope-value : :list) (lifecycle-state-value : :symbol) (sandbox-scope-value : :list) (checksum-policy-value : :list) (analysis-policy-value : :list) (index-policy-value : :list) (call-policy-value : :list) (publish-policy-value : :list) (retention-policy-value : :list) (explicit-grants-value : :list))
+  (using ((artifact-id-value : :symbol) (artifact-kind-value : :symbol) (lifecycle-state-value : :symbol))
     (object<-alist
    (list
     (cons 'durable-artifact-kind +agentic-ai-lab-durable-artifact-kind+)

@@ -173,7 +173,7 @@
 
 (def (agentic-ai-lab-loop-engine-proof-manifest request-id
                                           artifact-handle
-                                          (runtime-command-contract : :symbol)
+                                          runtime-command-contract
                                           (object-families : :list)
                                           (receipt-contracts : :list)
                                           (runtime-packet-contracts : :list)) => :list

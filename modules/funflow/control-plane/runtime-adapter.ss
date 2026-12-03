@@ -97,13 +97,13 @@
 (def (adapter-supports? (adapter :~ runtime-adapter?) (capability : :symbol)) => :boolean
   (if (memq capability (runtime-adapter-capabilities adapter)) #t #f))
 
-(def (adapter-submit adapter (request :~ execution-request?))
+(def (adapter-submit adapter request)
   ((runtime-adapter-submitter (validate RuntimeAdapterContract adapter)) request))
 
 (def (adapter-fetch adapter request-id)
   ((runtime-adapter-fetcher (validate RuntimeAdapterContract adapter)) request-id))
 
-(def (adapter-store-put adapter (request :~ execution-request?))
+(def (adapter-store-put adapter request)
   ((runtime-adapter-store-putter (validate RuntimeAdapterContract adapter)) request))
 
 (def (adapter-store-get adapter handle)
