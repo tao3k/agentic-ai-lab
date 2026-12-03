@@ -33,80 +33,75 @@
         agentic-ai-lab-user-loop-engine-intent-agent-operation
         agentic-ai-lab-user-loop-engine-intent-delegated-operation)
 
-(def (agentic-ai-lab-loop-engine-session-agent-graph-agent-node-field-values
-      (graph : :list)
-      (key : :symbol))
-  (agentic-ai-lab-loop-engine-runtime-agent-field-values
+(def (agentic-ai-lab-loop-engine-session-agent-graph-agent-node-field-values graph key)
+  (using ((graph : :list) (key : :symbol))
+    (agentic-ai-lab-loop-engine-runtime-agent-field-values
    (agentic-ai-lab-user-loop-engine-intent-ref graph 'agent-nodes '())
-   key))
+   key)))
 
-(def (agentic-ai-lab-loop-engine-session-agent-graph-agent-node-flat-field-values
-      (graph : :list)
-      (key : :symbol))
-  (agentic-ai-lab-loop-engine-runtime-agent-flat-field-values
+(def (agentic-ai-lab-loop-engine-session-agent-graph-agent-node-flat-field-values graph key)
+  (using ((graph : :list) (key : :symbol))
+    (agentic-ai-lab-loop-engine-runtime-agent-flat-field-values
    (agentic-ai-lab-user-loop-engine-intent-ref graph 'agent-nodes '())
-   key))
+   key)))
 
-(def (agentic-ai-lab-loop-engine-session-agent-graph-output-session-refs (graph : :list))
-  (agentic-ai-lab-loop-engine-session-agent-graph-agent-node-field-values
+(def (agentic-ai-lab-loop-engine-session-agent-graph-output-session-refs graph)
+  (using (graph : :list)
+    (agentic-ai-lab-loop-engine-session-agent-graph-agent-node-field-values
    graph
-   'output-session-ref))
+   'output-session-ref)))
 
-(def (agentic-ai-lab-loop-engine-session-agent-graph-channel-refs (graph : :list))
-  (agentic-ai-lab-loop-engine-runtime-agent-unique
+(def (agentic-ai-lab-loop-engine-session-agent-graph-channel-refs graph)
+  (using (graph : :list)
+    (agentic-ai-lab-loop-engine-runtime-agent-unique
    (agentic-ai-lab-loop-engine-session-agent-graph-agent-node-flat-field-values
     graph
-    'communication-channels)))
+    'communication-channels))))
 
-(def (agentic-ai-lab-loop-engine-session-agent-graph-communication-channel-refs
-      (graph : :list))
-  (agentic-ai-lab-loop-engine-runtime-agent-unique
+(def (agentic-ai-lab-loop-engine-session-agent-graph-communication-channel-refs graph)
+  (using (graph : :list)
+    (agentic-ai-lab-loop-engine-runtime-agent-unique
    (agentic-ai-lab-loop-engine-runtime-agent-field-values
     (agentic-ai-lab-user-loop-engine-intent-ref graph 'communication-receipts '())
-    'channel-id)))
+    'channel-id))))
 
-(def (agentic-ai-lab-loop-engine-session-agent-graph-registry-ref (graph : :list)
-                                                            (key : :symbol)
-                                                            default)
-  (agentic-ai-lab-user-loop-engine-intent-ref
+(def (agentic-ai-lab-loop-engine-session-agent-graph-registry-ref graph key default)
+  (using ((graph : :list) (key : :symbol))
+    (agentic-ai-lab-user-loop-engine-intent-ref
    (agentic-ai-lab-user-loop-engine-intent-ref graph 'registry-receipt '())
    key
-   default))
+   default)))
 
-(def (agentic-ai-lab-loop-engine-session-agent-topology-loop-session-ref (intent : :list))
-  (agentic-ai-lab-user-loop-engine-runtime-id
+(def (agentic-ai-lab-loop-engine-session-agent-topology-loop-session-ref intent)
+  (using (intent : :list)
+    (agentic-ai-lab-user-loop-engine-runtime-id
    (agentic-ai-lab-user-loop-engine-intent-use-case-name intent)
-   "session"))
+   "session")))
 
-(def (agentic-ai-lab-loop-engine-session-agent-topology-diagnostic (code : :symbol)
-                                                             expected
-                                                             actual) => :list
-  (list (cons 'kind 'agentic-ai-lab.loop-engine.session-agent-topology.diagnostic)
+(def (agentic-ai-lab-loop-engine-session-agent-topology-diagnostic code expected actual)
+  (using (code : :symbol)
+    (list (cons 'kind 'agentic-ai-lab.loop-engine.session-agent-topology.diagnostic)
         (cons 'code code)
         (cons 'expected expected)
         (cons 'actual actual)
         (cons 'severity 'error)
-        (cons 'runtime-executed #f)))
+        (cons 'runtime-executed #f))))
 
-(def (agentic-ai-lab-loop-engine-session-agent-topology-diagnostics/one (code : :symbol)
-                                                                 expected
-                                                                 actual) => :list
-  (if (equal? expected actual)
+(def (agentic-ai-lab-loop-engine-session-agent-topology-diagnostics/one code expected actual)
+  (using (code : :symbol)
+    (if (equal? expected actual)
     '()
     (list
      (agentic-ai-lab-loop-engine-session-agent-topology-diagnostic
       code
       expected
-      actual))))
+      actual)))))
 
 ;;; Boundary: topology diagnostics compare agent, harness, session, registry,
 ;;; and communication views without mutating loop-engine intent.
-(def (agentic-ai-lab-loop-engine-session-agent-topology-diagnostics (intent : :list)
-                                                              (profiles : :list)
-                                                              (harnesses : :list)
-                                                              (sessions : :list)
-                                                              (graph : :list))
-  (let ((profile-names
+(def (agentic-ai-lab-loop-engine-session-agent-topology-diagnostics intent profiles harnesses sessions graph)
+  (using ((intent : :list) (profiles : :list) (harnesses : :list) (sessions : :list) (graph : :list))
+    (let ((profile-names
          (agentic-ai-lab-loop-engine-runtime-agent-field-values profiles 'name))
         (harness-profiles
          (agentic-ai-lab-loop-engine-runtime-agent-field-values harnesses 'profile))
@@ -182,7 +177,7 @@
      (agentic-ai-lab-loop-engine-session-agent-topology-diagnostics/one
       'loop-agent-channel-communication-mismatch
       graph-channel-refs
-      communication-channel-refs))))
+      communication-channel-refs)))))
 
 ;;; Boundary: topology trace is the bounded observability projection for
 ;;; multi-agent session graph validation.

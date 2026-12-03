@@ -69,12 +69,13 @@
          (kind . ((enum . ("provider" "resource" "data"))))
          (entries . ((type . "object") (additionalProperties . ,digest-schema))))))))
 
-(def (slots-satisfy? value (requirements : :list)) => :boolean
-  (if (and (object? value)
+(def (slots-satisfy? value requirements)
+  (using (requirements : :list)
+    (if (and (object? value)
            (every (lambda (row)
                     (and (.slot? value (car row)) ((cdr row) (.ref value (car row)))))
                   requirements))
-    #t #f))
+    #t #f)))
 
 (define-type (CollectionAuthorityType @ Type.)
   .element?:

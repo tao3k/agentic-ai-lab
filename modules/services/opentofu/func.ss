@@ -36,13 +36,15 @@
 
 (def (ref value key (default #f))
   (yuanxu-contract-object-ref value key default))
-(def (nullable (schema : :list)) => :list `((anyOf . (((type . "null")) ,schema))))
-(def (array-schema (item : :list) declaration)
-  (append `((type . "array") (items . ,item))
+(def (nullable schema) (using (schema : :list)
+    `((anyOf . (((type . "null")) ,schema)))))
+(def (array-schema item declaration)
+  (using (item : :list)
+    (append `((type . "array") (items . ,item))
           (filter-map (lambda (keys)
                         (let (bound (ref declaration (car keys)))
                           (and bound (> bound 0) (cons (cdr keys) bound))))
-                      '((min_items . minItems) (max_items . maxItems)))))
+                      '((min_items . minItems) (max_items . maxItems))))))
 
 (def (collection-schema mode schema declaration)
   (cond ((equal? mode "single") schema)
@@ -83,15 +85,17 @@
                  (collection-schema (ref (cdr row) 'nesting_mode)
                    (agentic-ai-lab-opentofu-block->schema (ref (cdr row) 'block)) (cdr row)))) blocks))))))
 
-(def (issue (code : :symbol) (location : :list))
-  (.o reason: code path: location))
+(def (issue code location)
+  (using ((code : :symbol) (location : :list))
+    (.o reason: code path: location)))
 (def (literal-string? value) => :boolean
   (if (and (string? value) (not (pregexp-match "[$%][{]" value))) #t #f))
 
 ;; Returns (normalized-wire . diagnostics). It never fabricates provider hash
 ;; evidence. The generic JSON Schema Contract owns structural validation first.
-(def (walk-collection mode (child : :procedure) value (path : :list) declaration (literal-policy? #f) (admission? #f) (verify #f) (normalize #f))
-  (cond
+(def (walk-collection mode child value path declaration (literal-policy? #f) (admission? #f) (verify #f) (normalize #f))
+  (using ((child : :procedure) (path : :list))
+    (cond
    ((equal? mode "single") (child value path))
    ((equal? mode "map")
     (walk-rows value (lambda (key item) (child item (append path (list (yuanxu-contract-key->symbol key)))))))
@@ -123,16 +127,18 @@
                            (or (= (ref declaration 'max_items 0) 0)
                                (<= size (ref declaration 'max_items)))))
                     '() (list (issue 'normalized-set-cardinality path)))))))))
-   (else (error "unsupported nesting mode" mode))))
+   (else (error "unsupported nesting mode" mode)))))
 
-(def (walk-rows rows (transform : :procedure)) => :pair
-  (let* ((rows (yuanxu-json-schema-candidate-rows rows))
+(def (walk-rows rows transform)
+  (using (transform : :procedure)
+    (let* ((rows (yuanxu-json-schema-candidate-rows rows))
          (parts (map (lambda (row) (cons (car row) (transform (car row) (cdr row)))) rows)))
     (cons (map (lambda (row) (cons (car row) (cadr row))) parts)
-          (apply append (cons '() (map cddr parts))))))
+          (apply append (cons '() (map cddr parts)))))))
 
-(def (walk-type type value (path : :list) (admission? #f) (verify #f) (normalize #f))
-  (cond
+(def (walk-type type value path (admission? #f) (verify #f) (normalize #f))
+  (using (path :- :list)
+    (cond
    ((or (string? type) (yuanxu-json-schema-null? value)) (cons value '()))
    (else
     (let ((kind (car type)) (child (cadr type)))
@@ -147,10 +153,11 @@
           (cons (map car parts) (apply append (cons '() (map cdr parts))))))
        ((equal? kind "object")
         (walk-rows value (lambda (key item) (walk-type (ref child key) item (append path (list (yuanxu-contract-key->symbol key))) admission? verify normalize))))
-       (else (error "unsupported cty constructor" type)))))))
+       (else (error "unsupported cty constructor" type))))))))
 
-(def (walk-block block candidate (path : :list) (admission? #f) (verify #f) (normalize #f))
-  (walk-rows candidate
+(def (walk-block block candidate path (admission? #f) (verify #f) (normalize #f))
+  (using (path :- :list)
+    (walk-rows candidate
     (lambda (key value)
       (let ((attr (ref (ref block 'attributes '()) key))
             (nested-block (ref (ref block 'block_types '()) key))
@@ -167,7 +174,7 @@
           (walk-collection (ref nested-block 'nesting_mode)
             (lambda (v p) (walk-block (ref nested-block 'block) v p admission? verify normalize))
             value child-path nested-block #f admission? verify normalize))
-         (else (error "shape must be admitted before normalization" child-path)))))))
+         (else (error "shape must be admitted before normalization" child-path))))))))
 
 (def (agentic-ai-lab-opentofu-block-normalization block candidate (normalize #f))
   (let (result (walk-block block candidate '() #f #f normalize))

@@ -195,8 +195,9 @@
   (let (p (owner-publication-propagation (source-entry-publication row)))
     (if (and p (.ref p 'invalidated?)) #t #f)))
 (def (parent-list-current? (s : session-owner-state) (parents : :list)) => :boolean
-  (def (valid? (parent :- context-parent)) => :boolean
-    (let* ((id (context-parent-session parent)) (row (entry s id))
+  (def (valid? parent)
+    (using (parent :- context-parent)
+      (let* ((id (context-parent-session parent)) (row (entry s id))
            (captured (context-parent-binding parent))
            (live (hash-get (session-owner-state-proofs s) id)))
       (if (and (not (and live (equal? (proof-binding-digest live) (proof-binding-digest captured))
@@ -205,7 +206,7 @@
                (captured-authority-current? s (proof-binding-authority captured))
                (query-current? (proof-binding-query captured))
                (every valid? (context-parent-parents parent)))
-        #t #f)))
+        #t #f))))
   (if (every valid? parents) #t #f))
 (def (bound-parents-current? (s : session-owner-state) session-id) => :boolean
   (let (binding (hash-get (session-owner-state-proofs s) session-id))

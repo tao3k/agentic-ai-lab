@@ -107,9 +107,10 @@
 ;;; Boundary: agent harness alist ref is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (yuanxu-agent-harness-alist-ref (entries : :list) (key : :symbol) default-value)
-  (let (entry (assoc key entries))
-    (if entry (cdr entry) default-value)))
+(def (yuanxu-agent-harness-alist-ref entries key default-value)
+  (using ((entries : :list) (key : :symbol))
+    (let (entry (assoc key entries))
+    (if entry (cdr entry) default-value))))
 
 ;;; Profiles are reusable policy objects. The fields are deliberately shallow:
 ;;; concrete model, tool, skill, sandbox, and loop details are references that
@@ -361,11 +362,12 @@
 ;;; Boundary: receipt workflow status is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (yuanxu-receipt-workflow-status (status : :symbol)) => :symbol
-  (cond
+(def (yuanxu-receipt-workflow-status status)
+  (using (status : :symbol)
+    (cond
    ((eq? status 'ok) 'completed)
    ((eq? status 'failed) 'errored)
-   (else status)))
+   (else status))))
 
 ;;; Existing runner receipts can be projected into the new workflow-run object
 ;;; family without making the runner import this module. The caller supplies the

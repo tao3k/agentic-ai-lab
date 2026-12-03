@@ -250,10 +250,11 @@
 ;;; Boundary: loop alist ref is the policy-visible edge for loop behavior,
 ;;; keeping validation, lookup, or projection responsibilities centralized for
 ;;; callers.
-(def (loop-alist-ref (alist : :list) (key : :symbol) default)
-  (cond
+(def (loop-alist-ref alist key default)
+  (using ((alist : :list) (key : :symbol))
+    (cond
    ((assoc key alist) => cdr)
-   (else default)))
+   (else default))))
 
 (def (loop-pattern-name descriptor)
   (loop-pattern-descriptor-slot descriptor 'name #f))
@@ -373,33 +374,36 @@
 ;;; Boundary: loop required field error is the policy-visible edge for loop
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (loop-required-field-error (field : :symbol) value) => :list
-  (if value
+(def (loop-required-field-error field value)
+  (using (field : :symbol)
+    (if value
     '()
     (list (list (cons 'field field)
-                (cons 'code 'required)))))
+                (cons 'code 'required))))))
 
 ;;; Boundary: loop field validation error unless is the policy-visible edge for
 ;;; loop behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (loop-field-validation-error/unless valid? (field : :symbol) (code : :symbol) value) => :list
-  (if valid?
+(def (loop-field-validation-error/unless valid? field code value)
+  (using ((field : :symbol) (code : :symbol))
+    (if valid?
     '()
     (list (list (cons 'field field)
                 (cons 'code code)
-                (cons 'value value)))))
+                (cons 'value value))))))
 
 ;;; Boundary: loop pattern validation errors fields is the policy-visible edge
 ;;; for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (loop-pattern-validation-errors/slots descriptor (slots : :list))
-  (loop-pattern-validation-errors/fields
+(def (loop-pattern-validation-errors/slots descriptor slots)
+  (using (slots : :list)
+    (loop-pattern-validation-errors/fields
    descriptor
    (loop-alist-ref slots 'name #f)
    (loop-alist-ref slots 'goal #f)
    (loop-alist-ref slots 'level #f)
    (loop-alist-ref slots 'priority #f)
-   (loop-alist-ref slots 'policy-order '())))
+   (loop-alist-ref slots 'policy-order '()))))
 
 ;;; Boundary: loop pattern validation errors fields is the policy-visible edge
 ;;; for loop behavior, keeping validation, lookup, or projection
@@ -434,8 +438,9 @@
 ;;; Boundary: validate loop pattern descriptor slots is the policy-visible edge
 ;;; for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (validate-loop-pattern-descriptor/slots descriptor (slots : :list))
-  (let (errors
+(def (validate-loop-pattern-descriptor/slots descriptor slots)
+  (using (slots : :list)
+    (let (errors
         (loop-pattern-validation-errors/slots descriptor slots))
     (if (null? errors)
       descriptor
@@ -443,7 +448,7 @@
        'loop-pattern
        'invalid-loop-pattern-descriptor
        "invalid loop pattern descriptor"
-       (list (cons 'errors errors))))))
+       (list (cons 'errors errors)))))))
 
 ;;; Boundary: validate loop pattern descriptor fields is the policy-visible
 ;;; edge for loop behavior, keeping validation, lookup, or projection

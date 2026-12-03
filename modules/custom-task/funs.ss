@@ -58,13 +58,15 @@
 ;;; Invariant:
 ;;; - Capability lists stay set-like.
 ;;; - Existing capabilities keep their original order.
-(def (custom-task-values/tail (vals : :list) (tail : :list))
-  (foldr cons tail vals))
+(def (custom-task-values/tail vals tail)
+  (using ((vals : :list) (tail : :list))
+    (foldr cons tail vals)))
 
-(def (capabilities-with (capability-set : :list) (capability : :symbol))
-  (if (memq capability capability-set)
+(def (capabilities-with capability-set capability)
+  (using ((capability-set : :list) (capability : :symbol))
+    (if (memq capability capability-set)
     capability-set
-    (custom-task-values/tail capability-set (list capability))))
+    (custom-task-values/tail capability-set (list capability)))))
 
 ;;; Boundary:
 ;;; - Custom capability is opt-in at the extension edge.
@@ -106,10 +108,11 @@
 ;;; Invariant:
 ;;; - Non-positive repeat counts return an empty suffix.
 ;;; - Tutorial2 custom task behavior stays local and deterministic.
-(def (repeat-string (text : :string) (count : :integer)) => :string
-  (if (<= count 0)
+(def (repeat-string text count)
+  (using ((text : :string) (count : :integer))
+    (if (<= count 0)
     ""
-    (string-append text (repeat-string text (- count 1)))))
+    (string-append text (repeat-string text (- count 1))))))
 
 ;;; Boundary:
 ;;; - Operation access is limited to custom tasks.

@@ -218,11 +218,12 @@
                 (p-role (.ref prop 'proposer-role))
                 (ops (.ref prop 'edit-ops))
                 (live-actor (hash-get actor-by-task tid)))
-           (def (reject-claim! (why :- :symbol))
-             (set! claim-rejections
+           (def (reject-claim! why)
+             (using (why :- :symbol)
+               (set! claim-rejections
                (cons (.o (actor-id := aid) (task-id := tid) (worktree := wt)
                          (fencing-epoch := ep) (reason := why))
-                     claim-rejections)))
+                     claim-rejections))))
            (cond
             ((not (equal? p-path canonical-path))
              (reject-claim! 'source-path-mismatch))

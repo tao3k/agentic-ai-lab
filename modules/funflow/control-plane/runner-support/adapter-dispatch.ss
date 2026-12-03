@@ -86,14 +86,15 @@
 
 ;;; Adapter evidence is derived after runtime handoff because only the adapter
 ;;; result knows the durable request id, status, and artifact handle.
-(def (adapter-result-evidence task-registry task (adapter-result :~ adapter-result?)) => :list
-  (list 'adapter-result
+(def (adapter-result-evidence task-registry task adapter-result)
+  (using (adapter-result :~ adapter-result?)
+    (list 'adapter-result
         (task-name task)
         (task-kind task)
         (task-adapter-operation-in task-registry task)
         (adapter-result-status adapter-result)
         (adapter-result-request-id adapter-result)
-        (adapter-result-artifact-handle adapter-result)))
+        (adapter-result-artifact-handle adapter-result))))
 
 ;;; Local tasks keep strategy-owned cache policy; adapter-routed tasks record
 ;;; generic runtime evidence instead of pretending to know cache semantics.

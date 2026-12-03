@@ -164,11 +164,13 @@
            (metadata '())))
    (supers spec-evolution-review-role)))
 
-(def (spec-evolution-slot-rows/tail (rows : :list) (tail : :list))
-  (append rows tail))
+(def (spec-evolution-slot-rows/tail rows tail)
+  (using ((rows : :list) (tail : :list))
+    (append rows tail)))
 
-(def (spec-evolution-slot object (slot : :symbol) default)
-  (role-slot/default object slot default))
+(def (spec-evolution-slot object slot default)
+  (using (slot : :symbol)
+    (role-slot/default object slot default)))
 
 (def (spec-evolution-stable-id? value) => :boolean
   (symbol? value))
@@ -176,18 +178,20 @@
 (def (spec-evolution-string? value) => :boolean
   (string? value))
 
-(def (spec-evolution-member? value (vals : :list)) => :boolean
-  (cond
+(def (spec-evolution-member? value vals)
+  (using (vals :- :list)
+    (cond
    ((null? vals) #f)
    ((equal? value (car vals)) #t)
-   (else (spec-evolution-member? value (cdr vals)))))
+   (else (spec-evolution-member? value (cdr vals))))))
 
-(def (spec-evolution-every? (predicate : :procedure) (vals : :list)) => :boolean
-  (cond
+(def (spec-evolution-every? predicate vals)
+  (using ((predicate : :procedure) (vals :- :list))
+    (cond
    ((null? vals) #t)
    ((predicate (car vals))
     (spec-evolution-every? predicate (cdr vals)))
-   (else #f)))
+   (else #f))))
 
 (def (make-external-feedback-receipt receipt-id
                                      source
@@ -375,19 +379,21 @@
          '()))))
     (list '((field . review-item) (code . not-spec-evolution-review-item)))))
 
-(def (spec-evolution-field-error/unless/tail valid? (field : :symbol) (code : :symbol) value (tail : :list))
-  (if valid?
+(def (spec-evolution-field-error/unless/tail valid? field code value tail)
+  (using ((field : :symbol) (code : :symbol) (tail : :list))
+    (if valid?
     tail
     (cons (list (cons 'field field)
                 (cons 'code code)
                 (cons 'value value))
-          tail)))
+          tail))))
 
-(def (spec-evolution-errors/tail (errors : :list) (tail : :list))
-  (if (null? errors)
+(def (spec-evolution-errors/tail errors tail)
+  (using ((errors :- :list) (tail :- :list))
+    (if (null? errors)
     tail
     (cons (car errors)
-          (spec-evolution-errors/tail (cdr errors) tail))))
+          (spec-evolution-errors/tail (cdr errors) tail)))))
 
 (def (validate-external-feedback-receipt receipt)
   (let (errors (external-feedback-receipt-validation-errors receipt))

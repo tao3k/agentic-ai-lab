@@ -51,11 +51,13 @@
     #t
     #f))
 
-(def (agentic-ai-lab-session-materialization-metadata-ref (metadata : :list) (key : :symbol))
-  (agentic-ai-lab-session-alist-ref metadata key #f))
+(def (agentic-ai-lab-session-materialization-metadata-ref metadata key)
+  (using ((metadata : :list) (key : :symbol))
+    (agentic-ai-lab-session-alist-ref metadata key #f)))
 
-(def (agentic-ai-lab-session-materialization-request-metadata (maybe-metadata : :list))
-  (if (null? maybe-metadata) '() (car maybe-metadata)))
+(def (agentic-ai-lab-session-materialization-request-metadata maybe-metadata)
+  (using (maybe-metadata : :list)
+    (if (null? maybe-metadata) '() (car maybe-metadata))))
 
 ;; : (-> Object Object Object)
 (def (agentic-ai-lab-session-materialization-selected-refs refs fallback)
@@ -74,40 +76,42 @@
     #t
     #f))
 
-(def (agentic-ai-lab-session-materialization-member? (value : :symbol) (declared-refs : :list)) => :boolean
-  (if (member value declared-refs) #t #f))
+(def (agentic-ai-lab-session-materialization-member? value declared-refs)
+  (using ((value : :symbol) (declared-refs : :list))
+    (if (member value declared-refs) #t #f)))
 
-(def (agentic-ai-lab-session-materialization-rows/tail (rows : :list) (tail : :list))
-  (foldr cons tail rows))
+(def (agentic-ai-lab-session-materialization-rows/tail rows tail)
+  (using ((rows : :list) (tail : :list))
+    (foldr cons tail rows)))
 
 ;;; Boundary: materialization callers construct explicit receipt field pairs.
 ;; : (-> (List (Pair Symbol Object)) (List (Pair Symbol Object)))
 (def (agentic-ai-lab-session-materialization-field-rows . rows)
   rows)
 
-(def (agentic-ai-lab-session-materialization-undeclared-refs (refs : :list) declared-refs)
-  (if declared-refs
+(def (agentic-ai-lab-session-materialization-undeclared-refs refs declared-refs)
+  (using (refs : :list)
+    (if declared-refs
     (filter
      (lambda (ref)
        (not (agentic-ai-lab-session-materialization-member? ref declared-refs)))
      refs)
-    '()))
+    '())))
 
-(def (agentic-ai-lab-session-materialization-diagnostic (code : :symbol) (request-id : :symbol) detail)
-  (agentic-ai-lab-session-materialization-field-rows
+(def (agentic-ai-lab-session-materialization-diagnostic code request-id detail)
+  (using ((code : :symbol) (request-id : :symbol))
+    (agentic-ai-lab-session-materialization-field-rows
    (cons 'kind 'agentic-ai-lab.session.materialization.diagnostic)
    (cons 'schema 'agentic-ai-lab.modules.session.materialization.diagnostic.v1)
    (cons 'code code)
    (cons 'request-id request-id)
    (cons 'detail detail)
    (cons 'severity 'error)
-   (cons 'runtime-executed #f)))
+   (cons 'runtime-executed #f))))
 
-(def (agentic-ai-lab-session-materialization-session-diagnostics/rev (request-id : :symbol)
-                                                               (code : :symbol)
-                                                               (session-refs : :list)
-                                                               (diagnostics-rev : :list))
-  (if (null? session-refs)
+(def (agentic-ai-lab-session-materialization-session-diagnostics/rev request-id code session-refs diagnostics-rev)
+  (using ((request-id : :symbol) (code : :symbol) (session-refs :- :list) (diagnostics-rev :- :list))
+    (if (null? session-refs)
     diagnostics-rev
     (agentic-ai-lab-session-materialization-session-diagnostics/rev
      request-id
@@ -118,22 +122,20 @@
             request-id
             (agentic-ai-lab-session-materialization-field-rows
              (cons 'session-ref (car session-refs))))
-           diagnostics-rev))))
+           diagnostics-rev)))))
 
-(def (agentic-ai-lab-session-materialization-session-diagnostics (request-id : :symbol)
-                                                           (code : :symbol)
-                                                           (session-refs : :list)) => :list
-  (reverse
+(def (agentic-ai-lab-session-materialization-session-diagnostics request-id code session-refs)
+  (using ((request-id : :symbol) (code : :symbol) (session-refs : :list))
+    (reverse
    (agentic-ai-lab-session-materialization-session-diagnostics/rev
     request-id
     code
     session-refs
-    '())))
+    '()))))
 
-(def (agentic-ai-lab-session-materialization-sandbox-diagnostics (request-id : :symbol)
-                                                           sandbox-handle-ref
-                                                           declared-refs) => :list
-  (if (and declared-refs
+(def (agentic-ai-lab-session-materialization-sandbox-diagnostics request-id sandbox-handle-ref declared-refs)
+  (using (request-id : :symbol)
+    (if (and declared-refs
            sandbox-handle-ref
            (not (agentic-ai-lab-session-materialization-member?
                  sandbox-handle-ref
@@ -144,13 +146,11 @@
       request-id
       (agentic-ai-lab-session-materialization-field-rows
        (cons 'sandbox-handle-ref sandbox-handle-ref))))
-    '()))
+    '())))
 
-(def (agentic-ai-lab-session-materialization-state-diagnostics (request-id : :symbol)
-                                                         (state : :symbol)
-                                                         sandbox-handle-ref
-                                                         error-summary)
-  (agentic-ai-lab-session-materialization-rows/tail
+(def (agentic-ai-lab-session-materialization-state-diagnostics request-id state sandbox-handle-ref error-summary)
+  (using ((request-id : :symbol) (state : :symbol))
+    (agentic-ai-lab-session-materialization-rows/tail
    (if (and (or (eq? state 'pending)
                 (eq? state 'materialized))
             (not sandbox-handle-ref))
@@ -168,7 +168,7 @@
        'materialization-failed-missing-error-summary
        request-id
        '()))
-     '())))
+     '()))))
 
 ;; : (-> RequestId ProjectId RootSessionRef SessionRef ParentSessionRefs State PendingRuntimeRef SandboxHandleRef TokenUsageSummary ErrorSummary RuntimeOwner RuntimeExecuted Metadata PooSessionMaterializationReceipt)
 (defstruct agentic-ai-lab-session-materialization-receipt

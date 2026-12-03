@@ -401,12 +401,14 @@
   (mode agent-sandbox-profile-candidate-present?)
   (patch agent-sandbox-profile-candidate-patch?))
 
-(def (agent-sandbox-profile-candidate-choice-action-is? choice (action : :symbol)) => :boolean
-  (eq? (agent-sandbox-alist-ref choice 'action #f) action))
+(def (agent-sandbox-profile-candidate-choice-action-is? choice action)
+  (using (action : :symbol)
+    (eq? (agent-sandbox-alist-ref choice 'action #f) action)))
 
 ;;; Boundary: agent sandbox profile candidate choices with action is the policy-visible edge for sandbox behavior, keeping validation, lookup, or projection responsibilities centralized for callers.
-(def (agent-sandbox-profile-candidate-choices-with-action choices (action : :symbol)) => :list
-  (cond
+(def (agent-sandbox-profile-candidate-choices-with-action choices action)
+  (using (action : :symbol)
+    (cond
    ((null? choices) '())
    ((not (pair? choices)) '())
    ((agent-sandbox-profile-candidate-choice-action-is? (car choices) action)
@@ -415,13 +417,14 @@
            (cdr choices) action)))
    (else
     (agent-sandbox-profile-candidate-choices-with-action
-     (cdr choices) action))))
+     (cdr choices) action)))))
 
 ;;; Boundary: agent sandbox profile candidate choice errors is the policy-
 ;;; visible edge for sandbox behavior, keeping validation, lookup, or
 ;;; projection responsibilities centralized for callers.
-(def (agent-sandbox-profile-candidate-choice-errors choices (index : :fixnum))
-  (cond
+(def (agent-sandbox-profile-candidate-choice-errors choices index)
+  (using (index : :fixnum)
+    (cond
    ((null? choices) '())
    ((not (pair? choices))
     (list (list (cons 'field 'choices)
@@ -437,7 +440,7 @@
                 (cons 'index index)
                 (cons 'choice (car choices)))
           (agent-sandbox-profile-candidate-choice-errors
-           (cdr choices) (+ index 1))))))
+           (cdr choices) (+ index 1)))))))
 
 ;;; Boundary: agent sandbox profile candidate validation errors is the policy-
 ;;; visible edge for sandbox behavior, keeping validation, lookup, or

@@ -21,10 +21,12 @@
 
 (def (text? x) => :boolean (if (and (string? x) (> (string-length x) 0)) #t #f))
 (def (id? x) => :boolean (if (and (symbol? x) (not (eq? x 'unknown))) #t #f))
-(def (unique? (xs : :list)) => :boolean
-  (if (or (null? xs) (and (not (member (car xs) (cdr xs))) (unique? (cdr xs)))) #t #f))
-(def (slots? x (names : :list)) => :boolean
-  (if (and (object? x) (andmap (lambda (name) (.slot? x name)) names)) #t #f))
+(def (unique? xs)
+  (using (xs :- :list)
+    (if (or (null? xs) (and (not (member (car xs) (cdr xs))) (unique? (cdr xs)))) #t #f)))
+(def (slots? x names)
+  (using (names : :list)
+    (if (and (object? x) (andmap (lambda (name) (.slot? x name)) names)) #t #f)))
 (def (observed-instant? x) => :boolean
   (if (and (agentic-ai-lab-temporal-instant? x) (eq? (.ref x 'modality) 'observed)) #t #f))
 (def (instant-data x) => :list
@@ -95,10 +97,12 @@
                            (member (.ref event 'identity)
                                    (map (lambda (b) (.ref b 'event-identity)) ordered))) events))
       (error "ASCENT exchange needs exactly one binding per graph event"))
-    (def (find-binding (name : :string))
-      (or (find (lambda (b) (equal? name (.ref b 'event-identity))) ordered)
-          (error "ASCENT exchange has an unmapped parent" name)))
-    (def (runtime (name : :string)) (.ref (find-binding name) 'runtime-identity))
+    (def (find-binding name)
+      (using (name : :string)
+        (or (find (lambda (b) (equal? name (.ref b 'event-identity))) ordered)
+          (error "ASCENT exchange has an unmapped parent" name))))
+    (def (runtime name) (using (name : :string)
+        (.ref (find-binding name) 'runtime-identity)))
     (def (row binding)
       (let ((v (.ref binding 'valid-time)) (k (.ref binding 'knowledge-time)))
         (unless (and (equal? knowledge-domain (.ref k 'domain-identity))

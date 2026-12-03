@@ -45,8 +45,9 @@
 (def (%texts? xs) => :boolean
   (if (and (list? xs) (every %text? xs)) #t #f))
 
-(def (%slots? value (names : :list)) => :boolean
-  (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f))
+(def (%slots? value names)
+  (using (names : :list)
+    (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f)))
 
 (def (%digest datum) => :string
   (string-append

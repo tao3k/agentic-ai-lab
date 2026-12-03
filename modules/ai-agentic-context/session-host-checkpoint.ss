@@ -34,9 +34,10 @@
           policy-generation: policy-generation-value policy-digest: policy-digest-value budget: budget-value digest: digest-value
           authority: authority-value parents: parents-value original-proof: original-value admission: admission-value source-snapshot: source-snapshot-value
           query: (export-query (proof-binding-query b))))))
-    (def (parent (p :- context-parent))
-      (let ((sid (context-parent-session p)) (bound (binding (context-parent-binding p))))
-        (.o session: sid binding: bound)))
+    (def (parent p)
+      (using (p :- context-parent)
+        (let ((sid (context-parent-session p)) (bound (binding (context-parent-binding p))))
+        (.o session: sid binding: bound))))
     (let ((rows (map (lambda (id)
       (let* ((r (entry s id)) (b (hash-get (session-owner-state-proofs s) id))
              (id-value id) (generation-value (source-entry-generation r)) (source-value (source-entry-source r))
@@ -88,9 +89,10 @@
                     (restore-query (and (.slot? value 'query) (.ref value 'query))))))
             (unless (equal? original (.ref value 'original-proof)) (error "Recovered original proof mismatch"))
             (hash-put! versions (.ref value 'digest) b) b))))
-    (def (parent (p :~ object?)) => context-parent
-      (let (b (binding (.ref p 'binding)))
-        (make-context-parent (.ref p 'session) b (proof-binding-parents b))))
+    (def (parent p)
+      (using (p :~ object?)
+        (let (b (binding (.ref p 'binding)))
+        (make-context-parent (.ref p 'session) b (proof-binding-parents b)))))
     (for-each (lambda (value)
       (let* ((b (binding (.ref value 'binding)))
              (qb (restore-query (and (.slot? value 'query) (.ref value 'query))))
@@ -122,8 +124,9 @@
     (set! (session-owner-state-observations s) (make-hash-table-eq))
     (set! (session-owner-state-propagation-log s) (.ref checkpoint 'propagation-log))
     (agentic-ai-lab-ai-agentic-context-session-host-enable-propagation! host)))
-(def (install-query-task! host (row : source-entry) provider observed)
-  (let* ((s (state host))
+(def (install-query-task! host row provider observed)
+  (using (row : source-entry)
+    (let* ((s (state host))
          (binding (make-query-binding provider observed)))
     (let-values (((projection task)
                   (build-task
@@ -142,7 +145,7 @@
         (ensure-query-observer! host provider))
       (set! (source-entry-query row) binding)
       (set! (source-entry-projection row) projection)
-      (set! (source-entry-task row) task))))
+      (set! (source-entry-task row) task)))))
 
 (def (context-host-enroll-query! host provider source-id query scope restriction
                                 profile task-revision grant-id grant-generation)

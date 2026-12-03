@@ -127,13 +127,14 @@
 
 ;;; Boundary: validation is the only pre-run traversal over planned nodes.
 ;;; Invariant: each node is checked against both strategy and adapter support.
-(def (runner-validate-plan (runner : runner-state) (plan :~ execution-plan?)) => :boolean
-  (let ((strategy (runner-strategy runner))
+(def (runner-validate-plan runner plan)
+  (using ((runner : runner-state) (plan :~ execution-plan?))
+    (let ((strategy (runner-strategy runner))
         (adapter (runner-adapter runner))
         (task-registry (runner-task-registry runner)))
     (for-each (lambda (node) (validate-plan-node task-registry strategy adapter node))
               (execution-plan-nodes plan))
-    #t))
+    #t)))
 
 ;; : (-> Runner Policy)
 (defpoo-core-receipt-projection
@@ -144,10 +145,11 @@
            (flow-registry
             (flow-declaration-registry-name (runner-flow-registry runner))))))
 
-(def (runner-execution-policy-alist (runner : runner-state) (strategy :~ strategy?) (frontier : :list)) => :list
-  (append (execution-policy->alist
+(def (runner-execution-policy-alist runner strategy frontier)
+  (using ((runner : runner-state) (strategy :~ strategy?) (frontier : :list))
+    (append (execution-policy->alist
            (strategy-execution-policy strategy frontier))
-          (runner-registry-policy runner)))
+          (runner-registry-policy runner))))
 
 ;;; Execution returns both the final value and a root receipt that contains the
 ;;; child receipts produced by each planned step.
@@ -222,15 +224,9 @@
 ;;; Boundary: this recursive driver is the topology interpreter loop.
 ;;; Invariant: frontier state owns graph progress while the value index feeds
 ;;; dependency outputs into later DAG nodes.
-(def (run-plan-nodes (runner : runner-state)
-                     (plan :~ execution-plan?)
-                     (strategy :~ strategy?)
-                     (nodes : :list)
-                     input
-                     (receipts : :list)
-                     value-index
-                     frontier-state)
-  (if (null? nodes)
+(def (run-plan-nodes runner plan strategy nodes input receipts value-index frontier-state)
+  (using ((runner : runner-state) (plan :~ execution-plan?) (strategy :~ strategy?) (nodes :- :list) (receipts :- :list))
+    (if (null? nodes)
     (cons (plan-output-value plan value-index input) receipts)
     (let* ((node (car nodes))
            (frontier
@@ -244,7 +240,7 @@
       (yuanxu-value-index-put! value-index (plan-node-id node) value)
       (yuanxu-frontier-state-complete! frontier-state (plan-node-id node))
       (run-plan-nodes runner plan strategy (cdr nodes) input
-                      (cons rcpt receipts) value-index frontier-state))))
+                      (cons rcpt receipts) value-index frontier-state)))))
 
 ;;; Node dispatch stays shape-based: task nodes execute work, flow nodes wrap
 ;;; nested runs, and branch nodes join dependency values.
@@ -255,13 +251,9 @@
   (fields ((node-id (plan-node-id node))
            (step step))))
 
-(def (run-plan-node (runner : runner-state)
-                    (plan :~ execution-plan?)
-                    (strategy :~ strategy?)
-                    (node :~ plan-node?)
-                    input
-                    (frontier : :list))
-  (let ((step (plan-node-step node)))
+(def (run-plan-node runner plan strategy node input frontier)
+  (using ((runner : runner-state) (plan :~ execution-plan?) (strategy :~ strategy?) (node :~ plan-node?) (frontier : :list))
+    (let ((step (plan-node-step node)))
     (cond
      ((task? step)
       (run-task runner plan strategy node step input frontier))
@@ -281,19 +273,13 @@
        'runner
        'unsupported-step
        "flow step is neither task nor flow"
-       (runner-unsupported-step-detail node step))))))
+       (runner-unsupported-step-detail node step)))))))
 
 ;;; Flow nodes wrap nested receipts so top-level replay can still match each
 ;;; planned DAG node to one top-level child receipt.
-(def (make-flow-step-receipt (runner : runner-state)
-                             (plan :~ execution-plan?)
-                             (strategy :~ strategy?)
-                             (node :~ plan-node?)
-                             (flow :~ flow?)
-                             input
-                             (frontier : :list)
-                             (nested : run-result))
-  (using (nested :- run-result)
+(def (make-flow-step-receipt runner plan strategy node flow input frontier nested)
+  (using ((runner : runner-state) (plan :~ execution-plan?) (strategy :~ strategy?) (node :~ plan-node?) (flow :~ flow?) (frontier : :list) (nested : run-result))
+    (using (nested :- run-result)
     (make-receipt (execution-plan-flow-name plan)
                   (flow-name flow)
                   (plan-node-kind node)
@@ -308,19 +294,14 @@
                   frontier
                   'ok
                   #f
-                  (list (run-result-receipt nested)))))
+                  (list (run-result-receipt nested))))))
 
 ;;; Try nodes are local control-plane recovery points. They catch structured
 ;;; failures from the protected source and turn them into =try-left= values;
 ;;; successful runs become =try-right= values.
-(def (run-try-step (runner : runner-state)
-                   (plan :~ execution-plan?)
-                   (strategy :~ strategy?)
-                   (node :~ plan-node?)
-                   (step :~ try-step?)
-                   input
-                   (frontier : :list)) => :pair
-  (let* ((projection (try-step-projection runner (try-step-source step) input))
+(def (run-try-step runner plan strategy node step input frontier)
+  (using ((runner : runner-state) (plan :~ execution-plan?) (strategy :~ strategy?) (node :~ plan-node?) (step :~ try-step?) (frontier : :list))
+    (let* ((projection (try-step-projection runner (try-step-source step) input))
          (value (car projection))
          (children (cdr projection)))
     (cons value
@@ -338,19 +319,11 @@
                         frontier
                         'ok
                         #f
-                        children))))
+                        children)))))
 
-(def (run-kleisli-source-failure-result (runner : runner-state)
-                                        (plan :~ execution-plan?)
-                                        (strategy :~ strategy?)
-                                        (node :~ plan-node?)
-                                        (step :~ kleisli-step?)
-                                        input
-                                        source-value
-                                        (frontier : :list)
-                                        (source-receipt :~ receipt?)
-                                        (source-failed :~ receipt?)) => :pair
-  (cons source-value
+(def (run-kleisli-source-failure-result runner plan strategy node step input source-value frontier source-receipt source-failed)
+  (using ((runner : runner-state) (plan :~ execution-plan?) (strategy :~ strategy?) (node :~ plan-node?) (step :~ kleisli-step?) (frontier : :list) (source-receipt :~ receipt?) (source-failed :~ receipt?))
+    (cons source-value
         (make-kleisli-receipt runner
                               plan
                               strategy
@@ -361,20 +334,12 @@
                               frontier
                               'failed
                               (receipt-error source-failed)
-                              (list source-receipt))))
+                              (list source-receipt)))))
 
 ;;; Boundary: run kleisli bound flow result is the policy-visible edge for core behavior, keeping validation, lookup, or projection responsibilities centralized for callers.
-(def (run-kleisli-bound-flow-result (runner : runner-state)
-                                    (plan :~ execution-plan?)
-                                    (strategy :~ strategy?)
-                                    (node :~ plan-node?)
-                                    (step :~ kleisli-step?)
-                                    input
-                                    source-value
-                                    (frontier : :list)
-                                    (source-receipt :~ receipt?)
-                                    bound-flow) => :pair
-  (let* ((bound-result (runner-run runner bound-flow source-value))
+(def (run-kleisli-bound-flow-result runner plan strategy node step input source-value frontier source-receipt bound-flow)
+  (using ((runner : runner-state) (plan :~ execution-plan?) (strategy :~ strategy?) (node :~ plan-node?) (step :~ kleisli-step?) (frontier : :list) (source-receipt :~ receipt?))
+    (let* ((bound-result (runner-run runner bound-flow source-value))
          (bound-value (run-result-value bound-result))
          (bound-receipt (run-result-receipt bound-result))
          (bound-failed (first-failed-receipt bound-receipt)))
@@ -391,31 +356,19 @@
                                 (if bound-failed
                                   (receipt-error bound-failed)
                                   #f)
-                                (list source-receipt bound-receipt)))))
+                                (list source-receipt bound-receipt))))))
 
 ;;; Boundary: run kleisli bound result is the policy-visible edge for core behavior, keeping validation, lookup, or projection responsibilities centralized for callers.
-(def (run-kleisli-bound-result (runner : runner-state)
-                               (plan :~ execution-plan?)
-                               (strategy :~ strategy?)
-                               (node :~ plan-node?)
-                               (step :~ kleisli-step?)
-                               input
-                               source-value
-                               (frontier : :list)
-                               (source-receipt :~ receipt?)) => :pair
-  (run-kleisli-bound-flow-result runner plan strategy node step input source-value frontier source-receipt
-    ((kleisli-step-binder step) source-value)))
+(def (run-kleisli-bound-result runner plan strategy node step input source-value frontier source-receipt)
+  (using ((runner : runner-state) (plan :~ execution-plan?) (strategy :~ strategy?) (node :~ plan-node?) (step :~ kleisli-step?) (frontier : :list) (source-receipt :~ receipt?))
+    (run-kleisli-bound-flow-result runner plan strategy node step input source-value frontier source-receipt
+    ((kleisli-step-binder step) source-value))))
 
 ;;; Kleisli nodes are dynamic composition points: the source flow runs first,
 ;;; then its value selects the next flow through the binder procedure.
-(def (run-kleisli-step (runner : runner-state)
-                       (plan :~ execution-plan?)
-                       (strategy :~ strategy?)
-                       (node :~ plan-node?)
-                       (step :~ kleisli-step?)
-                       input
-                       (frontier : :list)) => :pair
-  (let* ((source-result (runner-run runner (kleisli-step-source step) input))
+(def (run-kleisli-step runner plan strategy node step input frontier)
+  (using ((runner : runner-state) (plan :~ execution-plan?) (strategy :~ strategy?) (node :~ plan-node?) (step :~ kleisli-step?) (frontier : :list))
+    (let* ((source-result (runner-run runner (kleisli-step-source step) input))
          (source-value (run-result-value source-result))
          (source-receipt (run-result-receipt source-result))
          (source-failed (first-failed-receipt source-receipt)))
@@ -438,20 +391,11 @@
                                input
                                source-value
                                frontier
-                               source-receipt))))
+                               source-receipt)))))
 
-(def (make-kleisli-receipt (runner : runner-state)
-                           (plan :~ execution-plan?)
-                           (strategy :~ strategy?)
-                           (node :~ plan-node?)
-                           (step :~ kleisli-step?)
-                           input
-                           output
-                           (frontier : :list)
-                           (status : :symbol)
-                           error
-                           (children : :list))
-  (make-receipt (execution-plan-flow-name plan)
+(def (make-kleisli-receipt runner plan strategy node step input output frontier status error children)
+  (using ((runner : runner-state) (plan :~ execution-plan?) (strategy :~ strategy?) (node :~ plan-node?) (step :~ kleisli-step?) (frontier : :list) (status : :symbol) (children : :list))
+    (make-receipt (execution-plan-flow-name plan)
                 (kleisli-step-name step)
                 'kleisli
                 (plan-node-id node)
@@ -465,12 +409,13 @@
                 frontier
                 status
                 error
-                children))
+                children)))
 
 ;;; Projection keeps the protected flow's receipt tree when execution reached
 ;;; the runner, while local thrown failures still become receipt-free lefts.
-(def (try-step-projection (runner : runner-state) (source :~ flow?) input)
-  (def receipt-type (.cc Type. sexp: 'FunflowReceipt '.element? receipt?))
+(def (try-step-projection runner source input)
+  (using ((runner : runner-state) (source :~ flow?))
+    (def receipt-type (.cc Type. sexp: 'FunflowReceipt '.element? receipt?))
   (try-control-plane (Pair (TryValue (flow-output-contract source)) (List receipt-type))
    (lambda ()
      (let* ((nested (runner-run runner source input))
@@ -481,18 +426,13 @@
                (make-try-right (run-result-value nested)))
              (list rcpt))))
    (lambda (failure)
-     (cons (make-try-left failure) '()))))
+     (cons (make-try-left failure) '())))))
 
 ;;; Branch join nodes are local control-plane joins: their input is the list of
 ;;; dependency values produced by branch arms.
-(def (make-branch-receipt (runner : runner-state)
-                          (plan :~ execution-plan?)
-                          (strategy :~ strategy?)
-                          (node :~ plan-node?)
-                          (branch :~ branch-step?)
-                          input
-                          (frontier : :list))
-  (make-receipt (execution-plan-flow-name plan)
+(def (make-branch-receipt runner plan strategy node branch input frontier)
+  (using ((runner : runner-state) (plan :~ execution-plan?) (strategy :~ strategy?) (node :~ plan-node?) (branch :~ branch-step?) (frontier : :list))
+    (make-receipt (execution-plan-flow-name plan)
                 (branch-step-name branch)
                 'branch
                 (plan-node-id node)
@@ -506,35 +446,39 @@
                 frontier
                 'ok
                 #f
-                '()))
+                '())))
 
-(def (runner-plan-node-ids (nodes : :list)) => :list
-  (map plan-node-id nodes))
+(def (runner-plan-node-ids nodes)
+  (using (nodes : :list)
+    (map plan-node-id nodes)))
 
-(def (plan-output-value (plan :~ execution-plan?) value-index default-input)
-  (let ((terminal-values (node-values (runner-plan-node-ids
+(def (plan-output-value plan value-index default-input)
+  (using (plan :~ execution-plan?)
+    (let ((terminal-values (node-values (runner-plan-node-ids
                                        (execution-plan-terminal-nodes plan))
                                       value-index)))
     (cond
      ((null? terminal-values) default-input)
      ((null? (cdr terminal-values)) (car terminal-values))
-     (else terminal-values))))
+     (else terminal-values)))))
 
 ;;; Node input selection follows dependency cardinality: roots receive the
 ;;; original input, one dependency passes a scalar value, and joins receive the
 ;;; ordered dependency value list.
-(def (node-input-value (node :~ plan-node?) value-index default-input)
-  (let ((dependencies (plan-node-dependencies node)))
+(def (node-input-value node value-index default-input)
+  (using (node :~ plan-node?)
+    (let ((dependencies (plan-node-dependencies node)))
     (cond
      ((null? dependencies) default-input)
      ((null? (cdr dependencies)) (value-for-node-id (car dependencies) value-index))
-     (else (node-values dependencies value-index)))))
+     (else (node-values dependencies value-index))))))
 
 ;;; Dependency ids are already in plan order, so this projection preserves the
 ;;; branch-left and branch-right ordering expected by join receipts.
-(def (node-values (ids : :list) value-index) => :list
-  (map (lambda (id) (value-for-node-id id value-index))
-       ids))
+(def (node-values ids value-index)
+  (using (ids : :list)
+    (map (lambda (id) (value-for-node-id id value-index))
+       ids)))
 
 ;;; Missing dependency values indicate a malformed plan order rather than an
 ;;; application failure, so the runner raises a control-plane error.
@@ -563,14 +507,9 @@
   (bindings ())
   (fields ((task-kind (task-kind task)))))
 
-(def (run-task (runner : runner-state)
-               (plan :~ execution-plan?)
-               (strategy :~ strategy?)
-               (node :~ plan-node?)
-               task
-               input
-               (frontier : :list))
-  (let ((task-registry (runner-task-registry runner))
+(def (run-task runner plan strategy node task input frontier)
+  (using ((runner : runner-state) (plan :~ execution-plan?) (strategy :~ strategy?) (node :~ plan-node?) (frontier : :list))
+    (let ((task-registry (runner-task-registry runner))
         (task (validate TaskContract task)))
     (cond
      ((strategy-can-run-locally-in strategy task-registry task)
@@ -628,4 +567,4 @@
        'runner
        'unsupported-task-kind
        "unsupported task kind"
-       (unsupported-task-kind-detail task))))))
+       (unsupported-task-kind-detail task)))))))

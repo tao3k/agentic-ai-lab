@@ -66,10 +66,11 @@
         lookup-task-actor-by-id
         project-task-actors->workbench-tabs)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
 (def (non-empty-list? v) => :boolean
   (if (and (list? v) (pair? v)) #t #f))
@@ -124,17 +125,21 @@
            (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.task-actor-index.v1))
     #t #f))
 
-(def (steer-denied (reason : :symbol) actor)
-  (.o (admitted? := #f) (reason) (actor) (spawned-branch := #f)))
+(def (steer-denied reason actor)
+  (using (reason : :symbol)
+    (.o (admitted? := #f) (reason) (actor) (spawned-branch := #f))))
 
-(def (detour-enter-denied (reason : :symbol) actor)
-  (.o (admitted? := #f) (reason) (actor)))
+(def (detour-enter-denied reason actor)
+  (using (reason : :symbol)
+    (.o (admitted? := #f) (reason) (actor))))
 
-(def (detour-exit-denied (reason : :symbol) actor)
-  (.o (exited? := #f) (reason) (actor) (sibling-actor := #f)))
+(def (detour-exit-denied reason actor)
+  (using (reason : :symbol)
+    (.o (exited? := #f) (reason) (actor) (sibling-actor := #f))))
 
-(def (settle-denied (reason : :symbol) actor index)
-  (.o (settled? := #f) (reason) (actor) (index) (entry := #f) (handoff-intent := #f)))
+(def (settle-denied reason actor index)
+  (using (reason : :symbol)
+    (.o (settled? := #f) (reason) (actor) (index) (entry := #f) (handoff-intent := #f))))
 
 ;;; Spawn a convergent `TaskActor.` anchored to a `ContextTrunk.` over one or more
 ;;; Governance `scope-ids` (`scope-mode`: `'project` or `'detached`).
@@ -586,10 +591,11 @@
           (actor := next-actor)
           (sibling-actor := sibling))))))
 
-(def (upsert-index-entry (entries : :list) (entry :~ object?))
-  (let* ((tid (.ref entry 'task-id))
+(def (upsert-index-entry entries entry)
+  (using ((entries : :list) (entry :~ object?))
+    (let* ((tid (.ref entry 'task-id))
          (without (filter (lambda (e) (not (equal? (.ref e 'task-id) tid))) entries)))
-    (append without (list entry))))
+    (append without (list entry)))))
 
 ;;; Settle a `TaskActor.` into `TaskActorIndex.` and emit an inert `JournalHandoffIntent.`
 ;;; (`runtime-executed?: #f`) for Marlin / `+sqlite-turso` ID-indexed persistence.
@@ -687,8 +693,9 @@
         (actors-spawned := 0)
         (llm-sessions-spawned := 0))))
 
-(def (make-settled-workbench-tab (entry :~ object?) (mode : :symbol))
-  (.o (id := (.ref entry 'task-id))
+(def (make-settled-workbench-tab entry mode)
+  (using ((entry :~ object?) (mode : :symbol))
+    (.o (id := (.ref entry 'task-id))
       (label := (.ref entry 'title))
       (kind := 'task)
       (closable? := #t)
@@ -698,7 +705,7 @@
       (scope-ids := (.ref entry 'scope-ids))
       (trunk-id := (.ref entry 'trunk-id))
       (archived? := #t)
-      (mode)))
+      (mode))))
 
 ;;; Pure Workbench Tab projection from lightweight `TaskActor.`s + `TaskActorIndex.`.
 (def (project-task-actors->workbench-tabs

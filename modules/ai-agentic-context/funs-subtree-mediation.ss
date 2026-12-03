@@ -33,8 +33,9 @@
     #t
     #f))
 
-(def (locate-governed-section (source-text : :string) (target-property-id : :string))
-  (let* ((props (agentic-ai-lab-ai-agentic-context-org-properties source-text))
+(def (locate-governed-section source-text target-property-id)
+  (using ((source-text : :string) (target-property-id : :string))
+    (let* ((props (agentic-ai-lab-ai-agentic-context-org-properties source-text))
          (bytes (string->utf8 source-text))
          (property (find (lambda (p)
                            (and (eq? (.ref p 'container-kind) 'OrgSection)
@@ -61,7 +62,7 @@
                 (subtree-digest (digest (list 'org-governed-subtree.v1
                                               target-property-id header body))))
            (.o property container-start drawer-end body-end container-end
-               header body subtree subtree-digest)))))
+               header body subtree subtree-digest))))))
 
 (def (agentic-ai-lab-ai-agentic-context-org-subtree-digest source-cut target-property-id)
   (unless (and (org-source-cut? source-cut)
@@ -78,8 +79,9 @@
   (agentic-ai-lab-strict-mediation-state
    (digest (list 'context-subtree-execution-root.v1 seed)) 0 '() revocation-epoch))
 
-(def (replacement-body-safe? (header : :string) (replacement-body : :string) (target-property-id : :string))
-  (let (normalized (if (or (string-empty? replacement-body)
+(def (replacement-body-safe? header replacement-body target-property-id)
+  (using ((header : :string) (replacement-body : :string) (target-property-id : :string))
+    (let (normalized (if (or (string-empty? replacement-body)
                            (char=? (string-ref replacement-body (- (string-length replacement-body) 1)) #\newline))
                      replacement-body
                      (string-append replacement-body "\n")))
@@ -94,10 +96,11 @@
                                (agentic-ai-lab-ai-agentic-context-org-properties probe))))
          (and (= (length sec-ids) 1)
               (equal? (.ref (car sec-ids) 'value) target-property-id)
-              normalized))))))
+              normalized)))))))
 
-(def (make-proposal-binding source-cut proposal (policy-digest : :string))
-  (let* ((sid (.ref source-cut 'identity))
+(def (make-proposal-binding source-cut proposal policy-digest)
+  (using (policy-digest : :string)
+    (let* ((sid (.ref source-cut 'identity))
          (prop-id (.ref proposal 'target-property-id))
          (body (.ref proposal 'replacement-body))
          (payload-dig (digest (list 'org-subtree-body.v1 body)))
@@ -110,20 +113,22 @@
      (.ref proposal 'expected-subtree-digest) intent-dig
      (.ref proposal 'task-id) 'org-subtree-body-replace "marlin-deck-vm"
      (.ref proposal 'session-id) 0 1 sid (.ref proposal 'base-generation)
-     0 (u8vector-length (string->utf8 body)) payload-dig (.ref proposal 'lease-id))))
+     0 (u8vector-length (string->utf8 body)) payload-dig (.ref proposal 'lease-id)))))
 
-(def (matched-affinity gov-graph (sid : :string) proposal)
-  (find (lambda (it)
+(def (matched-affinity gov-graph sid proposal)
+  (using (sid : :string)
+    (find (lambda (it)
           (and (equal? (.ref it 'source-id) sid)
                (equal? (.ref it 'property-id) (.ref proposal 'target-property-id))
                (equal? (.ref it 'task-id) (.ref proposal 'task-id))))
         (.ref (agentic-ai-lab-ai-agentic-context-agent-affinities
                gov-graph (.ref proposal 'agent-id) #f #f)
-              'affinities)))
+              'affinities))))
 
-(def (reject-token (reason : :symbol))
-  (let ((accepted? #f))
-    (.o accepted? reason)))
+(def (reject-token reason)
+  (using (reason : :symbol)
+    (let ((accepted? #f))
+    (.o accepted? reason))))
 
 (def (agentic-ai-lab-ai-agentic-context-subtree-issue-token
       gov-graph source-cut proposal policy-digest now-tick expiry-tick revocation-epoch)
@@ -169,15 +174,16 @@
              (reason 'token-issued))
         (.o accepted? reason token semantic-root binding))))))
 
-(def (reject-commit mediation-state proposal (reason : :symbol) (mediation-receipt : :t := #f))
-  (let ((accepted? #f)
+(def (reject-commit mediation-state proposal reason (mediation-receipt #f))
+  (using ((reason : :symbol) (mediation-receipt : :t))
+    (let ((accepted? #f)
         (source-id (.ref proposal 'source-id))
         (target-property-id (.ref proposal 'target-property-id))
         (agent-id (.ref proposal 'agent-id))
         (before-subtree-digest (.ref proposal 'expected-subtree-digest)))
     (.o (:: @ AiAgenticContextSubtreeCommitReceipt.)
         accepted? reason source-id target-property-id agent-id
-        before-subtree-digest mediation-state mediation-receipt)))
+        before-subtree-digest mediation-state mediation-receipt))))
 
 (def (agentic-ai-lab-ai-agentic-context-subtree-commit
       mediation-state live-gov-graph live-source-cut proposal token (policy-digest : :string) (now-tick : :fixnum))

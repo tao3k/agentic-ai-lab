@@ -10,8 +10,9 @@
   (.o identity: #f revision: #f intents: '() journal-heads: '() scans: '()
       workspace-cuts: '() reads: '() history: '() hypotheses: '()
       requirements: '() reconciliations: '()))
-(def (project (vals : :list) (slots : :list)) => :list
-  (map (lambda (v) (map (lambda (s) (.ref v s)) slots)) vals))
+(def (project vals slots)
+  (using ((vals : :list) (slots : :list))
+    (map (lambda (v) (map (lambda (s) (.ref v s)) slots)) vals)))
 (def (recovery-observation-evaluate context-value)
   (gerbil-ascent-evaluate-program
     (ascent

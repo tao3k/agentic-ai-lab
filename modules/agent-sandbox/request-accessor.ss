@@ -60,9 +60,10 @@
 ;;; call each exported accessor as an ordinary function while every missing
 ;;; field still resolves through the same task-kind guard above.
 ;; | TaskAccessor = (-> Task Value)
-(def (task-agent-sandbox-accessor (key : :symbol) default) => :procedure
-  (lambda (task)
-    (task-agent-sandbox-config-ref task key default)))
+(def (task-agent-sandbox-accessor key default)
+  (using (key : :symbol)
+    (lambda (task)
+    (task-agent-sandbox-config-ref task key default))))
 
 ;; : (-> Task (U Symbol #f))
 (def task-agent-sandbox-schema

@@ -40,8 +40,9 @@
 
 ;;; Field contract errors catch typo-level interface mistakes before request
 ;;; normalization merges profile defaults into the runtime-facing shape.
-(def (agent-sandbox-request-field-contract-errors/rev (fields : :list) (errors-rev : :list)) => :list
-  (if (null? fields)
+(def (agent-sandbox-request-field-contract-errors/rev fields errors-rev)
+  (using ((fields :- :list) (errors-rev :- :list))
+    (if (null? fields)
     errors-rev
     (let (error-row
           (agent-sandbox-request-field-contract-error (car fields)))
@@ -49,7 +50,7 @@
        (cdr fields)
        (if error-row
          (cons error-row errors-rev)
-         errors-rev)))))
+         errors-rev))))))
 
 (def (agent-sandbox-request-field-contract-errors (fields : :list))
   (reverse
@@ -71,12 +72,14 @@
      (agent-sandbox-request-field-name field)
      'unsupported-field))))
 
-(def (agent-sandbox-request-field-name (field : :pair))
-  (car field))
+(def (agent-sandbox-request-field-name field)
+  (using (field : :pair)
+    (car field)))
 
-(def (agent-sandbox-request-field-error field (code : :symbol))
-  (list (cons 'field field)
-        (cons 'code code)))
+(def (agent-sandbox-request-field-error field code)
+  (using (code : :symbol)
+    (list (cons 'field field)
+        (cons 'code code))))
 
 ;;; Field validation is the first gate for the higher-level request macro:
 ;;; accepted fields are explicit, but value-level semantics remain request-owned.

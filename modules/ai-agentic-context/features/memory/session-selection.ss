@@ -93,8 +93,9 @@
     #t
     #f))
 
-(def (agentic-ai-lab-session-org-memory-selection-diagnostics (selection :~ object?) (intent :~ object?) (store :~ object?) (context :~ object?))
-  (filter
+(def (agentic-ai-lab-session-org-memory-selection-diagnostics selection intent store context)
+  (using ((selection :~ object?) (intent :~ object?) (store :~ object?) (context :~ object?))
+    (filter
    (lambda (diagnostic) diagnostic)
    (list
     (and (not (and (equal? (.ref selection 'project-id)
@@ -123,7 +124,7 @@
     (and (not (= (.ref context 'expected-head-revision)
                  (.ref context 'current-head-revision)))
          'stale-memory-head)
-    (and (null? (.ref selection 'candidate-record-ids)) 'no-candidate))))
+    (and (null? (.ref selection 'candidate-record-ids)) 'no-candidate)))))
 
 (def (agentic-ai-lab-session-org-memory-selection-intent selection intent store session context)
   (agentic-ai-lab-session-require "Org selection requires an Orgize Scheme selection"

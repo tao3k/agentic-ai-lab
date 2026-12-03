@@ -188,16 +188,9 @@
                   max-steps
                   '())))
 
-(def (runtime-walk graph-value
-                   (policy :~ object?)
-                   current-id
-                   (branch-choices : :list)
-                   (fuel : :fixnum)
-                   (trace-rev : :list)
-                   (step-count : :fixnum)
-                   (max-steps : :fixnum)
-                   (diagnostics-rev : :list))
-  (cond
+(def (runtime-walk graph-value policy current-id branch-choices fuel trace-rev step-count max-steps diagnostics-rev)
+  (using ((policy :~ object?) (branch-choices :- :list) (fuel : :fixnum) (trace-rev :- :list) (step-count : :fixnum) (max-steps : :fixnum) (diagnostics-rev :- :list))
+    (cond
    ((> step-count max-steps)
     (runtime-receipt graph-value
                      policy
@@ -257,10 +250,11 @@
                         (cons next-id trace-rev)
                         (+ step-count 1)
                         max-steps
-                        diagnostics-rev))))))))
+                        diagnostics-rev)))))))))
 
-(def (runtime-select-edge current-id (edges : :list) (branch-choices : :list)) => :list
-  (let* ((outgoing (runtime-outgoing-edges current-id edges))
+(def (runtime-select-edge current-id edges branch-choices)
+  (using ((edges : :list) (branch-choices : :list))
+    (let* ((outgoing (runtime-outgoing-edges current-id edges))
          (choice-result
           (runtime-next-branch-choice current-id branch-choices))
          (choice (car choice-result))
@@ -279,16 +273,11 @@
      ((runtime-has-conditional-edge? outgoing)
       (list #f branch-choices (cons 'missing-branch-choice current-id)))
      (else
-      (list (car outgoing) branch-choices #f)))))
+      (list (car outgoing) branch-choices #f))))))
 
-(def (runtime-receipt graph-value
-                      (policy :~ object?)
-                      (trace : :list)
-                      (fuel-after : :fixnum)
-                      current-id
-                      (finished? : :boolean)
-                      (diagnostics : :list)) => agentic-ai-lab-graph-runtime-receipt-record
-  (let* ((handoff-reached?
+(def (runtime-receipt graph-value policy trace fuel-after current-id finished? diagnostics)
+  (using ((policy :~ object?) (trace : :list) (fuel-after : :fixnum) (finished? : :boolean) (diagnostics : :list))
+    (let* ((handoff-reached?
           (if (and finished?
                    (or (not (.ref policy 'handoff-required))
                        (equal? current-id (.ref policy 'finish-id))))
@@ -351,18 +340,17 @@
        human-approval-sound-value
        subagents-parented-value
        diagnostics-value
-       #t))))
+       #t)))))
 
-(def (runtime-diagnostic-prepend (diagnostics : :list) ok? (code : :symbol) policy-name)
-  (if ok?
+(def (runtime-diagnostic-prepend diagnostics ok? code policy-name)
+  (using ((diagnostics : :list) (code : :symbol))
+    (if ok?
     diagnostics
-    (cons (cons code policy-name) diagnostics)))
+    (cons (cons code policy-name) diagnostics))))
 
-(def (runtime-final-diagnostics (diagnostics : :list)
-                                (policy :~ object?)
-                                (handoff-reached? : :boolean)
-                                (human-approval-sound? : :boolean))
-  (let* ((policy-name (.ref policy 'name))
+(def (runtime-final-diagnostics diagnostics policy handoff-reached? human-approval-sound?)
+  (using ((diagnostics : :list) (policy :~ object?) (handoff-reached? : :boolean) (human-approval-sound? : :boolean))
+    (let* ((policy-name (.ref policy 'name))
          (diagnostics
           (runtime-diagnostic-prepend
            diagnostics
@@ -399,7 +387,7 @@
            handoff-reached?
            'handoff-not-reached
            policy-name)))
-    diagnostics))
+    diagnostics)))
 
 (def (agentic-ai-lab-graph-runtime-receipt->lean-facts receipt) => :list
   (let* ((receipt-ref
@@ -518,24 +506,29 @@
      "    generatedProductionRuntimeReusable\n\n"
      "end " namespace "\n")))
 
-(def (runtime-lean-fact (facts : :list) (key : :symbol)) => :boolean
-  (let ((cell (assq key facts)))
-    (if (and cell (cdr cell)) #t #f)))
+(def (runtime-lean-fact facts key)
+  (using ((facts : :list) (key : :symbol))
+    (let ((cell (assq key facts)))
+    (if (and cell (cdr cell)) #t #f))))
 
-(def (runtime-lean-prop (value : :boolean)) => :string
-  (if value "True" "False"))
+(def (runtime-lean-prop value)
+  (using (value : :boolean)
+    (if value "True" "False")))
 
-(def (runtime-lean-bool (value : :boolean)) => :string
-  (if value "true" "false"))
+(def (runtime-lean-bool value)
+  (using (value : :boolean)
+    (if value "true" "false")))
 
-(def (runtime-lean-fact-rows-source (facts : :list))
-  (runtime-lean-fact-rows-source-loop
+(def (runtime-lean-fact-rows-source facts)
+  (using (facts : :list)
+    (runtime-lean-fact-rows-source-loop
    agentic-ai-lab-graph-runtime-lean-fact-keys
    facts
-   #t))
+   #t)))
 
-(def (runtime-lean-fact-rows-source-loop (keys : :list) (facts : :list) (first? : :boolean))
-  (cond
+(def (runtime-lean-fact-rows-source-loop keys facts first?)
+  (using ((keys : :list) (facts : :list) (first? : :boolean))
+    (cond
    ((null? keys) "  []")
    (else
     (string-append
@@ -546,35 +539,39 @@
      "\", "
      (runtime-lean-bool (runtime-lean-fact facts (car keys)))
      ")"
-     (runtime-lean-fact-rows-source-tail (cdr keys) facts)))))
+     (runtime-lean-fact-rows-source-tail (cdr keys) facts))))))
 
-(def (runtime-lean-fact-rows-source-tail (keys : :list) (facts : :list))
-  (cond
+(def (runtime-lean-fact-rows-source-tail keys facts)
+  (using ((keys : :list) (facts : :list))
+    (cond
    ((null? keys) "\n  ]")
    (else
     (string-append
      "\n"
-     (runtime-lean-fact-rows-source-loop keys facts #f)))))
+     (runtime-lean-fact-rows-source-loop keys facts #f))))))
 
-(def (agentic-ai-lab-graph-branch-choice-to (choice :~ object?))
-  (.ref choice 'to))
+(def (agentic-ai-lab-graph-branch-choice-to choice)
+  (using (choice :~ object?)
+    (.ref choice 'to)))
 
-(def (runtime-outgoing-edges current-id (edges : :list))
-  (cond
+(def (runtime-outgoing-edges current-id edges)
+  (using (edges :- :list)
+    (cond
    ((null? edges) '())
    ((equal? current-id (yuanxu-graph-edge-from (car edges)))
     (cons (car edges)
           (runtime-outgoing-edges current-id (cdr edges))))
    (else
-    (runtime-outgoing-edges current-id (cdr edges)))))
+    (runtime-outgoing-edges current-id (cdr edges))))))
 
-(def (runtime-edge-to target-id (edges : :list))
-  (cond
+(def (runtime-edge-to target-id edges)
+  (using (edges :- :list)
+    (cond
    ((null? edges) #f)
    ((equal? target-id (yuanxu-graph-edge-to (car edges)))
     (car edges))
    (else
-    (runtime-edge-to target-id (cdr edges)))))
+    (runtime-edge-to target-id (cdr edges))))))
 
 (def (runtime-loop-edge? edge) => :boolean
   (if (memq (yuanxu-graph-edge-kind edge)
@@ -588,18 +585,21 @@
     #t
     #f))
 
-(def (runtime-has-conditional-edge? (edges : :list)) => :boolean
-  (cond
+(def (runtime-has-conditional-edge? edges)
+  (using (edges :- :list)
+    (cond
    ((null? edges) #f)
    ((runtime-conditional-edge? (car edges)) #t)
    (else
-    (runtime-has-conditional-edge? (cdr edges)))))
+    (runtime-has-conditional-edge? (cdr edges))))))
 
-(def (runtime-next-branch-choice current-id (branch-choices : :list)) => :list
-  (runtime-next-branch-choice/rev current-id branch-choices '()))
+(def (runtime-next-branch-choice current-id branch-choices)
+  (using (branch-choices : :list)
+    (runtime-next-branch-choice/rev current-id branch-choices '())))
 
-(def (runtime-next-branch-choice/rev current-id (branch-choices : :list) (prefix-rev : :list)) => :list
-  (cond
+(def (runtime-next-branch-choice/rev current-id branch-choices prefix-rev)
+  (using ((branch-choices :- :list) (prefix-rev :- :list))
+    (cond
    ((null? branch-choices)
     (list #f (reverse prefix-rev)))
    ((equal? current-id (.ref (car branch-choices) 'from))
@@ -609,4 +609,4 @@
     (runtime-next-branch-choice/rev current-id
                                     (cdr branch-choices)
                                     (cons (car branch-choices)
-                                          prefix-rev)))))
+                                          prefix-rev))))))

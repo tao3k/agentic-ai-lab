@@ -88,8 +88,9 @@
     #t
     #f))
 
-(def (agentic-ai-lab-agent-lifecycle-receipt-slot receipt (key : :symbol))
-  (if (agentic-ai-lab-agent-lifecycle-receipt-record? receipt)
+(def (agentic-ai-lab-agent-lifecycle-receipt-slot receipt key)
+  (using (key : :symbol)
+    (if (agentic-ai-lab-agent-lifecycle-receipt-record? receipt)
     (using (receipt :- agentic-ai-lab-agent-lifecycle-receipt-record)
       (case key
         ((kind)
@@ -133,14 +134,15 @@
         ((lifecycle-receipt-counterexample-rejected)
          (agentic-ai-lab-agent-lifecycle-receipt-record-lifecycle-receipt-counterexample-rejected receipt))
         (else #f)))
-    (.ref receipt key)))
+    (.ref receipt key))))
 
 ;;; Optional receipt access is intentionally private. Missing receipt facts
 ;;; project to false values instead of becoming partial public accessors.
-(def (agentic-ai-lab-agent-lifecycle-receipt-slot/default receipt (key : :symbol) default-value)
-  (if (agentic-ai-lab-agent-lifecycle-receipt? receipt)
+(def (agentic-ai-lab-agent-lifecycle-receipt-slot/default receipt key default-value)
+  (using (key : :symbol)
+    (if (agentic-ai-lab-agent-lifecycle-receipt? receipt)
     (agentic-ai-lab-agent-lifecycle-receipt-slot receipt key)
-    default-value))
+    default-value)))
 
 (def (agentic-ai-lab-agent-lifecycle-non-empty-list? value) => :boolean
   (if (and (list? value) (not (null? value))) #t #f))
@@ -249,14 +251,16 @@
     #t
     #f))
 
-(def (agentic-ai-lab-agent-lifecycle-gate-slot (gate :~ object?) (key : :symbol))
-  (.ref gate key))
+(def (agentic-ai-lab-agent-lifecycle-gate-slot gate key)
+  (using ((gate :~ object?) (key : :symbol))
+    (.ref gate key)))
 
 (def (agentic-ai-lab-agent-lifecycle-gate-name (gate :~ object?))
   (agentic-ai-lab-agent-lifecycle-gate-slot gate 'lifecycle-gate-name))
 
-(def (agentic-ai-lab-agent-lifecycle-gate-receipt (gate :~ object?))
-  (agentic-ai-lab-agent-lifecycle-gate-slot gate 'lifecycle-gate-receipt))
+(def (agentic-ai-lab-agent-lifecycle-gate-receipt gate)
+  (using (gate :~ object?)
+    (agentic-ai-lab-agent-lifecycle-gate-slot gate 'lifecycle-gate-receipt)))
 
 ;;; Acceptance is the prevention boundary for agent-authored lifecycle policy.
 ;;; A proof receipt alone is insufficient: the public surface also requires

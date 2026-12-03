@@ -22,14 +22,16 @@
       (cdr entry)
       (error "missing proof wire field" key wire))))
 
-(def (agentic-ai-lab-proof-wire-accepted? (wire : :list)) => :boolean
-  (if (agentic-ai-lab-proof-fact-ref 'accepted? wire) #t #f))
+(def (agentic-ai-lab-proof-wire-accepted? wire)
+  (using (wire : :list)
+    (if (agentic-ai-lab-proof-fact-ref 'accepted? wire) #t #f)))
 
-(def (agentic-ai-lab-proof-gate-runtime-boundary-ok? (handoff-wire : :list)) => :boolean
-  (if (and (agentic-ai-lab-proof-wire-field-ref 'runtime-owner-external handoff-wire)
+(def (agentic-ai-lab-proof-gate-runtime-boundary-ok? handoff-wire)
+  (using (handoff-wire : :list)
+    (if (and (agentic-ai-lab-proof-wire-field-ref 'runtime-owner-external handoff-wire)
            (agentic-ai-lab-proof-wire-field-ref 'execution-deferred handoff-wire))
     #t
-    #f))
+    #f)))
 
 (def (agentic-ai-lab-proof-gate-bundle (composition-facts : :list) (scenario-facts : :list) (handoff-facts : :list)) => :list
   (let* ((composition-wire (agentic-ai-lab-proof-facts->ffi-wire composition-facts))

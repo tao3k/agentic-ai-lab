@@ -39,14 +39,17 @@
 ;;; bitemporal causal-cone coordinates in SQLite WAL.
 ;;; ---------------------------------------------------------------------------
 
-(def (journal-attestation-state-key (canonical-entry : :string)) => :string
-  (string-append "org-discharge-attestations:" canonical-entry))
+(def (journal-attestation-state-key canonical-entry)
+  (using (canonical-entry : :string)
+    (string-append "org-discharge-attestations:" canonical-entry)))
 
-(def (journal-mutation-state-key (canonical-entry : :string)) => :string
-  (string-append "org-bitemporal-mutations:" canonical-entry))
+(def (journal-mutation-state-key canonical-entry)
+  (using (canonical-entry : :string)
+    (string-append "org-bitemporal-mutations:" canonical-entry)))
 
-(def (journal-causal-events-state-key (canonical-entry : :string)) => :string
-  (string-append "org-causal-events:" canonical-entry))
+(def (journal-causal-events-state-key canonical-entry)
+  (using (canonical-entry : :string)
+    (string-append "org-causal-events:" canonical-entry)))
 
 (def (load-journal-entry-attestations journal (entry-path : :string)) => :list
   (if (not journal)
@@ -64,13 +67,14 @@
       (let ((raw (journal-get journal (journal-causal-events-state-key canonical-entry))))
         (if (list? raw) raw '())))))
 
-(def (load-journal-entry-mutation-records journal (entry-path : :string)) => :list
-  (if (not journal)
+(def (load-journal-entry-mutation-records journal entry-path)
+  (using (entry-path : :string)
+    (if (not journal)
     '()
     (let ((canonical-entry (normalize-confined-org-path "" entry-path)))
       (journal-verify! journal)
       (let ((raw (journal-get journal (journal-mutation-state-key canonical-entry))))
-        (if (list? raw) raw '())))))
+        (if (list? raw) raw '()))))))
 
 (def (load-journal-entry-mutations journal (entry-path : :string)) => :list
   (map (lambda (rec)
@@ -87,8 +91,9 @@
 ;;; (prevents retroactive bitemporal mutations from creating valid-time order
 ;;; violations in `:gerbil-ascent/temporal/lens`), including the latest prior
 ;;; discharge AND any subsequent mutation(s) after that discharge.
-(def (causal-parent-ids-for-subject-at-vt (events : :list) (subj : :string) (child-vt : :fixnum)) => :list
-  (let* ((eligible
+(def (causal-parent-ids-for-subject-at-vt events subj child-vt)
+  (using ((events : :list) (subj : :string) (child-vt : :fixnum))
+    (let* ((eligible
           (filter (lambda (ev)
                     (and (equal? (.ref ev 'obligation-id) subj)
                          (fx<= (.ref ev 'valid-time) child-vt)))
@@ -107,21 +112,20 @@
                   eligible))
          (picked (append (if latest-discharge (list (.ref latest-discharge 'event-id)) '())
                          (map (lambda (ev) (.ref ev 'event-id)) post-mutations))))
-    (using (picked : :list) picked)))
+    (using (picked : :list) picked))))
 
-(def (latest-causal-event-id-for-subject (events : :list) (subj : :string))
-  (let loop ((rest (reverse events)))
+(def (latest-causal-event-id-for-subject events subj)
+  (using ((events : :list) (subj : :string))
+    (let loop ((rest (reverse events)))
     (cond
      ((null? rest) #f)
      ((equal? (.ref (car rest) 'obligation-id) subj)
       (.ref (car rest) 'event-id))
-     (else (loop (cdr rest))))))
+     (else (loop (cdr rest)))))))
 
-(def (build-next-causal-events-for-attestations
-      (existing-events : :list)
-      (existing-atts : :list)
-      (new-atts : :list)) => :list
-  (let ((existing-by-oid (make-hash-table))
+(def (build-next-causal-events-for-attestations existing-events existing-atts new-atts)
+  (using ((existing-events : :list) (existing-atts : :list) (new-atts : :list))
+    (let ((existing-by-oid (make-hash-table))
         (cur-events existing-events)
         (next-pos (length existing-events)))
     (for-each
@@ -161,7 +165,7 @@
              (set! cur-events (append cur-events (list ev-rec)))
              (set! next-pos (fx+ next-pos 1))))))
      new-atts)
-    (using (cur-events : :list) cur-events)))
+    (using (cur-events : :list) cur-events))))
 
 (def (save-journal-entry-attestations! journal (entry-path : :string) (new-attestations : :list)) => :fixnum
   (if (or (not journal) (null? new-attestations))

@@ -57,10 +57,11 @@
         org-context-session->turn-packet
         org-context-session->json-string)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
 (.def OrgContextSession.
   (kind := 'agentic-ai-lab.graph-engine.org-context-session.v1)
@@ -93,8 +94,9 @@
 
 ;;; Built-in always-on bi-temporal (`valid-time × knowledge-time`) causal-cone
 ;;; assessment for every `OrgContextSession.` solve/evidence/writeback step.
-(def (assess-session-bitemporal-cone (entry-path :- :string) cut (discharged-ids :- :list) (mutations '()))
-  (let* ((eff-cut (if (and (exact-integer? cut) (> cut 0)) cut 1))
+(def (assess-session-bitemporal-cone entry-path cut discharged-ids (mutations '()))
+  (using ((entry-path :- :string) (discharged-ids :- :list))
+    (let* ((eff-cut (if (and (exact-integer? cut) (> cut 0)) cut 1))
          (sealed-ev (agentic-ai-lab-temporal-instant
                      (string-append "org-session:ev:sealed:" (number->string eff-cut))
                      +org-session-clock-domain+ 1 "graph-engine:org-session" 'observed))
@@ -114,14 +116,16 @@
                  (list entry-path))))
     (agentic-ai-lab-bitemporal-cone-assess
      (string-append "org-session:cone:" entry-path ":" (number->string eff-cut))
-     deps s-axes q-axes mutations)))
+     deps s-axes q-axes mutations))))
 
-(def (fused-discharged-ids (fused :~ object?)) => :list
-  (map (lambda (o) (.ref o 'obligation-id))
-       (.ref (.ref fused 'frontier) 'discharged-obligations)))
+(def (fused-discharged-ids fused)
+  (using (fused :~ object?)
+    (map (lambda (o) (.ref o 'obligation-id))
+       (.ref (.ref fused 'frontier) 'discharged-obligations))))
 
-(def (append-causal-trajectory prev-log event-kind (cut :- :fixnum) (generation :- :fixnum) (discharged-ids :- :list) (cone-receipt :~ object?)) => :list
-  (let ((res
+(def (append-causal-trajectory prev-log event-kind cut generation discharged-ids cone-receipt)
+  (using ((cut :- :fixnum) (generation :- :fixnum) (discharged-ids :- :list) (cone-receipt :~ object?))
+    (let ((res
          (append
           (if (list? prev-log) prev-log '())
           (list (list->hash-table
@@ -131,15 +135,16 @@
                        (cons "discharged_count" (length discharged-ids))
                        (cons "bitemporal_cone_digest" (.ref cone-receipt 'semantic-digest))
                        (cons "cone_dirty" (.ref cone-receipt 'cone-dirty?))))))))
-    (using (res :- :list) res)))
+    (using (res :- :list) res))))
 
-(def (resolve-entry-text-from-import-graph (ig :~ org-import-graph?)) => :string
-  (let* ((entry (.ref ig 'entry-path))
+(def (resolve-entry-text-from-import-graph ig)
+  (using (ig :~ org-import-graph?)
+    (let* ((entry (.ref ig 'entry-path))
          (cut (find (lambda (c) (equal? (.ref c 'identity) entry))
                     (.ref ig 'ordered-cuts))))
     (unless cut
       (error "OrgImportGraph missing entry cut" entry))
-    (.ref cut 'source)))
+    (.ref cut 'source))))
 
 ;;; Opens a pure immutable `OrgContextSession.` from either an `OrgImportGraph.`
 ;;; or `(entry-path, entry-org-text, source-resolver:)`, executing full contract
@@ -489,8 +494,9 @@
         (marlin-handoff := handoff)
         (action-authorized? := #f))))
 
-(def (compute-actionable-obligations-wire (fused :~ object?) (dg :~ object?)) => :list
-  (let* ((og (.ref fused 'obligation-graph))
+(def (compute-actionable-obligations-wire fused dg)
+  (using ((fused :~ object?) (dg :~ object?))
+    (let* ((og (.ref fused 'obligation-graph))
          (frontier (.ref fused 'frontier))
          (active-obs (opt-ref frontier 'active-frontier-obligations '()))
          (live-ev (obligation-graph-live-evidence og))
@@ -536,7 +542,7 @@
                                  (cons "disclosure_depth" depth)
                                  (cons "owner_actor" owner)))))
                     (loop (cdr rest) (cons entry acc))))))))
-      (using (res : :list) res))))
+      (using (res : :list) res)))))
 
 ;;; Flat, POO-free wire alist projection for CLI, IDE, and Marlin C-ABI consumers.
 (def (org-context-session->wire-alist (session :~ org-context-session?)) => :list

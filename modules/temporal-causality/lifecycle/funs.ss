@@ -26,7 +26,8 @@
   '(index-identity index-digest previous-cut-digest revised-cut-digest
     previous-projection-digest revised-projection-digest changed-subject-identities
     affected-conclusion-identities status inventory-complete? trigger))
-(def (row value (slots : :list)) => :list (map (lambda (slot) (.ref value slot)) slots))
+(def (row value slots) (using (slots : :list)
+    (map (lambda (slot) (.ref value slot)) slots)))
 (def (digest value) => :string
   (string-append "sha256:" (hex-encode (sha256 (string->utf8
     (call-with-output-string (lambda (port) (write value port))))))))
@@ -73,8 +74,9 @@
   (change (agentic-ai-lab-temporal-family-revision-replay previous)
           (agentic-ai-lab-temporal-family-admission-replay admission) frontier operation))
 (def (agentic-ai-lab-temporal-family-revision-replay value)
-  (def (walk value (ancestors : :list))
-    (unless (agentic-ai-lab-temporal-family-revision? value) (error "invalid family revision"))
+  (def (walk value ancestors)
+    (using (ancestors :- :list)
+      (unless (agentic-ai-lab-temporal-family-revision? value) (error "invalid family revision"))
     (let (id (.ref (.ref value 'revision) 'identity))
       (when (member id ancestors) (error "cyclic family revision predecessor"))
       (let* ((admission (agentic-ai-lab-temporal-family-admission-replay (.ref value 'admission)))
@@ -87,7 +89,7 @@
                      (equal? (row (.ref canonical 'revision) revision-slots)
                              (row (.ref value 'revision) revision-slots)))
           (error "family revision proof or journal binding mismatch"))
-        canonical)))
+        canonical))))
   (walk value '()))
 (def (agentic-ai-lab-temporal-family-revision-journal identity values)
   (agentic-ai-lab-temporal-conclusion-journal

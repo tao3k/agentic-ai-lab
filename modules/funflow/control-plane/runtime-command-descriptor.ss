@@ -149,14 +149,15 @@
         (cons 'frontier
               (runtime-command-manifest-ref manifest 'frontier '()))))
 
-(def (runtime-command-manifest-failure (manifest : :list) (code : :symbol) detail)
-  (make-adapter-result
+(def (runtime-command-manifest-failure manifest code detail)
+  (using ((manifest : :list) (code : :symbol))
+    (make-adapter-result
    (runtime-command-manifest-ref manifest 'request-id #f)
    'failed
    #f
    (runtime-command-manifest-ref manifest 'artifact-handle #f)
    (list (cons 'code code)
-         (cons 'detail detail))))
+         (cons 'detail detail)))))
 
 ;;; Manifest execution is the first local consumer for Rust CLI handoff data:
 ;;; it runs the stored argv and normalizes stdout through the declared protocol.

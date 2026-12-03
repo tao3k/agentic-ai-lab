@@ -28,8 +28,9 @@
           (.ref instant 'coordinate) (.ref instant 'provenance-identity)
           (.ref instant 'modality) (.ref sample 'outcome))))
 
-(def (coordinate-differences (old-samples : :list) (new-samples : :list))
-  (let loop ((old old-samples) (new new-samples)
+(def (coordinate-differences old-samples new-samples)
+  (using ((old-samples : :list) (new-samples : :list))
+    (let loop ((old old-samples) (new new-samples)
              (added '()) (removed '()) (changed '()))
     (cond
      ((and (null? old) (null? new))
@@ -50,7 +51,7 @@
                (loop (cdr old) (cdr new) added removed
                      (if (equal? (sample-row (car old))
                                  (sample-row (car new)))
-                       changed (cons a changed))))))))))
+                       changed (cons a changed)))))))))))
 
 (def (agentic-ai-lab-temporal-trajectory-delta identity previous revised)
   (unless (and (text? identity)

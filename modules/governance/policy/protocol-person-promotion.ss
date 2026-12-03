@@ -162,13 +162,14 @@
     exactly-once-materialization
     injection-receipt))
 
-(def (agentic-ai-lab-compact-failures (items : :list))
-  (cond
+(def (agentic-ai-lab-compact-failures items)
+  (using (items :- :list)
+    (cond
    ((null? items) '())
    ((car items)
     (cons (car items) (agentic-ai-lab-compact-failures (cdr items))))
    (else
-    (agentic-ai-lab-compact-failures (cdr items)))))
+    (agentic-ai-lab-compact-failures (cdr items))))))
 
 (def (agentic-ai-lab-promotion-approval-failures intent world facts)
   (agentic-ai-lab-compact-failures
@@ -196,8 +197,9 @@
     (and (not (.ref facts 'evaluator-applicable?)) 'evaluator-inapplicable)
     (and (not (.ref facts 'evidence-complete?)) 'evidence-incomplete))))
 
-(def (agentic-ai-lab-promotion-activation-failures (approved? : :boolean) facts)
-  (let (materialization-count (.ref facts 'materialization-count))
+(def (agentic-ai-lab-promotion-activation-failures approved? facts)
+  (using (approved? : :boolean)
+    (let (materialization-count (.ref facts 'materialization-count))
     (agentic-ai-lab-compact-failures
      (list
       (and (not approved?) 'approval-rejected)
@@ -210,7 +212,7 @@
            (> materialization-count 1)
            'materialization-duplicate)
       (and (not (.ref facts 'injection-receipted?))
-           'injection-receipt-missing)))))
+           'injection-receipt-missing))))))
 
 (def (agentic-ai-lab-promotion-epochs-match? intent world) => :boolean
   (if (and (equal? (.ref intent 'expected-bundle-epoch)

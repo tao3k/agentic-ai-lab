@@ -47,10 +47,11 @@
         make-org-driven-governed-trunk
         governed-trunk-bundle->marlin-capsule-vector)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
 (.def GraphCedarHandoff.
   kind: 'agentic-ai-lab.graph-engine.cedar-handoff.v1
@@ -108,13 +109,14 @@
           (decision)
           (runtime-executed? := #f)))))
 
-(def (has-root-contract-id? (org-text : :string)) => :boolean
-  (let ((props (agentic-ai-lab-ai-agentic-context-org-properties org-text)))
+(def (has-root-contract-id? org-text)
+  (using (org-text : :string)
+    (let ((props (agentic-ai-lab-ai-agentic-context-org-properties org-text)))
     (if (any (lambda (p)
                (and (eq? (.ref p 'container-kind) 'OrgFile)
                     (agentic-ai-lab-ai-agentic-context-org-property-key? p "CONTRACT_ID")))
              props)
-      #t #f)))
+      #t #f))))
 
 ;;; Assemble a live governed Context turn via `ai-agentic-context` (Stage-1 ORG
 ;;; AST repair + real fused ASCENT L0..L3 progressive disclosure + MINJA

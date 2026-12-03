@@ -17,11 +17,12 @@
 
 (export agentic-ai-lab-query-admit)
 
-(def (query-element-index (element-identities : :list))
-  (let (index (make-hash-table))
+(def (query-element-index element-identities)
+  (using (element-identities : :list)
+    (let (index (make-hash-table))
     (for-each (lambda (identity) (hash-put! index identity #t))
               element-identities)
-    index))
+    index)))
 
 (def (query-missing-selected-elements query element-space)
   (let (index (query-element-index (.ref element-space 'element-identities)))

@@ -12,11 +12,12 @@
         agentic-ai-lab-search-attempt-ready? agentic-ai-lab-search-attempt-issue-ready
         agentic-ai-lab-search-attempt-request agentic-ai-lab-search-attempt-current?)
 
-(def (kind? value (expected : :symbol)) => :boolean
-  (if (and (object? value)
+(def (kind? value expected)
+  (using (expected : :symbol)
+    (if (and (object? value)
            (with-catch (lambda (_) #f)
              (lambda () (eq? (.ref value 'kind) expected))))
-    #t #f))
+    #t #f)))
 (def (text? value) => :boolean
   (if (and (string? value) (> (string-length value) 0)) #t #f))
 

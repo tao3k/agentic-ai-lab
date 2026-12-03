@@ -130,12 +130,14 @@
 ;;   (agentic-ai-lab-durable-runtime-manifest-ref rows 'schema #f)
 ;;   ;; => schema value or #f
 ;;   ```
-(def (agentic-ai-lab-durable-runtime-manifest-ref (row : :list) (key : :symbol) default)
-  (let ((cell (assq key row)))
-    (if cell (cdr cell) default)))
+(def (agentic-ai-lab-durable-runtime-manifest-ref row key default)
+  (using ((row : :list) (key : :symbol))
+    (let ((cell (assq key row)))
+    (if cell (cdr cell) default))))
 
-(def (agentic-ai-lab-durable-runtime-manifest-lines->string (rows : :list))
-  (call-with-output-string
+(def (agentic-ai-lab-durable-runtime-manifest-lines->string rows)
+  (using (rows : :list)
+    (call-with-output-string
    (lambda (port)
      (for-each
       (lambda (row)
@@ -143,7 +145,7 @@
         (display "=" port)
         (display (agentic-ai-lab-durable-runtime-manifest-value->string (cdr row)) port)
         (newline port))
-      rows))))
+      rows)))))
 
 (def (agentic-ai-lab-durable-runtime-manifest-value->string value)
   (cond
@@ -164,11 +166,12 @@
 ;;   (agentic-ai-lab-durable-runtime-manifest-list->string '(run repair))
 ;;   ;; => "run,repair"
 ;;   ```
-(def (agentic-ai-lab-durable-runtime-manifest-list->string (value : :list))
-  (call-with-output-string
+(def (agentic-ai-lab-durable-runtime-manifest-list->string value)
+  (using (value : :list)
+    (call-with-output-string
    (lambda (port)
      (let loop ((rest value) (first? #t))
        (unless (null? rest)
          (unless first? (display "," port))
          (display (agentic-ai-lab-durable-runtime-manifest-value->string (car rest)) port)
-         (loop (cdr rest) #f))))))
+         (loop (cdr rest) #f)))))))

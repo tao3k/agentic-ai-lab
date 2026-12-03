@@ -26,19 +26,21 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
 ;;; Delegates directly to the canonical Orgize-verified Stage-1 AST auto-repair
 ;;; in `funs-org-progressive-rules.ss` (eliminating duplicate line scanners).
-(def (canonical-stage-one-ast-repair (raw-org-text : :string))
-  (let ((res (agentic-ai-lab-ai-agentic-context-ast-auto-repair raw-org-text)))
+(def (canonical-stage-one-ast-repair raw-org-text)
+  (using (raw-org-text : :string)
+    (let ((res (agentic-ai-lab-ai-agentic-context-ast-auto-repair raw-org-text)))
     (.o (kind := 'agentic-ai-lab.ai-agentic-context.stage-one-repair.v1)
         (repaired-text := (.ref res 'repairedOrg))
         (fixes := (.ref res 'appliedFixes))
-        (llm-tokens-used := 0))))
+        (llm-tokens-used := 0)))))
 
 (def (agentic-ai-lab-ai-agentic-context-assemble-governed-turn
       (org-text : :string)

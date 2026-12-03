@@ -19,18 +19,20 @@
    ((and (integer? value) (>= value 0)) (number->string value))
    (else (error "non-canonical Batched Merkle field" value))))
 
-(def (canonical-packet (domain : :string) (fields : :list))
-  (foldl
+(def (canonical-packet domain fields)
+  (using ((domain : :string) (fields : :list))
+    (foldl
    (lambda (value packet)
      (let (text (canonical-field value))
        (string-append packet
                       (number->string (u8vector-length (string->utf8 text)))
                       ":" text)))
    domain
-   fields))
+   fields)))
 
-(def (merkle-digest (domain : :string) (fields : :list))
-  (hex-encode (sha256 (string->utf8 (canonical-packet domain fields)))))
+(def (merkle-digest domain fields)
+  (using ((domain : :string) (fields : :list))
+    (hex-encode (sha256 (string->utf8 (canonical-packet domain fields))))))
 
 (def (agentic-ai-lab-batched-evidence-leaf
       (identity : :symbol) (leaf-index : :integer) (token-nonce : :string)
@@ -53,26 +55,30 @@
         (observation-digest observation-hash) (outcome effect-outcome)
         (digest leaf-hash))))
 
-(def (node-digest (left : :string) (right : :string))
-  (merkle-digest "poo-flow.batched-merkle-node.draft.1|" (list left right)))
+(def (node-digest left right)
+  (using ((left : :string) (right : :string))
+    (merkle-digest "poo-flow.batched-merkle-node.draft.1|" (list left right))))
 
-(def (next-level/reverse (digests : :list))
-  (cond
+(def (next-level/reverse digests)
+  (using (digests :- :list)
+    (cond
    ((null? digests) '())
    ((null? (cdr digests))
     (list (node-digest (car digests) (car digests))))
    (else
     (cons (node-digest (car digests) (cadr digests))
-          (next-level/reverse (cddr digests))))))
+          (next-level/reverse (cddr digests)))))))
 
-(def (next-level (digests : :list))
-  (next-level/reverse digests))
+(def (next-level digests)
+  (using (digests : :list)
+    (next-level/reverse digests)))
 
-(def (root-digest (digests : :list))
-  (cond
+(def (root-digest digests)
+  (using (digests :- :list)
+    (cond
    ((null? digests) (error "Batched Merkle tree requires at least one leaf"))
    ((null? (cdr digests)) (car digests))
-   (else (root-digest (next-level digests)))))
+   (else (root-digest (next-level digests))))))
 
 (def (agentic-ai-lab-batched-merkle-root (leaves : :list))
   (let* ((digests (map (lambda (leaf) (.ref leaf 'digest)) leaves))
@@ -82,19 +88,21 @@
         (leaf-count (length leaves))
         (digest root-hash))))
 
-(def (proof-step (step-direction : :symbol) (sibling : :string))
-  (.o (kind 'poo-flow-batched-merkle-proof-step)
-      (direction step-direction) (sibling-digest sibling)))
+(def (proof-step step-direction sibling)
+  (using ((step-direction : :symbol) (sibling : :string))
+    (.o (kind 'poo-flow-batched-merkle-proof-step)
+      (direction step-direction) (sibling-digest sibling))))
 
-(def (level-proof (digests : :list) (index : :integer))
-  (let* ((count (length digests))
+(def (level-proof digests index)
+  (using ((digests : :list) (index : :integer))
+    (let* ((count (length digests))
          (right? (even? index))
          (sibling-index
           (if right?
             (if (< (+ index 1) count) (+ index 1) index)
             (- index 1))))
     (proof-step (if right? 'right 'left)
-                (list-ref digests sibling-index))))
+                (list-ref digests sibling-index)))))
 
 ;; `agentic-ai-lab-batched-merkle-proof` derives the sibling path and root for one leaf.
 (def (agentic-ai-lab-batched-merkle-proof (leaves : :list) target-index)

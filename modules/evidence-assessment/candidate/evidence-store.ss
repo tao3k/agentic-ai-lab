@@ -55,18 +55,20 @@
          (and digest (list (reasoning-snapshot-identity snapshot)
                            (reasoning-snapshot-generation snapshot)
                            (reasoning-snapshot-digest snapshot) digest)))))
-(def (scope-description (entry : evidence-entry)) => :list
-  (let ((snapshot (evidence-entry-snapshot entry)) (receipt (evidence-entry-receipt entry)))
+(def (scope-description entry)
+  (using (entry : evidence-entry)
+    (let ((snapshot (evidence-entry-snapshot entry)) (receipt (evidence-entry-receipt entry)))
     (list (list 'source-identity (reasoning-snapshot-identity snapshot))
           (list 'generation (reasoning-snapshot-generation snapshot))
           (list 'source-digest (reasoning-snapshot-digest snapshot))
           (list 'candidate-digest (reasoning-receipt-candidate-digest receipt))
-          (list 'query (reasoning-receipt-query receipt)))))
-(def (describe-entry (entry : evidence-entry) (reused? : :boolean))
-  (detached (list (list 'status 'verified) (list 'finite-complete #t)
+          (list 'query (reasoning-receipt-query receipt))))))
+(def (describe-entry entry reused?)
+  (using ((entry : evidence-entry) (reused? : :boolean))
+    (detached (list (list 'status 'verified) (list 'finite-complete #t)
                  (list 'handle (evidence-entry-handle entry)) (list 'reused reused?)
                  (list 'scope (scope-description entry))
-                 (list 'rows (reasoning-receipt-rows (evidence-entry-receipt entry))))))
+                 (list 'rows (reasoning-receipt-rows (evidence-entry-receipt entry)))))))
 (def (unknown reason) => :list
   (list (list 'status 'unknown) (list 'reason reason)))
 
@@ -79,9 +81,10 @@
   (let ((entries (make-hash-table)) (handles (make-hash-table)) (order [])
         (serial 0) (builds 0) (hits 0) (attempts 0) (evictions 0)
         (gate (make-mutex 'ascent-evidence-owner)))
-    (def (serialized (call : :procedure))
-      (when (eq? (mutex-state gate) (current-thread)) (error "reentrant evidence owner call"))
-      (with-dynamic-lock gate call))
+    (def (serialized call)
+      (using (call : :procedure)
+        (when (eq? (mutex-state gate) (current-thread)) (error "reentrant evidence owner call"))
+      (with-dynamic-lock gate call)))
     (def (bound-entry snapshot candidate handle)
       (let (entry (and (exact-integer? handle) (hash-get handles handle)))
         (and entry (reasoning-receipt-bound? (evidence-entry-receipt entry) snapshot candidate) entry)))
@@ -212,7 +215,8 @@
                     (set! entries (make-hash-table)) (set! handles (make-hash-table))
                     (set! order []) #t))))))))
 
-(def (operation store (name : :symbol)) (.ref (.ref store '.operations) name))
+(def (operation store name) (using (name : :symbol)
+    (.ref (.ref store '.operations) name)))
 (def (reasoning-resolve-evidence store snapshot candidate) ((operation store '.resolve) snapshot candidate))
 (def (reasoning-evidence-claim store snapshot candidate handle row) ((operation store '.claim) snapshot candidate handle row))
 (def (reasoning-evidence-fact store snapshot candidate handle atom) ((operation store '.fact) snapshot candidate handle atom))
@@ -226,8 +230,9 @@
 ;;; An alternative is (caller-id required-ground-atoms). Only verified finite
 ;;; absence prunes. Unknown, stale and out-of-query obligations remain open.
 ;;; This does not rank alternatives, evaluate their value, or expose an optimum.
-(def (partition-obligations (fact : :procedure) alternatives) => :list
-  (unless (and (reasoning-bounded-data? alternatives 16384 128) (list? alternatives)
+(def (partition-obligations fact alternatives)
+  (using (fact : :procedure)
+    (unless (and (reasoning-bounded-data? alternatives 16384 128) (list? alternatives)
                (andmap (lambda (a) (and (list? a) (= (length a) 2) (scalar? (car a)) (list? (cadr a)))) alternatives))
     (error "invalid branch obligations"))
   (let ((seen []) (eligible []) (pruned []) (unresolved []) (allowed []) (claims []))
@@ -245,4 +250,4 @@
           (else (set! eligible (cons id eligible)) (set! allowed (cons id allowed)))))) alternatives)
     (list (list 'eligible (reverse eligible)) (list 'pruned (reverse pruned))
           (list 'unresolved (reverse unresolved)) (list 'allowed (reverse allowed))
-          (list 'claims (reverse claims)))))
+          (list 'claims (reverse claims))))))

@@ -117,7 +117,8 @@
 (def (agentic-ai-lab-cutover-readiness-verify (input :~ agentic-ai-lab-cutover-readiness-input?))
   (let ((diagnostics '())
         (revision (agentic-ai-lab-cutover-readiness-source-revision input)))
-    (def (reject! (code : :symbol)) (set! diagnostics (cons code diagnostics)))
+    (def (reject! code) (using (code : :symbol)
+        (set! diagnostics (cons code diagnostics))))
     (unless (agentic-ai-lab-qualification-capabilities-valid?
              input
              (list agentic-ai-lab-versioned-capability-valid?

@@ -61,10 +61,11 @@
 ;;; Minimal Value Decoders (Domain Schema Only — Zero Org Syntax Parsing)
 ;;; ---------------------------------------------------------------------------
 
-(def (parse-org-workflow (source-text : :string))
-  (org-source-element-graph/todo-profile source-text
+(def (parse-org-workflow source-text)
+  (using (source-text : :string)
+    (org-source-element-graph/todo-profile source-text
                                          +org-edit-default-todo-keywords+
-                                         +org-edit-default-done-keywords+))
+                                         +org-edit-default-done-keywords+)))
 
 (def (split-ws-ids text)
   (if (and (string? text) (> (string-length (string-trim text)) 0))
@@ -252,9 +253,9 @@
 ;;; Declarative Org Index Entry Spec Builder (Consumed by `orgize/org-edit`)
 ;;; ---------------------------------------------------------------------------
 
-(def (make-index-section-spec (task-id : :string) (root-id : :string) (title : :string) (worktree : :string) (task-path : :string)
-                              status (done-count : :fixnum) (total-count : :fixnum) (archived? : :boolean) (timestamp : :string))
-  (make-org-section-spec
+(def (make-index-section-spec task-id root-id title worktree task-path status done-count total-count archived? timestamp)
+  (using ((task-id : :string) (root-id : :string) (title : :string) (worktree : :string) (task-path : :string) (done-count : :fixnum) (total-count : :fixnum) (archived? : :boolean) (timestamp : :string))
+    (make-org-section-spec
    1 title
    todo: (status-symbol->org-todo status)
    cookie: (and (> total-count 0)
@@ -266,11 +267,11 @@
                      (cons "TASK_ID" task-id)
                      (cons "WORKTREE" worktree)
                      (cons "TASK_FILE" task-path))
-   body: (string-append "[[file:" task-path "][" title "]]")))
+   body: (string-append "[[file:" task-path "][" title "]]"))))
 
-(def (upsert-index-org (index-text : :string) (task-id : :string) (root-id : :string) (title : :string) (worktree : :string) (task-path : :string)
-                       status (done-count : :fixnum) (total-count : :fixnum) (archived? : :boolean) (timestamp : :string))
-  (org-apply-edit
+(def (upsert-index-org index-text task-id root-id title worktree task-path status done-count total-count archived? timestamp)
+  (using ((index-text : :string) (task-id : :string) (root-id : :string) (title : :string) (worktree : :string) (task-path : :string) (done-count : :fixnum) (total-count : :fixnum) (archived? : :boolean) (timestamp : :string))
+    (org-apply-edit
    index-text
    (upsert-section
     (lambda (ctx h)
@@ -278,7 +279,7 @@
           (equal? (org-headline-property ctx h "ID") root-id)))
     (make-index-section-spec task-id root-id title worktree task-path
                              status done-count total-count archived? timestamp)
-    "#+TITLE: Task Index\n\n")))
+    "#+TITLE: Task Index\n\n"))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Org-Backed Durable Operations (Pure `work.ss` + Verified `orgize/org-edit`)

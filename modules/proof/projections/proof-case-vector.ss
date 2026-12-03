@@ -13,8 +13,9 @@
 (export agentic-ai-lab-proof-case-vector-write!
         agentic-ai-lab-proof-case-vector-digest)
 
-(def (write-u32-le! (target : :u8vector) (offset : :fixnum) value)
-  (unless (and (exact-integer? value) (<= 0 value #xffffffff))
+(def (write-u32-le! target offset value)
+  (using ((target : :u8vector) (offset : :fixnum))
+    (unless (and (exact-integer? value) (<= 0 value #xffffffff))
     (error "proof vector u32 out of range" value))
   (for-each
    (lambda (index)
@@ -22,10 +23,11 @@
       target
       (+ offset index)
       (bitwise-and (arithmetic-shift value (- (* index 8))) #xff)))
-   (iota 4)))
+   (iota 4))))
 
-(def (write-u64-le! (target : :u8vector) (offset : :fixnum) value)
-  (unless (and (exact-integer? value) (<= 0 value #xffffffffffffffff))
+(def (write-u64-le! target offset value)
+  (using ((target : :u8vector) (offset : :fixnum))
+    (unless (and (exact-integer? value) (<= 0 value #xffffffffffffffff))
     (error "proof vector u64 out of range" value))
   (for-each
    (lambda (index)
@@ -33,13 +35,14 @@
       target
       (+ offset index)
       (bitwise-and (arithmetic-shift value (- (* index 8))) #xff)))
-   (iota 8)))
+   (iota 8))))
 
-(def (copy-u8vector! (source : :u8vector) (target : :u8vector) (offset : :fixnum))
-  (for-each
+(def (copy-u8vector! source target offset)
+  (using ((source : :u8vector) (target : :u8vector) (offset : :fixnum))
+    (for-each
    (lambda (index)
      (u8vector-set! target (+ offset index) (u8vector-ref source index)))
-   (iota (u8vector-length source))))
+   (iota (u8vector-length source)))))
 
 (def (digest32-bytes value field-name optional?: (optional? #f))
   (let (normalized

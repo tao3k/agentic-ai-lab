@@ -175,17 +175,19 @@
 ;;; Boundary: sandbox volume mount seen predicate is the policy-visible edge
 ;;; for sandbox behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (sandbox-volume-mount-seen? mount (bindings : :list)) => :boolean
-  (cond
+(def (sandbox-volume-mount-seen? mount bindings)
+  (using (bindings :- :list)
+    (cond
    ((not mount) #f)
    ((null? bindings) #f)
    ((equal? mount (sandbox-volume-binding-mount-path (car bindings))) #t)
-   (else (sandbox-volume-mount-seen? mount (cdr bindings)))))
+   (else (sandbox-volume-mount-seen? mount (cdr bindings))))))
 
 ;;; Boundary: volume merge is left-biased by mount path so earlier composition
 ;;; layers keep priority when several sandbox modules bind the same path.
-(def (sandbox-volume-bindings-merge/rev (seen : :list) (right : :list) (additions-rev : :list)) => :list
-  (if (null? right)
+(def (sandbox-volume-bindings-merge/rev seen right additions-rev)
+  (using ((seen :- :list) (right :- :list) (additions-rev :- :list))
+    (if (null? right)
     additions-rev
     (let (binding (car right))
       (if (sandbox-volume-mount-seen?
@@ -195,7 +197,7 @@
         (sandbox-volume-bindings-merge/rev
          (cons binding seen)
          (cdr right)
-         (cons binding additions-rev))))))
+         (cons binding additions-rev)))))))
 
 (def (sandbox-volume-bindings-merge (left : :list) (right : :list))
   (agent-sandbox-rows/tail
@@ -205,8 +207,9 @@
 ;;; Boundary: sandbox port seen predicate is the policy-visible edge for
 ;;; sandbox behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (sandbox-port-seen? (binding : sandbox-port-binding) (bindings : :list)) => :boolean
-  (using ((binding :- sandbox-port-binding))
+(def (sandbox-port-seen? binding bindings)
+  (using ((binding : sandbox-port-binding) (bindings :- :list))
+    (using ((binding :- sandbox-port-binding))
     (cond
      ((null? bindings) #f)
      ((and (equal? binding.container-port
@@ -214,12 +217,13 @@
            (equal? binding.protocol
                    (sandbox-port-binding-protocol (car bindings))))
       #t)
-     (else (sandbox-port-seen? binding (cdr bindings))))))
+     (else (sandbox-port-seen? binding (cdr bindings)))))))
 
 ;;; Boundary: port merge is left-biased by container port and protocol, which
 ;;; matches provider behavior where one endpoint cannot have two meanings.
-(def (sandbox-port-bindings-merge/rev (seen : :list) (right : :list) (additions-rev : :list)) => :list
-  (if (null? right)
+(def (sandbox-port-bindings-merge/rev seen right additions-rev)
+  (using ((seen :- :list) (right :- :list) (additions-rev :- :list))
+    (if (null? right)
     additions-rev
     (let (binding (car right))
       (if (sandbox-port-seen? binding seen)
@@ -227,7 +231,7 @@
         (sandbox-port-bindings-merge/rev
          (cons binding seen)
          (cdr right)
-         (cons binding additions-rev))))))
+         (cons binding additions-rev)))))))
 
 (def (sandbox-port-bindings-merge (left : :list) (right : :list))
   (agent-sandbox-rows/tail
@@ -237,16 +241,18 @@
 ;;; Boundary: sandbox env name seen predicate is the policy-visible edge for
 ;;; sandbox behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (sandbox-env-name-seen? name (bindings : :list)) => :boolean
-  (cond
+(def (sandbox-env-name-seen? name bindings)
+  (using (bindings :- :list)
+    (cond
    ((null? bindings) #f)
    ((equal? name (sandbox-env-binding-name (car bindings))) #t)
-   (else (sandbox-env-name-seen? name (cdr bindings)))))
+   (else (sandbox-env-name-seen? name (cdr bindings))))))
 
 ;;; Boundary: env merge is left-biased by variable name so outer policy can
 ;;; deliberately override inner module defaults.
-(def (sandbox-env-bindings-merge/rev (seen : :list) (right : :list) (additions-rev : :list)) => :list
-  (if (null? right)
+(def (sandbox-env-bindings-merge/rev seen right additions-rev)
+  (using ((seen :- :list) (right :- :list) (additions-rev :- :list))
+    (if (null? right)
     additions-rev
     (let (binding (car right))
       (if (sandbox-env-name-seen? (sandbox-env-binding-name binding) seen)
@@ -254,7 +260,7 @@
         (sandbox-env-bindings-merge/rev
          (cons binding seen)
          (cdr right)
-         (cons binding additions-rev))))))
+         (cons binding additions-rev)))))))
 
 (def (sandbox-env-bindings-merge (left : :list) (right : :list))
   (agent-sandbox-rows/tail

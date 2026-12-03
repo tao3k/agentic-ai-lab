@@ -87,10 +87,11 @@
 (def agentic-ai-lab-temporal-classification-receipt-kind
   'agentic-ai-lab.temporal-causality.temporal-classification-receipt)
 
-(def (temporal-causality-has-slots? value (slots : :list)) => :boolean
-  (if (and (object? value)
+(def (temporal-causality-has-slots? value slots)
+  (using (slots : :list)
+    (if (and (object? value)
            (every (lambda (slot) (.slot? value slot)) slots))
-    #t #f))
+    #t #f)))
 
 (def (relation-trajectory-witness-shape? value) => :boolean
   (if (and (temporal-causality-has-slots?
@@ -156,8 +157,9 @@
 (def (temporal-causality-position? value) => :boolean
   (if (and (exact-integer? value) (>= value 0)) #t #f))
 
-(def (temporal-causality-unique? (items : :list)) => :boolean
-  (if (= (length items) (length (delete-duplicates/hash items))) #t #f))
+(def (temporal-causality-unique? items)
+  (using (items : :list)
+    (if (= (length items) (length (delete-duplicates/hash items))) #t #f)))
 
 (def (temporal-observation-shape? value) => :boolean
   (if (and (temporal-causality-has-slots?
@@ -215,8 +217,9 @@
 (def (agentic-ai-lab-causal-event? value) => :boolean
   (if (element? AgenticAILabCausalEvent value) #t #f))
 
-(def (causal-event-inventory-shape? value (expected-kind : :symbol) (extra-slots : :list)) => :boolean
-  (if (and (temporal-causality-has-slots?
+(def (causal-event-inventory-shape? value expected-kind extra-slots)
+  (using ((expected-kind : :symbol) (extra-slots : :list))
+    (if (and (temporal-causality-has-slots?
             value
             (append
              '(kind identity subject events event-index missing-parent-identities
@@ -256,7 +259,7 @@
                 (and (null? (.ref value 'missing-parent-identities))
                      (null? (.ref value 'temporal-order-violations))))
            (eq? (.ref value 'runtime-executed?) #f))
-    #t #f))
+    #t #f)))
 
 (def (causal-event-graph-shape? value) => :boolean
   (causal-event-inventory-shape?
@@ -429,10 +432,11 @@
 (def agentic-ai-lab-temporal-model-receipt-kind
   'agentic-ai-lab.temporal-causality.model-receipt)
 
-(def (temporal-model-shape? value (kind : :symbol) (slots : :list)) => :boolean
-  (if (and (temporal-causality-has-slots? value (cons 'kind slots))
+(def (temporal-model-shape? value kind slots)
+  (using ((kind : :symbol) (slots : :list))
+    (if (and (temporal-causality-has-slots? value (cons 'kind slots))
            (eq? (.ref value 'kind) kind))
-    #t #f))
+    #t #f)))
 
 (def (temporal-model-id-list? items) => :boolean
   (if (and (list? items)

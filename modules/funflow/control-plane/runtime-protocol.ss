@@ -86,8 +86,9 @@
   transparent: #t
   final: #t)
 
-(def (runtime-response-family-metadata (family : :list) (metadata : :list)) => :list
-  (let* ((family-name (runtime-alist-ref family 'name #f))
+(def (runtime-response-family-metadata family metadata)
+  (using ((family : :list) (metadata : :list))
+    (let* ((family-name (runtime-alist-ref family 'name #f))
          (schema (runtime-alist-ref family 'schema #f))
          (with-family
           (if (assq 'response-family metadata)
@@ -95,7 +96,7 @@
             (cons (cons 'response-family family-name) metadata))))
     (if (assq 'schema with-family)
       with-family
-      (cons (cons 'schema schema) with-family))))
+      (cons (cons 'schema schema) with-family)))))
 
 (def (runtime-response-family-build (family : :list)
                                     request-id
@@ -189,13 +190,14 @@
   (fields ((code 'invalid-runtime-response)
            (response response))))
 
-(def (invalid-runtime-response (envelope : :list) response) => adapter-result
-  (make-adapter-result
+(def (invalid-runtime-response envelope response)
+  (using (envelope : :list)
+    (make-adapter-result
    (runtime-alist-ref envelope 'request-id #f)
    'failed
    #f
    (runtime-alist-ref envelope 'artifact-handle #f)
-   (invalid-runtime-response-error response)))
+   (invalid-runtime-response-error response))))
 
 ;;; Runtime command responses are normalized before the runner sees them, so
 ;;; callers can return either the durable schema or the internal adapter shape.

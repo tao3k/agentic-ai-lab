@@ -7,8 +7,9 @@
         (only-in :gerbil-ascent/program/api gerbil-ascent-evaluate-program)
         "ascent-explanation.ss" "ascent-review.ss" "ascent-inspection.ss")
 (export d2-author)
-(def (author-rows (vals : :list) (slots : :list)) => :list
-  (map (lambda (value) (map (lambda (slot) (.ref value slot)) slots)) vals))
+(def (author-rows vals slots)
+  (using ((vals : :list) (slots : :list))
+    (map (lambda (value) (map (lambda (slot) (.ref value slot)) slots)) vals)))
 (def (d2-author context-value)
   (def plan-result (d2-plan-explanation (.ref context-value 'explanation-plan)))
   (def plan-rows (.ref plan-result 'rows-of))
@@ -69,11 +70,12 @@
                    learner-checks: (.ref context-value 'learner-checks)))))
         (.o proposal: p image-sha: digest result: review-result)))
       (bound-rows 'CurrentImage)))
-  (def (review-rows (relation : :symbol))
-    (apply append (map (lambda (review-value)
+  (def (review-rows relation)
+    (using (relation : :symbol)
+      (apply append (map (lambda (review-value)
       (map (lambda (row)
         (append (list (car row) (cadr row) (.ref review-value 'proposal) (.ref review-value 'image-sha))
-                (cddr row))) ((.ref (.ref review-value 'result) 'rows-of) relation))) image-reviews)))
+                (cddr row))) ((.ref (.ref review-value 'result) 'rows-of) relation))) image-reviews))))
   (def work
     (gerbil-ascent-evaluate-program
      (ascent

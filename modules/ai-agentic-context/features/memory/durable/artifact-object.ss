@@ -57,8 +57,9 @@
     (published . archived)
     (published . revoked)))
 
-(def (agentic-ai-lab-durable-artifact-section-slot (key : :symbol))
-  (case key
+(def (agentic-ai-lab-durable-artifact-section-slot key)
+  (using (key : :symbol)
+    (case key
     ((:artifact-kind artifact-kind :kind kind) 'artifact-kind)
     ((:artifact-scope artifact-scope :scope scope) 'artifact-scope)
     ((:storage-class storage-class :storage storage) 'storage-class)
@@ -73,33 +74,21 @@
     ((:publish-policy publish-policy :publish publish) 'publish-policy)
     ((:retention-policy retention-policy :retention retention) 'retention-policy)
     ((:explicit-grants explicit-grants :grants grants) 'explicit-grants)
-    (else key)))
+    (else key))))
 
-(def (agentic-ai-lab-durable-artifact-sections->alist (sections : :list))
-  (match sections
+(def (agentic-ai-lab-durable-artifact-sections->alist sections)
+  (using (sections :- :list)
+    (match sections
     ([] '())
     ([key]
      (error "durable artifact section requires a value" key))
     ([key value . rest]
      (cons (cons (agentic-ai-lab-durable-artifact-section-slot key) value)
-           (agentic-ai-lab-durable-artifact-sections->alist rest)))))
+           (agentic-ai-lab-durable-artifact-sections->alist rest))))))
 
-(def (agentic-ai-lab-durable-artifact/direct (artifact-id-value : :symbol)
-                                       (artifact-kind-value : :symbol)
-                                       (artifact-scope-value : :list)
-                                       storage-class-value
-                                       (lifecycle-state-value : :symbol)
-                                       producer-ref-value
-                                       owner-ref-value
-                                       (sandbox-scope-value : :list)
-                                       (checksum-policy-value : :list)
-                                       (analysis-policy-value : :list)
-                                       (index-policy-value : :list)
-                                       (call-policy-value : :list)
-                                       (publish-policy-value : :list)
-                                       (retention-policy-value : :list)
-                                       (explicit-grants-value : :list))
-  (object<-alist
+(def (agentic-ai-lab-durable-artifact/direct artifact-id-value artifact-kind-value artifact-scope-value storage-class-value lifecycle-state-value producer-ref-value owner-ref-value sandbox-scope-value checksum-policy-value analysis-policy-value index-policy-value call-policy-value publish-policy-value retention-policy-value explicit-grants-value)
+  (using ((artifact-id-value : :symbol) (artifact-kind-value : :symbol) (artifact-scope-value : :list) (lifecycle-state-value : :symbol) (sandbox-scope-value : :list) (checksum-policy-value : :list) (analysis-policy-value : :list) (index-policy-value : :list) (call-policy-value : :list) (publish-policy-value : :list) (retention-policy-value : :list) (explicit-grants-value : :list))
+    (object<-alist
    (list
     (cons 'durable-artifact-kind +agentic-ai-lab-durable-artifact-kind+)
     (cons 'durable-artifact-schema +agentic-ai-lab-durable-artifact-schema+)
@@ -119,7 +108,7 @@
     (cons 'retention-policy retention-policy-value)
     (cons 'explicit-grants explicit-grants-value)
     (cons 'runtime-executed #f)
-    (cons 'source 'agentic-ai-lab.durable.artifact.policy))))
+    (cons 'source 'agentic-ai-lab.durable.artifact.policy)))))
 
 (def (agentic-ai-lab-durable-artifact (artifact-id-value : :symbol) (sections : :list))
   (let (fields (agentic-ai-lab-durable-artifact-sections->alist sections))
@@ -178,8 +167,9 @@
     #t
     #f))
 
-(def (agentic-ai-lab-durable-artifact-explicit-grant? (artifact :~ object?) actor) => :boolean
-  (let ((artifact-id (.ref artifact 'artifact-id))
+(def (agentic-ai-lab-durable-artifact-explicit-grant? artifact actor)
+  (using (artifact :~ object?)
+    (let ((artifact-id (.ref artifact 'artifact-id))
         (actor-ref (and (object? actor)
                         (.slot? actor 'actor-ref)
                         (.ref actor 'actor-ref))))
@@ -191,7 +181,7 @@
                  (agentic-ai-lab-artifact-list-has? (.ref artifact 'explicit-grants)
                                               actor-ref)))
       #t
-      #f)))
+      #f))))
 
 (def (agentic-ai-lab-durable-artifact-visible? (artifact :~ object?) actor) => :boolean
   (let ((actor-scope (if (and (object? actor) (.slot? actor 'scope))

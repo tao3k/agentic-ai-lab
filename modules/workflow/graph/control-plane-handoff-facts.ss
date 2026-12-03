@@ -27,14 +27,9 @@
 
 ;;; Invariant: the handoff is accepted only when every boundary gate has accepted.
 ;;; Intent: keep the acceptance predicate separate from rejection-rule attribution.
-(def (agentic-ai-lab-control-plane-handoff-contract-accepted?
-      (policy-ready : :boolean)
-      (composition-accepted : :boolean)
-      (graph-contract-ok : :boolean)
-      (runtime-owner-external : :boolean)
-      (execution-deferred : :boolean)
-      (artifacts-declared : :boolean)) => :boolean
-  (if (and policy-ready
+(def (agentic-ai-lab-control-plane-handoff-contract-accepted? policy-ready composition-accepted graph-contract-ok runtime-owner-external execution-deferred artifacts-declared)
+  (using ((policy-ready : :boolean) (composition-accepted : :boolean) (graph-contract-ok : :boolean) (runtime-owner-external : :boolean) (execution-deferred : :boolean) (artifacts-declared : :boolean))
+    (if (and policy-ready
            composition-accepted
            graph-contract-ok
            runtime-owner-external
@@ -43,7 +38,7 @@
                   #t
                   (list execution-deferred artifacts-declared)))
     #t
-    #f))
+    #f)))
 
 ;;; Boundary: this is the bounded alist projection for the external proof/runtime handoff.
 ;;; Optimization: internal control-plane objects stay upstream; only serialized proof fields cross this ABI.

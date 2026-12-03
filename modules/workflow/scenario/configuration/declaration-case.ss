@@ -75,11 +75,12 @@
     loop-engine-intents
     settings))
 
-(def (agentic-ai-lab-declaration-case-object-kind? value (expected-kind : :string)) => :boolean
-  (if (and (object? value)
+(def (agentic-ai-lab-declaration-case-object-kind? value expected-kind)
+  (using (expected-kind : :string)
+    (if (and (object? value)
            (equal? (.ref value 'kind) expected-kind))
     #t
-    #f))
+    #f)))
 
 ;;; The constructor computes presentation data before constructing the POO
 ;;; object. This keeps case metadata strict and prevents lazy-slot recursion
@@ -206,13 +207,14 @@
 ;;       ;; => stage-symbols
 ;;       ```
 ;;     %
-(def (agentic-ai-lab-declaration-case-trace-stages/rev (trace : :list) (stages-rev : :list))
-  (if (null? trace)
+(def (agentic-ai-lab-declaration-case-trace-stages/rev trace stages-rev)
+  (using ((trace :- :list) (stages-rev :- :list))
+    (if (null? trace)
     stages-rev
     (agentic-ai-lab-declaration-case-trace-stages/rev
      (cdr trace)
      (cons (agentic-ai-lab-declaration-case-alist-value 'stage (car trace))
-           stages-rev))))
+           stages-rev)))))
 
 (def (agentic-ai-lab-declaration-case-trace-stages (trace : :list))
   (reverse (agentic-ai-lab-declaration-case-trace-stages/rev trace '())))
@@ -245,8 +247,9 @@
 ;;       ;; => #t
 ;;       ```
 ;;     %
-(def (agentic-ai-lab-declaration-case-trace-row-safe? (row : :list) (expected-stage : :symbol)) => :boolean
-  (if (and (equal? (agentic-ai-lab-declaration-case-alist-value 'stage row)
+(def (agentic-ai-lab-declaration-case-trace-row-safe? row expected-stage)
+  (using ((row : :list) (expected-stage : :symbol))
+    (if (and (equal? (agentic-ai-lab-declaration-case-alist-value 'stage row)
                    expected-stage)
            (equal? (agentic-ai-lab-declaration-case-alist-value 'status row)
                    'ok)
@@ -259,15 +262,16 @@
                     row)
                    #f))
     #t
-    #f))
+    #f)))
 
-(def (agentic-ai-lab-declaration-case-trace-rows-safe? (trace : :list) (expected-stages : :list)) => :boolean
-  (if (and (= (length trace) (length expected-stages))
+(def (agentic-ai-lab-declaration-case-trace-rows-safe? trace expected-stages)
+  (using ((trace : :list) (expected-stages : :list))
+    (if (and (= (length trace) (length expected-stages))
            (andmap agentic-ai-lab-declaration-case-trace-row-safe?
                    trace
                    expected-stages))
     #t
-    #f))
+    #f)))
 
 ;;; Trace checks are the observability contract for declaration cases: a
 ;;; failing case should show the projection stage instead of hanging on a slot.

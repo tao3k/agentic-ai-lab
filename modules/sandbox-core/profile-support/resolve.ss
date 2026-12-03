@@ -41,11 +41,12 @@
 
 ;;; Backend field contracts own inherited defaults. The resolved profile is a
 ;;; POO prototype, not an extension-graph node.
-(def (agentic-ai-lab-sandbox-profile-object-field-default (profile-object :~ object?) (slot : :symbol))
-  (let (field (yuanxu-module-object-field profile-object slot))
+(def (agentic-ai-lab-sandbox-profile-object-field-default profile-object slot)
+  (using ((profile-object :~ object?) (slot : :symbol))
+    (let (field (yuanxu-module-object-field profile-object slot))
     (if field
       (yuanxu-module-field-contract-default field)
-      (error "sandbox profile object has no required field" slot))))
+      (error "sandbox profile object has no required field" slot)))))
 
 (def (agentic-ai-lab-sandbox-profile-object-base-prototype (profile-object :~ object?)
                                                      (backend-kind-value : :symbol)
@@ -92,8 +93,9 @@
 ;;; Shared resolver keeps validation and filesystem safety common to fresh and
 ;;; derived profiles. Explicit list operators reuse Core's pure value policy;
 ;;; the resulting field is an ordinary POO prototype extension.
-(def (agentic-ai-lab-sandbox-profile-object-extend-row (profile-object :~ object?) (prototype :~ object?) (row : :pair))
-  (let* ((field (agentic-ai-lab-sandbox-profile-object-row-field profile-object row))
+(def (agentic-ai-lab-sandbox-profile-object-extend-row profile-object prototype row)
+  (using ((profile-object :~ object?) (prototype :~ object?) (row : :pair))
+    (let* ((field (agentic-ai-lab-sandbox-profile-object-row-field profile-object row))
          (slot (yuanxu-module-field-contract-identity field))
          (merge (agentic-ai-lab-sandbox-profile-object-row-merge
                  (agentic-ai-lab-sandbox-profile-object-row-operator row)
@@ -102,7 +104,7 @@
          (resolved-value
           (yuanxu-module-slot-apply-policy
            merge (agentic-ai-lab-sandbox-profile-object-slot prototype slot) value)))
-    (.extend prototype (cons slot ($constant-slot-spec resolved-value)))))
+    (.extend prototype (cons slot ($constant-slot-spec resolved-value))))))
 
 (def (agentic-ai-lab-sandbox-profile-object-resolve (profile-object :~ object?)
                                               (name-value : :symbol)

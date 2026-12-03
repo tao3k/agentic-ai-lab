@@ -86,17 +86,19 @@
 
 (def +default-org-bitemporal-clock-domain+ "org.bitemporal.epoch-sec.v1")
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
-(def (utf8-slice-text (text : :string) (start : :fixnum) (end : :fixnum)) => :string
-  (let* ((bytes (string->utf8 text))
+(def (utf8-slice-text text start end)
+  (using ((text : :string) (start : :fixnum) (end : :fixnum))
+    (let* ((bytes (string->utf8 text))
          (len (u8vector-length bytes))
          (s (if (fx< start 0) 0 (if (fx> start len) len start)))
          (e (if (fx< end s) s (if (fx> end len) len end))))
-    (utf8->string (subu8vector bytes s e))))
+    (utf8->string (subu8vector bytes s e)))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 1. Temporal Causality (`valid-time x knowledge-time` & Org Schedule Gate)
@@ -228,13 +230,9 @@
 (define-type (GraphOrgGqlResultType @ Type.)
   .element?: graph-org-gql-result?)
 
-(def (build-org-elements-selector
-      (element-kind : :string)
-      (relation :? :string)
-      (where-field :? :string)
-      (where-op : :string)
-      where-value) => :list
-  (let* ((kind-sym (string->symbol (string-downcase (string-trim element-kind))))
+(def (build-org-elements-selector element-kind (relation :? :string) (where-field :? :string) where-op where-value)
+  (using ((element-kind : :string) (where-op : :string))
+    (let* ((kind-sym (string->symbol (string-downcase (string-trim element-kind))))
          (rel-clause
           (if (and (string? relation) (not (string-empty? (string-trim relation))))
             (let ((r (string-downcase (string-trim relation))))
@@ -255,10 +253,11 @@
                ((equal? op "contains") (list (list 'property-contains f where-value)))
                (else (error "Unsupported Org GQL where operator" where-op))))
             '())))
-    (cons 'org-elements (cons kind-sym (append rel-clause pred-clause)))))
+    (cons 'org-elements (cons kind-sym (append rel-clause pred-clause))))))
 
-(def (project-gql-matched-node (node :~ object?) (source-texts : :list)) => :list
-  (let* ((sid (opt-ref node 'sourceId ""))
+(def (project-gql-matched-node node source-texts)
+  (using ((node :~ object?) (source-texts : :list))
+    (let* ((sid (opt-ref node 'sourceId ""))
          (bs (opt-ref node 'byteStart 0))
          (be (opt-ref node 'byteEnd 0))
          (txt-pair (assoc sid source-texts))
@@ -274,7 +273,7 @@
           (cons 'tags_csv (opt-ref node 'tagsCsv ""))
           (cons 'byte_start bs)
           (cons 'byte_end be)
-          (cons 'raw_excerpt excerpt))))
+          (cons 'raw_excerpt excerpt)))))
 
 ;;; Compiles & executes a bounded native ISO GQL query directly over an
 ;;; admitted `AiAgenticContextOrgElementGraph.` inside `graph-engine`.
@@ -435,13 +434,14 @@
 (define-type (GraphOrgTemporalReplayResultType @ Type.)
   .element?: graph-org-temporal-replay-result?)
 
-(def (causal-log-field rec (key : :symbol) default)
-  (cond
+(def (causal-log-field rec key default)
+  (using (key : :symbol)
+    (cond
    ((object? rec) (if (.slot? rec key) (.ref rec key) default))
    ((list? rec)
     (let ((pr (assq key rec)))
       (if pr (cdr pr) default)))
-   (else default)))
+   (else default))))
 
 ;;; Replays a durable Org causal event log through real
 ;;; `agentic-ai-lab-causal-event-graph`, `agentic-ai-lab-causal-cut`,
@@ -592,26 +592,18 @@
 (define-type (GraphOrgTemporalCompareResultType @ Type.)
   .element?: graph-org-temporal-compare-result?)
 
-(def (take-prefix (xs : :list) (n : :fixnum)) => :list
-  (let loop ((rest xs) (k n) (acc '()))
+(def (take-prefix xs n)
+  (using ((xs : :list) (n : :fixnum))
+    (let loop ((rest xs) (k n) (acc '()))
     (if (or (null? rest) (fx<= k 0))
       (reverse acc)
-      (loop (cdr rest) (fx- k 1) (cons (car rest) acc)))))
+      (loop (cdr rest) (fx- k 1) (cons (car rest) acc))))))
 
 ;;; Builds a detached `(values lens source sym->eid eid->sym)` bundle over an
 ;;; ordered list of causal event records for real `temporal-fork` / `temporal-compare`.
-(def (build-temporal-lens-bundle
-      (ordered-records : :list)
-      (source-sym : :symbol)
-      (cut-sym : :symbol)
-      (generation : :fixnum)
-      (clock : :symbol)
-      (start-vt : :fixnum)
-      (end-vt : :fixnum)
-      (as-of-kt : :fixnum)
-      (horizon : :fixnum)
-      (closed? : :boolean))
-  (let ((sym->eid (make-hash-table))
+(def (build-temporal-lens-bundle ordered-records source-sym cut-sym generation clock start-vt end-vt as-of-kt horizon closed?)
+  (using ((ordered-records : :list) (source-sym : :symbol) (cut-sym : :symbol) (generation : :fixnum) (clock : :symbol) (start-vt : :fixnum) (end-vt : :fixnum) (as-of-kt : :fixnum) (horizon : :fixnum) (closed? : :boolean))
+    (let ((sym->eid (make-hash-table))
         (eid->sym (make-hash-table))
         (rows-rev '())
         (parents-rev '())
@@ -640,12 +632,13 @@
                                 cut-sym (reverse members-rev) eff-horizon closed?))
            (src (temporal-source source-sym generation clock
                                  (reverse rows-rev) (reverse parents-rev))))
-      (values lens src sym->eid eid->sym))))
+      (values lens src sym->eid eid->sym)))))
 
-(def (map-temporal-rows-to-eids (raw-rows : :list) (sym->eid :~ hash-table?)) => :list
-  (map (lambda (pair)
+(def (map-temporal-rows-to-eids raw-rows sym->eid)
+  (using ((raw-rows : :list) (sym->eid :~ hash-table?))
+    (map (lambda (pair)
          (map (lambda (s) (or (hash-get sym->eid s) (symbol->string s))) pair))
-       raw-rows))
+       raw-rows)))
 
 ;;; Runs a strictly isolated counterfactual what-if fork via real
 ;;; `:gerbil-ascent/temporal/lens` `temporal-fork` (Lean 4 Slice 75):

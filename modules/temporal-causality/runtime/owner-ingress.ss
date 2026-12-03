@@ -19,17 +19,19 @@
                   0 0 'idle 0 'open) '() '() '() '()
                            (make-mutex 'context-ingress) (make-channel 1) #f))
     (.o kind: 'context.owner-ingress.v1 private-ingress: value)))
-(def (locked (client : ingress) (operation : :procedure))
-  (mutex-lock! (ingress-lock client))
-  (dynamic-wind void operation (lambda () (mutex-unlock! (ingress-lock client)))))
-(def (transition! (client : ingress) (operation : :symbol))
+(def (locked client operation)
+  (using ((client : ingress) (operation : :procedure))
+    (mutex-lock! (ingress-lock client))
+  (dynamic-wind void operation (lambda () (mutex-unlock! (ingress-lock client))))))
+(def (transition! client operation)
   ;; The same pure algorithm backs the public POO facade. Runtime selection
   ;; needs only private frame scalars; do not allocate a public event/decision
   ;; on every enqueue, dispatch, completion and empty-queue wake.
-  (let-values (((next accepted selection)
+  (using ((client : ingress) (operation : :symbol))
+    (let-values (((next accepted selection)
                 (scheduling-transition (ingress-state client) operation)))
     (set! (ingress-state client) next)
-    (values accepted selection)))
+    (values accepted selection))))
 
 (def (ingress-offer! host class-value payload)
   (unless (memq class-value '(data control)) (error "Unknown ingress class"))
@@ -44,8 +46,9 @@
           (channel-try-put (ingress-wake client) 'wake))
         accepted)))))
 
-(def (pop! (client : ingress) (class-value : :symbol))
-  (if (eq? class-value 'data)
+(def (pop! client class-value)
+  (using ((client : ingress) (class-value : :symbol))
+    (if (eq? class-value 'data)
     (begin
       (when (null? (ingress-data-front client))
         (set! (ingress-data-front client) (reverse (ingress-data-back client)))
@@ -57,7 +60,7 @@
         (set! (ingress-control-front client) (reverse (ingress-control-back client)))
         (set! (ingress-control-back client) '()))
       (begin0 (car (ingress-control-front client))
-        (set! (ingress-control-front client) (cdr (ingress-control-front client)))))))
+        (set! (ingress-control-front client) (cdr (ingress-control-front client))))))))
 
 (def (ingress-next! host)
   (let (client (.ref host 'private-ingress))

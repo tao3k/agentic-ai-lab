@@ -50,9 +50,10 @@
   (read-scope-digest (agentic-ai-lab-ai-agentic-context-scope-admit scope)
                      source anchor (freeze-window descendants)))
 
-(def (read-scope-digest scope (source : :string) (anchor : :string) bounds)
-  (digest (append (list 'context-task-read-v1 (.ref scope 'semantic-digest) source anchor)
-                  (if bounds (list 'descendants bounds) '()))))
+(def (read-scope-digest scope source anchor bounds)
+  (using ((source : :string) (anchor : :string))
+    (digest (append (list 'context-task-read-v1 (.ref scope 'semantic-digest) source anchor)
+                  (if bounds (list 'descendants bounds) '())))))
 
 (def ContextTaskOrgEvidenceStage
   (agentic-ai-lab-search-stage 'org-evidence 'query '() 'org-source 'org-result
@@ -81,12 +82,13 @@
       (when (owner-busy? runtime) (error "Task publication observation is in progress"))
       runtime)))
 
-(def (observe-task (runtime : owner) (operation : :procedure))
-  (let (previous (owner-busy? runtime))
+(def (observe-task runtime operation)
+  (using ((runtime : owner) (operation : :procedure))
+    (let (previous (owner-busy? runtime))
     (dynamic-wind
       (lambda () (owner-busy?-set! runtime #t))
       operation
-      (lambda () (owner-busy?-set! runtime previous)))))
+      (lambda () (owner-busy?-set! runtime previous))))))
 
 (def (freeze-anchor anchor) => :list
   (map (lambda (key) (string-copy (.ref anchor key))) '(source anchor)))
@@ -127,13 +129,14 @@
     (list (string-copy (.ref selection 'router-revision))
           (string-copy (.ref selection 'search-contract-revision)) entries)))
 
-(def (selection-scope (runtime : owner) scope)
-  (let ((scope (agentic-ai-lab-ai-agentic-context-scope-admit scope))
+(def (selection-scope runtime scope)
+  (using (runtime : owner)
+    (let ((scope (agentic-ai-lab-ai-agentic-context-scope-admit scope))
         (prior (owner-scope runtime)))
     (unless (every (lambda (key) (equal? (.ref scope key) (.ref prior key)))
               '(bundle organization epoch project worktree actor task destination session turn))
       (error "Task publication scope substitution"))
-    scope))
+    scope)))
 
 (def (same-module-resolution? previous candidate) => :boolean
   (if (or (eq? previous candidate)
@@ -148,14 +151,15 @@
     #t
     #f))
 
-(def (install-selection! (runtime : owner) scope selection resolution)
-  (unless (and (equal? (.ref scope 'semantic-digest) (.ref (owner-scope runtime) 'semantic-digest))
+(def (install-selection! runtime scope selection resolution)
+  (using (runtime : owner)
+    (unless (and (equal? (.ref scope 'semantic-digest) (.ref (owner-scope runtime) 'semantic-digest))
                (equal? selection (owner-selection runtime))
                (same-module-resolution? (owner-module-resolution runtime) resolution))
     (owner-scope-set! runtime scope)
     (owner-selection-set! runtime selection)
     (owner-module-resolution-set! runtime resolution)
-    (owner-epoch-set! runtime (+ 1 (owner-epoch runtime)))))
+    (owner-epoch-set! runtime (+ 1 (owner-epoch runtime))))))
 
 ;; Keep the explicit selection boundary for callers that already own resolution.
 (def (context-task-select! host scope selection)
@@ -165,8 +169,9 @@
     (owner-worktree-dependency-set! runtime #f)
     (install-selection! runtime scope frozen #f)))
 
-(def (read-authority (runtime : owner) scope (source : :string) (anchor : :string) (grant-id : :string) bounds)
-  (let* ((grants (owner-grants runtime)) (policies (owner-policies runtime))
+(def (read-authority runtime scope source anchor grant-id bounds)
+  (using ((runtime : owner) (source : :string) (anchor : :string) (grant-id : :string))
+    (let* ((grants (owner-grants runtime)) (policies (owner-policies runtime))
          (grant (agentic-ai-lab-context-use-host-current grants grant-id #f)))
     (and grant
          (let* ((decision
@@ -182,21 +187,24 @@
                 (equal? (.ref contract 'actor) (.ref scope 'actor))
                 (equal? (.ref grant 'admission-digest) (read-scope-digest scope source anchor bounds))
                 (list (string-copy (.ref grant 'semantic-digest))
-                      (.ref (.ref decision 'policy-snapshot) 'generation)))))))
+                      (.ref (.ref decision 'policy-snapshot) 'generation))))))))
 
-(def (registered-authority (runtime : owner) (grant-id : :string)) => :list
-  (let* ((grant (agentic-ai-lab-context-use-host-current (owner-grants runtime) grant-id))
+(def (registered-authority runtime grant-id)
+  (using ((runtime : owner) (grant-id : :string))
+    (let* ((grant (agentic-ai-lab-context-use-host-current (owner-grants runtime) grant-id))
          (policy (agentic-ai-lab-temporal-support-policy-host-registered
                    (owner-policies runtime) (.ref grant 'policy-identity))))
-    (list (.ref grant 'semantic-digest) (.ref policy 'generation))))
+    (list (.ref grant 'semantic-digest) (.ref policy 'generation)))))
 
-(def (current-worktree-loader (runtime : owner))
-  (let (dependency (owner-worktree-dependency runtime))
+(def (current-worktree-loader runtime)
+  (using (runtime : owner)
+    (let (dependency (owner-worktree-dependency runtime))
     (and dependency
-         (observe-task runtime (.ref dependency 'current-selection)))))
+         (observe-task runtime (.ref dependency 'current-selection))))))
 
-(def (resolve-worktree! (runtime : owner) scope loaded)
-  (let ((path (.ref (owner-worktree-dependency runtime) 'module-path))
+(def (resolve-worktree! runtime scope loaded)
+  (using (runtime : owner)
+    (let ((path (.ref (owner-worktree-dependency runtime) 'module-path))
         (prior (owner-module-resolution runtime)))
     (with-catch
       (lambda (failure) (install-selection! runtime scope #f #f) (raise failure))
@@ -222,7 +230,7 @@
                                                (.ref resolved 'links)))
                   (install-selection! runtime scope (freeze-selection (.ref resolved 'selection)) resolution)
                   #t)
-                (begin (install-selection! runtime scope #f #f) #f)))))))))
+                (begin (install-selection! runtime scope #f #f) #f))))))))))
 
 (def (context-task-select-worktree! host scope dependency (module-path #f))
   (let* ((runtime (task-owner host))
@@ -240,8 +248,9 @@
       (if loaded (resolve-worktree! runtime scope loaded)
           (begin (install-selection! runtime scope #f #f) #f)))))
 
-(def (module-current? (runtime : owner)) => :boolean
-  (let (resolution (owner-module-resolution runtime))
+(def (module-current? runtime)
+  (using (runtime : owner)
+    (let (resolution (owner-module-resolution runtime))
     (if (or (not resolution)
             (with-catch (lambda (_) #f)
               (lambda ()
@@ -254,10 +263,11 @@
                            (begin ((.ref loaded 'admit-current)) #t)
                            (task-dependencies-current? (module-resolution-dependencies resolution)))))))))
       #t
-      #f)))
+      #f))))
 
-(def (capture-files (runtime : owner) (modules : :list))
-  (let* ((catalog (owner-queries runtime))
+(def (capture-files runtime modules)
+  (using ((runtime : owner) (modules : :list))
+    (let* ((catalog (owner-queries runtime))
          (resolution (owner-module-resolution runtime))
          (files
            (map (match <> ([[source anchor] query _ origin bounds]
@@ -273,11 +283,12 @@
                   ([_ _ [source anchor generation] _ _]
                    (= generation (.ref (cadddr (assoc (list source anchor) files)) 'generation))))
                 files)
-         files)))
+         files))))
 
 ;; Authorize before retrieving protected source bytes from the catalog.
-(def (capture (runtime : owner))
-  (match (owner-selection runtime)
+(def (capture runtime)
+  (using (runtime : owner)
+    (match (owner-selection runtime)
     (#f #f)
     ([router-revision contract-revision modules]
      (and (module-current? runtime)
@@ -306,7 +317,7 @@
                           (.o epoch: selection-epoch orgs: files route: router-revision
                               search-contract: contract-revision cut: source-cut authority: stamps
                               gitops-versions: dependency-versions org-link-roots: link-roots
-                              links: link-edges))))))))))
+                              links: link-edges)))))))))))
 
 (def (same-capture? live captured) => :boolean
   (if (and live
@@ -315,17 +326,19 @@
     #t
     #f))
 
-(def (current-capture? (runtime : owner) captured) => :boolean
-  (if (same-capture? (capture runtime) captured) #t #f))
+(def (current-capture? runtime captured)
+  (using (runtime : owner)
+    (if (same-capture? (capture runtime) captured) #t #f)))
 
-(def (capture-for-task-start (runtime : owner))
-  (or (capture runtime)
+(def (capture-for-task-start runtime)
+  (using (runtime : owner)
+    (or (capture runtime)
       (with-catch (lambda (_) #f)
         (lambda ()
           (let (loaded (current-worktree-loader runtime))
             (and loaded
                  (resolve-worktree! runtime (owner-scope runtime) loaded)
-                 (capture runtime)))))))
+                 (capture runtime))))))))
 
 (def (context-task-start! host)
   (let* ((runtime (task-owner host))
@@ -350,8 +363,9 @@
              (make-evaluation ticket serial selected (.ref issued 'engine) (.ref issued 'request) #f))
            ticket))))
 
-(def (evaluate-orgs (runtime : owner) (files : :list))
-  (let loop ((pending files) (completed '()))
+(def (evaluate-orgs runtime files)
+  (using ((runtime : owner) (files : :list))
+    (let loop ((pending files) (completed '()))
     (match pending
       ([] (reverse completed))
       ([[[source anchor] query-revision origin cut bounds] . rest]
@@ -362,10 +376,11 @@
               (lineage (context-query-lineage observation)))
          (and (equal? (.ref lineage 'org-ids) (list anchor))
               (loop rest (cons (list (list source anchor) origin (.ref lineage 'semantic-digest))
-                               completed))))))))
+                               completed)))))))))
 
-(def (bind-link catalog (members : :list) (edge : :list))
-  (match edge
+(def (bind-link catalog members edge)
+  (using ((members : :list) (edge : :list))
+    (match edge
     ([source-key link-id _ source-version start end target-key target-version]
      (let* ((source-reference (caddr (assoc source-key members)))
             (target-reference (caddr (assoc target-key members)))
@@ -387,10 +402,11 @@
                     (= start (cell 'byteStart)) (= end (cell 'byteEnd)))
          (error "Org link does not match its issued Query receipts" link-id))
        (append edge (list source-reference target-reference
-                         (.ref source-lineage 'source-digest) (.ref target-lineage 'source-digest)))))))
+                         (.ref source-lineage 'source-digest) (.ref target-lineage 'source-digest))))))))
 
-(def (bind-orgs catalog (members : :list) (roots : :list) (edges : :list)) => query-batch
-  (let* ((linked
+(def (bind-orgs catalog members roots edges)
+  (using ((members : :list) (roots : :list) (edges : :list))
+    (let* ((linked
            (map (match <>
                   ([key #f reference] (list key #f reference))
                   ([key [source anchor generation] reference]
@@ -401,7 +417,7 @@
          (reference (cond ((pair? links) (digest (list 'context-task-org-link-batch-v2 linked roots links)))
                           ((null? (cdr linked)) (caddar linked))
                           (else (digest (list 'context-task-org-batch-v1 linked))))))
-    (make-query-batch reference linked roots links)))
+    (make-query-batch reference linked roots links))))
 
 (def (context-task-query! host ticket)
   (let* ((runtime (task-owner host)) (pending (owner-pending runtime)))
@@ -422,8 +438,9 @@
                    receipt)
                  (begin (owner-pending-set! runtime #f) #f)))))))
 
-(def (settle-search (runtime : owner) (binding : receipt-binding) event)
-  (with-catch (lambda (_) #f)
+(def (settle-search runtime binding event)
+  (using ((runtime : owner) (binding : receipt-binding))
+    (with-catch (lambda (_) #f)
     (lambda ()
       (observe-task runtime
         (lambda ()
@@ -431,17 +448,18 @@
                            'org-evidence (receipt-binding-request binding) event))
                  (snapshot (agentic-ai-lab-search-engine-evidence engine 'org-evidence)))
             (and (equal? (query-batch-digest (receipt-binding-batch binding)) (.ref snapshot 'payload-identity))
-                 engine)))))))
+                 engine))))))))
 
-(def (queries-current (runtime : owner) (pending : evaluation))
-  (and (current-capture? runtime (evaluation-capture pending))
+(def (queries-current runtime pending)
+  (using ((runtime : owner) (pending : evaluation))
+    (and (current-capture? runtime (evaluation-capture pending))
        (let* ((catalog (owner-queries runtime))
               (members (query-batch-members (receipt-binding-batch (evaluation-receipt pending))))
               (observations
                 (map (lambda (row) (context-query-observation catalog (caddr row))) members)))
          (and (every (lambda (observation) (and observation (context-query-current? catalog observation)))
                      observations)
-              observations))))
+              observations)))))
 
 ;; Preserve pending work on unbound input. A bound, superseded return settles as
 ;; historical. The audit view exposes identities from owned records.
@@ -483,13 +501,15 @@
      (.o source: (string-copy source-id) anchor: (string-copy anchor-id)
          generation: source-generation query-digest: (string-copy reference)))))
 
-(def (gitops-version-rows (versions : :list)) => :list
-  (map (match <> ([role subject version]
+(def (gitops-version-rows versions)
+  (using (versions : :list)
+    (map (match <> ([role subject version]
          (.o feature: role identity: (string-copy subject) revision: (string-copy version))))
-       versions))
+       versions)))
 
-(def (link-rows (batch : query-batch)) => :list
-  (map (match <>
+(def (link-rows batch)
+  (using (batch : query-batch)
+    (map (match <>
          ([[source-id source-anchor] link-id path source-version start end
            [target-id target-anchor] target-version source-receipt target-receipt source-hash target-hash]
           (.o source: (.o source: (string-copy source-id) anchor: (string-copy source-anchor)
@@ -500,12 +520,13 @@
               target: (.o source: (string-copy target-id) anchor: (string-copy target-anchor)
                           source-digest: (string-copy target-hash)
                           generation: target-version query-digest: (string-copy target-receipt)))))
-       (query-batch-links batch)))
+       (query-batch-links batch))))
 
-(def (link-root-rows (batch : query-batch)) => :list
-  (map (match <> ([source-id anchor-id]
+(def (link-root-rows batch)
+  (using (batch : query-batch)
+    (map (match <> ([source-id anchor-id]
          (.o source: (string-copy source-id) anchor: (string-copy anchor-id))))
-       (query-batch-link-roots batch)))
+       (query-batch-link-roots batch))))
 
 (def (context-task-current host)
   (let* ((runtime (task-owner host)) (published (owner-publication runtime)))

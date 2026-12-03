@@ -258,10 +258,11 @@
       (loop-engine-intent-rows : :list)) => :list
   ;; Engineering note: keeping the vocabulary as one alist builder prevents the
   ;; mixed and summary presentations from drifting field-by-field.
-  (def (field (key : :symbol))
-    (agentic-ai-lab-user-config-presentation-field-values-ref
+  (def (field key)
+    (using (key : :symbol)
+      (agentic-ai-lab-user-config-presentation-field-values-ref
      loop-engine-field-values
-     key))
+     key)))
   (list
    (cons 'loop-engine-intent-count (length loop-engine-intent-rows))
    (cons 'loop-engine-intents loop-engine-intent-rows)

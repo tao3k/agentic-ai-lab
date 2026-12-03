@@ -88,10 +88,11 @@
 
 ;;; Conditional cons keeps the accumulator update branch at the leaf, so the
 ;;; classifier can remain a named reducer instead of nested dispatch.
-(def (loop-governor-cons-if condition value (tail : :list))
-  (if condition
+(def (loop-governor-cons-if condition value tail)
+  (using (tail : :list)
+    (if condition
     (cons value tail)
-    tail))
+    tail)))
 
 ;; loop-governor-pattern-classification
 ;;   | contract: adjacent machine contract below defines the alist projection.
@@ -104,8 +105,9 @@
 ;;       (loop-governor-pattern-classification descriptor denyset stateset)
 ;;       ;; => ((descriptor . descriptor) (denied? . #f) ...)
 ;;     %
-(def (loop-governor-pattern-classification descriptor (denylist-set :~ hash-table?) (state-action-key-set :~ hash-table?)) => :list
-  (let* ((denied?
+(def (loop-governor-pattern-classification descriptor denylist-set state-action-key-set)
+  (using ((denylist-set :~ hash-table?) (state-action-key-set :~ hash-table?))
+    (let* ((denied?
           (loop-governor-pattern-denied-by-set? descriptor denylist-set))
          (conflicted?
           (loop-governor-pattern-conflicted-by-set?
@@ -115,7 +117,7 @@
           (cons 'denied? denied?)
           (cons 'conflicted? conflicted?)
           (cons 'open?
-                (loop-governor-pattern-open? denied? conflicted?)))))
+                (loop-governor-pattern-open? denied? conflicted?))))))
 
 ;; loop-governor-classification-accumulate
 ;;   | contract: adjacent machine contract below defines the three values.
@@ -128,12 +130,9 @@
 ;;       (loop-governor-classification-accumulate descriptor classification '() '() '())
 ;;       ;; => values open-rev conflicting-rev denied-rev
 ;;     %
-(def (loop-governor-classification-accumulate descriptor
-                                              (classification : :list)
-                                              (open-rev : :list)
-                                              (conflicting-rev : :list)
-                                              (denied-rev : :list))
-  (values
+(def (loop-governor-classification-accumulate descriptor classification open-rev conflicting-rev denied-rev)
+  (using ((classification : :list) (open-rev : :list) (conflicting-rev : :list) (denied-rev : :list))
+    (values
    (loop-governor-cons-if
     (loop-governor-alist-ref classification 'open? #f)
     descriptor
@@ -145,33 +144,36 @@
    (loop-governor-cons-if
     (loop-governor-alist-ref classification 'denied? #f)
     descriptor
-    denied-rev)))
+    denied-rev))))
 
 ;;; Boundary: loop governor filter is the policy-visible edge for loop
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (loop-governor-filter (predicate : :procedure) (vals : :list))
-  (cond
+(def (loop-governor-filter predicate vals)
+  (using ((predicate : :procedure) (vals :- :list))
+    (cond
    ((null? vals) '())
    ((predicate (car vals))
     (cons (car vals)
           (loop-governor-filter predicate (cdr vals))))
    (else
-    (loop-governor-filter predicate (cdr vals)))))
+    (loop-governor-filter predicate (cdr vals))))))
 
 ;;; Boundary: loop governor take at most is the policy-visible edge for loop
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (loop-governor-take-at-most (limit : :integer) (vals : :list))
-  (cond
+(def (loop-governor-take-at-most limit vals)
+  (using ((limit : :integer) (vals :- :list))
+    (cond
    ((<= limit 0) '())
    ((null? vals) '())
    (else
     (cons (car vals)
-          (loop-governor-take-at-most (- limit 1) (cdr vals))))))
+          (loop-governor-take-at-most (- limit 1) (cdr vals)))))))
 
-(def (loop-governor-state-action-keys/rev governor (states : :list) (action-keys-rev : :list))
-  (cond
+(def (loop-governor-state-action-keys/rev governor states action-keys-rev)
+  (using ((states :- :list) (action-keys-rev :- :list))
+    (cond
    ((null? states) action-keys-rev)
    (else
     (let (action-key (loop-governor-state-action-key governor (car states)))
@@ -180,10 +182,11 @@
        (cdr states)
        (if action-key
          (cons action-key action-keys-rev)
-         action-keys-rev))))))
+         action-keys-rev)))))))
 
-(def (loop-governor-state-action-keys governor (states : :list))
-  (reverse (loop-governor-state-action-keys/rev governor states '())))
+(def (loop-governor-state-action-keys governor states)
+  (using (states : :list)
+    (reverse (loop-governor-state-action-keys/rev governor states '()))))
 
 ;; loop-governor-classify-actionable-patterns/rev
 ;;   | contract: adjacent machine contract below defines the reducer values.
@@ -195,13 +198,9 @@
 ;;       (loop-governor-classify-actionable-patterns/rev patterns denyset stateset '() '() '())
 ;;       ;; => values open-rev conflicting-rev denied-rev
 ;;     %
-(def (loop-governor-classify-actionable-patterns/rev (actionable-patterns : :list)
-                                                       (denylist-set :~ hash-table?)
-                                                       (state-action-key-set :~ hash-table?)
-                                                       (open-rev : :list)
-                                                       (conflicting-rev : :list)
-                                                       (denied-rev : :list))
-  (cond
+(def (loop-governor-classify-actionable-patterns/rev actionable-patterns denylist-set state-action-key-set open-rev conflicting-rev denied-rev)
+  (using ((actionable-patterns :- :list) (denylist-set :~ hash-table?) (state-action-key-set :~ hash-table?) (open-rev :- :list) (conflicting-rev :- :list) (denied-rev :- :list))
+    (cond
    ((null? actionable-patterns)
     (values open-rev conflicting-rev denied-rev))
    (else
@@ -226,13 +225,14 @@
           state-action-key-set
           next-open-rev
           next-conflicting-rev
-          next-denied-rev)))))))
+          next-denied-rev))))))))
 
 ;;; Boundary: loop governor classify patterns is the policy-visible edge for
 ;;; loop behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (loop-governor-classify-patterns valid-governor (states : :list))
-  (let* ((strategy (loop-governor-strategy valid-governor))
+(def (loop-governor-classify-patterns valid-governor states)
+  (using (states : :list)
+    (let* ((strategy (loop-governor-strategy valid-governor))
          (selected-patterns
           (loop-strategy-selected-patterns/from-fields
            (loop-strategy-patterns strategy)
@@ -264,7 +264,7 @@
                budget-limit
                (reverse open)))
         (cons 'conflicting-patterns (reverse conflicting))
-        (cons 'denied-patterns (reverse denied)))))))
+        (cons 'denied-patterns (reverse denied))))))))
 
 ;;; Denylist checks both action keys and pattern names so policy authors can
 ;;; block a target scope or a named loop with the same slot.
@@ -329,10 +329,11 @@
 ;;       (loop-governor-inbox-item 'acting-on-conflict descriptor 'workspace)
 ;;       ;; => ((reason . acting-on-conflict) (pattern . name) (acting_on . workspace))
 ;;     %
-(def (loop-governor-inbox-item (reason : :symbol) descriptor action-key) => :list
-  (list (cons 'reason reason)
+(def (loop-governor-inbox-item reason descriptor action-key)
+  (using (reason : :symbol)
+    (list (cons 'reason reason)
         (cons 'pattern (loop-pattern-name descriptor))
-        (cons 'acting_on action-key)))
+        (cons 'acting_on action-key))))
 
 ;;; Human inbox items describe blocked recommendations as structured data.
 ;;; The inbox target is a later runtime or UI concern.
@@ -347,17 +348,19 @@
 ;;; Boundary: loop governor human inbox items from patterns is the policy-
 ;;; visible edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (loop-governor-human-inbox-items/from-patterns (denied-patterns : :list) (conflicting-patterns : :list))
-  (loop-governor-human-inbox-items/tail
+(def (loop-governor-human-inbox-items/from-patterns denied-patterns conflicting-patterns)
+  (using ((denied-patterns : :list) (conflicting-patterns : :list))
+    (loop-governor-human-inbox-items/tail
    denied-patterns
    'shared-denylist
    (loop-governor-human-inbox-items/tail
     conflicting-patterns
     'acting-on-conflict
-    '())))
+    '()))))
 
-(def (loop-governor-human-inbox-items/tail (descriptors : :list) (reason : :symbol) (tail : :list))
-  (cond
+(def (loop-governor-human-inbox-items/tail descriptors reason tail)
+  (using ((descriptors :- :list) (reason : :symbol) (tail :- :list))
+    (cond
    ((null? descriptors) tail)
    (else
     (cons (loop-governor-inbox-item
@@ -367,48 +370,49 @@
           (loop-governor-human-inbox-items/tail
            (cdr descriptors)
            reason
-           tail)))))
+           tail))))))
 
 ;;; Required errors use the same alist shape as strategy validation.
 ;;; That keeps governor findings composable with existing doctor output.
-(def (loop-governor-required-field-error/tail (field : :symbol) value (tail : :list))
-  (if value
+(def (loop-governor-required-field-error/tail field value tail)
+  (using ((field : :symbol) (tail : :list))
+    (if value
     tail
     (cons (list (cons 'field field)
                 (cons 'code 'required))
-          tail)))
+          tail))))
 
-(def (loop-governor-required-field-error (field : :symbol) value)
-  (loop-governor-required-field-error/tail field value '()))
+(def (loop-governor-required-field-error field value)
+  (using (field : :symbol)
+    (loop-governor-required-field-error/tail field value '())))
 
 ;;; Boundary: loop governor field validation error unless is the policy-visible
 ;;; edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (loop-governor-field-validation-error/unless/tail valid?
-                                                        (field : :symbol)
-                                                        (code : :symbol)
-                                                        value
-                                                        (tail : :list))
-  (if valid?
+(def (loop-governor-field-validation-error/unless/tail valid? field code value tail)
+  (using ((field : :symbol) (code : :symbol) (tail : :list))
+    (if valid?
     tail
     (cons (list (cons 'field field)
                 (cons 'code code)
                 (cons 'value value))
-          tail)))
+          tail))))
 
-(def (loop-governor-field-validation-error/unless valid? (field : :symbol) (code : :symbol) value)
-  (loop-governor-field-validation-error/unless/tail
+(def (loop-governor-field-validation-error/unless valid? field code value)
+  (using ((field : :symbol) (code : :symbol))
+    (loop-governor-field-validation-error/unless/tail
    valid?
    field
    code
    value
-   '()))
+   '())))
 
 ;;; Boundary: loop governor strategy validation errors is the policy-visible
 ;;; edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (loop-governor-strategy-validation-errors/tail strategy (tail : :list))
-  (if (loop-strategy-plan? strategy)
+(def (loop-governor-strategy-validation-errors/tail strategy tail)
+  (using (tail : :list)
+    (if (loop-strategy-plan? strategy)
     (let (strategy-errors (loop-strategy-validation-errors strategy))
       (if (null? strategy-errors)
         tail
@@ -418,7 +422,7 @@
               tail)))
     (cons (list (cons 'field 'strategy)
                 (cons 'code 'not-loop-strategy-plan))
-          tail)))
+          tail))))
 
 (def (loop-governor-strategy-validation-errors strategy)
   (loop-governor-strategy-validation-errors/tail strategy '()))
@@ -439,8 +443,9 @@
 ;;; Boundary: loop governor node list validation errors is the policy-visible
 ;;; edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (loop-governor-node-list-validation-errors (nodes : :list))
-  (cond
+(def (loop-governor-node-list-validation-errors nodes)
+  (using (nodes :- :list)
+    (cond
    ((null? nodes) '())
    ((loop-governor-node? (car nodes))
     (loop-governor-node-list-validation-errors (cdr nodes)))
@@ -448,7 +453,7 @@
     (cons (list (cons 'field 'agent-judge-nodes)
                 (cons 'code 'not-loop-governor-node)
                 (cons 'value (car nodes)))
-          (loop-governor-node-list-validation-errors (cdr nodes))))))
+          (loop-governor-node-list-validation-errors (cdr nodes)))))))
 
 ;;; Validation folds strategy-plan errors under the governor boundary.
 ;;; Runtime state remains outside validation because it changes per handoff.
@@ -492,13 +497,15 @@
 
 ;;; Pattern-name projection is the compact contract summary for Marlin and
 ;;; doctor output. Full descriptor contracts remain in the nested strategy.
-(def (loop-governor-pattern-names (descriptors : :list))
-  (map loop-pattern-name descriptors))
+(def (loop-governor-pattern-names descriptors)
+  (using (descriptors : :list)
+    (map loop-pattern-name descriptors)))
 
 ;;; Governor contracts need strategy identity and ordered names, not 600 full
 ;;; descriptor contracts. Full descriptor projection stays on the strategy API.
-(def (loop-governor-strategy-summary strategy (selected-patterns : :list) (actionable-patterns : :list)) => :list
-  (let (next-pattern
+(def (loop-governor-strategy-summary strategy selected-patterns actionable-patterns)
+  (using ((selected-patterns : :list) (actionable-patterns : :list))
+    (let (next-pattern
         (if (null? actionable-patterns)
           #f
           (car actionable-patterns)))
@@ -522,7 +529,7 @@
                   (production-execution . marlin-agent-core)))
           (cons 'control-owner (loop-strategy-control-owner strategy))
           (cons 'execution-owner (loop-strategy-execution-owner strategy))
-          (cons 'metadata (loop-strategy-metadata strategy)))))
+          (cons 'metadata (loop-strategy-metadata strategy))))))
 
 ;;; Contract projection is the governor handoff surface for Marlin.
 ;;; It includes state-derived facts but performs no runtime transition.

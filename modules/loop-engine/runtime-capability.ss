@@ -206,10 +206,9 @@
     (error "loop-engine capability receipt must be a generated struct"
            receipt)))
 
-(def (agentic-ai-lab-user-loop-engine-capability-policy-field (capability-policy : :list)
-                                                       (slot : :symbol)
-                                                       default-value)
-  (agentic-ai-lab-user-loop-engine-intent-ref capability-policy slot default-value))
+(def (agentic-ai-lab-user-loop-engine-capability-policy-field capability-policy slot default-value)
+  (using ((capability-policy : :list) (slot : :symbol))
+    (agentic-ai-lab-user-loop-engine-intent-ref capability-policy slot default-value)))
 
 ;;; Capability receipt is fixed generated Scheme state inside the control
 ;;; plane. Runtime ABI boundaries serialize it explicitly when handing data to

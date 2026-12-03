@@ -75,21 +75,24 @@
 
 ;;; Boundary: Marlin projections keep alist probing local to avoid exporting
 ;;; core governor internals only for ABI wrapper assembly.
-(def (loop-governor-marlin-alist-ref alist (key : :symbol) default)
-  (let (found (and (list? alist) (assoc key alist)))
-    (if found (cdr found) default)))
+(def (loop-governor-marlin-alist-ref alist key default)
+  (using (key : :symbol)
+    (let (found (and (list? alist) (assoc key alist)))
+    (if found (cdr found) default))))
 
 ;;; Boundary: request-envelope validation reports wrapper shape errors without
 ;;; coupling Marlin-specific schemas back into the core governor module.
-(def (loop-governor-marlin-required-field-error/tail (field : :symbol) value (tail : :list))
-  (if value
+(def (loop-governor-marlin-required-field-error/tail field value tail)
+  (using ((field : :symbol) (tail : :list))
+    (if value
     tail
     (cons (list (cons 'field field)
                 (cons 'code 'required))
-          tail)))
+          tail))))
 
-(def (loop-governor-marlin-required-field-error (field : :symbol) value)
-  (loop-governor-marlin-required-field-error/tail field value '()))
+(def (loop-governor-marlin-required-field-error field value)
+  (using (field : :symbol)
+    (loop-governor-marlin-required-field-error/tail field value '())))
 
 ;;; Boundary: this table is shared discovery for the newer loop-engine handoff.
 ;;; Invariant: it references the loop-engine constants instead of duplicating
@@ -180,14 +183,14 @@
           '()))))))
     (list '((field . marlin-request-envelope) (code . not-alist)))))
 
-(def (loop-governor-marlin-blocked-patterns (conflicting-patterns : :list)
-                                             (denied-patterns : :list))
-  (if (null? conflicting-patterns)
+(def (loop-governor-marlin-blocked-patterns conflicting-patterns denied-patterns)
+  (using ((conflicting-patterns :- :list) (denied-patterns :- :list))
+    (if (null? conflicting-patterns)
     denied-patterns
     (cons (car conflicting-patterns)
           (loop-governor-marlin-blocked-patterns
            (cdr conflicting-patterns)
-           denied-patterns))))
+           denied-patterns)))))
 
 ;;; Boundary: invalid envelopes fail before leaving the Scheme control plane.
 ;;; Intent: downstream tests inspect typed failures, not malformed strings.

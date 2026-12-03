@@ -26,17 +26,21 @@
 
 (def (text? value) => :boolean (if (and (string? value) (> (string-length value) 0)) #t #f))
 (def (texts? value) => :boolean (if (and (list? value) (every text? value)) #t #f))
-(def (unique? (items : :list)) => :boolean
-  (= (length items) (length (delete-duplicates/hash items))))
-(def (sorted (items : :list)) (list-sort string<? items))
+(def (unique? items)
+  (using (items : :list)
+    (= (length items) (length (delete-duplicates/hash items)))))
+(def (sorted items) (using (items : :list)
+    (list-sort string<? items)))
 (def (digest datum) => :string
   (string-append "sha256:"
    (hex-encode (sha256 (string->utf8
     (call-with-output-string (lambda (port) (write datum port))))))))
-(def (ids (items : :list)) => :list (map (lambda (item) (.ref item 'identity)) items))
-(def (order (items : :list))
-  (list-sort (lambda (a b) (string<? (.ref a 'identity) (.ref b 'identity)))
-             items))
+(def (ids items) (using (items : :list)
+    (map (lambda (item) (.ref item 'identity)) items)))
+(def (order items)
+  (using (items : :list)
+    (list-sort (lambda (a b) (string<? (.ref a 'identity) (.ref b 'identity)))
+             items)))
 
 (def (agentic-ai-lab-evidence-retrieval id query evidence source)
   (unless (every text? (list id query evidence source))
@@ -103,8 +107,9 @@
                     (.ref replayed 'semantic-digest))
       (error "evidence use digest mismatch"))
     replayed))
-(def (replay-assessment item (use-by-id :~ hash-table?))
-  (unless (agentic-ai-lab-evidence-assessment? item)
+(def (replay-assessment item use-by-id)
+  (using (use-by-id :~ hash-table?)
+    (unless (agentic-ai-lab-evidence-assessment? item)
     (error "invalid evidence assessment object"))
   (let (use (hash-get use-by-id (.ref item 'use-identity)))
     (unless (and use
@@ -119,7 +124,7 @@
       (unless (equal? (.ref item 'semantic-digest)
                       (.ref replayed 'semantic-digest))
         (error "evidence assessment digest mismatch"))
-      replayed)))
+      replayed))))
 (def (replay-dependency item)
   (unless (agentic-ai-lab-evidence-dependency? item)
     (error "invalid evidence dependency object"))
@@ -194,13 +199,14 @@
       (error "evidence lineage digest mismatch"))
     replayed))
 
-(def (assessment-class (verdicts : :list)) => :symbol
-  (cond ((null? verdicts) 'unreviewed)
+(def (assessment-class verdicts)
+  (using (verdicts : :list)
+    (cond ((null? verdicts) 'unreviewed)
         ((and (member 'supports verdicts) (member 'refutes verdicts))
          'contested)
         ((member 'uncertain verdicts) 'uncertain)
         ((member 'refutes verdicts) 'refuted)
-        (else 'supported)))
+        (else 'supported))))
 
 (def (agentic-ai-lab-evidence-use-audit id lineage)
   (unless (text? id) (error "invalid evidence use audit identity"))

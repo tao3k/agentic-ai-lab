@@ -124,43 +124,48 @@
 (define-type (OrgImportGraphType @ Type.)
   .element?: org-import-graph?)
 
-(def (split-csv-paths (text : :string)) => :list
-  (if (string-empty? (string-trim text))
+(def (split-csv-paths text)
+  (using (text : :string)
+    (if (string-empty? (string-trim text))
     '()
     (filter-map
      (lambda (part)
        (let ((s (string-trim part)))
          (and (not (string-empty? s)) s)))
-     (string-split text #\,))))
+     (string-split text #\,)))))
 
-(def (path-dir-of (canonical-path : :string)) => :string
-  (let ((parts (string-split canonical-path #\/)))
+(def (path-dir-of canonical-path)
+  (using (canonical-path : :string)
+    (let ((parts (string-split canonical-path #\/)))
     (if (or (null? parts) (null? (cdr parts)))
       ""
-      (string-join (reverse (cdr (reverse parts))) "/"))))
+      (string-join (reverse (cdr (reverse parts))) "/")))))
 
-(def (ends-with-org? (name : :string)) => :boolean
-  (let ((len (string-length name)))
+(def (ends-with-org? name)
+  (using (name : :string)
+    (let ((len (string-length name)))
     (if (and (> len 4)
              (string-ci=? (substring name (- len 4) len) ".org"))
-      #t #f)))
+      #t #f))))
 
-(def (contains-char? (s : :string) (ch : :char)) => :boolean
-  (let ((len (string-length s)))
+(def (contains-char? s ch)
+  (using ((s : :string) (ch : :char))
+    (let ((len (string-length s)))
     (let loop ((i 0))
       (cond
        ((= i len) #f)
        ((char=? (string-ref s i) ch) #t)
-       (else (loop (+ i 1)))))))
+       (else (loop (+ i 1))))))))
 
-(def (strip-surrounding-quotes (raw : :string)) => :string
-  (let* ((s (string-trim raw))
+(def (strip-surrounding-quotes raw)
+  (using (raw : :string)
+    (let* ((s (string-trim raw))
          (len (string-length s)))
     (if (and (>= len 2)
              (char=? (string-ref s 0) #\")
              (char=? (string-ref s (- len 1)) #\"))
       (string-trim (substring s 1 (- len 1)))
-      s)))
+      s))))
 
 ;;; Pure canonical workspace-confined `.org` path normalizer (Slice 62 Section 1).
 ;;; Rejects absolute/rooted paths, home/drive prefixes (via Orgize's official
@@ -223,8 +228,9 @@
          (base-dir (path-dir-of source-path))
          (seen (make-hash-table))
          (refs '()))
-    (def (record-ref! (raw :- :string) (ikind :- :symbol))
-      (let* ((target (normalize-confined-org-path base-dir raw))
+    (def (record-ref! raw ikind)
+      (using ((raw :- :string) (ikind :- :symbol))
+        (let* ((target (normalize-confined-org-path base-dir raw))
              (dedup-key (cons target ikind)))
         (unless (hash-get seen dedup-key)
           (hash-put! seen dedup-key #t)
@@ -234,7 +240,7 @@
                       (raw-path := raw)
                       (target-path := target)
                       (import-kind := ikind))
-                  refs)))))
+                  refs))))))
     (for-each
      (lambda (r)
        (let ((k (.ref r 'kind)))
@@ -267,8 +273,9 @@
 ;;; (Lean 4 Slice 69 Section 1)
 ;;; ---------------------------------------------------------------------------
 
-(def (org-document-todo-directives (view :~ object?)) => :list
-  (let ((field-of (org-element-graph-field-of view))
+(def (org-document-todo-directives view)
+  (using (view :~ object?)
+    (let ((field-of (org-element-graph-field-of view))
         (kind-of (org-element-graph-kind-of view)))
     (filter-map
      (lambda (r)
@@ -281,7 +288,7 @@
                        (string-ci=? k "SEQ_TODO")
                        (string-ci=? k "TYP_TODO"))
                    v))))
-     (org-element-graph-records view))))
+     (org-element-graph-records view)))))
 
 (def (canonical-org-query-sexp q) => :list
   (list (org-element-query-node-kind q)
@@ -351,8 +358,9 @@
         (list-sort (lambda (a b) (string<? (car a) (car b))) pairs))
       '())))
 
-(def (canonical-projected-records-digest (sub-recs : :list) (id-of : :procedure) (parent-of : :procedure) (kind-of : :procedure)) => :string
-  (let ((id->rel (make-hash-table))
+(def (canonical-projected-records-digest sub-recs id-of parent-of kind-of)
+  (using ((sub-recs : :list) (id-of : :procedure) (parent-of : :procedure) (kind-of : :procedure))
+    (let ((id->rel (make-hash-table))
         (idx 0))
     (for-each
      (lambda (r)
@@ -368,10 +376,11 @@
                                    (kind-of r)
                                    (record-canonical-fields-alist r))))
                          sub-recs)))))
-      (using (s : :string) s))))
+      (using (s : :string) s)))))
 
-(def (project-org-subtree-view (view :~ object?) root-id (by-id :~ hash-table?) (by-parent :~ hash-table?))
-  (let* ((recs (org-element-graph-records view))
+(def (project-org-subtree-view view root-id by-id by-parent)
+  (using ((view :~ object?) (by-id :~ hash-table?) (by-parent :~ hash-table?))
+    (let* ((recs (org-element-graph-records view))
          (id-of (org-element-graph-id-of view))
          (parent-of (org-element-graph-parent-of view))
          (kind-of (org-element-graph-kind-of view))
@@ -385,10 +394,11 @@
            (sub-parent-of (lambda (r) (if (equal? (id-of r) root-id) #f (parent-of r))))
            (sub-view (make-org-element-graph-view sub-recs id-of sub-parent-of kind-of field-of))
            (unit-dig (canonical-projected-records-digest sub-recs id-of sub-parent-of kind-of)))
-      (values sub-view unit-dig))))
+      (values sub-view unit-dig)))))
 
-(def (project-org-root-header-view (view :~ object?) (by-id :~ hash-table?) (by-parent :~ hash-table?))
-  (let* ((recs (org-element-graph-records view))
+(def (project-org-root-header-view view by-id by-parent)
+  (using ((view :~ object?) (by-id :~ hash-table?) (by-parent :~ hash-table?))
+    (let* ((recs (org-element-graph-records view))
          (id-of (org-element-graph-id-of view))
          (parent-of (org-element-graph-parent-of view))
          (kind-of (org-element-graph-kind-of view))
@@ -405,23 +415,25 @@
     (let* ((sub-recs (filter (lambda (r) (hash-get kept (id-of r))) recs))
            (sub-view (make-org-element-graph-view sub-recs id-of parent-of kind-of field-of))
            (unit-dig (canonical-projected-records-digest sub-recs id-of parent-of kind-of)))
-      (values sub-view unit-dig))))
+      (values sub-view unit-dig)))))
 
 (def +org-unit-contract-eval-memo-limit+ 512)
 (def *org-unit-contract-eval-memo* (make-hash-table))
 (def *org-unit-contract-eval-hits* 0)
 (def *org-unit-contract-eval-misses* 0)
 
-(def (org-unit-contract-memo-get (key : :string))
-  (let ((hit (hash-get *org-unit-contract-eval-memo* key)))
+(def (org-unit-contract-memo-get key)
+  (using (key : :string)
+    (let ((hit (hash-get *org-unit-contract-eval-memo* key)))
     (when hit
       (set! *org-unit-contract-eval-hits* (+ *org-unit-contract-eval-hits* 1)))
-    hit))
+    hit)))
 
-(def (org-unit-contract-memo-put! (key : :string) val)
-  (when (>= (hash-length *org-unit-contract-eval-memo*) +org-unit-contract-eval-memo-limit+)
+(def (org-unit-contract-memo-put! key val)
+  (using (key : :string)
+    (when (>= (hash-length *org-unit-contract-eval-memo*) +org-unit-contract-eval-memo-limit+)
     (hash-clear! *org-unit-contract-eval-memo*))
-  (hash-put! *org-unit-contract-eval-memo* key val))
+  (hash-put! *org-unit-contract-eval-memo* key val)))
 
 (def (org-contract-memo-stats) => :list
   (list (cons 'file-memo-entries (hash-length *org-contract-eval-memo*))
@@ -623,13 +635,15 @@
 (def +org-contract-eval-memo-limit+ 256)
 (def *org-contract-eval-memo* (make-hash-table))
 
-(def (org-contract-eval-memo-get (key : :string))
-  (hash-get *org-contract-eval-memo* key))
+(def (org-contract-eval-memo-get key)
+  (using (key : :string)
+    (hash-get *org-contract-eval-memo* key)))
 
-(def (org-contract-eval-memo-put! (key : :string) val)
-  (when (>= (hash-length *org-contract-eval-memo*) +org-contract-eval-memo-limit+)
+(def (org-contract-eval-memo-put! key val)
+  (using (key : :string)
+    (when (>= (hash-length *org-contract-eval-memo*) +org-contract-eval-memo-limit+)
     (hash-clear! *org-contract-eval-memo*))
-  (hash-put! *org-contract-eval-memo* key val))
+  (hash-put! *org-contract-eval-memo* key val)))
 
 ;;; Resolves a declarative Org import DAG starting from `entry-path` using
 ;;; caller-supplied `read-source-fn` (pure memory resolver or confined workspace
@@ -665,8 +679,9 @@
         (all-defs '())
         (global-ids (make-hash-table))
         (file-count 0))
-    (def (visit! (canonical-path :- :string) (depth :- :fixnum) (stack :- :list) (visit-kind :- :symbol))
-      (when (hash-get visiting canonical-path)
+    (def (visit! canonical-path depth stack visit-kind)
+      (using ((canonical-path :- :string) (depth :- :fixnum) (stack :- :list) (visit-kind :- :symbol))
+        (when (hash-get visiting canonical-path)
         (error "Circular Org import cycle detected"
                (reverse (cons canonical-path stack))))
       (unless (hash-get visited canonical-path)
@@ -764,7 +779,7 @@
               (set! ordered-paths (cons canonical-path ordered-paths))
               (set! ordered-cuts (cons cut ordered-cuts))
               (set! all-evals (cons eval-res all-evals))
-              (set! all-defs (append all-defs (.ref eval-res 'local-definitions))))))))
+              (set! all-defs (append all-defs (.ref eval-res 'local-definitions)))))))))
     (visit! root-canonical 0 '() 'entry)
     (let* ((final-paths (reverse ordered-paths))
            (final-cuts (reverse ordered-cuts))

@@ -23,9 +23,10 @@
 
 (def +agentic-ai-lab-tool-core-catalog-kind+ 'agentic-ai-lab.tool-core.catalog)
 
-(def (agentic-ai-lab-tool-catalog-summary (tools : :list)) => :pair
-  (cons (map agentic-ai-lab-tool-spec-ref tools)
-        (length tools)))
+(def (agentic-ai-lab-tool-catalog-summary tools)
+  (using (tools : :list)
+    (cons (map agentic-ai-lab-tool-spec-ref tools)
+        (length tools))))
 
 ;; : (-> Symbol [PooToolSpec] [Alist] PooToolCatalog)
 (def (agentic-ai-lab-tool-catalog catalog-ref tools . maybe-metadata)

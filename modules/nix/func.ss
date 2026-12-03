@@ -25,26 +25,29 @@
 (def nix-derivation-query? (make-parameter #f))
 (def (call-with-nix-derivation-query (thunk : :procedure))
   (parameterize ((nix-derivation-query? #t)) (thunk)))
-(def (observed-nix-command (argv : :list)) => :list
+(def (observed-nix-command argv)
   ;; Logging only: preserve the original command/mode and never issue an extra
   ;; cache probe, preload a result, or change execution/currentness policy.
-  (let ((budget (current-module-process-trace-budget))
+  (using (argv : :list)
+    (let ((budget (current-module-process-trace-budget))
         (command (if (member "--log-format" argv) argv
                    (append argv '("--log-format" "internal-json" "--verbose")))))
     (if (and budget (> (unbox budget) 0))
       (begin
         (set-box! budget (- (unbox budget) 1))
         (append command '("--debug")))
-      command)))
-(def (run-nix-process (argv : :list) (check? : :boolean))
+      command))))
+(def (run-nix-process argv check?)
   ;; Reuse Ops ownership, progress decoding and descendant cleanup. Structured
   ;; Nix stderr remains visible to a supervising TestingScript even with emit off.
-  (def observer (current-module-source-observer))
+  (using ((argv : :list) (check? : :boolean))
+    (def observer (current-module-source-observer))
   ;; Bounded counters, not a path registry or an evaluation/result cache. The
   ;; protocol logs requests, not RPC completion: do not invent service timings.
   (def counts (and observer (make-hash-table-eq)))
-  (def (record-runtime (record :~ hash-table?))
-    (when (equal? (hash-get record 'action) "msg")
+  (def (record-runtime record)
+    (using (record :~ hash-table?)
+      (when (equal? (hash-get record 'action) "msg")
       (let* ((text (hash-get record 'msg))
              (category
                (cond
@@ -57,7 +60,7 @@
                 ((string-prefix? "evaluating file '" text) 'nix-file-evaluations)
                 (else #f))))
         (hash-put! counts 'nix-message-records (+ 1 (or (hash-get counts 'nix-message-records) 0)))
-        (when category (hash-put! counts category (+ 1 (or (hash-get counts category) 0)))))))
+        (when category (hash-put! counts category (+ 1 (or (hash-get counts category) 0))))))))
   (dynamic-wind void
     (lambda ()
       (run-script
@@ -68,9 +71,10 @@
         output-port: (current-error-port)))
     (lambda ()
       (when observer
-        (observer (cons 'package-process-observation (hash->list counts)) 1)))))
-(def (call-with-package-process-observation (argv : :list) (thunk : :procedure))
-  (let ((observer (current-nix-process-completion-observer))
+        (observer (cons 'package-process-observation (hash->list counts)) 1))))))
+(def (call-with-package-process-observation argv thunk)
+  (using ((argv : :list) (thunk : :procedure))
+    (let ((observer (current-nix-process-completion-observer))
         (source-observer (current-module-source-observer))
         ;; Liveness decoding must not depend on observation emission. Runtime
         ;; activity records are required even when no Case observer is active.
@@ -96,7 +100,7 @@
           (lambda ()
             (when source-observer
               (source-observer (list 'package-process-end operation) 1))
-            (when observer (observer argv (- (real-time) started) completed?))))))))
+            (when observer (observer argv (- (real-time) started) completed?)))))))))
 (def (store-path-command (argv : :list) lookup?: (lookup? : :boolean := #f))
   (when (current-nix-process-observer) ((current-nix-process-observer) argv))
   (let* ((status #f)
@@ -115,8 +119,9 @@
           (error "invalid Nix artifact response" result))
         result))))
 
-(def (nix-store-path-valid? (executable : :string) (path : :string)) => :boolean
-  (def argv (list executable "--check-validity" path))
+(def (nix-store-path-valid? executable path)
+  (using ((executable : :string) (path : :string))
+    (def argv (list executable "--check-validity" path))
   (def status #f)
   (when (current-nix-process-observer) ((current-nix-process-observer) argv))
   (call-with-package-process-observation argv
@@ -125,7 +130,7 @@
   (let ((valid? (zero? status)) (observer (current-module-source-observer)))
     (when observer
       (observer (list 'package-store-validity (if valid? 'hit 'miss)) 1))
-    (if valid? #t #f)))
+    (if valid? #t #f))))
 
 (def (agentic-ai-lab-nix-verify-store (executable : :string) path)
   (unless (and (string? path) (string-prefix? "/nix/store/" path)
@@ -171,15 +176,16 @@
           (when (and candidate (not (equal? candidate registered)))
             (error "Nix source changed during derivation registration" candidate registered))
           registered)))))
-(def (nix-string (text : :string)) => :string
+(def (nix-string text)
   ;; JSON and Nix differ at interpolation. Escape data, never concatenate data
   ;; into Nix syntax without quoting (including ordinary ${...} config values).
-  (string-append "\""
+  (using (text : :string)
+    (string-append "\""
     (string-subst
       (string-subst
         (string-subst (string-subst text "\\" "\\\\") "\"" "\\\"")
         "$" "\\$")
-      "\n" "\\n") "\""))
+      "\n" "\\n") "\"")))
 (def (agentic-ai-lab-nix-flake-instantiate (executable : :string) (reference : :string) (attribute : :string)
         (arguments (.o)) (inputs (.o)))
   ;; Nix's --override-input implies virtual/no-write locking. In that mode,
@@ -238,10 +244,11 @@
                (cons path (and (module-source-type path) (module-source-read path)))))
            '("flake.nix" "flake.lock"))
       '())))
-(def (registered-single-output (executable : :string) (derivation : :string))
+(def (registered-single-output executable derivation)
   ;; Ask the store on every invocation. This is not a Scheme result cache:
   ;; neither an earlier mapping nor an earlier registration grants reuse.
-  (def command (list executable "--query" "--outputs" derivation))
+  (using ((executable : :string) (derivation : :string))
+    (def command (list executable "--query" "--outputs" derivation))
   (when (current-nix-process-observer) ((current-nix-process-observer) command))
   (def result
     (call-with-package-process-observation command (cut run-nix-process <> #f)))
@@ -253,7 +260,7 @@
          ;; outputs. A single registered output can be returned constructively.
          (and (= (length outputs) 1)
               (nix-store-path-valid? executable (car outputs))
-              (car outputs)))))
+              (car outputs))))))
 
 (def (agentic-ai-lab-nix-realize (executable : :string) (derivation : :string))
   (or (registered-single-output executable derivation)

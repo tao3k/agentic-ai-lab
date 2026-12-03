@@ -46,10 +46,9 @@
 ;;; Metadata pruning is used only while deriving child profiles. It removes
 ;;; fields that must be recomputed for the child, while leaving unrelated
 ;;; policy annotations untouched.
-(def (agentic-ai-lab-sandbox-profile-object-metadata-without/rev (metadata : :list)
-                                                           (keys : :list)
-                                                           (result-rev : :list))
-  (fold
+(def (agentic-ai-lab-sandbox-profile-object-metadata-without/rev metadata keys result-rev)
+  (using ((metadata : :list) (keys : :list) (result-rev : :list))
+    (fold
    (lambda (entry result)
      (if (and (pair? entry)
               (agentic-ai-lab-sandbox-profile-object-metadata-key?
@@ -58,7 +57,7 @@
        result
        (cons entry result)))
    result-rev
-   metadata))
+   metadata)))
 
 (def (agentic-ai-lab-sandbox-profile-object-metadata-without (metadata : :list) (keys : :list))
   (reverse

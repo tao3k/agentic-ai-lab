@@ -126,30 +126,32 @@
         (.ref envelope 'requested-effects)
         (.ref envelope 'allowed-effects)))
 
-(def (invariant-receipt (name : :symbol) (satisfied : :boolean) (reason : :string))
-  (let (reason-value reason)
+(def (invariant-receipt name satisfied reason)
+  (using ((name : :symbol) (satisfied : :boolean) (reason : :string))
+    (let (reason-value reason)
     (.o (kind 'agentic-ai-lab-ai-security-invariant-evidence)
         (invariant name)
         (satisfied? satisfied)
-        (reason reason-value))))
+        (reason reason-value)))))
 
 (def (invariant-identity invariant) => :list
   (list (.ref invariant 'invariant)
         (.ref invariant 'satisfied?)
         (.ref invariant 'reason)))
 
-(def (failed-invariants (invariants : :list))
-  (filter-map
+(def (failed-invariants invariants)
+  (using (invariants : :list)
+    (filter-map
    (lambda (invariant)
      (and (not (.ref invariant 'satisfied?))
           (.ref invariant 'invariant)))
-   invariants))
+   invariants)))
 
-(def (described-invariant (name : :symbol) (accepted? : :boolean)
-                          (accepted-reason : :string) (rejected-reason : :string))
-  (invariant-receipt name
+(def (described-invariant name accepted? accepted-reason rejected-reason)
+  (using ((name : :symbol) (accepted? : :boolean) (accepted-reason : :string) (rejected-reason : :string))
+    (invariant-receipt name
                      accepted?
-                     (if accepted? accepted-reason rejected-reason)))
+                     (if accepted? accepted-reason rejected-reason))))
 
 ;;; Reference transition: evaluate the full invariant set and return an auditable denial or acceptance receipt.
 (def (agentic-ai-lab-ai-security-reference-transition envelope policy)

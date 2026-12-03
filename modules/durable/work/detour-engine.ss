@@ -90,10 +90,11 @@
         #t #f)))
    (else #f)))
 
-(def (monotonic-min-nat parent-val overlay-val (default-val : :integer))
-  (let* ((p (if (and (exact-integer? parent-val) (>= parent-val 0)) parent-val default-val))
+(def (monotonic-min-nat parent-val overlay-val default-val)
+  (using (default-val : :integer)
+    (let* ((p (if (and (exact-integer? parent-val) (>= parent-val 0)) parent-val default-val))
          (o (if (and (exact-integer? overlay-val) (>= overlay-val 0)) overlay-val #f)))
-    (if o (min p o) p)))
+    (if o (min p o) p))))
 
 (.defmethod-bundle DetourExitMethods DetourExitProtocol
   (.defmethod (reconcile-detour-exit detour exit-state anchor)

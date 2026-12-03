@@ -27,8 +27,9 @@
         :tao3k/agentic-ai-lab/modules/loop-engine/presentation
         :tao3k/agentic-ai-lab/modules/workflow/presentation)
 
-(def (agentic-ai-lab-user-config-loop-engine-only? (selected-modules : :list)) => :boolean
-  (cond
+(def (agentic-ai-lab-user-config-loop-engine-only? selected-modules)
+  (using (selected-modules : :list)
+    (cond
    ((null? selected-modules) #f)
    (else
     (if (let loop ((modules selected-modules))
@@ -39,21 +40,23 @@
             (loop (cdr modules)))
            (else #f)))
       #t
-      #f))))
+      #f)))))
 
-(def (agentic-ai-lab-user-config-workflow-cicd-focused-selection? (selection :~ yuanxu-user-module-selection?)) => :boolean
-  (if (or (agentic-ai-lab-user-module-selection-workflow-cicd-check-map selection)
+(def (agentic-ai-lab-user-config-workflow-cicd-focused-selection? selection)
+  (using (selection :~ yuanxu-user-module-selection?)
+    (if (or (agentic-ai-lab-user-module-selection-workflow-cicd-check-map selection)
           (eq? (car (yuanxu-user-module-selection-key selection)) 'sandbox))
     #t
-    #f))
+    #f)))
 
-(def (agentic-ai-lab-user-config-workflow-cicd-focused? (selected-modules : :list)) => :boolean
-  (if (and (ormap agentic-ai-lab-user-module-selection-workflow-cicd-check-map
+(def (agentic-ai-lab-user-config-workflow-cicd-focused? selected-modules)
+  (using (selected-modules : :list)
+    (if (and (ormap agentic-ai-lab-user-module-selection-workflow-cicd-check-map
                   selected-modules)
            (andmap agentic-ai-lab-user-config-workflow-cicd-focused-selection?
                    selected-modules))
     #t
-    #f))
+    #f)))
 
 ;; Engineering note: mixed-module presentation remains in the facade because it
 ;; is the public compatibility shape joining sandbox, session, workflow, and loop

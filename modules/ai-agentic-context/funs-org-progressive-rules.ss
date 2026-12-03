@@ -32,22 +32,25 @@
         agentic-ai-lab-ai-agentic-context-ast-auto-repair
         agentic-ai-lab-ai-agentic-context-repair-org)
 
-(def (utf8-slice (bytes :- :u8vector) (start :- :fixnum) (end :- :fixnum)) => :string
-  (utf8->string (subu8vector bytes start end)))
+(def (utf8-slice bytes start end)
+  (using ((bytes :- :u8vector) (start :- :fixnum) (end :- :fixnum))
+    (utf8->string (subu8vector bytes start end))))
 
-(def (opt-ref opts (key : :symbol) default)
-  (if (and (object? opts) (.slot? opts key))
+(def (opt-ref opts key default)
+  (using (key : :symbol)
+    (if (and (object? opts) (.slot? opts key))
     (.ref opts key)
-    default))
+    default)))
 
-(def (split-csv-symbols (text : :string)) => :list
-  (if (string-empty? (string-trim text))
+(def (split-csv-symbols text)
+  (using (text : :string)
+    (if (string-empty? (string-trim text))
     '()
     (filter-map
      (lambda (part)
        (let ((s (string-trim part)))
          (and (not (string-empty? s)) (string->symbol s))))
-     (string-split text #\,))))
+     (string-split text #\,)))))
 
 (def (org-facet-spec? v) => :boolean
   (if (agentic-ai-lab-ai-agentic-context-org-facet-spec-shape? v) #t #f))
@@ -68,14 +71,16 @@
       (error "Invalid OrgFacetSpec declaration" facet-id))
     spec))
 
-(def (upsert-facet-spec (specs : :list) (new-spec :~ org-facet-spec?)) => :list
-  (let ((fid (.ref new-spec 'facet-id)))
+(def (upsert-facet-spec specs new-spec)
+  (using ((specs : :list) (new-spec :~ org-facet-spec?))
+    (let ((fid (.ref new-spec 'facet-id)))
     (if (find (lambda (s) (eq? (.ref s 'facet-id) fid)) specs)
       (map (lambda (s) (if (eq? (.ref s 'facet-id) fid) new-spec s)) specs)
-      (append specs (list new-spec)))))
+      (append specs (list new-spec))))))
 
-(def (parse-facet-form (fid : :symbol) (clauses : :list))
-  (let ((triggers '())
+(def (parse-facet-form fid clauses)
+  (using ((fid : :symbol) (clauses : :list))
+    (let ((triggers '())
         (implies '())
         (instruction #f))
     (for-each
@@ -97,7 +102,7 @@
      clauses)
     (unless (string? instruction)
       (error "Missing instruction in :org-progressive-rules facet" fid))
-    (make-org-facet-spec fid instruction triggers: triggers implies: implies)))
+    (make-org-facet-spec fid instruction triggers: triggers implies: implies))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 1. Declarative Project Rule Overrides (`:org-progressive-rules`)
@@ -185,8 +190,9 @@
 
 ;;; Merges headline-level `:RULE_FACET:`, `:RULE_SIGNALS:`, and `:RULE_IMPLIES:`
 ;;; properties into the active data-driven facet specification catalog.
-(def (merge-headline-facet-specs (base-specs : :list) (headlines : :list)) => :list
-  (foldl
+(def (merge-headline-facet-specs base-specs headlines)
+  (using ((base-specs : :list) (headlines : :list))
+    (foldl
    (lambda (h acc)
      (let* ((rf (string-trim (opt-ref h 'ruleFacet "")))
             (sigs (split-csv-symbols (opt-ref h 'ruleSignalsCsv "")))
@@ -211,12 +217,13 @@
                                  triggers: merged-triggers
                                  implies: merged-implies))))))
    base-specs
-   headlines))
+   headlines)))
 
 ;;; Builds a signal-symbol -> (list of facet-id symbols) lookup table purely from
 ;;; data-driven `OrgFacetSpec.` objects (every facet-id also self-triggers).
-(def (build-signal-index (facet-specs : :list))
-  (let ((tbl (make-hash-table-eq)))
+(def (build-signal-index facet-specs)
+  (using (facet-specs : :list)
+    (let ((tbl (make-hash-table-eq)))
     (for-each
      (lambda (spec)
        (let ((fid (.ref spec 'facet-id)))
@@ -227,7 +234,7 @@
                 (hash-put! tbl sig (append cur (list fid))))))
           (cons fid (.ref spec 'triggers)))))
      facet-specs)
-    tbl))
+    tbl)))
 
 (def (make-progressive-disclosure-bundle
       (elem-graph :~ agentic-ai-lab-ai-agentic-context-org-element-graph-shape?)

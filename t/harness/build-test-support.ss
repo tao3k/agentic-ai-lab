@@ -35,11 +35,23 @@
        (memq (car spec) '(gsc: static-include: copy:))
        #t))
 
-(def (init-target-spec? spec) => :boolean
-  (or (equal? spec "init")
-      (and (pair? spec)
-           (pair? (cdr spec))
-           (equal? (cadr spec) "init"))))
+(def (parent-owned-target-spec? spec) => :boolean
+  (let ((name (cond
+                ((string? spec) spec)
+                ((and (pair? spec) (pair? (cdr spec)) (string? (cadr spec)))
+                 (cadr spec))
+                (else #f))))
+    (if (and name
+             (or (member name
+                         '("init"
+                           "t/yanxu/interface"
+                           "t/fixtures/opentofu/opentofu-rounds"
+                           "t/qualification/testing/native-progress-admission"
+                           "user-interface/config"
+                           "user-interface/custom/my-module/interface"))
+                 (string-prefix? "user-interface/profiles/" name)
+                 (string-prefix? "user-interface/scenarios/" name)))
+      #t #f)))
 
 ;; Partition a topologically ordered buildspec into bounded concurrent waves
 ;; without splitting gsc:/static-include:/copy: prefixes from their owner spec.
@@ -59,18 +71,18 @@
                (if (submodule-prefix-spec? item) count (+ count 1))
                waves))))))
 
-;; Split spec around the root "init" target (if present) so "init" compiles in
-;; the parent process where tao3k/agentic-ai-lab/init is already loaded, while
-;; all other targets compile concurrently in a clean-heap worker process.
-(def (split-around-init (targets : :list))
-  (let loop ((rest targets) (before '()))
+;; Separate parent-owned init targets ("init", "t/yanxu/interface") from the
+;; clean-heap worker spec so the worker never re-expands init.ss cold while
+;; every other module compiles concurrently in bounded waves.
+(def (partition-worker-and-parent-targets (targets : :list))
+  (let loop ((rest targets) (worker '()) (parent '()))
     (cond
       ((null? rest)
-       (values (reverse before) #f '()))
-      ((init-target-spec? (car rest))
-       (values (reverse before) (car rest) (cdr rest)))
+       (values (reverse worker) (reverse parent)))
+      ((parent-owned-target-spec? (car rest))
+       (loop (cdr rest) worker (cons (car rest) parent)))
       (else
-       (loop (cdr rest) (cons (car rest) before))))))
+       (loop (cdr rest) (cons (car rest) worker) parent)))))
 
 ;; Run concurrent std/make waves in a clean Gerbil process (~18MB baseline
 ;; instead of the ~421MB Yuanxu discovery heap), reclaiming __module-registry
@@ -145,9 +157,14 @@
       (.get tests std-make-spec)))
   ;; Release source-expansion contexts from .for-files before compiling.
   (prune-compiler-caches! baseline-keys)
-  (let-values (((before-init init-entry after-init) (split-around-init spec)))
-    (compile-waves-clean! root before-init "pre")
-    (when init-entry
-      (make (list init-entry) srcdir: root)
-      (prune-compiler-caches! baseline-keys))
-    (compile-waves-clean! root after-init "post")))
+  (let-values (((worker-targets parent-targets)
+                (partition-worker-and-parent-targets spec)))
+    (compile-waves-clean! root worker-targets "pre")
+    ;; Targets that own or directly import init.ss compile last in the parent
+    ;; (where init.ss is already loaded in baseline-keys) after all worker
+    ;; prerequisites are compiled on disk.
+    (for-each
+      (lambda (wave)
+        (make wave srcdir: root)
+        (prune-compiler-caches! baseline-keys))
+      (partition-build-waves parent-targets 8))))

@@ -18,8 +18,9 @@
 (def (text? value) => :boolean (if (and (string? value) (> (string-length value) 0)) #t #f))
 (def (natural? value) => :boolean
   (if (and (integer? value) (exact? value) (>= value 0)) #t #f))
-(def (slots? value (names : :list)) => :boolean
-  (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f))
+(def (slots? value names)
+  (using (names : :list)
+    (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f)))
 
 (def (revision-shape? value) => :boolean
   (if (and (slots? value '(kind identity subject-identity scope-identity

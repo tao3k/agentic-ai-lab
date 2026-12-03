@@ -27,8 +27,9 @@
     #t
     #f))
 
-(def (standard-resolution-admitted-members? items expected-count (index :~ hash-table?)) => :boolean
-  (if (and (exact-integer? expected-count)
+(def (standard-resolution-admitted-members? items expected-count index)
+  (using (index :~ hash-table?)
+    (if (and (exact-integer? expected-count)
            (>= expected-count 0)
            (let loop ((rest items) (count 0))
              (cond
@@ -42,7 +43,7 @@
               ((null? rest) (= count expected-count))
               (else #f))))
     #t
-    #f))
+    #f)))
 
 (def (standard-resolution-admitted-bundle
       catalog-value (root-identities-value : :list) edition-values edition-count-value

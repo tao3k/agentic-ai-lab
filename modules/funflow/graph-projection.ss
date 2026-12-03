@@ -84,17 +84,19 @@
 ;;; Boundary: funflow check map names is the policy-visible edge for policy
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (yuanxu-funflow-check-map-names (check-maps : :list))
-  (cond
+(def (yuanxu-funflow-check-map-names check-maps)
+  (using (check-maps :- :list)
+    (cond
    ((null? check-maps) '())
    (else
     (cons (yuanxu-cicd-check-map-name (car check-maps))
-          (yuanxu-funflow-check-map-names (cdr check-maps))))))
+          (yuanxu-funflow-check-map-names (cdr check-maps)))))))
 
 ;;; `funflow-cicd` requires at least one declared pipeline/check-map. Plain
 ;;; non-Funflow refs remain valid but explicitly outside Funflow ownership.
-(def (yuanxu-funflow-workflow-agreement-diagnostics workflow-ref (check-maps : :list)) => :list
-  (cond
+(def (yuanxu-funflow-workflow-agreement-diagnostics workflow-ref check-maps)
+  (using (check-maps : :list)
+    (cond
    ((and (eq? workflow-ref 'funflow-cicd)
          (null? check-maps))
     (list
@@ -102,17 +104,18 @@
       (field 'workflow-ref)
       (code 'missing-funflow-workflow-pipeline)
       (workflow-ref workflow-ref))))
-   (else '())))
+   (else '()))))
 
-(def (yuanxu-funflow-workflow-agreement-summary (check-maps : :list)) => :list
-  (yuanxu-product-field-rows
+(def (yuanxu-funflow-workflow-agreement-summary check-maps)
+  (using (check-maps : :list)
+    (yuanxu-product-field-rows
    (pipeline-count (length check-maps))
    (pipeline-names (map yuanxu-cicd-check-map-name check-maps))
    (functional-dag-rows
     (map (lambda (check-map)
            (yuanxu-funflow-functional-dag->alist
             (yuanxu-funflow-check-map->functional-dag check-map)))
-         check-maps))))
+         check-maps)))))
 
 ;;; The agreement is report-only data that lets loop-engine handoff receipts
 ;;; prove whether a workflow ref is backed by a Funflow-owned pipeline.
@@ -238,36 +241,40 @@
   (projector yuanxu-funflow-composition-step->alist)
   (error-message "funflow composition step projection requires a list"))
 
-(def (yuanxu-funflow-edge-endpoint-summary/rev (edges : :list) (sources-rev : :list) (targets-rev : :list))
-  (if (null? edges)
+(def (yuanxu-funflow-edge-endpoint-summary/rev edges sources-rev targets-rev)
+  (using ((edges :- :list) (sources-rev :- :list) (targets-rev :- :list))
+    (if (null? edges)
     (cons (reverse sources-rev) (reverse targets-rev))
     (yuanxu-funflow-edge-endpoint-summary/rev
      (cdr edges)
      (cons (.ref (car edges) 'from) sources-rev)
-     (cons (.ref (car edges) 'to) targets-rev))))
+     (cons (.ref (car edges) 'to) targets-rev)))))
 
-(def (yuanxu-funflow-edge-endpoint-summary (edges : :list)) => :list
-  (let (summary
+(def (yuanxu-funflow-edge-endpoint-summary edges)
+  (using (edges : :list)
+    (let (summary
         (yuanxu-funflow-edge-endpoint-summary/rev edges '() '()))
     (list
      (cons 'sources (car summary))
-     (cons 'targets (cdr summary)))))
+     (cons 'targets (cdr summary))))))
 
-(def (yuanxu-funflow-nodes-not-in (nodes : :list) (blocked-nodes : :list))
-  (cond
+(def (yuanxu-funflow-nodes-not-in nodes blocked-nodes)
+  (using ((nodes :- :list) (blocked-nodes :- :list))
+    (cond
    ((null? nodes) '())
    ((yuanxu-cicd-symbol-member? (car nodes) blocked-nodes)
     (yuanxu-funflow-nodes-not-in (cdr nodes) blocked-nodes))
    (else
     (cons (car nodes)
-          (yuanxu-funflow-nodes-not-in (cdr nodes) blocked-nodes)))))
+          (yuanxu-funflow-nodes-not-in (cdr nodes) blocked-nodes))))))
 
-(def (yuanxu-funflow-dependency-edge->dag-edge (edge : :list))
-  (yuanxu-funflow-dag-edge
+(def (yuanxu-funflow-dependency-edge->dag-edge edge)
+  (using (edge : :list)
+    (yuanxu-funflow-dag-edge
    (yuanxu-cicd-alist-ref edge 'from #f)
    (yuanxu-cicd-alist-ref edge 'to #f)
    (yuanxu-product-field-rows
-    (source 'workflow-cicd-dependency-graph))))
+    (source 'workflow-cicd-dependency-graph)))))
 
 (def (yuanxu-funflow-dependency-edges->dag-edges edges)
   (cond
@@ -278,17 +285,19 @@
    (else
     (error "funflow dependency edges must be a list" edges))))
 
-(def (yuanxu-funflow-node->composition-step (node : :symbol))
-  (yuanxu-funflow-composition-step
+(def (yuanxu-funflow-node->composition-step node)
+  (using (node : :symbol)
+    (yuanxu-funflow-composition-step
    'arrow-node
    node
    #f
    #f
    (yuanxu-product-field-rows
-    (source 'funflow-functional-kernel))))
+    (source 'funflow-functional-kernel)))))
 
-(def (yuanxu-funflow-edge->composition-step (edge :~ yuanxu-funflow-dag-edge?))
-  (yuanxu-funflow-composition-step
+(def (yuanxu-funflow-edge->composition-step edge)
+  (using (edge :~ yuanxu-funflow-dag-edge?)
+    (yuanxu-funflow-composition-step
    'kleisli-bind
    #f
    (.ref edge 'from)
@@ -296,29 +305,32 @@
    (yuanxu-product-field-rows
     (source 'funflow-functional-kernel)
     (edge-composition-style
-     (.ref edge 'composition-style)))))
+     (.ref edge 'composition-style))))))
 
-(def (yuanxu-funflow-node-composition-steps/rev (nodes : :list) (steps-rev : :list))
-  (if (null? nodes)
+(def (yuanxu-funflow-node-composition-steps/rev nodes steps-rev)
+  (using ((nodes :- :list) (steps-rev :- :list))
+    (if (null? nodes)
     steps-rev
     (yuanxu-funflow-node-composition-steps/rev
      (cdr nodes)
      (cons (yuanxu-funflow-node->composition-step (car nodes))
-           steps-rev))))
+           steps-rev)))))
 
-(def (yuanxu-funflow-edge-composition-steps/rev (edges : :list) (steps-rev : :list))
-  (if (null? edges)
+(def (yuanxu-funflow-edge-composition-steps/rev edges steps-rev)
+  (using ((edges :- :list) (steps-rev :- :list))
+    (if (null? edges)
     steps-rev
     (yuanxu-funflow-edge-composition-steps/rev
      (cdr edges)
      (cons (yuanxu-funflow-edge->composition-step (car edges))
-           steps-rev))))
+           steps-rev)))))
 
-(def (yuanxu-funflow-dag-composition-steps (nodes : :list) (edges : :list)) => :list
-  (reverse
+(def (yuanxu-funflow-dag-composition-steps nodes edges)
+  (using ((nodes : :list) (edges : :list))
+    (reverse
    (yuanxu-funflow-edge-composition-steps/rev
     edges
-    (yuanxu-funflow-node-composition-steps/rev nodes '()))))
+    (yuanxu-funflow-node-composition-steps/rev nodes '())))))
 
 ;; : (-> YuanxuFunflowFunctionalDag Alist)
 (defpoo-final-projection
@@ -474,8 +486,9 @@
   (yuanxu-funflow-check-map->functional-dag
    (yuanxu-funflow-poo-pipeline->check-map pipeline)))
 
-(def (yuanxu-funflow-source-map-rows (flow-name : :symbol) stages) => :list
-  (cond
+(def (yuanxu-funflow-source-map-rows flow-name stages)
+  (using (flow-name : :symbol)
+    (cond
    ((null? stages) '())
    ((pair? stages)
     (cons
@@ -485,10 +498,11 @@
       (path (list 'use-module 'funflow flow-name (car stages))))
      (yuanxu-funflow-source-map-rows flow-name (cdr stages))))
    (else
-    (error "funflow normalized-flow stages must be a list" stages))))
+    (error "funflow normalized-flow stages must be a list" stages)))))
 
-(def (yuanxu-funflow-functional-dag->normalized-flow dag (metadata : :list))
-  (yuanxu-funflow-require
+(def (yuanxu-funflow-functional-dag->normalized-flow dag metadata)
+  (using (metadata : :list)
+    (yuanxu-funflow-require
    "funflow normalized-flow requires a functional DAG"
    (yuanxu-funflow-functional-dag? dag)
    dag)
@@ -510,7 +524,7 @@
       (cons 'metadata metadata)
       (cons 'diagnostics (.ref dag 'diagnostics))
       (cons 'valid? (.ref dag 'valid?))
-      (cons 'runtime-executed #f)))))
+      (cons 'runtime-executed #f))))))
 
 (def (yuanxu-funflow-check-map->normalized-flow check-map)
   (let* ((dag (yuanxu-funflow-check-map->functional-dag check-map))

@@ -98,11 +98,12 @@
         all-checklists-done?: (= cdone ctotal)
         dag)))
 
-(def (index-list (items : :list))
-  (let loop ((rest items) (i 0) (acc '()))
+(def (index-list items)
+  (using (items : :list)
+    (let loop ((rest items) (i 0) (acc '()))
     (if (null? rest)
       (reverse acc)
-      (loop (cdr rest) (+ i 1) (cons (list 1 i) acc)))))
+      (loop (cdr rest) (+ i 1) (cons (list 1 i) acc))))))
 
 (def (run-ascent-work-rules (task-id : :string) root-done? dag-valid? dag-complete?
                             all-checklists-done? no-open-blockers? no-open-invariants?
@@ -314,15 +315,18 @@
 ;;; Fenced Durable Journal Operations (Pure Engine)
 ;;; ---------------------------------------------------------------------------
 
-(def (cas-journal-key (task-id : :string) node-id) => :string
-  (string-append "orchestrator:cas:" task-id ":"
-                 (if (symbol? node-id) (symbol->string node-id) node-id)))
+(def (cas-journal-key task-id node-id)
+  (using (task-id : :string)
+    (string-append "orchestrator:cas:" task-id ":"
+                 (if (symbol? node-id) (symbol->string node-id) node-id))))
 
-(def (archive-journal-key (task-id : :string)) => :string
-  (string-append "orchestrator:archive:" task-id))
+(def (archive-journal-key task-id)
+  (using (task-id : :string)
+    (string-append "orchestrator:archive:" task-id)))
 
-(def (reopen-journal-key (task-id : :string)) => :string
-  (string-append "orchestrator:reopen:" task-id))
+(def (reopen-journal-key task-id)
+  (using (task-id : :string)
+    (string-append "orchestrator:reopen:" task-id)))
 
 (def (durable-work-record-cas! journal (task-id : :string) node-id (fingerprint : :string) result-digest)
   (let* ((key (cas-journal-key task-id node-id))

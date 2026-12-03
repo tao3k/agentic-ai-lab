@@ -24,11 +24,12 @@
         agentic-ai-lab-session-agent-param-contract->alist
         agentic-ai-lab-session-agent-param-contracts->alists)
 
-(def (agentic-ai-lab-session-agent-param-slot (object :~ object?) (key : :symbol) default)
-  (with-catch
+(def (agentic-ai-lab-session-agent-param-slot object key default)
+  (using ((object :~ object?) (key : :symbol))
+    (with-catch
    (lambda (_failure) default)
    (lambda ()
-     (.ref object key))))
+     (.ref object key)))))
 
 ;;; Boundary: agent-param field rows preserve the session parameter projection
 ;;; shape used by agent graph and policy receipts.

@@ -109,16 +109,19 @@
 (def (adapter-store-get adapter handle)
   ((runtime-adapter-store-getter (validate RuntimeAdapterContract adapter)) handle))
 
-(def (request-id (request :~ execution-request?)) => :list
-  (list 'request (execution-request-name request) (execution-request-kind request)))
+(def (request-id request)
+  (using (request :~ execution-request?)
+    (list 'request (execution-request-name request) (execution-request-kind request))))
 
-(def (rust-request-id (request :~ execution-request?)) => :list
-  (list 'rust-request (execution-request-name request) (execution-request-kind request)))
+(def (rust-request-id request)
+  (using (request :~ execution-request?)
+    (list 'rust-request (execution-request-name request) (execution-request-kind request))))
 
-(def (rust-artifact-handle (request :~ execution-request?)) => :list
-  (list 'rust-artifact
+(def (rust-artifact-handle request)
+  (using (request :~ execution-request?)
+    (list 'rust-artifact
         (execution-request-plan-id request)
-        (execution-request-node-id request)))
+        (execution-request-node-id request))))
 
 ;;; The envelope is intentionally alist-shaped so Rust can deserialize the same
 ;;; data without understanding Gerbil structs.
@@ -135,42 +138,48 @@
           (cons 'node-id (execution-request-node-id request))
           (cons 'frontier (execution-request-frontier request)))))
 
-(def (request-only-submit (request :~ execution-request?))
-  (make-adapter-result (request-id request) 'requested request #f #f))
+(def (request-only-submit request)
+  (using (request :~ execution-request?)
+    (make-adapter-result (request-id request) 'requested request #f #f)))
 
 (def (request-only-fetch request-id)
   (make-adapter-result request-id 'requested #f #f #f))
 
-(def (request-only-store-put (request :~ execution-request?))
-  (make-adapter-result (request-id request) 'requested request #f #f))
+(def (request-only-store-put request)
+  (using (request :~ execution-request?)
+    (make-adapter-result (request-id request) 'requested request #f #f)))
 
 (def (request-only-store-get handle)
   (make-adapter-result (list 'store-get handle) 'requested #f handle #f))
 
-(def (rust-submit (request :~ execution-request?))
-  (make-adapter-result (rust-request-id request)
+(def (rust-submit request)
+  (using (request :~ execution-request?)
+    (make-adapter-result (rust-request-id request)
                        'submitted
                        (rust-request-envelope request)
                        (rust-artifact-handle request)
-                       #f))
+                       #f)))
 
 (def (rust-fetch request-id)
   (make-adapter-result request-id 'submitted #f #f #f))
 
-(def (rust-store-put (request :~ execution-request?))
-  (make-adapter-result (rust-request-id request)
+(def (rust-store-put request)
+  (using (request :~ execution-request?)
+    (make-adapter-result (rust-request-id request)
                        'submitted
                        (rust-request-envelope request 'store-put)
                        (rust-artifact-handle request)
-                       #f))
+                       #f)))
 
 (def (rust-store-get handle)
   (make-adapter-result (list 'rust-store-get handle) 'submitted #f handle #f))
 
-(def (rust-command-submit command (request :~ execution-request?))
-  ((.get command-adapter invocation runtime-command-result)
-   command (rust-request-envelope request)))
+(def (rust-command-submit command request)
+  (using (request :~ execution-request?)
+    ((.get command-adapter invocation runtime-command-result)
+   command (rust-request-envelope request))))
 
-(def (rust-command-store-put command (request :~ execution-request?))
-  ((.get command-adapter invocation runtime-command-result)
-   command (rust-request-envelope request 'store-put)))
+(def (rust-command-store-put command request)
+  (using (request :~ execution-request?)
+    ((.get command-adapter invocation runtime-command-result)
+   command (rust-request-envelope request 'store-put))))

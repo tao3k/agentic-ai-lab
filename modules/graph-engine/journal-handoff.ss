@@ -24,10 +24,11 @@
         plan-trunk-journal-handoff
         project-recovered-trunk-receipt)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
 (.def JournalHandoffIntent.
   kind: 'agentic-ai-lab.graph-engine.journal-handoff-intent.v1
@@ -36,8 +37,9 @@
 (.def DurableTrunkRecoveryReceipt.
   kind: 'agentic-ai-lab.graph-engine.durable-trunk-recovery.v1)
 
-(def (inert-task-descriptor (t :~ object?))
-  (.o (task-id := (.ref t 'task-id))
+(def (inert-task-descriptor t)
+  (using (t :~ object?)
+    (.o (task-id := (.ref t 'task-id))
       (obligation-id := (.ref t 'obligation-id))
       (produces-evidence-id := (.ref t 'produces-evidence-id))
       (input := (.ref t 'input))
@@ -50,19 +52,21 @@
       (effect-class := (opt-ref t 'effect-class 'pure-cas))
       (env-digest := (opt-ref t 'env-digest "sha256:default-env"))
       (idempotency-key := (opt-ref t 'idempotency-key #f))
-      (idempotency-commits := (opt-ref t 'idempotency-commits '()))))
+      (idempotency-commits := (opt-ref t 'idempotency-commits '())))))
 
-(def (inert-evidence (ev :~ object?))
-  (.o (evidence-id := (.ref ev 'evidence-id))
+(def (inert-evidence ev)
+  (using (ev :~ object?)
+    (.o (evidence-id := (.ref ev 'evidence-id))
       (payload := (.ref ev 'payload))
       (cut := (.ref ev 'cut))
       (premise-ids := (opt-ref ev 'premise-ids '()))
       (origin-tier := (opt-ref ev 'origin-tier 'observed-fact))
       (endorsed? := (opt-ref ev 'endorsed? #t))
-      (retracted? := (opt-ref ev 'retracted? #f))))
+      (retracted? := (opt-ref ev 'retracted? #f)))))
 
-(def (inert-obligation (ob :~ object?))
-  (.o (obligation-id := (.ref ob 'obligation-id))
+(def (inert-obligation ob)
+  (using (ob :~ object?)
+    (.o (obligation-id := (.ref ob 'obligation-id))
       (title := (opt-ref ob 'title ""))
       (required-evidence-ids := (opt-ref ob 'required-evidence-ids '()))
       (depends-on := (opt-ref ob 'depends-on '()))
@@ -70,24 +74,27 @@
       (premise-ids := (opt-ref ob 'premise-ids '()))
       (min-trust-role := (opt-ref ob 'min-trust-role 'observed-fact))
       (org-node-id := (opt-ref ob 'org-node-id #f))
-      (disclosure-floor := (opt-ref ob 'disclosure-floor 2))))
+      (disclosure-floor := (opt-ref ob 'disclosure-floor 2)))))
 
-(def (inert-hypothesis (h :~ object?))
-  (.o (hypothesis-id := (.ref h 'hypothesis-id))
+(def (inert-hypothesis h)
+  (using (h :~ object?)
+    (.o (hypothesis-id := (.ref h 'hypothesis-id))
       (claim := (.ref h 'claim))
       (supporting-evidence-ids := (opt-ref h 'supporting-evidence-ids '()))
       (contradicting-evidence-ids := (opt-ref h 'contradicting-evidence-ids '()))
       (active-defeaters := (opt-ref h 'active-defeaters '()))
-      (open-questions := (opt-ref h 'open-questions '()))))
+      (open-questions := (opt-ref h 'open-questions '())))))
 
-(def (inert-envelope (env :~ object?))
-  (.o (owner-id := (.ref env 'owner-id))
+(def (inert-envelope env)
+  (using (env :~ object?)
+    (.o (owner-id := (.ref env 'owner-id))
       (allowed-caps := (.ref env 'allowed-caps))
       (denied-caps := (.ref env 'denied-caps))
-      (egress-allowed? := (.ref env 'egress-allowed?))))
+      (egress-allowed? := (.ref env 'egress-allowed?)))))
 
-(def (inert-branch (b :~ object?))
-  (.o (branch-id := (.ref b 'branch-id))
+(def (inert-branch b)
+  (using (b :~ object?)
+    (.o (branch-id := (.ref b 'branch-id))
       (branch-kind := (.ref b 'branch-kind))
       (trunk-id := (.ref b 'trunk-id))
       (serving-apex-id := (.ref b 'serving-apex-id))
@@ -100,10 +107,11 @@
       (can-finalize-trunk? := #f)
       (status := (.ref b 'status))
       (attempt-id := (.ref (.ref b 'delegation-token) 'attempt-id))
-      (envelope := (inert-envelope (.ref b 'capability-envelope)))))
+      (envelope := (inert-envelope (.ref b 'capability-envelope))))))
 
-(def (inert-contribution (c :~ object?))
-  (.o (branch-id := (.ref c 'branch-id))
+(def (inert-contribution c)
+  (using (c :~ object?)
+    (.o (branch-id := (.ref c 'branch-id))
       (branch-kind := (.ref c 'branch-kind))
       (serving-apex-id := (.ref c 'serving-apex-id))
       (target-obligation-id := (.ref c 'target-obligation-id))
@@ -116,7 +124,7 @@
       (hypotheses := (map inert-hypothesis (opt-ref c 'hypotheses '())))
       (counterexample-core := (opt-ref c 'counterexample-core '()))
       (declass-cert := (if (boolean? (.ref c 'declass-cert)) (.ref c 'declass-cert) #t))
-      (summary := (opt-ref c 'summary ""))))
+      (summary := (opt-ref c 'summary "")))))
 
 (def (inert-apex-receipt r)
   (and r
@@ -161,25 +169,28 @@
         (apex-status := (.ref trunk 'apex-status))
         (apex-receipt := (inert-apex-receipt (.ref trunk 'apex-receipt))))))
 
-(def (rehydrate-envelope (ie :~ object?))
-  (make-capability-envelope
+(def (rehydrate-envelope ie)
+  (using (ie :~ object?)
+    (make-capability-envelope
    (.ref ie 'owner-id)
    allowed-caps: (.ref ie 'allowed-caps)
    denied-caps: (.ref ie 'denied-caps)
-   egress-allowed?: (.ref ie 'egress-allowed?)))
+   egress-allowed?: (.ref ie 'egress-allowed?))))
 
-(def (rehydrate-evidence (ie :~ object?))
-  (make-evidence-fact
+(def (rehydrate-evidence ie)
+  (using (ie :~ object?)
+    (make-evidence-fact
    (.ref ie 'evidence-id)
    (.ref ie 'payload)
    cut: (.ref ie 'cut)
    premise-ids: (.ref ie 'premise-ids)
    origin-tier: (.ref ie 'origin-tier)
    endorsed?: (.ref ie 'endorsed?)
-   retracted?: (.ref ie 'retracted?)))
+   retracted?: (.ref ie 'retracted?))))
 
-(def (rehydrate-obligation (io :~ object?))
-  (make-obligation
+(def (rehydrate-obligation io)
+  (using (io :~ object?)
+    (make-obligation
    (.ref io 'obligation-id)
    title: (.ref io 'title)
    required-evidence-ids: (.ref io 'required-evidence-ids)
@@ -188,20 +199,22 @@
    premise-ids: (.ref io 'premise-ids)
    min-trust-role: (opt-ref io 'min-trust-role 'observed-fact)
    org-node-id: (opt-ref io 'org-node-id #f)
-   disclosure-floor: (opt-ref io 'disclosure-floor 2)))
+   disclosure-floor: (opt-ref io 'disclosure-floor 2))))
 
-(def (rehydrate-hypothesis (ih :~ object?))
-  (make-hypothesis
+(def (rehydrate-hypothesis ih)
+  (using (ih :~ object?)
+    (make-hypothesis
    (.ref ih 'hypothesis-id)
    (.ref ih 'claim)
    supporting-evidence-ids: (.ref ih 'supporting-evidence-ids)
    contradicting-evidence-ids: (.ref ih 'contradicting-evidence-ids)
    active-defeaters: (.ref ih 'active-defeaters)
-   open-questions: (.ref ih 'open-questions)))
+   open-questions: (.ref ih 'open-questions))))
 
-(def (lookup-flow registry (task-id : :string))
-  (let ((pair (and (list? registry) (assoc task-id registry))))
-    (and pair (cdr pair))))
+(def (lookup-flow registry task-id)
+  (using (task-id : :string)
+    (let ((pair (and (list? registry) (assoc task-id registry))))
+    (and pair (cdr pair)))))
 
 ;;; Rehydrate a live `ContextTrunk.` from an inert POO snapshot, rebinding
 ;;; pure FunFlow task flows by `task-id` from `task-flow-registry`.

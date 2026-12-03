@@ -64,21 +64,23 @@
 ;;; Computes full transitive ancestor dependency map (`pid -> list of transitive
 ;;; ancestor pids`) over `:AFTER:` / `:DEPENDS_ON:` edges using native
 ;;; `gerbil-ascent` fixed-point reachability (Lean 4 Slice 75).
-(def (compute-transitive-dep-ancestors (direct-deps-alist : :list))
-  (let ((anc-tbl (make-hash-table))
+(def (compute-transitive-dep-ancestors direct-deps-alist)
+  (using (direct-deps-alist : :list)
+    (let ((anc-tbl (make-hash-table))
         (id->idx (make-hash-table))
         (idx->id-rev '())
         (next-idx 1)
         (edge-rows-rev '()))
-    (def (intern! (s :- :string)) => :fixnum
-      (let ((hit (hash-get id->idx s)))
+    (def (intern! s)
+      (using (s :- :string)
+        (let ((hit (hash-get id->idx s)))
         (if (fixnum? hit)
           (fx+ hit 0)
           (let ((i next-idx))
             (hash-put! id->idx s i)
             (set! idx->id-rev (cons s idx->id-rev))
             (set! next-idx (fx+ next-idx 1))
-            (fx+ i 0)))))
+            (fx+ i 0))))))
     (for-each
      (lambda (entry)
        (let ((c (car entry))
@@ -112,7 +114,7 @@
                  (aid (vector-ref idx->id (fx- (cadr r) 1))))
              (hash-put! anc-tbl cid (cons aid (or (hash-get anc-tbl cid) '())))))
          rows)))
-    anc-tbl))
+    anc-tbl)))
 
 (.def OrgCompiledContextGraph.
   (kind := 'agentic-ai-lab.graph-engine.org-compiled-context-graph.v1)
@@ -210,14 +212,9 @@
         (error "Org document declares file import but no source-resolver was supplied"
                canonical-entry norm))))))
 
-(def (admit-org-element-graph org-input
-                              (graph-id : :string)
-                              (source-id : :string)
-                              (generation : :fixnum)
-                              catalog
-                              source-resolver
-                              (extra-contract-definitions : :list))
-  (cond
+(def (admit-org-element-graph org-input graph-id source-id generation catalog source-resolver extra-contract-definitions)
+  (using ((graph-id : :string) (source-id : :string) (generation : :fixnum) (extra-contract-definitions : :list))
+    (cond
    ((org-import-graph? org-input)
     (unless (.ref org-input 'contracts-passed?)
       (error "OrgImportGraph did not pass contract confirmation" (.ref org-input 'entry-path)))
@@ -271,7 +268,7 @@
          #f))))
    (else
     (error "org-context->obligation-graph expects OrgImportGraph, OrgElementGraph, active OrgSource cuts, or Org text"
-           org-input))))
+           org-input)))))
 
 
 (def (org-context->obligation-graph

@@ -112,10 +112,11 @@
 
 ;;; Path construction is separated from event shape so nested subflow receipts
 ;;; can be replayed without flattening away hierarchy.
-(def (receipt->audit-events-at (rcpt : receipt) (path : :list)) => :list
-  (let-values (((events _event-count _adapter-request-count)
+(def (receipt->audit-events-at rcpt path)
+  (using ((rcpt : receipt) (path : :list))
+    (let-values (((events _event-count _adapter-request-count)
                 (receipt-audit-summary-at rcpt path '() 0 0)))
-    (reverse events)))
+    (reverse events))))
 
 ;;; Audit events are intentionally small alists: they describe control-plane
 ;;; decisions, not application payloads.
@@ -141,20 +142,19 @@
 ;;; Intent: recursively collect child event streams in child ordinal order.
 ;;; The ordinal path is the replay cursor; it remains stable even if task names
 ;;; repeat inside nested flows.
-(def (receipt-values/tail (vals : :list) (tail : :list)) => :list
-  (append vals tail))
+(def (receipt-values/tail vals tail)
+  (using ((vals : :list) (tail : :list))
+    (append vals tail)))
 
-(def (receipt-audit-summary (rcpt : receipt))
-  (let-values (((events event-count adapter-request-count)
+(def (receipt-audit-summary rcpt)
+  (using (rcpt : receipt)
+    (let-values (((events event-count adapter-request-count)
                 (receipt-audit-summary-at rcpt '() '() 0 0)))
-    (values (reverse events) event-count adapter-request-count)))
+    (values (reverse events) event-count adapter-request-count))))
 
-(def (receipt-audit-summary-at (rcpt : receipt)
-                               (path : :list)
-                               (events : :list)
-                               (event-count : :fixnum)
-                               (adapter-request-count : :fixnum))
-  (using (rcpt :- receipt)
+(def (receipt-audit-summary-at rcpt path events event-count adapter-request-count)
+  (using ((rcpt : receipt) (path : :list) (events : :list) (event-count : :fixnum) (adapter-request-count : :fixnum))
+    (using (rcpt :- receipt)
     (receipt-children-audit-summary
      (receipt-children rcpt)
      path
@@ -162,15 +162,11 @@
      (cons (receipt->audit-event rcpt path) events)
      (fx+ event-count 1)
      (fx+ adapter-request-count
-          (if (receipt-request-id rcpt) 1 0)))))
+          (if (receipt-request-id rcpt) 1 0))))))
 
-(def (receipt-children-audit-summary (children : :list)
-                                     (parent-path : :list)
-                                     (ordinal : :fixnum)
-                                     (events : :list)
-                                     (event-count : :fixnum)
-                                     (adapter-request-count : :fixnum))
-  (if (null? children)
+(def (receipt-children-audit-summary children parent-path ordinal events event-count adapter-request-count)
+  (using ((children :- :list) (parent-path :- :list) (ordinal : :fixnum) (events :- :list) (event-count : :fixnum) (adapter-request-count : :fixnum))
+    (if (null? children)
     (values events event-count adapter-request-count)
     (let-values (((child-events child-event-count child-adapter-request-count)
                   (receipt-audit-summary-at
@@ -184,22 +180,24 @@
                                       (fx+ ordinal 1)
                                       child-events
                                       child-event-count
-                                      child-adapter-request-count))))
+                                      child-adapter-request-count)))))
 
 ;;; Boundary: receipt list event count is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (receipt-list-event-count (receipts : :list)) => :fixnum
-  (if (null? receipts)
+(def (receipt-list-event-count receipts)
+  (using (receipts :- :list)
+    (if (null? receipts)
     0
     (fx+ (receipt-event-count (car receipts))
-         (receipt-list-event-count (cdr receipts)))))
+         (receipt-list-event-count (cdr receipts))))))
 
 ;;; Boundary: receipt list adapter request count is the policy-visible edge for
 ;;; core behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (receipt-list-adapter-request-count (receipts : :list)) => :fixnum
-  (if (null? receipts)
+(def (receipt-list-adapter-request-count receipts)
+  (using (receipts :- :list)
+    (if (null? receipts)
     0
     (fx+ (receipt-adapter-request-count (car receipts))
-         (receipt-list-adapter-request-count (cdr receipts)))))
+         (receipt-list-adapter-request-count (cdr receipts))))))

@@ -62,13 +62,15 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
-(def (first-failing (results : :list))
-  (find (lambda (r) (not (.ref r 'admitted?))) results))
+(def (first-failing results)
+  (using (results : :list)
+    (find (lambda (r) (not (.ref r 'admitted?))) results)))
 
 (.def ReconcileStepResult.
   kind: 'agentic-ai-lab.loop-engine.reconcile-step-result.v1
@@ -83,11 +85,13 @@
 (.def FixedPointReport.
   kind: 'agentic-ai-lab.loop-engine.fixed-point-report.v1)
 
-(def (proposal-denied (reason : :symbol))
-  (.o (admitted? := #f) (reason) (action-authorized? := #f)))
+(def (proposal-denied reason)
+  (using (reason : :symbol)
+    (.o (admitted? := #f) (reason) (action-authorized? := #f))))
 
-(def (proposal-admitted (reason : :symbol) (proposal-kind : :symbol))
-  (.o (admitted? := #t) (reason) (proposal-kind) (action-authorized? := #f)))
+(def (proposal-admitted reason proposal-kind)
+  (using ((reason : :symbol) (proposal-kind : :symbol))
+    (.o (admitted? := #t) (reason) (proposal-kind) (action-authorized? := #f))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 1. Typed Oracle Proposal Constructors (Zero Raw ReAct Tool Calls!)
@@ -330,8 +334,9 @@
 ;;; 2. Single Incremental Reconciliation Step (`reconcile-once`)
 ;;; ---------------------------------------------------------------------------
 
-(def (seal-reconcile-capsule (graph :~ obligation-graph?) (mode : :symbol) detail)
-  (let* ((cut-str (string-append "cut-" (number->string (.ref graph 'cut))))
+(def (seal-reconcile-capsule graph mode detail)
+  (using ((graph :~ obligation-graph?) (mode : :symbol))
+    (let* ((cut-str (string-append "cut-" (number->string (.ref graph 'cut))))
          (bytes (string-append "* RECONCILE " (.ref graph 'graph-id) " " cut-str "\n"))
          (journal (list (list 'graph-id (.ref graph 'graph-id))
                         (list 'cut cut-str)
@@ -347,7 +352,7 @@
         (commitment := commit)
         (replay)
         (llm-calls-used := 0)
-        (action-authorized? := #f))))
+        (action-authorized? := #f)))))
 
 (def (reconcile-once
       graph

@@ -109,8 +109,9 @@
   (yuanxu-contract-value-type
    'Boolean agentic-ai-lab-session-policy-boolean? 'Boolean))
 
-(def (agentic-ai-lab-session-tool-grant-slot-contract (key : :symbol) (slot : :symbol) value-type)
-  (yuanxu-contract-slot key slot value-type #t '()))
+(def (agentic-ai-lab-session-tool-grant-slot-contract key slot value-type)
+  (using ((key : :symbol) (slot : :symbol))
+    (yuanxu-contract-slot key slot value-type #t '())))
 
 (def AgenticAILabSessionToolGrantKindSlot
   (agentic-ai-lab-session-tool-grant-slot-contract

@@ -85,8 +85,9 @@
 ;;; Boundary: store task adapter dispatch is the policy-visible edge for
 ;;; workflow behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (store-task-adapter-dispatch (task :~ task?))
-  (cond
+(def (store-task-adapter-dispatch task)
+  (using (task :~ task?)
+    (cond
    ((task-store-put? task) 'store-put)
    ((task-store-get? task) 'store-get)
    (else
@@ -95,7 +96,7 @@
      'unsupported-store-operation
      "unsupported store operation"
      (list (cons 'task (task-name task))
-           (cons 'operation (task-store-operation task)))))))
+           (cons 'operation (task-store-operation task))))))))
 
 ;; : (-> Unit TaskFamilyDescriptor)
 (def store-task-family-descriptor
@@ -116,13 +117,15 @@
 ;;; Boundary: capabilities with is the policy-visible edge for workflow
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (store-values/tail (vals : :list) (tail : :list))
-  (foldr cons tail vals))
+(def (store-values/tail vals tail)
+  (using ((vals : :list) (tail : :list))
+    (foldr cons tail vals)))
 
-(def (capabilities-with (capability-set : :list) (capability : :symbol))
-  (if (memq capability capability-set)
+(def (capabilities-with capability-set capability)
+  (using ((capability-set : :list) (capability : :symbol))
+    (if (memq capability capability-set)
     capability-set
-    (store-values/tail capability-set (list capability))))
+    (store-values/tail capability-set (list capability)))))
 
 (def (store-enable-strategy strategy)
   (make-strategy (strategy-name strategy)
@@ -151,11 +154,12 @@
 ;;; Boundary: store option is the policy-visible edge for workflow behavior,
 ;;; keeping validation, lookup, or projection responsibilities centralized for
 ;;; callers.
-(def (store-option (options : :list) (key : :symbol) default)
-  (let (entry (assoc key options))
+(def (store-option options key default)
+  (using ((options : :list) (key : :symbol))
+    (let (entry (assoc key options))
     (if entry
       (cdr entry)
-      default)))
+      default))))
 
 ;;; Boundary: make store run config is the policy-visible edge for workflow
 ;;; behavior, keeping validation, lookup, or projection responsibilities

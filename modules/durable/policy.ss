@@ -93,45 +93,52 @@
   transparent: #t
   final: #t)
 
-(def (agentic-ai-lab-durable-option (options : :list) (key : :symbol) default-value)
-  (let (entry (assoc key options))
-    (if entry (cdr entry) default-value)))
+(def (agentic-ai-lab-durable-option options key default-value)
+  (using ((options : :list) (key : :symbol))
+    (let (entry (assoc key options))
+    (if entry (cdr entry) default-value))))
 
-(def (agentic-ai-lab-durable-reverse-onto (vals : :list) (tail : :list)) => :list
-  (if (null? vals)
+(def (agentic-ai-lab-durable-reverse-onto vals tail)
+  (using ((vals :- :list) (tail :- :list))
+    (if (null? vals)
     tail
     (agentic-ai-lab-durable-reverse-onto
      (cdr vals)
-     (cons (car vals) tail))))
+     (cons (car vals) tail)))))
 
-(def (agentic-ai-lab-durable-require (message : :string) condition value)
-  (if condition
+(def (agentic-ai-lab-durable-require message condition value)
+  (using (message : :string)
+    (if condition
     value
-    (error message value)))
+    (error message value))))
 
-(def (agentic-ai-lab-durable-every? (predicate : :procedure) (vals : :list)) => :boolean
-  (cond
+(def (agentic-ai-lab-durable-every? predicate vals)
+  (using ((predicate : :procedure) (vals :- :list))
+    (cond
    ((null? vals) #t)
    ((predicate (car vals))
     (agentic-ai-lab-durable-every? predicate (cdr vals)))
-   (else #f)))
+   (else #f))))
 
-(def (agentic-ai-lab-durable-member? value (vals : :list)) => :boolean
-  (if (member value vals) #t #f))
+(def (agentic-ai-lab-durable-member? value vals)
+  (using (vals : :list)
+    (if (member value vals) #t #f)))
 
 (def (agentic-ai-lab-durable-symbol-list? vals) => :boolean
   (if (and (list? vals)
            (agentic-ai-lab-durable-every? symbol? vals))
     #t #f))
 
-(def (agentic-ai-lab-durable-slot object (key : :symbol) default-value)
-  (if (and (object? object) (.slot? object key))
+(def (agentic-ai-lab-durable-slot object key default-value)
+  (using (key : :symbol)
+    (if (and (object? object) (.slot? object key))
     (.ref object key)
-    default-value))
+    default-value)))
 
-(def (agentic-ai-lab-durable-identity-ref (identity : :list) (key : :symbol) default-value)
-  (let (entry (assoc key identity))
-    (if entry (cdr entry) default-value)))
+(def (agentic-ai-lab-durable-identity-ref identity key default-value)
+  (using ((identity : :list) (key : :symbol))
+    (let (entry (assoc key identity))
+    (if entry (cdr entry) default-value))))
 
 ;;; Diagnostics are fixed internal records; callers use
 ;;; `agentic-ai-lab-durable-policy-diagnostic->alist` at the ABI boundary.
@@ -277,11 +284,9 @@
 (def (agentic-ai-lab-durable-policy-scope-ref policy)
   (agentic-ai-lab-durable-slot policy 'durable-scope-ref #f))
 
-(def (agentic-ai-lab-durable-policy-required-symbol-diagnostics policy
-                                                           (slot : :symbol)
-                                                           (code : :symbol)
-                                                           value) => :list
-  (cond
+(def (agentic-ai-lab-durable-policy-required-symbol-diagnostics policy slot code value)
+  (using ((slot : :symbol) (code : :symbol))
+    (cond
    ((not value)
     (list
      (agentic-ai-lab-durable-policy-diagnostic
@@ -301,7 +306,7 @@
       (list (cons 'policy (agentic-ai-lab-durable-policy-name policy))
             (cons 'value value)
             (cons 'expected 'symbol)
-            (cons 'recoverable? #t)))))))
+            (cons 'recoverable? #t))))))))
 
 (def (agentic-ai-lab-durable-policy-action-class-diagnostics policy) => :list
   (let (action-classes

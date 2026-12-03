@@ -22,7 +22,8 @@
 
 ;;; D2 is the output syntax. Only serialize admitted derived rows;
 ;;; this projection neither repeats graph traversal nor writes files.
-(def (quoted value (port : :port)) (write (if (symbol? value) (symbol->string value) value) port))
+(def (quoted value port) (using (port : :port)
+    (write (if (symbol? value) (symbol->string value) value) port)))
 (def (row<? a b) => :boolean
   (string<? (call-with-output-string "" (lambda (p) (write a p)))
             (call-with-output-string "" (lambda (p) (write b p)))))

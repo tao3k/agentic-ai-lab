@@ -125,8 +125,9 @@
            (diagnostics := #f)
            (document-digest := (digest (list 'agent-org-doc.v1 canonical-path effective-text))))))))
 
-(def (org-headline-todo-type-map (elem-graph :~ object?))
-  (let ((tbl (make-hash-table)))
+(def (org-headline-todo-type-map elem-graph)
+  (using (elem-graph :~ object?)
+    (let ((tbl (make-hash-table)))
     (for-each
      (lambda (n)
        (let ((p (yuanxu-graph-node-payload n)))
@@ -135,10 +136,11 @@
              (unless (string-empty? pid)
                (hash-put! tbl pid (opt-ref p 'todoType "")))))))
      (yuanxu-graph-nodes (.ref elem-graph 'graph)))
-    tbl))
+    tbl)))
 
-(def (org-headline-discharge-receipt-map (elem-graph :~ object?))
-  (let ((tbl (make-hash-table)))
+(def (org-headline-discharge-receipt-map elem-graph)
+  (using (elem-graph :~ object?)
+    (let ((tbl (make-hash-table)))
     (for-each
      (lambda (n)
        (let ((p (yuanxu-graph-node-payload n)))
@@ -147,24 +149,20 @@
              (unless (string-empty? pid)
                (hash-put! tbl pid (string-trim (opt-ref p 'dischargeReceipt ""))))))))
      (yuanxu-graph-nodes (.ref elem-graph 'graph)))
-    tbl))
+    tbl)))
 
-(def (org-entry-imported-receipt-map (elem-graph :~ object?) (canonical-entry : :string))
-  (let* ((all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes (.ref elem-graph 'graph))))
+(def (org-entry-imported-receipt-map elem-graph canonical-entry)
+  (using ((elem-graph :~ object?) (canonical-entry : :string))
+    (let* ((all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes (.ref elem-graph 'graph))))
          (headlines (filter (lambda (n) (eq? (.ref n 'label) 'OrgHeadline)) all-nodes))
          (att-tbl (extract-entry-imported-attestations headlines canonical-entry))
          (out (make-hash-table)))
     (hash-for-each (lambda (oid meta) (hash-put! out oid (caddr meta))) att-tbl)
-    out))
+    out)))
 
-(def (audit-agent-org-mutation-downgrades
-      (proposer-role : :symbol)
-      (canonical-entry : :string)
-      before-ig after-ig
-      (before-og :~ object?) (after-og :~ object?)
-      (before-elem-graph :~ object?) (after-elem-graph :~ object?)
-      (after-frontier :~ object?)) => :list
-  (let ((proposer-rank (evidence-authority-rank proposer-role))
+(def (audit-agent-org-mutation-downgrades proposer-role canonical-entry before-ig after-ig before-og after-og before-elem-graph after-elem-graph after-frontier)
+  (using ((proposer-role : :symbol) (canonical-entry : :string) (before-og :~ object?) (after-og :~ object?) (before-elem-graph :~ object?) (after-elem-graph :~ object?) (after-frontier :~ object?))
+    (let ((proposer-rank (evidence-authority-rank proposer-role))
         (user-rank (evidence-authority-rank 'user-intent))
         (violations '())
         (after-by-id (make-hash-table))
@@ -256,7 +254,7 @@
                    (set! violations
                      (cons (list 'disclosure-floor-downgrade-blocked oid before-floor after-floor) violations)))))))))
      (.ref before-og 'obligations))
-    (reverse violations)))
+    (reverse violations))))
 
 ;;; Verifies exact content identity between an already-compiled
 ;;; `OrgCompiledContextGraph.` and `(canonical-path, entry-text)` so callers
@@ -269,13 +267,9 @@
              (and entry (equal? (cdr entry) entry-text))))
     #t #f))
 
-(def (admission-receipt-matches-after-text?
-      adm
-      (canonical-path : :string)
-      (after-org-text : :string)
-      (evidence : :list)
-      (extra-contract-definitions : :list)) => :boolean
-  (if (and (agent-org-admission-receipt? adm)
+(def (admission-receipt-matches-after-text? adm canonical-path after-org-text evidence extra-contract-definitions)
+  (using ((canonical-path : :string) (after-org-text : :string) (evidence : :list) (extra-contract-definitions : :list))
+    (if (and (agent-org-admission-receipt? adm)
            (eq? (.ref adm 'accepted?) #t)
            (null? extra-contract-definitions)
            (equal? (.ref adm 'source-path) canonical-path)
@@ -285,7 +279,7 @@
              (and (compiled-graph-matches-entry-text? ccg canonical-path after-org-text)
                   (equal? (opt-ref ccg 'caller-evidence (.ref (.ref ccg 'obligation-graph) 'evidence))
                           evidence))))
-    #t #f))
+    #t #f)))
 
 ;;; Admits an Agent-proposed modification `(before-org-text -> after-org-text)`
 ;;; enforcing universal Org Contract confirmation AND Slice 62's monotonic

@@ -22,13 +22,15 @@
         agentic-ai-lab-session-registry-receipt-entries
         agentic-ai-lab-session-registry-receipt->alist)
 
-(def (agentic-ai-lab-session-registry-policy-ref (summaries : :list) (key : :symbol) default)
-  (let (entry (assoc key summaries))
-    (if entry (cdr entry) default)))
+(def (agentic-ai-lab-session-registry-policy-ref summaries key default)
+  (using ((summaries : :list) (key : :symbol))
+    (let (entry (assoc key summaries))
+    (if entry (cdr entry) default))))
 
-(def (agentic-ai-lab-session-registry-alist-ref row (key : :symbol) default)
-  (let (entry (and (list? row) (assoc key row)))
-    (if entry (cdr entry) default)))
+(def (agentic-ai-lab-session-registry-alist-ref row key default)
+  (using (key : :symbol)
+    (let (entry (and (list? row) (assoc key row)))
+    (if entry (cdr entry) default))))
 
 ;;; Boundary: registry callers construct explicit field pairs; this function
 ;;; preserves their order without introducing a syntax-only row language.
@@ -36,8 +38,9 @@
 (def (agentic-ai-lab-session-registry-field-rows . rows)
   rows)
 
-(def (agentic-ai-lab-session-registry-durable-policy-ref (policy-summaries : :list))
-  (let (durable-summary
+(def (agentic-ai-lab-session-registry-durable-policy-ref policy-summaries)
+  (using (policy-summaries : :list)
+    (let (durable-summary
         (agentic-ai-lab-session-registry-policy-ref
          policy-summaries
          'durable
@@ -45,15 +48,16 @@
     (agentic-ai-lab-session-registry-alist-ref
      durable-summary
      'policy-id
-     #f)))
+     #f))))
 
-(def (agentic-ai-lab-session-registry-entry-summary (entries : :list)) => :list
-  (list
+(def (agentic-ai-lab-session-registry-entry-summary entries)
+  (using (entries : :list)
+    (list
    (map agentic-ai-lab-session-registry-entry-session-id entries)
    (filter-map
     (lambda (entry)
       (agentic-ai-lab-session-alist-ref entry 'durable-policy-ref #f))
-    entries)))
+    entries))))
 
 ;;; Boundary: registry entries preserve parent/child session identity and
 ;;; allowed communication refs for later lookup policy.

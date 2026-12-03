@@ -4,7 +4,8 @@
 
 (export agentic-ai-lab-opentofu-cty->schema)
 
-(def (nullable (schema : :list)) => :list `((anyOf . (((type . "null")) ,schema))))
+(def (nullable schema) (using (schema : :list)
+    `((anyOf . (((type . "null")) ,schema)))))
 
 ;; cty is a different source format, not another JSON Schema evaluator.
 (def (agentic-ai-lab-opentofu-cty->schema type)

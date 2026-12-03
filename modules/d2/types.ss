@@ -4,8 +4,9 @@
 (import (only-in :clan/poo/object .ref .slot? object?)
         (only-in :clan/poo/type Type. define-type))
 (export D2ScopeContract d2-diagram?)
-(def (has-slots? value (slots : :list)) => :boolean
-  (if (and (object? value) (andmap (lambda (slot) (.slot? value slot)) slots)) #t #f))
+(def (has-slots? value slots)
+  (using (slots : :list)
+    (if (and (object? value) (andmap (lambda (slot) (.slot? value slot)) slots)) #t #f)))
 (def (node? value) => :boolean
   (if (and (has-slots? value '(identity label kind))
            (symbol? (.ref value 'identity)) (string? (.ref value 'label))

@@ -307,8 +307,9 @@
 ;;       A three-part topology summary: agent ids, parent/output edge pairs, and
 ;;       durable policy refs.
 ;;     %
-(def (agentic-ai-lab-session-agent-node-topology-summary (nodes : :list))
-  (let loop ((remaining-nodes nodes)
+(def (agentic-ai-lab-session-agent-node-topology-summary nodes)
+  (using (nodes : :list)
+    (let loop ((remaining-nodes nodes)
              (agent-ids-rev '())
              (edge-pairs-rev '())
              (durable-policy-refs-rev '()))
@@ -326,26 +327,31 @@
                      (agentic-ai-lab-session-agent-node-output-session-ref node))
                edge-pairs-rev)
          (cons (agentic-ai-lab-session-agent-node-durable-policy-ref node)
-               durable-policy-refs-rev))))))
+               durable-policy-refs-rev)))))))
 
-(def (agentic-ai-lab-session-agent-node-ids (nodes : :list))
-  (car (agentic-ai-lab-session-agent-node-topology-summary nodes)))
+(def (agentic-ai-lab-session-agent-node-ids nodes)
+  (using (nodes : :list)
+    (car (agentic-ai-lab-session-agent-node-topology-summary nodes))))
 
-(def (agentic-ai-lab-session-agent-node-edge-pairs (nodes : :list))
-  (cadr (agentic-ai-lab-session-agent-node-topology-summary nodes)))
+(def (agentic-ai-lab-session-agent-node-edge-pairs nodes)
+  (using (nodes : :list)
+    (cadr (agentic-ai-lab-session-agent-node-topology-summary nodes))))
 
-(def (agentic-ai-lab-session-agent-node-durable-policy-refs (nodes : :list))
-  (caddr (agentic-ai-lab-session-agent-node-topology-summary nodes)))
+(def (agentic-ai-lab-session-agent-node-durable-policy-refs nodes)
+  (using (nodes : :list)
+    (caddr (agentic-ai-lab-session-agent-node-topology-summary nodes))))
 
-(def (agentic-ai-lab-session-agent-graph-session-summary (sessions : :list)) => :pair
-  (cons (map agentic-ai-lab-session-id sessions)
-        (length sessions)))
+(def (agentic-ai-lab-session-agent-graph-session-summary sessions)
+  (using (sessions : :list)
+    (cons (map agentic-ai-lab-session-id sessions)
+        (length sessions))))
 
-(def (agentic-ai-lab-session-agent-graph-metadata-ref metadata (key : :symbol) default-value)
-  (if (list? metadata)
+(def (agentic-ai-lab-session-agent-graph-metadata-ref metadata key default-value)
+  (using (key : :symbol)
+    (if (list? metadata)
     (let (entry (assoc key metadata))
       (if entry (cdr entry) default-value))
-    default-value))
+    default-value)))
 
 ;; : (-> Alist [PooSessionCommunicationChannelReceipt])
 (def (agentic-ai-lab-session-agent-graph-metadata-channel-receipts metadata)
@@ -354,8 +360,9 @@
    'communication-channel-receipts
    '()))
 
-(def (agentic-ai-lab-session-agent-channel-receipt-authorized? receipt (agent-ids : :list)) => :boolean
-  (let* ((row
+(def (agentic-ai-lab-session-agent-channel-receipt-authorized? receipt agent-ids)
+  (using (agent-ids : :list)
+    (let* ((row
           (and
            (agentic-ai-lab-session-communication-channel-receipt? receipt)
            (agentic-ai-lab-session-communication-channel-receipt->alist receipt)))
@@ -371,17 +378,18 @@
          (or (memq source-agent-id agent-ids)
              (memq target-agent-id agent-ids)))
       #t
-      #f)))
+      #f))))
 
-(def (agentic-ai-lab-session-agent-channel-receipts-authorized? receipts (agent-ids : :list)) => :boolean
-  (if (and
+(def (agentic-ai-lab-session-agent-channel-receipts-authorized? receipts agent-ids)
+  (using (agent-ids : :list)
+    (if (and
        (pair? receipts)
        (andmap
         (lambda (receipt)
           (agentic-ai-lab-session-agent-channel-receipt-authorized? receipt agent-ids))
         receipts))
     #t
-    #f))
+    #f)))
 
 ;;; Boundary: session agent graphs join nodes, registry, and communication
 ;;; receipts without sharing mutable runtime context.

@@ -194,13 +194,15 @@
 (def (standard-positive? value) => :boolean
   (if (and (standard-natural? value) (> value 0)) #t #f))
 
-(def (standard-has-slots? value (slots : :list)) => :boolean
-  (if (and (object? value)
-       (yuanxu-all? (lambda (slot) (.slot? value slot)) slots)) #t #f))
+(def (standard-has-slots? value slots)
+  (using (slots : :list)
+    (if (and (object? value)
+       (yuanxu-all? (lambda (slot) (.slot? value slot)) slots)) #t #f)))
 
-(def (standard-kind? value (kind : :symbol) (slots : :list)) => :boolean
-  (if (and (standard-has-slots? value (cons 'kind slots))
-       (eq? (.ref value 'kind) kind)) #t #f))
+(def (standard-kind? value kind slots)
+  (using ((kind : :symbol) (slots : :list))
+    (if (and (standard-has-slots? value (cons 'kind slots))
+       (eq? (.ref value 'kind) kind)) #t #f)))
 
 (def (standard-text-list? value) => :boolean
   (if (yuanxu-list-of? agentic-ai-lab-standard-text? value) #t #f))
@@ -211,8 +213,9 @@
 ;;; Validate list elements and the declared cardinality in one traversal.
 ;;; Large Standard catalogs must not rescan the same spine merely to compare
 ;;; a cached count with `length`.
-(def (standard-list-of-count? (predicate : :procedure) value expected-count) => :boolean
-  (if (and (standard-natural? expected-count)
+(def (standard-list-of-count? predicate value expected-count)
+  (using (predicate : :procedure)
+    (if (and (standard-natural? expected-count)
        (let loop ((rest value) (count 0))
          (cond
           ((pair? rest)
@@ -220,7 +223,7 @@
                 (predicate (car rest))
                 (loop (cdr rest) (+ count 1))))
           ((null? rest) (= count expected-count))
-          (else #f)))) #t #f))
+          (else #f)))) #t #f)))
 
 (def (agentic-ai-lab-standard-family-shape? value) => :boolean
   (if (and (standard-kind?

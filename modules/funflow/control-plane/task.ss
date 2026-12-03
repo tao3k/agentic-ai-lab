@@ -222,11 +222,12 @@
 ;;; Boundary: find task family is the policy-visible edge for core behavior,
 ;;; keeping validation, lookup, or projection responsibilities centralized for
 ;;; callers.
-(def (find-task-family (kind : :symbol) (descriptors : :list))
-  (cond
+(def (find-task-family kind descriptors)
+  (using ((kind : :symbol) (descriptors :- :list))
+    (cond
    ((null? descriptors) #f)
    ((eq? kind (task-family-name (car descriptors))) (car descriptors))
-   (else (find-task-family kind (cdr descriptors)))))
+   (else (find-task-family kind (cdr descriptors))))))
 
 ;;; Boundary: task family for kind in is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities

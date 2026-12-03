@@ -37,14 +37,15 @@
 (def (utf8-slice (bytes : :u8vector) (start : :fixnum) (end : :fixnum)) => :string
   (utf8->string (subu8vector bytes start end)))
 
-(def (count-lines (text : :string)) => :fixnum
-  (let ((len (string-length text)))
+(def (count-lines text)
+  (using (text : :string)
+    (let ((len (string-length text)))
     (if (fxzero? len) 0
       (let loop ((i 0) (n 1))
         (cond
          ((fx= i len) (if (char=? (string-ref text (fx- len 1)) #\newline) (fx- n 1) n))
          ((char=? (string-ref text i) #\newline) (loop (fx+ i 1) (fx+ n 1)))
-         (else (loop (fx+ i 1) n)))))))
+         (else (loop (fx+ i 1) n))))))))
 
 (def (split-csv text)
   (if (not (string? text)) '()
@@ -58,17 +59,20 @@
           (loop (cdr chars) '() (if (string-empty? s) acc (cons s acc)))))
        (else (loop (cdr chars) (cons (car chars) cur) acc))))))
 
-(def (timestamp-part record (key : :string))
-  (let (vals (org-source-element-field record key))
-    (and (pair? vals) (null? (cdr vals)) (string->number (car vals)))))
+(def (timestamp-part record key)
+  (using (key : :string)
+    (let (vals (org-source-element-field record key))
+    (and (pair? vals) (null? (cdr vals)) (string->number (car vals))))))
 
-(def (timestamp-epoch timestamp (offset-minutes : :fixnum))
-  (let ((year (timestamp-part timestamp "year"))
+(def (timestamp-epoch timestamp offset-minutes)
+  (using (offset-minutes : :fixnum)
+    (let ((year (timestamp-part timestamp "year"))
         (month (timestamp-part timestamp "month"))
         (day (timestamp-part timestamp "day"))
         (hour (or (timestamp-part timestamp "hour") 0))
         (minute (or (timestamp-part timestamp "minute") 0)))
-    (def (leaps (y :- :fixnum)) => :fixnum (fx- (fx+ (fxquotient y 4) (fxquotient y 400)) (fxquotient y 100)))
+    (def (leaps y) (using (y :- :fixnum)
+        (fx- (fx+ (fxquotient y 4) (fxquotient y 400)) (fxquotient y 100))))
     (and (not (org-source-element-field timestamp "range-separator"))
          (not (org-source-element-field timestamp "time-range-separator"))
          (andmap exact-integer? (list year month day hour minute))
@@ -83,7 +87,7 @@
                                   (- (leaps (- year 1)) (leaps 1969))
                                   before-month (- day 1)))
                       (* 3600 hour) (* 60 minute))
-                   (* 60 offset-minutes)))))))
+                   (* 60 offset-minutes))))))))
 
 (def (normalize-checkbox raw)
   (cond
@@ -121,14 +125,15 @@
           (loop (fx+ i 1))
           (if (fx> i 1) i 1))))))
 
-(def (enclosing-headline-record (record :~ object?) (by-id :~ hash-table?))
-  (let loop ((pid (.ref record 'parent)))
+(def (enclosing-headline-record record by-id)
+  (using ((record :~ object?) (by-id :~ hash-table?))
+    (let loop ((pid (.ref record 'parent)))
     (and pid
          (let (p (hash-get by-id pid))
            (and p
                 (if (member (.ref p 'kind) '("headline" "inlinetask"))
                   p
-                  (loop (.ref p 'parent))))))))
+                  (loop (.ref p 'parent)))))))))
 
 
 ;;; ---------------------------------------------------------------------------
@@ -149,15 +154,17 @@
         (edge-order '())
         (deferred-links '())
         (collected-texts '()))
-    (def (add-node! (id :- :string) payload)
-      (unless (hash-get node-table id)
+    (def (add-node! id payload)
+      (using (id :- :string)
+        (unless (hash-get node-table id)
         (hash-put! node-table id (yuanxu-graph-node id payload))
-        (set! node-order (cons id node-order))))
-    (def (add-edge! (from :- :string) (to :- :string) (kind :- :symbol))
-      (let (k (list from to kind))
+        (set! node-order (cons id node-order)))))
+    (def (add-edge! from to kind)
+      (using ((from :- :string) (to :- :string) (kind :- :symbol))
+        (let (k (list from to kind))
         (unless (hash-get edge-table k)
           (hash-put! edge-table k (yuanxu-graph-edge from to kind))
-          (set! edge-order (cons k edge-order)))))
+          (set! edge-order (cons k edge-order))))))
     (for-each
      (lambda (src)
        (let* ((sid (string-copy (.ref src 'identity)))

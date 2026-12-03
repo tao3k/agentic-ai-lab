@@ -30,11 +30,13 @@
       (cons key (cond ((eq? key 'observed) (copy-instant value))
                       ((string? value) (string-copy value)) (else value)))))
     '(kind phase cause ticket policy generation policy-digest end observed epoch deadline-monotonic sample-monotonic))))
-(def (with-client-lock (client : clock-client) (operation : :procedure))
-  (mutex-lock! (clock-client-lock client))
-  (dynamic-wind void operation (lambda () (mutex-unlock! (clock-client-lock client)))))
-(def (request host (kind : :symbol) operation)
-  (let* ((client (.ref host 'private-clock-client)) (reply (make-channel 1)))
+(def (with-client-lock client operation)
+  (using ((client : clock-client) (operation : :procedure))
+    (mutex-lock! (clock-client-lock client))
+  (dynamic-wind void operation (lambda () (mutex-unlock! (clock-client-lock client))))))
+(def (request host kind operation)
+  (using (kind : :symbol)
+    (let* ((client (.ref host 'private-clock-client)) (reply (make-channel 1)))
     ;; Phase check and mailbox admission form one short critical section.
     ;; Never hold the client lock while waiting for an owner reply.
     (with-client-lock client (lambda ()
@@ -56,7 +58,7 @@
             (error "Context owner admission full or draining" kind))))))
     (let (answer (channel-get reply 10 'clock-owner-timeout))
       (when (eq? answer 'clock-owner-timeout) (error "Clock owner request timed out" kind))
-      (if (car answer) (cadr answer) (raise (cadr answer))))))
+      (if (car answer) (cadr answer) (raise (cadr answer)))))))
 (def (policy-clock-command! host intent operation) (request host 'command (cons intent operation)))
 ;;; Policy effects are dispatched by the durable owner itself. A caller does
 ;;; not supply a compute hook capable of overriding the admitted CAS decision.
@@ -133,8 +135,9 @@
 ;; No clock lease or timer exists until this anchor succeeds. The resource has
 ;; already crossed the bootstrap boundary, so this owner must release it on
 ;; failure, including rollback of a partially written bootstrap transaction.
-(def (anchor-epoch durability (domain : :string) (origin : :integer) (tick : :real))
-  (with-catch
+(def (anchor-epoch durability domain origin tick)
+  (using ((domain : :string) (origin : :integer) (tick : :real))
+    (with-catch
     (lambda (failure)
       (when durability
         (with-catch
@@ -148,7 +151,7 @@
       (let (now (monotonic-seconds))
         (if durability
           (.call durability .anchor! durability domain origin tick now (runtime-boot-identity))
-          now)))))
+          now))))))
 
 (def (clock-loop bootstrap domain-value origin-value tick-value delay-value copies-value paused-value enabled-value ready ingress)
   (let* ((setup (call-with-values bootstrap list)) (resource (car setup)) (policy-host (cadr setup))
@@ -160,24 +163,28 @@
            (scheduled (make-hash-table)) (seen (make-hash-table))
            (pending '()) (audit '()) (received 0) (waiters '()) (fault #f) (cause 'setup)
            (paused? paused-value) (stopped? #f) (recovery '()) (timer #f) (calls 0) (clock-cap #f) (clock-observer #f))
-      (def (ticket-data (ticket : clock-ticket))
-        (let ((id-value (clock-ticket-identity ticket)) (policy-value (clock-ticket-policy ticket))
+      (def (ticket-data ticket)
+        (using (ticket : clock-ticket)
+          (let ((id-value (clock-ticket-identity ticket)) (policy-value (clock-ticket-policy ticket))
               (gen-value (clock-ticket-generation ticket)) (dg-value (clock-ticket-digest ticket))
               (end-value (clock-ticket-end ticket)) (due-value (clock-ticket-due ticket)))
           (.o kind: 'context.durable-ticket.v1 identity: id-value policy: policy-value generation: gen-value
-              digest: dg-value end: end-value due: due-value epoch: epoch-id)))
+              digest: dg-value end: end-value due: due-value epoch: epoch-id))))
       (def (data-ticket data) => clock-ticket
         (unless (equal? (.ref data 'epoch) epoch-id) (error "Old clock epoch cannot schedule current owner"))
         (make-clock-ticket (.ref data 'identity) (.ref data 'policy) (.ref data 'generation)
           (.ref data 'digest) (.ref data 'end) (.ref data 'due)))
-      (def (delivery-data (event : clock-delivery))
-        (let ((ticket-value (ticket-data (clock-delivery-ticket event)))
+      (def (delivery-data event)
+        (using (event : clock-delivery)
+          (let ((ticket-value (ticket-data (clock-delivery-ticket event)))
               (observed-value (clock-delivery-observed event)) (sample-value (clock-delivery-monotonic event)))
-          (.o kind: 'context.durable-delivery.v1 ticket: ticket-value observed: observed-value sample: sample-value)))
-      (def (begin-delivery! (event : clock-delivery))
-        (when durability (.call durability .begin! durability (clock-delivery-key event) (delivery-data event))))
-      (def (finish-delivery! (event : clock-delivery) (applied? : :boolean))
-        (when durability (.call durability .finish! durability (clock-delivery-key event) applied?)))
+          (.o kind: 'context.durable-delivery.v1 ticket: ticket-value observed: observed-value sample: sample-value))))
+      (def (begin-delivery! event)
+        (using (event : clock-delivery)
+          (when durability (.call durability .begin! durability (clock-delivery-key event) (delivery-data event)))))
+      (def (finish-delivery! event applied?)
+        (using ((event : clock-delivery) (applied? : :boolean))
+          (when durability (.call durability .finish! durability (clock-delivery-key event) applied?))))
       (def (cycle-call intent operation)
         (set! calls (+ calls 1))
         (let* ((id (if intent (.ref intent 'identity)
@@ -230,8 +237,9 @@
               (when durability (.call durability .ticket! durability (ticket-data ticket)))
               (hash-put! scheduled id ticket)
               (when enabled-value (thread-send timer ticket))))))
-      (def (process! (event : clock-delivery))
-        (let* ((ticket (clock-delivery-ticket event)) (id (clock-ticket-identity ticket))
+      (def (process! event)
+        (using (event : clock-delivery)
+          (let* ((ticket (clock-delivery-ticket event)) (id (clock-ticket-identity ticket))
                (now (observe)))
           (if (or (hash-get seen id) (and durability (.call durability .seen? durability id))) (record! 'duplicate ticket now)
             (let* ((snapshot (agentic-ai-lab-temporal-support-policy-host-registered policy-host (clock-ticket-policy ticket)))
@@ -245,7 +253,7 @@
                 (else
                   (agentic-ai-lab-temporal-support-policy-host-fire-deadline! policy-host
                     (clock-ticket-policy ticket) (clock-ticket-generation ticket) now)
-                  (hash-put! seen id #t) (when durability (.call durability .seen! durability id)) (record! 'applied ticket now)))))))
+                  (hash-put! seen id #t) (when durability (.call durability .seen! durability id)) (record! 'applied ticket now))))))))
       (def (drain!)
         (let loop ()
           (when (and (pair? pending) (not paused?) (not fault))
@@ -281,8 +289,9 @@
                            (due (filter (lambda (ticket) (<= (clock-ticket-due ticket) now)) ordered))
                            (future (filter (lambda (ticket) (> (clock-ticket-due ticket) now)) ordered)))
                       (let ((deferred '()) (halted? #f))
-                        (def (deliver! (event : clock-delivery))
-                          (let retry ()
+                        (def (deliver! event)
+                          (using (event : clock-delivery)
+                            (let retry ()
                             (unless (or halted? (ingress-offer! ingress 'control event))
                               ;; The ticket already lives in the durable journal.
                               ;; One timer retains this event while backpressured;
@@ -290,7 +299,7 @@
                               (let (signal (thread-receive 0.001 'retry))
                                 (cond ((eq? signal 'stop) (set! halted? #t))
                                       ((clock-ticket? signal) (set! deferred (cons signal deferred)))))
-                              (retry))))
+                              (retry)))))
                         (for-each (lambda (ticket)
                           (let (event (make-clock-delivery ticket (observe) now #f))
                             (deliver! event)

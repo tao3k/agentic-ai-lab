@@ -254,11 +254,12 @@
 ;;; Boundary: run config option is the policy-visible edge for core behavior,
 ;;; keeping validation, lookup, or projection responsibilities centralized for
 ;;; callers.
-(def (run-config-option (options : :list) (key : :symbol) default)
-  (let (entry (assoc key options))
+(def (run-config-option options key default)
+  (using ((options : :list) (key : :symbol))
+    (let (entry (assoc key options))
     (if entry
       (cdr entry)
-      default)))
+      default))))
 
 (def (run-config-config-requirements (config : run-config-state))
   (run-config-option (run-config-options config) 'config-requirements '()))
@@ -351,18 +352,21 @@
 ;;       ;; => ()
 ;;       ```
 ;;     %
-(def (config-requirement-alists (requirements : :list)) => :list
-  (map config-requirement->alist requirements))
+(def (config-requirement-alists requirements)
+  (using (requirements : :list)
+    (map config-requirement->alist requirements)))
 
-(def (missing-config-requirements (requirements : :list) (source : :list))
-  (filter (lambda (requirement)
+(def (missing-config-requirements requirements source)
+  (using ((requirements : :list) (source : :list))
+    (filter (lambda (requirement)
             (not (config-source-satisfies? source requirement)))
-          requirements))
+          requirements)))
 
 ;;; Literal requirements are already satisfied; file/env requirements are
 ;;; satisfied only by key presence in their source bucket.
-(def (config-source-satisfies? (source : :list) (requirement : config-requirement)) => :boolean
-  (using (requirement :- config-requirement)
+(def (config-source-satisfies? source requirement)
+  (using ((source : :list) (requirement : config-requirement))
+    (using (requirement :- config-requirement)
     (let ((source-kind (config-requirement-source requirement))
           (key (config-requirement-key requirement)))
       (if (eq? source-kind 'literal)
@@ -370,32 +374,38 @@
         (let (bucket (config-source-bucket source source-kind))
           (if (and bucket
                    (config-source-entry bucket key))
-            #t #f))))))
+            #t #f)))))))
 
 ;;; Boundary: config source ref is the policy-visible edge for core behavior,
 ;;; keeping validation, lookup, or projection responsibilities centralized for
 ;;; callers.
-(def (config-source-ref (source : :list) (source-kind : :symbol) key)
-  (let* ((bucket (config-source-bucket source source-kind))
+(def (config-source-ref source source-kind key)
+  (using ((source : :list) (source-kind : :symbol))
+    (let* ((bucket (config-source-bucket source source-kind))
          (entry (and bucket (config-source-entry bucket key))))
     (if entry
       (config-source-entry-value entry)
-      (raise-missing-config-value source-kind key))))
+      (raise-missing-config-value source-kind key)))))
 
-(def (config-source-bucket (source : :list) (source-kind : :symbol))
-  (assoc source-kind source))
+(def (config-source-bucket source source-kind)
+  (using ((source : :list) (source-kind : :symbol))
+    (assoc source-kind source)))
 
-(def (config-source-bucket-entries (bucket : :pair))
-  (cdr bucket))
+(def (config-source-bucket-entries bucket)
+  (using (bucket : :pair)
+    (cdr bucket)))
 
-(def (config-source-entry (bucket : :pair) key)
-  (assoc key (config-source-bucket-entries bucket)))
+(def (config-source-entry bucket key)
+  (using (bucket : :pair)
+    (assoc key (config-source-bucket-entries bucket))))
 
-(def (config-source-entry-value (entry : :pair))
-  (cdr entry))
+(def (config-source-entry-value entry)
+  (using (entry : :pair)
+    (cdr entry)))
 
-(def (raise-missing-config-value (source-kind : :symbol) key)
-  (raise-control-plane-failure
+(def (raise-missing-config-value source-kind key)
+  (using (source-kind : :symbol)
+    (raise-control-plane-failure
    'config
    'missing-config-keys
    "missing config key"
@@ -404,4 +414,4 @@
     (missing
      (list (config-requirement->alist
             (make-config-requirement source-kind key #f)))))
-   #t))
+   #t)))

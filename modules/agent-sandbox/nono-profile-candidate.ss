@@ -41,24 +41,28 @@
 ;;; Parsed `nono why --json` receipts become profile candidates, not runtime
 ;;; actions. JSON decoding belongs to CLI/Marlin; this module only projects the
 ;;; resulting alist into the common candidate contract.
-(def (nono-why-json-ref why (key : :symbol) default)
-  (let (entry (nono-why-json-entry why key))
+(def (nono-why-json-ref why key default)
+  (using (key : :symbol)
+    (let (entry (nono-why-json-entry why key))
     (if entry
       (nono-why-json-entry-value entry)
-      default)))
+      default))))
 
-(def (nono-why-json-entry why (key : :symbol))
-  (or (and why (assoc key why))
-      (and why (assoc (symbol->string key) why))))
+(def (nono-why-json-entry why key)
+  (using (key : :symbol)
+    (or (and why (assoc key why))
+      (and why (assoc (symbol->string key) why)))))
 
-(def (nono-why-json-entry-value (entry : :pair))
-  (cdr entry))
+(def (nono-why-json-entry-value entry)
+  (using (entry : :pair)
+    (cdr entry)))
 
-(def (nono-why-json-symbol=? value (symbol : :symbol)) => :boolean
-  (if (or (eq? value symbol)
+(def (nono-why-json-symbol=? value symbol)
+  (using (symbol : :symbol)
+    (if (or (eq? value symbol)
           (and (string? value)
                (string=? value (symbol->string symbol))))
-    #t #f))
+    #t #f)))
 
 ;;; Boundary: nono why json choice action is the policy-visible edge for
 ;;; sandbox behavior, keeping validation, lookup, or projection
@@ -77,8 +81,9 @@
     'filesystem
     'nono-why))
 
-(def (nono-why-json-choice-value why (options : :list)) => :list
-  (let* ((path (agent-sandbox-option
+(def (nono-why-json-choice-value why options)
+  (using (options : :list)
+    (let* ((path (agent-sandbox-option
                 options
                 'path
                 (nono-why-json-ref why 'path #f)))
@@ -97,7 +102,7 @@
                 (nono-why-json-ref why 'granted_path #f))
           (cons 'access (nono-why-json-ref why 'access #f))
           (cons 'source (nono-why-json-ref why 'source #f))
-          (cons 'raw why))))
+          (cons 'raw why)))))
 
 ;;; Boundary: nono why json to agent sandbox profile candidate is the policy-
 ;;; visible edge for sandbox behavior, keeping validation, lookup, or

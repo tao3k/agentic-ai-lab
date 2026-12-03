@@ -82,30 +82,35 @@
     append-communication-event
     attach-sandbox-handle))
 
-(def (agentic-ai-lab-durable-runtime-store-option (options : :list) (key : :symbol) default-value)
-  (let (entry (assoc key options))
-    (if entry (cdr entry) default-value)))
+(def (agentic-ai-lab-durable-runtime-store-option options key default-value)
+  (using ((options : :list) (key : :symbol))
+    (let (entry (assoc key options))
+    (if entry (cdr entry) default-value))))
 
-(def (agentic-ai-lab-durable-runtime-store-slot object (key : :symbol) default-value)
-  (if (and (object? object) (.slot? object key))
+(def (agentic-ai-lab-durable-runtime-store-slot object key default-value)
+  (using (key : :symbol)
+    (if (and (object? object) (.slot? object key))
     (.ref object key)
-    default-value))
+    default-value)))
 
-(def (agentic-ai-lab-durable-runtime-store-identity-ref (identity : :list) (key : :symbol) default-value)
-  (let (entry (assoc key identity))
-    (if entry (cdr entry) default-value)))
+(def (agentic-ai-lab-durable-runtime-store-identity-ref identity key default-value)
+  (using ((identity : :list) (key : :symbol))
+    (let (entry (assoc key identity))
+    (if entry (cdr entry) default-value))))
 
-(def (agentic-ai-lab-durable-runtime-store-every? (predicate : :procedure) (vals : :list)) => :boolean
-  (if (let loop ((xs vals))
+(def (agentic-ai-lab-durable-runtime-store-every? predicate vals)
+  (using ((predicate : :procedure) (vals : :list))
+    (if (let loop ((xs vals))
         (cond
          ((null? xs) #t)
          ((predicate (car xs)) (loop (cdr xs)))
          (else #f)))
     #t
-    #f))
+    #f)))
 
-(def (agentic-ai-lab-durable-runtime-store-member? value (vals : :list)) => :boolean
-  (if (member value vals) #t #f))
+(def (agentic-ai-lab-durable-runtime-store-member? value vals)
+  (using (vals : :list)
+    (if (member value vals) #t #f)))
 
 (def (agentic-ai-lab-durable-runtime-store-symbol-list? value) => :boolean
   (if (and (list? value)
@@ -113,8 +118,9 @@
     #t
     #f))
 
-(def (agentic-ai-lab-durable-runtime-store-diagnostic (code : :symbol) (slot : :symbol) (severity : :symbol) (payload : :list)) => :list
-  (list
+(def (agentic-ai-lab-durable-runtime-store-diagnostic code slot severity payload)
+  (using ((code : :symbol) (slot : :symbol) (severity : :symbol) (payload : :list))
+    (list
    (cons 'kind +agentic-ai-lab-durable-runtime-store-diagnostic-schema+)
    (cons 'schema +agentic-ai-lab-durable-runtime-store-diagnostic-schema+)
    (cons 'code code)
@@ -126,15 +132,16 @@
          (agentic-ai-lab-durable-runtime-store-option
           payload
           'recoverable?
-          #t))))
+          #t)))))
 
-(def (agentic-ai-lab-durable-runtime-store-value-diagnostic (code : :symbol) (slot : :symbol) value) => :list
-  (agentic-ai-lab-durable-runtime-store-diagnostic
+(def (agentic-ai-lab-durable-runtime-store-value-diagnostic code slot value)
+  (using ((code : :symbol) (slot : :symbol))
+    (agentic-ai-lab-durable-runtime-store-diagnostic
    code
    slot
    'error
    (list (cons 'value value)
-         (cons 'recoverable? #t))))
+         (cons 'recoverable? #t)))))
 
 ;;; Runtime store contract construction centralizes ledger and capability
 ;;; defaults before backend negotiation while keeping validation and receipt
@@ -234,11 +241,9 @@
 (def (agentic-ai-lab-durable-runtime-store-contract-name contract)
   (agentic-ai-lab-durable-runtime-store-slot contract 'runtime-store-id #f))
 
-(def (agentic-ai-lab-durable-runtime-store-required-symbol-diagnostics contract
-                                                                  (slot : :symbol)
-                                                                  (code : :symbol)
-                                                                  value) => :list
-  (cond
+(def (agentic-ai-lab-durable-runtime-store-required-symbol-diagnostics contract slot code value)
+  (using ((slot : :symbol) (code : :symbol))
+    (cond
    ((symbol? value) '())
    (else
     (list
@@ -250,7 +255,7 @@
                   (agentic-ai-lab-durable-runtime-store-contract-name contract))
             (cons 'value value)
             (cons 'expected 'symbol)
-            (cons 'recoverable? #t)))))))
+            (cons 'recoverable? #t))))))))
 
 ;; : (-> PooDurableRuntimeStoreContract [PooDurableRuntimeStoreDiagnosticRow])
 (def (agentic-ai-lab-durable-runtime-store-ledger-kind-diagnostics contract)
@@ -490,9 +495,10 @@
   transparent: #t
   final: #t)
 
-(def (agentic-ai-lab-durable-runtime-store-policy->receipt durable-policy (identity : :list))
-  (and (agentic-ai-lab-durable-policy? durable-policy)
-       (agentic-ai-lab-durable-policy->receipt durable-policy identity)))
+(def (agentic-ai-lab-durable-runtime-store-policy->receipt durable-policy identity)
+  (using (identity : :list)
+    (and (agentic-ai-lab-durable-policy? durable-policy)
+       (agentic-ai-lab-durable-policy->receipt durable-policy identity))))
 
 ;; : (-> (U #f PooDurablePolicyReceipt) (U #f PooDurablePolicyId))
 (def (agentic-ai-lab-durable-runtime-store-policy-receipt-policy-id receipt)

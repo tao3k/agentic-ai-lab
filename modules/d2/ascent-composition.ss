@@ -7,7 +7,8 @@
         (only-in :gerbil-ascent/program/api gerbil-ascent-evaluate-program)
         "config.ss")
 (export d2-compose)
-(def (optional value (slot : :symbol) fallback) (if (.slot? value slot) (.ref value slot) fallback))
+(def (optional value slot fallback) (using (slot : :symbol)
+    (if (.slot? value slot) (.ref value slot) fallback)))
 (def (d2-compose (items : :list) (links : :list) (policy D2Config))
   (def expression-values
     (apply append (map (lambda (p)
@@ -30,11 +31,12 @@
           (.ref encoding 'family) (.ref encoding 'state) (.ref encoding 'intent)))) items))
   ;; Link roles are open. A model may describe a new role through the same POO
   ;; qualities; recognized semantic roles supply defaults, not a node registry.
-  (def (meaning-rows (key : :symbol) (defaults : :list)) => :list
-    (map (lambda (l) (list (.ref l 'identity)))
+  (def (meaning-rows key defaults)
+    (using ((key : :symbol) (defaults : :list))
+      (map (lambda (l) (list (.ref l 'identity)))
       (filter (lambda (l)
         (or (member (.ref l 'role) defaults)
-            (and (.slot? l 'meaning) (optional (.ref l 'meaning) key #f)))) links)))
+            (and (.slot? l 'meaning) (optional (.ref l 'meaning) key #f)))) links))))
   (def reason-values (meaning-rows 'reason? '(basis current-cut guard)))
   (def evaluation
     (gerbil-ascent-evaluate-program
@@ -183,8 +185,10 @@
           (Item J Q Ref Glyph Family State Intent) (if (Intent) (not (eq? Intent 'check))))
         (bounds 1024 8192 16384))))
   (def rows (.ref evaluation 'rows-of))
-  (def (ids (name : :symbol)) => :list (map car (rows name)))
-  (def (option (name-value : :string) setting-value) (.o name: name-value value: setting-value))
+  (def (ids name) (using (name : :symbol)
+      (map car (rows name))))
+  (def (option name-value setting-value) (using (name-value : :string)
+      (.o name: name-value value: setting-value)))
   (.o inference: evaluation near: (rows 'Near) comparisons: (rows 'Compare) checks: (rows 'Check)
       ;; Compact a check and its terminal consequence as a causal neighborhood.
       ;; Native nested layout chooses their geometry; other graph structures

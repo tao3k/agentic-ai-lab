@@ -40,12 +40,13 @@
 (def (agentic-ai-lab-funflow-tutorial-alignment-report-kind) => :string
   "agentic-ai-lab.modules.funflow.tutorial-alignment.report.v1")
 
-(def (agentic-ai-lab-funflow-alignment-kind? value (kind : :string)) => :boolean
-  (if (and (object? value)
+(def (agentic-ai-lab-funflow-alignment-kind? value kind)
+  (using (kind : :string)
+    (if (and (object? value)
            (equal? (.ref value 'kind) kind)
            (equal? (.ref value 'schema)
                    (agentic-ai-lab-funflow-tutorial-alignment-schema)))
-    #t #f))
+    #t #f)))
 
 (def (agentic-ai-lab-funflow-tutorial-alignment-spec
       (id : :symbol)
@@ -191,9 +192,10 @@
 
 ;;; Boundary: gate proofs are report metadata, not test execution directives.
 ;;; Keeping proof strings inert lets downstream tooling audit coverage safely.
-(def (alignment-gate-proof (id : :symbol) (proofs : :list)) => :list
-  (list (cons 'id id)
-        (cons 'proofs proofs)))
+(def (alignment-gate-proof id proofs)
+  (using ((id : :symbol) (proofs : :list))
+    (list (cons 'id id)
+        (cons 'proofs proofs))))
 
 ;;; Boundary: result gates track the repository proof ladder, not upstream files.
 ;;; The catalog connects tutorial parity to concrete local verification commands.

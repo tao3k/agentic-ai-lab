@@ -39,10 +39,11 @@
         defyuanxu-choice
         ChoiceFlowExports)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
 (def (as-symbol value)
   (cond
@@ -50,8 +51,9 @@
    ((string? value) (string->symbol value))
    (else (error "expected symbol or string for choice option" value))))
 
-(def (normalize-symbol-list (vals : :list))
-  (delete-duplicates/hash (map as-symbol vals)))
+(def (normalize-symbol-list vals)
+  (using (vals : :list)
+    (delete-duplicates/hash (map as-symbol vals))))
 
 (def EpistemicVerdictKind
   (Enum supports refutes inconclusive))
@@ -131,18 +133,22 @@
         (sandbox-profile := sandbox-profile)
         (env-digest := env-digest))))
 
-(def (entry-flow (entry :~ object?))
-  (or (opt-ref entry 'flow #f) (opt-ref entry 'arrow #f)))
+(def (entry-flow entry)
+  (using (entry :~ object?)
+    (or (opt-ref entry 'flow #f) (opt-ref entry 'arrow #f))))
 
-(def (entry-task-id (entry :~ object?))
-  (or (opt-ref entry 'task-id #f)
-      (string-append "task:choice:" (symbol->string (flow-name (entry-flow entry))))))
+(def (entry-task-id entry)
+  (using (entry :~ object?)
+    (or (opt-ref entry 'task-id #f)
+      (string-append "task:choice:" (symbol->string (flow-name (entry-flow entry)))))))
 
-(def (entry-effect-class (entry :~ object?))
-  (opt-ref entry 'effect-class 'pure-cas))
+(def (entry-effect-class entry)
+  (using (entry :~ object?)
+    (opt-ref entry 'effect-class 'pure-cas)))
 
-(def (normalize-entry (label : :string) (allow-fenced? : :boolean) entry)
-  (unless (choice-task-entry? entry)
+(def (normalize-entry label allow-fenced? entry)
+  (using ((label : :string) (allow-fenced? : :boolean))
+    (unless (choice-task-entry? entry)
     (error (string-append label " expects typed ChoiceTaskEntry or FunFlow task objects") entry))
   (let* ((flow (entry-flow entry))
          (input (.ref entry 'input))
@@ -151,14 +157,15 @@
     (unless (or allow-fenced? (not (eq? eff 'fenced-effect)))
       (error (string-append label " forbids fenced-effect entries; place them in fenced-tail") tid))
     (validate (flow-input-contract flow) input)
-    entry))
+    entry)))
 
-(def (normalize-entries (label : :string) (allow-fenced? : :boolean) value) => :list
-  (let ((entries (cond
+(def (normalize-entries label allow-fenced? value)
+  (using ((label : :string) (allow-fenced? : :boolean))
+    (let ((entries (cond
                   ((list? value) value)
                   ((choice-task-entry? value) (list value))
                   (else (error (string-append label " expects a list or single ChoiceTaskEntry") value)))))
-    (map (lambda (entry) (normalize-entry label allow-fenced? entry)) entries)))
+    (map (lambda (entry) (normalize-entry label allow-fenced? entry)) entries))))
 
 (def (flow-choice
       branches
@@ -186,16 +193,18 @@
   ((_ binding branches option ...)
    (def binding (flow-choice branches option ...))))
 
-(def (effect-symbol->prototype (eff : :symbol))
-  (case eff
+(def (effect-symbol->prototype eff)
+  (using (eff : :symbol)
+    (case eff
     ((fenced-effect) FencedEffect.)
     ((verified-epistemic) VerifiedEpistemic.)
-    (else PureCAS.)))
+    (else PureCAS.))))
 
-(def (validate-world-dag (entries : :list) strategy)
+(def (validate-world-dag entries strategy)
   ;; Map `produces-evidence-id` -> task symbol so `required-evidence-ids` + explicit
   ;; `needs` form the exact FunFlow DAG checked by Tarjan SCC in `funflow-dag-build`.
-  (let ((ev->task (make-hash-table)))
+  (using (entries : :list)
+    (let ((ev->task (make-hash-table)))
     (for-each
      (lambda (entry)
        (let ((ev (opt-ref entry 'produces-evidence-id #f)))
@@ -215,7 +224,7 @@
                      needs: all-needs
                      effect-class: (effect-symbol->prototype (entry-effect-class entry)))))
                 entries)))
-      (funflow-dag-build nodes strategy: strategy))))
+      (funflow-dag-build nodes strategy: strategy)))))
 
 (def (extract-worlds worlds-or-solution)
   (cond
@@ -398,8 +407,9 @@
                                    t-results)
                              t-blocked)))))))))))))
 
-(def (extract-epistemic-verdicts (exec-receipt :~ object?))
-  (let loop ((ws (.ref exec-receipt 'worlds)) (verdicts '()))
+(def (extract-epistemic-verdicts exec-receipt)
+  (using (exec-receipt :~ object?)
+    (let loop ((ws (.ref exec-receipt 'worlds)) (verdicts '()))
     (if (null? ws)
       (reverse verdicts)
       (let* ((w (car ws))
@@ -424,7 +434,7 @@
                                  (cas-hit? := (.ref tr 'cas-hit?))
                                  (action-authorized? := #f))
                              acc))
-                (tloop (cdr ts) acc)))))))))
+                (tloop (cdr ts) acc))))))))))
 
 ;;; Active Epistemic Probing & Auto-Refutation Convergence Loop:
 ;;; Iterates `solve-fn` -> `choice-flow-execute` over ONE shared `FunflowCasStore`,

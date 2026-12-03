@@ -31,10 +31,11 @@
         agent-sandbox-execution-request->marlin-interface-manifest
         agent-sandbox-execution-request->marlin-admission-envelope)
 
-(def (agent-sandbox-marlin-validation-error (field : :symbol) (code : :symbol)) => :list
-  (agent-sandbox-field-rows
+(def (agent-sandbox-marlin-validation-error field code)
+  (using ((field : :symbol) (code : :symbol))
+    (agent-sandbox-field-rows
    (field field)
-   (code code)))
+   (code code))))
 
 (def (agent-sandbox-marlin-unsupported-backend-error backend-kind) => :list
   (agent-sandbox-field-rows
@@ -77,12 +78,14 @@
 
 ;;; Boundary: schema predicates keep manifest version checks declarative.
 ;;; Each field spec can carry the expected symbol without closing over runtime IO.
-(def (agent-sandbox-marlin-schema? (expected : :symbol)) => :procedure
-  (lambda (value)
-    (eq? value expected)))
+(def (agent-sandbox-marlin-schema? expected)
+  (using (expected : :symbol)
+    (lambda (value)
+    (eq? value expected))))
 
-(def (agent-sandbox-marlin-field-spec (field : :symbol) (predicate : :procedure)) => :pair
-  (cons field predicate))
+(def (agent-sandbox-marlin-field-spec field predicate)
+  (using ((field : :symbol) (predicate : :procedure))
+    (cons field predicate)))
 
 ;;; Marlin dispatch validation checks only the shared handoff envelope. Backend
 ;;; leaves still validate nono C ABI policy and Cube lifecycle policy.

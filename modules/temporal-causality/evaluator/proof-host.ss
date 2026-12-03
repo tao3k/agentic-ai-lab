@@ -20,7 +20,8 @@
 (defstruct proof-context (admission arguments program journal) final: #t)
 (defstruct proof-host-state (policy-host current proofs owner observers pending busy?) final: #t)
 (def (text? x) => :boolean (if (and (string? x) (< 0 (string-length x) 257)) #t #f))
-(def (tag? x (k : :symbol)) => :boolean (if (and (object? x) (.slot? x 'kind) (eq? (.ref x 'kind) k)) #t #f))
+(def (tag? x k) (using (k : :symbol)
+    (if (and (object? x) (.slot? x 'kind) (eq? (.ref x 'kind) k)) #t #f)))
 (def (digest x) => :string (string-append "sha256:" (hex-encode (sha256 (string->utf8
   (call-with-output-string (lambda (p) (write x p))))))))
 (def (canonical-program p)
@@ -197,8 +198,9 @@
                     (set! (proof-host-state-pending s) (cdr pending)) (loop)))))
       #t
       #f)))
-(def (source-change (s : proof-host-state) (source-id : :string) old revised)
-  (let* ((old-j (.ref old 'journal)) (new-j (.ref revised 'journal))
+(def (source-change s source-id old revised)
+  (using ((s : proof-host-state) (source-id : :string))
+    (let* ((old-j (.ref old 'journal)) (new-j (.ref revised 'journal))
          (old-ids (map (lambda (r) (.ref r 'identity)) (.ref old-j 'revisions)))
          (changed (delete-duplicates/hash
                     (map (lambda (r) (.ref r 'subject-identity))
@@ -226,7 +228,7 @@
       previous-cut: old-cut revised-cut: new-cut previous-program: old-program revised-program: new-program
       changed-subjects: changed proof-identities: all-ids affected-proofs: affected
       inventory-complete?: (.ref plan 'inventory-complete?) index-digest: (.ref index 'semantic-digest)
-      semantic-digest: fingerprint)))
+      semantic-digest: fingerprint))))
 
 (def (agentic-ai-lab-temporal-proof-host-policy host registration)
   (let* ((s (state host)) (held (hash-get (proof-host-state-proofs s) registration)))

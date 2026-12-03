@@ -16,8 +16,9 @@
       start: 0 end: 0 as-of: 0))
 
 ;;; Internal projection only: public inputs are POO objects with named slots.
-(def (source-rows (objects : :list) (slots : :list)) => :list
-  (map (lambda (value) (map (lambda (slot) (.ref value slot)) slots)) objects))
+(def (source-rows objects slots)
+  (using ((objects : :list) (slots : :list))
+    (map (lambda (value) (map (lambda (slot) (.ref value slot)) slots)) objects)))
 
 (def (context-evolution-evaluate input)
   (gerbil-ascent-evaluate-program

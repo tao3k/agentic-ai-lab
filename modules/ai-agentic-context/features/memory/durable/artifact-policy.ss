@@ -84,18 +84,20 @@
   transparent: #t
   final: #t)
 
-(def (agentic-ai-lab-artifact-option-ref (options : :list) (key : :symbol) default-value)
-  (let (entry (assoc key options))
-    (if entry (cdr entry) default-value)))
+(def (agentic-ai-lab-artifact-option-ref options key default-value)
+  (using ((options : :list) (key : :symbol))
+    (let (entry (assoc key options))
+    (if entry (cdr entry) default-value))))
 
-(def (agentic-ai-lab-artifact-manifest-diagnostics manifest-id (policy-row : :list)) => :list
-  (append
+(def (agentic-ai-lab-artifact-manifest-diagnostics manifest-id policy-row)
+  (using (policy-row : :list)
+    (append
    (if (symbol? manifest-id)
      '()
      (list 'artifact-manifest-id-must-be-symbol))
    (if (eq? (agentic-ai-lab-artifact-alist-ref policy-row 'valid? #f) #t)
      '()
-     (list 'artifact-policy-receipt-invalid))))
+     (list 'artifact-policy-receipt-invalid)))))
 
 ;; : (-> PooDurableArtifact PooArtifactProfile PooArtifactDatabaseProfile [Alist] PooDurableArtifactManifestReceipt)
 (def (agentic-ai-lab-durable-artifact-manifest artifact

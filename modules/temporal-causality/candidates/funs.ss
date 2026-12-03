@@ -20,16 +20,21 @@
         agentic-ai-lab-candidate-check agentic-ai-lab-candidate-exchange)
 
 (def (text? value) => :boolean (if (and (string? value) (> (string-length value) 0)) #t #f))
-(def (unique? (items : :list)) => :boolean
-  (= (length items) (length (delete-duplicates/hash items))))
-(def (sorted-text (items : :list)) (list-sort string<? items))
-(def (sorted-symbols (items : :list))
-  (list-sort (lambda (a b) (string<? (symbol->string a) (symbol->string b)))
-             items))
-(def (ordered (items : :list))
-  (list-sort (lambda (a b) (string<? (.ref a 'identity) (.ref b 'identity)))
-             items))
-(def (ids (items : :list)) => :list (map (lambda (value) (.ref value 'identity)) items))
+(def (unique? items)
+  (using (items : :list)
+    (= (length items) (length (delete-duplicates/hash items)))))
+(def (sorted-text items) (using (items : :list)
+    (list-sort string<? items)))
+(def (sorted-symbols items)
+  (using (items : :list)
+    (list-sort (lambda (a b) (string<? (symbol->string a) (symbol->string b)))
+             items)))
+(def (ordered items)
+  (using (items : :list)
+    (list-sort (lambda (a b) (string<? (.ref a 'identity) (.ref b 'identity)))
+             items)))
+(def (ids items) (using (items : :list)
+    (map (lambda (value) (.ref value 'identity)) items)))
 (def (digest datum) => :string
   (string-append "sha256:"
    (hex-encode (sha256 (string->utf8
@@ -107,8 +112,9 @@
     (check-value id (.ref receipt 'identity) (.ref receipt 'semantic-digest)
                  verifier verdict basis)))
 
-(def (replay-check check (receipts-by-id :~ hash-table?))
-  (unless (agentic-ai-lab-candidate-check? check)
+(def (replay-check check receipts-by-id)
+  (using (receipts-by-id :~ hash-table?)
+    (unless (agentic-ai-lab-candidate-check? check)
     (error "invalid candidate check object"))
   (let (receipt (hash-get receipts-by-id (.ref check 'receipt-identity)))
     (unless (and receipt
@@ -123,7 +129,7 @@
       (unless (equal? (.ref check 'semantic-digest)
                       (.ref replayed 'semantic-digest))
         (error "candidate check digest mismatch"))
-      replayed)))
+      replayed))))
 
 (def (agentic-ai-lab-candidate-exchange id candidate scope receipts checks)
   (unless (and (text? id) (text? candidate)

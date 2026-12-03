@@ -47,8 +47,9 @@
         agentic-ai-lab-temporal-model-replay
         agentic-ai-lab-temporal-model-classify)
 
-(def (temporal-causality-unique? (items : :list)) => :boolean
-  (if (= (length items) (length (delete-duplicates/hash items))) #t #f))
+(def (temporal-causality-unique? items)
+  (using (items : :list)
+    (if (= (length items) (length (delete-duplicates/hash items))) #t #f)))
 
 (def (agentic-ai-lab-structural-impact-analyze
       graph changed-node-ids selected-relations direction inventory-complete?)
@@ -169,9 +170,9 @@
   (temporal-model-build identity domains observations hypotheses
                         family-complete? 'overlapping-mechanisms))
 
-(def (temporal-model-build
-      identity domains observations hypotheses family-complete? (semantics : :symbol))
-  (unless (and (string? identity) (> (string-length identity) 0)
+(def (temporal-model-build identity domains observations hypotheses family-complete? semantics)
+  (using (semantics : :symbol)
+    (unless (and (string? identity) (> (string-length identity) 0)
                (list? domains) (pair? domains)
                (every agentic-ai-lab-temporal-clock-domain? domains)
                (list? observations)
@@ -180,8 +181,9 @@
                (every agentic-ai-lab-temporal-hypothesis? hypotheses)
                (boolean? family-complete?))
     (error "invalid temporal model inventory" identity))
-  (def (identities (items : :list)) => :list
-    (map (lambda (value) (.ref value 'identity)) items))
+  (def (identities items)
+    (using (items : :list)
+      (map (lambda (value) (.ref value 'identity)) items)))
   (unless (and (temporal-causality-unique? (identities domains))
                (temporal-causality-unique? (identities observations))
                (temporal-causality-unique? (identities hypotheses)))
@@ -237,7 +239,7 @@
      (list-sort by-id domains)
      (list-sort by-id observations)
      (list-sort by-id hypotheses)
-     family-complete? semantics)))
+     family-complete? semantics))))
 
 (def (agentic-ai-lab-temporal-model-replay model)
   (unless (agentic-ai-lab-temporal-model? model)
@@ -252,8 +254,9 @@
       (error "temporal model digest mismatch"))
     canonical))
 
-(def (temporal-model-order-status (left-id : :string) (right-id : :string) (relation : :symbol) (observations :~ hash-table?)) => :symbol
-  (let ((left (hash-get observations left-id))
+(def (temporal-model-order-status left-id right-id relation observations)
+  (using ((left-id : :string) (right-id : :string) (relation : :symbol) (observations :~ hash-table?))
+    (let ((left (hash-get observations left-id))
         (right (hash-get observations right-id)))
     (cond
      ((not (and left right)) 'unknown)
@@ -267,10 +270,11 @@
         ((not-after) (<= (.ref left 'logical-position)
                          (.ref right 'logical-position)))
         (else #f)) 'admitted)
-     (else 'refuted))))
+     (else 'refuted)))))
 
-(def (temporal-model-hypothesis-status hypothesis (observations :~ hash-table?)) => :symbol
-  (let (statuses
+(def (temporal-model-hypothesis-status hypothesis observations)
+  (using (observations :~ hash-table?)
+    (let (statuses
         (cons
          (temporal-model-order-status
           (.ref hypothesis 'cause-observation-id)
@@ -284,7 +288,7 @@
               (.ref hypothesis 'constraints))))
     (cond ((memq 'refuted statuses) 'refuted)
           ((memq 'unknown statuses) 'unknown)
-          (else 'admitted))))
+          (else 'admitted)))))
 
 ;;; Classification evaluates only the declared candidate family. Unknown and
 ;;; unexplored members prevent necessity; overlapping mechanisms never imply
@@ -422,17 +426,20 @@
       (agentic-ai-lab-causal-event-graph-value
        identity subject ordered event-index missing violations))))
 
-(def (causal-trajectory-diagnostic (code : :symbol) identity detail) => :list
-  (list code identity detail))
+(def (causal-trajectory-diagnostic code identity detail)
+  (using (code : :symbol)
+    (list code identity detail)))
 
-(def (causal-event-parent? event (parent-identity : :string)) => :boolean
-  (if (member parent-identity (.ref event 'causal-parent-identities)) #t #f))
+(def (causal-event-parent? event parent-identity)
+  (using (parent-identity : :string)
+    (if (member parent-identity (.ref event 'causal-parent-identities)) #t #f)))
 
-(def (causal-event-parent-in? event (candidate-identities : :list)) => :boolean
-  (if (find (lambda (identity)
+(def (causal-event-parent-in? event candidate-identities)
+  (using (candidate-identities : :list)
+    (if (find (lambda (identity)
               (causal-event-parent? event identity))
             candidate-identities)
-    #t #f))
+    #t #f)))
 
 ;;; Build adjacency once, then use a two-list queue for each multi-root walk.
 ;;; Assessment remains O(V + E + declared trajectory members).
@@ -449,8 +456,9 @@
      (.ref event-graph 'events))
     adjacency))
 
-(def (causal-descendant-index (adjacency :~ hash-table?) (roots : :list))
-  (let (visited (make-hash-table))
+(def (causal-descendant-index adjacency roots)
+  (using ((adjacency :~ hash-table?) (roots : :list))
+    (let (visited (make-hash-table))
     (for-each (lambda (root) (hash-put! visited root #t)) roots)
     (let loop ((front roots) (back '()))
       (cond
@@ -464,7 +472,7 @@
            (or (hash-get adjacency (car front)) '()))
           (loop (cdr front) next-back)))
        ((pair? back) (loop (reverse back) '()))
-       (else visited)))))
+       (else visited))))))
 
 (def (agentic-ai-lab-causal-trajectory-assess contract event-graph)
   (unless (agentic-ai-lab-causal-trajectory-contract? contract)
@@ -484,10 +492,11 @@
                 (append intended-ids error-ids
                         intended-impact-ids error-impact-ids)))
          (diagnostics-reverse '()))
-    (def (reject! (code : :symbol) identity detail)
-      (set! diagnostics-reverse
+    (def (reject! code identity detail)
+      (using (code : :symbol)
+        (set! diagnostics-reverse
             (cons (causal-trajectory-diagnostic code identity detail)
-                  diagnostics-reverse)))
+                  diagnostics-reverse))))
     (unless (.ref event-graph 'complete?)
       (reject! 'incomplete-event-graph
                (.ref event-graph 'identity)
@@ -653,8 +662,9 @@
      (list (cons 'causal-event-graph (.ref event-graph 'identity))
            (cons 'complete? (.ref event-graph 'complete?))))))
 
-(def (temporal-causality-ordered-union (left : :list) (right : :list)) => :list
-  (let ((seen (make-hash-table))
+(def (temporal-causality-ordered-union left right)
+  (using ((left : :list) (right : :list))
+    (let ((seen (make-hash-table))
         (result-reverse '()))
     (for-each
      (lambda (value)
@@ -662,7 +672,7 @@
          (hash-put! seen value #t)
          (set! result-reverse (cons value result-reverse))))
      (append left right))
-    (reverse result-reverse)))
+    (reverse result-reverse))))
 
 (def (agentic-ai-lab-temporal-causal-classify
       event-graph cut trigger-event-id horizon)

@@ -388,10 +388,11 @@
   (yuanxu-contract-value-type
    '[LoopGovernorNode] loop-governor-node-list? '[LoopGovernorNode]))
 
-(def (loop-governor-required-slot (key : :symbol) (slot : :symbol) value-type)
-  (yuanxu-contract-slot key slot value-type #t
+(def (loop-governor-required-slot key slot value-type)
+  (using ((key : :symbol) (slot : :symbol))
+    (yuanxu-contract-slot key slot value-type #t
                           (map cons '(scope slot)
-                               (list 'loop-governor slot))))
+                               (list 'loop-governor slot)))))
 
 (def +loop-governor-node-name-contract+
   (loop-governor-required-slot

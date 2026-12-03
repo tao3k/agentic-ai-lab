@@ -21,14 +21,15 @@
 (export agentic-ai-lab-runtime-load-projection
         agentic-ai-lab-runtime-load-write!)
 
-(def (agentic-ai-lab-runtime-load-flag-ref (flags : :list) (key : :symbol))
-  (cond
+(def (agentic-ai-lab-runtime-load-flag-ref flags key)
+  (using ((flags :- :list) (key : :symbol))
+    (cond
    ((null? flags) #f)
    ((and (pair? (car flags))
          (eq? (caar flags) key))
     (cdar flags))
    (else
-    (agentic-ai-lab-runtime-load-flag-ref (cdr flags) key))))
+    (agentic-ai-lab-runtime-load-flag-ref (cdr flags) key)))))
 
 (def (agentic-ai-lab-runtime-load-first-selection selections)
   (if (pair? selections)
@@ -49,36 +50,40 @@
     #t
     #f))
 
-(def (agentic-ai-lab-runtime-load-has-funflow-profile? (profiles : :list)) => :boolean
-  (cond
+(def (agentic-ai-lab-runtime-load-has-funflow-profile? profiles)
+  (using (profiles :- :list)
+    (cond
    ((null? profiles) #f)
    ((agentic-ai-lab-runtime-load-funflow-profile? (car profiles)) #t)
    (else
-    (agentic-ai-lab-runtime-load-has-funflow-profile? (cdr profiles)))))
+    (agentic-ai-lab-runtime-load-has-funflow-profile? (cdr profiles))))))
 
 (def (agentic-ai-lab-runtime-load-stage-step-names stage)
   (if (and (object? stage) (.slot? stage 'steps))
     (.all-slots (.ref stage 'steps))
     '()))
 
-(def (agentic-ai-lab-runtime-load-composition-step-names (stage-space :~ object?))
-  (apply append
+(def (agentic-ai-lab-runtime-load-composition-step-names stage-space)
+  (using (stage-space :~ object?)
+    (apply append
          (map (lambda (stage-name)
                 (agentic-ai-lab-runtime-load-stage-step-names
                  (.ref stage-space stage-name)))
-              (.all-slots stage-space))))
+              (.all-slots stage-space)))))
 
-(def (agentic-ai-lab-runtime-load-node-row (node : :symbol)) => :list
-  (list (cons 'name node)
+(def (agentic-ai-lab-runtime-load-node-row node)
+  (using (node : :symbol)
+    (list (cons 'name node)
         (cons 'kind 'funflow-step)
-        (cons 'runtime-executed #f)))
+        (cons 'runtime-executed #f))))
 
-(def (agentic-ai-lab-runtime-load-node-rows (nodes : :list))
-  (cond
+(def (agentic-ai-lab-runtime-load-node-rows nodes)
+  (using (nodes :- :list)
+    (cond
    ((null? nodes) '())
    (else
     (cons (agentic-ai-lab-runtime-load-node-row (car nodes))
-          (agentic-ai-lab-runtime-load-node-rows (cdr nodes))))))
+          (agentic-ai-lab-runtime-load-node-rows (cdr nodes)))))))
 
 (def (agentic-ai-lab-runtime-load-edge-row edge)
   (if (and (pair? edge)
@@ -92,12 +97,13 @@
           (cons 'runtime-executed #f))
     (error "runtime load expected edge payload shaped as (from to)" edge)))
 
-(def (agentic-ai-lab-runtime-load-edge-rows (edges : :list))
-  (cond
+(def (agentic-ai-lab-runtime-load-edge-rows edges)
+  (using (edges :- :list)
+    (cond
    ((null? edges) '())
    (else
     (cons (agentic-ai-lab-runtime-load-edge-row (car edges))
-          (agentic-ai-lab-runtime-load-edge-rows (cdr edges))))))
+          (agentic-ai-lab-runtime-load-edge-rows (cdr edges)))))))
 
 (def (agentic-ai-lab-runtime-load-stage-edge-rows stage)
   (if (and (object? stage) (.slot? stage 'edges))
@@ -106,21 +112,24 @@
           (.all-slots (.ref stage 'edges))))
     '()))
 
-(def (agentic-ai-lab-runtime-load-composition-edge-rows (stage-space :~ object?))
-  (apply append
+(def (agentic-ai-lab-runtime-load-composition-edge-rows stage-space)
+  (using (stage-space :~ object?)
+    (apply append
          (map (lambda (stage-name)
                 (agentic-ai-lab-runtime-load-stage-edge-rows
                  (.ref stage-space stage-name)))
-              (.all-slots stage-space))))
+              (.all-slots stage-space)))))
 
-(def (agentic-ai-lab-runtime-load-source-map-row (composition-name : :symbol) (stage-name : :symbol) (step-name : :symbol)) => :list
-  (list (cons 'stage step-name)
+(def (agentic-ai-lab-runtime-load-source-map-row composition-name stage-name step-name)
+  (using ((composition-name : :symbol) (stage-name : :symbol) (step-name : :symbol))
+    (list (cons 'stage step-name)
         (cons 'source 'user-composition-funflow)
         (cons 'path
-              (list 'user-composition 'funflow composition-name stage-name step-name))))
+              (list 'user-composition 'funflow composition-name stage-name step-name)))))
 
-(def (agentic-ai-lab-runtime-load-source-map-stage-rows (composition-name : :symbol) (stage-name : :symbol) (nodes : :list))
-  (cond
+(def (agentic-ai-lab-runtime-load-source-map-stage-rows composition-name stage-name nodes)
+  (using ((composition-name : :symbol) (stage-name : :symbol) (nodes :- :list))
+    (cond
    ((null? nodes) '())
    (else
     (cons (agentic-ai-lab-runtime-load-source-map-row
@@ -130,23 +139,26 @@
           (agentic-ai-lab-runtime-load-source-map-stage-rows
            composition-name
            stage-name
-           (cdr nodes))))))
+           (cdr nodes)))))))
 
-(def (agentic-ai-lab-runtime-load-stage-source-map-rows (composition :~ object?) (stage-name : :symbol) stage)
-  (agentic-ai-lab-runtime-load-source-map-stage-rows
+(def (agentic-ai-lab-runtime-load-stage-source-map-rows composition stage-name stage)
+  (using ((composition :~ object?) (stage-name : :symbol))
+    (agentic-ai-lab-runtime-load-source-map-stage-rows
    (.ref composition 'name)
    stage-name
-   (agentic-ai-lab-runtime-load-stage-step-names stage)))
+   (agentic-ai-lab-runtime-load-stage-step-names stage))))
 
-(def (agentic-ai-lab-runtime-load-composition-source-map-rows (composition :~ object?) (stage-space :~ object?))
-  (apply append
+(def (agentic-ai-lab-runtime-load-composition-source-map-rows composition stage-space)
+  (using ((composition :~ object?) (stage-space :~ object?))
+    (apply append
          (map (lambda (stage-name)
                 (agentic-ai-lab-runtime-load-stage-source-map-rows
                  composition stage-name (.ref stage-space stage-name)))
-              (.all-slots stage-space))))
+              (.all-slots stage-space)))))
 
-(def (agentic-ai-lab-runtime-load-composition->funflow-plan (composition :~ object?))
-  (let* ((profiles (.ref composition 'profiles))
+(def (agentic-ai-lab-runtime-load-composition->funflow-plan composition)
+  (using (composition :~ object?)
+    (let* ((profiles (.ref composition 'profiles))
          (_funflow-profile
           (if (agentic-ai-lab-runtime-load-has-funflow-profile? profiles)
             #t
@@ -181,11 +193,12 @@
       (cons 'diagnostics '())
       (cons 'valid? #t)
       (cons 'runtime-owner "python-anyio")
-      (cons 'runtime-executed #f)))))
+      (cons 'runtime-executed #f))))))
 
-(def (agentic-ai-lab-runtime-load-composition-projection (composition :~ object?))
-  (yuanxu-funflow-plan->runtime-projection
-   (agentic-ai-lab-runtime-load-composition->funflow-plan composition)))
+(def (agentic-ai-lab-runtime-load-composition-projection composition)
+  (using (composition :~ object?)
+    (yuanxu-funflow-plan->runtime-projection
+   (agentic-ai-lab-runtime-load-composition->funflow-plan composition))))
 
 (def (agentic-ai-lab-runtime-load-selection-projection selections)
   (let* ((selection (agentic-ai-lab-runtime-load-first-selection selections))

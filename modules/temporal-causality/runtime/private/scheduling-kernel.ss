@@ -9,10 +9,11 @@
 
 (defstruct scheduling-frame (data-capacity control-capacity burst-limit data controls active burst phase) final: #t)
 
-(def (next-frame (previous : scheduling-frame) (data : :fixnum) (controls : :fixnum) (active : :symbol) (burst : :fixnum) (phase : :symbol)) => scheduling-frame
-  (make-scheduling-frame (scheduling-frame-data-capacity previous)
+(def (next-frame previous data controls active burst phase)
+  (using ((previous : scheduling-frame) (data : :fixnum) (controls : :fixnum) (active : :symbol) (burst : :fixnum) (phase : :symbol))
+    (make-scheduling-frame (scheduling-frame-data-capacity previous)
     (scheduling-frame-control-capacity previous) (scheduling-frame-burst-limit previous)
-    data controls active burst phase))
+    data controls active burst phase)))
 
 ;; Return the next immutable frame, acceptance, and selected class as runtime
 ;; multiple values. No POO object, closure, list or event is built on refusal.

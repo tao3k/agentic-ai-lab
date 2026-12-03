@@ -50,15 +50,17 @@
   ((_ (field value) ...)
    (list (cons 'field value) ...)))
 
-(def (nono-c-binding-runtime-rows/tail (rows : :list) (tail : :list))
-  (foldr cons tail rows))
+(def (nono-c-binding-runtime-rows/tail rows tail)
+  (using ((rows : :list) (tail : :list))
+    (foldr cons tail rows)))
 
-(def (nono-c-binding-runtime-rows-into/rev (rows : :list) (rows-rev : :list)) => :list
-  (if (null? rows)
+(def (nono-c-binding-runtime-rows-into/rev rows rows-rev)
+  (using ((rows :- :list) (rows-rev :- :list))
+    (if (null? rows)
     rows-rev
     (nono-c-binding-runtime-rows-into/rev
      (cdr rows)
-     (cons (car rows) rows-rev))))
+     (cons (car rows) rows-rev)))))
 
 ;;; Dry-run receipts are Scheme-side evidence only. They prove the nono C ABI
 ;;; manifest can be projected, but they do not load a runtime library or apply a sandbox.
@@ -80,8 +82,9 @@
 
 ;;; Mount validation is deliberately stricter than the neutral request schema:
 ;;; the C ABI needs a UTF-8 path and one of the generated access constants.
-(def (nono-c-binding-mount-validation-errors mount (index : :integer))
-  (if (list? mount)
+(def (nono-c-binding-mount-validation-errors mount index)
+  (using (index : :integer)
+    (if (list? mount)
     (let* ((path (agent-sandbox-alist-ref mount 'path #f))
            (kind (agent-sandbox-alist-ref mount 'kind #f))
            (mode (agent-sandbox-alist-ref mount 'mode #f)))
@@ -114,34 +117,37 @@
      (nono-c-binding-runtime-field-rows
       (field 'mount)
       (index index)
-      (code 'not-alist)))))
+      (code 'not-alist))))))
 
 ;;; Mount validation preserves indices so runtime-manifest errors point back to
 ;;; the exact filesystem grant that cannot be represented by nono's C ABI.
-(def (nono-c-binding-mounts-validation-errors/rev (mounts : :list) (index : :integer) (errors-rev : :list)) => :list
-  (if (null? mounts)
+(def (nono-c-binding-mounts-validation-errors/rev mounts index errors-rev)
+  (using ((mounts :- :list) (index : :integer) (errors-rev :- :list))
+    (if (null? mounts)
     errors-rev
     (nono-c-binding-mounts-validation-errors/rev
      (cdr mounts)
      (+ index 1)
      (nono-c-binding-runtime-rows-into/rev
       (nono-c-binding-mount-validation-errors (car mounts) index)
-      errors-rev))))
+      errors-rev)))))
 
-(def (nono-c-binding-mounts-validation-errors (mounts : :list) (index : :integer))
-  (reverse (nono-c-binding-mounts-validation-errors/rev mounts index '())))
+(def (nono-c-binding-mounts-validation-errors mounts index)
+  (using ((mounts : :list) (index : :integer))
+    (reverse (nono-c-binding-mounts-validation-errors/rev mounts index '()))))
 
 ;;; Network validation maps Scheme policy modes to nono's concrete constants
 ;;; before any runtime tries to set an unsupported mode through C.
-(def (nono-c-binding-network-validation-errors (network-policy : :list)) => :list
-  (let (mode (agent-sandbox-alist-ref network-policy 'mode 'blocked))
+(def (nono-c-binding-network-validation-errors network-policy)
+  (using (network-policy : :list)
+    (let (mode (agent-sandbox-alist-ref network-policy 'mode 'blocked))
     (if (nono-c-binding-network-mode-info mode)
       '()
       (list
        (nono-c-binding-runtime-field-rows
         (field 'network-mode)
         (value mode)
-        (code 'unsupported-network-mode))))))
+        (code 'unsupported-network-mode)))))))
 
 ;;; Runtime manifests must first satisfy the neutral sandbox bridge schema
 ;;; before this backend projects them into C ABI calls.
@@ -217,21 +223,24 @@
         (runtime-manifest runtime-manifest))))))
 
 ;;; Mount manifests carry one canonical kind selected before C projection.
-(def (nono-c-binding-mount-kind (mount : :list))
-  (agent-sandbox-alist-ref mount 'kind #f))
+(def (nono-c-binding-mount-kind mount)
+  (using (mount : :list)
+    (agent-sandbox-alist-ref mount 'kind #f)))
 
 ;;; Boundary: nono c binding mount function is the policy-visible edge for
 ;;; sandbox behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (nono-c-binding-mount-function (mount : :list)) => :symbol
-  (if (eq? (nono-c-binding-mount-kind mount) 'file)
+(def (nono-c-binding-mount-function mount)
+  (using (mount : :list)
+    (if (eq? (nono-c-binding-mount-kind mount) 'file)
     'nono_capability_set_allow_file
-    'nono_capability_set_allow_path))
+    'nono_capability_set_allow_path)))
 
 ;;; Mount calls choose the exact nono function at projection time. File grants
 ;;; become `allow_file`, while directory/path grants use `allow_path`.
-(def (nono-c-binding-mount-call (mount : :list)) => :list
-  (let* ((mode (agent-sandbox-alist-ref mount 'mode #f))
+(def (nono-c-binding-mount-call mount)
+  (using (mount : :list)
+    (let* ((mode (agent-sandbox-alist-ref mount 'mode #f))
          (mode-info (nono-c-binding-access-mode-info mode)))
     (list (cons 'stage 'filesystem)
           (cons 'function (nono-c-binding-mount-function mount))
@@ -241,18 +250,20 @@
           (cons 'access-constant
                 (agent-sandbox-alist-ref mode-info 'constant #f))
           (cons 'access-value
-                (agent-sandbox-alist-ref mode-info 'value #f)))))
+                (agent-sandbox-alist-ref mode-info 'value #f))))))
 
 ;;; Mount call mapping is a pure sequence transform: every validated mount has
 ;;; enough path/kind/mode data for `nono-c-binding-mount-call`, so `map` keeps
 ;;; one output ABI call per input grant without hidden filtering or reordering.
-(def (nono-c-binding-mount-calls (mounts : :list)) => :list
-  (map nono-c-binding-mount-call mounts))
+(def (nono-c-binding-mount-calls mounts)
+  (using (mounts : :list)
+    (map nono-c-binding-mount-call mounts)))
 
 ;;; Network calls are split so proxy-only manifests can set both the mode and
 ;;; optional port while blocked/allow-all remain single-call plans.
-(def (nono-c-binding-network-calls (network-policy : :list)) => :list
-  (let* ((mode (agent-sandbox-alist-ref network-policy 'mode 'blocked))
+(def (nono-c-binding-network-calls network-policy)
+  (using (network-policy : :list)
+    (let* ((mode (agent-sandbox-alist-ref network-policy 'mode 'blocked))
          (mode-info (nono-c-binding-network-mode-info mode))
          (proxy-port (agent-sandbox-alist-ref network-policy 'proxy-port #f))
          (mode-call
@@ -268,7 +279,7 @@
             (list (cons 'stage 'network-proxy)
                   (cons 'function 'nono_capability_set_set_proxy_port)
                   (cons 'port proxy-port)))
-      (list mode-call))))
+      (list mode-call)))))
 
 ;;; Capability inputs accept scalar or list values; normalizing here keeps all
 ;;; plan builders list-shaped before they emit ABI function calls.
@@ -280,45 +291,50 @@
 
 ;;; Command and platform-rule capability helpers keep optional nono-specific
 ;;; policy extensions out of the neutral request schema.
-(def (nono-c-binding-string-call (stage : :symbol) (function-name : :symbol) value) => :list
-  (list (cons 'stage stage)
+(def (nono-c-binding-string-call stage function-name value)
+  (using ((stage : :symbol) (function-name : :symbol))
+    (list (cons 'stage stage)
         (cons 'function function-name)
-        (cons 'value value)))
+        (cons 'value value))))
 
 ;;; Mapper construction is intentionally first-class: capability plan assembly
 ;;; reuses the same stage/function specialization for allow, block, and
 ;;; platform-rule lists without repeating wrapper lambdas at each call site.
-(def (nono-c-binding-string-call-mapper (stage : :symbol) (function-name : :symbol)) => :procedure
-  (lambda (value)
-    (nono-c-binding-string-call stage function-name value)))
+(def (nono-c-binding-string-call-mapper stage function-name)
+  (using ((stage : :symbol) (function-name : :symbol))
+    (lambda (value)
+    (nono-c-binding-string-call stage function-name value))))
 
 ;;; Neutral sandbox capabilities may contain symbolic grants such as
 ;;; `filesystem-read`. Backend-specific command policies are pair-shaped
 ;;; extension entries; filter before using alist lookup so both forms coexist.
-(def (nono-c-binding-capability-extension-entries (capabilities : :list)) => :list
-  (cond
+(def (nono-c-binding-capability-extension-entries capabilities)
+  (using (capabilities :- :list)
+    (cond
    ((null? capabilities) '())
    ((pair? (car capabilities))
     (cons (car capabilities)
           (nono-c-binding-capability-extension-entries (cdr capabilities))))
    (else
-    (nono-c-binding-capability-extension-entries (cdr capabilities)))))
+    (nono-c-binding-capability-extension-entries (cdr capabilities))))))
 
 ;;; String capability projection owns the optional extension keys that are not
 ;;; part of the neutral sandbox schema. Missing keys normalize to an empty list,
 ;;; so each caller receives a pure map over the backend-owned policy values.
-(def (nono-c-binding-string-calls (capabilities : :list) (key : :symbol) (stage : :symbol) (function-name : :symbol)) => :list
-  (let (extension-entries
+(def (nono-c-binding-string-calls capabilities key stage function-name)
+  (using ((capabilities : :list) (key : :symbol) (stage : :symbol) (function-name : :symbol))
+    (let (extension-entries
         (nono-c-binding-capability-extension-entries capabilities))
     (map (nono-c-binding-string-call-mapper stage function-name)
          (nono-c-binding-list-value
-          (agent-sandbox-alist-ref extension-entries key '())))))
+          (agent-sandbox-alist-ref extension-entries key '()))))))
 
 ;;; Capability plans are declarative C call sequences. They preserve ordering
 ;;; for a Rust/C runtime bridge while Scheme keeps ownership of validation and
 ;;; avoids applying the irreversible nono sandbox itself.
-(def (nono-c-binding-capability-plan (runtime-manifest : :list))
-  (let* ((filesystem (agent-sandbox-alist-ref runtime-manifest 'filesystem '()))
+(def (nono-c-binding-capability-plan runtime-manifest)
+  (using (runtime-manifest : :list)
+    (let* ((filesystem (agent-sandbox-alist-ref runtime-manifest 'filesystem '()))
          (mounts (agent-sandbox-alist-ref filesystem 'mounts '()))
          (network-policy
           (agent-sandbox-alist-ref runtime-manifest 'network-policy '()))
@@ -351,7 +367,7 @@
           (list
            (nono-c-binding-runtime-field-rows
             (stage 'deduplicate)
-            (function 'nono_capability_set_deduplicate)))))))))))
+            (function 'nono_capability_set_deduplicate))))))))))))
 
 ;;; The dry-run receipt is the nono C binding preflight surface: it validates
 ;;; the neutral runtime manifest, projects the ABI call plan, and reports the
@@ -437,15 +453,16 @@
           live-executed: #f))))
 
 ;; Keep the existing alist entry points at the compatibility boundary.
-(def (probe-alist prototype manifest (commands : :list) (fields : :list)) => :list
-  (def probe
+(def (probe-alist prototype manifest commands fields)
+  (using ((commands : :list) (fields : :list))
+    (def probe
     (.cc prototype manifest: manifest
          script: (if (null? commands)
                    (.get prototype script)
                    (.cc (.get prototype script) command: (car commands)))))
   (def receipt (.call probe .run))
   (map (lambda (name) (cons name (.ref receipt name)))
-       (filter (lambda (name) (.slot? receipt name)) fields)))
+       (filter (lambda (name) (.slot? receipt name)) fields))))
 
 (def (nono-c-binding-smoke-test runtime-manifest . maybe-command)
   (probe-alist NonoSmokeProbe. runtime-manifest maybe-command

@@ -159,24 +159,27 @@
    (cons 'denies (.ref prototype 'denies))
    (cons 'repairable-by-agent? (.ref prototype 'repairable-by-agent?))))
 
-(def (agentic-ai-lab-namespace-boundary-segments (boundary : :symbol)) => :list
-  (list
+(def (agentic-ai-lab-namespace-boundary-segments boundary)
+  (using (boundary : :symbol)
+    (list
    (string->symbol +agentic-ai-lab-boundary-namespace-prefix+)
-   boundary))
+   boundary)))
 
-(def (agentic-ai-lab-boundary-default-repair-layer (boundary : :symbol))
-  (if (agentic-ai-lab-agent-repair-boundary-layer? boundary)
+(def (agentic-ai-lab-boundary-default-repair-layer boundary)
+  (using (boundary : :symbol)
+    (if (agentic-ai-lab-agent-repair-boundary-layer? boundary)
     boundary
-    #f))
+    #f)))
 
-(def (agentic-ai-lab-namespace-segments->symbol (segments : :list)) => :symbol
-  (string->symbol
+(def (agentic-ai-lab-namespace-segments->symbol segments)
+  (using (segments : :list)
+    (string->symbol
    (string-join
     (map symbol->string
          (if (null? segments)
            (list (string->symbol +agentic-ai-lab-boundary-namespace-prefix+))
            segments))
-    ".")))
+    "."))))
 
 ;; agentic-ai-lab-namespace-descriptor
 ;;   : (-> Symbol (Or Symbol False) (Or Symbol False) (Or Symbol False) [Symbol] Boolean (Or Symbol False) AgenticAILabNamespaceDescriptor)

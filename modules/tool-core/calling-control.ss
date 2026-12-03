@@ -36,33 +36,38 @@
 (def (agentic-ai-lab-truthy? value) => :boolean
   (if value #t #f))
 
-(def (agentic-ai-lab-list-subset? (expected : :list) (actual : :list)) => :boolean
-  (if (andmap (lambda (value) (memq value actual)) expected) #t #f))
+(def (agentic-ai-lab-list-subset? expected actual)
+  (using ((expected : :list) (actual : :list))
+    (if (andmap (lambda (value) (memq value actual)) expected) #t #f)))
 
-(def (agentic-ai-lab-tool-call-entry (entry-key : :symbol) entry-value)
-  (.o (kind 'agentic-ai-lab-tool-call-entry)
+(def (agentic-ai-lab-tool-call-entry entry-key entry-value)
+  (using (entry-key : :symbol)
+    (.o (kind 'agentic-ai-lab-tool-call-entry)
       (key entry-key)
-      (value entry-value)))
+      (value entry-value))))
 
-(def (agentic-ai-lab-tool-call-entry-index (entry-list : :list))
-  (foldl
+(def (agentic-ai-lab-tool-call-entry-index entry-list)
+  (using (entry-list : :list)
+    (foldl
    (lambda (entry index-cache)
      (cons (cons (.ref entry 'key) (.ref entry 'value))
            index-cache))
    '()
-   entry-list))
+   entry-list)))
 
-(def (agentic-ai-lab-tool-call-index-ref (object :~ object?) (key : :symbol))
-  (let ((cell (assq key (.ref object 'index))))
-    (and cell (cdr cell))))
+(def (agentic-ai-lab-tool-call-index-ref object key)
+  (using ((object :~ object?) (key : :symbol))
+    (let ((cell (assq key (.ref object 'index))))
+    (and cell (cdr cell)))))
 
 (def (agentic-ai-lab-tool-call-fact-family (family-name : :symbol) source-tag)
   (.o (kind 'agentic-ai-lab-tool-call-fact-family)
       (name family-name)
       (source source-tag)))
 
-(def (agentic-ai-lab-tool-call-fact-family-pairs (family :~ object?) (fact-pair-list : :list)) => :list
-  (let* ((family-name (.ref family 'name))
+(def (agentic-ai-lab-tool-call-fact-family-pairs family fact-pair-list)
+  (using ((family :~ object?) (fact-pair-list : :list))
+    (let* ((family-name (.ref family 'name))
          (source-tag (.ref family 'source))
          (family-pairs
           (if (assq 'fact-family fact-pair-list)
@@ -70,7 +75,7 @@
             (cons (cons 'fact-family family-name) fact-pair-list))))
     (if (or (not source-tag) (assq 'source family-pairs))
       family-pairs
-      (cons (cons 'source source-tag) family-pairs))))
+      (cons (cons 'source source-tag) family-pairs)))))
 
 (def (agentic-ai-lab-tool-call-fact-family-build (family :~ object?) (fact-pair-list : :list))
   (let* ((pairs (agentic-ai-lab-tool-call-fact-family-pairs
@@ -89,10 +94,11 @@
         (entries entry-values)
         (index index-cache)))))
 
-(def (agentic-ai-lab-tool-call-fact-set (fact-set-name : :symbol) (fact-pair-list : :list))
-  (agentic-ai-lab-tool-call-fact-family-build
+(def (agentic-ai-lab-tool-call-fact-set fact-set-name fact-pair-list)
+  (using ((fact-set-name : :symbol) (fact-pair-list : :list))
+    (agentic-ai-lab-tool-call-fact-family-build
    (agentic-ai-lab-tool-call-fact-family fact-set-name #f)
-   fact-pair-list))
+   fact-pair-list)))
 
 (def (agentic-ai-lab-tool-call-fact-ref (facts :~ object?) (key : :symbol))
   (agentic-ai-lab-tool-call-index-ref facts key))

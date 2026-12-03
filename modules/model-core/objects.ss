@@ -168,8 +168,9 @@
     (runtime-executed runtime-executed)
     (metadata metadata))))
 
-(def (agentic-ai-lab-model-catalog-summary (models : :list))
-  (values (map agentic-ai-lab-model-spec-ref models) (length models)))
+(def (agentic-ai-lab-model-catalog-summary models)
+  (using (models : :list)
+    (values (map agentic-ai-lab-model-spec-ref models) (length models))))
 
 (def (agentic-ai-lab-model-catalog catalog-ref models . maybe-metadata)
   (agentic-ai-lab-session-require "model catalog ref must be a symbol"

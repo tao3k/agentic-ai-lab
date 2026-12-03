@@ -42,12 +42,14 @@
     #t
     #f))
 
-(def (drawer-value (props : :list) (key : :string))
-  (let (p (find (cut agentic-ai-lab-ai-agentic-context-org-property-key? <> key) props))
-    (and p (.ref p 'value))))
+(def (drawer-value props key)
+  (using ((props : :list) (key : :string))
+    (let (p (find (cut agentic-ai-lab-ai-agentic-context-org-property-key? <> key) props))
+    (and p (.ref p 'value)))))
 
-(def (section-drawers (props : :list))
-  (let loop ((rest props) (groups '()))
+(def (section-drawers props)
+  (using (props : :list)
+    (let loop ((rest props) (groups '()))
     (if (null? rest)
       (map (lambda (g) (reverse (cdr g))) (reverse groups))
       (let (p (car rest))
@@ -57,14 +59,15 @@
             (if (assoc k groups)
               (loop (cdr rest)
                     (map (lambda (g) (if (equal? (car g) k) (cons k (cons p (cdr g))) g)) groups))
-              (loop (cdr rest) (cons (list k p) groups)))))))))
+              (loop (cdr rest) (cons (list k p) groups))))))))))
 
-(def (admit-root-groups! (schema-identity : :string) (required-groups : :list) (at-root : :procedure))
-  (for-each
+(def (admit-root-groups! schema-identity required-groups at-root)
+  (using ((schema-identity : :string) (required-groups : :list) (at-root : :procedure))
+    (for-each
    (lambda (keys)
      (unless (find (lambda (k) (text? (at-root k))) keys)
        (error "Org Contract missing required root property" schema-identity keys)))
-   required-groups))
+   required-groups)))
 
 (def OrgContractSchema.
   (let ((kind 'context.org-contract-schema.v1)

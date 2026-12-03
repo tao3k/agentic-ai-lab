@@ -21,11 +21,12 @@
 
 ;;; Boundary: this constructor centralizes immutable family metadata without
 ;;; introducing a Cedar-specific public macro or runtime registry.
-(def (cedar-family-prototype (kind-value : :symbol))
-  (.o (kind kind-value)
+(def (cedar-family-prototype kind-value)
+  (using (kind-value : :symbol)
+    (.o (kind kind-value)
       (schema 'agentic-ai-lab.cedar-values.v1)
       (runtime-owner 'runtime.cedar-authority)
-      (runtime-executed? #f)))
+      (runtime-executed? #f))))
 
 (def policy-kind 'cedar-policy)
 (def Policy. (cedar-family-prototype policy-kind))
@@ -55,8 +56,9 @@
 (def Request. (cedar-family-prototype request-kind))
 (defpoo-object-family request-kind agentic-ai-lab-cedar-authorization-request? (accessors) (projections))
 
-(def (require-value (message : :string) accepted? value)
-  (unless accepted? (error message value)))
+(def (require-value message accepted? value)
+  (using (message : :string)
+    (unless accepted? (error message value))))
 
 (def (text? value) => :boolean
   (if (and (string? value) (> (string-length value) 0)) #t #f))
@@ -64,11 +66,12 @@
   (if (and (exact-integer? value) (<= 0 value 9223372036854775807)) #t #f))
 (def (positive? value) => :boolean
   (if (and (natural? value) (> value 0)) #t #f))
-(def (every? (predicate : :procedure) vals) => :boolean
-  (if (and (list? vals)
+(def (every? predicate vals)
+  (using (predicate : :procedure)
+    (if (and (list? vals)
            (let loop ((rest vals))
              (or (null? rest) (and (predicate (car rest)) (loop (cdr rest))))))
-    #t #f))
+    #t #f)))
 
 (def (digest? value) => :boolean
   (if (and (string? value) (= (string-length value) 71)
@@ -215,13 +218,14 @@
    ((vector? value) (list->vector (map context->runtime (vector->list value))))
    (else (error "Cedar context contains an unsupported value" value))))
 
-(def (handoff->runtime (value :~ agentic-ai-lab-cedar-runtime-handoff?))
-  (runtime-record
+(def (handoff->runtime value)
+  (using (value :~ agentic-ai-lab-cedar-runtime-handoff?)
+    (runtime-record
    (cons "sequence" (.ref value 'sequence)) (cons "payload_hex" (.ref value 'payload-hex))
    (cons "semantic_root" (.ref value 'semantic-root))
    (cons "before_execution_root" (.ref value 'before-execution-root))
    (cons "after_execution_root" (.ref value 'after-execution-root))
-   (cons "observation_digest" (.ref value 'observation-digest))))
+   (cons "observation_digest" (.ref value 'observation-digest)))))
 
 ;; : (-> CedarAuthoritySnapshot HashTable)
 (def (agentic-ai-lab-cedar-authority-snapshot->runtime value)

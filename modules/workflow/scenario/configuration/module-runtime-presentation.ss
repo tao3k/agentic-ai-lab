@@ -56,8 +56,9 @@
       metadata: (agentic-ai-lab-module-metadata module)))
 
 ;;; Boundary: projection append preserves closure module order.
-(def (agentic-ai-lab-module-append-projection (modules : :list) (projector : :procedure))
-  (foldr append '() (map projector modules)))
+(def (agentic-ai-lab-module-append-projection modules projector)
+  (using ((modules : :list) (projector : :procedure))
+    (foldr append '() (map projector modules))))
 
 ;;; Boundary: evaluation folds the import closure into one receipt object.
 (def (agentic-ai-lab-module-evaluate (module :~ object?))

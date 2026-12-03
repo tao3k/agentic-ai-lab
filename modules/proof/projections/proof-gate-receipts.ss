@@ -23,14 +23,16 @@
       (cdr entry)
       (error "missing proof receipt key" key receipt))))
 
-(def (agentic-ai-lab-proof-receipt-ref/default (key : :symbol) (receipt : :list) default)
-  (let ((entry (assq key receipt)))
+(def (agentic-ai-lab-proof-receipt-ref/default key receipt default)
+  (using ((key : :symbol) (receipt : :list))
+    (let ((entry (assq key receipt)))
     (if entry
       (cdr entry)
-      default)))
+      default))))
 
-(def (agentic-ai-lab-composition-receipt-rejection (receipt : :list))
-  (let ((explicit (agentic-ai-lab-proof-receipt-ref/default 'rejection receipt #f)))
+(def (agentic-ai-lab-composition-receipt-rejection receipt)
+  (using (receipt : :list)
+    (let ((explicit (agentic-ai-lab-proof-receipt-ref/default 'rejection receipt #f)))
     (if explicit
       explicit
       (cond
@@ -44,20 +46,22 @@
         'scenario-gate)
        ((not (agentic-ai-lab-proof-receipt-ref 'no-runtime-execution receipt))
         'runtime-execution)
-       (else #f)))))
+       (else #f))))))
 
-(def (agentic-ai-lab-scenario-gap-receipt-rejection (receipt : :list))
-  (let ((explicit (agentic-ai-lab-proof-receipt-ref/default 'rejection receipt #f)))
+(def (agentic-ai-lab-scenario-gap-receipt-rejection receipt)
+  (using (receipt : :list)
+    (let ((explicit (agentic-ai-lab-proof-receipt-ref/default 'rejection receipt #f)))
     (if explicit
       explicit
       (cond
        ((not (agentic-ai-lab-proof-receipt-ref 'plan-ok receipt)) 'plan)
        ((not (agentic-ai-lab-proof-receipt-ref 'rejections-ok receipt)) 'rejections)
        ((not (agentic-ai-lab-proof-receipt-ref 'accepted-ok receipt)) 'accepted)
-       (else #f)))))
+       (else #f))))))
 
-(def (agentic-ai-lab-control-plane-handoff-receipt-rejection (receipt : :list))
-  (let ((explicit (agentic-ai-lab-proof-receipt-ref/default 'rejection receipt #f)))
+(def (agentic-ai-lab-control-plane-handoff-receipt-rejection receipt)
+  (using (receipt : :list)
+    (let ((explicit (agentic-ai-lab-proof-receipt-ref/default 'rejection receipt #f)))
     (if explicit
       explicit
       (cond
@@ -71,7 +75,7 @@
         'execution)
        ((not (agentic-ai-lab-proof-receipt-ref 'artifacts-declared receipt))
         'artifacts)
-       (else #f)))))
+       (else #f))))))
 
 (def (agentic-ai-lab-composition-receipt->proof-facts (receipt : :list))
   (agentic-ai-lab-composition-contract->proof-facts

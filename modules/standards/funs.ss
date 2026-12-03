@@ -48,19 +48,22 @@
     (error "invalid Standard catalog" catalog))
   (agentic-ai-lab-standard-catalog-receipt catalog))
 
-(def (standard-resolution-failure (code : :symbol) subject detail (path : :list))
-  (agentic-ai-lab-standard-failure code subject detail path))
+(def (standard-resolution-failure code subject detail path)
+  (using ((code : :symbol) (path : :list))
+    (agentic-ai-lab-standard-failure code subject detail path)))
 
-(def (standard-budget-exceeded subject (budget-name : :symbol) (actual : :integer) (limit : :integer) (path : :list))
-  (standard-resolution-failure
+(def (standard-budget-exceeded subject budget-name actual limit path)
+  (using ((budget-name : :symbol) (actual : :integer) (limit : :integer) (path : :list))
+    (standard-resolution-failure
    'standard-budget-exceeded subject
    (list (cons 'budget budget-name)
          (cons 'actual actual)
          (cons 'limit limit))
-   path))
+   path)))
 
-(def (standard-resolution-bundle-digest (editions : :list) (artifacts : :list) (terminology-digest : :string)) => :string
-  (agentic-ai-lab-standard-digest
+(def (standard-resolution-bundle-digest editions artifacts terminology-digest)
+  (using ((editions : :list) (artifacts : :list) (terminology-digest : :string))
+    (agentic-ai-lab-standard-digest
    (list
     'agentic-ai-lab.standard-bundle.v1
     (map
@@ -74,7 +77,7 @@
      (lambda (artifact)
        (list (.ref artifact 'identity) (.ref artifact 'digest)))
      artifacts)
-    terminology-digest)))
+    terminology-digest))))
 
 ;;; `agentic-ai-lab-standard-catalog` recursively admits every edition and constructs
 ;;; these immutable indexes. Repeating the full member-shape traversal for each
@@ -126,19 +129,22 @@
         (operation-count 0))
     (def (fail! value)
       (unless failure (set! failure value)))
-    (def (observe-depth! (depth : :fixnum) (subject : :string) (path : :list))
-      (set! maximum-depth (max maximum-depth depth))
+    (def (observe-depth! depth subject path)
+      (using ((depth : :fixnum) (subject : :string) (path : :list))
+        (set! maximum-depth (max maximum-depth depth))
       (when (> depth max-depth-limit)
         (fail! (standard-budget-exceeded
-                subject 'max-depth depth max-depth-limit path))))
-    (def (consume-operation! (subject : :string) (path : :list))
-      (set! operation-count (+ operation-count 1))
+                subject 'max-depth depth max-depth-limit path)))))
+    (def (consume-operation! subject path)
+      (using ((subject : :string) (path : :list))
+        (set! operation-count (+ operation-count 1))
       (when (> operation-count max-operations)
         (fail! (standard-budget-exceeded
                 subject 'max-operations operation-count
-                max-operations path))))
-    (def (visit-edition (identity : :string) (path : :list) (depth : :fixnum))
-      (unless failure
+                max-operations path)))))
+    (def (visit-edition identity path depth)
+      (using ((identity : :string) (path :- :list) (depth : :fixnum))
+        (unless failure
         (consume-operation! identity path)
         (observe-depth! depth identity path)
         (let ((state (hash-get edition-states identity)))
@@ -191,9 +197,10 @@
                                       identity 'max-editions edition-count
                                       max-editions
                                       (reverse
-                                       (cons identity path)))))))))))))))))))
-    (def (visit-artifact (identity : :string) (path : :list) (depth : :fixnum))
-      (unless failure
+                                       (cons identity path))))))))))))))))))))
+    (def (visit-artifact identity path depth)
+      (using ((identity : :string) (path :- :list) (depth : :fixnum))
+        (unless failure
         (consume-operation! identity path)
         (observe-depth! depth identity path)
         (let ((state (hash-get artifact-states identity)))
@@ -231,7 +238,7 @@
                     (when (> byte-count max-bytes)
                       (fail! (standard-budget-exceeded
                               identity 'max-bytes byte-count max-bytes
-                              (reverse (cons identity path))))))))))))))
+                              (reverse (cons identity path)))))))))))))))
     (for-each (lambda (identity) (visit-edition identity '() 1)) root-identities)
     (unless failure
       (for-each
@@ -278,13 +285,14 @@
         (artifact-dependencies-seen (make-hash-table))
         (terminology-dependencies-seen (make-hash-table))
         (profile-failure #f))
-    (def (collect-unique! (items : :list) (seen :~ hash-table?) (set-reversed! : :procedure))
-      (for-each
+    (def (collect-unique! items seen set-reversed!)
+      (using ((items : :list) (seen :~ hash-table?) (set-reversed! : :procedure))
+        (for-each
        (lambda (value)
          (unless (hash-get seen value)
            (hash-put! seen value #t)
            (set-reversed! value)))
-       items))
+       items)))
     (for-each
      (lambda (profile)
        (let* ((identity (.ref profile 'identity))
@@ -465,11 +473,12 @@
     (error "invalid Standard reference comparison input"))
   (let ((discrepancies-rev '())
         (failures-rev '()))
-    (def (disagree! (code : :symbol) (subject : :string) detail)
-      (set! discrepancies-rev (cons code discrepancies-rev))
+    (def (disagree! code subject detail)
+      (using ((code : :symbol) (subject : :string))
+        (set! discrepancies-rev (cons code discrepancies-rev))
       (set! failures-rev
             (cons (agentic-ai-lab-standard-failure code subject detail '())
-                  failures-rev)))
+                  failures-rev))))
     (unless (string=? (.ref validation-closure 'validation-closure-digest)
                       (.ref conformance-receipt 'validation-closure-digest))
       (disagree! 'standard-comparison-validation-closure-mismatch

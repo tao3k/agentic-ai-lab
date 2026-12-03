@@ -41,16 +41,18 @@
            (= (length vals) (length (delete-duplicates/hash vals))))
     #t #f))
 (def TaskRun (Function (list ProcessResultContract) '() rest: String))
-(def (task-run (task :~ object?)) (validate TaskRun (.get task .run)))
-(def (admit-task (tasks :~ object?) (name : :symbol))
-  (unless (.slot? tasks name) (error "Funflow dependency has no task" name))
+(def (task-run task) (using (task :~ object?)
+    (validate TaskRun (.get task .run))))
+(def (admit-task tasks name)
+  (using ((tasks :~ object?) (name : :symbol))
+    (unless (.slot? tasks name) (error "Funflow dependency has no task" name))
   (def task (validate ProcessScriptContract (.ref tasks name)))
   (unless (and (.get task check-status) (symbol-set? (.get task needs)))
     (error "Funflow task requires a checked Ops action and distinct dependencies" name))
   ;; Preflight the callback without freezing a receiver-dependent .run slot.
   ;; Workspace refinement below must still bind the actual derived script.
   (task-run task)
-  task)
+  task))
 (def (job-graph (job :~ object?))
   (let* ((tasks (.get job tasks)) (roots (.get job selected))
          (cleanup-names (.get job finalizers))
@@ -59,8 +61,9 @@
          (codes '()))
     (unless (and (symbol-set? roots) (symbol-set? cleanup-names))
       (error "Funflow targets and finalizers must be distinct symbol lists"))
-    (def (visit (name : :symbol) (names : :list))
-      (if (hash-key? visited name)
+    (def (visit name names)
+      (using ((name : :symbol) (names :- :list))
+        (if (hash-key? visited name)
         names
         (begin
           (hash-put! visited name #t)
@@ -75,7 +78,7 @@
                          (hash-put! outgoing dependency
                            (cons name (hash-ref outgoing dependency '())))
                          next))
-                     names needs))))))
+                     names needs)))))))
     (def keys (reverse (foldl visit '() roots)))
     ;; Finalizers are exceptional-exit edges, not successful dependency edges.
     ;; Their trigger must be in the selected closure and they cannot spawn a
@@ -123,12 +126,13 @@
     (.o graph: (yuanxu-graph (.get job name) (map yuanxu-graph-node keys) (reverse edges))
         order: order-value finalizers: cleanup-names)))
 
-(def (job-results-type (job :~ object?))
-  (apply Record
+(def (job-results-type job)
+  (using (job :~ object?)
+    (apply Record
     (foldr (lambda (name fields)
              (cons (string->keyword (symbol->string name))
                (cons (list ProcessResultContract optional: #t) fields)))
-           '() (.all-slots (.get job tasks)))))
+           '() (.all-slots (.get job tasks))))))
 (def (job-flow (job :~ object?) (projection :~ object?) (workspace : :string))
   (def Results (job-results-type job))
   (def submit-signature (Fun AdapterResult <- Results))
@@ -151,11 +155,12 @@
   (unless (string? workspace) (error "Funflow execution requires a workspace" workspace))
   (let* ((projection (job-graph job)) (started (make-hash-table-eq))
          (results (.o)) (flow-receipt-value #f) (cleanup-failures '()) (primary-failure #f))
-    (def (execute (name : :symbol) (script :~ object?))
-      (hash-put! started name #t)
+    (def (execute name script)
+      (using ((name : :symbol) (script :~ object?))
+        (hash-put! started name #t)
       (let (receipt ((task-run script)))
         (set! results (.cc results name receipt))
-        receipt))
+        receipt)))
     (def (submit request)
       (let* ((declaration (execution-request-request request))
              (name (execution-request-name request)))

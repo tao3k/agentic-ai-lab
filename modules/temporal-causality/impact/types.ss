@@ -14,8 +14,9 @@
 
 (def (text? value) => :boolean (if (and (string? value) (> (string-length value) 0)) #t #f))
 (def (exact-rational? value) => :boolean (if (and (rational? value) (exact? value)) #t #f))
-(def (slots? value (names : :list)) => :boolean
-  (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f))
+(def (slots? value names)
+  (using (names : :list)
+    (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f)))
 
 (def (contrast-point-shape? value) => :boolean
   (if (and (slots? value '(kind coordinate left-instant-identity

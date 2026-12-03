@@ -26,10 +26,11 @@
         agent-sandbox-request?
         agent-sandbox-request-ref)
 
-(def (agent-sandbox-request-validation-error (field : :symbol) (code : :symbol))
-  (agent-sandbox-field-rows
+(def (agent-sandbox-request-validation-error field code)
+  (using ((field : :symbol) (code : :symbol))
+    (agent-sandbox-field-rows
    (field field)
-   (code code)))
+   (code code))))
 
 ;;; Schema predicate is intentionally exact: bridge requests must use the
 ;;; normalized request vocabulary before backend-specific validation begins.

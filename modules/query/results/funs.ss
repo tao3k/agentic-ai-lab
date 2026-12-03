@@ -24,8 +24,9 @@
   (if (or (symbol? value)
           (and (string? value) (> (string-length value) 0)))
     #t #f))
-(def (unique? (vals : :list)) => :boolean
-  (= (length vals) (length (delete-duplicates/hash vals))))
+(def (unique? vals)
+  (using (vals : :list)
+    (= (length vals) (length (delete-duplicates/hash vals)))))
 (def (identity-key value) => :string
   (string-append (if (symbol? value) "symbol:" "string:")
                  (if (symbol? value) (symbol->string value) value)))

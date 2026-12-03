@@ -76,13 +76,15 @@
 
 ;;; Capability insertion is idempotent because extension wrappers may compose
 ;;; with future Docker-compatible or store-aware adapters.
-(def (agent-sandbox-values/tail (vals : :list) (tail : :list))
-  (append vals tail))
+(def (agent-sandbox-values/tail vals tail)
+  (using ((vals : :list) (tail : :list))
+    (append vals tail)))
 
-(def (agent-sandbox-capabilities-with (capability-set : :list) (capability : :symbol))
-  (if (memq capability capability-set)
+(def (agent-sandbox-capabilities-with capability-set capability)
+  (using ((capability-set : :list) (capability : :symbol))
+    (if (memq capability capability-set)
     capability-set
-    (agent-sandbox-values/tail capability-set (list capability))))
+    (agent-sandbox-values/tail capability-set (list capability)))))
 
 ;;; Strategy wrapping only advertises planning support. It does not select a
 ;;; concrete backend or change the core planner.

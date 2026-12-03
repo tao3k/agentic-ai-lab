@@ -40,17 +40,20 @@
     #t
     #f))
 
-(def (agentic-ai-lab-session-selector-slot (object :~ object?) (key : :symbol) default)
-  (with-catch
+(def (agentic-ai-lab-session-selector-slot object key default)
+  (using ((object :~ object?) (key : :symbol))
+    (with-catch
    (lambda (_failure) default)
    (lambda ()
-     (.ref object key))))
+     (.ref object key)))))
 
-(def (agentic-ai-lab-session-selector-policy-ref (policy : :list) (key : :symbol) default)
-  (agentic-ai-lab-session-alist-ref policy key default))
+(def (agentic-ai-lab-session-selector-policy-ref policy key default)
+  (using ((policy : :list) (key : :symbol))
+    (agentic-ai-lab-session-alist-ref policy key default)))
 
-(def (agentic-ai-lab-session-selector-rows/tail (rows : :list) (tail : :list))
-  (foldr cons tail rows))
+(def (agentic-ai-lab-session-selector-rows/tail rows tail)
+  (using ((rows : :list) (tail : :list))
+    (foldr cons tail rows)))
 
 ;;; Boundary: selector callers construct explicit field pairs; this function
 ;;; preserves their order without introducing a syntax-only row language.
@@ -58,15 +61,16 @@
 (def (agentic-ai-lab-session-selector-field-rows . rows)
   rows)
 
-(def (agentic-ai-lab-session-selector-diagnostic (code : :symbol) (selector-id : :symbol) detail)
-  (agentic-ai-lab-session-selector-field-rows
+(def (agentic-ai-lab-session-selector-diagnostic code selector-id detail)
+  (using ((code : :symbol) (selector-id : :symbol))
+    (agentic-ai-lab-session-selector-field-rows
    (cons 'kind 'agentic-ai-lab.session.selector.diagnostic)
    (cons 'schema 'agentic-ai-lab.modules.session.selector.diagnostic.v1)
    (cons 'code code)
    (cons 'selector-id selector-id)
    (cons 'detail detail)
    (cons 'severity 'error)
-   (cons 'runtime-executed #f)))
+   (cons 'runtime-executed #f))))
 
 ;; : (-> Symbol Symbol Symbol String [Symbol] [Alist] PooSessionSelectorCandidate)
 (def (agentic-ai-lab-session-selector-candidate candidate-id
@@ -151,8 +155,9 @@
    agentic-ai-lab-session-selector-candidate->alist
    "session selector candidate projection requires a list"))
 
-(def (agentic-ai-lab-session-selector-candidate-summary (candidates : :list))
-  (let loop ((remaining-candidates candidates)
+(def (agentic-ai-lab-session-selector-candidate-summary candidates)
+  (using (candidates : :list)
+    (let loop ((remaining-candidates candidates)
              (candidate-count 0)
              (candidate-ids-rev '())
              (workflow-candidate-ids-rev '())
@@ -201,25 +206,26 @@
                 workflow-candidate-ids-rev
                 transform-candidate-ids-rev
                 (cons candidate-id
-                      agent-param-candidate-ids-rev)))))))))
+                      agent-param-candidate-ids-rev))))))))))
 
-(def (agentic-ai-lab-session-selector-target-policy-key (candidate-kind : :symbol)) => :symbol
-  (cond
+(def (agentic-ai-lab-session-selector-target-policy-key candidate-kind)
+  (using (candidate-kind : :symbol)
+    (cond
    ((eq? candidate-kind 'workflow) 'workflow-target-refs)
    ((eq? candidate-kind 'transform) 'transform-target-refs)
-   (else 'agent-param-target-refs)))
+   (else 'agent-param-target-refs))))
 
-(def (agentic-ai-lab-session-selector-candidate-known-targets (selection-policy : :list)
-                                                        (candidate :~ object?))
-  (agentic-ai-lab-session-selector-policy-ref
+(def (agentic-ai-lab-session-selector-candidate-known-targets selection-policy candidate)
+  (using ((selection-policy : :list) (candidate :~ object?))
+    (agentic-ai-lab-session-selector-policy-ref
    selection-policy
    (agentic-ai-lab-session-selector-target-policy-key
     (agentic-ai-lab-session-selector-candidate-kind candidate))
-   #f))
+   #f)))
 
-(def (agentic-ai-lab-session-selector-candidate-resolved? (selection-policy : :list)
-                                                    (candidate :~ object?)) => :boolean
-  (let (known-targets
+(def (agentic-ai-lab-session-selector-candidate-resolved? selection-policy candidate)
+  (using ((selection-policy : :list) (candidate :~ object?))
+    (let (known-targets
         (agentic-ai-lab-session-selector-candidate-known-targets
          selection-policy
          candidate))
@@ -228,10 +234,11 @@
                      candidate)
                     known-targets))
       #t
-      #f)))
+      #f))))
 
-(def (agentic-ai-lab-session-selector-candidate-diagnostic (selector-id : :symbol) (candidate :~ object?))
-  (agentic-ai-lab-session-selector-diagnostic
+(def (agentic-ai-lab-session-selector-candidate-diagnostic selector-id candidate)
+  (using ((selector-id : :symbol) (candidate :~ object?))
+    (agentic-ai-lab-session-selector-diagnostic
    'selector-candidate-target-not-declared
    selector-id
    (agentic-ai-lab-session-selector-field-rows
@@ -240,15 +247,11 @@
     (cons 'candidate-kind
      (agentic-ai-lab-session-selector-candidate-kind candidate))
     (cons 'target-ref
-     (agentic-ai-lab-session-selector-candidate-target-ref candidate)))))
+     (agentic-ai-lab-session-selector-candidate-target-ref candidate))))))
 
-(def (agentic-ai-lab-session-selector-resolution/rev (selector-id : :symbol)
-                                                (candidates : :list)
-                                                (selection-policy : :list)
-                                                (resolved-ids-rev : :list)
-                                                (unresolved-ids-rev : :list)
-                                                (diagnostics-rev : :list))
-  (cond
+(def (agentic-ai-lab-session-selector-resolution/rev selector-id candidates selection-policy resolved-ids-rev unresolved-ids-rev diagnostics-rev)
+  (using ((selector-id : :symbol) (candidates :- :list) (selection-policy :- :list) (resolved-ids-rev :- :list) (unresolved-ids-rev :- :list) (diagnostics-rev :- :list))
+    (cond
    ((null? candidates)
     (list (cons 'resolved-candidate-ids (reverse resolved-ids-rev))
           (cons 'unresolved-candidate-ids (reverse unresolved-ids-rev))
@@ -275,22 +278,20 @@
      (cons (agentic-ai-lab-session-selector-candidate-diagnostic
             selector-id
             (car candidates))
-           diagnostics-rev)))))
+           diagnostics-rev))))))
 
-(def (agentic-ai-lab-session-selector-resolution (selector-id : :symbol)
-                                           (candidates : :list)
-                                           (selection-policy : :list))
-  (agentic-ai-lab-session-selector-resolution/rev selector-id
+(def (agentic-ai-lab-session-selector-resolution selector-id candidates selection-policy)
+  (using ((selector-id : :symbol) (candidates : :list) (selection-policy : :list))
+    (agentic-ai-lab-session-selector-resolution/rev selector-id
                                             candidates
                                             selection-policy
                                             '()
                                             '()
-                                            '()))
+                                            '())))
 
-(def (agentic-ai-lab-session-selector-fallback-resolved? (fallback-ref : :symbol)
-                                                   (candidate-ids : :list)
-                                                   (selection-policy : :list)) => :boolean
-  (if (or (member fallback-ref candidate-ids)
+(def (agentic-ai-lab-session-selector-fallback-resolved? fallback-ref candidate-ids selection-policy)
+  (using ((fallback-ref : :symbol) (candidate-ids : :list) (selection-policy : :list))
+    (if (or (member fallback-ref candidate-ids)
           (let (external-fallback-refs
                 (agentic-ai-lab-session-selector-policy-ref
                  selection-policy
@@ -299,15 +300,15 @@
             (or (not external-fallback-refs)
                 (member fallback-ref external-fallback-refs))))
     #t
-    #f))
+    #f)))
 
-(def (agentic-ai-lab-session-selector-fallback-diagnostic (selector-id : :symbol)
-                                                    (fallback-ref : :symbol))
-  (agentic-ai-lab-session-selector-diagnostic
+(def (agentic-ai-lab-session-selector-fallback-diagnostic selector-id fallback-ref)
+  (using ((selector-id : :symbol) (fallback-ref : :symbol))
+    (agentic-ai-lab-session-selector-diagnostic
    'selector-fallback-not-declared
    selector-id
    (agentic-ai-lab-session-selector-field-rows
-    (cons 'fallback-ref fallback-ref))))
+    (cons 'fallback-ref fallback-ref)))))
 
 ;; : PooSessionSelectorReceiptRecordStruct
 (defstruct agentic-ai-lab-session-selector-receipt-record

@@ -56,8 +56,9 @@
         (agentic-ai-lab-user-config-workflow-cicd-runtime-projection-object config)))
     (def (workflow-projection)
       (force workflow-projection/promise))
-    (def (workflow-field (key : :symbol) _default-value)
-      (.ref (workflow-projection) key))
+    (def (workflow-field key _default-value)
+      (using (key : :symbol)
+        (.ref (workflow-projection) key)))
     (def (workflow-check-maps)
       (workflow-field 'check-maps '()))
     (def workflow-functional-dag-rows/promise

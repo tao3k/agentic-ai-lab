@@ -11,8 +11,9 @@
 (def (gitops-default-working-copy-provider policy availability)
   (def allowed (.get policy allowed))
   (def preferred (.get policy preferred))
-  (def (available? (provider : :symbol)) => :boolean
-    (gitops-provider-available? availability provider))
+  (def (available? provider)
+    (using (provider : :symbol)
+      (gitops-provider-available? availability provider)))
   (if (and (memq preferred allowed) (available? preferred))
     preferred
     (find available? allowed)))

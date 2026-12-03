@@ -133,16 +133,18 @@
       (error "Forged Org source cut"))
     fresh))
 
-(def (space source (nodes : :list) (window : :t := #f))
-  (agentic-ai-lab-query-element-space
+(def (space source nodes (window #f))
+  (using ((nodes : :list) (window : :t))
+    (agentic-ai-lab-query-element-space
    (if window (digest (list 'context-org-descendant-space.v1 (.ref source 'semantic-digest) window))
        (.ref source 'semantic-digest))
    (.ref source 'semantic-digest)
    (map (lambda (n) (.ref n 'identity)) nodes)
-   #t))
+   #t)))
 
-(def (projections (fields : :list))
-  (and
+(def (projections fields)
+  (using (fields :- :list)
+    (and
    (pair? fields)
    (.o
      (:: @ GraphSyntaxProjection.)
@@ -150,7 +152,7 @@
                    (:: @ GraphSyntaxProperty.)
                    binding: 'e
                    property: (car fields))
-     next: (projections (cdr fields)))))
+     next: (projections (cdr fields))))))
 
 
 ;;; Ordinary authors receive a runtime Query value. The fixed result projection
@@ -181,8 +183,9 @@
                                 version bound #f descendant-columns ContextOrgDescendantContract)))
     (.o (:: @ query) org-depth: max-depth)))
 
-(def (make-org-query sp literal-value (key : :symbol) (id : :symbol) (version-value : :string) (bound : :fixnum) selected (fields : :list) result-type)
-  (validate
+(def (make-org-query sp literal-value key id version-value bound selected fields result-type)
+  (using ((key : :symbol) (id : :symbol) (version-value : :string) (bound : :fixnum) (fields : :list))
+    (validate
      AgenticAILabQuery
      (.o
        (:: @ AgenticAILabQuery.)
@@ -219,7 +222,7 @@
        completeness-requirement: 'complete
        evidence-requirements: '(source-content-identity provenance-root result-digest)
        visibility-request: 'restricted
-       result-contract: result-type)))
+       result-contract: result-type))))
 
 
 ;;; Reconstruct the supported Query from its typed fields and compare its GQL
@@ -302,16 +305,18 @@
       (error "Query Provider requires serialized owner"))
     (using (s :- owner) s)))
 
-(def (instant (n : :fixnum))
-  (agentic-ai-lab-temporal-instant
+(def (instant n)
+  (using (n : :fixnum)
+    (agentic-ai-lab-temporal-instant
    (number->string n)
    "context-org"
    n
    "source-owner"
-   'observed))
+   'observed)))
 
-(def (journal (revisions : :list))
-  (agentic-ai-lab-temporal-evidence-journal "context-org-sources" "context-org" revisions))
+(def (journal revisions)
+  (using (revisions : :list)
+    (agentic-ai-lab-temporal-evidence-journal "context-org-sources" "context-org" revisions)))
 
 (def (context-query-journal host)
   (copy-data (journal (owner-journal (state host)))))
@@ -390,17 +395,19 @@
   (let (old (context-query-current-source host id))
     (context-query-source! host (context-org-source id generation (.ref old 'source) #f))))
 
-(def (result-row (fields : :list) (vals : :list))
-  (agentic-ai-lab-query-result-row
+(def (result-row fields vals)
+  (using ((fields : :list) (vals : :list))
+    (agentic-ai-lab-query-result-row
    (car vals)
    (map
     (lambda (field value)
       (agentic-ai-lab-query-result-cell field value))
     fields
-    vals)))
+    vals))))
 
-(def (node-row (fields : :list) n)
-  (result-row fields (map (lambda (k) (.ref n k)) fields)))
+(def (node-row fields n)
+  (using (fields : :list)
+    (result-row fields (map (lambda (k) (.ref n k)) fields))))
 
 
 ;;; Named Org-to-Fact refinement: each runtime fact binds the actual source digest,
@@ -417,8 +424,9 @@
 ;;; Run real ASCENT for each selected row and replay its positive proof through
 ;;; the existing admission adapter. Membership is proved; external source truth
 ;;; and tool authorization are deliberately separate admission obligations.
-(def (prove src (rows : :list) (source-nodes : :list) (fields : :list)) => :list
-  (let (snapshot
+(def (prove src rows source-nodes fields)
+  (using ((rows : :list) (source-nodes : :list) (fields : :list))
+    (let (snapshot
         (reasoning-source-snapshot
          (.ref src 'semantic-digest)
          (.ref src 'generation)
@@ -462,19 +470,21 @@
            candidate: candidate-value
            dag: dag-value
            roots: roots-value)))
-     rows)))
+     rows))))
 
 
-(def (path-step (coordinates : :list))
-  (match coordinates
+(def (path-step coordinates)
+  (using (coordinates : :list)
+    (match coordinates
     ([id kind start end]
-     (.o identity: id element-kind: kind byte-start: start byte-end: end))))
+     (.o identity: id element-kind: kind byte-start: start byte-end: end)))))
 
 ;;; GQL selection -> runtime membership proof -> support -> Provider receipt.
 ;;; Source-content-identity in Query core hashes GQL text; the separate lineage
 ;;; below binds original Org bytes and its source/Contract revision as well.
-(def (execute src query source-journal (seq : :fixnum))
-  (unless (.ref src 'active?)
+(def (execute src query source-journal seq)
+  (using (seq : :fixnum)
+    (unless (.ref src 'active?)
     (error "Org source withdrawn"))
   (let* ((depth (and (.slot? query 'org-depth) (.ref query 'org-depth)))
          (anchor (and depth (.ref (.ref (.ref (.ref query 'program) 'where) 'right) 'value)))
@@ -621,7 +631,7 @@
       journal: source-journal
       admission-sequence: seq
       lineage: result-lineage
-      semantic-digest: binding-value)))
+      semantic-digest: binding-value))))
 
 (def (context-query-execute host source-id query)
   (let* ((src (context-query-current-source host source-id))
@@ -703,8 +713,9 @@
 
 ;;; Rebuild a historical journal record from original Org bytes and typed Query
 ;;; input. The current source registry is not rolled back during this replay.
-(def (replay-record (s : owner) recorded)
-  (let* ((cut (canonical-source (.ref recorded 'source-cut)))
+(def (replay-record s recorded)
+  (using (s : owner)
+    (let* ((cut (canonical-source (.ref recorded 'source-cut)))
          (known
            (find
              (lambda (v)
@@ -724,7 +735,7 @@
              (journal prefix) seq)))
     (unless (equal? (data-form fresh) (data-form recorded))
       (error "Recovered Query record differs from runtime replay"))
-    fresh))
+    fresh)))
 
 ;;; Restore every original Query record, including inputs no longer current.
 ;;; Re-admission can create a fresh Context but never removes its old query,

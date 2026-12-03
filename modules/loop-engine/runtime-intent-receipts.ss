@@ -26,8 +26,9 @@
     'run
     'ask-owner))
 
-(def (agentic-ai-lab-user-loop-engine-intent-use-case-refs (intent : :list))
-  (let ((selected (agentic-ai-lab-user-loop-engine-intent-use-case-name intent)))
+(def (agentic-ai-lab-user-loop-engine-intent-use-case-refs intent)
+  (using (intent : :list)
+    (let ((selected (agentic-ai-lab-user-loop-engine-intent-use-case-name intent)))
     (reverse
      (foldl
       (lambda (entry refs)
@@ -35,12 +36,11 @@
           (cons (car entry) refs)
           refs))
       (if selected (list selected) '())
-      (agentic-ai-lab-user-loop-engine-intent-ref intent 'use-cases '())))))
+      (agentic-ai-lab-user-loop-engine-intent-ref intent 'use-cases '()))))))
 
-(def (agentic-ai-lab-user-loop-engine-intent-runtime-readiness-receipts
-      (intent : :list)
-      (sandbox-agreement : :list)) => :list
-  (list
+(def (agentic-ai-lab-user-loop-engine-intent-runtime-readiness-receipts intent sandbox-agreement)
+  (using ((intent : :list) (sandbox-agreement : :list))
+    (list
    (list
     (cons 'kind 'loop-engine-runtime-action-readiness-receipt)
     (cons 'status 'ready)
@@ -52,10 +52,11 @@
            'handoff-ready?
            #f))
     (cons 'runtime-owner "marlin-agent-core")
-    (cons 'runtime-executed #f))))
+    (cons 'runtime-executed #f)))))
 
-(def (agentic-ai-lab-user-loop-engine-intent-runtime-receipt-contract (kind : :symbol))
-  (case kind
+(def (agentic-ai-lab-user-loop-engine-intent-runtime-receipt-contract kind)
+  (using (kind : :symbol)
+    (case kind
     ((loop-engine-lineage-receipt)
      'agentic-ai-lab.loop-engine.lineage-receipt.v1)
     ((loop-engine-selector-receipt)
@@ -66,14 +67,11 @@
      'agentic-ai-lab.loop-engine.memory-receipt.v1)
     ((loop-engine-compression-receipt)
      'agentic-ai-lab.loop-engine.compression-receipt.v1)
-    (else #f)))
+    (else #f))))
 
-(def (agentic-ai-lab-user-loop-engine-intent-runtime-receipt
-      (kind : :symbol)
-      (suffix : :string)
-      (intent : :list)
-      (fields : :list))
-  (let ((use-case-name
+(def (agentic-ai-lab-user-loop-engine-intent-runtime-receipt kind suffix intent fields)
+  (using ((kind : :symbol) (suffix : :string) (intent : :list) (fields : :list))
+    (let ((use-case-name
          (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
         (workflow-ref
          (agentic-ai-lab-user-loop-engine-intent-workflow-ref intent)))
@@ -88,7 +86,7 @@
       (cons 'workflow-ref workflow-ref)
       (cons 'runtime-owner "marlin-agent-core")
       (cons 'runtime-executed #f))
-     fields)))
+     fields))))
 
 (def (agentic-ai-lab-user-loop-engine-intent-runtime-capability-descriptor (intent : :list)) => :list
   (let ((capability-receipt

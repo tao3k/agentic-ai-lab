@@ -121,10 +121,11 @@
          (required (if release? +agentic-ai-lab-ac10-release-gates+
                        '(scheme-canonical-fixture)))
          (diagnostics '()))
-    (def (reject! (code : :symbol) (gate-id : :symbol))
-      (set! diagnostics
+    (def (reject! code gate-id)
+      (using ((code : :symbol) (gate-id : :symbol))
+        (set! diagnostics
             (cons (list (cons 'code code) (cons 'gate-id gate-id))
-                  diagnostics)))
+                  diagnostics))))
     (for-each
      (lambda (id)
        (let ((gate (find-gate id registry))

@@ -75,8 +75,9 @@
         docker-task-input-receipt-runtime-executed
         docker-flow->task-input-receipt)
 
-(def (docker-values/tail (vals : :list) (tail : :list))
-  (foldr cons tail vals))
+(def (docker-values/tail vals tail)
+  (using ((vals : :list) (tail : :list))
+    (foldr cons tail vals)))
 
 ;;; Boundary: DockerTaskInput receipts use an explicit schema symbol so Marlin
 ;;; can discover report-only handoff data without guessing task entrypoints.
@@ -150,11 +151,12 @@
 
 ;;; Option lookup is intentionally local to the extension so Docker defaults do
 ;;; not leak into core run-config construction.
-(def (docker-option (options : :list) (key : :symbol) default)
-  (let (entry (assoc key options))
+(def (docker-option options key default)
+  (using ((options : :list) (key : :symbol))
+    (let (entry (assoc key options))
     (if entry
       (cdr entry)
-      default)))
+      default))))
 
 ;;; Boundary: empty Docker inputs are the monoidal zero for composition tests
 ;;; and config-only tasks before a runtime supplies CAS mounts.
@@ -163,33 +165,38 @@
 
 ;;; Boundary: request projection is local to Docker options. Shared sandbox
 ;;; resource projection lives in =:extensions/sandbox-resource=.
-(def (docker-alist-ref (alist : :list) key default)
-  (let (entry (assoc key alist))
+(def (docker-alist-ref alist key default)
+  (using (alist : :list)
+    (let (entry (assoc key alist))
     (if entry
       (cdr entry)
-      default)))
+      default))))
 
 ;;; Boundary: docker arg key seen predicate is the policy-visible edge for
 ;;; policy behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (docker-arg-key-seen? key (args : :list)) => :boolean
-  (if (assoc key args) #t #f))
+(def (docker-arg-key-seen? key args)
+  (using (args : :list)
+    (if (assoc key args) #t #f)))
 
-(def (docker-arg-key (entry : :pair))
-  (car entry))
+(def (docker-arg-key entry)
+  (using (entry : :pair)
+    (car entry)))
 
 ;;; Boundary: docker args vals append left biased is the policy-visible edge
 ;;; for policy behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (docker-args-vals-copy-left/rev (remaining : :list) (result-rev : :list)) => :list
-  (if (null? remaining)
+(def (docker-args-vals-copy-left/rev remaining result-rev)
+  (using ((remaining :- :list) (result-rev :- :list))
+    (if (null? remaining)
     result-rev
     (docker-args-vals-copy-left/rev
      (cdr remaining)
-     (cons (car remaining) result-rev))))
+     (cons (car remaining) result-rev)))))
 
-(def (docker-args-vals-append-left-biased/rev (remaining : :list) (result-rev : :list)) => :list
-  (cond
+(def (docker-args-vals-append-left-biased/rev remaining result-rev)
+  (using ((remaining :- :list) (result-rev :- :list))
+    (cond
    ((null? remaining)
     (reverse result-rev))
    ((docker-arg-key-seen? (docker-arg-key (car remaining)) result-rev)
@@ -199,12 +206,13 @@
    (else
     (docker-args-vals-append-left-biased/rev
      (cdr remaining)
-     (cons (car remaining) result-rev)))))
+     (cons (car remaining) result-rev))))))
 
-(def (docker-args-vals-append-left-biased (left : :list) (right : :list)) => :list
-  (docker-args-vals-append-left-biased/rev
+(def (docker-args-vals-append-left-biased left right)
+  (using ((left : :list) (right : :list))
+    (docker-args-vals-append-left-biased/rev
    right
-   (docker-args-vals-copy-left/rev left '())))
+   (docker-args-vals-copy-left/rev left '()))))
 
 ;;; Boundary: Funflow's DockerTaskInput semigroup is left-biased for duplicate
 ;;; mounts and placeholder values, so earlier composition layers keep priority.
@@ -265,14 +273,15 @@
 ;;; Boundary: task docker config ref is the policy-visible edge for policy
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (task-docker-config-ref task (key : :symbol) default)
-  (let ((config (task-docker-config task)))
+(def (task-docker-config-ref task key default)
+  (using (key : :symbol)
+    (let ((config (task-docker-config task)))
     (if config
       (let (entry (assoc key config))
         (if entry
           (cdr entry)
           default))
-      default)))
+      default))))
 
 (def (task-docker-image task)
   (task-docker-config-ref task 'image #f))

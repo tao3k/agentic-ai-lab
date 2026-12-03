@@ -45,9 +45,9 @@
   (kind schema code phase slot severity payload)
   final: #t)
 
-(def (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic->alist
-      (diagnostic : agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry))
-  (using ((diagnostic :- agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry))
+(def (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic->alist diagnostic)
+  (using (diagnostic : agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry)
+    (using ((diagnostic :- agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry))
     (agentic-ai-lab-sandbox-profile-field-rows/tail
      diagnostic.payload
      (kind diagnostic.kind)
@@ -56,7 +56,7 @@
      (phase diagnostic.phase)
      (slot diagnostic.slot)
      (severity diagnostic.severity)
-     (payload diagnostic.payload))))
+     (payload diagnostic.payload)))))
 
 (def (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic (code : :symbol)
                                                               (slot : :symbol)
@@ -75,9 +75,9 @@
 (def (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic? value) => :boolean
   (if (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic-entry? value) #t #f))
 
-(def (agentic-ai-lab-sandbox-backend-capability-registry-invalid-diagnostics registry
-                                                                       (index : :integer)) => :list
-  (if (agentic-ai-lab-sandbox-backend-capability-registry? registry)
+(def (agentic-ai-lab-sandbox-backend-capability-registry-invalid-diagnostics registry index)
+  (using (index : :integer)
+    (if (agentic-ai-lab-sandbox-backend-capability-registry? registry)
     '()
     (list
      (agentic-ai-lab-sandbox-backend-capability-registry-diagnostic
@@ -86,12 +86,11 @@
       'error
       (agentic-ai-lab-sandbox-profile-field-rows
        (registry-index index)
-       (recoverable? #t))))))
+       (recoverable? #t)))))))
 
-(def (agentic-ai-lab-sandbox-backend-capability-registries-invalid-diagnostics
-      (registries : :list)
-      (index : :integer))
-  (cond
+(def (agentic-ai-lab-sandbox-backend-capability-registries-invalid-diagnostics registries index)
+  (using ((registries :- :list) (index : :integer))
+    (cond
    ((null? registries) '())
    (else
     (agentic-ai-lab-sandbox-profile-rows/tail
@@ -100,16 +99,17 @@
       index)
      (agentic-ai-lab-sandbox-backend-capability-registries-invalid-diagnostics
       (cdr registries)
-      (+ index 1))))))
+      (+ index 1)))))))
 
-(def (agentic-ai-lab-sandbox-backend-capability-registries-entries (registries : :list))
-  (agentic-ai-lab-sandbox-backend-capability-registries-entries/add
+(def (agentic-ai-lab-sandbox-backend-capability-registries-entries registries)
+  (using (registries : :list)
+    (agentic-ai-lab-sandbox-backend-capability-registries-entries/add
    registries
-   '()))
+   '())))
 
-(def (agentic-ai-lab-sandbox-backend-capability-registries-entries/add (registries : :list)
-                                                                 (entries : :list))
-  (cond
+(def (agentic-ai-lab-sandbox-backend-capability-registries-entries/add registries entries)
+  (using ((registries :- :list) (entries :- :list))
+    (cond
    ((null? registries) (reverse entries))
    ((agentic-ai-lab-sandbox-backend-capability-registry? (car registries))
     (agentic-ai-lab-sandbox-backend-capability-registries-entries/add
@@ -120,24 +120,26 @@
    (else
     (agentic-ai-lab-sandbox-backend-capability-registries-entries/add
      (cdr registries)
-     entries))))
+     entries)))))
 
-(def (agentic-ai-lab-sandbox-backend-capability-registry-prepend (vals : :list) (result : :list)) => :list
-  (cond
+(def (agentic-ai-lab-sandbox-backend-capability-registry-prepend vals result)
+  (using ((vals :- :list) (result :- :list))
+    (cond
    ((null? vals) result)
    (else
     (agentic-ai-lab-sandbox-backend-capability-registry-prepend
      (cdr vals)
-     (cons (car vals) result)))))
+     (cons (car vals) result))))))
 
-(def (agentic-ai-lab-sandbox-backend-capability-registries-aliases (registries : :list))
-  (agentic-ai-lab-sandbox-backend-capability-registries-aliases/add
+(def (agentic-ai-lab-sandbox-backend-capability-registries-aliases registries)
+  (using (registries : :list)
+    (agentic-ai-lab-sandbox-backend-capability-registries-aliases/add
    registries
-   '()))
+   '())))
 
-(def (agentic-ai-lab-sandbox-backend-capability-registries-aliases/add (registries : :list)
-                                                                 (aliases : :list))
-  (cond
+(def (agentic-ai-lab-sandbox-backend-capability-registries-aliases/add registries aliases)
+  (using ((registries :- :list) (aliases :- :list))
+    (cond
    ((null? registries) (reverse aliases))
    ((agentic-ai-lab-sandbox-backend-capability-registry? (car registries))
     (agentic-ai-lab-sandbox-backend-capability-registries-aliases/add
@@ -148,16 +150,15 @@
    (else
     (agentic-ai-lab-sandbox-backend-capability-registries-aliases/add
      (cdr registries)
-     aliases))))
+     aliases)))))
 
-(def (agentic-ai-lab-sandbox-backend-capability-registry-member? value (vals : :list)) => :boolean
-  (if (member value vals) #t #f))
+(def (agentic-ai-lab-sandbox-backend-capability-registry-member? value vals)
+  (using (vals : :list)
+    (if (member value vals) #t #f)))
 
-(def (agentic-ai-lab-sandbox-backend-capability-registry-duplicate-keys/add (entries : :list)
-                                                                       (seen :~ hash-table?)
-                                                                       (duplicate-index :~ hash-table?)
-                                                                       (result : :list)) => :list
-  (cond
+(def (agentic-ai-lab-sandbox-backend-capability-registry-duplicate-keys/add entries seen duplicate-index result)
+  (using ((entries :- :list) (seen :~ hash-table?) (duplicate-index :~ hash-table?) (result :- :list))
+    (cond
    ((null? entries) result)
    ((not (pair? (car entries)))
     (agentic-ai-lab-sandbox-backend-capability-registry-duplicate-keys/add
@@ -181,20 +182,20 @@
      (cdr entries)
      seen
      duplicate-index
-     result))))
+     result)))))
 
-(def (agentic-ai-lab-sandbox-backend-capability-registry-duplicate-keys (entries : :list))
-  (reverse
+(def (agentic-ai-lab-sandbox-backend-capability-registry-duplicate-keys entries)
+  (using (entries : :list)
+    (reverse
    (agentic-ai-lab-sandbox-backend-capability-registry-duplicate-keys/add
     entries
     (make-hash-table)
     (make-hash-table)
-    '())))
+    '()))))
 
-(def (agentic-ai-lab-sandbox-backend-capability-registry-duplicate-diagnostics (code : :symbol)
-                                                                         (slot : :symbol)
-                                                                         (keys : :list)) => :list
-  (cond
+(def (agentic-ai-lab-sandbox-backend-capability-registry-duplicate-diagnostics code slot keys)
+  (using ((code : :symbol) (slot : :symbol) (keys :- :list))
+    (cond
    ((null? keys) '())
    (else
     (cons
@@ -208,10 +209,11 @@
      (agentic-ai-lab-sandbox-backend-capability-registry-duplicate-diagnostics
       code
       slot
-      (cdr keys))))))
+      (cdr keys)))))))
 
-(def (agentic-ai-lab-sandbox-backend-capability-registry-entry-diagnostics (entries : :list)) => :list
-  (cond
+(def (agentic-ai-lab-sandbox-backend-capability-registry-entry-diagnostics entries)
+  (using (entries :- :list)
+    (cond
    ((null? entries) '())
    ((not (pair? (car entries)))
     (cons
@@ -253,11 +255,11 @@
       (cdr entries))))
    (else
     (agentic-ai-lab-sandbox-backend-capability-registry-entry-diagnostics
-     (cdr entries)))))
+     (cdr entries))))))
 
-(def (agentic-ai-lab-sandbox-backend-capability-registry-entry-keys/rev (entries : :list)
-                                                                 (keys-rev : :list)) => :list
-  (cond
+(def (agentic-ai-lab-sandbox-backend-capability-registry-entry-keys/rev entries keys-rev)
+  (using ((entries :- :list) (keys-rev :- :list))
+    (cond
    ((null? entries) keys-rev)
    ((pair? (car entries))
     (agentic-ai-lab-sandbox-backend-capability-registry-entry-keys/rev
@@ -266,17 +268,18 @@
    (else
     (agentic-ai-lab-sandbox-backend-capability-registry-entry-keys/rev
      (cdr entries)
-     keys-rev))))
+     keys-rev)))))
 
-(def (agentic-ai-lab-sandbox-backend-capability-registry-entry-keys (entries : :list))
-  (reverse
+(def (agentic-ai-lab-sandbox-backend-capability-registry-entry-keys entries)
+  (using (entries : :list)
+    (reverse
    (agentic-ai-lab-sandbox-backend-capability-registry-entry-keys/rev
     entries
-    '())))
+    '()))))
 
-(def (agentic-ai-lab-sandbox-backend-capability-registry-alias-diagnostics (aliases : :list)
-                                                                      (entry-index :~ hash-table?)) => :list
-  (cond
+(def (agentic-ai-lab-sandbox-backend-capability-registry-alias-diagnostics aliases entry-index)
+  (using ((aliases :- :list) (entry-index :~ hash-table?))
+    (cond
    ((null? aliases) '())
    ((not (and (pair? (car aliases))
               (symbol? (caar aliases))
@@ -308,7 +311,7 @@
    (else
     (agentic-ai-lab-sandbox-backend-capability-registry-alias-diagnostics
      (cdr aliases)
-     entry-index))))
+     entry-index)))))
 
 ;; : (-> PooSandboxBackendCapabilityRegistry PooSandboxBackendCapabilityRegistryValidation)
 (def (agentic-ai-lab-sandbox-backend-capability-registry-validation registry)

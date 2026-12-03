@@ -117,10 +117,9 @@
 ;;; Marlin ABI projections reuse the already validated manifest maps. The user
 ;;; interface sees a stable handoff payload without learning workflow object
 ;;; internals or executing any runtime adapter.
-(def (agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abis/rev
-      (manifest-maps : :list)
-      (abis-rev : :list))
-  (cond
+(def (agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abis/rev manifest-maps abis-rev)
+  (using ((manifest-maps :- :list) (abis-rev :- :list))
+    (cond
    ((null? manifest-maps) abis-rev)
    (else
     (agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abis/rev
@@ -128,7 +127,7 @@
      (cons
       (agentic-ai-lab-cicd-runtime-command-manifest-map->marlin-runtime-handoff-abi
        (car manifest-maps))
-      abis-rev)))))
+      abis-rev))))))
 
 (def (agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abis (manifest-maps : :list))
   (reverse
@@ -172,10 +171,9 @@
       'scheme-manufactures-runtime-handlers
       #f)))))
 
-(def (agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abi-summaries/rev
-      (abi-rows : :list)
-      (summaries-rev : :list))
-  (cond
+(def (agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abi-summaries/rev abi-rows summaries-rev)
+  (using ((abi-rows :- :list) (summaries-rev :- :list))
+    (cond
    ((null? abi-rows) summaries-rev)
    (else
     (agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abi-summaries/rev
@@ -183,7 +181,7 @@
      (cons
       (agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abi-summary
        (car abi-rows))
-      summaries-rev)))))
+      summaries-rev))))))
 
 (def (agentic-ai-lab-user-workflow-cicd-marlin-runtime-handoff-abi-summaries
       (abi-rows : :list))
@@ -192,13 +190,14 @@
     abi-rows
     '())))
 
-(def (agentic-ai-lab-user-workflow-cicd-marlin-handoff-entry-count (summaries : :list))
-  (cond
+(def (agentic-ai-lab-user-workflow-cicd-marlin-handoff-entry-count summaries)
+  (using (summaries :- :list)
+    (cond
    ((null? summaries) 0)
    (else
     (+ (agentic-ai-lab-user-alist-ref (car summaries) 'entry-count 0)
        (agentic-ai-lab-user-workflow-cicd-marlin-handoff-entry-count
-        (cdr summaries))))))
+        (cdr summaries)))))))
 
 ;;; The handoff receipt bundle is the user-interface receipt-sized envelope for
 ;;; Marlin handoff. It keeps the full ABI payload available while giving agents
@@ -284,10 +283,9 @@
 
 ;;; Receipt accumulation preserves check-map declaration order while flattening
 ;;; per-check receipts into the presentation contract.
-(def (agentic-ai-lab-user-workflow-cicd-receipts/add/rev (check-maps : :list)
-                                                       profile-catalog
-                                                       (receipts-rev : :list))
-  (cond
+(def (agentic-ai-lab-user-workflow-cicd-receipts/add/rev check-maps profile-catalog receipts-rev)
+  (using ((check-maps :- :list) (receipts-rev :- :list))
+    (cond
    ((null? check-maps) receipts-rev)
    (else
     (agentic-ai-lab-user-workflow-cicd-receipts/add/rev
@@ -295,14 +293,15 @@
      profile-catalog
      (agentic-ai-lab-user-workflow-cicd-reverse-prepend
       (agentic-ai-lab-cicd-check-map->receipts (car check-maps) profile-catalog)
-      receipts-rev)))))
+      receipts-rev))))))
 
-(def (agentic-ai-lab-user-workflow-cicd-receipts/add (check-maps : :list) profile-catalog)
-  (reverse
+(def (agentic-ai-lab-user-workflow-cicd-receipts/add check-maps profile-catalog)
+  (using (check-maps : :list)
+    (reverse
    (agentic-ai-lab-user-workflow-cicd-receipts/add/rev
     check-maps
     profile-catalog
-    '())))
+    '()))))
 
 ;;; Config-level receipts resolve sandbox profiles through selected modules,
 ;;; preserving user overrides before Marlin receives check receipts.
@@ -324,13 +323,14 @@
 ;;       ;; => '(build test)
 ;;       ```
 ;;     %
-(def (agentic-ai-lab-user-workflow-cicd-check-map-names (check-maps : :list))
-  (cond
+(def (agentic-ai-lab-user-workflow-cicd-check-map-names check-maps)
+  (using (check-maps :- :list)
+    (cond
    ((null? check-maps) '())
    (else
     (cons (yuanxu-cicd-check-map-name (car check-maps))
           (agentic-ai-lab-user-workflow-cicd-check-map-names
-           (cdr check-maps))))))
+           (cdr check-maps)))))))
 
 ;;; The runtime projection is POO and demand driven. Each field family is
 ;;; computed at most once, and unrelated readiness/receipt families stay cold.
@@ -462,21 +462,18 @@
     (map (lambda (key) (cons key (.ref projection key)))
          +agentic-ai-lab-user-workflow-cicd-runtime-projection-keys+)))
 
-(def (agentic-ai-lab-user-workflow-cicd-reverse-prepend (vals : :list) (values-rev : :list))
-  (cond
+(def (agentic-ai-lab-user-workflow-cicd-reverse-prepend vals values-rev)
+  (using ((vals :- :list) (values-rev :- :list))
+    (cond
    ((null? vals) values-rev)
    (else
     (agentic-ai-lab-user-workflow-cicd-reverse-prepend
      (cdr vals)
-     (cons (car vals) values-rev)))))
+     (cons (car vals) values-rev))))))
 
-(def (agentic-ai-lab-user-workflow-cicd-readiness-check-summary/add-checks
-      (checks : :list)
-      (checks-rev : :list)
-      (runtime-summaries-rev : :list)
-      (handoff-summaries-rev : :list)
-      (unresolved-profile-refs-rev : :list))
-  (cond
+(def (agentic-ai-lab-user-workflow-cicd-readiness-check-summary/add-checks checks checks-rev runtime-summaries-rev handoff-summaries-rev unresolved-profile-refs-rev)
+  (using ((checks :- :list) (checks-rev :- :list) (runtime-summaries-rev :- :list) (handoff-summaries-rev :- :list) (unresolved-profile-refs-rev :- :list))
+    (cond
    ((null? checks)
     (values checks-rev
             runtime-summaries-rev
@@ -495,15 +492,11 @@
         handoff-summaries-rev)
        (agentic-ai-lab-user-workflow-cicd-reverse-prepend
         (agentic-ai-lab-user-alist-ref check 'sandbox-unresolved-profile-refs '())
-        unresolved-profile-refs-rev))))))
+        unresolved-profile-refs-rev)))))))
 
-(def (agentic-ai-lab-user-workflow-cicd-readiness-check-summary/add
-      (readiness-rows : :list)
-      (checks-rev : :list)
-      (runtime-summaries-rev : :list)
-      (handoff-summaries-rev : :list)
-      (unresolved-profile-refs-rev : :list))
-  (cond
+(def (agentic-ai-lab-user-workflow-cicd-readiness-check-summary/add readiness-rows checks-rev runtime-summaries-rev handoff-summaries-rev unresolved-profile-refs-rev)
+  (using ((readiness-rows :- :list) (checks-rev :- :list) (runtime-summaries-rev :- :list) (handoff-summaries-rev :- :list) (unresolved-profile-refs-rev :- :list))
+    (cond
    ((null? readiness-rows)
     (values checks-rev
             runtime-summaries-rev
@@ -528,12 +521,13 @@
        checks-rev
        runtime-summaries-rev
        handoff-summaries-rev
-       unresolved-profile-refs-rev)))))
+       unresolved-profile-refs-rev))))))
 
 ;;; Readiness check summary flattens the nested per-pipeline check rows and the
 ;;; three sandbox presentation columns in one owner-local pass.
-(def (agentic-ai-lab-user-workflow-cicd-readiness-check-summary (readiness-rows : :list)) => :list
-  (let-values (((checks-rev
+(def (agentic-ai-lab-user-workflow-cicd-readiness-check-summary readiness-rows)
+  (using (readiness-rows : :list)
+    (let-values (((checks-rev
                  runtime-summaries-rev
                  handoff-summaries-rev
                  unresolved-profile-refs-rev)
@@ -548,7 +542,7 @@
      (cons 'sandbox-runtime-summaries (reverse runtime-summaries-rev))
      (cons 'sandbox-handoff-summaries (reverse handoff-summaries-rev))
      (cons 'sandbox-unresolved-profile-refs
-           (reverse unresolved-profile-refs-rev)))))
+           (reverse unresolved-profile-refs-rev))))))
 
 ;;; Readiness rows are nested by pipeline. This helper exposes the per-check
 ;;; rows that presentation uses for sandbox summary columns.

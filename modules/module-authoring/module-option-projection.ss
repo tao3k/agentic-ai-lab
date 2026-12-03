@@ -29,9 +29,10 @@
 
 ;;; Effective runtime Slot descriptors own Type, presence, defaults and constants.
 ;;; The projection adds module identity; diagnostic metadata stays on the Slot.
-(def (agentic-ai-lab-module-schema-from-spec module-id-value (option-id-value : :string) field-value)
-  (.new/checked ModuleOptionSchema
-    id: option-id-value source-module: module-id-value field: field-value))
+(def (agentic-ai-lab-module-schema-from-spec module-id-value option-id-value field-value)
+  (using (option-id-value : :string)
+    (.new/checked ModuleOptionSchema
+    id: option-id-value source-module: module-id-value field: field-value)))
 
 ;;; Project final POO fields in their runtime order; receipts add source identity.
 (def (agentic-ai-lab-module-option-configs (module :~ object?)) => :list

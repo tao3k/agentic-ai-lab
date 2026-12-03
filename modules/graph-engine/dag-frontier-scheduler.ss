@@ -33,10 +33,11 @@
         task-node->funflow-dag-node
         plan-funflow-c4-frontier)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
 (.def FunflowFrontierPlan.
   kind: 'agentic-ai-lab.loop-engine.funflow-frontier-plan.v1)
@@ -47,10 +48,11 @@
    ((string? id) (string->symbol id))
    (else 'unnamed-task)))
 
-(def (lists-overlap? (xs : :list) (ys : :list)) => :boolean
-  (if (and (pair? xs) (pair? ys)
+(def (lists-overlap? xs ys)
+  (using ((xs : :list) (ys : :list))
+    (if (and (pair? xs) (pair? ys)
            (any (lambda (x) (and (member x ys) #t)) xs))
-    #t #f))
+    #t #f)))
 
 (def (spans-compatible? sa sb) => :boolean
   (cond
@@ -82,11 +84,12 @@
              (spans-compatible? sa sb))
       #t #f)))
 
-(def (effect-symbol->class (sym : :symbol))
-  (cond
+(def (effect-symbol->class sym)
+  (using (sym : :symbol)
+    (cond
    ((eq? sym 'fenced-effect) FencedEffect.)
    ((eq? sym 'verified-epistemic) VerifiedEpistemic.)
-   (else PureCAS.)))
+   (else PureCAS.))))
 
 ;;; Project a LoopEngine DeterministicTaskNode into a FunFlow CAS DAG node,
 ;;; resolving both explicit `depends-on-tasks` and implicit causal edges where

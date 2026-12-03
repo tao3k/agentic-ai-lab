@@ -23,8 +23,9 @@
               (.ref receipt 'hypothesis-results)))
     (or result (error "unknown evidence assessment hypothesis" hypothesis-id))))
 
-(def (evidence-reference? reference (source : :symbol)) => :boolean
-  (if (and (object? reference)
+(def (evidence-reference? reference source)
+  (using (source : :symbol)
+    (if (and (object? reference)
            (eq? (.ref reference 'kind)
                 'agentic-ai-lab.evidence-assessment.evidence-reference)
            (eq? (.ref reference 'source) source)
@@ -35,10 +36,11 @@
              (or (not digest)
                  (and (string? digest) (> (string-length digest) 0)))))
     #t
-    #f))
+    #f)))
 
-(def (claim? value (allowed : :list)) => :boolean
-  (if (and (object? value)
+(def (claim? value allowed)
+  (using (allowed : :list)
+    (if (and (object? value)
            (eq? (.ref value 'kind) 'agentic-ai-lab.evidence-assessment.claim)
            (symbol? (.ref value 'identity))
            (memq (.ref value 'identity) allowed)
@@ -49,12 +51,13 @@
              (or (not reference)
                  (evidence-reference? reference (.ref value 'source)))))
     #t
-    #f))
+    #f)))
 
 ;;; Return one bounded path of actual supported step rows, not merely a
 ;;; transitive reachability assertion. The visited set cuts candidate cycles.
-(def (shortest-witness-path (origin : :symbol) (destination : :symbol) (supported-steps : :list))
-  (let loop ((frontier (list (list origin '()))) (visited (list origin)))
+(def (shortest-witness-path origin destination supported-steps)
+  (using ((origin : :symbol) (destination : :symbol) (supported-steps : :list))
+    (let loop ((frontier (list (list origin '()))) (visited (list origin)))
     (if (null? frontier) '()
       (let* ((entry (car frontier))
              (node (car entry))
@@ -70,10 +73,11 @@
                          (list (cadr step) (cons step path)))
                        next-steps)))
             (loop (append (cdr frontier) next-entries)
-                  (append visited (map car next-entries)))))))))
+                  (append visited (map car next-entries))))))))))
 
-(def (step? value (allowed : :list)) => :boolean
-  (if (and (object? value)
+(def (step? value allowed)
+  (using (allowed : :list)
+    (if (and (object? value)
            (eq? (.ref value 'kind) 'agentic-ai-lab.evidence-assessment.step)
            (symbol? (.ref value 'from))
            (symbol? (.ref value 'to))
@@ -81,10 +85,11 @@
            (memq (.ref value 'second) allowed)
            (memq (.ref value 'join) '(presence equal-value)))
     #t
-    #f))
+    #f)))
 
-(def (hypothesis? value (allowed : :list)) => :boolean
-  (if (and (object? value)
+(def (hypothesis? value allowed)
+  (using (allowed : :list)
+    (if (and (object? value)
            (eq? (.ref value 'kind) 'agentic-ai-lab.evidence-assessment.hypothesis)
            (symbol? (.ref value 'identity))
            (symbol? (.ref value 'from))
@@ -94,7 +99,7 @@
            (every (lambda (claim) (memq claim allowed))
                   (.ref value 'required-claims)))
     #t
-    #f))
+    #f)))
 
 (def (agentic-ai-lab-evidence-assessment-evaluate case-value)
   (unless (and (object? case-value)
@@ -278,8 +283,9 @@
 ;;; Agents and investigators author competing branches. Each branch can add
 ;;; possible claims or withhold a contested source. The engine evaluates
 ;;; every branch and every hypothesis without choosing a winner or action.
-(def (inference-branch? branch-value (allowed : :list)) => :boolean
-  (if (and (object? branch-value)
+(def (inference-branch? branch-value allowed)
+  (using (allowed : :list)
+    (if (and (object? branch-value)
            (eq? (.ref branch-value 'kind)
                 'agentic-ai-lab.evidence-assessment.branch)
            (symbol? (.ref branch-value 'identity))
@@ -293,16 +299,17 @@
                          withheld)
                   (or (pair? proposed) (pair? withheld)))))
     #t
-    #f))
+    #f)))
 
-(def (unique-branch-identities? (branches : :list)) => :boolean
-  (if (let loop ((pending branches) (seen '()))
+(def (unique-branch-identities? branches)
+  (using (branches : :list)
+    (if (let loop ((pending branches) (seen '()))
         (or (null? pending)
             (let (id (.ref (car pending) 'identity))
               (and (not (memq id seen))
                    (loop (cdr pending) (cons id seen))))))
     #t
-    #f))
+    #f)))
 
 (def (agentic-ai-lab-evidence-assessment-explore case-value branch-values)
   (let (allowed (.ref (.ref case-value 'query)

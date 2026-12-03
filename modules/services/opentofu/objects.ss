@@ -28,21 +28,24 @@
 ;; to the explicit collection-contract, never a prerequisite for configuration.
 ;; Only provider semantics live here. Classification and path diagnostics are
 ;; supplied by the shared JSON Schema -> runtime admission adapter.
-(def (collection-step binding candidate context (issue? : :boolean) (lifetime : :real) (emit : :procedure) (path : :list) vals (literal? : :boolean))
-  (cond
+(def (collection-step binding candidate context issue? lifetime emit path vals literal?)
+  (using ((issue? : :boolean) (lifetime : :real) (emit : :procedure) (path : :list) (literal? : :boolean))
+    (cond
    ((not binding) 'provider-set-identity-unresolved)
    ((not issue?)
     (.call (car binding) .verify candidate path vals literal? context (cdr binding)))
    (else
     (let (receipt (.call (car binding) .issue candidate path vals literal? lifetime (cdr binding)))
       (cond (receipt (emit receipt) #f)
-            (else 'provider-set-identity-unresolved))))))
+            (else 'provider-set-identity-unresolved)))))))
 
-(def (contract-with-collections (identity : :symbol) block (authority-for : :procedure))
-  (let (shape-contract (yuanxu-json-schema->contract identity
+(def (contract-with-collections identity block authority-for)
+  (using ((identity : :symbol) (authority-for : :procedure))
+    (let (shape-contract (yuanxu-json-schema->contract identity
                          (agentic-ai-lab-opentofu-block->schema block)))
-    (def (walk candidate context (issue? : :boolean) (lifetime : :real))
-      (let (diagnostics '())
+    (def (walk candidate context issue? lifetime)
+      (using ((issue? : :boolean) (lifetime : :real))
+        (let (diagnostics '())
         (let (receipts
                (with-list-builder (emit)
                  (set! diagnostics
@@ -50,7 +53,7 @@
                      (lambda (path values literal?)
                        (collection-step (authority-for path) candidate context
                          issue? lifetime emit path values literal?))))))
-          (.cc (.o) 'receipts receipts 'diagnostics diagnostics))))
+          (.cc (.o) 'receipts receipts 'diagnostics diagnostics)))))
     (.cc shape-contract
          'collection-contract
          (.cc shape-contract '.obligations
@@ -71,12 +74,13 @@
                      (if (and binding (.has? (car binding) .normalize-values))
                        (.call (car binding) .normalize-values values)
                        values))))
-               (.o value: candidate diagnostics: (.get evidence diagnostics))))))))
+               (.o value: candidate diagnostics: (.get evidence diagnostics)))))))))
 
-(def (checked-authority authority block (field : :list))
-  (and authority (element? CollectionAuthorityType authority)
+(def (checked-authority authority block field)
+  (using (field : :list)
+    (and authority (element? CollectionAuthorityType authority)
        (.call authority .matches? block)
-       (cons authority field)))
+       (cons authority field))))
 
 (def (agentic-ai-lab-opentofu-block-contract (identity : :symbol) block (authority #f))
   (when (and authority (not (checked-authority authority block '())))
@@ -122,22 +126,25 @@
 ;; structural boundary does not discharge collection identity or Provider RPC.
 (def (agentic-ai-lab-opentofu-configuration-from-types selected)
   (def (rows value) (yuanxu-json-schema-candidate-rows value))
-  (def (object-schema (properties : :list)) => :list
-    `((type . "object") (additionalProperties . #f) (properties . ,properties)))
+  (def (object-schema properties)
+    (using (properties : :list)
+      `((type . "object") (additionalProperties . #f) (properties . ,properties))))
   (unless (and (object? selected) (= (length (.all-slots selected)) 3)
                (every (lambda (kind)
                         (and (.slot? selected kind) (object? (.ref selected kind))))
                       '(provider resource data)))
     (error "configuration types require provider/resource/data slots"))
   (def providers (rows (.get selected provider)))
-  (def (same-package? (contract :~ object?)) => :boolean
-    (if (any (lambda (row)
+  (def (same-package? contract)
+    (using (contract :~ object?)
+      (if (any (lambda (row)
                (every (lambda (slot) (equal? (.ref contract slot) (.ref (cdr row) slot)))
                       '(provider version schema-digest)))
              providers)
-      #t #f))
-  (def (section (kind : :symbol)) => :list
-    (map (lambda (row)
+      #t #f)))
+  (def (section kind)
+    (using (kind : :symbol)
+      (map (lambda (row)
            (let ((name (car row)) (contract (cdr row)))
              (unless (and (eq? (.get contract kind) kind)
                           (or (eq? kind 'provider) (eq? (.get contract name) name))
@@ -147,7 +154,7 @@
                (if (eq? kind 'provider)
                  `((type . "array") (items . ,(.get contract schema)))
                  `((type . "object") (additionalProperties . ,(.get contract schema)))))))
-         (rows (.ref selected kind))))
+         (rows (.ref selected kind)))))
   (.cc (yuanxu-json-schema->contract 'opentofu/configuration
          (object-schema
            (map (lambda (kind) (cons kind (object-schema (section kind))))
@@ -155,12 +162,14 @@
        'selected-types selected))
 
 ;; Package parsing is a lower role; runtime publication belongs to objects.
-(def (required rows (key : :symbol))
-  (or (yuanxu-contract-object-ref rows key #f)
-      (error "provider-schema-field-missing" key)))
+(def (required rows key)
+  (using (key : :symbol)
+    (or (yuanxu-contract-object-ref rows key #f)
+      (error "provider-schema-field-missing" key))))
 
-(def (provider-scope (directory : :string) manifest (artifact :~ object?))
-  (let* ((address (required manifest 'provider))
+(def (provider-scope directory manifest artifact)
+  (using ((directory : :string) (artifact :~ object?))
+    (let* ((address (required manifest 'provider))
          (version (required manifest 'version))
          (origin (make-yuanxu-module-source-ref 'generated directory
                    (.cc (.o) 'provider address 'version version
@@ -212,7 +221,7 @@
            (or (hash-ref contracts (cons kind name) #f)
                (and (.call artifact .contains? name kind) (contract name kind))))
          '.contract-compile-count (lambda () (hash-length contracts))
-         '.contract-cached? (lambda (name kind) (hash-key? contracts (cons kind name))))))
+         '.contract-cached? (lambda (name kind) (hash-key? contracts (cons kind name)))))))
 
 
 (def (agentic-ai-lab-opentofu-provider-from-directory (directory : :string))
@@ -239,33 +248,37 @@
 
 ;; Diagnostic composition stays POO-native. It adds the original package
 ;; SourceRef and full path without recasting or revalidating the child.
-(def (configuration-diagnostic (reason-value : :symbol) (message-value : :string) (path-value : :list) candidate-value source-value)
-  (.o kind: 'opentofu/configuration-rejected reason: reason-value
-      message: message-value path: path-value value: candidate-value source: source-value))
+(def (configuration-diagnostic reason-value message-value path-value candidate-value source-value)
+  (using ((reason-value : :symbol) (message-value : :string) (path-value : :list))
+    (.o kind: 'opentofu/configuration-rejected reason: reason-value
+      message: message-value path: path-value value: candidate-value source: source-value)))
 
-(def (configuration-child-diagnostic (diagnostic :~ object?) (prefix : :list) (contract :~ object?))
+(def (configuration-child-diagnostic diagnostic prefix contract)
   ;; Native Schema issues already carry their original backend diagnostic as
   ;; an opaque reference. Refinement retains that issue and its full lineage.
-  (.cc diagnostic 'path (append prefix (.get diagnostic path))
+  (using ((diagnostic :~ object?) (prefix : :list) (contract :~ object?))
+    (.cc diagnostic 'path (append prefix (.get diagnostic path))
       'source (.get contract source)
-      'contract-identity (.get contract identity)))
+      'contract-identity (.get contract identity))))
 
 ;; The local scope name owns its type prefix (aws_*, awscc_*, null_*).
 ;; Never probe every bound module to discover an owner. Provider alias and
 ;; explicit per-instance provider selection are not implemented by this rule.
-(def (configuration-owner (name : :symbol))
-  (let (parts (pregexp-match "^([^_]+)_" (symbol->string name)))
-    (and parts (string->symbol (cadr parts)))))
+(def (configuration-owner name)
+  (using (name : :symbol)
+    (let (parts (pregexp-match "^([^_]+)_" (symbol->string name)))
+    (and parts (string->symbol (cadr parts))))))
 
 ;; Package demand is a projection of FINAL configuration keys, before any
 ;; Provider package is available. Never enumerate the package catalog or force
 ;; an instance value here. This is not configuration admission or a scheduler.
 (def (configuration-build-inputs candidate)
-  (def (keys value (path : :list))
-    (cond ((object? value) (.all-slots value))
+  (def (keys value path)
+    (using (path : :list)
+      (cond ((object? value) (.all-slots value))
           ((hash-table? value) (map yuanxu-contract-key->symbol (hash-keys value)))
           ((list? value) (map (lambda (row) (yuanxu-contract-key->symbol (car row))) value))
-          (else (error "invalid-opentofu-build-container" path))))
+          (else (error "invalid-opentofu-build-container" path)))))
   (let* ((kinds (keys candidate '()))
          (owners (make-hash-table-eq))
          (requested-inputs
@@ -286,14 +299,17 @@
     (.o providers: (list-sort string<? (map symbol->string (hash-keys owners)))
         demands: requested-inputs)))
 
-(def (configuration-classify (bindings :~ object?) candidate context)
+(def (configuration-classify bindings candidate context)
   ;; The enclosing Contract has already validated the envelope exactly once.
   ;; Contextual discovery only demands Providers named by this final value.
-  (let ((failures '()) (children '()))
-        (def (reject (reason : :symbol) (message : :string) (path : :list) value source)
-          (set! failures (cons (configuration-diagnostic reason message path value source) failures)))
-        (def (resolve (kind : :symbol) (name : :symbol))
-          (let* ((owner (if (eq? kind 'provider) name (configuration-owner name)))
+  (using (bindings :~ object?)
+    (let ((failures '()) (children '()))
+        (def (reject reason message path value source)
+          (using ((reason : :symbol) (message : :string) (path : :list))
+            (set! failures (cons (configuration-diagnostic reason message path value source) failures))))
+        (def (resolve kind name)
+          (using ((kind : :symbol) (name : :symbol))
+            (let* ((owner (if (eq? kind 'provider) name (configuration-owner name)))
                  (path (list kind name)))
             (cond
               ((or (not owner) (not (.slot? bindings owner)))
@@ -306,16 +322,18 @@
                  (unless found
                    (reject 'provider-type-not-found "Type is absent from the bound Provider export"
                            path name (.get scope source)))
-                 found)))))
-        (def (admit (contract :~ object?) value (path : :list))
-          (let (result (.call contract .admit value context))
+                 found))))))
+        (def (admit contract value path)
+          (using ((contract :~ object?) (path : :list))
+            (let (result (.call contract .admit value context))
             (set! children (cons (.cc (.o) 'path path 'contract contract 'admission result) children))
             (unless (yuanxu-validation-evidence-accepted? result)
               (set! failures
                 (append (reverse (map (cut configuration-child-diagnostic <> path contract)
-                                      (.get result diagnostics))) failures)))))
-        (def (visit (kind : :symbol))
-          (for-each
+                                      (.get result diagnostics))) failures))))))
+        (def (visit kind)
+          (using (kind : :symbol)
+            (for-each
             (lambda (row)
               (let* ((name (yuanxu-contract-key->symbol (car row)))
                      (contract (resolve kind name)))
@@ -332,11 +350,11 @@
                       (yuanxu-json-schema-candidate-rows (cdr row)))))))
             (yuanxu-json-schema-candidate-rows
               (yuanxu-contract-object-ref
-                (yuanxu-json-schema-candidate-rows candidate) kind '()))))
+                (yuanxu-json-schema-candidate-rows candidate) kind '())))))
         (for-each visit '(provider resource data))
         (.cc (yuanxu-classification-evidence 'opentofu/configuration candidate
                (null? failures) (reverse failures) context)
-             'children (reverse children))))
+             'children (reverse children)))))
 
 ;; A module-level Contract; each admission discovers only the current
 ;; candidate's names. No SelectedTypes list or whole-catalog compilation.

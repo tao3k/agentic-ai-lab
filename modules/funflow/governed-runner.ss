@@ -36,10 +36,11 @@
         governed-funflow-run
         GovernedFunflowRunnerExports)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
 (def (capabilities-allow-egress? caps) => :boolean
   (if (and (list? caps)

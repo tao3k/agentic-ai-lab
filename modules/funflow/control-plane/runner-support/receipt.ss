@@ -19,10 +19,11 @@
 ;;; Boundary: first failed receipt in is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (first-failed-receipt-in (receipts : :list))
-  (if (null? receipts)
+(def (first-failed-receipt-in receipts)
+  (using (receipts :- :list)
+    (if (null? receipts)
     #f
     (let (failed (first-failed-receipt (car receipts)))
       (if failed
         failed
-        (first-failed-receipt-in (cdr receipts))))))
+        (first-failed-receipt-in (cdr receipts)))))))

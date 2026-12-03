@@ -58,8 +58,9 @@
 
 ;;; Strand supers follow the same pair-tree convention as flow descriptors so
 ;;; extension-owned strand descriptors can use gerbil-poo C4 composition.
-(def (flow-strand-descriptor-supers (role-supers : :list)) => :list
-  (cons flow-strand-descriptor-prototype role-supers))
+(def (flow-strand-descriptor-supers role-supers)
+  (using (role-supers : :list)
+    (cons flow-strand-descriptor-prototype role-supers)))
 
 ;;; Constructor arguments stay symbolic because this layer is a policy catalog:
 ;;; task families and capabilities are matched later by modules and adapters.
@@ -236,16 +237,16 @@
 
 ;;; Same-name replacement is the POO extension point: downstream profiles can
 ;;; refine a strand object without producing duplicate interpreter families.
-(def (flow-strand-descriptors-replace (descriptors : :list)
-                                      (replacement :~ flow-strand-descriptor?)) => :list
-  (cond
+(def (flow-strand-descriptors-replace descriptors replacement)
+  (using ((descriptors :- :list) (replacement :~ flow-strand-descriptor?))
+    (cond
    ((null? descriptors) (list replacement))
    ((eq? (flow-strand-name replacement)
          (flow-strand-name (car descriptors)))
     (cons replacement (cdr descriptors)))
    (else
     (cons (car descriptors)
-          (flow-strand-descriptors-replace (cdr descriptors) replacement)))))
+          (flow-strand-descriptors-replace (cdr descriptors) replacement))))))
 
 ;;; Registry extension is value-producing and deterministic; callers decide
 ;;; which registry to pass into category/strategy code.
@@ -289,8 +290,9 @@
                (hash-put! base-first key descriptor))
              #f)))
        (flow-strand-registry-descriptors registry))
-      (def (finish-existing/rev (remaining : :list) (result-rev : :list)) => :list
-        (if (null? remaining)
+      (def (finish-existing/rev remaining result-rev)
+        (using ((remaining :- :list) (result-rev :- :list))
+          (if (null? remaining)
           result-rev
           (let* ((descriptor (car remaining))
                  (key (flow-strand-name descriptor))
@@ -303,16 +305,18 @@
                     descriptor)))
             (finish-existing/rev
              (cdr remaining)
-             (cons next-descriptor result-rev)))))
-      (def (finish-new/rev (remaining-new-keys : :list) (result-rev : :list)) => :list
-        (if (null? remaining-new-keys)
+             (cons next-descriptor result-rev))))))
+      (def (finish-new/rev remaining-new-keys result-rev)
+        (using ((remaining-new-keys :- :list) (result-rev :- :list))
+          (if (null? remaining-new-keys)
           result-rev
           (finish-new/rev
            (cdr remaining-new-keys)
            (cons (hash-get overrides (car remaining-new-keys))
-                 result-rev))))
-      (def (finish (new-keys : :list))
-        (make-flow-strand-registry
+                 result-rev)))))
+      (def (finish new-keys)
+        (using (new-keys : :list)
+          (make-flow-strand-registry
          (flow-strand-registry-name registry)
          (reverse
           (finish-new/rev
@@ -320,7 +324,7 @@
            (finish-existing/rev
             (flow-strand-registry-descriptors registry)
             '())))
-         (flow-strand-registry-core-requirements registry)))
+         (flow-strand-registry-core-requirements registry))))
       (let loop-extra ((remaining descriptors)
                        (new-keys '()))
         (if (null? remaining)
@@ -388,8 +392,9 @@
            (required? (flow-strand-required? descriptor))
            (extension-policy (flow-strand-extension-policy descriptor)))))
 
-(def (flow-strand-descriptors->alists (descriptors : :list)) => :list
-  (map flow-strand-descriptor->alist descriptors))
+(def (flow-strand-descriptors->alists descriptors)
+  (using (descriptors : :list)
+    (map flow-strand-descriptor->alist descriptors)))
 
 ;;; The snapshot is for docs, tests, and runtime-manifest discovery. It exposes
 ;;; the strand universe without handing callers executable interpreters.

@@ -8,8 +8,9 @@
         (only-in :gerbil-ascent/program/syntax ascent)
         (only-in :gerbil-ascent/program/api gerbil-ascent-evaluate-program))
 (export d2-plan-explanation)
-(def (explanation-rows (objects : :list) (slots : :list)) => :list
-  (map (lambda (value) (map (lambda (slot) (.ref value slot)) slots)) objects))
+(def (explanation-rows objects slots)
+  (using ((objects : :list) (slots : :list))
+    (map (lambda (value) (map (lambda (slot) (.ref value slot)) slots)) objects)))
 (def (d2-plan-explanation input)
   (gerbil-ascent-evaluate-program
    (ascent

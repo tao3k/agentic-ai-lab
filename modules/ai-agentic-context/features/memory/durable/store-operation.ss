@@ -65,8 +65,9 @@
   (find (lambda (spec) (eq? (car spec) operation-kind))
         +agentic-ai-lab-durable-runtime-store-operation-specs+))
 
-(def (durable-runtime-store-operation-diagnostic (code : :symbol) (slot : :symbol) value) => :list
-  (list (cons 'kind 'agentic-ai-lab.durable.runtime-store-operation.diagnostic)
+(def (durable-runtime-store-operation-diagnostic code slot value)
+  (using ((code : :symbol) (slot : :symbol))
+    (list (cons 'kind 'agentic-ai-lab.durable.runtime-store-operation.diagnostic)
         (cons 'schema
               'agentic-ai-lab.module-system.durable-runtime-store-operation.diagnostic.v1)
         (cons 'code code)
@@ -75,12 +76,13 @@
         (cons 'value value)
         (cons 'severity 'error)
         (cons 'recoverable? #t)
-        (cons 'runtime-executed #f)))
+        (cons 'runtime-executed #f))))
 
-(def (durable-runtime-store-operation-diagnostic-unless ok? (code : :symbol) (slot : :symbol) value) => :list
-  (if ok?
+(def (durable-runtime-store-operation-diagnostic-unless ok? code slot value)
+  (using ((code : :symbol) (slot : :symbol))
+    (if ok?
     '()
-    (list (durable-runtime-store-operation-diagnostic code slot value))))
+    (list (durable-runtime-store-operation-diagnostic code slot value)))))
 
 (def (durable-runtime-store-symbol-list? value) => :boolean
   (if (and (list? value)
@@ -294,10 +296,11 @@
              receipt))
            (diagnostic-count (length diagnostics)))))
 
-(def (durable-runtime-store-operation-rows-valid? (rows : :list)) => :boolean
-  (not (find (lambda (row)
+(def (durable-runtime-store-operation-rows-valid? rows)
+  (using (rows : :list)
+    (not (find (lambda (row)
                (not (eq? (durable-runtime-store-ref row 'valid? #f) #t)))
-             rows)))
+             rows))))
 
 ;; : (-> [PooDurableRuntimeStoreOperationReceipt] [Alist])
 (defpoo-final-projection-batch

@@ -19,11 +19,13 @@
 (export agenticAiLabUserProfilePresentation
         agenticAiLabUserProfileSetPresentation)
 
-(def (agentic-ai-lab-user-profile-module-keys (modules : :list))
-  (map yuanxu-user-module-selection-key modules))
+(def (agentic-ai-lab-user-profile-module-keys modules)
+  (using (modules : :list)
+    (map yuanxu-user-module-selection-key modules)))
 
-(def (agentic-ai-lab-user-profile-summaries (profiles : :list))
-  (map agentic-ai-lab-user-profile-summary->alist profiles))
+(def (agentic-ai-lab-user-profile-summaries profiles)
+  (using (profiles : :list)
+    (map agentic-ai-lab-user-profile-summary->alist profiles)))
 
 ;;; Profile summaries avoid embedding POO profile objects in presentations.
 ;; : (-> PooUserProfile Alist)
@@ -40,10 +42,11 @@
            (descriptor-realized? #f)
            (runtime-executed #f))))
 
-(def (agentic-ai-lab-user-profile-presentation-copy-slots (source :~ object?) (keys : :list))
-  (map (lambda (key)
+(def (agentic-ai-lab-user-profile-presentation-copy-slots source keys)
+  (using ((source :~ object?) (keys : :list))
+    (map (lambda (key)
          (cons key (.ref source key)))
-       keys))
+       keys)))
 
 ;;; Profile presentation is the downstream view for the high-level user
 ;;; entrypoint. It keeps config fields shallow to avoid recursive POO printing.

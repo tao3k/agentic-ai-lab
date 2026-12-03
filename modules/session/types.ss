@@ -20,11 +20,12 @@
   (if (and (string? value) (< 0 (string-length value) 257)) #t #f))
 (def (coordinate? value) => :boolean
   (if (and (exact-integer? value) (<= 0 value 65535)) #t #f))
-(def (has? value (kind : :symbol) (keys : :list)) => :boolean
-  (if (and (object? value) (.slot? value 'kind) (eq? (.ref value 'kind) kind)
+(def (has? value kind keys)
+  (using ((kind : :symbol) (keys : :list))
+    (if (and (object? value) (.slot? value 'kind) (eq? (.ref value 'kind) kind)
            (every (lambda (key) (.slot? value key)) keys))
     #t
-    #f))
+    #f)))
 (def (agentic-ai-lab-session-input-ref-shape? value) => :boolean
   (if (and (has? value 'agentic-ai-lab.session.input-ref.v1
               '(producer contract identity digest scope-digest source-vector-digest query-digest

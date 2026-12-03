@@ -207,8 +207,9 @@
 (def (agentic-ai-lab-sandbox-backend-capability-registry-entry? entry) => :boolean
   (pair? entry))
 
-(def (agentic-ai-lab-sandbox-backend-capability-registry-entry-key (entry : :pair))
-  (car entry))
+(def (agentic-ai-lab-sandbox-backend-capability-registry-entry-key entry)
+  (using (entry : :pair)
+    (car entry)))
 
 (def (agentic-ai-lab-sandbox-backend-capability-registry-put-entries/index (reversed-extra : :list)
                                                                      (latest :~ hash-table?)

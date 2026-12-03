@@ -55,10 +55,11 @@
          agentic-ai-lab-user-loop-engine-intent-ref)))
     (def (loop-engine-field-values)
       (force loop-engine-field-values/promise))
-    (def (loop-engine-field (field : :symbol))
-      (agentic-ai-lab-user-config-presentation-field-values-ref
+    (def (loop-engine-field field)
+      (using (field : :symbol)
+        (agentic-ai-lab-user-config-presentation-field-values-ref
        (loop-engine-field-values)
-       field))
+       field)))
     (def workflow-command-manifest-agreement/promise
       (delay
         (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-agreement

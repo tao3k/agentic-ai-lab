@@ -16,8 +16,9 @@
         agentic-ai-lab-temporal-trajectory-replay)
 
 (def (text? value) => :boolean (if (and (string? value) (> (string-length value) 0)) #t #f))
-(def (unique? (items : :list)) => :boolean
-  (= (length items) (length (delete-duplicates/hash items))))
+(def (unique? items)
+  (using (items : :list)
+    (= (length items) (length (delete-duplicates/hash items)))))
 (def (digest datum) => :string
   (string-append
    "sha256:"

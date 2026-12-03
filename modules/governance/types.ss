@@ -57,17 +57,19 @@
 (def (governance-text? value) => :boolean
   (if (and (string? value) (> (string-length value) 0)) #t #f))
 
-(def (governance-has-slots? value (slots : :list)) => :boolean
-  (if (and (object? value)
+(def (governance-has-slots? value slots)
+  (using (slots : :list)
+    (if (and (object? value)
            (every (lambda (slot) (.slot? value slot)) slots))
     #t
-    #f))
+    #f)))
 
-(def (governance-kind? value (kind : :symbol) (slots : :list)) => :boolean
-  (if (and (governance-has-slots? value (cons 'kind slots))
+(def (governance-kind? value kind slots)
+  (using ((kind : :symbol) (slots : :list))
+    (if (and (governance-has-slots? value (cons 'kind slots))
            (eq? (.ref value 'kind) kind))
     #t
-    #f))
+    #f)))
 
 (def (agentic-ai-lab-governance-source-shape? value) => :boolean
   (if (and (governance-has-slots?

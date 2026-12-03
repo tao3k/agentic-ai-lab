@@ -63,8 +63,9 @@
   ((_ (field value) ...)
    (list (cons 'field value) ...)))
 
-(def (nono-c-binding-build-values/tail (vals : :list) (tail : :list))
-  (foldr cons tail vals))
+(def (nono-c-binding-build-values/tail vals tail)
+  (using ((vals : :list) (tail : :list))
+    (foldr cons tail vals)))
 
 ;;; Build schema is separate from the ABI descriptor. The descriptor names the
 ;;; runtime surface; this object names the package-managed host probe policy.
@@ -104,8 +105,9 @@
            (andmap string? value))
     #t #f))
 
-(def (nono-c-binding-include-option (include-dir : :string)) => :string
-  (string-append "-I" include-dir))
+(def (nono-c-binding-include-option include-dir)
+  (using (include-dir : :string)
+    (string-append "-I" include-dir)))
 
 ;;; This POO object is the extension point for host compiler policy. Backends
 ;;; can override compiler, include directories, or probe path without changing
@@ -150,10 +152,11 @@
 ;;; Boundary: nono c binding build slot is the policy-visible edge for sandbox
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (nono-c-binding-build-slot build (slot : :symbol) default)
-  (if (nono-c-binding-build? build)
+(def (nono-c-binding-build-slot build slot default)
+  (using (slot : :symbol)
+    (if (nono-c-binding-build? build)
     (.ref build slot)
-    default))
+    default)))
 
 ;; : (-> NonoCBindingBuild Symbol)
 (def (nono-c-binding-build-schema build)
@@ -199,25 +202,28 @@
 (def (nono-c-binding-build-probe-ref build)
   (nono-c-binding-build-slot build 'probe-ref #f))
 
-(def (nono-c-binding-build-required-input (kind : :symbol) (path : :string)) => :list
-  (nono-c-binding-build-field-rows
+(def (nono-c-binding-build-required-input kind path)
+  (using ((kind : :symbol) (path : :string))
+    (nono-c-binding-build-field-rows
    (kind kind)
-   (path path)))
+   (path path))))
 
 ;;; Required-dir inputs keep include directory expansion as a pure map from
 ;;; paths to receipt rows, preserving index/order for later diagnostics.
-(def (nono-c-binding-build-required-dir-inputs/rev (kind : :symbol) (paths : :list) (inputs-rev : :list)) => :list
-  (if (null? paths)
+(def (nono-c-binding-build-required-dir-inputs/rev kind paths inputs-rev)
+  (using ((kind : :symbol) (paths :- :list) (inputs-rev :- :list))
+    (if (null? paths)
     inputs-rev
     (nono-c-binding-build-required-dir-inputs/rev
      kind
      (cdr paths)
      (cons (nono-c-binding-build-required-input kind (car paths))
-           inputs-rev))))
+           inputs-rev)))))
 
-(def (nono-c-binding-build-required-dir-inputs (kind : :symbol) (paths : :list))
-  (reverse
-   (nono-c-binding-build-required-dir-inputs/rev kind paths '())))
+(def (nono-c-binding-build-required-dir-inputs kind paths)
+  (using ((kind : :symbol) (paths : :list))
+    (reverse
+   (nono-c-binding-build-required-dir-inputs/rev kind paths '()))))
 
 ;;; Required inputs make the package-owned C binding resources explicit.
 ;;; Runtime receipts can report missing headers before a compiler emits opaque
@@ -325,8 +331,9 @@
 ;;; Boundary: nono c binding build input validation error is the policy-visible
 ;;; edge for sandbox behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (nono-c-binding-build-input-validation-error (input : :list) (index : :integer)) => :list
-  (let ((kind (agent-sandbox-alist-ref input 'kind #f))
+(def (nono-c-binding-build-input-validation-error input index)
+  (using ((input : :list) (index : :integer))
+    (let ((kind (agent-sandbox-alist-ref input 'kind #f))
         (path (agent-sandbox-alist-ref input 'path #f)))
     (cond
      ((not (string? path))
@@ -340,17 +347,19 @@
                   (cons 'index index)
                   (cons 'kind kind)
                   (cons 'path path)
-                  (cons 'code 'path-not-found)))))))
+                  (cons 'code 'path-not-found))))))))
 
 ;;; Input validation maps paths and generated indexes together; callers get
 ;;; stable row numbers without mutating the required-inputs receipt.
-(def (nono-c-binding-build-input-validation-error/rev (input : :list) (index : :integer) (errors : :list))
-  (foldl cons
+(def (nono-c-binding-build-input-validation-error/rev input index errors)
+  (using ((input : :list) (index : :integer) (errors : :list))
+    (foldl cons
          errors
-         (nono-c-binding-build-input-validation-error input index)))
+         (nono-c-binding-build-input-validation-error input index))))
 
-(def (nono-c-binding-build-inputs-validation-errors (inputs : :list) (index : :integer))
-  (foldr
+(def (nono-c-binding-build-inputs-validation-errors inputs index)
+  (using ((inputs : :list) (index : :integer))
+    (foldr
    (lambda (input+index tail)
      (foldr cons
             tail
@@ -358,7 +367,7 @@
              (car input+index)
              (cdr input+index))))
    '()
-   (map cons inputs (iota (length inputs) index))))
+   (map cons inputs (iota (length inputs) index)))))
 
 ;;; Input validation is deliberately separate from descriptor validation:
 ;;; package contracts may be inspected without a local nono checkout, while

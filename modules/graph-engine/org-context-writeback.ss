@@ -88,10 +88,11 @@
 (define-type (OrgWritebackReceiptType @ Type.)
   .element?: org-writeback-receipt?)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
 ;;; Applies official Orgize `org-edit-op?` operations strictly to `source-path`,
 ;;; then gates the result through `admit-agent-org-mutation` (import DAG +
@@ -229,8 +230,9 @@
                (violations := (.ref adm 'violations))
                (diagnostics := (.ref adm 'diagnostics))))))))))
 
-(def (obligation-discharge-attestation (ob :~ object?) (live-ev : :list))
-  (let* ((pid (.ref ob 'obligation-id))
+(def (obligation-discharge-attestation ob live-ev)
+  (using ((ob :~ object?) (live-ev : :list))
+    (let* ((pid (.ref ob 'obligation-id))
          (req-ev (.ref ob 'required-evidence-ids))
          (min-role (opt-ref ob 'min-trust-role 'observed-fact))
          (min-rank (evidence-authority-rank min-role))
@@ -265,7 +267,7 @@
                   (loop (cdr rest) next-min))))))
          (sorted-ev (list-sort string<? req-ev))
          (rcpt (compute-org-discharge-receipt pid req-ev min-role premises sorted-ev best-tier)))
-    (values (string-join sorted-ev ",") (symbol->string best-tier) rcpt)))
+    (values (string-join sorted-ev ",") (symbol->string best-tier) rcpt))))
 
 ;;; Idempotently projects a solved `FusedReconcileDisclosure.` frontier onto
 ;;; ONLY the entry document's own obligation headlines (Slices 63, 71–73).

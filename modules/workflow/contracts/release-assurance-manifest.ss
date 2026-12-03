@@ -295,8 +295,9 @@
 ;;; Validation boundary: accumulate all manifest diagnostics before returning a decision.
 (def (agentic-ai-lab-release-assurance-manifest-validate manifest)
   (let (diagnostics '())
-    (def (reject! (code : :symbol) (path : :list) observed)
-      (set! diagnostics (cons (diagnostic code path observed) diagnostics)))
+    (def (reject! code path observed)
+      (using ((code : :symbol) (path : :list))
+        (set! diagnostics (cons (diagnostic code path observed) diagnostics))))
     (unless (agentic-ai-lab-release-assurance-manifest? manifest)
       (reject! 'invalid-manifest '(kind) manifest))
     (when (agentic-ai-lab-release-assurance-manifest? manifest)

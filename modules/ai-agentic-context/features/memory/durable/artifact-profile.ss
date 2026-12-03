@@ -99,18 +99,20 @@
 ;;   (agentic-ai-lab-artifact-section-slot ':publish)
 ;;   ;; => publish
 ;;   ```
-(def (agentic-ai-lab-artifact-section-slot (key : :symbol))
-  (let (entry (assq key +agentic-ai-lab-artifact-section-slot-aliases+))
-    (if entry (cdr entry) key)))
+(def (agentic-ai-lab-artifact-section-slot key)
+  (using (key : :symbol)
+    (let (entry (assq key +agentic-ai-lab-artifact-section-slot-aliases+))
+    (if entry (cdr entry) key))))
 
-(def (agentic-ai-lab-artifact-sections->alist (sections : :list))
-  (match sections
+(def (agentic-ai-lab-artifact-sections->alist sections)
+  (using (sections :- :list)
+    (match sections
     ([] '())
     ([key]
      (error "artifact profile section requires a value" key))
     ([key value . rest]
      (cons (cons (agentic-ai-lab-artifact-section-slot key) value)
-           (agentic-ai-lab-artifact-sections->alist rest)))))
+           (agentic-ai-lab-artifact-sections->alist rest))))))
 
 ;; agentic-ai-lab-artifact-alist-ref
 ;; | doc m%
@@ -132,18 +134,9 @@
 ;;   (agentic-ai-lab-artifact-profile/direct 'report #f 'report '() '() '() '() '() '() '() '())
 ;;   ;; => artifact profile object
 ;;   ```
-(def (agentic-ai-lab-artifact-profile/direct (profile-name : :symbol)
-                                       extends-value
-                                       (kind-value : :symbol)
-                                       (scope-value : :list)
-                                       (storage-value : :list)
-                                       (analysis-value : :list)
-                                       (publish-value : :list)
-                                       (retention-value : :list)
-                                       (lifecycle-value : :list)
-                                       (database-value : :list)
-                                       (hooks-value : :list))
-  (object<-alist
+(def (agentic-ai-lab-artifact-profile/direct profile-name extends-value kind-value scope-value storage-value analysis-value publish-value retention-value lifecycle-value database-value hooks-value)
+  (using ((profile-name : :symbol) (kind-value : :symbol) (scope-value : :list) (storage-value : :list) (analysis-value : :list) (publish-value : :list) (retention-value : :list) (lifecycle-value : :list) (database-value : :list) (hooks-value : :list))
+    (object<-alist
    (list
     (cons 'artifact-profile-kind +agentic-ai-lab-durable-artifact-profile-kind+)
     (cons 'artifact-profile-schema +agentic-ai-lab-durable-artifact-profile-schema+)
@@ -159,7 +152,7 @@
     (cons 'database database-value)
     (cons 'hooks hooks-value)
     (cons 'runtime-executed #f)
-    (cons 'source 'agentic-ai-lab.durable.artifact.policy))))
+    (cons 'source 'agentic-ai-lab.durable.artifact.policy)))))
 
 ;; agentic-ai-lab-artifact-database-profile/direct
 ;; | doc m%
@@ -169,12 +162,9 @@
 ;;   (agentic-ai-lab-artifact-database-profile/direct 'turso #f '(sqlite) '(kv) '(file))
 ;;   ;; => artifact database profile object
 ;;   ```
-(def (agentic-ai-lab-artifact-database-profile/direct (profile-name : :symbol)
-                                                extends-value
-                                                (classes-value : :list)
-                                                (capabilities-value : :list)
-                                                (storage-value : :list))
-  (object<-alist
+(def (agentic-ai-lab-artifact-database-profile/direct profile-name extends-value classes-value capabilities-value storage-value)
+  (using ((profile-name : :symbol) (classes-value : :list) (capabilities-value : :list) (storage-value : :list))
+    (object<-alist
    (list
     (cons 'artifact-database-profile-kind
           +agentic-ai-lab-durable-artifact-database-profile-kind+)
@@ -185,7 +175,7 @@
     (cons 'classes classes-value)
     (cons 'capabilities capabilities-value)
     (cons 'storage storage-value)
-    (cons 'source 'agentic-ai-lab.durable.artifact.database))))
+    (cons 'source 'agentic-ai-lab.durable.artifact.database)))))
 
 ;; agentic-ai-lab-artifact-profile-from-alist
 ;; | doc m%
@@ -195,8 +185,9 @@
 ;;   (agentic-ai-lab-artifact-profile-from-alist 'report fields)
 ;;   ;; => artifact profile object
 ;;   ```
-(def (agentic-ai-lab-artifact-profile-from-alist (profile-name : :symbol) (fields : :list))
-  (agentic-ai-lab-artifact-profile/direct
+(def (agentic-ai-lab-artifact-profile-from-alist profile-name fields)
+  (using ((profile-name : :symbol) (fields : :list))
+    (agentic-ai-lab-artifact-profile/direct
    profile-name
    (agentic-ai-lab-artifact-alist-ref fields 'extends #f)
    (agentic-ai-lab-artifact-alist-ref fields 'kind profile-name)
@@ -207,7 +198,7 @@
    (agentic-ai-lab-artifact-alist-ref fields 'retention '())
    (agentic-ai-lab-artifact-alist-ref fields 'lifecycle '(created stored retained))
    (agentic-ai-lab-artifact-alist-ref fields 'database '())
-   (agentic-ai-lab-artifact-alist-ref fields 'hooks '())))
+   (agentic-ai-lab-artifact-alist-ref fields 'hooks '()))))
 
 ;; agentic-ai-lab-artifact-database-profile-from-alist
 ;; | doc m%
@@ -217,13 +208,14 @@
 ;;   (agentic-ai-lab-artifact-database-profile-from-alist 'turso fields)
 ;;   ;; => artifact database profile object
 ;;   ```
-(def (agentic-ai-lab-artifact-database-profile-from-alist (profile-name : :symbol) (fields : :list))
-  (agentic-ai-lab-artifact-database-profile/direct
+(def (agentic-ai-lab-artifact-database-profile-from-alist profile-name fields)
+  (using ((profile-name : :symbol) (fields : :list))
+    (agentic-ai-lab-artifact-database-profile/direct
    profile-name
    (agentic-ai-lab-artifact-alist-ref fields 'extends #f)
    (agentic-ai-lab-artifact-alist-ref fields 'classes '())
    (agentic-ai-lab-artifact-alist-ref fields 'capabilities '())
-   (agentic-ai-lab-artifact-alist-ref fields 'storage '())))
+   (agentic-ai-lab-artifact-alist-ref fields 'storage '()))))
 
 ;; agentic-ai-lab-artifact-profile
 ;; | doc m%
@@ -259,10 +251,11 @@
   (map (lambda (field) (cons field (.ref profile field)))
        +agentic-ai-lab-artifact-database-profile-fields+))
 
-(def (agentic-ai-lab-artifact-object-ref/default (object :~ object?) (field : :symbol) default)
-  (if (.slot? object field)
+(def (agentic-ai-lab-artifact-object-ref/default object field default)
+  (using ((object :~ object?) (field : :symbol))
+    (if (.slot? object field)
     (.ref object field)
-    default))
+    default)))
 
 (def (agentic-ai-lab-artifact-profile-override (profile-name : :symbol) (base :~ object?) (override :~ object?))
   (agentic-ai-lab-artifact-profile/direct

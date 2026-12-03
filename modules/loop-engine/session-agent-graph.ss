@@ -32,11 +32,13 @@
 (def +agentic-ai-lab-loop-engine-default-result-contract+
   'agentic-ai-lab.loop-governor.node-result.v1)
 
-(def (agentic-ai-lab-loop-engine-agent-judge-role (row : :pair))
-  (car row))
+(def (agentic-ai-lab-loop-engine-agent-judge-role row)
+  (using (row : :pair)
+    (car row)))
 
-(def (agentic-ai-lab-loop-engine-agent-judge-tail (row : :pair))
-  (cdr row))
+(def (agentic-ai-lab-loop-engine-agent-judge-tail row)
+  (using (row : :pair)
+    (cdr row)))
 
 (def (agentic-ai-lab-loop-engine-agent-judge-value tail)
   (if (pair? tail) (car tail) tail))
@@ -49,8 +51,9 @@
               (cons (agentic-ai-lab-loop-engine-agent-judge-role row)
                     (agentic-ai-lab-loop-engine-agent-judge-value tail))))))
 
-(def (agentic-ai-lab-loop-engine-agent-judge-pairs/rev (agent-judges : :list) (refs-rev : :list))
-  (cond
+(def (agentic-ai-lab-loop-engine-agent-judge-pairs/rev agent-judges refs-rev)
+  (using ((agent-judges :- :list) (refs-rev :- :list))
+    (cond
    ((null? agent-judges) refs-rev)
    ((agentic-ai-lab-loop-engine-agent-judge-pair (car agent-judges))
     => (lambda (role-ref)
@@ -59,10 +62,11 @@
           (cons role-ref refs-rev))))
    (else
     (agentic-ai-lab-loop-engine-agent-judge-pairs/rev (cdr agent-judges)
-                                                refs-rev))))
+                                                refs-rev)))))
 
-(def (agentic-ai-lab-loop-engine-intent-agent-profile-refs (intent : :list))
-  (let* ((refs-rev
+(def (agentic-ai-lab-loop-engine-intent-agent-profile-refs intent)
+  (using (intent : :list)
+    (let* ((refs-rev
           (agentic-ai-lab-loop-engine-agent-judge-pairs/rev
            (agentic-ai-lab-user-loop-engine-intent-ref intent 'agent-judges '())
            '()))
@@ -73,17 +77,19 @@
                       '()))
             refs-rev
             (cons (cons 'human-audit 'human-audit) refs-rev))))
-    (reverse refs-rev*)))
+    (reverse refs-rev*))))
 
-(def (agentic-ai-lab-loop-engine-intent-primary-sandbox-profile (intent : :list))
-  (let (refs (agentic-ai-lab-user-loop-engine-intent-ref
+(def (agentic-ai-lab-loop-engine-intent-primary-sandbox-profile intent)
+  (using (intent : :list)
+    (let (refs (agentic-ai-lab-user-loop-engine-intent-ref
               intent
               'sandbox-profile-refs
               '()))
-    (if (null? refs) #f (car refs))))
+    (if (null? refs) #f (car refs)))))
 
-(def (agentic-ai-lab-loop-engine-intent-role-result-contract (intent : :list) (role : :symbol))
-  (let (result-rows
+(def (agentic-ai-lab-loop-engine-intent-role-result-contract intent role)
+  (using ((intent : :list) (role : :symbol))
+    (let (result-rows
         (agentic-ai-lab-user-loop-engine-intent-ref intent 'result '()))
     (agentic-ai-lab-user-loop-engine-section-ref
      result-rows
@@ -91,10 +97,11 @@
      (agentic-ai-lab-user-loop-engine-section-ref
       result-rows
       'default
-      +agentic-ai-lab-loop-engine-default-result-contract+))))
+      +agentic-ai-lab-loop-engine-default-result-contract+)))))
 
-(def (agentic-ai-lab-loop-engine-first-parent-session-ref (intent : :list))
-  (let* ((use-case-name
+(def (agentic-ai-lab-loop-engine-first-parent-session-ref intent)
+  (using (intent : :list)
+    (let* ((use-case-name
           (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
          (lineage-policy
           (agentic-ai-lab-user-loop-engine-intent-ref intent 'lineage-policy '()))
@@ -105,17 +112,19 @@
            '())))
     (if (null? parent-refs)
       (agentic-ai-lab-user-loop-engine-runtime-id use-case-name "root-session")
-      (car parent-refs))))
+      (car parent-refs)))))
 
-(def (agentic-ai-lab-loop-engine-symbol-suffix (prefix : :symbol) (suffix : :string))
-  (string->symbol
+(def (agentic-ai-lab-loop-engine-symbol-suffix prefix suffix)
+  (using ((prefix : :symbol) (suffix : :string))
+    (string->symbol
    (string-append
     (symbol->string prefix)
     "/"
-    suffix)))
+    suffix))))
 
-(def (agentic-ai-lab-loop-engine-memory-store-refs (intent : :list))
-  (let loop ((policies
+(def (agentic-ai-lab-loop-engine-memory-store-refs intent)
+  (using (intent : :list)
+    (let loop ((policies
               (agentic-ai-lab-user-loop-engine-intent-ref
                intent
                'memory-policies
@@ -130,18 +139,18 @@
               #f)))
         (if store-ref
           (cons store-ref (loop (cdr policies)))
-          (loop (cdr policies))))))))
+          (loop (cdr policies)))))))))
 
-(def (agentic-ai-lab-loop-engine-tool-refs (intent : :list))
-  (agentic-ai-lab-user-loop-engine-intent-ref
+(def (agentic-ai-lab-loop-engine-tool-refs intent)
+  (using (intent : :list)
+    (agentic-ai-lab-user-loop-engine-intent-ref
    (agentic-ai-lab-user-loop-engine-intent-ref intent 'resource-policy '())
    'tool-refs
-   '()))
+   '())))
 
-(def (agentic-ai-lab-loop-engine-agent-output-session-refs/rev (intent : :list)
-                                                         (role-refs : :list)
-                                                         (output-session-refs : :list))
-  (if (null? role-refs)
+(def (agentic-ai-lab-loop-engine-agent-output-session-refs/rev intent role-refs output-session-refs)
+  (using ((intent :- :list) (role-refs :- :list) (output-session-refs :- :list))
+    (if (null? role-refs)
     output-session-refs
     (agentic-ai-lab-loop-engine-agent-output-session-refs/rev
      intent
@@ -150,17 +159,19 @@
       (agentic-ai-lab-user-loop-engine-runtime-id
        (agentic-ai-lab-user-loop-engine-intent-use-case-name intent)
        (string-append (symbol->string (caar role-refs)) "-session"))
-      output-session-refs))))
+      output-session-refs)))))
 
-(def (agentic-ai-lab-loop-engine-agent-output-session-refs (intent : :list))
-  (reverse
+(def (agentic-ai-lab-loop-engine-agent-output-session-refs intent)
+  (using (intent : :list)
+    (reverse
    (agentic-ai-lab-loop-engine-agent-output-session-refs/rev
     intent
     (agentic-ai-lab-loop-engine-intent-agent-profile-refs intent)
-    '())))
+    '()))))
 
-(def (agentic-ai-lab-loop-engine-peer-session-refs (session-id : :symbol) (session-ids : :list))
-  (cond
+(def (agentic-ai-lab-loop-engine-peer-session-refs session-id session-ids)
+  (using ((session-id : :symbol) (session-ids :- :list))
+    (cond
    ((null? session-ids) '())
    ((eq? session-id (car session-ids))
     (agentic-ai-lab-loop-engine-peer-session-refs session-id (cdr session-ids)))
@@ -168,10 +179,11 @@
     (cons (car session-ids)
           (agentic-ai-lab-loop-engine-peer-session-refs
            session-id
-           (cdr session-ids))))))
+           (cdr session-ids)))))))
 
-(def (agentic-ai-lab-loop-engine-session-value (intent : :list) (session-id : :symbol))
-  (let* ((use-case-name
+(def (agentic-ai-lab-loop-engine-session-value intent session-id)
+  (using ((intent : :list) (session-id : :symbol))
+    (let* ((use-case-name
           (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
          (root-session-ref
           (agentic-ai-lab-loop-engine-first-parent-session-ref intent))
@@ -200,12 +212,11 @@
      (list (cons 'source 'loop-engine-session-agent-graph)
            (cons 'use-case use-case-name)
            (cons 'runtime-owner "marlin-agent-core")
-           (cons 'runtime-executed #f)))))
+           (cons 'runtime-executed #f))))))
 
-(def (agentic-ai-lab-loop-engine-session-agent-node (intent : :list)
-                                              (role-ref : :pair)
-                                              (output-session-refs : :list))
-  (let* ((use-case-name
+(def (agentic-ai-lab-loop-engine-session-agent-node intent role-ref output-session-refs)
+  (using ((intent : :list) (role-ref : :pair) (output-session-refs : :list))
+    (let* ((use-case-name
           (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
          (role (car role-ref))
          (agent-id (cdr role-ref))
@@ -255,13 +266,11 @@
      (list (cons 'source 'loop-engine-session-agent-graph)
            (cons 'use-case use-case-name)
            (cons 'runtime-owner "marlin-agent-core")
-           (cons 'runtime-executed #f)))))
+           (cons 'runtime-executed #f))))))
 
-(def (agentic-ai-lab-loop-engine-session-agent-nodes/rev (intent : :list)
-                                                   (role-refs : :list)
-                                                   (output-session-refs : :list)
-                                                   (agent-nodes : :list))
-  (if (null? role-refs)
+(def (agentic-ai-lab-loop-engine-session-agent-nodes/rev intent role-refs output-session-refs agent-nodes)
+  (using ((intent :- :list) (role-refs :- :list) (output-session-refs :- :list) (agent-nodes :- :list))
+    (if (null? role-refs)
     agent-nodes
     (agentic-ai-lab-loop-engine-session-agent-nodes/rev
      intent
@@ -271,22 +280,20 @@
             intent
             (car role-refs)
             output-session-refs)
-           agent-nodes))))
+           agent-nodes)))))
 
-(def (agentic-ai-lab-loop-engine-session-agent-nodes (intent : :list)
-                                               (role-refs : :list)
-                                               (output-session-refs : :list))
-  (reverse
+(def (agentic-ai-lab-loop-engine-session-agent-nodes intent role-refs output-session-refs)
+  (using ((intent : :list) (role-refs : :list) (output-session-refs : :list))
+    (reverse
    (agentic-ai-lab-loop-engine-session-agent-nodes/rev
     intent
     role-refs
     output-session-refs
-    '())))
+    '()))))
 
-(def (agentic-ai-lab-loop-engine-session-agent-communication-channel-receipt
-      (intent : :list)
-      (role-ref : :pair))
-  (let* ((use-case-name
+(def (agentic-ai-lab-loop-engine-session-agent-communication-channel-receipt intent role-ref)
+  (using ((intent : :list) (role-ref : :pair))
+    (let* ((use-case-name
           (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
          (role (car role-ref))
          (agent-id (cdr role-ref))
@@ -316,24 +323,21 @@
      agent-id
      '(request receipt)
      '(declared-channel-only receipt-only)
-     metadata)))
+     metadata))))
 
-(def (agentic-ai-lab-loop-engine-session-agent-communication-channel-receipts
-      (intent : :list)
-      (role-refs : :list))
-  (map (lambda (role-ref)
+(def (agentic-ai-lab-loop-engine-session-agent-communication-channel-receipts intent role-refs)
+  (using ((intent : :list) (role-refs : :list))
+    (map (lambda (role-ref)
          (agentic-ai-lab-loop-engine-session-agent-communication-channel-receipt
           intent
           role-ref))
-       role-refs))
+       role-refs)))
 
 ;;; Boundary: communication receipt folding keeps graph edges in reverse-build
 ;;; form until the caller finalizes deterministic receipt order.
-(def (agentic-ai-lab-loop-engine-session-agent-communication-receipts/rev
-      (intent : :list)
-      (role-ref : :pair)
-      (receipt-values : :list))
-  (let* ((use-case-name
+(def (agentic-ai-lab-loop-engine-session-agent-communication-receipts/rev intent role-ref receipt-values)
+  (using ((intent : :list) (role-ref : :pair) (receipt-values : :list))
+    (let* ((use-case-name
           (agentic-ai-lab-user-loop-engine-intent-use-case-name intent))
          (role (car role-ref))
          (agent-id (cdr role-ref))
@@ -388,19 +392,19 @@
             'receipt-only
             metadata)))
       (cons result-receipt
-            (cons request-receipt receipt-values)))))
+            (cons request-receipt receipt-values))))))
 
-(def (agentic-ai-lab-loop-engine-session-agent-communication-receipts (intent : :list)
-                                                               (role-ref : :pair))
-  (reverse
+(def (agentic-ai-lab-loop-engine-session-agent-communication-receipts intent role-ref)
+  (using ((intent : :list) (role-ref : :pair))
+    (reverse
    (agentic-ai-lab-loop-engine-session-agent-communication-receipts/rev
     intent
     role-ref
-    '())))
+    '()))))
 
-(def (agentic-ai-lab-loop-engine-session-agent-communication-receipts* (intent : :list)
-                                                                 (role-refs : :list))
-  (foldr
+(def (agentic-ai-lab-loop-engine-session-agent-communication-receipts* intent role-refs)
+  (using ((intent : :list) (role-refs : :list))
+    (foldr
    (lambda (role-ref receipt-values)
      (foldr cons
             receipt-values
@@ -408,12 +412,13 @@
              intent
              role-ref)))
    '()
-   role-refs))
+   role-refs)))
 
 ;;; Boundary: user intent graph projection materializes parent, child, and peer
 ;;; session communication ids without starting runtime agents.
-(def (agentic-ai-lab-loop-engine-root-registry-entry (intent : :list) session (agent-id : :symbol))
-  (agentic-ai-lab-session-registry-entry
+(def (agentic-ai-lab-loop-engine-root-registry-entry intent session agent-id)
+  (using ((intent : :list) (agent-id : :symbol))
+    (agentic-ai-lab-session-registry-entry
    session
    agent-id
    '()
@@ -422,7 +427,7 @@
      (sharing . ((default . explicit-grants-only)))
      (resource . ((accounting-owner . root-session))))
   '((source . loop-engine-session-agent-graph)
-     (runtime-executed . #f))))
+     (runtime-executed . #f)))))
 
 (def (agentic-ai-lab-loop-engine-session-agent-registry-entry node session)
   (let (node-row (agentic-ai-lab-session-agent-node->alist node))
@@ -463,17 +468,15 @@
      (list (cons 'source 'loop-engine-session-agent-graph)
            (cons 'runtime-executed #f)))))
 
-(def (agentic-ai-lab-loop-engine-session-values (intent : :list) (session-refs : :list))
-  (map (lambda (session-ref)
+(def (agentic-ai-lab-loop-engine-session-values intent session-refs)
+  (using ((intent : :list) (session-refs : :list))
+    (map (lambda (session-ref)
          (agentic-ai-lab-loop-engine-session-value intent session-ref))
-       session-refs))
+       session-refs)))
 
-(def (agentic-ai-lab-loop-engine-session-agent-registry-entries (intent : :list)
-                                                          root-session
-                                                          loop-session
-                                                          (agent-nodes : :list)
-                                                          (agent-sessions : :list))
-  (append
+(def (agentic-ai-lab-loop-engine-session-agent-registry-entries intent root-session loop-session agent-nodes agent-sessions)
+  (using ((intent : :list) (agent-nodes : :list) (agent-sessions : :list))
+    (append
    (list (agentic-ai-lab-loop-engine-root-registry-entry
           intent
           root-session
@@ -484,7 +487,7 @@
           'loop-engine))
    (map agentic-ai-lab-loop-engine-session-agent-registry-entry
         agent-nodes
-        agent-sessions)))
+        agent-sessions))))
 
 ;;; Boundary: user intent graph projection materializes parent, child, and peer
 ;;; session communication ids without starting runtime agents.

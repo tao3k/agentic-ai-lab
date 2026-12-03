@@ -466,13 +466,14 @@
 ;;; Invariant: only descriptor profiles enter the closure list.
 ;;; Runtime imports remain payloads for the later resolver stage.
 ;;; Names, paths, and runtime payloads are intentionally dropped from the closure list.
-(def (agentic-ai-lab-module-import-configs/rev (imports : :list) (configs-rev : :list)) => :list
-  (if (null? imports)
+(def (agentic-ai-lab-module-import-configs/rev imports configs-rev)
+  (using ((imports :- :list) (configs-rev :- :list))
+    (if (null? imports)
     configs-rev
     (let (module (agentic-ai-lab-module-import-config (car imports)))
       (agentic-ai-lab-module-import-configs/rev
        (cdr imports)
-       (if module (cons module configs-rev) configs-rev)))))
+       (if module (cons module configs-rev) configs-rev))))))
 
 (def (agentic-ai-lab-module-import-configs (imports : :list)) => :list
   (reverse (agentic-ai-lab-module-import-configs/rev imports '())))

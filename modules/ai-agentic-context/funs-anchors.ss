@@ -11,8 +11,9 @@
 (export agentic-ai-lab-ai-agentic-context-org-anchors
         agentic-ai-lab-ai-agentic-context-org-anchors-replay)
 
-(def (id-properties (source : :string))
-  (let* ((properties (filter (cut agentic-ai-lab-ai-agentic-context-org-property-key? <> "ID")
+(def (id-properties source)
+  (using (source : :string)
+    (let* ((properties (filter (cut agentic-ai-lab-ai-agentic-context-org-property-key? <> "ID")
                              (agentic-ai-lab-ai-agentic-context-org-properties source)))
          (ids (map (cut .ref <> 'value) properties)))
     (when (> (length properties) 256) (error "Org anchor capacity exceeded"))
@@ -21,7 +22,7 @@
       (error "Org property ID exceeds bound"))
     (unless (= (length ids) (length (delete-duplicates/hash ids)))
       (error "Ambiguous duplicate Org property ID"))
-    properties))
+    properties)))
 
 (def (agentic-ai-lab-ai-agentic-context-org-anchors source projection expected-scope ids) => :list
   (unless (and (list? ids) (<= 1 (length ids) 32)

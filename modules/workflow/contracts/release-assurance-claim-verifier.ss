@@ -101,9 +101,10 @@
         (level (agentic-ai-lab-assurance-claim-level claim))
         (tcb (agentic-ai-lab-assurance-claim-tcb claim))
         (evidence (agentic-ai-lab-assurance-claim-evidence claim)))
-    (def (reject! (code : :symbol) expected observed)
-      (set! diagnostics
-            (cons (assurance-diagnostic code expected observed) diagnostics)))
+    (def (reject! code expected observed)
+      (using (code : :symbol)
+        (set! diagnostics
+            (cons (assurance-diagnostic code expected observed) diagnostics))))
     (unless (memq level +agentic-ai-lab-assurance-levels+)
       (reject! 'unknown-assurance-level +agentic-ai-lab-assurance-levels+ level))
     (if (not (agentic-ai-lab-assurance-tcb? tcb))

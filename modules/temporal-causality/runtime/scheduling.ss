@@ -20,10 +20,11 @@
 
 ;; Construction is centralized so every transition returns an ordinary POO
 ;; value. Active work retains its credit until completion, not dispatch.
-(def (state contract-value (data-value : :fixnum) (controls-value : :fixnum) (active-value : :symbol) (burst-value : :fixnum) (phase-value : :symbol))
-  (.o kind: 'context.scheduling-state.v1 contract: contract-value
+(def (state contract-value data-value controls-value active-value burst-value phase-value)
+  (using ((data-value : :fixnum) (controls-value : :fixnum) (active-value : :symbol) (burst-value : :fixnum) (phase-value : :symbol))
+    (.o kind: 'context.scheduling-state.v1 contract: contract-value
       queued-data: data-value queued-controls: controls-value active: active-value
-      consecutive-controls: burst-value phase: phase-value))
+      consecutive-controls: burst-value phase: phase-value)))
 
 (def (context-scheduling-state contract)
   (unless (eq? (.ref contract 'kind) 'context.scheduling-contract.v1)

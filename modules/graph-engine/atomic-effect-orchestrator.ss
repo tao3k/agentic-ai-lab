@@ -40,8 +40,9 @@
         plan-competing-hypothesis-frontier
         reconcile-competing-hypothesis-matrix)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key)) (.ref obj key) default))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key)) (.ref obj key) default)))
 
 (def (sym->str v) => :string
   (cond ((string? v) (using (v :- :string) v))
@@ -161,8 +162,9 @@
          (sandbox-ok? (opt-ref governed-context 'sandbox-admitted? #f))
          (cedar-ok? (opt-ref governed-context 'cedar-handoff-valid? #f))
          (cas-key (compute-funflow-cas-key step-id purity cut kv-digest (.ref step 'input-digest))))
-    (def (plan-outcome (admitted? : :boolean) (reason : :symbol) (effects : :list := '()))
-      (.o (admitted?) (reason) (cas-key) (effects)))
+    (def (plan-outcome admitted? reason (effects '()))
+      (using ((admitted? : :boolean) (reason : :symbol) (effects : :list))
+        (.o (admitted?) (reason) (cas-key) (effects))))
     (cond
      ((and mutates-trunk? (eq? scope-mode 'detached))
       (plan-outcome #f 'detached-actor-cannot-mutate-trunk))
@@ -205,8 +207,9 @@
            (kv-digest (opt-ref governed-context 'kv-prefix-digest "sha256:unbound"))
            (cas-key (compute-funflow-cas-key step-id purity cut kv-digest (.ref step 'input-digest)))
            (receipt (and (pair? receipts) (car receipts))))
-      (def (rec (status : :symbol) (reason : :symbol) (cache-hit? : :boolean := #f) (output : :t := #f) (next-effects : :list := '()))
-        (.o (status) (reason) (cache-hit?) (output) (next-effects)))
+      (def (rec status reason (cache-hit? #f) (output #f) (next-effects '()))
+        (using ((status : :symbol) (reason : :symbol) (cache-hit? : :boolean) (output : :t) (next-effects : :list))
+          (.o (status) (reason) (cache-hit?) (output) (next-effects))))
       (cond
        ((not (object? receipt)) (rec 'rejected 'missing-atomic-receipt))
        ((eq? (.ref receipt 'kind) 'cas-hit)

@@ -50,17 +50,19 @@
     #t
     #f))
 
-(def (proof-has-slots? value (slots : :list)) => :boolean
-  (if (and (object? value)
+(def (proof-has-slots? value slots)
+  (using (slots : :list)
+    (if (and (object? value)
            (every (lambda (slot) (.slot? value slot)) slots))
     #t
-    #f))
+    #f)))
 
-(def (proof-kind? value (kind : :symbol) (slots : :list)) => :boolean
-  (if (and (proof-has-slots? value (cons 'kind slots))
+(def (proof-kind? value kind slots)
+  (using ((kind : :symbol) (slots : :list))
+    (if (and (proof-has-slots? value (cons 'kind slots))
            (eq? (.ref value 'kind) kind))
     #t
-    #f))
+    #f)))
 
 (def (proof-artifact-shape? value) => :boolean
   (if (and (proof-kind?

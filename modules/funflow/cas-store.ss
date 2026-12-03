@@ -38,25 +38,27 @@
         funflow-cas-peak-compute-count
         FunflowCasStoreExports)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 1. Pure Compiler: `control-plane/flow.ss` -> `durable-dag.ss`
 ;;; ---------------------------------------------------------------------------
 
-(def (task-kind->effect-class (kind : :symbol))
-  (case kind
+(def (task-kind->effect-class kind)
+  (using (kind : :symbol)
+    (case kind
     ((pure) PureCAS.)
     ((scheme) VerifiedEpistemic.)
     ((external store) FencedEffect.)
-    (else FencedEffect.)))
+    (else FencedEffect.))))
 
-(def (compile-flow-steps (flow :~ flow?) (prefix-id : :string) (upstream-ids : :list) (source-cut : :string) env-digest
-                         (step-code-digests : :list) sandbox-profile (counter-box :~ box?) (nodes-box :~ box?))
-  (let ((next-id (lambda (base)
+(def (compile-flow-steps flow prefix-id upstream-ids source-cut env-digest step-code-digests sandbox-profile counter-box nodes-box)
+  (using ((flow :~ flow?) (prefix-id : :string) (upstream-ids :- :list) (source-cut : :string) (step-code-digests :- :list) (counter-box :~ box?) (nodes-box :~ box?))
+    (let ((next-id (lambda (base)
                    (let ((n (+ 1 (unbox counter-box))))
                      (set-box! counter-box n)
                      (string->symbol
@@ -155,7 +157,7 @@
               (set-box! nodes-box (cons bind-node (unbox nodes-box)))
               (loop (cdr steps) (list bind-id))))
            (else
-            (error "Unsupported FunFlow step during flow->durable-dag compilation" step))))))))
+            (error "Unsupported FunFlow step during flow->durable-dag compilation" step)))))))))
 
 (def (funflow-flow->durable-dag flow
                                 source-cut: (source-cut "cut-0")
@@ -264,8 +266,9 @@
           (mutex-unlock! m)
           (using (n : :fixnum) n))))))
 
-(def (atomic-write-cas-file! (root-dir : :string) key (nonce : :fixnum) value)
-  (let* ((fname (safe-key-filename key))
+(def (atomic-write-cas-file! root-dir key nonce value)
+  (using ((root-dir : :string) (nonce : :fixnum))
+    (let* ((fname (safe-key-filename key))
          (final-path (path-expand (string-append fname ".cas") root-dir))
          (tmp-path (path-expand (string-append ".tmp-" fname "-" (number->string nonce)) root-dir)))
     (with-catch
@@ -280,7 +283,7 @@
            (newline port)
            (force-output port)))
        (rename-file tmp-path final-path)
-       final-path))))
+       final-path)))))
 
 (def (funflow-cas-lookup-or-wait! store key compute-thunk
                                   premise-gen: (premise-gen 1))

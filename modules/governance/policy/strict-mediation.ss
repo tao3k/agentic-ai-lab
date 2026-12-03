@@ -22,13 +22,14 @@
   (.o (kind 'agentic-ai-lab-strict-mediation-result)
       (state current-state) (receipt receipt-value)))
 
-(def (negative-receipt (reason : :symbol) current-state effect-token)
-  (.o (kind 'agentic-ai-lab-strict-mediation-receipt)
+(def (negative-receipt reason current-state effect-token)
+  (using (reason : :symbol)
+    (.o (kind 'agentic-ai-lab-strict-mediation-receipt)
       (accepted? #f) (outcome 'rejected) (code reason)
       (token-id (.ref effect-token 'token-id)) (nonce (.ref effect-token 'nonce))
       (before-root (.ref current-state 'execution-root))
       (after-root (.ref current-state 'execution-root))
-      (durability 'strict)))
+      (durability 'strict))))
 
 (def (agentic-ai-lab-strict-mediate state token validation-context expected-root
                                observation)

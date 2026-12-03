@@ -31,19 +31,21 @@
     (lambda (source visit)
       (for-each visit (vector-ref index source)))))
 
-(def (relation-projection left (neighbors-of : :procedure) (radix : :fixnum) (include-source? : :boolean))
-  (let* ((dense? (<= radix 512))
+(def (relation-projection left neighbors-of radix include-source?)
+  (using ((neighbors-of : :procedure) (radix : :fixnum) (include-source? : :boolean))
+    (let* ((dense? (<= radix 512))
          (bits (and dense? (make-u8vector (* radix radix) 0)))
          (sparse (and (not dense?) (make-hash-table)))
          (unique []))
-    (def (add-pair! (pair : :fixnum))
-      (if dense?
+    (def (add-pair! pair)
+      (using (pair : :fixnum)
+        (if dense?
         (when (= (u8vector-ref bits pair) 0)
           (u8vector-set! bits pair 1)
           (set! unique (cons pair unique)))
         (unless (hash-get sparse pair)
           (hash-put! sparse pair #t)
-          (set! unique (cons pair unique)))))
+          (set! unique (cons pair unique))))))
     (.call UIntTrieSet .foldl
            (lambda (pair _)
              (let ((source (quotient pair radix))
@@ -61,15 +63,17 @@
            (and (exact-integer? pair) (<= 0 pair) (< pair (* radix radix))
                 (if dense? (= (u8vector-ref bits pair) 1)
                     (hash-get sparse pair)))))
-        (pairs (list-sort < unique)))))
+        (pairs (list-sort < unique))))))
 
-(def (relation-compose left (neighbors-of : :procedure) (radix : :fixnum) (include-source? : :boolean))
-  (.ref (relation-projection left neighbors-of radix include-source?) 'pairs))
+(def (relation-compose left neighbors-of radix include-source?)
+  (using ((neighbors-of : :procedure) (radix : :fixnum) (include-source? : :boolean))
+    (.ref (relation-projection left neighbors-of radix include-source?) 'pairs)))
 
 ;;; Compose one frontier and retain only pairs absent from the accumulated
 ;;; relation. The caller owns repetition, bounds, and completion.
-(def (relation-delta-step frontier accumulated (neighbors-of : :procedure) (radix : :fixnum))
-  (let* ((candidates
+(def (relation-delta-step frontier accumulated neighbors-of radix)
+  (using ((neighbors-of : :procedure) (radix : :fixnum))
+    (let* ((candidates
           (.call UIntTrieSet .<-list
                  (relation-compose frontier neighbors-of radix #f)))
          ;; V19 Set .diff omits operands in its Table .merge forwarding.
@@ -78,7 +82,7 @@
                  (lambda (_ left right) (and (not right) left))
                  candidates accumulated))
          (combined (.call UIntTrieSet .union accumulated delta)))
-    (.o (new-pairs delta) (all-pairs combined))))
+    (.o (new-pairs delta) (all-pairs combined)))))
 
 ;;; The finite-domain transitive closure for this binary relation, using the
 ;;; library's until combinator and set operations. This is a specific rule
@@ -93,8 +97,9 @@
          (frontier [])
          (all [])
          (count 0))
-    (def (add-pair! (pair : :fixnum)) => :boolean
-      (if dense?
+    (def (add-pair! pair)
+      (using (pair : :fixnum)
+        (if dense?
         (if (= (u8vector-ref bits pair) 1)
           #f
           (begin
@@ -112,7 +117,7 @@
             (hash-put! sparse pair #t)
             (set! count (+ count 1))
             (set! all (cons pair all))
-            #t))))
+            #t)))))
     (.call UIntTrieSet .foldl
            (lambda (pair _)
              (when (add-pair! pair)
@@ -145,23 +150,26 @@
 ;;; The selected unit-weight Ascent path lattice: Dual<usize> joins competing
 ;;; paths by minimum distance. The frontier contains only newly discovered or
 ;;; improved pairs, and private storage is published through read-only slots.
-(def (relation-shortest-distance-projection source (neighbors-of : :procedure) (radix : :fixnum))
-  (let* ((dense? (<= radix 512))
+(def (relation-shortest-distance-projection source neighbors-of radix)
+  (using ((neighbors-of : :procedure) (radix : :fixnum))
+    (let* ((dense? (<= radix 512))
          (distances (and dense? (make-vector (* radix radix) #f)))
          (sparse (and (not dense?) (make-hash-table)))
          (frontier [])
          (discovered []))
-    (def (lookup-distance (pair : :fixnum))
-      (if dense? (vector-ref distances pair) (hash-get sparse pair)))
-    (def (improve! (pair : :fixnum) (depth : :fixnum)) => :boolean
-      (let (previous (lookup-distance pair))
+    (def (lookup-distance pair)
+      (using (pair : :fixnum)
+        (if dense? (vector-ref distances pair) (hash-get sparse pair))))
+    (def (improve! pair depth)
+      (using ((pair : :fixnum) (depth : :fixnum))
+        (let (previous (lookup-distance pair))
         (if (and previous (<= previous depth))
           #f
           (begin
             (unless previous (set! discovered (cons pair discovered)))
             (if dense? (vector-set! distances pair depth)
                 (hash-put! sparse pair depth))
-            #t))))
+            #t)))))
     (.call UIntTrieSet .foldl
            (lambda (pair _)
              (when (improve! pair 1)
@@ -186,7 +194,7 @@
         (distance-of
          (lambda (pair)
            (and (exact-integer? pair) (<= 0 pair) (< pair (* radix radix))
-                (lookup-distance pair)))))))
+                (lookup-distance pair))))))))
 
 (def agentic-ai-lab-ascent-table-expression-prototype
   (.o (:: self [] source-pairs radix)

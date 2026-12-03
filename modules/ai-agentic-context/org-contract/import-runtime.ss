@@ -47,8 +47,9 @@
     #t
     #f))
 
-(def (verify-regular-path-segments! (workspace-root : :string) (canonical-rel : :string))
-  (unless (eq? (file-info-type (file-info workspace-root #f)) 'directory)
+(def (verify-regular-path-segments! workspace-root canonical-rel)
+  (using ((workspace-root : :string) (canonical-rel : :string))
+    (unless (eq? (file-info-type (file-info workspace-root #f)) 'directory)
     (error "Org workspace root must be a real non-symlink directory" workspace-root))
   (let ((segs (string-split canonical-rel #\/)))
     (let loop ((rest segs) (cur workspace-root))
@@ -67,7 +68,7 @@
           (begin
             (unless (eq? kind 'directory)
               (error "Confined Org import path segment must be a real non-symlink directory" canonical-rel seg kind))
-            (loop (cdr rest) next)))))))
+            (loop (cdr rest) next))))))))
 
 ;;; Constructs a workspace-confined file reader procedure `(canonical-rel-path -> string)`
 ;;; that rejects symlinks, path escapes, non-regular files, and files > 1 MiB.
@@ -116,8 +117,9 @@
      (.ref import-graph 'ordered-cuts))
     import-graph))
 
-(def (compute-workspace-doc-digest (canonical-rel : :string) (text : :string))
-  (digest (list 'org-writeback-doc.v1 canonical-rel text)))
+(def (compute-workspace-doc-digest canonical-rel text)
+  (using ((canonical-rel : :string) (text : :string))
+    (digest (list 'org-writeback-doc.v1 canonical-rel text))))
 
 ;;; Confined workspace read returning `(values canonical-rel full-path text doc-digest)`.
 ;;; Rejects symlinks at every path segment, non-regular files, escapes, and > 1 MiB.
@@ -139,9 +141,10 @@
     (cond
      ((eq? k 'agentic-ai-lab.graph-engine.org-writeback-marlin-handoff.v1)
       (let ((al (.ref handoff 'alist)))
-        (def (al-ref (key : :symbol))
-          (let ((p (and (list? al) (assq key al))))
-            (and p (cdr p))))
+        (def (al-ref key)
+          (using (key : :symbol)
+            (let ((p (and (list? al) (assq key al))))
+            (and p (cdr p)))))
         (values (al-ref 'source-path)
                 (al-ref 'accepted?)
                 (or (and (.slot? handoff 'runtime-executed?) (.ref handoff 'runtime-executed?))

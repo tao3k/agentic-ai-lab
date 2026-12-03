@@ -45,16 +45,19 @@
         restore-fleet-from-cas-receipt
         project-fleet->workbench-projection)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key)) (.ref obj key) default))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key)) (.ref obj key) default)))
 
-(def (strip-prefix (prefix : :string) (s : :string))
-  (let ((plen (string-length prefix)) (slen (string-length s)))
-    (and (>= slen plen) (string-prefix? prefix s) (substring s plen slen))))
+(def (strip-prefix prefix s)
+  (using ((prefix : :string) (s : :string))
+    (let ((plen (string-length prefix)) (slen (string-length s)))
+    (and (>= slen plen) (string-prefix? prefix s) (substring s plen slen)))))
 
-(def (wire-ref alist (key : :symbol) default)
-  (let ((pair (and (list? alist) (assq key alist))))
-    (if pair (cdr pair) default)))
+(def (wire-ref alist key default)
+  (using (key : :symbol)
+    (let ((pair (and (list? alist) (assq key alist))))
+    (if pair (cdr pair) default))))
 
 (def (unwrap-fleet fleet-or-run)
   (if (and (object? fleet-or-run)
@@ -63,15 +66,18 @@
     (.ref fleet-or-run 'final-fleet)
     fleet-or-run))
 
-(def (driver-task-id (st :~ object?)) (.ref (.ref st 'actor) 'task-id))
+(def (driver-task-id st) (using (st :~ object?)
+    (.ref (.ref st 'actor) 'task-id)))
 
-(def (graph-has-active-defeaters? (g :~ obligation-graph?)) => :boolean
-  (if (any (lambda (o) (pair? (.ref o 'active-defeaters))) (.ref g 'obligations))
-    #t #f))
+(def (graph-has-active-defeaters? g)
+  (using (g :~ obligation-graph?)
+    (if (any (lambda (o) (pair? (.ref o 'active-defeaters))) (.ref g 'obligations))
+    #t #f)))
 
-(def (graph-defeater-count (g :~ obligation-graph?))
-  (foldl (lambda (o acc) (+ acc (length (.ref o 'active-defeaters))))
-         0 (.ref g 'obligations)))
+(def (graph-defeater-count g)
+  (using (g :~ obligation-graph?)
+    (foldl (lambda (o acc) (+ acc (length (.ref o 'active-defeaters))))
+         0 (.ref g 'obligations))))
 
 ;;; Minimal `defrules` frame (Style 05) for structural POO -> final wire-alist
 ;;; rows (Style 03 permits alists strictly at final wire/receipt projections).
@@ -128,8 +134,9 @@
 ;;; 2. Effect Namespacing & Receipt Routing
 ;;; ---------------------------------------------------------------------------
 
-(def (namespace-effect (task-id : :string) (eff :~ object?))
-  (let ((ns-id (string-append "actor:" task-id "::" (.ref eff 'effect-id)))
+(def (namespace-effect task-id eff)
+  (using ((task-id : :string) (eff :~ object?))
+    (let ((ns-id (string-append "actor:" task-id "::" (.ref eff 'effect-id)))
         (k (.ref eff 'kind)))
     (case k
       ((cas-get) (make-cas-get-effect ns-id (.ref eff 'key)))
@@ -141,10 +148,11 @@
       ((sandbox-run)
        (make-sandbox-run-effect
         ns-id (.ref eff 'program) (.ref eff 'args) cwd: (opt-ref eff 'cwd #f)))
-      (else eff))))
+      (else eff)))))
 
-(def (unnamespace-receipt-for (task-id : :string) receipt)
-  (let* ((prefix (string-append "actor:" task-id "::"))
+(def (unnamespace-receipt-for task-id receipt)
+  (using (task-id : :string)
+    (let* ((prefix (string-append "actor:" task-id "::"))
          (eid (and (object? receipt) (opt-ref receipt 'effect-id "")))
          (inner (and (string? eid) (strip-prefix prefix eid))))
     (and inner
@@ -157,10 +165,11 @@
             (make-sandbox-exited-receipt
              inner (.ref receipt 'exit-code) (.ref receipt 'stdout)
              stderr: (opt-ref receipt 'stderr "")))
-           (else (make-effect-error-receipt inner (opt-ref receipt 'message "error")))))))
+           (else (make-effect-error-receipt inner (opt-ref receipt 'message "error"))))))))
 
-(def (receipts-for-actor (task-id : :string) (receipts : :list))
-  (filter-map (lambda (r) (unnamespace-receipt-for task-id r)) receipts))
+(def (receipts-for-actor task-id receipts)
+  (using ((task-id : :string) (receipts : :list))
+    (filter-map (lambda (r) (unnamespace-receipt-for task-id r)) receipts)))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 3. Multi-Actor Fleet Operations (Pure POO Refinement)
@@ -420,8 +429,9 @@
 ;;; 4. Multi-Actor Step & Quiescence Trampoline
 ;;; ---------------------------------------------------------------------------
 
-(def (archive-settled-driver (next-st :~ object?) (step :~ object?))
-  (let* ((actor (.ref next-st 'actor))
+(def (archive-settled-driver next-st step)
+  (using ((next-st :~ object?) (step :~ object?))
+    (let* ((actor (.ref next-st 'actor))
          (tid (.ref actor 'task-id))
          (trunk (.ref actor 'trunk)))
     (.o (task-id := tid)
@@ -439,7 +449,7 @@
         (archived? := #t)
         (competing-hypotheses := (.ref next-st 'competing-hypotheses))
         (branch-proposals := (.ref next-st 'branch-proposals))
-        (hypothesis-matrix := (.ref step 'hypothesis-matrix)))))
+        (hypothesis-matrix := (.ref step 'hypothesis-matrix))))))
 
 (def (step-graph-fleet fleet (receipts '()) auto-archive?: (auto-archive? #t))
   (using ((fleet :~ object?)
@@ -555,10 +565,11 @@
         (focused-task-id := (.ref fleet 'focused-task-id))
         (round-count := (.ref fleet 'round-count)))))
 
-(def (restore-detour (base-actor :~ task-actor?) (dmode : :symbol) dnode)
-  (if (eq? dmode 'mainline)
+(def (restore-detour base-actor dmode dnode)
+  (using ((base-actor :~ task-actor?) (dmode : :symbol))
+    (if (eq? dmode 'mainline)
     base-actor
-    (.ref (enter-task-actor-detour base-actor dmode (or dnode "restored-detour")) 'actor)))
+    (.ref (enter-task-actor-detour base-actor dmode (or dnode "restored-detour")) 'actor))))
 
 (def (inert-snapshot->fleet (snap :~ object?))
   (make-graph-fleet-state
@@ -584,77 +595,91 @@
    focused-task-id: (.ref snap 'focused-task-id)
    round-count: (.ref snap 'round-count)))
 
-(def (ob->wire (o :~ object?))
-  (wire-rows o (obligation-id "ob") (title "") (required-evidence-ids '())
-             (depends-on '()) (active-defeaters '()) (premise-ids '())))
-(def (wire->ob (a : :list))
-  (make-obligation (wire-ref a 'obligation-id "ob-restored")
+(def (ob->wire o)
+  (using (o :~ object?)
+    (wire-rows o (obligation-id "ob") (title "") (required-evidence-ids '())
+             (depends-on '()) (active-defeaters '()) (premise-ids '()))))
+(def (wire->ob a)
+  (using (a : :list)
+    (make-obligation (wire-ref a 'obligation-id "ob-restored")
                    title: (wire-ref a 'title "")
                    required-evidence-ids: (wire-ref a 'required-evidence-ids '())
                    depends-on: (wire-ref a 'depends-on '())
                    active-defeaters: (wire-ref a 'active-defeaters '())
-                   premise-ids: (wire-ref a 'premise-ids '())))
+                   premise-ids: (wire-ref a 'premise-ids '()))))
 
-(def (ev->wire (e :~ object?))
-  (wire-rows e (evidence-id "ev") (payload "") (cut 1) (premise-ids '())
-             (origin-tier 'observed-fact) (endorsed? #t) (retracted? #f)))
-(def (wire->ev (a : :list))
-  (make-evidence-fact (wire-ref a 'evidence-id "ev-restored") (wire-ref a 'payload "")
+(def (ev->wire e)
+  (using (e :~ object?)
+    (wire-rows e (evidence-id "ev") (payload "") (cut 1) (premise-ids '())
+             (origin-tier 'observed-fact) (endorsed? #t) (retracted? #f))))
+(def (wire->ev a)
+  (using (a : :list)
+    (make-evidence-fact (wire-ref a 'evidence-id "ev-restored") (wire-ref a 'payload "")
                       cut: (wire-ref a 'cut 1) premise-ids: (wire-ref a 'premise-ids '())
                       origin-tier: (wire-ref a 'origin-tier 'observed-fact)
-                      endorsed?: (wire-ref a 'endorsed? #t) retracted?: (wire-ref a 'retracted? #f)))
+                      endorsed?: (wire-ref a 'endorsed? #t) retracted?: (wire-ref a 'retracted? #f))))
 
-(def (det-task->wire (t :~ object?))
-  (wire-rows t (task-id "det") (obligation-id "ob") (produces-evidence-id "ev") (input "")
+(def (det-task->wire t)
+  (using (t :~ object?)
+    (wire-rows t (task-id "det") (obligation-id "ob") (produces-evidence-id "ev") (input "")
              (required-evidence-ids '()) (premise-ids '()) (depends-on-tasks '())
              (read-footprint '()) (write-footprint '())
-             (effect-class 'pure-cas) (env-digest "sha256:default-env")))
-(def (wire->det-task (a : :list))
-  (make-deterministic-task-node
+             (effect-class 'pure-cas) (env-digest "sha256:default-env"))))
+(def (wire->det-task a)
+  (using (a : :list)
+    (make-deterministic-task-node
    (wire-ref a 'task-id "det-restored") (wire-ref a 'obligation-id "ob-restored")
    (wire-ref a 'produces-evidence-id "ev-restored") 'restored-flow (wire-ref a 'input "")
    required-evidence-ids: (wire-ref a 'required-evidence-ids '())
    premise-ids: (wire-ref a 'premise-ids '()) depends-on-tasks: (wire-ref a 'depends-on-tasks '())
    read-footprint: (wire-ref a 'read-footprint '()) write-footprint: (wire-ref a 'write-footprint '())
    effect-class: (wire-ref a 'effect-class 'pure-cas)
-   env-digest: (wire-ref a 'env-digest "sha256:default-env")))
+   env-digest: (wire-ref a 'env-digest "sha256:default-env"))))
 
-(def (inbox->wire (i :~ object?)) (wire-rows i (kind 'diagnostic) (task-id "") (detail "")))
-(def (wire->inbox (a : :list))
-  (.o (kind := (wire-ref a 'kind 'diagnostic))
+(def (inbox->wire i) (using (i :~ object?)
+    (wire-rows i (kind 'diagnostic) (task-id "") (detail ""))))
+(def (wire->inbox a)
+  (using (a : :list)
+    (.o (kind := (wire-ref a 'kind 'diagnostic))
       (task-id := (wire-ref a 'task-id ""))
-      (detail := (wire-ref a 'detail ""))))
+      (detail := (wire-ref a 'detail "")))))
 
-(def (hyp->wire (h :~ object?))
-  (wire-rows h (hypothesis-id "H?") (claim "") (evidence-lineage '())
-             (contradictions '()) (open-questions '())))
-(def (wire->hyp (a : :list))
-  (make-competing-hypothesis
+(def (hyp->wire h)
+  (using (h :~ object?)
+    (wire-rows h (hypothesis-id "H?") (claim "") (evidence-lineage '())
+             (contradictions '()) (open-questions '()))))
+(def (wire->hyp a)
+  (using (a : :list)
+    (make-competing-hypothesis
    (wire-ref a 'hypothesis-id "H?") (wire-ref a 'claim "")
    evidence-lineage: (wire-ref a 'evidence-lineage '())
    contradictions: (wire-ref a 'contradictions '())
-   open-questions: (wire-ref a 'open-questions '())))
+   open-questions: (wire-ref a 'open-questions '()))))
 
-(def (branch->wire (b :~ object?))
-  (wire-rows b (branch-id "B?") (question "") (proposer 'investigator)
-             (endpoint "openai/gpt-marlin") (evidence-refs '())))
-(def (wire->branch (a : :list))
-  (make-hypothesis-branch-proposal
+(def (branch->wire b)
+  (using (b :~ object?)
+    (wire-rows b (branch-id "B?") (question "") (proposer 'investigator)
+             (endpoint "openai/gpt-marlin") (evidence-refs '()))))
+(def (wire->branch a)
+  (using (a : :list)
+    (make-hypothesis-branch-proposal
    (wire-ref a 'branch-id "B?") (wire-ref a 'question "")
    proposer: (wire-ref a 'proposer 'investigator)
    endpoint: (wire-ref a 'endpoint "openai/gpt-marlin")
-   evidence-refs: (wire-ref a 'evidence-refs '())))
+   evidence-refs: (wire-ref a 'evidence-refs '()))))
 
-(def (graph->wire (g :~ object?))
-  (wire-rows g
+(def (graph->wire g)
+  (using (g :~ object?)
+    (wire-rows g
              ((obligations (map ob->wire (.ref g 'obligations)))
               (evidence (map ev->wire (.ref g 'evidence)))
               (det-tasks (map det-task->wire (.ref g 'det-tasks)))
               (human-inbox (map inbox->wire (opt-ref g 'human-inbox '()))))
              (graph-id "g") (cut 1) (completed-tasks '())
-             (cedar-grant-live? #t) (mcp-manifest-healthy? #t)))
-(def (wire->graph (a : :list))
-  (foldl (lambda (item g) (obligation-graph-add-human-inbox g item))
+             (cedar-grant-live? #t) (mcp-manifest-healthy? #t))))
+(def (wire->graph a)
+  (using (a : :list)
+    (foldl (lambda (item g) (obligation-graph-add-human-inbox g item))
          (make-obligation-graph
           (wire-ref a 'graph-id "g-restored") cut: (wire-ref a 'cut 1)
           obligations: (map wire->ob (wire-ref a 'obligations '()))
@@ -663,22 +688,25 @@
           completed-tasks: (wire-ref a 'completed-tasks '())
           cedar-grant-live?: (wire-ref a 'cedar-grant-live? #t)
           mcp-manifest-healthy?: (wire-ref a 'mcp-manifest-healthy? #t))
-         (map wire->inbox (wire-ref a 'human-inbox '()))))
+         (map wire->inbox (wire-ref a 'human-inbox '())))))
 
-(def (ctx->wire (c :~ object?))
-  (wire-rows c (context-cut 1) (kv-prefix-digest "sha256:unbound")
+(def (ctx->wire c)
+  (using (c :~ object?)
+    (wire-rows c (context-cut 1) (kv-prefix-digest "sha256:unbound")
              (disclosure-depth 'L1) (has-active-defeater? #f)
-             (sandbox-admitted? #t) (cedar-handoff-valid? #t)))
-(def (wire->ctx (a : :list))
-  (.o (context-cut := (wire-ref a 'context-cut 1))
+             (sandbox-admitted? #t) (cedar-handoff-valid? #t))))
+(def (wire->ctx a)
+  (using (a : :list)
+    (.o (context-cut := (wire-ref a 'context-cut 1))
       (kv-prefix-digest := (wire-ref a 'kv-prefix-digest "sha256:unbound"))
       (disclosure-depth := (wire-ref a 'disclosure-depth 'L1))
       (has-active-defeater? := (wire-ref a 'has-active-defeater? #f))
       (sandbox-admitted? := (wire-ref a 'sandbox-admitted? #t))
-      (cedar-handoff-valid? := (wire-ref a 'cedar-handoff-valid? #t))))
+      (cedar-handoff-valid? := (wire-ref a 'cedar-handoff-valid? #t)))))
 
-(def (archived->wire (a :~ object?))
-  (let ((g (opt-ref a 'obligation-graph #f)) (c (opt-ref a 'governed-context #f)))
+(def (archived->wire a)
+  (using (a :~ object?)
+    (let ((g (opt-ref a 'obligation-graph #f)) (c (opt-ref a 'governed-context #f)))
     (wire-rows a
                ((obligation-graph (and (object? g) (graph->wire g)))
                 (governed-context (and (object? c) (ctx->wire c)))
@@ -688,9 +716,10 @@
                (task-id "archived") (title "archived") (worktree "main")
                (scope-mode 'project) (scope-ids '("scope-main")) (fencing-epoch 1)
                (kv-prefix-digest "sha256:unbound") (shared-context-cut 1)
-               (apex-obligation-id "ob-archived") (status 'done))))
-(def (wire->archived (a : :list))
-  (let ((gw (wire-ref a 'obligation-graph #f)) (cw (wire-ref a 'governed-context #f)))
+               (apex-obligation-id "ob-archived") (status 'done)))))
+(def (wire->archived a)
+  (using (a : :list)
+    (let ((gw (wire-ref a 'obligation-graph #f)) (cw (wire-ref a 'governed-context #f)))
     (.o (task-id := (wire-ref a 'task-id "archived"))
         (title := (wire-ref a 'title "archived"))
         (worktree := (wire-ref a 'worktree "main"))
@@ -706,7 +735,7 @@
         (archived? := #t)
         (competing-hypotheses := (map wire->hyp (wire-ref a 'competing-hypotheses '())))
         (branch-proposals := (map wire->branch (wire-ref a 'branch-proposals '())))
-        (hypothesis-matrix := #f))))
+        (hypothesis-matrix := #f)))))
 
 (def (fleet->wire-string (fleet-or-run :~ object?)) => :string
   (let* ((fleet (unwrap-fleet fleet-or-run))

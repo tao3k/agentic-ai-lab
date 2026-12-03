@@ -28,11 +28,13 @@
         (else value)))
 
 ;; Construct one field at the JSON boundary; configuration remains a POO value.
-(def (json-field (key : :string) value) (list->hash-table (list (cons key value))))
+(def (json-field key value) (using (key : :string)
+    (list->hash-table (list (cons key value)))))
 
 ;; Render the admitted receiver using the selected Provider's resource metadata.
-(def (configuration (job :~ object?) (checked :~ object?) (local? : :boolean))
-  (let* ((provider (.get job provider))
+(def (configuration job checked local?)
+  (using ((job :~ object?) (checked :~ object?) (local? : :boolean))
+    (let* ((provider (.get job provider))
          (kind (.get job resource-kind))
          (resource (.ref (.get provider types resources) kind))
          (input (.get checked resource))
@@ -61,18 +63,19 @@
         (hash-put! result "output"
           (hash ("message" (hash ("value"
             (string-append "${null_resource." name ".triggers.message}")))))))
-      result)))
+      result))))
 
 ;; Task interpretation remains the existing Ops process boundary. The guards
 ;; protect each forward effect; cleanup uses the previously admitted command
 ;; even when Schema/source freshness was lost after apply started.
 ;; The engine belongs to the immutable output that produced this Schema.
 ;; Missing engines refuse before workspace writes; PATH is never a fallback.
-(def (provider-command (provider :~ object?)) => :list
-  (let (command (path-expand "engine/bin/tofu" (.get provider source value)))
+(def (provider-command provider)
+  (using (provider :~ object?)
+    (let (command (path-expand "engine/bin/tofu" (.get provider source value)))
     (unless (file-exists? command)
       (error "build-required: selected Provider artifact has no OpenTofu engine" command))
-    (list command)))
+    (list command))))
 
 (def (provider-timeout-program provider)
   (and provider (.slot? provider 'source)
@@ -86,16 +89,18 @@
 
 ;; Recheck package identity and source metadata at every forward-effect boundary.
 ;; Cleanup bypasses this guard and retains this execution's admitted command.
-(def (execution-current! (job :~ object?))
-  (when (.get job package-current) ((.get job package-current)))
-  ((.get job publication context admit-current)))
+(def (execution-current! job)
+  (using (job :~ object?)
+    (when (.get job package-current) ((.get job package-current)))
+  ((.get job publication context admit-current))))
 
 ;; Interpret one guarded Task through the existing Ops process boundary.
-(def (run-opentofu-task (task :~ object?))
-  (when (.get task guard-current?) (execution-current! (.get task owner)))
+(def (run-opentofu-task task)
+  (using (task :~ object?)
+    (when (.get task guard-current?) (execution-current! (.get task owner)))
   (let (result (run-script task))
     (when (.get task guard-current?) (execution-current! (.get task owner)))
-    result))
+    result)))
 ;; Bind command, timeout and guards to the final Funflow Task receiver.
 (.def (OpenTofuTask. task [Task.])
   owner: #f arguments: '() guard-current?: #t
@@ -105,14 +110,16 @@
   environment: (.+ (.o TF_IN_AUTOMATION: "1" CHECKPOINT_DISABLE: "1") (.get owner environment))
   .run: (lambda () (run-opentofu-task task)))
 ;; Specialize Funflow's Task without introducing another execution protocol.
-(def (execution-task (owner-value :~ object?) (arguments-value : :list) (dependencies : :list))
-  (.cc OpenTofuTask. 'owner owner-value 'arguments arguments-value 'needs dependencies))
+(def (execution-task owner-value arguments-value dependencies)
+  (using ((owner-value :~ object?) (arguments-value : :list) (dependencies : :list))
+    (.cc OpenTofuTask. 'owner owner-value 'arguments arguments-value 'needs dependencies)))
 
 ;; Check the selected closure, including exceptional cleanup, before writes.
 ;; Arguments may be refined, but Task command/owner overrides cannot silently
 ;; detach execution from the Provider artifact admitted for this receiver.
-(def (admit-execution-tasks! (job :~ object?) (projection :~ object?))
-  (def program (provider-timeout-program (.get job provider)))
+(def (admit-execution-tasks! job projection)
+  (using ((job :~ object?) (projection :~ object?))
+    (def program (provider-timeout-program (.get job provider)))
   (for-each
     (lambda (name)
       (let (task (.ref (.get job tasks) name))
@@ -122,7 +129,7 @@
                      (equal? (.get task command)
                        (append (.get job command) (.get task arguments))))
           (error "OpenTofu Task must use the selected execution and engine" name))))
-    (append (.get projection order) (.get projection finalizers))))
+    (append (.get projection order) (.get projection finalizers)))))
 
 ;; One publication-bound Job owns all forward Tasks and its cleanup Task.
 (.def (OpenTofuExecution. execution [Job.])
@@ -175,8 +182,9 @@
   provider-name: 'null resource-kind: 'null_resource resource-name: "hello")
 
 ;; Check the final task graph before starting the evaluator or admitting effects.
-(def (run-execution (job :~ object?) work-directory)
-  (def publication (.get job publication))
+(def (run-execution job work-directory)
+  (using (job :~ object?)
+    (def publication (.get job publication))
   (unless publication (error "selected publication must be bound before execution"))
   (def baseline (.get publication value))
   (unless (and (eq? (.get job provider) (.get baseline provider))
@@ -191,11 +199,12 @@
       (and (.slot? baseline 'derivation-command) (.get baseline derivation-command))
       (provider-timeout-program (.get baseline provider))
       (lambda () (run-published-execution publication job input-projection work-directory))))
-  (finish))
+  (finish)))
 
-(def (run-published-execution (publication :~ object?) (job :~ object?) (input-projection :~ object?) work-directory)
+(def (run-published-execution publication job input-projection work-directory)
   ;; Publication validates the candidate and can return a different receiver.
-  (defvalues (admission-evidence checked failure)
+  (using ((publication :~ object?) (job :~ object?) (input-projection :~ object?))
+    (defvalues (admission-evidence checked failure)
     (.call publication .publish (.get job previous) job))
   (when failure (error "OpenTofu input admission refused" failure))
   (def local? (eq? (.get checked provider-name) 'null))
@@ -224,7 +233,7 @@
         (call-with-input-string (.get final-steps output output) read-json)))
     (.o kind: (if local? 'local-execution-completed 'configuration-validated)
         value: checked evidence: admission-evidence steps: final-steps
-        graph: projection flow-receipt: (.get outcome flow-receipt) output: output-value)))
+        graph: projection flow-receipt: (.get outcome flow-receipt) output: output-value))))
 
 ;; Existing platform binding: workspaces are supplied only to Job.run.
 (def selected-publication

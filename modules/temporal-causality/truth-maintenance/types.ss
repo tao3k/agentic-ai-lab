@@ -16,8 +16,9 @@
 (def (text? value) => :boolean (if (and (string? value) (> (string-length value) 0)) #t #f))
 (def (text-list? value) => :boolean
   (if (and (list? value) (every text? value)) #t #f))
-(def (slots? value (names : :list)) => :boolean
-  (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f))
+(def (slots? value names)
+  (using (names : :list)
+    (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f)))
 
 (def (derivation-shape? value) => :boolean
   (if (and (slots? value '(kind identity cut-digest projection-digest policy-identity

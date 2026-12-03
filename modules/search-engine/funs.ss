@@ -31,12 +31,13 @@
         agentic-ai-lab-search-node-output-domain
         agentic-ai-lab-search-node-flow)
 
-(def (agentic-ai-lab-search-kind? value (expected : :symbol)) => :boolean
-  (if (and (object? value)
+(def (agentic-ai-lab-search-kind? value expected)
+  (using (expected : :symbol)
+    (if (and (object? value)
            (with-catch
             (lambda (_) #f)
             (lambda () (eq? (.ref value 'kind) expected))))
-    #t #f))
+    #t #f)))
 
 (def (agentic-ai-lab-search-stage? value) => :boolean
   (agentic-ai-lab-search-kind? value 'search-stage))
@@ -103,8 +104,9 @@
              (metadata (if (null? maybe-metadata) '() (car maybe-metadata)))))
      (supers role agentic-ai-lab-search-stage-prototype))))
 
-(def (agentic-ai-lab-search-composition (name : :symbol) (mode : :symbol) (children : :pair) flow (metadata : :list))
-  (poo-core-role-object
+(def (agentic-ai-lab-search-composition name mode children flow metadata)
+  (using ((name : :symbol) (mode : :symbol) (children : :pair) (metadata : :list))
+    (poo-core-role-object
    (slots ((name name)
            (mode mode)
            (children children)
@@ -117,7 +119,7 @@
                (agentic-ai-lab-search-node-output-domain (car (reverse children)))))
            (flow flow)
            (metadata metadata)))
-   (supers agentic-ai-lab-search-composition-prototype)))
+   (supers agentic-ai-lab-search-composition-prototype))))
 
 (def (agentic-ai-lab-search-chain name children . maybe-metadata)
   (unless (and (symbol? name) (pair? children))

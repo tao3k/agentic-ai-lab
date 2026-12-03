@@ -99,8 +99,9 @@
         agentic-ai-lab-boundary-namespace-agent-feedback
         agentic-ai-lab-require-boundary-namespace!)
 
-(def (agentic-ai-lab-boundary-namespace-diagnostic (code : :symbol) (message : :string) value)
-  (yuanxu-observability-diagnostic-record
+(def (agentic-ai-lab-boundary-namespace-diagnostic code message value)
+  (using ((code : :symbol) (message : :string))
+    (yuanxu-observability-diagnostic-record
    'error
    'contract
    'boundary-namespace-validator
@@ -111,10 +112,11 @@
    'author
    (list
     (cons 'object 'AgenticAILabNamespaceDescriptor)
-    (cons 'value value))))
+    (cons 'value value)))))
 
-(def (agentic-ai-lab-boundary-namespace-repair-layer-diagnostics (descriptor :~ agentic-ai-lab-namespace-descriptor?))
-  (let (repair-layer
+(def (agentic-ai-lab-boundary-namespace-repair-layer-diagnostics descriptor)
+  (using (descriptor :~ agentic-ai-lab-namespace-descriptor?)
+    (let (repair-layer
         (agentic-ai-lab-namespace-descriptor-repair-layer descriptor))
     (if (or (not repair-layer)
             (agentic-ai-lab-agent-repair-boundary-layer? repair-layer))
@@ -123,10 +125,11 @@
        (agentic-ai-lab-boundary-namespace-diagnostic
         'invalid-agent-repair-layer
         "namespace repair layer must be a legal agent repair boundary"
-        repair-layer)))))
+        repair-layer))))))
 
-(def (agentic-ai-lab-category-module-namespace-diagnostics (descriptor :~ agentic-ai-lab-namespace-descriptor?))
-  (cond
+(def (agentic-ai-lab-category-module-namespace-diagnostics descriptor)
+  (using (descriptor :~ agentic-ai-lab-namespace-descriptor?)
+    (cond
    ((not (and (symbol? (agentic-ai-lab-namespace-descriptor-category descriptor))
               (symbol? (agentic-ai-lab-namespace-descriptor-module descriptor))))
     (list
@@ -141,7 +144,7 @@
       'disallowed-public-category
       "public category module namespace must not use stale or ambiguous categories"
       (agentic-ai-lab-namespace-descriptor-category descriptor))))
-   (else '())))
+   (else '()))))
 
 (def (agentic-ai-lab-boundary-namespace-local-diagnostics descriptor)
   (cond
@@ -274,9 +277,10 @@
      (cons 'lean-fact-contracts
            (map yuanxu-lean-fact-contract->alist validation.lean-fact-contracts)))))
 
-(def (agentic-ai-lab-boundary-namespace-validation-diagnostic-codes (validation : agentic-ai-lab-boundary-namespace-validation))
-  (using ((validation :- agentic-ai-lab-boundary-namespace-validation))
-    (map yuanxu-observability-diagnostic-code validation.diagnostics)))
+(def (agentic-ai-lab-boundary-namespace-validation-diagnostic-codes validation)
+  (using (validation : agentic-ai-lab-boundary-namespace-validation)
+    (using ((validation :- agentic-ai-lab-boundary-namespace-validation))
+    (map yuanxu-observability-diagnostic-code validation.diagnostics))))
 
 (def (agentic-ai-lab-boundary-namespace-validation-summary (validation : agentic-ai-lab-boundary-namespace-validation)) => :list
   (using ((validation :- agentic-ai-lab-boundary-namespace-validation))
@@ -294,14 +298,17 @@
              (agentic-ai-lab-boundary-namespace-validation-diagnostic-codes
               validation))))))
 
-(def (agentic-ai-lab-boundary-namespace-feedback-repair-layer (valid? : :boolean))
-  (if valid? #f 'author))
+(def (agentic-ai-lab-boundary-namespace-feedback-repair-layer valid?)
+  (using (valid? : :boolean)
+    (if valid? #f 'author)))
 
-(def (agentic-ai-lab-boundary-namespace-feedback-repair-target (valid? : :boolean))
-  (if valid? #f 'boundary-namespace-declaration))
+(def (agentic-ai-lab-boundary-namespace-feedback-repair-target valid?)
+  (using (valid? : :boolean)
+    (if valid? #f 'boundary-namespace-declaration)))
 
-(def (agentic-ai-lab-boundary-namespace-feedback-readiness-state (valid? : :boolean)) => :symbol
-  (if valid? 'ready 'blocked))
+(def (agentic-ai-lab-boundary-namespace-feedback-readiness-state valid?)
+  (using (valid? : :boolean)
+    (if valid? 'ready 'blocked)))
 
 (def (agentic-ai-lab-boundary-namespace-agent-feedback (validation : agentic-ai-lab-boundary-namespace-validation))
   (using ((validation :- agentic-ai-lab-boundary-namespace-validation))

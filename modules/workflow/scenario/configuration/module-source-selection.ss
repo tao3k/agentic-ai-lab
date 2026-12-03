@@ -20,9 +20,10 @@
 (export agentic-ai-lab-module-selection-source-refs
         agentic-ai-lab-module-bundles-source-refs)
 
-(def (agentic-ai-lab-module-source-ref-metadata-ref source-ref (key : :symbol))
-  (let (entry (assq key (yuanxu-module-source-ref-metadata source-ref)))
-    (and entry (cdr entry))))
+(def (agentic-ai-lab-module-source-ref-metadata-ref source-ref key)
+  (using (key : :symbol)
+    (let (entry (assq key (yuanxu-module-source-ref-metadata source-ref)))
+    (and entry (cdr entry)))))
 
 (def (agentic-ai-lab-explicit-module-source-refs source-ref)
   (if (eq? (agentic-ai-lab-module-source-ref-metadata-ref source-ref 'kind)

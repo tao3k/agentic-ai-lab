@@ -35,13 +35,14 @@
         agentic-ai-lab-scenario-gap-runtime-row-ok?
         agentic-ai-lab-scenario-gap-runtime-row->lean-facts)
 
-(def (agentic-ai-lab-scenario-gap-intent (kind : :symbol) (priority : :symbol) (name : :symbol) (fields : :list))
-  (object<-alist
+(def (agentic-ai-lab-scenario-gap-intent kind priority name fields)
+  (using ((kind : :symbol) (priority : :symbol) (name : :symbol) (fields : :list))
+    (object<-alist
    (append
     (list (cons 'kind kind)
           (cons 'priority priority)
           (cons 'name name))
-    fields)))
+    fields))))
 
 ;; P0: graph/platform primitives.
 (def (agentic-ai-lab-graph-reducer-intent (name : :symbol) (state-key : :symbol) (reducer : :symbol) (value-type : :symbol) (update-type : :symbol))
@@ -194,16 +195,18 @@
           (.ref plan 'phase1)
           (.ref plan 'phase2)))
 
-(def (agentic-ai-lab-count-priority (intents : :list) (priority : :symbol))
-  (length
+(def (agentic-ai-lab-count-priority intents priority)
+  (using ((intents : :list) (priority : :symbol))
+    (length
    (filter (lambda (intent) (eq? (.ref intent 'priority) priority))
-           intents)))
+           intents))))
 
-(def (agentic-ai-lab-kind-present? (intents : :list) (kind : :symbol)) => :boolean
-  (if (ormap (lambda (intent) (eq? (.ref intent 'kind) kind))
+(def (agentic-ai-lab-kind-present? intents kind)
+  (using ((intents : :list) (kind : :symbol))
+    (if (ormap (lambda (intent) (eq? (.ref intent 'kind) kind))
              intents)
     #t
-    #f))
+    #f)))
 
 (def (agentic-ai-lab-scenario-gap-plan-facts (plan :~ object?))
   (let* ((intents (agentic-ai-lab-scenario-gap-plan-intents plan))
@@ -271,8 +274,9 @@
   (map (lambda (intent) (.ref intent 'kind))
        (agentic-ai-lab-scenario-gap-plan-intents plan)))
 
-(def (agentic-ai-lab-symbol-member? (value : :symbol) (vals : :list)) => :boolean
-  (if (memq value vals) #t #f))
+(def (agentic-ai-lab-symbol-member? value vals)
+  (using ((value : :symbol) (vals : :list))
+    (if (memq value vals) #t #f)))
 
 (def (agentic-ai-lab-scenario-gap-receipt-missing-kinds (plan :~ object?) (accepted-kinds : :list))
   (filter
@@ -280,13 +284,15 @@
      (not (agentic-ai-lab-symbol-member? kind accepted-kinds)))
    (agentic-ai-lab-scenario-gap-intent-kinds plan)))
 
-(def (agentic-ai-lab-scenario-gap-runtime-row-value (row : :list) (key : :symbol))
-  (let ((cell (assq key row)))
-    (if cell (cdr cell) #f)))
+(def (agentic-ai-lab-scenario-gap-runtime-row-value row key)
+  (using ((row : :list) (key : :symbol))
+    (let ((cell (assq key row)))
+    (if cell (cdr cell) #f))))
 
-(def (agentic-ai-lab-scenario-gap-runtime-row-list (row : :list) (key : :symbol))
-  (let ((value (agentic-ai-lab-scenario-gap-runtime-row-value row key)))
-    (if (list? value) value '())))
+(def (agentic-ai-lab-scenario-gap-runtime-row-list row key)
+  (using ((row : :list) (key : :symbol))
+    (let ((value (agentic-ai-lab-scenario-gap-runtime-row-value row key)))
+    (if (list? value) value '()))))
 
 (def (agentic-ai-lab-scenario-gap-runtime-row-plan-ok? (plan :~ object?) (row : :list)) => :boolean
   (eq? (agentic-ai-lab-scenario-gap-runtime-row-value row 'plan-id)
@@ -307,8 +313,9 @@
     #t
     #f))
 
-(def (agentic-ai-lab-lean-bool (value : :boolean)) => :string
-  (if value "true" "false"))
+(def (agentic-ai-lab-lean-bool value)
+  (using (value : :boolean)
+    (if value "true" "false")))
 
 (def (agentic-ai-lab-scenario-gap-plan->lean-facts (plan :~ object?) (module-name : :string))
   (let ((facts (agentic-ai-lab-scenario-gap-plan-facts plan)))

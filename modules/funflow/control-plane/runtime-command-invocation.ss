@@ -101,8 +101,9 @@
 ;;       ;; => ((name . rust) (metadata))
 ;;       ```
 ;;     %
-(def (runtime-command-rows/tail (rows : :list) (tail : :list)) => :list
-  (append rows tail))
+(def (runtime-command-rows/tail rows tail)
+  (using ((rows : :list) (tail : :list))
+    (append rows tail)))
 
 ;; runtime-command-field-rows/tail
 ;;   : (-> Alist RuntimeCommandFieldRow... Alist)

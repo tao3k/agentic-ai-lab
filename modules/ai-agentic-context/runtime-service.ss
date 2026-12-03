@@ -89,9 +89,10 @@
       grant: (string-copy grant-value) expected: (string-copy digest-value)
       owner-epoch: epoch-value))
 
-(def (service-locked (state : service-state) (operation : :procedure))
-  (mutex-lock! (service-state-lock state))
-  (dynamic-wind void operation (lambda () (mutex-unlock! (service-state-lock state)))))
+(def (service-locked state operation)
+  (using ((state : service-state) (operation : :procedure))
+    (mutex-lock! (service-state-lock state))
+  (dynamic-wind void operation (lambda () (mutex-unlock! (service-state-lock state))))))
 
 ;; Only trusted runtime application wiring calls this function. An observation
 ;; reference never reconstructs an observation capability from its identifier.
@@ -109,10 +110,11 @@
                  (cons (string-copy session-value) observation-value))
       #t))))
 
-(def (decision (id-value : :string) accepted-value published-value (reason-value : :symbol))
-  (.o kind: 'context.service-decision.v1 identity: id-value accepted?: accepted-value
+(def (decision id-value accepted-value published-value reason-value)
+  (using ((id-value : :string) (reason-value : :symbol))
+    (.o kind: 'context.service-decision.v1 identity: id-value accepted?: accepted-value
       runtime-result-published?: published-value reason: reason-value historical?: #f
-      context-state: 'none revision: -1 terminal-count: 0 action-authorized?: #f))
+      context-state: 'none revision: -1 terminal-count: 0 action-authorized?: #f)))
 
 (def (intent-for resource command)
   (let* ((adapter (.ref resource 'durability)) (id (.ref command 'identity))

@@ -42,9 +42,9 @@
 ;;; Boundary: user config session core intents add is the policy-visible edge
 ;;; for module-system, core behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (agentic-ai-lab-user-config-session-intents/add-rev (selections : :list)
-                                                           (intents-rev : :list))
-  (if (null? selections)
+(def (agentic-ai-lab-user-config-session-intents/add-rev selections intents-rev)
+  (using ((selections :- :list) (intents-rev :- :list))
+    (if (null? selections)
     intents-rev
     (let (intent
           (agentic-ai-lab-user-config-session-intent (car selections)))
@@ -52,11 +52,12 @@
        (cdr selections)
        (if intent
          (cons intent intents-rev)
-         intents-rev)))))
+         intents-rev))))))
 
-(def (agentic-ai-lab-user-config-session-intents/add (selections : :list)) => :list
-  (reverse
-   (agentic-ai-lab-user-config-session-intents/add-rev selections '())))
+(def (agentic-ai-lab-user-config-session-intents/add selections)
+  (using (selections : :list)
+    (reverse
+   (agentic-ai-lab-user-config-session-intents/add-rev selections '()))))
 
 ;; : (-> PooUserModuleSelection MaybeAlist)
 (def (agentic-ai-lab-user-config-session-intent selection)

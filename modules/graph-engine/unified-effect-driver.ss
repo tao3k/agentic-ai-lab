@@ -24,12 +24,14 @@
         run-unified-driver-to-quiescence
         project-driver-state->workbench-projection)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key)) (.ref obj key) default))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key)) (.ref obj key) default)))
 
-(def (strip-prefix (prefix : :string) (s : :string))
-  (let ((plen (string-length prefix)) (slen (string-length s)))
-    (and (>= slen plen) (string-prefix? prefix s) (substring s plen slen))))
+(def (strip-prefix prefix s)
+  (using ((prefix : :string) (s : :string))
+    (let ((plen (string-length prefix)) (slen (string-length s)))
+    (and (>= slen plen) (string-prefix? prefix s) (substring s plen slen)))))
 
 (.def UnifiedDriverState.
   kind: 'agentic-ai-lab.graph-engine.unified-driver-state.v1
@@ -67,8 +69,9 @@
         (repair-budget := (max 1 repair-budget))
         (repair-history))))
 
-(def (det-task->funflow-step (task :~ object?))
-  (let* ((tid (.ref task 'task-id))
+(def (det-task->funflow-step task)
+  (using (task :~ object?)
+    (let* ((tid (.ref task 'task-id))
          (purity (if (eq? (opt-ref task 'effect-class 'pure-cas) 'fenced-effect)
                    'sandboxed-effect 'pure-cas)))
     (make-funflow-step-spec
@@ -76,35 +79,34 @@
      input-digest: (string-append "det-input:" tid)
      program: (and (eq? purity 'sandboxed-effect) (opt-ref task 'program "verify-step"))
      args: (opt-ref task 'args '())
-     mutates-trunk?: (pair? (opt-ref task 'write-footprint '())))))
+     mutates-trunk?: (pair? (opt-ref task 'write-footprint '()))))))
 
-(def (collect-plan-effects (plans : :list))
-  (foldl (lambda (p acc) (append acc (.ref p 'effects))) '() plans))
+(def (collect-plan-effects plans)
+  (using (plans : :list)
+    (foldl (lambda (p acc) (append acc (.ref p 'effects))) '() plans)))
 
-(def (repair-history-lookup (history : :list) (tid : :string))
-  (let ((entry (assoc tid history)))
-    (if entry (cdr entry) (cons 0 '()))))
+(def (repair-history-lookup history tid)
+  (using ((history : :list) (tid : :string))
+    (let ((entry (assoc tid history)))
+    (if entry (cdr entry) (cons 0 '())))))
 
-(def (repair-history-put (history : :list) (tid : :string) (attempts : :fixnum) (visited : :list))
-  (cons (cons tid (cons attempts visited))
-        (filter (lambda (e) (not (equal? (car e) tid))) history)))
+(def (repair-history-put history tid attempts visited)
+  (using ((history : :list) (tid : :string) (attempts : :fixnum) (visited : :list))
+    (cons (cons tid (cons attempts visited))
+        (filter (lambda (e) (not (equal? (car e) tid))) history))))
 
-(def (total-repair-attempts (history : :list))
-  (foldl (lambda (h acc) (+ acc (cadr h))) 0 history))
+(def (total-repair-attempts history)
+  (using (history : :list)
+    (foldl (lambda (h acc) (+ acc (cadr h))) 0 history)))
 
-(def (count-active-defeaters (graph :~ obligation-graph?))
-  (foldl (lambda (o acc) (+ acc (length (.ref o 'active-defeaters))))
-         0 (.ref graph 'obligations)))
+(def (count-active-defeaters graph)
+  (using (graph :~ obligation-graph?)
+    (foldl (lambda (o acc) (+ acc (length (.ref o 'active-defeaters))))
+         0 (.ref graph 'obligations))))
 
-(def (ingest-deterministic-receipts
-      (graph :~ obligation-graph?)
-      (actor :~ task-actor?)
-      ctx
-      (receipts : :list)
-      (prev-outputs : :list)
-      (repair-budget : :fixnum)
-      (prev-repair-history : :list))
-  (let ((det-tasks (.ref graph 'det-tasks))
+(def (ingest-deterministic-receipts graph actor ctx receipts prev-outputs repair-budget prev-repair-history)
+  (using ((graph :~ obligation-graph?) (actor :~ task-actor?) (receipts : :list) (prev-outputs : :list) (repair-budget : :fixnum) (prev-repair-history : :list))
+    (let ((det-tasks (.ref graph 'det-tasks))
         (cut (.ref graph 'cut))
         (kv-digest (opt-ref ctx 'kv-prefix-digest "sha256:unbound"))
         (has-defeater? (opt-ref ctx 'has-active-defeater? #f))
@@ -197,7 +199,7 @@
                      (loop (cdr rs) g outs cas-hits cas-puts followups rhist halt-reason halt-task)))))
 
            (else
-            (loop (cdr rs) g outs cas-hits cas-puts followups rhist halt-reason halt-task))))))))
+            (loop (cdr rs) g outs cas-hits cas-puts followups rhist halt-reason halt-task)))))))))
 
 (def (drive-graph-actor-step (state :~ object?) (receipts : :list := '()))
   (let*-values
@@ -324,8 +326,9 @@
               (trace := next-trace))
           (loop (.ref step 'state) (effect-interpreter effs) (+ round 1) llm-n cas-n put-n next-trace))))))
 
-(def (enrich-hypothesis-for-workbench (hyp :~ object?) matrix)
-  (let* ((hid (.ref hyp 'hypothesis-id))
+(def (enrich-hypothesis-for-workbench hyp matrix)
+  (using (hyp :~ object?)
+    (let* ((hid (.ref hyp 'hypothesis-id))
          (cells (if (object? matrix)
                   (filter (lambda (c) (equal? (.ref c 'hypothesis-id) hid)) (.ref matrix 'cells))
                   '())))
@@ -335,7 +338,7 @@
         (open-questions := (.ref hyp 'open-questions))
         (observed-branches := (length (filter (lambda (c) (opt-ref c 'observed? #f)) cells)))
         (total-branches := (length cells))
-        (authorizes-effect? := #f))))
+        (authorizes-effect? := #f)))))
 
 (def (project-driver-state->workbench-projection driver-obj archived-actors: (archived-actors '()))
   (using ((driver-obj :~ object?)

@@ -58,11 +58,12 @@
 (def (rule-severity? value) => :boolean
   (if (memq value '(low moderate high critical)) #t #f))
 
-(def (rule-has-slots? value (slots : :list)) => :boolean
-  (if (and (object? value)
+(def (rule-has-slots? value slots)
+  (using (slots : :list)
+    (if (and (object? value)
            (every (lambda (slot) (.slot? value slot)) slots))
     #t
-    #f))
+    #f)))
 
 ;;; Open POO dispatch for rule evaluation.
 (.defgeneric (agentic-ai-lab-governance-evaluate-rule rule context)

@@ -45,9 +45,11 @@
 (def %tier-kind    'poo-flow.temporal-causality.causal-tier-receipt)
 
 (def (%text? x) => :boolean (if (and (string? x) (> (string-length x) 0)) #t #f))
-(def (%slots? value (names : :list)) => :boolean
-  (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f))
-(def (%bool->bit (b : :boolean)) => :fixnum (if b 1 0))
+(def (%slots? value names)
+  (using (names : :list)
+    (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f)))
+(def (%bool->bit b) (using (b : :boolean)
+    (if b 1 0)))
 
 (def (%digest datum) => :string
   (string-append
@@ -57,14 +59,15 @@
         (string->utf8
           (call-with-output-string (lambda (port) (write datum port))))))))
 
-(def (%extract-slot0-codes (models : :list) (rel-name : :symbol))
-  (let loop ((ms models) (acc '()))
+(def (%extract-slot0-codes models rel-name)
+  (using ((models : :list) (rel-name : :symbol))
+    (let loop ((ms models) (acc '()))
     (if (null? ms)
       (reverse acc)
       (let* ((rows (relational-program-query (car ms) rel-name))
              (code (if (pair? rows) (cadr (car rows)) 0)))
         (loop (cdr ms)
-              (if (memv code acc) acc (cons code acc)))))))
+              (if (memv code acc) acc (cons code acc))))))))
 
 (def (%spec-shape? value) => :boolean
   (if (and (%slots? value
@@ -204,11 +207,12 @@
       (set! acc (cons 'sha-mismatch acc)))
     acc))
 
-(def (%code->verdict (code : :integer)) => :symbol
-  (cond
+(def (%code->verdict code)
+  (using (code : :integer)
+    (cond
     ((= code 2) 'promote)
     ((= code 1) 'calibrated-reject)
-    (else       'decline)))
+    (else       'decline))))
 
 ;;; Calibrate a candidate proposal strictly via ASCENT Dusa closed-set
 ;;; intersection + SHA-256 `PooFlowEvidenceLineage` audit.
@@ -332,12 +336,13 @@
             (> sa sb))))
       promoted)))
 
-(def (%code->tier (code : :integer)) => :symbol
-  (cond
+(def (%code->tier code)
+  (using (code : :integer)
+    (cond
     ((= code 1) 'tier-bypass)
     ((= code 2) 'tier-linear-delta)
     ((= code 3) 'tier-full-cold)
-    (else       'tier-decline)))
+    (else       'tier-decline))))
 
 ;;; Declarative ASCENT Dusa closed-set solver for 3-tier causal execution bypass
 ;;; (`tier-bypass` > `tier-linear-delta` > `tier-full-cold` > `tier-decline`).

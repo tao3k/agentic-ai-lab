@@ -155,21 +155,19 @@
            loop-human-review-role
            loop-human-audit-role)))
 
-(def (loop-human-audit-slot-rows/tail (rows : :list) (tail : :list))
-  (foldr cons tail rows))
+(def (loop-human-audit-slot-rows/tail rows tail)
+  (using ((rows : :list) (tail : :list))
+    (foldr cons tail rows)))
 
-(def (loop-human-audit-slot-rows name
-                                 governor
-                                 state-facts
-                                 decisions
-                                 (overrides : :list))
-  (loop-human-audit-slot-rows/tail
+(def (loop-human-audit-slot-rows name governor state-facts decisions overrides)
+  (using (overrides : :list)
+    (loop-human-audit-slot-rows/tail
    (list
     (cons 'name name)
     (cons 'governor governor)
     (cons 'state-facts state-facts)
     (cons 'decisions decisions))
-   overrides))
+   overrides)))
 
 ;;; Constructor binds one governor view to human decisions.
 ;;; Decisions are alists of =(pattern . decision)=.
@@ -279,38 +277,38 @@
 ;;; Boundary: loop human audit required field error is the policy-visible edge
 ;;; for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (loop-human-audit-required-field-error/tail (field : :symbol) value (tail : :list))
-  (if value
+(def (loop-human-audit-required-field-error/tail field value tail)
+  (using ((field : :symbol) (tail : :list))
+    (if value
     tail
     (cons (list (cons 'field field)
                 (cons 'code 'required))
-          tail)))
+          tail))))
 
-(def (loop-human-audit-required-field-error (field : :symbol) value)
-  (loop-human-audit-required-field-error/tail field value '()))
+(def (loop-human-audit-required-field-error field value)
+  (using (field : :symbol)
+    (loop-human-audit-required-field-error/tail field value '())))
 
 ;;; Boundary: loop human audit field validation error unless is the policy-
 ;;; visible edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (loop-human-audit-field-validation-error/unless/tail valid?
-                                                        (field : :symbol)
-                                                        (code : :symbol)
-                                                        value
-                                                        (tail : :list))
-  (if valid?
+(def (loop-human-audit-field-validation-error/unless/tail valid? field code value tail)
+  (using ((field : :symbol) (code : :symbol) (tail : :list))
+    (if valid?
     tail
     (cons (list (cons 'field field)
                 (cons 'code code)
                 (cons 'value value))
-          tail)))
+          tail))))
 
-(def (loop-human-audit-field-validation-error/unless valid? (field : :symbol) (code : :symbol) value)
-  (loop-human-audit-field-validation-error/unless/tail
+(def (loop-human-audit-field-validation-error/unless valid? field code value)
+  (using ((field : :symbol) (code : :symbol))
+    (loop-human-audit-field-validation-error/unless/tail
    valid?
    field
    code
    value
-   '()))
+   '())))
 
 ;;; Boundary: loop human audit governor validation errors is the policy-visible
 ;;; edge for loop behavior, keeping validation, lookup, or projection
@@ -356,8 +354,9 @@
 ;;; Boundary: loop human audit decision validation errors is the policy-visible
 ;;; edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (loop-human-audit-decision-validation-errors (decisions : :list))
-  (cond
+(def (loop-human-audit-decision-validation-errors decisions)
+  (using (decisions :- :list)
+    (cond
    ((null? decisions) '())
    ((and (pair? (car decisions))
          (loop-human-audit-decision? (cdar decisions)))
@@ -366,13 +365,14 @@
     (cons (list (cons 'field 'decisions)
                 (cons 'code 'unsupported-decision)
                 (cons 'value (car decisions)))
-          (loop-human-audit-decision-validation-errors (cdr decisions))))))
+          (loop-human-audit-decision-validation-errors (cdr decisions)))))))
 
-(def (loop-human-audit-errors/tail (errors : :list) (tail : :list))
-  (if (null? errors)
+(def (loop-human-audit-errors/tail errors tail)
+  (using ((errors :- :list) (tail :- :list))
+    (if (null? errors)
     tail
     (cons (car errors)
-          (loop-human-audit-errors/tail (cdr errors) tail))))
+          (loop-human-audit-errors/tail (cdr errors) tail)))))
 
 ;;; Boundary: validation keeps audit contracts typed before review projection.
 (def (loop-human-audit-validation-errors audit)
@@ -431,8 +431,9 @@
    loop-human-audit-decision-list?
    '[LoopHumanAuditDecision]))
 
-(def (loop-human-audit-required-slot (key : :symbol) (slot : :symbol) value-type)
-  (yuanxu-contract-slot key slot value-type #t '()))
+(def (loop-human-audit-required-slot key slot value-type)
+  (using ((key : :symbol) (slot : :symbol))
+    (yuanxu-contract-slot key slot value-type #t '())))
 
 (def +loop-human-audit-name-contract+
   (loop-human-audit-required-slot

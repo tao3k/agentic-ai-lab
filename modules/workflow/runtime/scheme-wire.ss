@@ -10,8 +10,9 @@
 
 ;; Validate the lexical subset before invoking Scheme read: no reader extensions,
 ;; quote, evaluation, shared/cyclic datum labels, comments or interned user symbols.
-(def (wire-lexical-check (text : :string))
-  (let ((size (string-length text)))
+(def (wire-lexical-check text)
+  (using (text : :string)
+    (let ((size (string-length text)))
     (let loop ((i 0) (depth 0) (quoted #f) (escape #f) (nodes 0))
       (when (> nodes 262144) (error "Scheme datum node bound"))
       (if (= i size)
@@ -57,10 +58,11 @@
                                               (digits (+ j 1)))))))
                     (error "unsupported Scheme atom"))
                   (loop end depth #f #f (+ nodes 1)))
-                (scan (+ end 1)))))))))))
+                (scan (+ end 1))))))))))))
 
-(def (wire-decode value (depth : :fixnum))
-  (when (> depth 64) (error "Scheme datum depth bound"))
+(def (wire-decode value depth)
+  (using (depth : :fixnum)
+    (when (> depth 64) (error "Scheme datum depth bound"))
   (cond
    ((eq? value 'null) (void))
    ((or (string? value) (boolean? value) (number? value)) value)
@@ -76,7 +78,7 @@
          (hash-put! result (car entry) (wire-decode (cadr entry) (+ depth 1))))
        (cdr value))
       result))
-   (else (error "invalid Scheme value"))))
+   (else (error "invalid Scheme value")))))
 
 (def (scheme-wire-read (text : :string))
   (wire-lexical-check text)

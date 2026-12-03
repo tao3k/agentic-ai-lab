@@ -8,8 +8,9 @@
         (only-in :gerbil-ascent/program/syntax ascent)
         (only-in :gerbil-ascent/program/api gerbil-ascent-evaluate-program))
 (export d2-scene)
-(def (scene-rows (vals : :list) (slots : :list)) => :list
-  (map (lambda (value) (map (lambda (slot) (.ref value slot)) slots)) vals))
+(def (scene-rows vals slots)
+  (using ((vals : :list) (slots : :list))
+    (map (lambda (value) (map (lambda (slot) (.ref value slot)) slots)) vals)))
 (def (d2-scene source-value (choices : :list) (needs : :list))
   (def source-nodes (.ref source-value 'nodes))
   (unless (and (<= (length source-nodes) 512) (<= (length choices) 128) (<= (length needs) 128)

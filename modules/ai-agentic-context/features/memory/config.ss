@@ -137,11 +137,13 @@
              (value specs)
              (slot metadata)))
 
-(def (agentic-ai-lab-ai-agentic-context-memory-poo-config-store-specs (prototypes : :list))
-  (filter agentic-ai-lab-ai-agentic-context-memory-poo-store-spec? prototypes))
+(def (agentic-ai-lab-ai-agentic-context-memory-poo-config-store-specs prototypes)
+  (using (prototypes : :list)
+    (filter agentic-ai-lab-ai-agentic-context-memory-poo-store-spec? prototypes)))
 
-(def (agentic-ai-lab-ai-agentic-context-memory-poo-config-catalogs (prototypes : :list))
-  (filter agentic-ai-lab-ai-agentic-context-memory-poo-catalog? prototypes))
+(def (agentic-ai-lab-ai-agentic-context-memory-poo-config-catalogs prototypes)
+  (using (prototypes : :list)
+    (filter agentic-ai-lab-ai-agentic-context-memory-poo-catalog? prototypes)))
 
 (def (agentic-ai-lab-ai-agentic-context-memory-catalog-manifest spec)
   (agentic-ai-lab-memory-handoff-manifest->alist
@@ -152,13 +154,14 @@
       (symbol->string (agentic-ai-lab-memory-store-spec-ref spec))))
     spec)))
 
-(def (agentic-ai-lab-ai-agentic-context-memory-catalog-manifests/rev (specs : :list) (manifests-rev : :list))
-  (if (null? specs)
+(def (agentic-ai-lab-ai-agentic-context-memory-catalog-manifests/rev specs manifests-rev)
+  (using ((specs :- :list) (manifests-rev :- :list))
+    (if (null? specs)
     manifests-rev
     (agentic-ai-lab-ai-agentic-context-memory-catalog-manifests/rev
      (cdr specs)
      (cons (agentic-ai-lab-ai-agentic-context-memory-catalog-manifest (car specs))
-           manifests-rev))))
+           manifests-rev)))))
 
 (def (agentic-ai-lab-ai-agentic-context-memory-catalog-manifests catalog) => :list
   (reverse
@@ -166,8 +169,9 @@
     (.ref catalog 'stores)
     '())))
 
-(def (memory-config-payload (prototypes : :list) (user-config : :list)) => :list
-  (let* ((store-specs
+(def (memory-config-payload prototypes user-config)
+  (using ((prototypes : :list) (user-config : :list))
+    (let* ((store-specs
           (agentic-ai-lab-ai-agentic-context-memory-poo-store-specs->store-specs
            (agentic-ai-lab-ai-agentic-context-memory-poo-config-store-specs prototypes)))
          (catalogs (agentic-ai-lab-ai-agentic-context-memory-poo-config-catalogs prototypes))
@@ -184,7 +188,7 @@
           (cons ':memory-catalog catalog)
           (cons ':memory-manifests
                 (agentic-ai-lab-ai-agentic-context-memory-catalog-manifests catalog))
-          (cons ':user-config user-config))))
+          (cons ':user-config user-config)))))
 
 ;; : [[PooUserModuleSelection]]
 (def agentic-ai-lab-ai-agentic-context-memory-module-bundles

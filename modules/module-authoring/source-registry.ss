@@ -21,17 +21,19 @@
         agentic-ai-lab-user-tree-config-source)
 
 ;;; Boundary: tree entrypoints are source metadata, not filesystem reads.
-(def (agentic-ai-lab-module-tree-entrypoint (module-root-path : :string) (entrypoint-role : :symbol)) => :string
-  (let* ((leaf (string-append (symbol->string entrypoint-role) ".ss"))
+(def (agentic-ai-lab-module-tree-entrypoint module-root-path entrypoint-role)
+  (using ((module-root-path : :string) (entrypoint-role : :symbol))
+    (let* ((leaf (string-append (symbol->string entrypoint-role) ".ss"))
          (path-length (string-length module-root-path)))
     (if (and (> path-length 0)
              (char=? (string-ref module-root-path (- path-length 1)) #\/))
       (string-append module-root-path leaf)
-      (string-append module-root-path "/" leaf))))
+      (string-append module-root-path "/" leaf)))))
 
 ;;; Boundary: a module tree contributes one public interface entrypoint.
-(def (agentic-ai-lab-module-tree-source (module-root-path : :string) (entrypoint-role : :symbol))
-  (let (entrypoint
+(def (agentic-ai-lab-module-tree-source module-root-path entrypoint-role)
+  (using ((module-root-path : :string) (entrypoint-role : :symbol))
+    (let (entrypoint
         (agentic-ai-lab-module-tree-entrypoint module-root-path entrypoint-role))
     (make-yuanxu-module-source-ref
      'local
@@ -39,10 +41,11 @@
      (list (cons 'kind 'module-tree)
            (cons 'module-tree-root module-root-path)
            (cons 'entrypoint entrypoint)
-           (cons 'entrypoint-role entrypoint-role)))))
+           (cons 'entrypoint-role entrypoint-role))))))
 
-(def (agentic-ai-lab-module-tree-interface-source (module-root-path : :string))
-  (agentic-ai-lab-module-tree-source module-root-path 'interface))
+(def (agentic-ai-lab-module-tree-interface-source module-root-path)
+  (using (module-root-path : :string)
+    (agentic-ai-lab-module-tree-source module-root-path 'interface)))
 
 (def (agentic-ai-lab-module-tree-source-refs (module-root-path : :string)) => :list
   (list (agentic-ai-lab-module-tree-interface-source module-root-path)))
@@ -75,15 +78,17 @@
 ;;; Boundary: module registry member predicate is the policy-visible edge for
 ;;; module-system behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (agentic-ai-lab-module-registry-member? value (vals : :list)) => :boolean
-  (if (member value vals) #t #f))
+(def (agentic-ai-lab-module-registry-member? value vals)
+  (using (vals : :list)
+    (if (member value vals) #t #f)))
 
 ;;; Boundary: module registry alist ref default is the policy-visible edge for
 ;;; module-system behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (agentic-ai-lab-module-registry-alist-ref/default (entries : :list) key default-value)
-  (let (entry (assoc key entries))
-    (if entry (cdr entry) default-value)))
+(def (agentic-ai-lab-module-registry-alist-ref/default entries key default-value)
+  (using (entries : :list)
+    (let (entry (assoc key entries))
+    (if entry (cdr entry) default-value))))
 
 ;;; Boundary: upstream module sources are declared and lazy by default.
 (def (agentic-ai-lab-src-modules-source-refs) => :list

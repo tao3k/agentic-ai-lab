@@ -60,13 +60,15 @@
 ;;; Invariant:
 ;;; - Capability lists stay set-like.
 ;;; - Existing capabilities keep their original order.
-(def (text-values/tail (vals : :list) (tail : :list))
-  (foldr cons tail vals))
+(def (text-values/tail vals tail)
+  (using ((vals : :list) (tail : :list))
+    (foldr cons tail vals)))
 
-(def (capabilities-with (capability-set : :list) (capability : :symbol))
-  (if (memq capability capability-set)
+(def (capabilities-with capability-set capability)
+  (using ((capability-set : :list) (capability : :symbol))
+    (if (memq capability capability-set)
     capability-set
-    (text-values/tail capability-set (list capability))))
+    (text-values/tail capability-set (list capability)))))
 
 ;;; Boundary:
 ;;; - Text capability is opt-in at the extension edge.
@@ -102,8 +104,9 @@
 ;;; Boundary:
 ;;; - This predicate owns the tutorial punctuation set.
 ;;; - Token scanning decides whether punctuation separates or disappears.
-(def (punctuation-char? (char : :char)) => :boolean
-  (if (or (char=? char #\,)
+(def (punctuation-char? char)
+  (using (char : :char)
+    (if (or (char=? char #\,)
           (char=? char #\.)
           (char=? char #\?)
           (char=? char #\!)
@@ -111,50 +114,55 @@
           (char=? char #\;)
           (char=? char #\")
           (char=? char #\'))
-    #t #f))
+    #t #f)))
 
 ;;; Boundary:
 ;;; - This predicate owns whitespace separation.
 ;;; - Punctuation handling remains separate.
-(def (separator-char? (char : :char)) => :boolean
-  (if (or (char=? char #\space)
+(def (separator-char? char)
+  (using (char : :char)
+    (if (or (char=? char #\space)
           (char=? char #\newline)
           (char=? char #\tab)
           (char=? char #\return))
-    #t #f))
+    #t #f)))
 
 ;;; Boundary:
 ;;; - Character range checks are ASCII-only for tutorial word filtering.
 ;;; - Unicode token policy is intentionally outside this extension.
-(def (char-between? (char : :char) (lower : :char) (upper : :char)) => :boolean
-  (if (and (char>=? char lower)
+(def (char-between? char lower upper)
+  (using ((char : :char) (lower : :char) (upper : :char))
+    (if (and (char>=? char lower)
            (char<=? char upper))
-    #t #f))
+    #t #f)))
 
 ;;; Boundary:
 ;;; - Word-character policy is limited to latin letters and hyphen.
 ;;; - This matches the notebook regex instead of locale-aware parsing.
-(def (latin-word-char? (char : :char)) => :boolean
-  (if (or (char-between? char #\A #\Z)
+(def (latin-word-char? char)
+  (using (char : :char)
+    (if (or (char-between? char #\A #\Z)
           (char-between? char #\a #\z)
           (char=? char #\-))
-    #t #f))
+    #t #f)))
 
 ;;; Boundary:
 ;;; - Whole-word validation delegates to character policy.
 ;;; - Scanner behavior remains separate from validity rules.
-(def (latin-word? (word : :string)) => :boolean
-  (latin-word-chars? (string->list word)))
+(def (latin-word? word)
+  (using (word : :string)
+    (latin-word-chars? (string->list word))))
 
 ;;; Invariant:
 ;;; - Empty character lists are valid after a word has been built.
 ;;; - Invalid characters reject the whole candidate word.
-(def (latin-word-chars? (chars : :list)) => :boolean
-  (cond
+(def (latin-word-chars? chars)
+  (using (chars :- :list)
+    (cond
    ((null? chars) #t)
    ((latin-word-char? (car chars))
     (latin-word-chars? (cdr chars)))
-   (else #f)))
+   (else #f))))
 
 ;;; Boundary:
 ;;; - Tokenization is pure extension logic.
@@ -165,8 +173,9 @@
 ;;; Invariant:
 ;;; - Punctuation is removed rather than used as a separator.
 ;;; - =WordCount.hs= becomes =WordCounths= before word filtering.
-(def (scan-word-chars (chars : :list) (current : :list) (words : :list)) => :list
-  (cond
+(def (scan-word-chars chars current words)
+  (using ((chars :- :list) (current :- :list) (words :- :list))
+    (cond
    ((null? chars)
     (reverse (finish-word current words)))
    ((punctuation-char? (car chars))
@@ -174,18 +183,19 @@
    ((separator-char? (car chars))
     (scan-word-chars (cdr chars) '() (finish-word current words)))
    (else
-    (scan-word-chars (cdr chars) (cons (car chars) current) words))))
+    (scan-word-chars (cdr chars) (cons (car chars) current) words)))))
 
 ;;; Invariant:
 ;;; - Empty current buffers do not create words.
 ;;; - Non-latin tokens are dropped before counting.
-(def (finish-word (current : :list) (words : :list)) => :list
-  (if (null? current)
+(def (finish-word current words)
+  (using ((current : :list) (words : :list))
+    (if (null? current)
     words
     (let (word (list->string (reverse current)))
       (if (latin-word? word)
         (cons word words)
-        words))))
+        words)))))
 
 ;;; Boundary:
 ;;; - Counting is reusable pure text logic.
@@ -196,27 +206,30 @@
 ;;; Invariant:
 ;;; - Counting preserves first-seen entry order for equal frequencies.
 ;;; - Later sorting only compares counts.
-(def (count-words (words : :list) (counts : :list)) => :list
-  (if (null? words)
+(def (count-words words counts)
+  (using ((words :- :list) (counts :- :list))
+    (if (null? words)
     counts
     (count-words (cdr words)
-                 (increment-word-count (car words) counts))))
+                 (increment-word-count (car words) counts)))))
 
-(def (text-count-entry (word : :string) (count : :fixnum)) => :pair
-  (cons word count))
+(def (text-count-entry word count)
+  (using ((word : :string) (count : :fixnum))
+    (cons word count)))
 
 ;;; Invariant:
 ;;; - Existing word entries are updated in place in the logical alist.
 ;;; - New words are appended at the current traversal point.
-(def (increment-word-count (word : :string) (counts : :list)) => :list
-  (cond
+(def (increment-word-count word counts)
+  (using ((word : :string) (counts :- :list))
+    (cond
    ((null? counts) (list (text-count-entry word 1)))
    ((equal? word (caar counts))
     (cons (text-count-entry word (+ 1 (cdar counts)))
           (cdr counts)))
    (else
     (cons (car counts)
-          (increment-word-count word (cdr counts))))))
+          (increment-word-count word (cdr counts)))))))
 
 ;;; Boundary:
 ;;; - Count lookup is test-facing read access.
@@ -239,27 +252,29 @@
 ;;; Invariant:
 ;;; - Equal-count entries preserve existing order.
 ;;; - No alphabetical tiebreaker is added beyond the tutorial behavior.
-(def (insert-word-count-desc (entry : :pair) (counts : :list)) => :list
-  (cond
+(def (insert-word-count-desc entry counts)
+  (using ((entry : :pair) (counts :- :list))
+    (cond
    ((null? counts) (list entry))
    ((> (cdr entry) (cdar counts))
     (cons entry counts))
    (else
     (cons (car counts)
-          (insert-word-count-desc entry (cdr counts))))))
+          (insert-word-count-desc entry (cdr counts)))))))
 
 ;;; Boundary:
 ;;; - Formatting is presentation logic for the notebook surface.
 ;;; - Counting and sorting stay separately testable.
-(def (format-word-counts/rev (counts : :list) (lines-rev : :list)) => :list
-  (if (null? counts)
+(def (format-word-counts/rev counts lines-rev)
+  (using ((counts :- :list) (lines-rev :- :list))
+    (if (null? counts)
     lines-rev
     (format-word-counts/rev
      (cdr counts)
      (cons (string-append (caar counts)
                           ": "
                           (number->string (cdar counts)))
-           lines-rev))))
+           lines-rev)))))
 
 (def (format-word-counts (counts : :list)) => :list
   (reverse (format-word-counts/rev (sort-word-counts-desc counts) '())))
@@ -273,14 +288,15 @@
 ;;; Boundary:
 ;;; - Joining owns only the printable text surface.
 ;;; - Line construction remains in =format-word-counts=.
-(def (join-lines (lines : :list))
-  (cond
+(def (join-lines lines)
+  (using (lines :- :list)
+    (cond
    ((null? lines) "")
    ((null? (cdr lines)) (car lines))
    (else
     (string-append (car lines)
                    "\n"
-                   (join-lines (cdr lines))))))
+                   (join-lines (cdr lines)))))))
 
 ;;; Boundary:
 ;;; - Operation access is limited to text tasks.

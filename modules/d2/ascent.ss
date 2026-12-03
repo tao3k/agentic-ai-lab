@@ -4,8 +4,9 @@
 (import (only-in :clan/poo/object .ref)
         (only-in :gerbil-ascent/program/syntax ascent))
 (export d2-graph-program)
-(def (project (objects : :list) (slots : :list)) => :list
-  (map (lambda (value) (map (lambda (slot) (.ref value slot)) slots)) objects))
+(def (project objects slots)
+  (using ((objects : :list) (slots : :list))
+    (map (lambda (value) (map (lambda (slot) (.ref value slot)) slots)) objects)))
 (def (d2-graph-program diagram)
   (ascent
     (relation Node (id kind label) (project (.ref diagram 'nodes) '(identity kind label)))

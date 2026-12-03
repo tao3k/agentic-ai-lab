@@ -154,8 +154,9 @@
     (cons store-ref refs-rev)
     refs-rev))
 
-(def (agentic-ai-lab-memory-policy-catalog-validation-summary-step (catalog :~ object?) (intent :~ object?) (state : :list))
-  (match state
+(def (agentic-ai-lab-memory-policy-catalog-validation-summary-step catalog intent state)
+  (using ((catalog :~ object?) (intent :~ object?) (state : :list))
+    (match state
     ([seen-store-refs intent-count intent-store-refs-rev
       resolved-store-refs-rev unresolved-store-refs-rev diagnostics-rev]
      (let* ((store-ref (agentic-ai-lab-session-memory-intent-store-ref intent))
@@ -173,7 +174,7 @@
          already-seen? spec store-ref resolved-store-refs-rev)
         (agentic-ai-lab-memory-policy-catalog-unresolved-store-refs/rev
          already-seen? spec store-ref unresolved-store-refs-rev)
-        (agentic-ai-lab-memory-reverse-onto intent-diagnostics diagnostics-rev))))))
+        (agentic-ai-lab-memory-reverse-onto intent-diagnostics diagnostics-rev)))))))
 
 ;; agentic-ai-lab-memory-policy-catalog-validation-summary/rev
 ;;   | result: ordered validation summary alist

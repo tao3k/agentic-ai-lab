@@ -103,10 +103,11 @@
          (runtime-lines (receipt-lines runtime-proof-path))
          (python-lines (receipt-lines python-proof-path))
          (diagnostics '()))
-    (def (reject! (code : :symbol) observed-value)
-      (set! diagnostics
+    (def (reject! code observed-value)
+      (using (code : :symbol)
+        (set! diagnostics
             (cons (list (cons 'code code) (cons 'observed observed-value))
-                  diagnostics)))
+                  diagnostics))))
     (unless (and (= (length runtime-blocks-value) 140)
                  (yuanxu-set-subset? expected observed))
       (reject! 'incomplete-runtime-cartesian-matrix

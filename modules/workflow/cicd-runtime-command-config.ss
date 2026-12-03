@@ -196,8 +196,9 @@
 ;;; Runtime command manifest summaries are bounded receipt projections. They
 ;;; preserve the keys used by agreement matching without retaining the complete
 ;;; manifest graph in every summary row.
-(def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-summary (manifest : :list)) => :list
-  (let* ((request (agentic-ai-lab-user-alist-ref manifest 'request '()))
+(def (agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-summary manifest)
+  (using (manifest : :list)
+    (let* ((request (agentic-ai-lab-user-alist-ref manifest 'request '()))
          (policy (agentic-ai-lab-user-alist-ref manifest 'policy '()))
          (metadata (agentic-ai-lab-user-alist-ref manifest 'metadata '()))
          (unresolved (agentic-ai-lab-user-alist-ref
@@ -259,7 +260,7 @@
      (cons 'checkpoint-ref
            (agentic-ai-lab-user-alist-ref request 'checkpoint-ref #f))
      (cons 'compensation-refs
-           (agentic-ai-lab-user-alist-ref request 'compensation-refs '())))))
+           (agentic-ai-lab-user-alist-ref request 'compensation-refs '()))))))
 
 ;;; Projection uses reverse accumulators to traverse manifest maps once, then
 ;;; restores declaration order only at the public summary boundary.

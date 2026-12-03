@@ -9,8 +9,9 @@
         agentic-ai-lab-session-recover agentic-ai-lab-session-reconcile agentic-ai-lab-session-close)
 (def (name? value) => :boolean
   (if (and (string? value) (< 0 (string-length value) 257)) #t #f))
-(def (freeze-input (value :~ object?))
-  (let* ((consumer-value (string-copy (.ref value 'consumer-session)))
+(def (freeze-input value)
+  (using (value :~ object?)
+    (let* ((consumer-value (string-copy (.ref value 'consumer-session)))
          (turn-value (.ref value 'consumer-turn))
          (fields (map (lambda (key) (string-copy (.ref value key)))
       '(producer contract identity digest scope-digest source-vector-digest query-digest
@@ -20,22 +21,25 @@
         source-vector-digest: (list-ref fields 5) query-digest: (list-ref fields 6)
         restriction-digest: (list-ref fields 7) profile-digest: (list-ref fields 8)
         receipt-ref: (list-ref fields 9) consumer-session: consumer-value
-        consumer-turn: turn-value complete?: #t)))
-(def (receipt (accepted-value : :boolean) (reason-value : :symbol) state-value)
-  (.o kind: 'agentic-ai-lab.session.transition-intent.v1 accepted?: accepted-value reason: reason-value
-      schedule: state-value runtime-published?: #f action-authorized?: #f durable?: #f))
-(def (guard state expected (operation : :procedure))
-  (cond ((not (agentic-ai-lab-session-schedule-shape? state)) (receipt #f 'invalid-schedule #f))
+        consumer-turn: turn-value complete?: #t))))
+(def (receipt accepted-value reason-value state-value)
+  (using ((accepted-value : :boolean) (reason-value : :symbol))
+    (.o kind: 'agentic-ai-lab.session.transition-intent.v1 accepted?: accepted-value reason: reason-value
+      schedule: state-value runtime-published?: #f action-authorized?: #f durable?: #f)))
+(def (guard state expected operation)
+  (using (operation : :procedure)
+    (cond ((not (agentic-ai-lab-session-schedule-shape? state)) (receipt #f 'invalid-schedule #f))
         ((not (equal? expected (.ref state 'revision))) (receipt #f 'stale-revision state))
         ((eq? (.ref state 'status) 'closed) (receipt #f 'closed state))
         ((or (= (.ref state 'revision) 65535) (= (.ref state 'generation) 65535))
          (receipt #f 'coordinate-exhausted state))
-        (else (operation))))
-(def (next-state (state :~ object?) (status-value : :symbol) active-value (obligations-value : :list) (completed-value : :list) (generation-value : :fixnum))
-  (let ((id-value (string-copy (.ref state 'identity))) (revision-value (+ 1 (.ref state 'revision))))
+        (else (operation)))))
+(def (next-state state status-value active-value obligations-value completed-value generation-value)
+  (using ((state :~ object?) (status-value : :symbol) (obligations-value : :list) (completed-value : :list) (generation-value : :fixnum))
+    (let ((id-value (string-copy (.ref state 'identity))) (revision-value (+ 1 (.ref state 'revision))))
     (.o (:: @ SessionSchedule.) identity: id-value revision: revision-value
         generation: generation-value status: status-value active: active-value
-        obligations: obligations-value completed: completed-value)))
+        obligations: obligations-value completed: completed-value))))
 (def (agentic-ai-lab-session-schedule identity-value)
   (unless (name? identity-value) (error "Session identity must be bounded text"))
   (let (id-value (string-copy identity-value)) (.o (:: @ SessionSchedule.) identity: id-value)))
@@ -62,8 +66,9 @@
                      turn: turn-value generation: generation-value input: input-value anchor-refs: anchors-value)))
               (receipt #t 'claimed (next-state state 'running attempt-value '()
                  (.ref state 'completed) generation-value))))))))
-(def (same-attempt? (left :~ object?) right) => :boolean
-  (if (and (object? right)
+(def (same-attempt? left right)
+  (using (left :~ object?)
+    (if (and (object? right)
            (every (lambda (key) (and (.slot? right key) (equal? (.ref left key) (.ref right key))))
                   '(kind session task task-revision identity generation turn request anchor-refs))
            (.slot? right 'input) (agentic-ai-lab-session-input-ref-shape? (.ref right 'input))
@@ -71,7 +76,7 @@
                   '(producer contract identity digest scope-digest source-vector-digest query-digest
                     restriction-digest profile-digest receipt-ref complete? consumer-session consumer-turn)))
     #t
-    #f))
+    #f)))
 (def (agentic-ai-lab-session-complete state expected attempt-value)
   (guard state expected (lambda ()
     (if (and (eq? (.ref state 'status) 'running) (same-attempt? (.ref state 'active) attempt-value))

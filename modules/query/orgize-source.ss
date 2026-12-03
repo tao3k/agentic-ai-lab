@@ -70,8 +70,9 @@
                           expression: (.o (:: @ GraphSyntaxProperty.)
                                           binding: 'h property: 'todoType))))))))
 
-(def (source-elements->query-nodes (elements : :list) (digest : :string)) => :list
-  (map (lambda (element)
+(def (source-elements->query-nodes elements digest)
+  (using ((elements : :list) (digest : :string))
+    (map (lambda (element)
          (.o label: 'OrgHeadline
              identity: (.ref element 'identity)
              byteStart: (.ref element 'byte-start)
@@ -79,10 +80,11 @@
              title: (.ref element 'title)
              todoType: (.ref element 'todo-type)
              sourceSha256: digest))
-       elements))
+       elements)))
 
-(def (query-row->result-row (vals : :list) (digest : :string))
-  (unless (= (length vals) 5)
+(def (query-row->result-row vals digest)
+  (using ((vals : :list) (digest : :string))
+    (unless (= (length vals) 5)
     (error "Org Query projection returned an invalid row" vals))
   (agentic-ai-lab-query-result-row
    (car vals)
@@ -90,7 +92,7 @@
          (agentic-ai-lab-query-result-cell 'byte-start (cadr vals))
          (agentic-ai-lab-query-result-cell 'byte-end (caddr vals))
          (agentic-ai-lab-query-result-cell 'title (cadddr vals))
-         (agentic-ai-lab-query-result-cell 'todo-type (car (cddddr vals))))))
+         (agentic-ai-lab-query-result-cell 'todo-type (car (cddddr vals)))))))
 
 (def (open-headlines source previous)
   (let* ((projection (org-source-headline-elements source)))
@@ -185,15 +187,16 @@
                 'agentic-ai-lab.query.orgize-source-observation))
     #t #f))
 
-(def (same-slots? left right (names : :list)) => :boolean
-  (if (and (object? left) (object? right)
+(def (same-slots? left right names)
+  (using (names : :list)
+    (if (and (object? left) (object? right)
            (let loop ((rest names))
              (or (null? rest)
                  (and (.slot? left (car rest)) (.slot? right (car rest))
                       (equal? (.ref left (car rest))
                               (.ref right (car rest)))
                       (loop (cdr rest))))))
-    #t #f))
+    #t #f)))
 
 ;;; Replay always re-parses the supplied current bytes through Orgize and
 ;;; re-executes the fixed canonical Query. A digest-valid forged row or altered

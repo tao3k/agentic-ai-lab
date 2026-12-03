@@ -61,10 +61,11 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
 ;;; Evidence verification authority order:
 ;;; Strictly separates LLM self-claims (`model-proposal`) from deterministic
@@ -324,8 +325,9 @@
 
 ;;; Computes the full transitive retraction closure over `evidence` via `premise-ids`
 ;;; starting from already-retracted facts plus any extra seed IDs.
-(def (transitive-retracted-ids (evidence-list : :list) (seed-ids : :list := '()))
-  (let loop ((retracted
+(def (transitive-retracted-ids evidence-list (seed-ids '()))
+  (using ((evidence-list : :list) (seed-ids : :list))
+    (let loop ((retracted
               (append seed-ids
                       (map (lambda (ev) (.ref ev 'evidence-id))
                            (filter (lambda (ev) (.ref ev 'retracted?)) evidence-list)))))
@@ -338,7 +340,7 @@
                                 evidence-list)))))
       (if (null? newly)
         retracted
-        (loop (append newly retracted))))))
+        (loop (append newly retracted)))))))
 
 (def (obligation-graph-retracted-ids (g :~ obligation-graph?))
   (transitive-retracted-ids (.ref g 'evidence)))

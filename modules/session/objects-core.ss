@@ -63,8 +63,9 @@
 
 ;;; Compact optional diagnostic rows without depending on a broader list
 ;;; library in this low-level user-interface module.
-(def (agentic-ai-lab-session-compact (vals : :list))
-  (filter (lambda (value) value) vals))
+(def (agentic-ai-lab-session-compact vals)
+  (using (vals : :list)
+    (filter (lambda (value) value) vals)))
 
 ;;; Session row assembly is projection-only. It preserves field order without
 ;;; creating another declaration or runtime adapter language.
@@ -78,8 +79,9 @@
 ;;       ;; => ((kind . session) (metadata))
 ;;       ```
 ;;     %
-(def (agentic-ai-lab-session-rows/tail (rows : :list) (tail : :list)) => :list
-  (append rows tail))
+(def (agentic-ai-lab-session-rows/tail rows tail)
+  (using ((rows : :list) (tail : :list))
+    (append rows tail)))
 
 ;; agentic-ai-lab-session-field-rows/tail
 ;;   : (-> Alist SessionFieldRow... Alist)
@@ -242,11 +244,12 @@
 ;;; Session placement resolves against POO profile recipes without importing the
 ;;; full sandbox config layer. Strict descriptor validation stays at the sandbox
 ;;; owner; this object layer only records catalog linkage and report-only slots.
-(def (agentic-ai-lab-session-profile-slot profile (key : :symbol) default-value)
-  (with-catch
+(def (agentic-ai-lab-session-profile-slot profile key default-value)
+  (using (key : :symbol)
+    (with-catch
    (lambda (_failure) default-value)
    (lambda ()
-     (.ref profile key))))
+     (.ref profile key)))))
 
 ;; : (-> POOObject Symbol)
 (def (agentic-ai-lab-session-profile-name profile)
@@ -255,16 +258,18 @@
 ;;; Boundary: session profile by name is the policy-visible edge for object
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (agentic-ai-lab-session-profile-by-name (profiles : :list) (name : :symbol))
-  (cond
+(def (agentic-ai-lab-session-profile-by-name profiles name)
+  (using ((profiles :- :list) (name : :symbol))
+    (cond
    ((null? profiles) #f)
    ((eq? (agentic-ai-lab-session-profile-name (car profiles)) name)
     (car profiles))
    (else
-    (agentic-ai-lab-session-profile-by-name (cdr profiles) name))))
+    (agentic-ai-lab-session-profile-by-name (cdr profiles) name)))))
 
-(def (agentic-ai-lab-session-profile-runtime-summary/tail (profile-ref : :symbol) profile (tail : :list)) => :list
-  (agentic-ai-lab-session-rows/tail
+(def (agentic-ai-lab-session-profile-runtime-summary/tail profile-ref profile tail)
+  (using ((profile-ref : :symbol) (tail : :list))
+    (agentic-ai-lab-session-rows/tail
    (list
     (cons 'profile-name (agentic-ai-lab-session-profile-name profile))
     (cons 'profile-ref profile-ref)
@@ -282,34 +287,39 @@
     (cons 'catalog-resolved? #t)
     (cons 'descriptor-realized? #f)
     (cons 'runtime-executed #f))
-   tail))
+   tail)))
 
-(def (agentic-ai-lab-session-profile-runtime-summary (profile-ref : :symbol) profile) => :list
-  (agentic-ai-lab-session-profile-runtime-summary/tail profile-ref profile '()))
+(def (agentic-ai-lab-session-profile-runtime-summary profile-ref profile)
+  (using (profile-ref : :symbol)
+    (agentic-ai-lab-session-profile-runtime-summary/tail profile-ref profile '())))
 
-(def (agentic-ai-lab-session-profile-handoff-summary (profile-ref : :symbol) profile) => :list
-  (agentic-ai-lab-session-profile-runtime-summary/tail
+(def (agentic-ai-lab-session-profile-handoff-summary profile-ref profile)
+  (using (profile-ref : :symbol)
+    (agentic-ai-lab-session-profile-runtime-summary/tail
    profile-ref
    profile
-   '((handoff-required . #t))))
+   '((handoff-required . #t)))))
 
-(def (agentic-ai-lab-session-placement-summary-failure (profile-ref : :symbol) (phase : :symbol) failure) => :list
-  (list (cons 'kind 'agentic-ai-lab.session.placement.diagnostic)
+(def (agentic-ai-lab-session-placement-summary-failure profile-ref phase failure)
+  (using ((profile-ref : :symbol) (phase : :symbol))
+    (list (cons 'kind 'agentic-ai-lab.session.placement.diagnostic)
         (cons 'status 'summary-failed)
         (cons 'profile-ref profile-ref)
         (cons 'phase phase)
-        (cons 'message (object->string failure))))
+        (cons 'message (object->string failure)))))
 
-(def (agentic-ai-lab-session-placement-missing-diagnostic (profile-ref : :symbol)) => :list
-  (list (cons 'kind 'agentic-ai-lab.session.placement.diagnostic)
+(def (agentic-ai-lab-session-placement-missing-diagnostic profile-ref)
+  (using (profile-ref : :symbol)
+    (list (cons 'kind 'agentic-ai-lab.session.placement.diagnostic)
         (cons 'status 'missing-profile)
         (cons 'profile-ref profile-ref)
-        (cons 'message "placement profile was not found in the catalog")))
+        (cons 'message "placement profile was not found in the catalog"))))
 
 ;;; Summary projection is report-only. A malformed sandbox profile becomes a
 ;;; diagnostic row instead of aborting session graph construction.
-(def (agentic-ai-lab-session-placement-summary (profile-ref : :symbol) (phase : :symbol) (summarizer : :procedure) profile)
-  (with-catch
+(def (agentic-ai-lab-session-placement-summary profile-ref phase summarizer profile)
+  (using ((profile-ref : :symbol) (phase : :symbol) (summarizer : :procedure))
+    (with-catch
    (lambda (failure)
      (cons '()
            (agentic-ai-lab-session-placement-summary-failure
@@ -317,7 +327,7 @@
             phase
             failure)))
    (lambda ()
-     (cons (summarizer profile-ref profile) #f))))
+     (cons (summarizer profile-ref profile) #f)))))
 
 ;;; Resolve a placement ref against an existing sandbox profile catalog. The
 ;;; returned value is still a placement mixin prototype; it records validation

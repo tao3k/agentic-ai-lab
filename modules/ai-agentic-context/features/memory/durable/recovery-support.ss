@@ -33,33 +33,37 @@
     repair-event-append
     recovery-decision))
 
-(def (agentic-ai-lab-durable-recovery-alist-ref row (key : :symbol) default-value)
-  (if (list? row)
+(def (agentic-ai-lab-durable-recovery-alist-ref row key default-value)
+  (using (key : :symbol)
+    (if (list? row)
     (let (entry (assoc key row))
       (if entry (cdr entry) default-value))
-    default-value))
+    default-value)))
 
 (def (agentic-ai-lab-durable-recovery-option options (key : :symbol) default-value)
   (agentic-ai-lab-durable-recovery-alist-ref options key default-value))
 
-(def (agentic-ai-lab-durable-recovery-every? (predicate : :procedure) (vals : :list)) => :boolean
-  (if (let loop ((xs vals))
+(def (agentic-ai-lab-durable-recovery-every? predicate vals)
+  (using ((predicate : :procedure) (vals : :list))
+    (if (let loop ((xs vals))
         (cond
          ((null? xs) #t)
          ((predicate (car xs)) (loop (cdr xs)))
          (else #f)))
     #t
-    #f))
+    #f)))
 
-(def (agentic-ai-lab-durable-recovery-reverse-onto (vals : :list) (tail : :list))
-  (if (null? vals)
+(def (agentic-ai-lab-durable-recovery-reverse-onto vals tail)
+  (using ((vals :- :list) (tail :- :list))
+    (if (null? vals)
     tail
     (agentic-ai-lab-durable-recovery-reverse-onto
      (cdr vals)
-     (cons (car vals) tail))))
+     (cons (car vals) tail)))))
 
-(def (agentic-ai-lab-durable-recovery-member? value (vals : :list)) => :boolean
-  (if (member value vals) #t #f))
+(def (agentic-ai-lab-durable-recovery-member? value vals)
+  (using (vals : :list)
+    (if (member value vals) #t #f)))
 
 (def (agentic-ai-lab-durable-recovery-alist? value) => :boolean
   (list? value))
@@ -67,8 +71,9 @@
 (def (agentic-ai-lab-durable-recovery-row-valid? row) => :boolean
   (eq? (agentic-ai-lab-durable-recovery-alist-ref row 'valid? #f) #t))
 
-(def (agentic-ai-lab-durable-recovery-diagnostic (code : :symbol) (slot : :symbol) (severity : :symbol) (payload : :list)) => :list
-  (list
+(def (agentic-ai-lab-durable-recovery-diagnostic code slot severity payload)
+  (using ((code : :symbol) (slot : :symbol) (severity : :symbol) (payload : :list))
+    (list
    (cons 'kind +agentic-ai-lab-durable-recovery-scenario-diagnostic-schema+)
    (cons 'schema +agentic-ai-lab-durable-recovery-scenario-diagnostic-schema+)
    (cons 'code code)
@@ -78,10 +83,11 @@
    (cons 'payload payload)
    (cons 'recoverable?
          (agentic-ai-lab-durable-recovery-option payload 'recoverable? #t))
-   (cons 'runtime-executed #f)))
+   (cons 'runtime-executed #f))))
 
-(def (agentic-ai-lab-durable-recovery-required-symbol-diagnostics (code : :symbol) (slot : :symbol) value) => :list
-  (if (symbol? value)
+(def (agentic-ai-lab-durable-recovery-required-symbol-diagnostics code slot value)
+  (using ((code : :symbol) (slot : :symbol))
+    (if (symbol? value)
     '()
     (list
      (agentic-ai-lab-durable-recovery-diagnostic
@@ -90,7 +96,7 @@
       'error
       (list (cons 'value value)
             (cons 'expected 'symbol)
-            (cons 'recoverable? #t))))))
+            (cons 'recoverable? #t)))))))
 
 ;; : (-> Datum Alist)
 (def (agentic-ai-lab-durable-recovery-runtime-store-row runtime-store-receipt)
@@ -170,10 +176,9 @@
     #t
     #f))
 
-(def (agentic-ai-lab-durable-recovery-action-class-diagnostics/tail task-id
-                                                              action-class
-                                                              (tail : :list))
-  (if (agentic-ai-lab-durable-recovery-member?
+(def (agentic-ai-lab-durable-recovery-action-class-diagnostics/tail task-id action-class tail)
+  (using (tail : :list)
+    (if (agentic-ai-lab-durable-recovery-member?
        action-class
        +yuanxu-durable-action-classes+)
     tail
@@ -186,13 +191,11 @@
             (cons 'action-class action-class)
             (cons 'allowed +yuanxu-durable-action-classes+)
             (cons 'recoverable? #t)))
-     tail)))
+     tail))))
 
-(def (agentic-ai-lab-durable-recovery-checkpoint-diagnostics/tail task-row
-                                                            task-id
-                                                            action-class
-                                                            (tail : :list))
-  (if (or (eq? action-class 'idempotent)
+(def (agentic-ai-lab-durable-recovery-checkpoint-diagnostics/tail task-row task-id action-class tail)
+  (using (tail : :list)
+    (if (or (eq? action-class 'idempotent)
           (agentic-ai-lab-durable-recovery-task-has-checkpoint? task-row))
     tail
     (cons
@@ -203,13 +206,11 @@
       (list (cons 'task task-id)
             (cons 'action-class action-class)
             (cons 'recoverable? #t)))
-     tail)))
+     tail))))
 
-(def (agentic-ai-lab-durable-recovery-compensation-diagnostics/tail task-row
-                                                              task-id
-                                                              action-class
-                                                              (tail : :list))
-  (if (or (agentic-ai-lab-durable-recovery-replayable-task? task-row)
+(def (agentic-ai-lab-durable-recovery-compensation-diagnostics/tail task-row task-id action-class tail)
+  (using (tail : :list)
+    (if (or (agentic-ai-lab-durable-recovery-replayable-task? task-row)
           (agentic-ai-lab-durable-recovery-compensated-task? task-row)
           (agentic-ai-lab-durable-recovery-task-has-checkpoint? task-row))
     tail
@@ -221,13 +222,11 @@
       (list (cons 'task task-id)
             (cons 'action-class action-class)
             (cons 'recoverable? #t)))
-     tail)))
+     tail))))
 
-(def (agentic-ai-lab-durable-recovery-manual-replay-diagnostics/tail task-row
-                                                               task-id
-                                                               action-class
-                                                               (tail : :list))
-  (if (or (not (agentic-ai-lab-durable-recovery-member?
+(def (agentic-ai-lab-durable-recovery-manual-replay-diagnostics/tail task-row task-id action-class tail)
+  (using (tail : :list)
+    (if (or (not (agentic-ai-lab-durable-recovery-member?
                 action-class
                 '(terminal manual)))
           (agentic-ai-lab-durable-recovery-compensated-task? task-row))
@@ -240,7 +239,7 @@
       (list (cons 'task task-id)
             (cons 'action-class action-class)
             (cons 'recoverable? #t)))
-     tail)))
+     tail))))
 
 ;; : (-> Alist [Alist])
 (def (agentic-ai-lab-durable-recovery-workflow-task-diagnostics/one task-row)
@@ -271,16 +270,16 @@
         action-class
         '()))))))
 
-(def (agentic-ai-lab-durable-recovery-workflow-task-diagnostics/rev (task-rows : :list)
-                                                              (diagnostics-rev : :list))
-  (if (null? task-rows)
+(def (agentic-ai-lab-durable-recovery-workflow-task-diagnostics/rev task-rows diagnostics-rev)
+  (using ((task-rows :- :list) (diagnostics-rev :- :list))
+    (if (null? task-rows)
     diagnostics-rev
     (agentic-ai-lab-durable-recovery-workflow-task-diagnostics/rev
      (cdr task-rows)
      (agentic-ai-lab-durable-recovery-reverse-onto
       (agentic-ai-lab-durable-recovery-workflow-task-diagnostics/one
        (car task-rows))
-      diagnostics-rev))))
+      diagnostics-rev)))))
 
 ;; : (-> [Alist] [Alist])
 (def (agentic-ai-lab-durable-recovery-workflow-task-diagnostics task-rows)
@@ -321,17 +320,16 @@
                    '()))
             (cons 'recoverable? #t))))))
 
-(def (agentic-ai-lab-durable-recovery-memory-job-row-diagnostics/rev
-      (memory-job-rows : :list)
-      (diagnostics-rev : :list))
-  (if (null? memory-job-rows)
+(def (agentic-ai-lab-durable-recovery-memory-job-row-diagnostics/rev memory-job-rows diagnostics-rev)
+  (using ((memory-job-rows :- :list) (diagnostics-rev :- :list))
+    (if (null? memory-job-rows)
     diagnostics-rev
     (agentic-ai-lab-durable-recovery-memory-job-row-diagnostics/rev
      (cdr memory-job-rows)
      (agentic-ai-lab-durable-recovery-reverse-onto
       (agentic-ai-lab-durable-recovery-memory-job-row-diagnostics/one
        (car memory-job-rows))
-      diagnostics-rev))))
+      diagnostics-rev)))))
 
 ;; : (-> [Alist] [Alist])
 (def (agentic-ai-lab-durable-recovery-memory-job-row-diagnostics memory-job-rows)
@@ -376,30 +374,30 @@
             (cons 'recoverable? #t))))
     '()))
 
-(def (agentic-ai-lab-durable-recovery-missing-refs (refs : :list) (declared-refs : :list))
-  (cond
+(def (agentic-ai-lab-durable-recovery-missing-refs refs declared-refs)
+  (using ((refs :- :list) (declared-refs :- :list))
+    (cond
    ((null? refs) '())
    ((agentic-ai-lab-durable-recovery-member? (car refs) declared-refs)
     (agentic-ai-lab-durable-recovery-missing-refs (cdr refs) declared-refs))
    (else
     (cons (car refs)
           (agentic-ai-lab-durable-recovery-missing-refs (cdr refs)
-                                                  declared-refs)))))
+                                                  declared-refs))))))
 
-(def (agentic-ai-lab-durable-recovery-sandbox-diagnostics workflow-task-rows
-                                                     (sandbox-refs : :list)) => :list
-  (if (list? workflow-task-rows)
+(def (agentic-ai-lab-durable-recovery-sandbox-diagnostics workflow-task-rows sandbox-refs)
+  (using (sandbox-refs : :list)
+    (if (list? workflow-task-rows)
     (reverse
      (agentic-ai-lab-durable-recovery-sandbox-diagnostics/rev
       workflow-task-rows
       sandbox-refs
       '()))
-    '()))
+    '())))
 
-(def (agentic-ai-lab-durable-recovery-sandbox-diagnostics/rev (workflow-task-rows : :list)
-                                                         (sandbox-refs : :list)
-                                                         (diagnostics-rev : :list))
-  (if (null? workflow-task-rows)
+(def (agentic-ai-lab-durable-recovery-sandbox-diagnostics/rev workflow-task-rows sandbox-refs diagnostics-rev)
+  (using ((workflow-task-rows :- :list) (sandbox-refs :- :list) (diagnostics-rev :- :list))
+    (if (null? workflow-task-rows)
     diagnostics-rev
     (let* ((task-row (car workflow-task-rows))
            (task-refs
@@ -425,7 +423,7 @@
                              #f))
                       (cons 'missing-refs missing-refs)
                       (cons 'recoverable? #t)))
-               diagnostics-rev))))))
+               diagnostics-rev)))))))
 
 ;;; Boundary: recovery diagnostics consolidate durable runtime, communication,
 ;;; memory, workflow, and sandbox evidence without executing recovery actions.
@@ -493,14 +491,9 @@
            diagnostics-rev)))
     (reverse diagnostics-rev)))
 
-(def (agentic-ai-lab-durable-recovery-observability-row scenario-id
-                                                  (stage : :symbol)
-                                                  (status : :symbol)
-                                                  (detail : :list)
-                                                  (runtime-owner : :string)
-                                                  (handoff-required : :boolean)
-                                                  (runtime-executed : :boolean)) => :list
-  (list
+(def (agentic-ai-lab-durable-recovery-observability-row scenario-id stage status detail runtime-owner handoff-required runtime-executed)
+  (using ((stage : :symbol) (status : :symbol) (detail : :list) (runtime-owner : :string) (handoff-required : :boolean) (runtime-executed : :boolean))
+    (list
    (cons 'kind 'agentic-ai-lab.durable.recovery-observability-row)
    (cons 'schema +agentic-ai-lab-durable-recovery-observability-schema+)
    (cons 'scenario-id scenario-id)
@@ -509,7 +502,7 @@
    (cons 'detail detail)
    (cons 'runtime-owner runtime-owner)
    (cons 'handoff-required handoff-required)
-   (cons 'runtime-executed runtime-executed)))
+   (cons 'runtime-executed runtime-executed))))
 
 (def (agentic-ai-lab-durable-recovery-observability-rows scenario-id
                                                    (status : :symbol)

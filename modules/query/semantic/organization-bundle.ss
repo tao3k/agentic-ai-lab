@@ -377,9 +377,10 @@
                            (car maybe-identity)
                            (agentic-ai-lab-organization-bundle-identity bundle)))
          (diagnostic-values '()))
-    (def (reject! (code : :symbol) (path : :list) expected observed)
-      (set! diagnostic-values
-            (cons (diagnostic code path expected observed) diagnostic-values)))
+    (def (reject! code path expected observed)
+      (using ((code : :symbol) (path : :list))
+        (set! diagnostic-values
+            (cons (diagnostic code path expected observed) diagnostic-values))))
     (for-each
      (lambda (entry)
        (let ((name (car entry)) (facet (cdr entry)))

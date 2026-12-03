@@ -15,10 +15,11 @@
 (def (store-flow (name : :symbol) (operation : :symbol) payload signature)
   (task-flow name (make-store-task name operation payload signature)))
 
-(def (store-directory-payload (task-name : :symbol) (operation : :symbol)) => :list
-  (list (cons 'store-task task-name)
+(def (store-directory-payload task-name operation)
+  (using ((task-name : :symbol) (operation : :symbol))
+    (list (cons 'store-task task-name)
         (cons 'content-kind 'directory)
-        (cons 'operation operation)))
+        (cons 'operation operation))))
 
 ;;; Funflow exposes putDirFlow as the user-facing directory-to-CAS-item arrow.
 ;;; The Scheme side keeps this as request data for the runtime adapter.

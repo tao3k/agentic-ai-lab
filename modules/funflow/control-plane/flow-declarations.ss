@@ -49,8 +49,9 @@
 ;;; Descriptor supers are a pair-tree on purpose: gerbil-poo flattens supers
 ;;; before C4 linearization, so extension descriptors can add role parents
 ;;; without this module reimplementing inheritance order.
-(def (flow-declaration-descriptor-supers (role-supers : :list)) => :list
-  (cons flow-declaration-descriptor-prototype role-supers))
+(def (flow-declaration-descriptor-supers role-supers)
+  (using (role-supers : :list)
+    (cons flow-declaration-descriptor-prototype role-supers)))
 
 ;;; Boundary: make flow declaration descriptor is the policy-visible edge for
 ;;; core behavior, keeping validation, lookup, or projection responsibilities
@@ -160,11 +161,12 @@
 ;;; Boundary: find flow declaration is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (find-flow-declaration (kind : :symbol) (descriptors : :list))
-  (cond
+(def (find-flow-declaration kind descriptors)
+  (using ((kind : :symbol) (descriptors :- :list))
+    (cond
    ((null? descriptors) #f)
    ((eq? kind (flow-declaration-kind (car descriptors))) (car descriptors))
-   (else (find-flow-declaration kind (cdr descriptors)))))
+   (else (find-flow-declaration kind (cdr descriptors))))))
 
 ;;; Boundary: flow declaration for kind in is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities

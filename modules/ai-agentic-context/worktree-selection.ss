@@ -28,8 +28,9 @@
 
 (defstruct task-dependency (binding loader path version roots) final: #t)
 
-(def (resolve-task-dependency task scope (role : :symbol) type)
-  (let (binding (and (.slot? task role) (.ref task role)))
+(def (resolve-task-dependency task scope role type)
+  (using (role : :symbol)
+    (let (binding (and (.slot? task role) (.ref task role)))
     (and binding
          (begin
            (unless (element? GitOpsModuleDependency binding)
@@ -47,7 +48,7 @@
                           (list? roots) (every symbol? roots))
                (error "Invalid GitOps dependency in Task scope" role))
              (make-task-dependency binding loaded path
-               (list role (string-copy identity) (string-copy revision)) (map values roots)))))))
+               (list role (string-copy identity) (string-copy revision)) (map values roots))))))))
 
 (def (task-dependencies-current? (dependencies : :list)) => :boolean
   (if (every (lambda (entry)
@@ -72,7 +73,8 @@
 
 (def (task-dependency-versions (dependencies : :list)) => :list (map task-dependency-version dependencies))
 
-(def (origin-at record (anchor : :string))
+(def (origin-at record anchor)
+    (using (anchor : :string)
     (let* ((fields
              (map (lambda (key) (org-source-element-field record key))
                   '("property:CONTEXT_ORIGIN_MODULE" "property:CONTEXT_ORIGIN_SOURCE"
@@ -87,10 +89,11 @@
                         (exact-integer? generation) (<= 1 generation 65534)
                         (equal? (number->string generation) version))
              (error "Incomplete or invalid Org origin at selected anchor" anchor))
-           (list (string->symbol module-name) source-id anchor-id generation))))))
+           (list (string->symbol module-name) source-id anchor-id generation)))))))
 
-(def (anchor-declaration source (anchor : :string) (key : :list) (cut : :string)) => :list
-  (let* ((records (org-element-graph-records (org-source-element-graph (.ref source 'source))))
+(def (anchor-declaration source anchor key cut)
+  (using ((anchor : :string) (key : :list) (cut : :string))
+    (let* ((records (org-element-graph-records (org-source-element-graph (.ref source 'source))))
          (record (context-org-anchor-element records anchor)))
     (unless record (error "Worktree Org anchor is missing" (.ref source 'identity) anchor))
     (let (custom-id (org-source-element-field record "property:CUSTOM_ID"))
@@ -99,7 +102,7 @@
                  (= 1 (length (filter (lambda (row)
                                          (equal? custom-id (org-source-element-field row "property:CUSTOM_ID")))
                                        records)))
-                 custom-id)))))
+                 custom-id))))))
 
 ;; The loaded Yuanxu namespace owns path resolution. A Worktree declaration
 ;; names the Org modules visible to its Tasks. read-source admits authority
@@ -127,14 +130,16 @@
     (unless (and roots (<= 1 (length roots) 32))
       (error "Task declares invalid Org roots"))
     (let/cc unresolved
-      (def (observe-origin source (anchor : :string))
-        (let* ((key (list (.ref source 'identity) anchor))
+      (def (observe-origin source anchor)
+        (using (anchor : :string)
+          (let* ((key (list (.ref source 'identity) anchor))
                (cut (.ref source 'semantic-digest))
                (prior (assoc key prior-declarations)))
           (if (and prior (equal? cut (cadr prior))) prior
-              (anchor-declaration source anchor key cut))))
-      (def (visit (name : :symbol) (trail : :list) (expected : :t := #f) (version : :t := #f) (selector : :t := #f))
-        (when (memq name trail) (error "Cyclic Worktree Org origin" name))
+              (anchor-declaration source anchor key cut)))))
+      (def (visit name trail (expected #f) (version #f) (selector #f))
+        (using ((name : :symbol) (trail :- :list) (expected : :t) (version : :t) (selector : :t))
+          (when (memq name trail) (error "Cyclic Worktree Org origin" name))
         (let* ((cached (hash-get declared name))
                (org-module (if cached (.ref cached 'definition) (module-at modules (.ref paths name))))
                (source-id (.ref org-module 'source))
@@ -185,12 +190,13 @@
                                    definition: org-module
                                    declaration-read: declaration)))
                     (hash-put! declared name result)
-                    result))))))
+                    result)))))))
       (def expanded (make-hash-table-eq))
       (def linked '())
       (def link-count 0)
-      (def (follow-hop (key : :list) (version : :fixnum) node (trail : :list))
-        (let (path (.ref node 'link-path))
+      (def (follow-hop key version node trail)
+        (using ((key : :list) (version : :fixnum) (trail : :list))
+          (let (path (.ref node 'link-path))
           (when (and (string? path) (equal? (org-link-protocol path) "file"))
             (let ((file (org-link-file-path path)) (search (org-link-search path)))
               (when (and (equal? (org-link-file-path-kind file) "relative")
@@ -208,11 +214,12 @@
                       (set! linked (cons (list key (.ref node 'identity) path version
                                                (.ref node 'byteStart) (.ref node 'byteEnd)
                                                target-key generation) linked))
-                      (follow-links target-name target trail)))))))))
+                      (follow-links target-name target trail))))))))))
       ;; Expand each reachable anchor once. A revisit along the active path
       ;; is a cycle; converging paths can reuse an already expanded anchor.
-      (def (follow-links (name : :symbol) entry (trail : :list))
-        (let* ((module (.ref entry 'module))
+      (def (follow-links name entry trail)
+        (using ((name : :symbol) (trail : :list))
+          (let* ((module (.ref entry 'module))
                (cut (.ref entry 'source-cut))
                (anchor (.ref module 'anchor))
                (key (list (.ref cut 'identity) anchor)))
@@ -227,7 +234,7 @@
                        (trail (cons key trail)))
                   (for-each (lambda (node) (follow-hop key version node trail)) (.ref result 'descendants))))
               (hash-put! expanded name (and (> link-count before) key))))
-          (hash-ref expanded name)))
+          (hash-ref expanded name))))
       (for-each (lambda (root) (visit root '())) roots)
       (let* ((root-keys
                (filter values (map (lambda (root) (follow-links root (hash-ref declared root) '())) roots)))

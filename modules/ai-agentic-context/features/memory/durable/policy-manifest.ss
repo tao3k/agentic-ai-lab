@@ -67,8 +67,9 @@
 (def (agentic-ai-lab-durable-policy-runtime-manifest-bytes policy) => :u8vector
   (string->utf8 (agentic-ai-lab-durable-policy-runtime-manifest-string policy)))
 
-(def (agentic-ai-lab-durable-manifest-lines->string (rows : :list))
-  (call-with-output-string
+(def (agentic-ai-lab-durable-manifest-lines->string rows)
+  (using (rows : :list)
+    (call-with-output-string
    (lambda (port)
      (for-each
       (lambda (row)
@@ -76,7 +77,7 @@
         (display "=" port)
         (display (agentic-ai-lab-durable-manifest-value->string (cdr row)) port)
         (newline port))
-      rows))))
+      rows)))))
 
 (def (agentic-ai-lab-durable-manifest-value->string value)
   (cond
@@ -97,11 +98,12 @@
 ;;   (agentic-ai-lab-durable-manifest-list->string '(a b))
 ;;   ;; => "a,b"
 ;;   ```
-(def (agentic-ai-lab-durable-manifest-list->string (value : :list))
-  (call-with-output-string
+(def (agentic-ai-lab-durable-manifest-list->string value)
+  (using (value : :list)
+    (call-with-output-string
    (lambda (port)
      (let loop ((rest value) (first? #t))
        (unless (null? rest)
          (unless first? (display "," port))
          (display (agentic-ai-lab-durable-manifest-value->string (car rest)) port)
-         (loop (cdr rest) #f))))))
+         (loop (cdr rest) #f)))))))

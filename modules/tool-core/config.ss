@@ -137,34 +137,39 @@
              (value specs)
              (slot metadata)))
 
-(def (agentic-ai-lab-tool-core-poo-config-specs (prototypes : :list))
-  (filter agentic-ai-lab-tool-core-poo-spec? prototypes))
+(def (agentic-ai-lab-tool-core-poo-config-specs prototypes)
+  (using (prototypes : :list)
+    (filter agentic-ai-lab-tool-core-poo-spec? prototypes)))
 
-(def (agentic-ai-lab-tool-core-poo-config-catalogs (prototypes : :list))
-  (filter agentic-ai-lab-tool-core-poo-catalog? prototypes))
+(def (agentic-ai-lab-tool-core-poo-config-catalogs prototypes)
+  (using (prototypes : :list)
+    (filter agentic-ai-lab-tool-core-poo-catalog? prototypes)))
 
-(def (agentic-ai-lab-tool-core-catalog-manifest (spec :~ agentic-ai-lab-tool-spec?))
-  (agentic-ai-lab-tool-handoff-manifest->alist
+(def (agentic-ai-lab-tool-core-catalog-manifest spec)
+  (using (spec :~ agentic-ai-lab-tool-spec?)
+    (agentic-ai-lab-tool-handoff-manifest->alist
    (agentic-ai-lab-tool-handoff-manifest
     (string->symbol
      (string-append
       "tool/request/"
       (symbol->string (agentic-ai-lab-tool-spec-ref spec))))
-    spec)))
+    spec))))
 
-(def (agentic-ai-lab-tool-core-catalog-manifests/rev (specs : :list) (manifests-rev : :list)) => :list
-  (if (null? specs)
+(def (agentic-ai-lab-tool-core-catalog-manifests/rev specs manifests-rev)
+  (using ((specs :- :list) (manifests-rev :- :list))
+    (if (null? specs)
     manifests-rev
     (agentic-ai-lab-tool-core-catalog-manifests/rev
      (cdr specs)
      (cons (agentic-ai-lab-tool-core-catalog-manifest (car specs))
-           manifests-rev))))
+           manifests-rev)))))
 
-(def (agentic-ai-lab-tool-core-catalog-manifests (catalog :~ agentic-ai-lab-tool-catalog?))
-  (reverse
+(def (agentic-ai-lab-tool-core-catalog-manifests catalog)
+  (using (catalog :~ agentic-ai-lab-tool-catalog?)
+    (reverse
    (agentic-ai-lab-tool-core-catalog-manifests/rev
     (.ref catalog 'tools)
-    '())))
+    '()))))
 
 (def (agentic-ai-lab-tool-core-poo-config-flags (prototypes : :list) (user-config : :list)) => :list
   (let* ((specs

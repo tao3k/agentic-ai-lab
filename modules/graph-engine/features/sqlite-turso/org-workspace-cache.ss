@@ -43,10 +43,11 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Content-Verified Multi-Workspace Live Session Cache (Lean 4 Slice 69 Sec 2)
@@ -64,24 +65,26 @@
 (def (make-org-workspace-session-cache) => org-workspace-cache-state
   (make-org-workspace-cache-state (make-hash-table) (make-hash-table) 0 0 0 0))
 
-(def (canonical-evidence-wire-key (evidence : :list)) => :list
-  (map (lambda (e)
+(def (canonical-evidence-wire-key evidence)
+  (using (evidence : :list)
+    (map (lambda (e)
          (list (.ref e 'evidence-id)
                (if (.slot? e 'payload) (.ref e 'payload) #f)
                (.ref e 'origin-tier)
                (.ref e 'endorsed?)
                (.ref e 'retracted?)
                (if (.slot? e 'premise-ids) (.ref e 'premise-ids) '())))
-       evidence))
+       evidence)))
 
-(def (session-ordered-file-digests (sess :~ org-context-session?)) => :list
-  (let (ig (.ref sess 'import-graph))
+(def (session-ordered-file-digests sess)
+  (using (sess :~ org-context-session?)
+    (let (ig (.ref sess 'import-graph))
     (if (org-import-graph? ig)
       (map (lambda (c)
              (let (p (.ref c 'identity))
                (cons p (compute-org-document-digest p (.ref c 'source)))))
            (.ref ig 'ordered-cuts))
-      (list (cons (.ref sess 'entry-path) (.ref sess 'entry-doc-digest))))))
+      (list (cons (.ref sess 'entry-path) (.ref sess 'entry-doc-digest)))))))
 
 (def (workspace-root-real-dir-or-false (ws : :string))
   (with-catch

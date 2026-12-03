@@ -32,10 +32,9 @@
                (every agentic-ai-lab-authorization-capability? capabilities))
     (error "authorization contract requires typed capabilities" capabilities)))
 
-(def (authorization-capabilities-digest
-      (provider :~ agentic-ai-lab-authorization-provider?)
-      (capabilities : :pair)) => :string
-  (string-append
+(def (authorization-capabilities-digest provider capabilities)
+  (using ((provider :~ agentic-ai-lab-authorization-provider?) (capabilities : :pair))
+    (string-append
    "sha256:"
    (hex-encode
     (sha256
@@ -54,7 +53,7 @@
                              (.ref capability 'event-kind)
                              (.ref capability 'risk)))
                      capabilities))
-          port))))))))
+          port)))))))))
 
 (def (agentic-ai-lab-authorization-capabilities-digest provider capabilities) => :string
   (require-authorization-values provider capabilities)

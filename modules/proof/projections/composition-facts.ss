@@ -8,8 +8,9 @@
 (export agentic-ai-lab-composition-contract->proof-facts)
 
 ;;; Rejection symbols are normalized into proof-facing rule identifiers.
-(def (agentic-ai-lab-composition-rejection-rule (failure : :symbol))
-  (let (entry
+(def (agentic-ai-lab-composition-rejection-rule failure)
+  (using (failure : :symbol)
+    (let (entry
         (assq failure
               '((profile-refs . composition-rejected-by-profile-refs)
                 (overrides . composition-rejected-by-override-scope)
@@ -18,23 +19,19 @@
                 (runtime-execution . composition-rejected-by-runtime-execution))))
     (if entry
       (cdr entry)
-      (error "unknown composition proof failure" failure))))
+      (error "unknown composition proof failure" failure)))))
 
 ;;; Acceptance is a pure boolean fold over composition contract gates.
-(def (agentic-ai-lab-composition-contract-accepted?
-      (profile-refs-ok : :boolean)
-      (overrides-scoped-ok : :boolean)
-      (modules-ordered-ok : :boolean)
-      (scenario-gate-ok : :boolean)
-      (no-runtime-execution : :boolean)) => :boolean
-  (if (and profile-refs-ok
+(def (agentic-ai-lab-composition-contract-accepted? profile-refs-ok overrides-scoped-ok modules-ordered-ok scenario-gate-ok no-runtime-execution)
+  (using ((profile-refs-ok : :boolean) (overrides-scoped-ok : :boolean) (modules-ordered-ok : :boolean) (scenario-gate-ok : :boolean) (no-runtime-execution : :boolean))
+    (if (and profile-refs-ok
            (andmap (lambda (gate) gate)
                    (list overrides-scoped-ok
                          modules-ordered-ok
                          scenario-gate-ok
                          no-runtime-execution)))
     #t
-    #f))
+    #f)))
 
 ;;; Proof facts stay as bounded rows for Lean/FFI handoff.
 (def (agentic-ai-lab-composition-contract->proof-facts

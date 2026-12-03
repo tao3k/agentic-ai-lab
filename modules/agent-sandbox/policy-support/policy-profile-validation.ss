@@ -58,9 +58,9 @@
   (kind schema code phase severity payload)
   final: #t)
 
-(def (agentic-ai-lab-sandbox-profile-policy-diagnostic->alist
-      (diagnostic : agentic-ai-lab-sandbox-profile-policy-diagnostic-entry))
-  (using ((diagnostic :- agentic-ai-lab-sandbox-profile-policy-diagnostic-entry))
+(def (agentic-ai-lab-sandbox-profile-policy-diagnostic->alist diagnostic)
+  (using (diagnostic : agentic-ai-lab-sandbox-profile-policy-diagnostic-entry)
+    (using ((diagnostic :- agentic-ai-lab-sandbox-profile-policy-diagnostic-entry))
     (agentic-ai-lab-sandbox-profile-field-rows/tail
      diagnostic.payload
      (kind diagnostic.kind)
@@ -68,7 +68,7 @@
      (code diagnostic.code)
      (phase diagnostic.phase)
      (severity diagnostic.severity)
-     (payload diagnostic.payload))))
+     (payload diagnostic.payload)))))
 
 (def (agentic-ai-lab-sandbox-profile-policy-diagnostic (code : :symbol)
                                                  (phase : :symbol)
@@ -121,15 +121,14 @@
     (agentic-ai-lab-sandbox-profile-policy-resource-policy-has-filesystem?
      (cdr resource-policy)))))
 
-(def (agentic-ai-lab-sandbox-profile-policy-alist-ref (entries : :list) (key : :symbol) default-value)
-  (let (entry (assoc key entries))
-    (if entry (cdr entry) default-value)))
+(def (agentic-ai-lab-sandbox-profile-policy-alist-ref entries key default-value)
+  (using ((entries : :list) (key : :symbol))
+    (let (entry (assoc key entries))
+    (if entry (cdr entry) default-value))))
 
-(def (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic (profile-name : :symbol)
-                                                          (backend-kind : :symbol)
-                                                          (diagnostic : :list))
-  => agentic-ai-lab-sandbox-profile-policy-diagnostic-entry
-  (agentic-ai-lab-sandbox-profile-policy-diagnostic
+(def (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic profile-name backend-kind diagnostic)
+  (using ((profile-name : :symbol) (backend-kind : :symbol) (diagnostic : :list))
+    (agentic-ai-lab-sandbox-profile-policy-diagnostic
    (agentic-ai-lab-sandbox-profile-policy-alist-ref
     diagnostic
     'code
@@ -145,13 +144,11 @@
       'field
       'resource-policy))
     (detail diagnostic)
-    (recoverable? #t))))
+    (recoverable? #t)))))
 
-(def (agentic-ai-lab-sandbox-profile-policy-resource-diagnostics (profile-name : :symbol)
-                                                           (backend-kind : :symbol)
-                                                           capabilities
-                                                           (resource-policy : :list))
-  (let ((has-filesystem-capability?
+(def (agentic-ai-lab-sandbox-profile-policy-resource-diagnostics profile-name backend-kind capabilities resource-policy)
+  (using ((profile-name : :symbol) (backend-kind : :symbol) (resource-policy : :list))
+    (let ((has-filesystem-capability?
          (agentic-ai-lab-sandbox-profile-policy-capabilities-have-filesystem?
           capabilities))
         (has-filesystem-resource?
@@ -193,13 +190,11 @@
        profile-name
        backend-kind
        (agent-sandbox-profile-resource-policy-filesystem-diagnostics
-        resource-policy))))))
+        resource-policy)))))))
 
-(def (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic-rows/rev (profile-name : :symbol)
-                                                                    (backend-kind : :symbol)
-                                                                    (diagnostics : :list)
-                                                                    (rows-rev : :list)) => :list
-  (if (null? diagnostics)
+(def (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic-rows/rev profile-name backend-kind diagnostics rows-rev)
+  (using ((profile-name : :symbol) (backend-kind : :symbol) (diagnostics :- :list) (rows-rev :- :list))
+    (if (null? diagnostics)
     rows-rev
     (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic-rows/rev
      profile-name
@@ -209,23 +204,20 @@
             profile-name
             backend-kind
             (car diagnostics))
-           rows-rev))))
+           rows-rev)))))
 
-(def (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic-rows (profile-name : :symbol)
-                                                               (backend-kind : :symbol)
-                                                               (diagnostics : :list))
-  (reverse
+(def (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic-rows profile-name backend-kind diagnostics)
+  (using ((profile-name : :symbol) (backend-kind : :symbol) (diagnostics : :list))
+    (reverse
    (agentic-ai-lab-sandbox-profile-policy-resource-diagnostic-rows/rev
     profile-name
     backend-kind
     diagnostics
-    '())))
+    '()))))
 
-(def (agentic-ai-lab-sandbox-profile-policy-durable-summary profile-policy
-                                                      (profile-name : :symbol)
-                                                      (backend-kind : :symbol)
-                                                      backend-ref) => :list
-  (let (durable-policy
+(def (agentic-ai-lab-sandbox-profile-policy-durable-summary profile-policy profile-name backend-kind backend-ref)
+  (using ((profile-name : :symbol) (backend-kind : :symbol))
+    (let (durable-policy
         (agentic-ai-lab-sandbox-profile-policy-durable-policy profile-policy))
     (if (agentic-ai-lab-durable-policy? durable-policy)
       (let (receipt
@@ -291,12 +283,11 @@
               profile-policy))
        (cons 'valid? #f)
        (cons 'diagnostic-count 1)
-       (cons 'runtime-executed #f)))))
+       (cons 'runtime-executed #f))))))
 
-(def (agentic-ai-lab-sandbox-profile-policy-durable-diagnostics (profile-name : :symbol)
-                                                          (backend-kind : :symbol)
-                                                          profile-policy) => :list
-  (let (durable-policy
+(def (agentic-ai-lab-sandbox-profile-policy-durable-diagnostics profile-name backend-kind profile-policy)
+  (using ((profile-name : :symbol) (backend-kind : :symbol))
+    (let (durable-policy
         (agentic-ai-lab-sandbox-profile-policy-durable-policy profile-policy))
     (cond
      ((not durable-policy)
@@ -343,7 +334,7 @@
              (cons 'diagnostics
                    (map agentic-ai-lab-durable-policy-diagnostic->alist
                         durable-diagnostics))
-             (cons 'recoverable? #t))))))))))
+             (cons 'recoverable? #t)))))))))))
 
 ;; agentic-ai-lab-sandbox-profile-policy-diagnostics
 ;;   : (-> Symbol Symbol PooSandboxBackendCapability PooSandboxProfilePolicy [Symbol] [POOObject])
@@ -392,13 +383,9 @@
        backend-kind
        profile-policy)))))
 
-(def (agentic-ai-lab-sandbox-profile-policy-required-capability-diagnostics/rev
-      (profile-name : :symbol)
-      (backend-kind : :symbol)
-      (backend-capability :~ agentic-ai-lab-sandbox-backend-capability?)
-      (required : :list)
-      (diagnostics-rev : :list)) => :list
-  (cond
+(def (agentic-ai-lab-sandbox-profile-policy-required-capability-diagnostics/rev profile-name backend-kind backend-capability required diagnostics-rev)
+  (using ((profile-name : :symbol) (backend-kind : :symbol) (backend-capability :~ agentic-ai-lab-sandbox-backend-capability?) (required :- :list) (diagnostics-rev :- :list))
+    (cond
    ((null? required) diagnostics-rev)
    ((agentic-ai-lab-sandbox-backend-capability-supports?
      backend-capability
@@ -429,20 +416,17 @@
          (agentic-ai-lab-sandbox-backend-capability/capabilities
           backend-capability))
         (recoverable? #t)))
-      diagnostics-rev)))))
+      diagnostics-rev))))))
 
-(def (agentic-ai-lab-sandbox-profile-policy-required-capability-diagnostics
-      (profile-name : :symbol)
-      (backend-kind : :symbol)
-      (backend-capability :~ agentic-ai-lab-sandbox-backend-capability?)
-      (required : :list))
-  (reverse
+(def (agentic-ai-lab-sandbox-profile-policy-required-capability-diagnostics profile-name backend-kind backend-capability required)
+  (using ((profile-name : :symbol) (backend-kind : :symbol) (backend-capability :~ agentic-ai-lab-sandbox-backend-capability?) (required : :list))
+    (reverse
    (agentic-ai-lab-sandbox-profile-policy-required-capability-diagnostics/rev
     profile-name
     backend-kind
     backend-capability
     required
-    '())))
+    '()))))
 
 ;;; Boundary: sandbox profile policy validation binds backend capabilities to
 ;;; inherited profile policy before runtime sandbox materialization.

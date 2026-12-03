@@ -58,27 +58,31 @@
       (let (count load-count)
         (mutex-unlock! lock)
         count))
-    (def (receipt (identity : :string) artifact (outcome : :symbol) load-receipt (failures-value : :list) (executed? : :boolean))
-      (let* ((artifact-ref (hash-get artifact-index identity))
+    (def (receipt identity artifact outcome load-receipt failures-value executed?)
+      (using ((identity : :string) (outcome : :symbol) (failures-value : :list) (executed? : :boolean))
+        (let* ((artifact-ref (hash-get artifact-index identity))
              (generation
               (if artifact-ref (.ref artifact-ref 'generation)
                   +agentic-ai-lab-standard-unknown-generation+)))
         (agentic-ai-lab-standard-materialization-receipt
          identity artifact outcome generation load-receipt failures-value
-         (current-load-count) executed?)))
-    (def (terminal-failure (identity : :string) (code : :symbol) detail (path : :list))
-      (agentic-ai-lab-standard-failure code identity detail path))
-    (def (publish-source! (cache-key : :string) source load-receipt (state : :symbol))
-      (mutex-lock! lock)
+         (current-load-count) executed?))))
+    (def (terminal-failure identity code detail path)
+      (using ((identity : :string) (code : :symbol) (path : :list))
+        (agentic-ai-lab-standard-failure code identity detail path)))
+    (def (publish-source! cache-key source load-receipt state)
+      (using ((cache-key : :string) (state : :symbol))
+        (mutex-lock! lock)
       (when source
         (hash-put! sources cache-key source))
       (hash-put! load-receipts cache-key load-receipt)
       (hash-put! source-states cache-key state)
       (condition-variable-broadcast! changed)
       (mutex-unlock! lock)
-      load-receipt)
-    (def (load-source-one (identity : :string))
-      (let loop ()
+      load-receipt))
+    (def (load-source-one identity)
+      (using (identity : :string)
+        (let loop ()
         (mutex-lock! lock)
         (let* ((artifact-ref (hash-get artifact-index identity))
                (cache-key (and artifact-ref (.ref artifact-ref 'cache-key)))
@@ -153,9 +157,10 @@
                             (.ref artifact-ref 'digest) 0 'failed
                             (list failure) #t)))
                      (publish-source!
-                      cache-key #f load-receipt 'failed)))))))))))
-    (def (publish-failure! (identity : :string) failure load-receipt)
-      (let* ((artifact-ref (hash-get artifact-index identity))
+                      cache-key #f load-receipt 'failed))))))))))))
+    (def (publish-failure! identity failure load-receipt)
+      (using (identity : :string)
+        (let* ((artifact-ref (hash-get artifact-index identity))
              (cache-key (and artifact-ref (.ref artifact-ref 'cache-key))))
       (mutex-lock! lock)
       (when cache-key
@@ -165,9 +170,10 @@
           (hash-put! load-receipts cache-key load-receipt)))
       (condition-variable-broadcast! changed)
       (mutex-unlock! lock)
-      (receipt identity #f 'failed load-receipt (list failure) #t)))
-    (def (load-one/unchecked (identity : :string) (path : :list))
-      (if (member identity path)
+      (receipt identity #f 'failed load-receipt (list failure) #t))))
+    (def (load-one/unchecked identity path)
+      (using ((identity : :string) (path : :list))
+        (if (member identity path)
         (receipt
          identity #f 'failed #f
          (list (terminal-failure
@@ -275,9 +281,10 @@
                                    identity 'standard-artifact-invalid
                                    "materializer result identity, digest, or representation mismatch"
                                    (reverse (cons identity path)))
-                                  load-receipt)))))))))))))))))
-    (def (load-one (identity : :string) (path : :list))
-      (if (member identity (active-materializations))
+                                  load-receipt))))))))))))))))))
+    (def (load-one identity path)
+      (using ((identity : :string) (path : :list))
+        (if (member identity (active-materializations))
         (receipt
          identity #f 'failed #f
          (list
@@ -286,9 +293,10 @@
            "materializer recursively requested its active artifact"
            (reverse (cons identity (active-materializations)))))
          #f)
-        (load-one/unchecked identity path)))
-    (def (evict-one! (identity : :string)) => :boolean
-      (mutex-lock! lock)
+        (load-one/unchecked identity path))))
+    (def (evict-one! identity)
+      (using (identity : :string)
+        (mutex-lock! lock)
       (let* ((artifact-ref (hash-get artifact-index identity))
              (cache-key (and artifact-ref (.ref artifact-ref 'cache-key)))
              (state (and cache-key (hash-get states cache-key)))
@@ -311,7 +319,7 @@
           #t)
          (else
           (mutex-unlock! lock)
-          #f))))
+          #f)))))
     (def (stats-value)
       (mutex-lock! lock)
       (let* ((load-count-value load-count)

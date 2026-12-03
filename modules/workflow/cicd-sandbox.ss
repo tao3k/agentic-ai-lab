@@ -22,15 +22,16 @@
 
 ;;; Profile refs are an inheritance surface, not graph edges. This collector
 ;;; flattens symbol refs and inline profile objects into runtime catalog names.
-(def (agentic-ai-lab-cicd-profile-refs/rev profile (refs-rev : :list))
-  (cond
+(def (agentic-ai-lab-cicd-profile-refs/rev profile refs-rev)
+  (using (refs-rev : :list)
+    (cond
    ((symbol? profile)
     (cons profile refs-rev))
    ((agentic-ai-lab-sandbox-profile? profile)
     (cons (agentic-ai-lab-sandbox-profile-name profile) refs-rev))
    ((and (pair? profile) (list? profile))
     (foldl agentic-ai-lab-cicd-profile-refs/rev refs-rev profile))
-   (else refs-rev)))
+   (else refs-rev))))
 
 ;;; Nested profile-ref lists preserve left-to-right inheritance order while
 ;;; flattening the runtime-facing catalog refs.
@@ -62,14 +63,13 @@
 ;;       ;; => ((handoff . required) (runtime . nono) (tail))
 ;;       ```
 ;;     %
-(def (agentic-ai-lab-cicd-profile-projection-values/rev (vals : :list) (results : :list))
-  (foldl cons results vals))
+(def (agentic-ai-lab-cicd-profile-projection-values/rev vals results)
+  (using ((vals : :list) (results : :list))
+    (foldl cons results vals)))
 
-(def (agentic-ai-lab-cicd-profile-projections/list-rev (projector : :procedure)
-                                                    (profiles : :list)
-                                                    profile-catalog
-                                                    (results : :list))
-  (cond
+(def (agentic-ai-lab-cicd-profile-projections/list-rev projector profiles profile-catalog results)
+  (using ((projector : :procedure) (profiles :- :list) (results :- :list))
+    (cond
    ((null? profiles) results)
    (else
     (agentic-ai-lab-cicd-profile-projections/list-rev
@@ -80,13 +80,11 @@
       projector
       (car profiles)
       profile-catalog
-      results)))))
+      results))))))
 
-(def (agentic-ai-lab-cicd-profile-projections/rev (projector : :procedure)
-                                            profile
-                                            profile-catalog
-                                            (results : :list))
-  (if (and (pair? profile) (list? profile))
+(def (agentic-ai-lab-cicd-profile-projections/rev projector profile profile-catalog results)
+  (using ((projector : :procedure) (results : :list))
+    (if (and (pair? profile) (list? profile))
     (agentic-ai-lab-cicd-profile-projections/list-rev
      projector
      profile
@@ -94,15 +92,16 @@
      results)
     (agentic-ai-lab-cicd-profile-projection-values/rev
      (projector profile profile-catalog)
-     results)))
+     results))))
 
-(def (agentic-ai-lab-cicd-profile-projections (projector : :procedure) profile profile-catalog)
-  (reverse
+(def (agentic-ai-lab-cicd-profile-projections projector profile profile-catalog)
+  (using (projector : :procedure)
+    (reverse
    (agentic-ai-lab-cicd-profile-projections/rev
     projector
     profile
     profile-catalog
-    '())))
+    '()))))
 
 (def (agentic-ai-lab-cicd-profile-runtime-summary-values profile profile-catalog) => :list
   (cond

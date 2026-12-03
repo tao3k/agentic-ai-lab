@@ -25,10 +25,11 @@
         admit-delegated-execution-fence
         parent-completion-admitted?)
 
-(def (dedup (lst : :list)) => :list
-  (reverse
+(def (dedup lst)
+  (using (lst : :list)
+    (reverse
    (foldl (lambda (x acc) (if (member x acc) acc (cons x acc)))
-          '() lst)))
+          '() lst))))
 
 (.def CapabilityEnvelope.
   kind: 'agentic-ai-lab.loop-engine.capability-envelope.v1
@@ -120,8 +121,9 @@
            (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.delegated-obligation-token.v1))
     #t #f))
 
-(def (fence-verdict (admitted? : :boolean) (reason : :symbol))
-  (.o (admitted?) (reason) (action-authorized? := #f)))
+(def (fence-verdict admitted? reason)
+  (using ((admitted? : :boolean) (reason : :symbol))
+    (.o (admitted?) (reason) (action-authorized? := #f))))
 
 ;;; Atomic TOCTOU Execution Fence (Slice 58 Lean theorems
 ;;; `revokedParentGrant_immediately_blocks_child_toctou`,

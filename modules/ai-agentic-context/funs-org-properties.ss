@@ -18,35 +18,40 @@
 ;; enclosing `OrgFile` / `OrgSection` finishes at `container-end`.
 (defstruct frame (kind start key value owned) final: #t)
 
-(def (frame-with-span (f : frame) (token : :symbol) span) => frame
-  (case token
+(def (frame-with-span f token span)
+  (using ((f : frame) (token : :symbol))
+    (case token
     ((PropertyKey) (make-frame (frame-kind f) (frame-start f) span (frame-value f) (frame-owned f)))
     ((PropertyValue) (make-frame (frame-kind f) (frame-start f) (frame-key f) span (frame-owned f)))
-    (else f)))
+    (else f))))
 
-(def (frame-prepend-owned (f : frame) (items : :list)) => frame
-  (make-frame (frame-kind f) (frame-start f) (frame-key f) (frame-value f)
-              (append items (frame-owned f))))
+(def (frame-prepend-owned f items)
+  (using ((f : frame) (items : :list))
+    (make-frame (frame-kind f) (frame-start f) (frame-key f) (frame-value f)
+              (append items (frame-owned f)))))
 
-(def (stack-with-property-span (stack : :list) (token : :symbol) span)
-  (let loop ((rest stack) (above '()))
+(def (stack-with-property-span stack token span)
+  (using ((stack : :list) (token : :symbol))
+    (let loop ((rest stack) (above '()))
     (cond
      ((null? rest) stack)
      ((eq? (frame-kind (car rest)) 'OrgNodeProperty)
       (foldl cons (cons (frame-with-span (car rest) token span) (cdr rest)) above))
-     (else (loop (cdr rest) (cons (car rest) above))))))
+     (else (loop (cdr rest) (cons (car rest) above)))))))
 
-(def (drawer-property? (f : frame) (enclosing : :list)) => :boolean
-  (if (and (eq? (frame-kind f) 'OrgNodeProperty)
+(def (drawer-property? f enclosing)
+  (using ((f : frame) (enclosing : :list))
+    (if (and (eq? (frame-kind f) 'OrgNodeProperty)
            (frame-key f)
            (pair? enclosing) (pair? (cdr enclosing))
            (eq? (frame-kind (car enclosing)) 'OrgPropertyDrawer)
            (memq (frame-kind (cadr enclosing)) '(OrgFile OrgSection)))
     #t
-    #f))
+    #f)))
 
-(def (drawer-property-frames (events : :list) (size : :fixnum))
-  (let loop ((events events) (stack '()) (offset 0) (roots 0) (ordinal 0) (completed '()))
+(def (drawer-property-frames events size)
+  (using ((events : :list) (size : :fixnum))
+    (let loop ((events events) (stack '()) (offset 0) (roots 0) (ordinal 0) (completed '()))
     (if (null? events)
       (begin
         (unless (and (= roots 1) (null? stack) (= offset size))
@@ -98,10 +103,11 @@
                  (loop (cdr events) enclosing offset roots ordinal (append released completed))))
               (else
                (loop (cdr events) enclosing offset roots ordinal completed)))))
-          (else (error "Unknown Orgize structural event")))))))
+          (else (error "Unknown Orgize structural event"))))))))
 
-(def (property-object (bytes : :u8vector) (entry : :list))
-  (with ([_ container-kind container-start container-end drawer-end f] entry)
+(def (property-object bytes entry)
+  (using ((bytes : :u8vector) (entry : :list))
+    (with ([_ container-kind container-start container-end drawer-end f] entry)
     (let* ((slice (lambda (span) (utf8->string (subu8vector bytes (car span) (cdr span)))))
            (key-span (frame-key f))
            (val-span (let (s (frame-value f)) (and s (< (car s) (cdr s)) s)))
@@ -113,7 +119,7 @@
            (value-end (and val-span (cdr val-span))))
       (.o (:: @ AiAgenticContextOrgProperty.)
           container-kind container-start container-end drawer-end
-          key key-start key-end value value-start value-end))))
+          key key-start key-end value value-start value-end)))))
 
 (def (agentic-ai-lab-ai-agentic-context-org-properties source) => :list
   (unless (string? source) (error "Org property projection requires source text"))

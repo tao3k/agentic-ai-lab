@@ -91,9 +91,10 @@
     #t
     #f))
 
-(def (agentic-ai-lab-session-communication-option (options : :list) (key : :symbol) default-value)
-  (let (entry (assoc key options))
-    (if entry (cdr entry) default-value)))
+(def (agentic-ai-lab-session-communication-option options key default-value)
+  (using ((options : :list) (key : :symbol))
+    (let (entry (assoc key options))
+    (if entry (cdr entry) default-value))))
 
 (def (agentic-ai-lab-session-communication-symbol-list? vals) => :boolean
   (if (and (list? vals)
@@ -101,8 +102,9 @@
     #t
     #f))
 
-(def (agentic-ai-lab-session-communication-durable-policy-ref (metadata : :list))
-  (let (durable-policy
+(def (agentic-ai-lab-session-communication-durable-policy-ref metadata)
+  (using (metadata : :list)
+    (let (durable-policy
         (agentic-ai-lab-session-communication-option metadata 'durable-policy #f))
     (cond
      ((agentic-ai-lab-durable-policy? durable-policy)
@@ -111,7 +113,7 @@
      (else
       (agentic-ai-lab-session-communication-option metadata
                                              'durable-policy-ref
-                                             #f)))))
+                                             #f))))))
 
 ;; : PooSessionCommunicationChannelReceiptRecordStruct
 (defstruct agentic-ai-lab-session-communication-channel-receipt-record

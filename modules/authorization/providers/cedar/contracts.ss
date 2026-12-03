@@ -36,8 +36,9 @@
  AuthorizationCapabilityContractGeneric
  CedarCapabilityContractMethods)
 
-(def (assessment->canonical (value :~ agentic-ai-lab-governance-assessment?)) => :list
-  (list (.ref value 'profile-identity)
+(def (assessment->canonical value)
+  (using (value :~ agentic-ai-lab-governance-assessment?)
+    (list (.ref value 'profile-identity)
         (.ref value 'model-identity)
         (map (lambda (threat)
                (list (.ref threat 'identity)
@@ -52,7 +53,7 @@
                      (.ref threat 'acceptance-authority)))
              (.ref value 'assessed-threats))
         (.ref value 'unresolved-threats)
-        (.ref value 'handoff-ready?)))
+        (.ref value 'handoff-ready?))))
 
 (def (agentic-ai-lab-governance-assessments-digest assessment-values) => :string
   (unless (and (pair? assessment-values)

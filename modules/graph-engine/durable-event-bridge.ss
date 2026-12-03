@@ -20,10 +20,11 @@
 (export work-snapshot->obligation-graph
         durable-journal-event->obligation-event)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
 (def (as-string v) => :string
   (cond

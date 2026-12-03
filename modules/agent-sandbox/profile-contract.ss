@@ -47,11 +47,9 @@
 (def AgenticAILabSandboxProfileListType
   (yuanxu-contract-value-type 'List list? 'List))
 
-(def (agentic-ai-lab-sandbox-profile-slot (key : :symbol)
-                                          (slot : :symbol)
-                                          (value-type :~ object?)
-                                          (metadata : :list))
-  (yuanxu-contract-slot key slot value-type #t metadata))
+(def (agentic-ai-lab-sandbox-profile-slot key slot value-type metadata)
+  (using ((key : :symbol) (slot : :symbol) (value-type :~ object?) (metadata : :list))
+    (yuanxu-contract-slot key slot value-type #t metadata)))
 
 (def +agentic-ai-lab-sandbox-profile-slots+
   (list

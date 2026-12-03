@@ -6,18 +6,22 @@
         "semantic/orgize-interface.ss")
 (export org-agenda-occurrences)
 
-(def (field record (key : :string)) (org-source-element-field record key))
-(def (part record (key : :string))
-  (let (values (field record key))
-    (and (pair? values) (null? (cdr values)) (string->number (car values)))))
+(def (field record key) (using (key : :string)
+    (org-source-element-field record key)))
+(def (part record key)
+  (using (key : :string)
+    (let (values (field record key))
+    (and (pair? values) (null? (cdr values)) (string->number (car values))))))
 
 ;; Orgize owns parsing. Convert its single local timestamp with the host's
 ;; admitted offset. Ambiguous, recurring and date-only entries stay unarmed.
-(def (due timestamp (offset : :integer))
-  (let ((year (part timestamp "year")) (month (part timestamp "month"))
+(def (due timestamp offset)
+  (using (offset : :integer)
+    (let ((year (part timestamp "year")) (month (part timestamp "month"))
         (day (part timestamp "day")) (hour (part timestamp "hour"))
         (minute (part timestamp "minute")))
-    (def (leaps (y : :fixnum)) (- (+ (quotient y 4) (quotient y 400)) (quotient y 100)))
+    (def (leaps y) (using (y : :fixnum)
+        (- (+ (quotient y 4) (quotient y 400)) (quotient y 100))))
     (and (not (field timestamp "repeater")) (not (field timestamp "range-separator"))
          (not (field timestamp "time-range-separator")) (not (field timestamp "delay"))
          (andmap exact-integer? (list year month day hour minute))
@@ -31,7 +35,7 @@
                 (- (+ (* 86400 (+ (* (- year 1970) 365)
                                    (- (leaps (- year 1)) (leaps 1969)) before-month (- day 1)))
                       (* 3600 hour) (* 60 minute))
-                   (* 60 offset)))))))
+                   (* 60 offset))))))))
 
 (def (org-agenda-occurrences source (offset : :integer))
   (let* ((graph (org-source-element-graph source))

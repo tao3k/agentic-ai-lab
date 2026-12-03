@@ -16,15 +16,17 @@
 
 (def (text? value) => :boolean (if (and (string? value) (> (string-length value) 0)) #t #f))
 (def (texts? value) => :boolean (if (and (list? value) (every text? value)) #t #f))
-(def (slots? value (names : :list)) => :boolean
-  (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f))
-(def (common? value (tag : :symbol) (names : :list)) => :boolean
-  (if (and (slots? value (append '(kind identity semantic-digest) names))
+(def (slots? value names)
+  (using (names : :list)
+    (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f)))
+(def (common? value tag names)
+  (using ((tag : :symbol) (names : :list))
+    (if (and (slots? value (append '(kind identity semantic-digest) names))
            (eq? (.ref value 'kind) tag)
            (every text? (map (lambda (name) (.ref value name))
                              (append '(identity semantic-digest) names))))
     #t
-    #f))
+    #f)))
 
 (def (retrieval-shape? value) => :boolean
   (common? value 'poo-flow.temporal-causality.evidence-retrieval

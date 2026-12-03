@@ -55,8 +55,9 @@
 
 ;;; Profile refs preserve first declaration order. Later duplicates do not
 ;;; change the runtime handoff order.
-(def (agentic-ai-lab-user-loop-engine-values/tail (vals : :list) (tail : :list))
-  (foldr cons tail vals))
+(def (agentic-ai-lab-user-loop-engine-values/tail vals tail)
+  (using ((vals : :list) (tail : :list))
+    (foldr cons tail vals)))
 
 (def (agentic-ai-lab-user-loop-engine-profile-ref-add value (refs : :list))
   (if (and value
@@ -178,21 +179,20 @@
 
 ;;; Invalid runtime summaries stay reportable facts. They are not filtered out
 ;;; of the intent because doctor and handoff agreement need the validation rows.
-(def (agentic-ai-lab-user-loop-engine-invalid-sandbox-runtime-summaries (summaries : :list))
-  (filter agentic-ai-lab-user-loop-engine-invalid-sandbox-runtime-summary?
-          summaries))
+(def (agentic-ai-lab-user-loop-engine-invalid-sandbox-runtime-summaries summaries)
+  (using (summaries : :list)
+    (filter agentic-ai-lab-user-loop-engine-invalid-sandbox-runtime-summary?
+          summaries)))
 
-(def (agentic-ai-lab-user-loop-engine-invalid-sandbox-runtime-summary? (summary : :list)) => :boolean
-  (not (agentic-ai-lab-user-loop-engine-intent-ref summary 'valid? #f)))
+(def (agentic-ai-lab-user-loop-engine-invalid-sandbox-runtime-summary? summary)
+  (using (summary : :list)
+    (not (agentic-ai-lab-user-loop-engine-intent-ref summary 'valid? #f))))
 
 ;;; Agreement diagnostics are aggregate rows so presentation and Testing Policy
 ;;; can report one actionable sandbox issue per loop intent, not one per mount.
-(def (agentic-ai-lab-user-loop-engine-sandbox-handoff-agreement-diagnostics
-      (refs : :list)
-      (runtime-summaries : :list)
-      (handoff-summaries : :list)
-      (unresolved-refs : :list))
-  (let ((invalid-runtime-summaries
+(def (agentic-ai-lab-user-loop-engine-sandbox-handoff-agreement-diagnostics refs runtime-summaries handoff-summaries unresolved-refs)
+  (using ((refs : :list) (runtime-summaries : :list) (handoff-summaries : :list) (unresolved-refs : :list))
+    (let ((invalid-runtime-summaries
          (agentic-ai-lab-user-loop-engine-invalid-sandbox-runtime-summaries
           runtime-summaries)))
     (append
@@ -222,7 +222,7 @@
               (cons 'unresolved-profile-ref-count
                     (length unresolved-refs))
               (cons 'invalid-runtime-summary-count
-                    (length invalid-runtime-summaries))))))))
+                    (length invalid-runtime-summaries)))))))))
 
 ;;; The agreement is the stable loop-engine view over sandbox readiness. It is
 ;;; report-only and total; invalid profiles become diagnostics instead of throws.

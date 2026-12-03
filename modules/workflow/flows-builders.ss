@@ -37,23 +37,27 @@
 
 ;;; Workflow options stay alist-shaped so this composition layer can pass
 ;;; caller metadata through without owning Docker or Store schema validation.
-(def (workflow-option (options : :list) (key : :symbol) default)
-  (let (entry (workflow-option-entry options key))
+(def (workflow-option options key default)
+  (using ((options : :list) (key : :symbol))
+    (let (entry (workflow-option-entry options key))
     (if entry
       (workflow-option-entry-value entry)
-      default)))
+      default))))
 
-(def (workflow-option-entry (options : :list) (key : :symbol))
-  (assoc key options))
+(def (workflow-option-entry options key)
+  (using ((options : :list) (key : :symbol))
+    (assoc key options)))
 
-(def (workflow-option-entry-value (entry : :pair))
-  (cdr entry))
+(def (workflow-option-entry-value entry)
+  (using (entry : :pair)
+    (cdr entry)))
 
 ;;; Boundary:
 ;;; - Option filtering keeps control callbacks out of exported descriptor metadata.
 ;;; - Metadata remains inert data for runtime manifests.
-(def (workflow-options-without/rev (options : :list) (key : :symbol) (result-rev : :list))
-  (cond
+(def (workflow-options-without/rev options key result-rev)
+  (using ((options :- :list) (key : :symbol) (result-rev :- :list))
+    (cond
    ((null? options) result-rev)
    ((workflow-option-entry-key? (car options) key)
     (workflow-options-without/rev (cdr options) key result-rev))
@@ -61,16 +65,19 @@
     (workflow-options-without/rev
      (cdr options)
      key
-     (cons (car options) result-rev)))))
+     (cons (car options) result-rev))))))
 
-(def (workflow-options-without (options : :list) (key : :symbol))
-  (reverse (workflow-options-without/rev options key '())))
+(def (workflow-options-without options key)
+  (using ((options : :list) (key : :symbol))
+    (reverse (workflow-options-without/rev options key '()))))
 
-(def (workflow-values/tail (vals : :list) (tail : :list))
-  (foldr cons tail vals))
+(def (workflow-values/tail vals tail)
+  (using ((vals : :list) (tail : :list))
+    (foldr cons tail vals)))
 
-(def (workflow-option-entry-key? (entry : :pair) (key : :symbol)) => :boolean
-  (eq? (car entry) key))
+(def (workflow-option-entry-key? entry key)
+  (using ((entry : :pair) (key : :symbol))
+    (eq? (car entry) key)))
 
 ;;; Boundary:
 ;;; - Runtime manifests are argv-shaped, so every projected value becomes text.
@@ -262,11 +269,12 @@
 ;;; Boundary: workflow envelope ref is the policy-visible edge for workflow
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (workflow-envelope-ref (envelope : :list) (key : :symbol) default)
-  (let (entry (workflow-option-entry envelope key))
+(def (workflow-envelope-ref envelope key default)
+  (using ((envelope : :list) (key : :symbol))
+    (let (entry (workflow-option-entry envelope key))
     (if entry
       (workflow-option-entry-value entry)
-      default)))
+      default))))
 
 ;;; Boundary:
 ;;; - The descriptor is inert until materialized by runtime-adapter code.

@@ -7,8 +7,9 @@
         (only-in :gerbil-ascent/program/syntax ascent)
         (only-in :gerbil-ascent/program/api gerbil-ascent-evaluate-program))
 (export d2-review)
-(def (project-review (objects : :list) (slots : :list)) => :list
-  (map (lambda (value) (map (lambda (slot) (.ref value slot)) slots)) objects))
+(def (project-review objects slots)
+  (using ((objects : :list) (slots : :list))
+    (map (lambda (value) (map (lambda (slot) (.ref value slot)) slots)) objects)))
 (def (d2-review input)
   (gerbil-ascent-evaluate-program
    (ascent

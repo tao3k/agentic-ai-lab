@@ -127,16 +127,18 @@
             (and (base-guard dag resume-plan journal-state)
                  (not (opt-ref journal-state 'recovery-required? #f))))))))
 
-(def (find-cycle-nodes (unique-ids : :list) (node-map :~ hash-table?) (dep-map :~ hash-table?)) => :list
+(def (find-cycle-nodes unique-ids node-map dep-map)
   ;; Pure Tarjan SCC (O(V+E)): returns nodes in any SCC of size > 1 or self-loop.
-  (let ((index-counter 0)
+  (using ((unique-ids : :list) (node-map :~ hash-table?) (dep-map :~ hash-table?))
+    (let ((index-counter 0)
         (indices (make-hash-table-eq))
         (lowlinks (make-hash-table-eq))
         (on-stack (make-hash-table-eq))
         (stack '())
         (cycle-set (make-hash-table-eq)))
-    (def (strongconnect (v :- :symbol))
-      (hash-put! indices v index-counter)
+    (def (strongconnect v)
+      (using (v :- :symbol)
+        (hash-put! indices v index-counter)
       (hash-put! lowlinks v index-counter)
       (set! index-counter (+ index-counter 1))
       (set! stack (cons v stack))
@@ -162,13 +164,13 @@
               (if (eq? w v)
                 (when (> (length next-comp) 1)
                   (for-each (lambda (m) (hash-put! cycle-set m #t)) next-comp))
-                (pop-loop next-comp)))))))
+                (pop-loop next-comp))))))))
     (for-each
      (lambda (v)
        (unless (hash-key? indices v)
          (strongconnect v)))
      unique-ids)
-    (filter (lambda (v) (hash-get cycle-set v)) unique-ids)))
+    (filter (lambda (v) (hash-get cycle-set v)) unique-ids))))
 
 (def (funflow-dag? value) => :boolean
   (if (and (object? value)
@@ -176,8 +178,9 @@
            (eq? (.ref value 'kind) 'agentic-ai-lab.funflow.dag.v1))
     #t #f))
 
-(def (topological-order (names : :list) (dep-map :~ hash-table?)) => :list
-  (let ((indeg (make-hash-table-eq))
+(def (topological-order names dep-map)
+  (using ((names : :list) (dep-map :~ hash-table?))
+    (let ((indeg (make-hash-table-eq))
         (dependents (make-hash-table-eq)))
     (for-each (lambda (n) (hash-put! indeg n 0)) names)
     (for-each
@@ -202,7 +205,7 @@
                      (hash-put! indeg child next)
                      (= next 0)))
                  (reverse (hash-ref dependents curr '())))))
-          (loop (append rest unlocked) (cons curr acc)))))))
+          (loop (append rest unlocked) (cons curr acc))))))))
 
 (def (funflow-dag-build nodes strategy: (strategy DurableGovernedStrategy.))
   (let* ((node-list (if (list? nodes) nodes (error "funflow-dag-build expects node list" nodes)))
@@ -297,8 +300,9 @@
             invalid-finalizers: inv-fin-val
             cycle-nodes: cyc-val)))))
 
-(def (raw-cas-hit? (node :~ object?) (fp : :string) completed-cas-table) => :boolean
-  (if (and completed-cas-table
+(def (raw-cas-hit? node fp completed-cas-table)
+  (using ((node :~ object?) (fp : :string))
+    (if (and completed-cas-table
            (let ((id (.ref node 'id)))
              (cond
               ((hash-table? completed-cas-table)
@@ -308,7 +312,7 @@
                (let ((entry (assq id completed-cas-table)))
                  (and entry (equal? (cdr entry) fp))))
               (else #f))))
-    #t #f))
+    #t #f)))
 
 (def (idempotency-committed? idem-key idempotency-commits) => :boolean
   (if (and (string? idem-key)
@@ -324,8 +328,9 @@
 ;; - PureCAS.: settled by plain CAS fingerprint hit.
 ;; - VerifiedEpistemic.: requires plain CAS hit + endorsement on live cut + zero premise drift.
 ;; - FencedEffect.: NEVER bypassed by plain CAS hit; requires authoritative idempotency commit receipt.
-(def (cas-hit? (node :~ object?) (fp : :string) completed-cas-table (idempotency-commits : :t := #f) (context : :t := (.o))) => :boolean
-  (let ((eff-kind (opt-ref (opt-ref node 'effect-class PureCAS.) 'effect-kind 'pure-cas)))
+(def (cas-hit? node fp completed-cas-table (idempotency-commits #f) (context (.o)))
+  (using ((node :~ object?) (fp : :string) (idempotency-commits : :t) (context : :t))
+    (let ((eff-kind (opt-ref (opt-ref node 'effect-class PureCAS.) 'effect-kind 'pure-cas)))
     (case eff-kind
       ((pure-cas)
        (raw-cas-hit? node fp completed-cas-table))
@@ -338,13 +343,14 @@
          #t #f))
       ((fenced-effect)
        (idempotency-committed? (opt-ref node 'idempotency-key #f) idempotency-commits))
-      (else #f))))
+      (else #f)))))
 
-(def (node-settled? (node :~ object?) (fp : :string) completed-cas-table (idempotency-commits : :t := #f) (context : :t := (.o))) => :boolean
-  (if (or (and (eq? (.ref node 'status) 'done)
+(def (node-settled? node fp completed-cas-table (idempotency-commits #f) (context (.o)))
+  (using ((node :~ object?) (fp : :string) (idempotency-commits : :t) (context : :t))
+    (if (or (and (eq? (.ref node 'status) 'done)
                (.ref node 'checklists-done?))
           (cas-hit? node fp completed-cas-table idempotency-commits context))
-    #t #f))
+    #t #f)))
 
 (def (funflow-resume-plan dag
                           completed-cas-table: (completed-cas-table #f)

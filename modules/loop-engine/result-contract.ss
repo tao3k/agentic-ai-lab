@@ -17,19 +17,19 @@
 
 ;;; Result-contract diagnostics use the same alist receipt style as module
 ;;; doctor output, but they stay local to loop-engine handoff validation.
-(def (agentic-ai-lab-user-loop-engine-result-contract-diagnostic (code : :symbol)
-                                                           (target : :symbol)
-                                                           detail)
-  (yuanxu-product-field-rows
+(def (agentic-ai-lab-user-loop-engine-result-contract-diagnostic code target detail)
+  (using ((code : :symbol) (target : :symbol))
+    (yuanxu-product-field-rows
    (severity 'error)
    (code code)
    (target target)
-   (detail detail)))
+   (detail detail))))
 
 ;;; Role contracts must be symbols because they are schema ids, not inline
 ;;; schemas. Inline schema payloads belong in a later schema registry layer.
-(def (agentic-ai-lab-user-loop-engine-result-contract-role-diagnostics (role : :symbol) (contract : :list)) => :list
-  (let (value (agentic-ai-lab-user-loop-engine-intent-ref contract role #f))
+(def (agentic-ai-lab-user-loop-engine-result-contract-role-diagnostics role contract)
+  (using ((role : :symbol) (contract : :list))
+    (let (value (agentic-ai-lab-user-loop-engine-intent-ref contract role #f))
     (if (symbol? value)
       '()
       (list
@@ -38,13 +38,13 @@
         role
         (yuanxu-product-field-rows
          (expected 'symbol)
-         (value value)))))))
+         (value value))))))))
 
 ;;; Role scanning preserves the canonical role order so diagnostics remain
 ;;; deterministic for agents comparing receipts.
-(def (agentic-ai-lab-user-loop-engine-result-contract-roles-diagnostics (roles : :list)
-                                                                  (contract : :list))
-  (cond
+(def (agentic-ai-lab-user-loop-engine-result-contract-roles-diagnostics roles contract)
+  (using ((roles :- :list) (contract :- :list))
+    (cond
    ((null? roles) '())
    (else
     (yuanxu-product-rows/tail
@@ -53,7 +53,7 @@
       contract)
      (agentic-ai-lab-user-loop-engine-result-contract-roles-diagnostics
       (cdr roles)
-      contract)))))
+      contract))))))
 
 ;;; Required fields are checked as a flat symbol list to keep the user DSL
 ;;; compact and prevent nested payloads from masquerading as field names.
@@ -65,8 +65,9 @@
 
 ;;; Required fields must be non-empty because an empty structured result is not
 ;;; useful to downstream agents judging a governor or human-audit decision.
-(def (agentic-ai-lab-user-loop-engine-result-required-fields-diagnostics (contract : :list)) => :list
-  (let (fields (agentic-ai-lab-user-loop-engine-intent-ref
+(def (agentic-ai-lab-user-loop-engine-result-required-fields-diagnostics contract)
+  (using (contract : :list)
+    (let (fields (agentic-ai-lab-user-loop-engine-intent-ref
                 contract
                 'required-fields
                 '()))
@@ -78,12 +79,13 @@
         'required-fields
         (yuanxu-product-field-rows
          (expected '(non-empty-list-of-symbols))
-         (value fields)))))))
+         (value fields))))))))
 
 ;;; Format is a symbolic protocol selector. The runtime may interpret it later,
 ;;; but Scheme only validates that agents cannot replace it with nested data.
-(def (agentic-ai-lab-user-loop-engine-result-format-diagnostics (contract : :list)) => :list
-  (let (format (agentic-ai-lab-user-loop-engine-intent-ref
+(def (agentic-ai-lab-user-loop-engine-result-format-diagnostics contract)
+  (using (contract : :list)
+    (let (format (agentic-ai-lab-user-loop-engine-intent-ref
                 contract
                 'format
                 #f))
@@ -95,7 +97,7 @@
         'format
         (yuanxu-product-field-rows
          (expected 'symbol)
-         (value format)))))))
+         (value format))))))))
 
 ;;; Validation is intentionally structural. It validates the control-plane
 ;;; receipt shape that agents edit, not the future backend result payload.

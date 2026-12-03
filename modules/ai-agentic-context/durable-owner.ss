@@ -120,26 +120,30 @@
   (def closed? #f)
   (def live-retry-handoffs (make-hash-table))
 
-  (def (verify-input! (id : :string) payload)
-    (let (old (journal-input journal id))
+  (def (verify-input! id payload)
+    (using (id : :string)
+      (let (old (journal-input journal id))
       (when (and old (not (equal? (journal-pack (.ref old 'payload)) (journal-pack payload))))
-        (error "Durable command identity substitution"))))
+        (error "Durable command identity substitution")))))
 
-  (def (require-command! intent (operation-value : :symbol))
+  (def (require-command! intent operation-value)
     ;; All controls use the existing inbox/transaction identity. A closure
     ;; cannot substitute a different operation or body after input admission.
-    (unless (and active-input (journal-active? journal)
+    (using (operation-value : :symbol)
+      (unless (and active-input (journal-active? journal)
                  (eq? (.ref intent 'kind) 'context.durable-command.v1)
                  (eq? (.ref intent 'operation) operation-value)
                  (equal? (journal-pack active-input) (journal-pack intent)))
       (error "Control change requires its exact active durable command"))
     ;; The caller may still hold mutable strings in its command object. Once
     ;; validated, consume only the detached inbox copy owned by this adapter.
-    active-input)
+    active-input))
 
-  (def (workspace-key (id : :string)) => :string (string-append "workspace-effect:" id))
-  (def (workspace-state (id : :string))
-    (or (journal-get journal (workspace-key id)) (error "Unknown retained workspace effect" id)))
+  (def (workspace-key id) (using (id : :string)
+      (string-append "workspace-effect:" id)))
+  (def (workspace-state id)
+    (using (id : :string)
+      (or (journal-get journal (workspace-key id)) (error "Unknown retained workspace effect" id))))
   (def (workspace-assess! value)
     (let* ((intent (.ref value 'intent)) (id (.ref intent 'identity))
            (body (.ref intent 'body)) (attempt-value (.ref body 'attempt)) (effect (.ref body 'effect))

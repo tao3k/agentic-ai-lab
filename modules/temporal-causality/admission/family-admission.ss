@@ -22,8 +22,9 @@
         agentic-ai-lab-temporal-family-admit agentic-ai-lab-temporal-family-admission-replay)
 
 (def (text? v) => :boolean (if (and (string? v) (< 0 (string-length v) 129)) #t #f))
-(def (slots? v (names : :list)) => :boolean
-  (if (and (object? v) (every (lambda (s) (.slot? v s)) names)) #t #f))
+(def (slots? v names)
+  (using (names : :list)
+    (if (and (object? v) (every (lambda (s) (.slot? v s)) names)) #t #f)))
 (def metadata '(identity authority-identity subject-identity scope-identity
                        cut-digest projection-digest policy-identity generation))
 (def (snapshot-shape? v) => :boolean

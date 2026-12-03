@@ -209,10 +209,11 @@
 
 ;;; Descriptor access deliberately stays dynamic because the POO object carries
 ;;; policy defaults and per-call overrides through the same `.ref` path.
-(def (nono-c-binding-descriptor-slot descriptor (slot : :symbol) default)
-  (if (nono-c-binding-descriptor? descriptor)
+(def (nono-c-binding-descriptor-slot descriptor slot default)
+  (using (slot : :symbol)
+    (if (nono-c-binding-descriptor? descriptor)
     (.ref descriptor slot)
-    default))
+    default)))
 
 ;; : (-> NonoCBindingDescriptor Symbol)
 (def (nono-c-binding-descriptor-name descriptor)
@@ -354,13 +355,14 @@
 
 ;;; Mode lookup is descriptor-scoped so tests and runtime bridges can override
 ;;; constants for a regenerated header while sharing projection code.
-(def (nono-c-binding-mode-info (modes : :list) scheme-name)
-  (if (null? modes)
+(def (nono-c-binding-mode-info modes scheme-name)
+  (using (modes :- :list)
+    (if (null? modes)
     #f
     (let (mode (car modes))
       (if (eq? (agent-sandbox-alist-ref mode 'scheme #f) scheme-name)
         mode
-        (nono-c-binding-mode-info (cdr modes) scheme-name)))))
+        (nono-c-binding-mode-info (cdr modes) scheme-name))))))
 
 ;;; Public access-mode lookup defaults through the descriptor constructor and
 ;;; returns the exact C constant/value pair projected for filesystem policy.

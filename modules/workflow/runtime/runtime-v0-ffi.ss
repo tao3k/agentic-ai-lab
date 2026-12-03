@@ -45,9 +45,10 @@
 
 (def (contract-abi-version) +contract-abi-version+)
 
-(def (capability->json (capability :~ object?))
-  (hash (name (.ref capability 'name))
-        (bit (.ref capability 'bit))))
+(def (capability->json capability)
+  (using (capability :~ object?)
+    (hash (name (.ref capability 'name))
+        (bit (.ref capability 'bit)))))
 
 (def (contract-descriptor-payload)
   (let (schema +agentic-ai-lab-runtime-v0-abi-schema+)
@@ -74,23 +75,27 @@
           (call-with-output-string
            (lambda (port) (display-exception exception port)))))))
 
-(def (json-required (object :~ hash-table?) (field : :string))
-  (if (hash-key? object field)
+(def (json-required object field)
+  (using ((object :~ hash-table?) (field : :string))
+    (if (hash-key? object field)
     (hash-get object field)
-    (error "missing runtime contract field" field)))
+    (error "missing runtime contract field" field))))
 
-(def (json-symbol (object :~ hash-table?) (field : :string))
-  (string->symbol (json-required object field)))
+(def (json-symbol object field)
+  (using ((object :~ hash-table?) (field : :string))
+    (string->symbol (json-required object field))))
 
-(def (json-list (object :~ hash-table?) (field : :string))
-  (let (value (json-required object field))
+(def (json-list object field)
+  (using ((object :~ hash-table?) (field : :string))
+    (let (value (json-required object field))
     (cond
      ((list? value) value)
      ((vector? value) (vector->list value))
-     (else (error "runtime contract field must be an array" field)))))
+     (else (error "runtime contract field must be an array" field))))))
 
-(def (json-symbol-list (object :~ hash-table?) (field : :string))
-  (map string->symbol (json-list object field)))
+(def (json-symbol-list object field)
+  (using ((object :~ hash-table?) (field : :string))
+    (map string->symbol (json-list object field))))
 
 (def (runtime-identity->json value)
   (cond
@@ -98,8 +103,9 @@
    ((string? value) value)
    (else (error "runtime contract identity must be a symbol or string" value))))
 
-(def (source-query-receipt<-json (object :~ hash-table?))
-  (agentic-ai-lab-runtime-language-source-query-receipt
+(def (source-query-receipt<-json object)
+  (using (object :~ hash-table?)
+    (agentic-ai-lab-runtime-language-source-query-receipt
    (json-required object "source-language")
    (json-required object "source-content-id")
    (json-required object "source-version")
@@ -110,7 +116,7 @@
    (json-list object "selected-node-identities")
    (json-symbol object "representation")
    (json-required object "provenance-root")
-   (json-required object "result-digest")))
+   (json-required object "result-digest"))))
 
 ;;; This transport projection deliberately constructs the canonical Query
 ;;; object.  Runtime v0 owns the byte boundary; Query owns the semantic shape.
@@ -146,8 +152,9 @@
    (json-required object "result-count")
    (json-required object "complete")))
 
-(def (admission-receipt<-json (object :~ hash-table?))
-  (agentic-ai-lab-runtime-language-admission-receipt
+(def (admission-receipt<-json object)
+  (using (object :~ hash-table?)
+    (agentic-ai-lab-runtime-language-admission-receipt
    (source-query-receipt<-json
     (json-required object "source-query-receipt"))
    (json-required object "contract-id")
@@ -157,10 +164,11 @@
    (json-required object "target-language")
    (hash-get object "normalized-semantic-digest")
    (json-symbol object "admission-outcome")
-   (json-symbol-list object "failure-codes")))
+   (json-symbol-list object "failure-codes"))))
 
-(def (artifact-projection-receipt<-json (object :~ hash-table?))
-  (agentic-ai-lab-contract-artifact-projection-receipt
+(def (artifact-projection-receipt<-json object)
+  (using (object :~ hash-table?)
+    (agentic-ai-lab-contract-artifact-projection-receipt
    (json-required object "projection-id")
    (json-required object "contract-id")
    (json-required object "contract-version")
@@ -169,14 +177,15 @@
    (json-required object "projector-version")
    (json-symbol object "artifact-kind")
    (json-required object "artifact-id")
-   (json-required object "output-digest")))
+   (json-required object "output-digest"))))
 
-(def (validation-result (contract : :string) (failures : :list))
-  (json->string
+(def (validation-result contract failures)
+  (using ((contract : :string) (failures : :list))
+    (json->string
    (hash (schema +runtime-validation-schema+)
          (contract contract)
          (valid (null? failures))
-         (failures (list->vector (map symbol->string failures))))))
+         (failures (list->vector (map symbol->string failures)))))))
 
 (def (contract-validate-payload (contract : :string) (payload : :string))
   (when (> (string-length payload) +runtime-max-input-bytes+)

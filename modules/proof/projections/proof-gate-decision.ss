@@ -13,17 +13,19 @@
         agentic-ai-lab-proof-gate-decision-rejection-reasons
         agentic-ai-lab-langgraph-user-interface-proof-gate-decision)
 
-(def (agentic-ai-lab-proof-gate-wire-rejection-reason (source : :symbol) (wire : :list))
-  (if (agentic-ai-lab-proof-fact-ref 'accepted? wire)
+(def (agentic-ai-lab-proof-gate-wire-rejection-reason source wire)
+  (using ((source : :symbol) (wire : :list))
+    (if (agentic-ai-lab-proof-fact-ref 'accepted? wire)
     #f
     (list (cons 'source source)
           (cons 'fact-schema (agentic-ai-lab-proof-fact-ref 'fact-schema wire))
           (cons 'fact-id (agentic-ai-lab-proof-fact-ref 'fact-id wire))
           (cons 'rejection-rule
-                (agentic-ai-lab-proof-fact-ref 'rejection-rule wire)))))
+                (agentic-ai-lab-proof-fact-ref 'rejection-rule wire))))))
 
-(def (agentic-ai-lab-proof-gate-runtime-boundary-rejection-reason (bundle : :list))
-  (if (agentic-ai-lab-proof-fact-ref 'runtime-boundary-ok? bundle)
+(def (agentic-ai-lab-proof-gate-runtime-boundary-rejection-reason bundle)
+  (using (bundle : :list)
+    (if (agentic-ai-lab-proof-fact-ref 'runtime-boundary-ok? bundle)
     #f
     (list (cons 'source 'runtime-boundary)
           (cons 'fact-schema 'agentic-ai-lab.proof.control-plane.handoff)
@@ -31,15 +33,17 @@
                 (agentic-ai-lab-proof-fact-ref
                  'fact-id
                  (agentic-ai-lab-proof-fact-ref 'handoff bundle)))
-          (cons 'rejection-rule 'runtime-boundary-rejected))))
+          (cons 'rejection-rule 'runtime-boundary-rejected)))))
 
-(def (agentic-ai-lab-proof-gate-cons-reason reason (reasons : :list))
-  (if reason
+(def (agentic-ai-lab-proof-gate-cons-reason reason reasons)
+  (using (reasons : :list)
+    (if reason
     (cons reason reasons)
-    reasons))
+    reasons)))
 
-(def (agentic-ai-lab-proof-gate-bundle-rejection-reasons (bundle : :list))
-  (reverse
+(def (agentic-ai-lab-proof-gate-bundle-rejection-reasons bundle)
+  (using (bundle : :list)
+    (reverse
    (agentic-ai-lab-proof-gate-cons-reason
     (agentic-ai-lab-proof-gate-runtime-boundary-rejection-reason bundle)
     (agentic-ai-lab-proof-gate-cons-reason
@@ -54,7 +58,7 @@
        (agentic-ai-lab-proof-gate-wire-rejection-reason
         'composition
         (agentic-ai-lab-proof-fact-ref 'composition bundle))
-       '()))))))
+       '())))))))
 
 (def (agentic-ai-lab-proof-gate-bundle->decision (bundle : :list)) => :list
   (let ((accepted? (agentic-ai-lab-proof-fact-ref 'accepted? bundle))

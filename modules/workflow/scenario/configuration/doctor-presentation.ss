@@ -58,56 +58,64 @@
                 (agentic-ai-lab-module-import-profile-summary import-value)))))
 
 ;;; Boundary: import graph is a per-module projection, not a resolver action.
-(def (agentic-ai-lab-module-import-graph-entry (module :~ object?))
-  (cons (agentic-ai-lab-module-name module)
+(def (agentic-ai-lab-module-import-graph-entry module)
+  (using (module :~ object?)
+    (cons (agentic-ai-lab-module-name module)
         (map agentic-ai-lab-module-import-summary
-             (yuanxu-module-imports module))))
+             (yuanxu-module-imports module)))))
 
 ;;; Boundary: full import graph keeps named imports unresolved for doctor visibility.
-(def (agentic-ai-lab-module-import-graph (modules : :list))
-  (map agentic-ai-lab-module-import-graph-entry modules))
+(def (agentic-ai-lab-module-import-graph modules)
+  (using (modules : :list)
+    (map agentic-ai-lab-module-import-graph-entry modules)))
 
 ;;; Boundary: contribution summary counts descriptor payloads without interpreting them.
-(def (agentic-ai-lab-module-contribution-summary (module :~ object?)) => :list
-  (list (cons 'module (agentic-ai-lab-module-name module))
+(def (agentic-ai-lab-module-contribution-summary module)
+  (using (module :~ object?)
+    (list (cons 'module (agentic-ai-lab-module-name module))
         (cons 'import-count (length (yuanxu-module-imports module)))
         (cons 'task-count (length (agentic-ai-lab-module-task-descriptors module)))
         (cons 'flow-count (length (agentic-ai-lab-module-flow-descriptors module)))
         (cons 'option-count (length (agentic-ai-lab-module-option-names module)))
         (cons 'extension-count (length (agentic-ai-lab-module-extensions module)))
         (cons 'script-count (length (agentic-ai-lab-module-scripts module)))
-        (cons 'hook-count (length (agentic-ai-lab-module-hooks module)))))
+        (cons 'hook-count (length (agentic-ai-lab-module-hooks module))))))
 
 ;;; Boundary: contribution summaries are intentionally shallow for CLI-sized output.
-(def (agentic-ai-lab-module-contribution-summaries (modules : :list))
-  (map agentic-ai-lab-module-contribution-summary modules))
+(def (agentic-ai-lab-module-contribution-summaries modules)
+  (using (modules : :list)
+    (map agentic-ai-lab-module-contribution-summary modules)))
 
 ;;; Boundary: loader status is a presentation signal, not a strict-load action.
-(def (agentic-ai-lab-module-load-receipts-all-loaded? (receipts : :list)) => :boolean
-  (cond
+(def (agentic-ai-lab-module-load-receipts-all-loaded? receipts)
+  (using (receipts :- :list)
+    (cond
    ((null? receipts) #t)
    ((.get (car receipts) loaded?)
     (agentic-ai-lab-module-load-receipts-all-loaded? (cdr receipts)))
-   (else #f)))
+   (else #f))))
 
 ;;; Boundary: missing count is derived from receipts without inspecting sources.
-(def (agentic-ai-lab-module-load-receipts-missing-count (receipts : :list))
-  (cond
+(def (agentic-ai-lab-module-load-receipts-missing-count receipts)
+  (using (receipts :- :list)
+    (cond
    ((null? receipts) 0)
    ((.get (car receipts) loaded?)
     (agentic-ai-lab-module-load-receipts-missing-count (cdr receipts)))
    (else
-    (+ 1 (agentic-ai-lab-module-load-receipts-missing-count (cdr receipts))))))
+    (+ 1 (agentic-ai-lab-module-load-receipts-missing-count (cdr receipts)))))))
 
 ;;; Boundary: empty source lists are distinct from failed source loads.
-(def (agentic-ai-lab-module-load-status (source-refs : :list) (receipts : :list)) => :symbol
-  (cond
+(def (agentic-ai-lab-module-load-status source-refs receipts)
+  (using ((source-refs : :list) (receipts : :list))
+    (cond
    ((null? source-refs) 'empty)
    ((agentic-ai-lab-module-load-receipts-all-loaded? receipts) 'ok)
-   (else 'error)))
+   (else 'error))))
 
 ;;; Boundary: root doctor presentation is the shared data projection for both callers.
-(def (agentic-ai-lab-module-root-doctor-presentation (root-module :~ object?))
+(def (agentic-ai-lab-module-root-doctor-presentation root-module)
+    (using (root-module :~ object?)
     (.o kind: agentic-ai-lab-module-doctor-presentation-kind
         config: root-module
         evaluation: (agentic-ai-lab-module-evaluate config)
@@ -132,7 +140,7 @@
         runtime-parses-scheme-source: #f
         scheme-manufactures-runtime-handlers: #f
         runtime-executed: #f
-        replayable: #t))
+        replayable: #t)))
 
 ;;; Boundary: value-catalog doctor mirrors system presentation root selection.
 ;;; Intent: callers can inspect already-built module values without invoking source loaders.
@@ -147,14 +155,15 @@
   agenticAiLabModuleDoctorPresentation)
 
 ;;; Boundary: source doctor ignores failed loads here because receipts retain failures.
-(def (agentic-ai-lab-module-loaded-modules-from-receipts (receipts : :list))
-  (cond
+(def (agentic-ai-lab-module-loaded-modules-from-receipts receipts)
+  (using (receipts :- :list)
+    (cond
    ((null? receipts) '())
    ((.get (car receipts) loaded?)
     (cons (.get (car receipts) module)
           (agentic-ai-lab-module-loaded-modules-from-receipts (cdr receipts))))
    (else
-    (agentic-ai-lab-module-loaded-modules-from-receipts (cdr receipts)))))
+    (agentic-ai-lab-module-loaded-modules-from-receipts (cdr receipts))))))
 
 ;;; Boundary: source doctor surfaces loader evidence before descriptor diagnostics.
 (def (agenticAiLabModuleSourceDoctorPresentation (backends : :list) (source-refs : :list))

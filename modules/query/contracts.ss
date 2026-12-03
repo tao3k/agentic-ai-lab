@@ -38,8 +38,9 @@
    "sha256:"
    (hex-encode (sha256 (string->utf8 (agentic-ai-lab-query->gql query))))))
 
-(def (candidate-evidence-present? candidate (requirement : :symbol)) => :boolean
-  (if (case requirement
+(def (candidate-evidence-present? candidate requirement)
+  (using (requirement : :symbol)
+    (if (case requirement
         ((source-content-identity)
          (> (string-length (.ref candidate 'source-content-identity)) 0))
         ((provenance-root)
@@ -47,7 +48,7 @@
         ((result-digest)
          (> (string-length (.ref candidate 'result-digest)) 0))
         (else #f))
-    #t #f))
+    #t #f)))
 
 (def (agentic-ai-lab-query-bind-execution-receipt/default
       provider query admission candidate)

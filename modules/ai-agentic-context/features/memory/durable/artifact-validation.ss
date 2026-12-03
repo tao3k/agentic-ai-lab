@@ -61,8 +61,9 @@
   transparent: #t
   final: #t)
 
-(def (agentic-ai-lab-durable-artifact-policy-receipt-ref receipt (field : :symbol))
-  (if (agentic-ai-lab-durable-artifact-policy-receipt-record? receipt)
+(def (agentic-ai-lab-durable-artifact-policy-receipt-ref receipt field)
+  (using (field : :symbol)
+    (if (agentic-ai-lab-durable-artifact-policy-receipt-record? receipt)
     (case field
       ((artifact-policy-receipt-kind)
        (agentic-ai-lab-durable-artifact-policy-receipt-record-artifact-policy-receipt-kind receipt))
@@ -99,7 +100,7 @@
       ((source)
        (agentic-ai-lab-durable-artifact-policy-receipt-record-source receipt))
       (else #f))
-    (.ref receipt field)))
+    (.ref receipt field))))
 
 (def +agentic-ai-lab-durable-artifact-lifecycle-states+
   '(created
@@ -128,10 +129,11 @@
     #t
     #f))
 
-(def (agentic-ai-lab-artifact-diagnostic (diagnostics : :list) ok? (code : :symbol))
-  (if ok?
+(def (agentic-ai-lab-artifact-diagnostic diagnostics ok? code)
+  (using ((diagnostics : :list) (code : :symbol))
+    (if ok?
     diagnostics
-    (cons code diagnostics)))
+    (cons code diagnostics))))
 
 (def (agentic-ai-lab-durable-artifact-lifecycle-state-valid? state) => :boolean
   (if (agentic-ai-lab-artifact-list-has?
@@ -140,21 +142,9 @@
     #t
     #f))
 
-(def (agentic-ai-lab-durable-artifact-policy-receipt/direct
-      (artifact-id-value : :symbol)
-      (profile-name-value : :symbol)
-      (database-name-value : :symbol)
-      (valid-value : :boolean)
-      (scope-contained-value : :boolean)
-      (storage-supported-value : :boolean)
-      (analysis-supported-value : :boolean)
-      (publish-gated-value : :boolean)
-      (retention-supported-value : :boolean)
-      (lifecycle-state-valid-value : :boolean)
-      (database-storage-supported-value : :boolean)
-      (database-capability-satisfied-value : :boolean)
-      (diagnostics-value : :list)) => agentic-ai-lab-durable-artifact-policy-receipt-record
-  (make-agentic-ai-lab-durable-artifact-policy-receipt-record
+(def (agentic-ai-lab-durable-artifact-policy-receipt/direct artifact-id-value profile-name-value database-name-value valid-value scope-contained-value storage-supported-value analysis-supported-value publish-gated-value retention-supported-value lifecycle-state-valid-value database-storage-supported-value database-capability-satisfied-value diagnostics-value)
+  (using ((artifact-id-value : :symbol) (profile-name-value : :symbol) (database-name-value : :symbol) (valid-value : :boolean) (scope-contained-value : :boolean) (storage-supported-value : :boolean) (analysis-supported-value : :boolean) (publish-gated-value : :boolean) (retention-supported-value : :boolean) (lifecycle-state-valid-value : :boolean) (database-storage-supported-value : :boolean) (database-capability-satisfied-value : :boolean) (diagnostics-value : :list))
+    (make-agentic-ai-lab-durable-artifact-policy-receipt-record
    +agentic-ai-lab-durable-artifact-policy-receipt-kind+
    +agentic-ai-lab-durable-artifact-policy-receipt-schema+
    artifact-id-value
@@ -171,7 +161,7 @@
    database-capability-satisfied-value
    diagnostics-value
    #f
-   'agentic-ai-lab.durable.artifact.policy))
+   'agentic-ai-lab.durable.artifact.policy)))
 
 ;;; Boundary: artifact validation is the durable policy gate between POO
 ;;; profile objects and downstream artifact/database runtime handoff.

@@ -44,14 +44,15 @@
 ;;; Boundary: user config sandbox profile catalog add is the policy-visible
 ;;; edge for sandbox, module-system behavior, keeping validation, lookup, or
 ;;; projection responsibilities centralized for callers.
-(def (agentic-ai-lab-user-config-sandbox-profile-catalog/add (selected-modules : :list))
-  (cond
+(def (agentic-ai-lab-user-config-sandbox-profile-catalog/add selected-modules)
+  (using (selected-modules :- :list)
+    (cond
    ((null? selected-modules) '())
    (else
     (append
      (agentic-ai-lab-user-module-selection-sandbox-profiles (car selected-modules))
      (agentic-ai-lab-user-config-sandbox-profile-catalog/add
-      (cdr selected-modules))))))
+      (cdr selected-modules)))))))
 
 ;;; The catalog includes selected module config first, then upstream defaults.
 ;;; This lets project/session profiles override names while keeping built-ins

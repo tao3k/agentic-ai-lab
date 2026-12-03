@@ -18,8 +18,9 @@
         agentic-ai-lab-session-poo-configs->rows
         agentic-ai-lab-session-poo-config-flags)
 
-(def (agentic-ai-lab-session-config-rows/tail (rows : :list) (tail : :list)) => :list
-  (append rows tail))
+(def (agentic-ai-lab-session-config-rows/tail rows tail)
+  (using ((rows : :list) (tail : :list))
+    (append rows tail)))
 
 (def +agentic-ai-lab-session-config-kind+ 'agentic-ai-lab.session.config)
 

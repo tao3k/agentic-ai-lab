@@ -28,27 +28,31 @@
 (export agentic-ai-lab-ai-agentic-context-ast-auto-repair
         agentic-ai-lab-ai-agentic-context-repair-org)
 
-(def (utf8-slice (bytes :- :u8vector) (start :- :fixnum) (end :- :fixnum)) => :string
-  (utf8->string (subu8vector bytes start end)))
+(def (utf8-slice bytes start end)
+  (using ((bytes :- :u8vector) (start :- :fixnum) (end :- :fixnum))
+    (utf8->string (subu8vector bytes start end))))
 
-(def (opt-ref opts (key : :symbol) default)
-  (if (and (object? opts) (.slot? opts key))
+(def (opt-ref opts key default)
+  (using (key : :symbol)
+    (if (and (object? opts) (.slot? opts key))
     (.ref opts key)
-    default))
+    default)))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 4. Two-Stage Org Repair Pipeline (~90% AST Auto-Repair + ~10% Flash Request)
 ;;; ---------------------------------------------------------------------------
 
-(def (headline-line? (trimmed : :string)) => :boolean
-  (if (and (> (string-length trimmed) 0)
+(def (headline-line? trimmed)
+  (using (trimmed : :string)
+    (if (and (> (string-length trimmed) 0)
            (char=? (string-ref trimmed 0) #\*))
-    #t #f))
+    #t #f)))
 
-(def (normalize-headline-line (line : :string) fixes-box) => :string
+(def (normalize-headline-line line fixes-box)
   ;; 1) Ensure space after leading `*+` (`*TODO Title` -> `* TODO Title`)
   ;; 2) Ensure trailing `:` on malformed end tag (`* Title :ATTACH` -> `* Title :ATTACH:`)
-  (let* ((len (string-length line))
+  (using (line : :string)
+    (let* ((len (string-length line))
          (stars-end (let loop ((i 0))
                       (if (and (< i len) (char=? (string-ref line i) #\*))
                         (loop (+ i 1)) i)))
@@ -80,11 +84,12 @@
       (begin
         (set-box! fixes-box (cons 'normalized-headline-tag-colon (unbox fixes-box)))
         (string-append trimmed-end ":"))
-      step1)))
+      step1))))
 
-(def (normalize-checkbox-line (line : :string) fixes-box) => :string
+(def (normalize-checkbox-line line fixes-box)
   ;; Normalizes `-[x] foo`, `- [x] foo`, `- [] foo` -> `- [X] foo`, `- [ ] foo`
-  (let* ((len (string-length line))
+  (using (line : :string)
+    (let* ((len (string-length line))
          (indent-end (let loop ((i 0))
                        (if (and (< i len) (char=? (string-ref line i) #\space))
                          (loop (+ i 1)) i)))
@@ -105,10 +110,11 @@
              (tail (string-trim (substring rest (+ rb 1) (string-length rest)))))
         (set-box! fixes-box (cons 'normalized-checkbox-token (unbox fixes-box)))
         (string-append indent "- [ ] " tail)))
-     (else line))))
+     (else line)))))
 
-(def (recompute-all-cookies (org-text : :string) fixes-box) => :string
-  (let* ((bytes (string->utf8 org-text))
+(def (recompute-all-cookies org-text fixes-box)
+  (using (org-text : :string)
+    (let* ((bytes (string->utf8 org-text))
          (view (org-source-element-graph org-text))
          (records (list-sort (lambda (a b) (< (.ref a 'start) (.ref b 'start)))
                              (org-element-graph-records view)))
@@ -156,7 +162,7 @@
                                   (utf8-slice cbytes (.ref cookie 'end)
                                               (u8vector-length cbytes)))))))))
        org-text
-       (reverse cookies)))))
+       (reverse cookies))))))
 
 (def (agentic-ai-lab-ai-agentic-context-ast-auto-repair
       raw-org-text (defaults #f))
@@ -293,8 +299,9 @@
                   (cons (if open-drawer line (normalize-checkbox-line line fixes-box))
                         out)))))))))
 
-(def (evaluate-inline-org-contracts (org-text : :string)) => :list
-  (let* ((view (org-source-element-graph org-text))
+(def (evaluate-inline-org-contracts org-text)
+  (using (org-text : :string)
+    (let* ((view (org-source-element-graph org-text))
          (defs (org-source-contract-definitions view))
          (failures '()))
     (for-each
@@ -316,7 +323,7 @@
                 (set! failures (cons (.o assertionId message fixHint) failures)))))
           results)))
      defs)
-    (reverse failures)))
+    (reverse failures))))
 
 (def (agentic-ai-lab-ai-agentic-context-repair-org
       source-id generation raw-org-text

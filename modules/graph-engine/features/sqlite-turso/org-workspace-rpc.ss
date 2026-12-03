@@ -52,40 +52,45 @@
 ;;; Fail-Closed JSON Wire Decoders (Lean 4 Slice 67 Section 1)
 ;;; ---------------------------------------------------------------------------
 
-(def (parse-json-object-file (path : :string))
-  (let* ((raw (read-file-string path))
+(def (parse-json-object-file path)
+  (using (path : :string)
+    (let* ((raw (read-file-string path))
          (parsed (parameterize ((current-json-read-options (make-JSONReadOptions object-as-hash: #t)))
                    (string->json raw))))
     (unless (hash-table? parsed)
       (error "Org-Context JSON request root must be a JSON object" path))
-    parsed))
+    parsed)))
 
-(def (json-req-string (tbl :~ hash-table?) (key : :string)) => :string
-  (let ((v (hash-get tbl key)))
+(def (json-req-string tbl key)
+  (using ((tbl :~ hash-table?) (key : :string))
+    (let ((v (hash-get tbl key)))
     (unless (and (string? v) (not (string-empty? (string-trim v))))
       (error "Missing or invalid required non-empty JSON string field" key v))
-    (using (v : :string) v)))
+    (using (v : :string) v))))
 
-(def (json-opt-string (tbl :~ hash-table?) (key : :string) (default : :string))
-  (let ((v (hash-get tbl key)))
+(def (json-opt-string tbl key default)
+  (using ((tbl :~ hash-table?) (key : :string) (default : :string))
+    (let ((v (hash-get tbl key)))
     (cond
      ((not v) default)
      ((string? v) (using (v : :string) v))
-     (else (error "Invalid optional JSON string field" key v)))))
+     (else (error "Invalid optional JSON string field" key v))))))
 
-(def (json-opt-fixnum (tbl :~ hash-table?) (key : :string) (default : :fixnum))
-  (let ((v (hash-get tbl key)))
+(def (json-opt-fixnum tbl key default)
+  (using ((tbl :~ hash-table?) (key : :string) (default : :fixnum))
+    (let ((v (hash-get tbl key)))
     (cond
      ((not v) default)
      ((fixnum? v) (fx+ v 0))
-     (else (error "Invalid optional JSON integer field" key v)))))
+     (else (error "Invalid optional JSON integer field" key v))))))
 
-(def (json-opt-string-list (tbl :~ hash-table?) (key : :string))
-  (let ((v (hash-get tbl key)))
+(def (json-opt-string-list tbl key)
+  (using ((tbl :~ hash-table?) (key : :string))
+    (let ((v (hash-get tbl key)))
     (cond
      ((not v) '())
      ((and (list? v) (every string? v)) v)
-     (else (error "Invalid JSON string list field" key v)))))
+     (else (error "Invalid JSON string list field" key v))))))
 
 ;;; Strict Fail-Closed trust-role decoder (Lean 4 Slice 67 Section 1).
 ;;; Unknown roles NEVER silently default to any authority tier!
@@ -168,15 +173,17 @@
      (else
       (error "Unknown org-edit JSON op rejected fail-closed" op)))))
 
-(def (decode-json-evidence-list (tbl :~ hash-table?))
-  (let ((raw (hash-get tbl "evidence")))
+(def (decode-json-evidence-list tbl)
+  (using (tbl :~ hash-table?)
+    (let ((raw (hash-get tbl "evidence")))
     (cond
      ((not raw) '())
      ((list? raw) (map decode-json-evidence-fact raw))
-     (else (error "JSON evidence field must be a list" raw)))))
+     (else (error "JSON evidence field must be a list" raw))))))
 
-(def (decode-json-drill-downs (tbl :~ hash-table?))
-  (let (raw (hash-get tbl "drill_downs"))
+(def (decode-json-drill-downs tbl)
+  (using (tbl :~ hash-table?)
+    (let (raw (hash-get tbl "drill_downs"))
     (cond
      ((not raw) '())
      ((hash-table? raw)
@@ -191,10 +198,11 @@
            (set! pairs (cons (cons (string-trim k) (fx+ v 0)) pairs)))
          raw)
         (list-sort (lambda (a b) (string<? (car a) (car b))) pairs)))
-     (else (error "JSON drill_downs field must be a JSON object mapping node_id -> 0..3" raw)))))
+     (else (error "JSON drill_downs field must be a JSON object mapping node_id -> 0..3" raw))))))
 
-(def (decode-json-opt-viewer-actor (tbl :~ hash-table?))
-  (let (v (hash-get tbl "viewer_actor_id"))
+(def (decode-json-opt-viewer-actor tbl)
+  (using (tbl :~ hash-table?)
+    (let (v (hash-get tbl "viewer_actor_id"))
     (cond
      ((not v) #f)
      ((string? v)
@@ -202,24 +210,27 @@
         (if (string-empty? s)
           (error "JSON viewer_actor_id must be non-empty string or null" v)
           (using (s : :string) s))))
-     (else (error "Invalid JSON viewer_actor_id field" v)))))
+     (else (error "Invalid JSON viewer_actor_id field" v))))))
 
-(def (decode-json-opt-max-disclosed-bytes (tbl :~ hash-table?))
-  (let (v (hash-get tbl "max_disclosed_bytes"))
+(def (decode-json-opt-max-disclosed-bytes tbl)
+  (using (tbl :~ hash-table?)
+    (let (v (hash-get tbl "max_disclosed_bytes"))
     (cond
      ((not v) #f)
      ((and (fixnum? v) (fx> v 0)) (fx+ v 0))
-     (else (error "Invalid JSON max_disclosed_bytes field (expected positive integer or null)" v)))))
+     (else (error "Invalid JSON max_disclosed_bytes field (expected positive integer or null)" v))))))
 
-(def (decode-json-opt-fixnum (tbl :~ hash-table?) (key : :string))
-  (let (v (hash-get tbl key))
+(def (decode-json-opt-fixnum tbl key)
+  (using ((tbl :~ hash-table?) (key : :string))
+    (let (v (hash-get tbl key))
     (cond
      ((not v) #f)
      ((fixnum? v) (fx+ v 0))
-     (else (error "Invalid optional JSON fixnum field" key v)))))
+     (else (error "Invalid optional JSON fixnum field" key v))))))
 
-(def (decode-json-opt-nonempty-string (tbl :~ hash-table?) (key : :string))
-  (let (v (hash-get tbl key))
+(def (decode-json-opt-nonempty-string tbl key)
+  (using ((tbl :~ hash-table?) (key : :string))
+    (let (v (hash-get tbl key))
     (cond
      ((not v) #f)
      ((string? v)
@@ -227,18 +238,20 @@
         (if (string-empty? s)
           (error "Invalid optional non-empty JSON string field" key v)
           (using (s : :string) s))))
-     (else (error "Invalid optional JSON string field" key v)))))
+     (else (error "Invalid optional JSON string field" key v))))))
 
-(def (decode-json-ledger-mode (tbl :~ hash-table?))
-  (let (v (hash-get tbl "ledger_mode"))
+(def (decode-json-ledger-mode tbl)
+  (using (tbl :~ hash-table?)
+    (let (v (hash-get tbl "ledger_mode"))
     (cond
      ((not v) 'inline)
      ((equal? v "inline") 'inline)
      ((equal? v "journal") 'journal)
-     (else (error "Unknown ledger_mode in JSON request (expected \"inline\" or \"journal\")" v)))))
+     (else (error "Unknown ledger_mode in JSON request (expected \"inline\" or \"journal\")" v))))))
 
-(def (decode-json-bitemporal-mutations (tbl :~ hash-table?))
-  (let (raw (hash-get tbl "bitemporal_mutations"))
+(def (decode-json-bitemporal-mutations tbl)
+  (using (tbl :~ hash-table?)
+    (let (raw (hash-get tbl "bitemporal_mutations"))
     (cond
      ((not raw) '())
      ((list? raw)
@@ -254,16 +267,18 @@
                  (error "bitemporal_mutations entry requires integer valid_time and knowledge_time" mid vt kt))
                (make-org-bitemporal-mutation mid subj (fx+ vt 0) (fx+ kt 0) clock-domain: dom)))
            raw))
-     (else (error "JSON bitemporal_mutations field must be a list" raw)))))
+     (else (error "JSON bitemporal_mutations field must be a list" raw))))))
 
-(def (decode-json-edit-ops-list (tbl :~ hash-table?)) => :list
-  (let ((raw (hash-get tbl "edit_ops")))
+(def (decode-json-edit-ops-list tbl)
+  (using (tbl :~ hash-table?)
+    (let ((raw (hash-get tbl "edit_ops")))
     (unless (list? raw)
       (error "JSON edit_ops field must be a list" raw))
-    (map decode-json-org-edit-op raw)))
+    (map decode-json-org-edit-op raw))))
 
-(def (make-cli-host-actor (task-id : :string) (worktree : :string) (fencing-epoch : :fixnum))
-  (let* ((env (make-capability-envelope
+(def (make-cli-host-actor task-id worktree fencing-epoch)
+  (using ((task-id : :string) (worktree : :string) (fencing-epoch : :fixnum))
+    (let* ((env (make-capability-envelope
                task-id
                allowed-caps: '(context-read repo-scan verify-build)
                denied-caps: '(host-egress)
@@ -281,21 +296,23 @@
                                     kv-prefix-digest: (string-append "sha256:cli:" task-id))))
     (make-task-actor task-id trunk '(scope/cli-host)
                      title: task-id worktree: worktree
-                     scope-mode: 'project fencing-epoch: fencing-epoch)))
+                     scope-mode: 'project fencing-epoch: fencing-epoch))))
 
-(def (make-cli-cedar-and-nono (actor-id : :string) (entry-path : :string))
-  (values (make-graph-cedar-handoff
+(def (make-cli-cedar-and-nono actor-id entry-path)
+  (using ((actor-id : :string) (entry-path : :string))
+    (values (make-graph-cedar-handoff
            (string-append "pol/cli:" actor-id)
            "permit(principal, action, resource);"
            (string-append "trunk:" actor-id ":" entry-path))
-          (admit-graph-nono-sandbox has-untrusted-input?: #f has-private-data?: #f)))
+          (admit-graph-nono-sandbox has-untrusted-input?: #f has-private-data?: #f))))
 
-(def (parse-json-object-string (raw : :string))
-  (let ((parsed (parameterize ((current-json-read-options (make-JSONReadOptions object-as-hash: #t)))
+(def (parse-json-object-string raw)
+  (using (raw : :string)
+    (let ((parsed (parameterize ((current-json-read-options (make-JSONReadOptions object-as-hash: #t)))
                   (string->json raw))))
     (unless (hash-table? parsed)
       (error "Org-Context JSON payload must be a JSON object"))
-    parsed))
+    parsed)))
 
 (def (dispatch-json-mutation-request
       cmd
@@ -456,8 +473,9 @@
    (else
     (error "Unsupported JSON mutation command" cmd))))
 
-(def (encode-rpc-frame req-id (cmd : :string) (exit-code : :fixnum) (ok? : :boolean) result-obj) => :string
-  (encode-host-json
+(def (encode-rpc-frame req-id cmd exit-code ok? result-obj)
+  (using ((cmd : :string) (exit-code : :fixnum) (ok? : :boolean))
+    (encode-host-json
    (list->hash-table
     (list (cons "schema" "agentic-ai-lab.graph-engine.org-host-rpc-response.v1")
           (cons "id" req-id)
@@ -465,7 +483,7 @@
           (cons "exit_code" exit-code)
           (cons "ok" ok?)
           (cons "result" result-obj)
-          (cons "action_authorized" #f)))))
+          (cons "action_authorized" #f))))))
 
 ;;; Handles ONE JSON-Lines RPC request string in a persistent warm host session
 ;;; (Lean 4 Slice 68 + Slice 69: strict request-ID correlation, per-request fault

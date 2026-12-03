@@ -78,11 +78,13 @@
               (cons (agentic-ai-lab-user-loop-engine-agent-judge-role row)
                     (agentic-ai-lab-user-loop-engine-agent-judge-value tail))))))
 
-(def (agentic-ai-lab-user-loop-engine-agent-judge-role (row : :pair))
-  (car row))
+(def (agentic-ai-lab-user-loop-engine-agent-judge-role row)
+  (using (row : :pair)
+    (car row)))
 
-(def (agentic-ai-lab-user-loop-engine-agent-judge-tail (row : :pair))
-  (cdr row))
+(def (agentic-ai-lab-user-loop-engine-agent-judge-tail row)
+  (using (row : :pair)
+    (cdr row)))
 
 ;;; Boundary: user loop engine agent judge value is the policy-visible edge for
 ;;; module-system, loop behavior, keeping validation, lookup, or projection

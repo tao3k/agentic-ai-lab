@@ -338,11 +338,12 @@
 (def FlowOperationsContract
   (.cc ObjectContract. identity: 'funflow/operations responsibilities: FlowOperationTypes))
 
-(def (flow-derived-name (base : :symbol) (suffix : :symbol)) => :symbol
-  (string->symbol
+(def (flow-derived-name base suffix)
+  (using ((base : :symbol) (suffix : :symbol))
+    (string->symbol
    (string-append (symbol->string base)
                   "-"
-                  (symbol->string suffix))))
+                  (symbol->string suffix)))))
 
 (def (flow-empty? (flow :~ flow?)) => :boolean
   (null? (flow-steps flow)))
@@ -369,11 +370,12 @@
 ;;; Boundary: steps contain branch predicate is the policy-visible edge for
 ;;; core behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (steps-contain-branch? (steps : :list)) => :boolean
-  (cond
+(def (steps-contain-branch? steps)
+  (using (steps :- :list)
+    (cond
    ((null? steps) #f)
    ((branch-step? (car steps)) #t)
-   (else (steps-contain-branch? (cdr steps)))))
+   (else (steps-contain-branch? (cdr steps))))))
 
 ;;; Boundary:
 ;;; - Descriptor selection is a declaration classifier, not an executor.

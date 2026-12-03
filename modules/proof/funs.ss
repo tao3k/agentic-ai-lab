@@ -25,8 +25,9 @@
      (string->utf8
       (call-with-output-string (lambda (port) (write value port))))))))
 
-(def (proof-index (items : :list) (identity-slot : :symbol) (label : :symbol))
-  (let (index (make-hash-table))
+(def (proof-index items identity-slot label)
+  (using ((items : :list) (identity-slot : :symbol) (label : :symbol))
+    (let (index (make-hash-table))
     (for-each
      (lambda (value)
        (let (identity (.ref value identity-slot))
@@ -34,7 +35,7 @@
            (error "duplicate Proof identity" label identity))
          (hash-put! index identity value)))
      items)
-    index))
+    index)))
 
 (def (agentic-ai-lab-proof-artifact-index artifacts)
   (unless (every agentic-ai-lab-proof-artifact? artifacts)

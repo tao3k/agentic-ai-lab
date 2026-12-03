@@ -14,14 +14,16 @@
 ;;; Boundary: user loop engine policy extension optional row is the policy-
 ;;; visible edge for module-system, loop behavior, keeping validation, lookup,
 ;;; or projection responsibilities centralized for callers.
-(def (agentic-ai-lab-user-loop-engine-policy-extension-optional-row (key : :symbol) value) => :list
-  (if value (list (cons key value)) '()))
+(def (agentic-ai-lab-user-loop-engine-policy-extension-optional-row key value)
+  (using (key : :symbol)
+    (if value (list (cons key value)) '())))
 
 ;;; Boundary: user loop engine policy extension optional list row is the
 ;;; policy-visible edge for module-system, loop behavior, keeping validation,
 ;;; lookup, or projection responsibilities centralized for callers.
-(def (agentic-ai-lab-user-loop-engine-policy-extension-optional-list-row (key : :symbol) value) => :list
-  (if (null? value) '() (list (cons key value))))
+(def (agentic-ai-lab-user-loop-engine-policy-extension-optional-list-row key value)
+  (using (key : :symbol)
+    (if (null? value) '() (list (cons key value)))))
 
 ;;; This slot table is the projection whitelist for all concrete policy
 ;;; extension families. Adding a new receipt field means adding it here and to
@@ -49,8 +51,9 @@
     auto-merge
     max-attempts))
 
-(def (agentic-ai-lab-user-loop-engine-policy-extension-list-slot? (slot : :symbol)) => :boolean
-  (if (or (eq? slot 'priority)
+(def (agentic-ai-lab-user-loop-engine-policy-extension-list-slot? slot)
+  (using (slot : :symbol)
+    (if (or (eq? slot 'priority)
           (eq? slot 'state-files)
           (eq? slot 'run-log-schema)
           (eq? slot 'metric-keys)
@@ -61,15 +64,13 @@
           (eq? slot 'allowlist-paths)
           (eq? slot 'human-gates)
           (eq? slot 'connector-scopes))
-    #t #f))
+    #t #f)))
 
 ;;; Slot dispatch is grouped by contract family so concrete extensions can
 ;;; compose the same validator surface without duplicating per-family code.
-(def (agentic-ai-lab-user-loop-engine-require-policy-extension-slot
-      policy-extension
-      (slot : :symbol)
-      value)
-  (cond
+(def (agentic-ai-lab-user-loop-engine-require-policy-extension-slot policy-extension slot value)
+  (using (slot : :symbol)
+    (cond
    ((or (eq? slot 'priority)
         (eq? slot 'metric-keys)
         (eq? slot 'slow-signals)
@@ -115,15 +116,14 @@
      slot
      value))
    (else
-    (error "unknown loop-engine policy-extension projection slot" slot))))
+    (error "unknown loop-engine policy-extension projection slot" slot)))))
 
 ;;; Boundary: user loop engine policy extension slot to row is the policy-
 ;;; visible edge for module-system, loop behavior, keeping validation, lookup,
 ;;; or projection responsibilities centralized for callers.
-(def (agentic-ai-lab-user-loop-engine-policy-extension-slot->row
-      policy-extension
-      (slot : :symbol)) => :list
-  (if (.slot? policy-extension slot)
+(def (agentic-ai-lab-user-loop-engine-policy-extension-slot->row policy-extension slot)
+  (using (slot : :symbol)
+    (if (.slot? policy-extension slot)
     (let (value (.ref policy-extension slot))
       (agentic-ai-lab-user-loop-engine-require-policy-extension-slot
        policy-extension
@@ -136,15 +136,14 @@
         (agentic-ai-lab-user-loop-engine-policy-extension-optional-row
          slot
          value)))
-    '()))
+    '())))
 
 ;;; Boundary: user loop engine policy extension slots to rows is the policy-
 ;;; visible edge for module-system, loop behavior, keeping validation, lookup,
 ;;; or projection responsibilities centralized for callers.
-(def (agentic-ai-lab-user-loop-engine-policy-extension-slots->rows
-      policy-extension
-      (slots : :list))
-  (cond
+(def (agentic-ai-lab-user-loop-engine-policy-extension-slots->rows policy-extension slots)
+  (using (slots :- :list)
+    (cond
    ((null? slots) '())
    ((pair? slots)
     (append
@@ -154,7 +153,7 @@
      (agentic-ai-lab-user-loop-engine-policy-extension-slots->rows
       policy-extension
       (cdr slots))))
-   (else '())))
+   (else '()))))
 
 ;;; Receipt lowering is intentionally generic: Scheme preserves POO extension
 ;;; inheritance, while Marlin only receives typed report-only receipt rows.

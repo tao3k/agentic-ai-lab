@@ -393,8 +393,9 @@
   (filter (lambda (s) (not (string-empty? s)))
           (map string-trim (string-split raw #\,))))
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key)) (.ref obj key) default))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key)) (.ref obj key) default)))
 
 ;;; All-or-nothing multi-worktree concurrent Org fleet rebase & atomic SQLite WAL
 ;;; commit (Lean 4 Slice 64 + Slice 65 + Slice 66 Section 3):

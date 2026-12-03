@@ -26,15 +26,16 @@
 
 (def (agentic-ai-lab-ai-agentic-context-session-host-enable-propagation! host) => :boolean
   (let ((s (state host)) (seen (make-hash-table-eq)))
-    (def (visit (binding :- proof-binding))
-      (unless (hash-get seen binding)
+    (def (visit binding)
+      (using (binding :- proof-binding)
+        (unless (hash-get seen binding)
         (hash-put! seen binding #t)
         (ensure-source-observer! host (proof-binding-host binding))
         (let-values (((policy-owner policy-id) (agentic-ai-lab-temporal-proof-host-policy
                        (proof-binding-host binding) (proof-binding-registration binding))))
           (ensure-policy-observer! host policy-owner))
         ;; Retired parent heads can still be required by current descendants.
-        (for-each (lambda (parent) (visit (context-parent-binding parent))) (proof-binding-parents binding))))
+        (for-each (lambda (parent) (visit (context-parent-binding parent))) (proof-binding-parents binding)))))
     (ensure-authority-observers! host)
     (for-each (lambda (row)
       (when (source-entry-query row)
@@ -57,20 +58,23 @@
          (versions (make-hash-table)) (nodes '()) (bindings '()) (seen-bindings (make-hash-table-eq)))
     (unless (and (eq? (.ref event 'kind) 'temporal.source-change.v1) (.ref event 'inventory-complete?))
       (error "Context propagation requires complete selected support inventory"))
-    (def (related? (binding :- proof-binding)) => :boolean
-      (if (and (eq? proof-host (proof-binding-host binding))
+    (def (related? binding)
+      (using (binding :- proof-binding)
+        (if (and (eq? proof-host (proof-binding-host binding))
                (member (proof-binding-registration binding) event-proofs))
-        #t #f))
-    (def (version! (binding :- proof-binding) (parents :- :list)) => :string
-      (let (id (string-append "version:" (proof-binding-digest binding)))
+        #t #f)))
+    (def (version! binding parents)
+      (using ((binding :- proof-binding) (parents :- :list))
+        (let (id (string-append "version:" (proof-binding-digest binding)))
         (unless (hash-get versions id)
           (hash-put! versions id #t)
           (let (parent-ids (map (lambda (parent) (version! (context-parent-binding parent) (context-parent-parents parent))) parents))
             (set! nodes (cons (agentic-ai-lab-temporal-derivation id old-cut projection "context"
               (if (related? binding) (list (proof-binding-registration binding)) '()) parent-ids) nodes)))
           (when (and (related? binding) (not (hash-get seen-bindings binding)))
-            (hash-put! seen-bindings binding #t) (set! bindings (cons binding bindings)))) id))
-    (def (consumer-id (id :- :string)) => :string (string-append "consumer:" id))
+            (hash-put! seen-bindings binding #t) (set! bindings (cons binding bindings)))) id)))
+    (def (consumer-id id) (using (id :- :string)
+        (string-append "consumer:" id)))
     (for-each (lambda (id)
       (let* ((binding (hash-get (session-owner-state-proofs s) id))
              (parents (if binding (proof-binding-parents binding)
@@ -149,8 +153,9 @@
          (kind-value (.ref event-value 'authority-kind)) (identity-value (.ref event-value 'identity))
          (revised (.ref event-value 'revised)) (versions (make-hash-table)) (nodes '()))
     (unless (eq? (.ref event-value 'kind) 'temporal.authority-change.v1) (error "Invalid authority event"))
-    (def (use-hit? (captured :- :list))
-      (case kind-value
+    (def (use-hit? captured)
+      (using (captured :- :list)
+        (case kind-value
         ((grant) (and (eq? authority-owner (session-owner-state-grants s))
                       (equal? identity-value (car captured))
                       (not (= (cadr captured) (.ref revised 'generation)))))
@@ -158,22 +163,24 @@
                        (equal? identity-value (list-ref captured 2))
                        (not (eq? (agentic-ai-lab-temporal-support-policy-status
                          (.ref revised 'policy) (list-ref captured 3) (.ref revised 'effective-at)) 'applicable))))
-        (else (error "Unknown authority event kind"))))
-    (def (proof-hit? (binding :- proof-binding)) => :boolean
-      (if (and (eq? kind-value 'policy)
+        (else (error "Unknown authority event kind")))))
+    (def (proof-hit? binding)
+      (using (binding :- proof-binding)
+        (if (and (eq? kind-value 'policy)
                (let-values (((policy-owner policy-id) (agentic-ai-lab-temporal-proof-host-policy
                               (proof-binding-host binding) (proof-binding-registration binding))))
                  (and (eq? policy-owner authority-owner) (equal? policy-id identity-value)
                       (not (= (proof-binding-policy-generation binding) (.ref revised 'generation))))))
-        #t #f))
-    (def (version! (binding :- proof-binding)) => :string
-      (let (id (string-append "version:" (proof-binding-digest binding)))
+        #t #f)))
+    (def (version! binding)
+      (using (binding :- proof-binding)
+        (let (id (string-append "version:" (proof-binding-digest binding)))
         (unless (hash-get versions id)
           (hash-put! versions id #t)
           (let ((parents (map (lambda (p) (version! (context-parent-binding p))) (proof-binding-parents binding)))
                 (hit? (or (use-hit? (proof-binding-authority binding)) (proof-hit? binding))))
             (set! nodes (cons (agentic-ai-lab-temporal-derivation id old-cut projection "authority"
-              (if hit? '("authority-root") '()) parents) nodes)))) id))
+              (if hit? '("authority-root") '()) parents) nodes)))) id)))
     (for-each (lambda (id)
       (let* ((row (entry s id)) (binding (hash-get (session-owner-state-proofs s) id))
              (parents (if binding (list (version! binding))
@@ -222,8 +229,9 @@
                (equal? source-id
                  (.ref (.ref (query-binding-observation q) 'source-cut) 'identity)))
         #t #f))
-    (def (version! (binding :- proof-binding)) => :string
-      (let (id (string-append "version:" (proof-binding-digest binding)))
+    (def (version! binding)
+      (using (binding :- proof-binding)
+        (let (id (string-append "version:" (proof-binding-digest binding)))
         (unless (hash-get versions id)
           (hash-put! versions id #t)
           (let (parents
@@ -237,7 +245,7 @@
                   (if (hit? (proof-binding-query binding)) '("org-source-root") '())
                   parents)
                 nodes))))
-        id))
+        id)))
     (for-each
       (lambda (id)
         (let* ((row (entry s id))

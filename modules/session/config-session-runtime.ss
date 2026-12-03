@@ -293,13 +293,12 @@
 (def (session-agent-node-registry-entry node session-value)
   (agentic-ai-lab-session-agent-node->registry-entry node session-value))
 
-(def (agentic-ai-lab-session-syntax-agent-graph-metadata-ref metadata
-                                                        (key : :symbol)
-                                                        default-value)
-  (if (list? metadata)
+(def (agentic-ai-lab-session-syntax-agent-graph-metadata-ref metadata key default-value)
+  (using (key : :symbol)
+    (if (list? metadata)
     (let (entry (assoc key metadata))
       (if entry (cdr entry) default-value))
-    default-value))
+    default-value)))
 
 ;; : (-> [Object] Alist Alist)
 (def (agentic-ai-lab-session-syntax-agent-graph-topology-metadata agent-nodes

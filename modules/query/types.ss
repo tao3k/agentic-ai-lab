@@ -65,20 +65,22 @@
 (def (query-identity-list? value) => :boolean
   (if (and (list? value) (every query-stable-identity? value)) #t #f))
 
-(def (query-unique-identities? (vals : :list)) => :boolean
-  (let (seen (make-hash-table))
+(def (query-unique-identities? vals)
+  (using (vals : :list)
+    (let (seen (make-hash-table))
     (if (every
          (lambda (value)
            (if (hash-get seen value)
              #f
              (begin (hash-put! seen value #t) #t)))
          vals)
-      #t #f)))
+      #t #f))))
 
-(def (query-has-slots? value (slots : :list)) => :boolean
-  (if (and (object? value)
+(def (query-has-slots? value slots)
+  (using (slots : :list)
+    (if (and (object? value)
            (every (lambda (slot) (.slot? value slot)) slots))
-    #t #f))
+    #t #f)))
 
 (def (query-result-contract-shape? value) => :boolean
   (if (and (query-has-slots?

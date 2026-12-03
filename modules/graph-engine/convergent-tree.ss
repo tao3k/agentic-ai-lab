@@ -58,17 +58,19 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
-(def (dedup (xs : :list)) => :list
-  (reverse
+(def (dedup xs)
+  (using (xs : :list)
+    (reverse
    (foldl (lambda (x acc)
             (if (member x acc) acc (cons x acc)))
           '()
-          xs)))
+          xs))))
 
 (def +valid-branch-kinds+
   '(context-enrichment-detour divergent-exploration subordinate-task))
@@ -100,12 +102,13 @@
 (.def ApexConvergenceReceipt.
   kind: 'agentic-ai-lab.loop-engine.apex-convergence.v1)
 
-(def (branch-prototype-for-kind (branch-kind : :symbol))
-  (case branch-kind
+(def (branch-prototype-for-kind branch-kind)
+  (using (branch-kind : :symbol)
+    (case branch-kind
     ((context-enrichment-detour) ContextEnrichmentDetour.)
     ((divergent-exploration) DivergentExplorationBranch.)
     ((subordinate-task) SubordinateTaskBranch.)
-    (else SubordinateTaskBranch.)))
+    (else SubordinateTaskBranch.))))
 
 (def (context-trunk? v) => :boolean
   (if (and (object? v) (.slot? v 'kind)
@@ -117,11 +120,13 @@
            (eq? (.ref v 'kind) 'agentic-ai-lab.loop-engine.trunk-branch.v1))
     #t #f))
 
-(def (spawn-denied (reason : :symbol) trunk)
-  (.o (admitted? := #f) (reason) (trunk) (branch := #f)))
+(def (spawn-denied reason trunk)
+  (using (reason : :symbol)
+    (.o (admitted? := #f) (reason) (trunk) (branch := #f))))
 
-(def (step-denied (reason : :symbol))
-  (.o (admitted? := #f) (reason) (action-authorized? := #f)))
+(def (step-denied reason)
+  (using (reason : :symbol)
+    (.o (admitted? := #f) (reason) (action-authorized? := #f))))
 
 (def (make-context-trunk
       trunk-id
@@ -235,9 +240,10 @@
       (action-authorized? := #f)))
 
 ;;; Find the current trunk-recorded branch object by id.
-(def (trunk-find-branch (trunk :~ context-trunk?) (branch-id : :string))
-  (find (lambda (b) (equal? (.ref b 'branch-id) branch-id))
-        (.ref trunk 'branches)))
+(def (trunk-find-branch trunk branch-id)
+  (using ((trunk :~ context-trunk?) (branch-id : :string))
+    (find (lambda (b) (equal? (.ref b 'branch-id) branch-id))
+        (.ref trunk 'branches))))
 
 ;;; Atomic execution fence for ANY step inside a subordinate branch:
 ;;; Enforces live Trunk anchor, shared ContextCut, shared KV-Prefix, active
@@ -383,21 +389,23 @@
                             (cons (.ref t 'task-id) tids-rev)
                             #f)))))))))))))
 
-(def (update-branch-status (branches : :list) (branch-id : :string) (new-status : :symbol)) => :list
-  (map (lambda (b)
+(def (update-branch-status branches branch-id new-status)
+  (using ((branches : :list) (branch-id : :string) (new-status : :symbol))
+    (map (lambda (b)
          (if (equal? (.ref b 'branch-id) branch-id)
            (.o (:: @ b) (status := new-status))
            b))
-       branches))
+       branches)))
 
-(def (sort-contributions-c4 (contribs : :list))
-  (list-sort (lambda (a b)
+(def (sort-contributions-c4 contribs)
+  (using (contribs : :list)
+    (list-sort (lambda (a b)
                (let ((pa (.ref a 'c4-priority))
                      (pb (.ref b 'c4-priority)))
                  (or (< pa pb)
                      (and (= pa pb)
                           (string<? (.ref a 'branch-id) (.ref b 'branch-id))))))
-             contribs))
+             contribs)))
 
 ;;; Slice 50 4-Exit Absorption Gate + C4 Priority Ordering onto the Trunk:
 ;;; - Re-checks `shared-context-cut`, `live-grant-epoch`, and `declass-cert`

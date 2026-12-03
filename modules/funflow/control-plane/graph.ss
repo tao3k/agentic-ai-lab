@@ -92,28 +92,28 @@
 
 ;;; Ordinals and predecessor pairs are data, not loop state: together they
 ;;; preserve order while exposing dependency edges for later schedulers.
-(def (steps->plan-nodes (flow-name : :symbol) (steps : :list))
-  (let ((lowered (lower-steps flow-name steps '() 0)))
-    (car lowered)))
+(def (steps->plan-nodes flow-name steps)
+  (using ((flow-name : :symbol) (steps : :list))
+    (let ((lowered (lower-steps flow-name steps '() 0)))
+    (car lowered))))
 
 ;;; Boundary: step name is the policy-visible edge for core behavior, keeping
 ;;; validation, lookup, or projection responsibilities centralized for callers.
 ;;; Boundary: step kind is the policy-visible edge for core behavior, keeping
 ;;; validation, lookup, or projection responsibilities centralized for callers.
-(def (step->plan-node (flow-name : :symbol) (ordinal : :fixnum) step (dependencies : :list)) => plan-node
-  (let* ((kind (step-kind step))
+(def (step->plan-node flow-name ordinal step dependencies)
+  (using ((flow-name : :symbol) (ordinal : :fixnum) (dependencies : :list))
+    (let* ((kind (step-kind step))
          (name (step-name step))
          (id (plan-node-id-for flow-name ordinal step)))
-    (make-plan-node id ordinal step kind name dependencies)))
+    (make-plan-node id ordinal step kind name dependencies))))
 
 ;;; Intent: lower declarations into a topologically sorted node stream.
 ;;; The returned triple is nodes, current terminal ids, and the next ordinal;
 ;;; branch lowering uses the terminal ids to create fan-out and join edges.
-(def (lower-steps (flow-name : :symbol)
-                  (steps : :list)
-                  (previous-terminal-ids : :list)
-                  (ordinal : :fixnum)) => :list
-  (if (null? steps)
+(def (lower-steps flow-name steps previous-terminal-ids ordinal)
+  (using ((flow-name : :symbol) (steps :- :list) (previous-terminal-ids :- :list) (ordinal : :fixnum))
+    (if (null? steps)
     (list '() previous-terminal-ids ordinal)
     (let* ((lowered-step (lower-step flow-name
                                      (car steps)
@@ -128,30 +128,30 @@
                                       next-ordinal)))
       (list (append step-nodes (car lowered-rest))
             (cadr lowered-rest)
-            (caddr lowered-rest)))))
+            (caddr lowered-rest))))))
 
 ;;; Boundary: lower step is the policy-visible edge for core behavior, keeping
 ;;; validation, lookup, or projection responsibilities centralized for callers.
-(def (lower-step (flow-name : :symbol) step (previous-terminal-ids : :list) (ordinal : :fixnum)) => :list
-  (if (branch-step? step)
+(def (lower-step flow-name step previous-terminal-ids ordinal)
+  (using ((flow-name : :symbol) (previous-terminal-ids : :list) (ordinal : :fixnum))
+    (if (branch-step? step)
     (lower-branch-step flow-name step previous-terminal-ids ordinal)
-    (lower-linear-step flow-name step previous-terminal-ids ordinal)))
+    (lower-linear-step flow-name step previous-terminal-ids ordinal))))
 
 ;;; A normal step becomes one node; branch-specific fan-out is handled by
 ;;; lower-branch-step so the linear case keeps the old node id shape.
-(def (lower-linear-step (flow-name : :symbol) step (previous-terminal-ids : :list) (ordinal : :fixnum)) => :list
-  (let ((node (step->plan-node flow-name ordinal step previous-terminal-ids)))
+(def (lower-linear-step flow-name step previous-terminal-ids ordinal)
+  (using ((flow-name : :symbol) (previous-terminal-ids : :list) (ordinal : :fixnum))
+    (let ((node (step->plan-node flow-name ordinal step previous-terminal-ids)))
     (list (list node)
           (list (plan-node-id node))
-          (fx+ ordinal 1))))
+          (fx+ ordinal 1)))))
 
 ;;; Branch lowering creates two parallel flow nodes with the same prerequisites
 ;;; and one join node that depends on both branch results.
-(def (lower-branch-step (flow-name : :symbol)
-                        (branch :~ branch-step?)
-                        (previous-terminal-ids : :list)
-                        (ordinal : :fixnum)) => :list
-  (let* ((left-flow (branch-step-left branch))
+(def (lower-branch-step flow-name branch previous-terminal-ids ordinal)
+  (using ((flow-name : :symbol) (branch :~ branch-step?) (previous-terminal-ids : :list) (ordinal : :fixnum))
+    (let* ((left-flow (branch-step-left branch))
          (right-flow (branch-step-right branch))
          (left-node (branch-arm-node flow-name
                                      ordinal
@@ -174,37 +174,38 @@
                                           (plan-node-id right-node)))))
     (list (list left-node right-node join-node)
           (list (plan-node-id join-node))
-          (fx+ ordinal 3))))
+          (fx+ ordinal 3)))))
 
-(def (branch-arm-node (plan-flow-name : :symbol)
-                      (ordinal : :fixnum)
-                      (kind : :symbol)
-                      (flow :~ flow?)
-                      (dependencies : :list)) => plan-node
-  (make-plan-node (list 'node plan-flow-name ordinal kind (flow-name flow))
+(def (branch-arm-node plan-flow-name ordinal kind flow dependencies)
+  (using ((plan-flow-name : :symbol) (ordinal : :fixnum) (kind : :symbol) (flow :~ flow?) (dependencies : :list))
+    (make-plan-node (list 'node plan-flow-name ordinal kind (flow-name flow))
                   ordinal
                   flow
                   kind
                   (flow-name flow)
-                  dependencies))
+                  dependencies)))
 
-(def (branch-join-node-id (plan-flow-name : :symbol) (ordinal : :fixnum) (branch :~ branch-step?)) => :list
-  (list 'node plan-flow-name ordinal 'branch (branch-step-name branch)))
+(def (branch-join-node-id plan-flow-name ordinal branch)
+  (using ((plan-flow-name : :symbol) (ordinal : :fixnum) (branch :~ branch-step?))
+    (list 'node plan-flow-name ordinal 'branch (branch-step-name branch))))
 
-(def (plan-node-id-for (flow-name : :symbol) (ordinal : :fixnum) step) => :list
-  (list 'node flow-name ordinal (step-kind step) (step-name step)))
+(def (plan-node-id-for flow-name ordinal step)
+  (using ((flow-name : :symbol) (ordinal : :fixnum))
+    (list 'node flow-name ordinal (step-kind step) (step-name step))))
 
 ;;; Graph inspection is deliberately read-only: strategies and receipts can
 ;;; reason about topology without smuggling scheduling behavior into planning.
-(def (plan-nodes->ids/rev (nodes : :list) (ids-rev : :list)) => :list
-  (if (null? nodes)
+(def (plan-nodes->ids/rev nodes ids-rev)
+  (using ((nodes :- :list) (ids-rev :- :list))
+    (if (null? nodes)
     ids-rev
     (plan-nodes->ids/rev
      (cdr nodes)
-     (cons (plan-node-id (car nodes)) ids-rev))))
+     (cons (plan-node-id (car nodes)) ids-rev)))))
 
-(def (plan-nodes->ids (nodes : :list)) => :list
-  (reverse (plan-nodes->ids/rev nodes '())))
+(def (plan-nodes->ids nodes)
+  (using (nodes : :list)
+    (reverse (plan-nodes->ids/rev nodes '()))))
 
 (def (execution-plan-node-ids (plan : execution-plan)) => :list
   (using (plan :- execution-plan)
@@ -286,29 +287,32 @@
 
 ;;; Edge expansion is factored from the public API to keep future non-linear
 ;;; plan constructors responsible only for node dependencies, not edge shape.
-(def (nodes->dependency-edges (nodes : :list)) => :list
-  (if (null? nodes)
+(def (nodes->dependency-edges nodes)
+  (using (nodes :- :list)
+    (if (null? nodes)
     '()
     (append (node->dependency-edges (car nodes))
-            (nodes->dependency-edges (cdr nodes)))))
+            (nodes->dependency-edges (cdr nodes))))))
 
 ;;; Intent: project each dependency id into a prerequisite-to-dependent edge
 ;;; owned by this node while keeping dependency order stable.
-(def (dependency-ids->edges/rev (dependency-ids : :list) dependent-id (edges-rev : :list)) => :list
-  (if (null? dependency-ids)
+(def (dependency-ids->edges/rev dependency-ids dependent-id edges-rev)
+  (using ((dependency-ids :- :list) (edges-rev :- :list))
+    (if (null? dependency-ids)
     edges-rev
     (dependency-ids->edges/rev
      (cdr dependency-ids)
      dependent-id
-     (cons (list (car dependency-ids) dependent-id) edges-rev))))
+     (cons (list (car dependency-ids) dependent-id) edges-rev)))))
 
-(def (node->dependency-edges (node : plan-node)) => :list
-  (using (node :- plan-node)
+(def (node->dependency-edges node)
+  (using (node : plan-node)
+    (using (node :- plan-node)
     (reverse
      (dependency-ids->edges/rev
       (plan-node-dependencies node)
       (plan-node-id node)
-      '()))))
+      '())))))
 
 ;;; Node entries are the per-node part of the strategy-facing DAG receipt.
 ;;; They intentionally omit the raw step payload so external consumers inspect
@@ -323,15 +327,17 @@
            (name (plan-node-name node))
            (dependencies (plan-node-dependencies node)))))
 
-(def (plan-nodes->dag-entries/rev (nodes : :list) (entries-rev : :list)) => :list
-  (if (null? nodes)
+(def (plan-nodes->dag-entries/rev nodes entries-rev)
+  (using ((nodes :- :list) (entries-rev :- :list))
+    (if (null? nodes)
     entries-rev
     (plan-nodes->dag-entries/rev
      (cdr nodes)
-     (cons (plan-node->dag-entry (car nodes)) entries-rev))))
+     (cons (plan-node->dag-entry (car nodes)) entries-rev)))))
 
-(def (plan-nodes->dag-entries (nodes : :list)) => :list
-  (reverse (plan-nodes->dag-entries/rev nodes '())))
+(def (plan-nodes->dag-entries nodes)
+  (using (nodes : :list)
+    (reverse (plan-nodes->dag-entries/rev nodes '()))))
 
 ;;; The DAG receipt is a durable planning projection for Marlin and strategy
 ;;; code. It reports graph shape only; runtime execution remains behind runner
@@ -415,42 +421,46 @@
 ;;; Boundary: select plan nodes is the policy-visible edge for core behavior,
 ;;; keeping validation, lookup, or projection responsibilities centralized for
 ;;; callers.
-(def (select-plan-nodes (predicate : :procedure) (nodes : :list)) => :list
-  (cond
+(def (select-plan-nodes predicate nodes)
+  (using ((predicate : :procedure) (nodes :- :list))
+    (cond
    ((null? nodes) '())
    ((predicate (car nodes))
     (cons (car nodes)
           (select-plan-nodes predicate (cdr nodes))))
    (else
-    (select-plan-nodes predicate (cdr nodes)))))
+    (select-plan-nodes predicate (cdr nodes))))))
 
 ;;; Boundary: id has dependent predicate is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (id-has-dependent? id (edges : :list)) => :boolean
-  (cond
+(def (id-has-dependent? id edges)
+  (using (edges :- :list)
+    (cond
    ((null? edges) #f)
    ((equal? id (car (car edges))) #t)
-   (else (id-has-dependent? id (cdr edges)))))
+   (else (id-has-dependent? id (cdr edges))))))
 
 ;;; Boundary: id member predicate is the policy-visible edge for core behavior,
 ;;; keeping validation, lookup, or projection responsibilities centralized for
 ;;; callers.
-(def (id-member? id (ids : :list)) => :boolean
-  (cond
+(def (id-member? id ids)
+  (using (ids :- :list)
+    (cond
    ((null? ids) #f)
    ((equal? id (car ids)) #t)
-   (else (id-member? id (cdr ids)))))
+   (else (id-member? id (cdr ids))))))
 
 ;;; Boundary: ids subset predicate is the policy-visible edge for core
 ;;; behavior, keeping validation, lookup, or projection responsibilities
 ;;; centralized for callers.
-(def (ids-subset? (candidate-ids : :list) (available-ids : :list)) => :boolean
-  (cond
+(def (ids-subset? candidate-ids available-ids)
+  (using ((candidate-ids :- :list) (available-ids :- :list))
+    (cond
    ((null? candidate-ids) #t)
    ((id-member? (car candidate-ids) available-ids)
     (ids-subset? (cdr candidate-ids) available-ids))
-   (else #f)))
+   (else #f))))
 
 ;;; Boundary: step kind is the policy-visible edge for core behavior, keeping
 ;;; validation, lookup, or projection responsibilities centralized for callers.

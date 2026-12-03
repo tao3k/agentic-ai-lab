@@ -132,15 +132,17 @@
            loop-prioritization-role
            loop-strategy-engine-role)))
 
-(def (loop-strategy-slot-rows/tail (rows : :list) (tail : :list))
-  (foldr cons tail rows))
+(def (loop-strategy-slot-rows/tail rows tail)
+  (using ((rows : :list) (tail : :list))
+    (foldr cons tail rows)))
 
-(def (loop-strategy-plan-slot-rows name patterns (overrides : :list))
-  (loop-strategy-slot-rows/tail
+(def (loop-strategy-plan-slot-rows name patterns overrides)
+  (using (overrides : :list)
+    (loop-strategy-slot-rows/tail
    (list
     (cons 'name name)
     (cons 'patterns patterns))
-   overrides))
+   overrides)))
 
 ;;; Boundary: constructor receives descriptors and strategy-policy overrides.
 ;;; Runtime handles, timers, connector clients, and worktrees stay out of scope.
@@ -167,10 +169,11 @@
 ;;; Boundary: alist policy lookup is used only for local validation metadata.
 ;;; Alist lookup stays local to the strategy module so runtime-boundary policy
 ;;; checks do not depend on descriptor-internal helpers.
-(def (loop-strategy-alist-ref (alist : :list) (key : :symbol) default)
-  (cond
+(def (loop-strategy-alist-ref alist key default)
+  (using ((alist : :list) (key : :symbol))
+    (cond
    ((assoc key alist) => cdr)
-   (else default)))
+   (else default))))
 
 ;;; Boundary: name is the stable handle used in projected contracts.
 (def (loop-strategy-name plan)
@@ -244,19 +247,21 @@
 
 ;;; Strategy helpers keep filtering explicit so policy predicates remain visible
 ;;; to tests and harness diagnostics.
-(def (loop-filter (predicate : :procedure) (vals : :list))
-  (cond
+(def (loop-filter predicate vals)
+  (using ((predicate : :procedure) (vals :- :list))
+    (cond
    ((null? vals) '())
    ((predicate (car vals))
     (cons (car vals)
           (loop-filter predicate (cdr vals))))
    (else
-    (loop-filter predicate (cdr vals)))))
+    (loop-filter predicate (cdr vals))))))
 
 ;;; Strategy selection uses the stdlib stable sort so large generated policy
 ;;; plans do not pay quadratic insertion cost during contract projection.
-(def (loop-sort-patterns (descriptors : :list))
-  (list-sort loop-pattern-prioritized-before? descriptors))
+(def (loop-sort-patterns descriptors)
+  (using (descriptors : :list)
+    (list-sort loop-pattern-prioritized-before? descriptors)))
 
 ;;; Boundary: loop strategy selected patterns from fields is the policy-visible
 ;;; edge for loop behavior, keeping validation, lookup, or projection
@@ -309,43 +314,44 @@
 ;;; Required-field errors use the same alist shape as nested descriptor errors
 ;;; so downstream presentation can concatenate findings without translation.
 ;;; Boundary: required-field errors use structured details for doctor output.
-(def (loop-strategy-required-field-error/tail (field : :symbol) value (tail : :list))
-  (if value
+(def (loop-strategy-required-field-error/tail field value tail)
+  (using ((field : :symbol) (tail : :list))
+    (if value
     tail
     (cons (list (cons 'field field)
                 (cons 'code 'required))
-          tail)))
+          tail))))
 
-(def (loop-strategy-required-field-error (field : :symbol) value)
-  (loop-strategy-required-field-error/tail field value '()))
+(def (loop-strategy-required-field-error field value)
+  (using (field : :symbol)
+    (loop-strategy-required-field-error/tail field value '())))
 
 ;;; Boundary: loop strategy field validation error unless is the policy-visible
 ;;; edge for loop behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (loop-strategy-field-validation-error/unless/tail valid?
-                                                       (field : :symbol)
-                                                       (code : :symbol)
-                                                       value
-                                                       (tail : :list))
-  (if valid?
+(def (loop-strategy-field-validation-error/unless/tail valid? field code value tail)
+  (using ((field : :symbol) (code : :symbol) (tail : :list))
+    (if valid?
     tail
     (cons (list (cons 'field field)
                 (cons 'code code)
                 (cons 'value value))
-          tail)))
+          tail))))
 
-(def (loop-strategy-field-validation-error/unless valid? (field : :symbol) (code : :symbol) value)
-  (loop-strategy-field-validation-error/unless/tail
+(def (loop-strategy-field-validation-error/unless valid? field code value)
+  (using ((field : :symbol) (code : :symbol))
+    (loop-strategy-field-validation-error/unless/tail
    valid?
    field
    code
    value
-   '()))
+   '())))
 
 ;;; Pattern validation nests descriptor findings under the strategy index so a
 ;;; downstream doctor can point at the bad loop entry without parsing strings.
-(def (loop-strategy-pattern-validation-errors (descriptors : :list) (index : :fixnum))
-  (cond
+(def (loop-strategy-pattern-validation-errors descriptors index)
+  (using ((descriptors :- :list) (index : :fixnum))
+    (cond
    ((null? descriptors) '())
    (else
     (let ((errors (loop-pattern-validation-errors (car descriptors)))
@@ -358,7 +364,7 @@
                     (cons 'index index)
                     (cons 'code 'invalid-pattern)
                     (cons 'errors errors))
-              tail-errors))))))
+              tail-errors)))))))
 
 ;;; Boundary: validation errors are structured data so doctor surfaces stay typed.
 ;;; The aggregate validator keeps local policy mistakes in one alist payload:
@@ -430,22 +436,25 @@
        (list (cons 'errors errors))))))
 
 ;;; Name projection is the compact user-facing summary for selected patterns.
-(def (loop-strategy-pattern-contracts->contract (descriptors : :list))
-  (cond
+(def (loop-strategy-pattern-contracts->contract descriptors)
+  (using (descriptors :- :list)
+    (cond
    ((null? descriptors) '())
    (else
     (cons (loop-pattern-descriptor->contract (car descriptors))
-          (loop-strategy-pattern-contracts->contract (cdr descriptors))))))
+          (loop-strategy-pattern-contracts->contract (cdr descriptors)))))))
 
-(def (loop-strategy-pattern-names->contract (descriptors : :list))
-  (cond
+(def (loop-strategy-pattern-names->contract descriptors)
+  (using (descriptors :- :list)
+    (cond
    ((null? descriptors) '())
    (else
     (cons (loop-pattern-name (car descriptors))
-          (loop-strategy-pattern-names->contract (cdr descriptors))))))
+          (loop-strategy-pattern-names->contract (cdr descriptors)))))))
 
-(def (loop-pattern-names (descriptors : :list))
-  (loop-strategy-pattern-names->contract descriptors))
+(def (loop-pattern-names descriptors)
+  (using (descriptors : :list)
+    (loop-strategy-pattern-names->contract descriptors)))
 
 ;;; Boundary: projection is the only local "execution" outcome.
 ;;; Invariant: contract data can be tested locally, but Marlin owns the run.

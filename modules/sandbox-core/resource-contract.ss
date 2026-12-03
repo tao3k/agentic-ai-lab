@@ -98,28 +98,31 @@
 
    '((scope . sandbox-core) (projection . resource-contract))))
 
-(def (agentic-ai-lab-sandbox-resource-rows/tail (rows : :list) (tail : :list))
-  (foldr cons tail rows))
+(def (agentic-ai-lab-sandbox-resource-rows/tail rows tail)
+  (using ((rows : :list) (tail : :list))
+    (foldr cons tail rows)))
 
-(def (agentic-ai-lab-sandbox-resource-segments/tail (segments : :list) (tail : :list))
-  (if (null? segments)
+(def (agentic-ai-lab-sandbox-resource-segments/tail segments tail)
+  (using ((segments :- :list) (tail :- :list))
+    (if (null? segments)
     tail
     (agentic-ai-lab-sandbox-resource-rows/tail
      (car segments)
-     (agentic-ai-lab-sandbox-resource-segments/tail (cdr segments) tail))))
+     (agentic-ai-lab-sandbox-resource-segments/tail (cdr segments) tail)))))
 
 ;;; Boundary: sandbox resource spec has key predicate is the policy-visible
 ;;; edge for sandbox, core behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
-(def (agentic-ai-lab-sandbox-resource-spec-has-key? spec (key : :symbol)) => :boolean
-  (cond
+(def (agentic-ai-lab-sandbox-resource-spec-has-key? spec key)
+  (using (key : :symbol)
+    (cond
    ((null? spec) #f)
    ((not (pair? spec)) #f)
    ((and (pair? (car spec))
          (eq? (caar spec) key))
     #t)
    (else
-    (agentic-ai-lab-sandbox-resource-spec-has-key? (cdr spec) key))))
+    (agentic-ai-lab-sandbox-resource-spec-has-key? (cdr spec) key)))))
 
 (def (agentic-ai-lab-sandbox-resource-spec-has-anchor? spec) => :boolean
   (if (or (agentic-ai-lab-sandbox-resource-spec-has-key? spec 'mounts)
@@ -155,20 +158,22 @@
 (def (agentic-ai-lab-sandbox-resources-prototype-type-contract->alist)
   (yuanxu-object-contract->alist AgenticAILabSandboxResourcesPrototypeContract))
 
-(def (agentic-ai-lab-sandbox-resources-prototype-diagnostic (code : :symbol) (message : :string) value)
-  (let ((diagnostic-code code)
+(def (agentic-ai-lab-sandbox-resources-prototype-diagnostic code message value)
+  (using ((code : :symbol) (message : :string))
+    (let ((diagnostic-code code)
         (diagnostic-message message)
         (diagnostic-value value))
     (.o code: diagnostic-code
         message: diagnostic-message
         object: 'PooSandboxResourcesPrototype
-        value: diagnostic-value)))
+        value: diagnostic-value))))
 
-(def (agentic-ai-lab-sandbox-resources-prototype-diagnostic->alist (diagnostic :~ object?)) => :list
-  (list (cons 'code (.ref diagnostic 'code))
+(def (agentic-ai-lab-sandbox-resources-prototype-diagnostic->alist diagnostic)
+  (using (diagnostic :~ object?)
+    (list (cons 'code (.ref diagnostic 'code))
         (cons 'message (.ref diagnostic 'message))
         (cons 'object (.ref diagnostic 'object))
-        (cons 'value (.ref diagnostic 'value))))
+        (cons 'value (.ref diagnostic 'value)))))
 
 ;; : [YuanxuTypeFactContract]
 (def +agentic-ai-lab-sandbox-resources-prototype-type-facts+
@@ -258,23 +263,23 @@
 ;;; Boundary: sandbox resources prototype slot readable predicate is the
 ;;; policy-visible edge for sandbox, core behavior, keeping validation, lookup,
 ;;; or projection responsibilities centralized for callers.
-(def (agentic-ai-lab-sandbox-resources-prototype-slot-readable? resources (slot : :symbol)) => :boolean
-  (if (and (object? resources)
+(def (agentic-ai-lab-sandbox-resources-prototype-slot-readable? resources slot)
+  (using (slot : :symbol)
+    (if (and (object? resources)
            (.slot? resources slot)
            (with-catch
             (lambda (_failure) #f)
             (lambda ()
               (.ref resources slot)
               #t)))
-    #t #f))
+    #t #f)))
 
 ;;; Boundary: sandbox resources prototype slot readability diagnostics is the
 ;;; policy-visible edge for sandbox, core behavior, keeping validation, lookup,
 ;;; or projection responsibilities centralized for callers.
-(def (agentic-ai-lab-sandbox-resources-prototype-slot-readability-diagnostics (code : :symbol)
-                                                                        (slot : :symbol)
-                                                                        resources) => :list
-  (if (or (not (object? resources))
+(def (agentic-ai-lab-sandbox-resources-prototype-slot-readability-diagnostics code slot resources)
+  (using ((code : :symbol) (slot : :symbol))
+    (if (or (not (object? resources))
           (not (.slot? resources slot))
           (agentic-ai-lab-sandbox-resources-prototype-slot-readable? resources slot))
     '()
@@ -282,12 +287,11 @@
      (agentic-ai-lab-sandbox-resources-prototype-diagnostic
       code
       "sandbox resources prototype slot exists but cannot be read through POO slot resolution"
-      resources))))
+      resources)))))
 
-(def (agentic-ai-lab-sandbox-resources-prototype-slot-contract-diagnostics
-      resources
-      (contract :~ object?))
-  (let (slot (yuanxu-contract-slot-name contract))
+(def (agentic-ai-lab-sandbox-resources-prototype-slot-contract-diagnostics resources contract)
+  (using (contract :~ object?)
+    (let (slot (yuanxu-contract-slot-name contract))
     (if (and (object? resources)
              (.slot? resources slot)
              (agentic-ai-lab-sandbox-resources-prototype-slot-readable? resources slot))
@@ -308,7 +312,7 @@
                "sandbox resources prototype slot failed structured contract"
                (list (cons 'slot slot)
                      (cons 'value slot-value))))))))
-      '())))
+      '()))))
 
 ;; : (-> PooSandboxResourcesPrototype [POOObject])
 (def (agentic-ai-lab-sandbox-resources-prototype-slot-contracts-diagnostics
@@ -325,17 +329,15 @@
 ;;; Boundary: sandbox resources prototype missing slot diagnostics is the
 ;;; policy-visible edge for sandbox, core behavior, keeping validation, lookup,
 ;;; or projection responsibilities centralized for callers.
-(def (agentic-ai-lab-sandbox-resources-prototype-missing-slot-diagnostics (resources :~ object?)
-                                                                    (slot : :symbol)
-                                                                    (code : :symbol)
-                                                                    (message : :string)) => :list
-  (if (.slot? resources slot)
+(def (agentic-ai-lab-sandbox-resources-prototype-missing-slot-diagnostics resources slot code message)
+  (using ((resources :~ object?) (slot : :symbol) (code : :symbol) (message : :string))
+    (if (.slot? resources slot)
     '()
     (list
      (agentic-ai-lab-sandbox-resources-prototype-diagnostic
       code
       message
-      resources))))
+      resources)))))
 
 ;;; Boundary: sandbox prototype slot entry is the policy-visible edge for
 ;;; sandbox, core behavior, keeping validation, lookup, or projection

@@ -20,21 +20,24 @@
         agentic-ai-lab-ai-agentic-context-render-progressive-bundle
         agentic-ai-lab-ai-agentic-context-render-progressive-org)
 
-(def (utf8-slice (bytes :- :u8vector) (start :- :fixnum) (end :- :fixnum)) => :string
-  (utf8->string (subu8vector bytes start end)))
+(def (utf8-slice bytes start end)
+  (using ((bytes :- :u8vector) (start :- :fixnum) (end :- :fixnum))
+    (utf8->string (subu8vector bytes start end))))
 
-(def (opt-ref opts (key : :symbol) default)
-  (if (and (object? opts) (.slot? opts key))
+(def (opt-ref opts key default)
+  (using (key : :symbol)
+    (if (and (object? opts) (.slot? opts key))
     (.ref opts key)
-    default))
+    default)))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 3. Two-Zone KV-Prefix-Stable Progressive Org Renderer & Omission Receipt
 ;;;    (Orgize Parser-Owned Thinking-Block Spans + Lean 4 Slice 70)
 ;;; ---------------------------------------------------------------------------
 
-(def (format-l0-headline (h :~ object?) (depth-sym : :symbol)) => :string
-  (let ((stars (make-string (.ref h 'level) #\*))
+(def (format-l0-headline h depth-sym)
+  (using ((h :~ object?) (depth-sym : :symbol))
+    (let ((stars (make-string (.ref h 'level) #\*))
         (kw (if (string-empty? (.ref h 'todoKeyword)) ""
               (string-append " " (.ref h 'todoKeyword))))
         (prio (if (string-empty? (.ref h 'priority)) ""
@@ -43,12 +46,13 @@
                 (string-append " " (.ref h 'tagsCsv))))
         (pid (if (string-empty? (.ref h 'propertyId)) "unanchored" (.ref h 'propertyId))))
     (string-append stars kw prio " " (.ref h 'title) tags
-                   "  ;; [ID: " pid " | " (symbol->string depth-sym) "]\n")))
+                   "  ;; [ID: " pid " | " (symbol->string depth-sym) "]\n"))))
 
 ;;; Extracts official Orgize parser-owned `#+BEGIN_THINKING ... #+END_THINKING`
 ;;; `special-block` UTF-8 byte spans `(start . end)` sorted by `start`.
-(def (extract-orgize-thinking-spans (org-text : :string)) => :list
-  (let* ((view (org-source-element-graph org-text))
+(def (extract-orgize-thinking-spans org-text)
+  (using (org-text : :string)
+    (let* ((view (org-source-element-graph org-text))
          (spans
           (filter-map
            (lambda (r)
@@ -57,16 +61,13 @@
                     (and (string? nm) (string-ci=? (string-trim nm) "THINKING")))
                   (cons (.ref r 'start) (.ref r 'end))))
            (org-element-graph-records view))))
-    (list-sort (lambda (a b) (fx< (car a) (car b))) spans)))
+    (list-sort (lambda (a b) (fx< (car a) (car b))) spans))))
 
 ;;; Folds `#+BEGIN_THINKING` blocks strictly via Orgize AST byte spans (ZERO
 ;;; line-splitting / regex!). Returns `(values folded-text saved-bytes folded?)`.
-(def (fold-thinking-blocks-via-orgize-ast
-      (bytes : :u8vector)
-      (hstart : :fixnum)
-      (own-end : :fixnum)
-      (thinking-spans : :list))
-  (let* ((local-spans
+(def (fold-thinking-blocks-via-orgize-ast bytes hstart own-end thinking-spans)
+  (using ((bytes : :u8vector) (hstart : :fixnum) (own-end : :fixnum) (thinking-spans : :list))
+    (let* ((local-spans
           (filter (lambda (sp) (and (fx>= (car sp) hstart) (fx<= (cdr sp) own-end)))
                   thinking-spans))
          (stub "#+BEGIN_THINKING [folded at L2; request drill-down L3 to inspect]\n#+END_THINKING\n")
@@ -84,7 +85,7 @@
                  (pre (if (fx< cursor ts) (utf8-slice bytes cursor ts) ""))
                  (orig-len (fx- te ts))
                  (delta (if (fx> orig-len stub-len) (fx- orig-len stub-len) 0)))
-            (loop (cdr rest) te (cons stub (cons pre parts)) (fx+ saved delta))))))))
+            (loop (cdr rest) te (cons stub (cons pre parts)) (fx+ saved delta)))))))))
 
 (defstruct progressive-render-item
   (source-id property-id qid depth frontier-role owner-actor priority-rank
@@ -92,17 +93,18 @@
    l1-chunk l1-bytes shed?)
   final: #t)
 
-(def (org-priority-rank (prio : :string)) => :fixnum
-  (let (p (string-upcase (string-trim prio)))
+(def (org-priority-rank prio)
+  (using (prio : :string)
+    (let (p (string-upcase (string-trim prio)))
     (cond
      ((equal? p "A") 0)
      ((equal? p "B") 1)
      ((equal? p "C") 2)
-     (else 3))))
+     (else 3)))))
 
-(def (format-l1-stub (h :~ object?) (frole : :symbol) (owner-actor : :string) (deps-csv : :string)
-                     (items : :list) (budget-note : :string)) => :string
-  (let* ((wait-line
+(def (format-l1-stub h frole owner-actor deps-csv items budget-note)
+  (using ((h :~ object?) (frole : :symbol) (owner-actor : :string) (deps-csv : :string) (items : :list) (budget-note : :string))
+    (let* ((wait-line
           (cond
            ((and (eq? frole 'peer-owned) (not (string-empty? owner-actor)))
             (string-append ";; OWNED_BY: " owner-actor "\n"))
@@ -128,7 +130,7 @@
                              items)
                         "\n")
                        "\n"))))
-    (string-append (format-l0-headline h 'L1) wait-line budget-note sched deadl checklist)))
+    (string-append (format-l0-headline h 'L1) wait-line budget-note sched deadl checklist))))
 
 (def (agentic-ai-lab-ai-agentic-context-render-progressive-bundle
       (elem-graph :~ agentic-ai-lab-ai-agentic-context-org-element-graph-shape?)

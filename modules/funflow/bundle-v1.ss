@@ -15,8 +15,9 @@
         :tao3k/yuanxu/module-system/feature/bundle-v1-foreign-arena
         :tao3k/yuanxu/module-system/feature/bundle-v1-writer)
 
-(def (plan-node-semantic-id (node :~ plan-node?))
-  (format "%s" (plan-node-id node)))
+(def (plan-node-semantic-id node)
+  (using (node :~ plan-node?)
+    (format "%s" (plan-node-id node))))
 
 ;;; Guard declarations are data. Agentic AI Lab compiles them into Bundle v1
 ;;; policy metadata; an admitted receipt is supplied by the execution runtime.
@@ -31,8 +32,9 @@
   (and (.slot? stage 'guard)
        (guard->string (.ref stage 'guard))))
 
-(def (profile-guard composition (profile-name : :symbol))
-  (let loop ((profiles (.ref composition 'profiles)))
+(def (profile-guard composition profile-name)
+  (using (profile-name : :symbol)
+    (let loop ((profiles (.ref composition 'profiles)))
     (cond
      ((null? profiles) #f)
      ((eq? (.ref (car profiles)
@@ -42,19 +44,22 @@
         (if (and (.slot? profile 'guard) (.ref profile 'guard))
           (guard->string (.ref profile 'guard))
           #f)))
-     (else (loop (cdr profiles))))))
+     (else (loop (cdr profiles)))))))
 
-(def (plan-node-guard composition (node :~ plan-node?))
-  (case (plan-node-kind node)
+(def (plan-node-guard composition node)
+  (using (node :~ plan-node?)
+    (case (plan-node-kind node)
     ((case) (stage-guard (plan-node-step node)))
     ((profile-instance) (profile-guard composition (plan-node-name node)))
-    (else #f)))
+    (else #f))))
 
-(def (plan-node-policy-id (node :~ plan-node?)) => :string
-  (string-append (plan-node-semantic-id node) ".guard"))
+(def (plan-node-policy-id node)
+  (using (node :~ plan-node?)
+    (string-append (plan-node-semantic-id node) ".guard")))
 
-(def (plan-components (plan :~ execution-plan?) composition) => :list
-  (map
+(def (plan-components plan composition)
+  (using (plan :~ execution-plan?)
+    (map
    (lambda (node)
      (let* ((semantic-id (plan-node-semantic-id node))
             (guard (plan-node-guard composition node))
@@ -72,10 +77,11 @@
         +feature-bundle-v1-no-adapter-id+
         +feature-bundle-v1-no-projection-id+
         (plan-node-ordinal node))))
-   (execution-plan-nodes plan)))
+   (execution-plan-nodes plan))))
 
-(def (plan-symbols (plan :~ execution-plan?) composition) => :list
-  (append
+(def (plan-symbols plan composition)
+  (using (plan :~ execution-plan?)
+    (append
    (map
     (lambda (node)
       (feature-bundle-v1-symbol
@@ -93,10 +99,11 @@
               (plan-node-policy-id node)
               guard
               +bundle-v1-guard-symbol-kind+))))
-    (execution-plan-nodes plan))))
+    (execution-plan-nodes plan)))))
 
-(def (plan-edges (plan :~ execution-plan?)) => :list
-  (let (order+edges-reversed
+(def (plan-edges plan)
+  (using (plan :~ execution-plan?)
+    (let (order+edges-reversed
         (foldl
          (lambda (edge state)
            (let (order (car state))
@@ -112,7 +119,7 @@
                (cdr state)))))
          (cons 0 '())
          (execution-plan-dependency-edges plan)))
-    (reverse (cdr order+edges-reversed))))
+    (reverse (cdr order+edges-reversed)))))
 
 (def (scenario->bundle-v1-image composition (bundle-id : :symbol) (bundle-epoch : :integer))
   (let* ((plan (.ref composition 'execution-plan))
@@ -138,11 +145,12 @@
     (write-feature-bundle-v1-image! image descriptor-path arena-path)
     plan))
 
-(def (required-environment-value (name : :string)) => :string
-  (let (value (getenv name))
+(def (required-environment-value name)
+  (using (name : :string)
+    (let (value (getenv name))
     (unless (and value (> (string-length value) 0))
       (error "Bundle v1 composition environment value is required" name))
-    (using (value : :string) value)))
+    (using (value : :string) value))))
 
 (def (agentic-ai-lab-write-composition-bundle-v1/from-environment! composition)
   (let* ((bundle-id

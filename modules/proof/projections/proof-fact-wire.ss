@@ -17,8 +17,9 @@
       (cdr entry)
       (error "missing proof fact key" key facts))))
 
-(def (agentic-ai-lab-proof-fact-has-key? (key : :symbol) (facts : :list)) => :boolean
-  (if (assq key facts) #t #f))
+(def (agentic-ai-lab-proof-fact-has-key? key facts)
+  (using ((key : :symbol) (facts : :list))
+    (if (assq key facts) #t #f)))
 
 (def (agentic-ai-lab-proof-facts-known-schema? schema) => :boolean
   (case schema
@@ -73,16 +74,18 @@
     #t
     #f))
 
-(def (agentic-ai-lab-proof-fact-fields (facts : :list))
-  (filter agentic-ai-lab-proof-fact-field? facts))
+(def (agentic-ai-lab-proof-fact-fields facts)
+  (using (facts : :list)
+    (filter agentic-ai-lab-proof-fact-field? facts)))
 
-(def (agentic-ai-lab-proof-facts-required-fields-present? (fields : :list) (schema : :symbol)) => :boolean
-  (if (andmap
+(def (agentic-ai-lab-proof-facts-required-fields-present? fields schema)
+  (using ((fields : :list) (schema : :symbol))
+    (if (andmap
        (lambda (key)
          (agentic-ai-lab-proof-fact-has-key? key fields))
        (agentic-ai-lab-proof-facts-required-fields schema))
     #t
-    #f))
+    #f)))
 
 (def (agentic-ai-lab-proof-facts->ffi-wire (facts : :list)) => :list
   (let ((fact-schema (agentic-ai-lab-proof-fact-ref 'schema facts))

@@ -44,13 +44,14 @@
           (length (agentic-ai-lab-opentofu-aws-string-set vals)))))
 
 (def protocols '(("icmpv6" . 58) ("udp" . 17) ("tcp" . 6) ("icmp" . 1) ("all" . -1)))
-(def (protocol-name (text : :string))
-  (let* ((name (string-downcase text)) (number (and (pregexp-match "^[+-]?[0-9]+$" name) (string->number name))))
+(def (protocol-name text)
+  (using (text : :string)
+    (let* ((name (string-downcase text)) (number (and (pregexp-match "^[+-]?[0-9]+$" name) (string->number name))))
     (cond ((member name '("all" "-1")) "-1")
           ((assoc name protocols) name)
           ((and (and (integer? number) (exact? number))
                 (find (lambda (row) (= number (cdr row))) protocols)) => car)
-          (else name))))
+          (else name)))))
 
 ;; Hash correspondence only, not complete resource admission. Unknown values,
 ;; SDK defaults, validators and AWS execution remain separate responsibilities.

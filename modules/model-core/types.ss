@@ -29,15 +29,17 @@
 (def +agentic-ai-lab-model-core-selection-receipt-kind+
   'agentic-ai-lab-model-core-selection-receipt)
 
-(def (model-value-has-slots? value (slots : :list)) => :boolean
-  (if (and (object? value)
+(def (model-value-has-slots? value slots)
+  (using (slots : :list)
+    (if (and (object? value)
            (every (lambda (slot) (.slot? value slot)) slots))
-    #t #f))
+    #t #f)))
 
-(def (model-value-kind? value (kind : :symbol) (slots : :list)) => :boolean
-  (if (and (model-value-has-slots? value (cons 'kind slots))
+(def (model-value-kind? value kind slots)
+  (using ((kind : :symbol) (slots : :list))
+    (if (and (model-value-has-slots? value (cons 'kind slots))
            (eq? (.ref value 'kind) kind))
-    #t #f))
+    #t #f)))
 
 (def (model-symbol-list? value) => :boolean
   (if (and (list? value) (every symbol? value)) #t #f))

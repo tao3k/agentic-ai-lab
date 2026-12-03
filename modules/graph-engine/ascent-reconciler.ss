@@ -36,13 +36,15 @@
         extract-reconcile-frontier-from-solution
         ascent-reconcile-frontier)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
-(def (index-map (items : :list) (id-fn : :procedure))
-  (let ((id->idx (make-hash-table))
+(def (index-map items id-fn)
+  (using ((items : :list) (id-fn : :procedure))
+    (let ((id->idx (make-hash-table))
         (idx->item (make-vector (length items))))
     (let loop ((rest items) (i 1))
       (unless (null? rest)
@@ -50,10 +52,11 @@
           (hash-put! id->idx (id-fn it) i)
           (vector-set! idx->item (- i 1) it)
           (loop (cdr rest) (+ i 1)))))
-    (values id->idx idx->item)))
+    (values id->idx idx->item))))
 
-(def (index-strings (ids : :list))
-  (let* ((uniq (delete-duplicates/hash ids))
+(def (index-strings ids)
+  (using (ids : :list)
+    (let* ((uniq (delete-duplicates/hash ids))
          (id->idx (make-hash-table))
          (idx->id (make-vector (length uniq))))
     (let loop ((rest uniq) (i 1))
@@ -62,7 +65,7 @@
           (hash-put! id->idx s i)
           (vector-set! idx->id (- i 1) s)
           (loop (cdr rest) (+ i 1)))))
-    (values id->idx idx->id)))
+    (values id->idx idx->id))))
 
 ;;; Builds a first-class composable `gerbil-ascent` `relational-fragment` bundle
 ;;; for `ObligationGraph` fixed-point reconciliation, enforcing inside Datalog:

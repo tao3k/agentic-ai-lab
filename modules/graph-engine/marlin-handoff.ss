@@ -57,10 +57,11 @@
 (def +valid-substrate-targets+
   '(none sqlite-turso marlin-store))
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
 (.def MarlinDispatchEnvelope.
   kind: 'agentic-ai-lab.graph-engine.marlin-dispatch.v1
@@ -304,8 +305,9 @@
         (journal-epoch) (chain-head-hash) (executed-wave-ids)
         (branch-outcomes) (substrate))))
 
-(def (reconcile-reject (reason : :symbol) actor)
-  (.o (accepted? := #f) (reason) (actor) (join-gate := #f)))
+(def (reconcile-reject reason actor)
+  (using (reason : :symbol)
+    (.o (accepted? := #f) (reason) (actor) (join-gate := #f))))
 
 ;;; Purely reconcile an inbound `MarlinExecutionReceipt.` against a live `TaskActor.`.
 ;;; Enforces Fencing-Epoch anti-split-brain guard (`stale-fencing-epoch`) so a

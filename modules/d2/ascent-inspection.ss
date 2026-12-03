@@ -8,8 +8,9 @@
         (only-in :gerbil-ascent/program/syntax ascent)
         (only-in :gerbil-ascent/program/api gerbil-ascent-evaluate-program))
 (export d2-inspection)
-(def (inspection-rows (vals : :list) (slots : :list)) => :list
-  (map (lambda (value) (map (lambda (slot) (.ref value slot)) slots)) vals))
+(def (inspection-rows vals slots)
+  (using ((vals : :list) (slots : :list))
+    (map (lambda (value) (map (lambda (slot) (.ref value slot)) slots)) vals)))
 (def (d2-inspection context-value (current-images : :list))
   (gerbil-ascent-evaluate-program
    (ascent

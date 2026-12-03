@@ -44,8 +44,9 @@
     ((system-policy) 4)
     (else (error "Unknown Context trust role" role))))
 
-(def (rank->trust-role (n : :fixnum))
-  (vector-ref '#(untrusted-data observed-fact model-proposal user-intent system-policy) n))
+(def (rank->trust-role n)
+  (using (n : :fixnum)
+    (vector-ref '#(untrusted-data observed-fact model-proposal user-intent system-policy) n)))
 
 (def (agentic-ai-lab-ai-agentic-context-trust<=? a b) => :boolean
   (<= (agentic-ai-lab-ai-agentic-context-trust-rank a)
@@ -70,8 +71,9 @@
     (.o (:: @ AiAgenticContextEndorsementReceipt.)
         content-digest bound-cut proposer endorser target-role semantic-digest)))
 
-(def (trust-decision (accepted? : :boolean) (reason : :symbol) (effective-role : :symbol))
-  (.o accepted? reason effective-role))
+(def (trust-decision accepted? reason effective-role)
+  (using ((accepted? : :boolean) (reason : :symbol) (effective-role : :symbol))
+    (.o accepted? reason effective-role)))
 
 (def (agentic-ai-lab-ai-agentic-context-admit-trust-promotion
       origin-role requested-role content-digest live-cut proposer (endorsement #f))
@@ -115,10 +117,12 @@
         domain readers destinations capabilities lease-start lease-end
         trust-ceiling obligations semantic-digest)))
 
-(def (set-intersect (a : :list) (b : :list)) (filter (cut member <> b) a))
+(def (set-intersect a b) (using ((a : :list) (b : :list))
+    (filter (cut member <> b) a)))
 
-(def (meet-two (a :~ object?) (b :~ object?))
-  (unless (equal? (.ref a 'domain) (.ref b 'domain))
+(def (meet-two a b)
+  (using ((a :~ object?) (b :~ object?))
+    (unless (equal? (.ref a 'domain) (.ref b 'domain))
     (error "Cannot meet RestrictionEnvelopes from distinct domains" (.ref a 'domain) (.ref b 'domain)))
   (agentic-ai-lab-ai-agentic-context-restriction-envelope
    (.ref a 'domain)
@@ -128,7 +132,7 @@
    (max (.ref a 'lease-start) (.ref b 'lease-start))
    (min (.ref a 'lease-end) (.ref b 'lease-end))
    (agentic-ai-lab-ai-agentic-context-trust-min (.ref a 'trust-ceiling) (.ref b 'trust-ceiling))
-   (append (.ref a 'obligations) (.ref b 'obligations))))
+   (append (.ref a 'obligations) (.ref b 'obligations)))))
 
 (def (agentic-ai-lab-ai-agentic-context-restriction-meet envelopes)
   (unless (and (pair? envelopes) (list? envelopes) (<= (length envelopes) 32)
@@ -216,9 +220,10 @@
         proposer declassifier recipient origin-role recipient-role
         semantic-digest)))
 
-(def (reject-declass (reason : :symbol))
-  (let ((admitted? #f))
-    (.o admitted? reason)))
+(def (reject-declass reason)
+  (using (reason : :symbol)
+    (let ((admitted? #f))
+    (.o admitted? reason))))
 
 (def (agentic-ai-lab-ai-agentic-context-admit-declassification
       topology-verified? cert-active? cert live-source-cut live-target-cut
@@ -257,14 +262,15 @@
 ;;; (`Frozen Canonical Prefix ++ Dynamic Suffix`)
 ;;; ---------------------------------------------------------------------------
 
-(def (prefix-entry<? (a :~ object?) (b :~ object?)) => :boolean
-  (let ((ea (.ref a 'epoch))
+(def (prefix-entry<? a b)
+  (using ((a :~ object?) (b :~ object?))
+    (let ((ea (.ref a 'epoch))
         (eb (.ref b 'epoch)))
     (if (or (< ea eb)
             (and (= ea eb)
                  (string<? (.ref a 'node-id) (.ref b 'node-id))))
       #t
-      #f)))
+      #f))))
 
 ;; Serializes prompt context into two strictly separated zones:
 ;; - Zone A (`frozen-prefix-frames`): canonically sorted by `(epoch, node-id)`,

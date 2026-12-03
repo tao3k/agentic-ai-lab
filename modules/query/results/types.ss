@@ -19,15 +19,17 @@
   (if (or (string? value) (symbol? value) (boolean? value)
           (and (number? value) (exact? value)))
     #t #f))
-(def (slots? value (names : :list)) => :boolean
-  (if (and (object? value)
+(def (slots? value names)
+  (using (names : :list)
+    (if (and (object? value)
            (every (lambda (name) (.slot? value name)) names))
-    #t #f))
-(def (common? value (tag : :symbol) (names : :list)) => :boolean
-  (if (and (slots? value (append '(kind semantic-digest) names))
+    #t #f)))
+(def (common? value tag names)
+  (using ((tag : :symbol) (names : :list))
+    (if (and (slots? value (append '(kind semantic-digest) names))
            (eq? (.ref value 'kind) tag)
            (identity? (.ref value 'semantic-digest)))
-    #t #f))
+    #t #f)))
 
 (def (cell-shape? value) => :boolean
   (if (and (common? value 'agentic-ai-lab.query.result-cell '(field value))

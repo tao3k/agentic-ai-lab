@@ -64,10 +64,11 @@
 (def QueryReceiptBindingExecutor
   (clos-class 'query/receipt-binding-executor))
 
-(def (query-program-has-slots? value (slots : :list)) => :boolean
-  (if (and (object? value)
+(def (query-program-has-slots? value slots)
+  (using (slots : :list)
+    (if (and (object? value)
            (every (lambda (slot) (.slot? value slot)) slots))
-    #t #f))
+    #t #f)))
 
 (def (agentic-ai-lab-gql-query-program? value) => :boolean
   (if (and (graph-syntax-program? value)

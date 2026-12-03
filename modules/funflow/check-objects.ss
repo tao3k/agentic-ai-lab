@@ -30,11 +30,12 @@
         yuanxu-cicd-check-map-name
         yuanxu-cicd-check-map-checks)
 
-(def (yuanxu-cicd-require-list (field : :string) value)
-  (yuanxu-cicd-require
+(def (yuanxu-cicd-require-list field value)
+  (using (field : :string)
+    (yuanxu-cicd-require
    (string-append "cicd check " field " must be a list")
    (list? value)
-   value))
+   value)))
 
 (def (yuanxu-cicd-check name profile command inputs config artifacts cache
                           secrets result runtime . maybe-metadata)
@@ -77,9 +78,10 @@
 (def (yuanxu-cicd-check-profile (check :~ object?)) (.ref check 'profile-ref))
 (def (yuanxu-cicd-check-command (check :~ object?)) (.ref check 'command-vector))
 
-(def (yuanxu-cicd-check-metadata-ref (check :~ object?) (key : :symbol) default)
-  (let (entry (assoc key (.ref check 'metadata)))
-    (if entry (cdr entry) default)))
+(def (yuanxu-cicd-check-metadata-ref check key default)
+  (using ((check :~ object?) (key : :symbol))
+    (let (entry (assoc key (.ref check 'metadata)))
+    (if entry (cdr entry) default))))
 
 (def (yuanxu-cicd-check-dependency-refs (check :~ object?))
   (let (refs (yuanxu-cicd-check-metadata-ref check 'dependency-refs '()))

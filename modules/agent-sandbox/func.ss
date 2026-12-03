@@ -85,27 +85,31 @@
 
 ;;; Descriptor projection is the boundary where inert user recipes start
 ;;; participating in the existing sandbox profile validation contract.
-(def (agentic-ai-lab-sandbox-profile-recipe-path-separator? (character : :char)) => :boolean
-  (if (or (char=? character #\/)
+(def (agentic-ai-lab-sandbox-profile-recipe-path-separator? character)
+  (using (character : :char)
+    (if (or (char=? character #\/)
           (char=? character #\\))
-    #t #f))
+    #t #f)))
 
-(def (agentic-ai-lab-sandbox-profile-recipe-ascii-letter? (character : :char)) => :boolean
-  (if (or (and (char>=? character #\a) (char<=? character #\z))
+(def (agentic-ai-lab-sandbox-profile-recipe-ascii-letter? character)
+  (using (character : :char)
+    (if (or (and (char>=? character #\a) (char<=? character #\z))
           (and (char>=? character #\A) (char<=? character #\Z)))
-    #t #f))
+    #t #f)))
 
-(def (agentic-ai-lab-sandbox-profile-recipe-file-uri? (value : :string)) => :boolean
-  (if (and (>= (string-length value) 5)
+(def (agentic-ai-lab-sandbox-profile-recipe-file-uri? value)
+  (using (value : :string)
+    (if (and (>= (string-length value) 5)
            (char-ci=? (string-ref value 0) #\f)
            (char-ci=? (string-ref value 1) #\i)
            (char-ci=? (string-ref value 2) #\l)
            (char-ci=? (string-ref value 3) #\e)
            (char=? (string-ref value 4) #\:))
-    #t #f))
+    #t #f)))
 
-(def (agentic-ai-lab-sandbox-profile-recipe-absolute-path? (value : :string)) => :boolean
-  (let (length (string-length value))
+(def (agentic-ai-lab-sandbox-profile-recipe-absolute-path? value)
+  (using (value : :string)
+    (let (length (string-length value))
     (if (or (and (> length 0)
                  (agentic-ai-lab-sandbox-profile-recipe-path-separator?
                   (string-ref value 0)))
@@ -116,18 +120,18 @@
                  (agentic-ai-lab-sandbox-profile-recipe-path-separator?
                   (string-ref value 2)))
             (agentic-ai-lab-sandbox-profile-recipe-file-uri? value))
-      #t #f)))
+      #t #f))))
 
-(def (agentic-ai-lab-sandbox-profile-recipe-source-segment-portable?
-      (value : :string) (start : :integer) (end : :integer)) => :boolean
-  (let (length (- end start))
+(def (agentic-ai-lab-sandbox-profile-recipe-source-segment-portable? value start end)
+  (using ((value : :string) (start : :integer) (end : :integer))
+    (let (length (- end start))
     (if (and (> length 0)
              (not (and (= length 1)
                        (char=? (string-ref value start) #\.)))
              (not (and (= length 2)
                        (char=? (string-ref value start) #\.)
                        (char=? (string-ref value (+ start 1)) #\.))))
-      #t #f)))
+      #t #f))))
 
 (def (agentic-ai-lab-sandbox-profile-recipe-source-portable? value) => :boolean
   (if (and (string? value)
@@ -164,10 +168,11 @@
            (not (member value '("" "." ".."))))
     #t #f))
 
-(def (agentic-ai-lab-sandbox-profile-recipe-project-marker-character-portable? (value : :char)) => :boolean
-  (if (and (not (agentic-ai-lab-sandbox-profile-recipe-path-separator? value))
+(def (agentic-ai-lab-sandbox-profile-recipe-project-marker-character-portable? value)
+  (using (value : :char)
+    (if (and (not (agentic-ai-lab-sandbox-profile-recipe-path-separator? value))
            (not (char=? value #\:)))
-    #t #f))
+    #t #f)))
 
 (def (agentic-ai-lab-sandbox-profile-recipe-datum-portable? datum) => :boolean
   (cond
@@ -311,17 +316,16 @@
 
 ;; Optimization boundary: the recursive branch accumulates reversed rows so the
 ;; public projection pays one final reverse instead of appending per projection.
-(def (agentic-ai-lab-sandbox-profile-policy-presentation-diagnostics-rev
-      (projections : :list)
-      (diagnostics-rev : :list)) => :list
-  (if (null? projections)
+(def (agentic-ai-lab-sandbox-profile-policy-presentation-diagnostics-rev projections diagnostics-rev)
+  (using ((projections :- :list) (diagnostics-rev :- :list))
+    (if (null? projections)
     diagnostics-rev
     (agentic-ai-lab-sandbox-profile-policy-presentation-diagnostics-rev
      (cdr projections)
      (agent-sandbox-rows-into/rev
       (agentic-ai-lab-sandbox-profile-policy-projection-diagnostics
        (car projections))
-      diagnostics-rev))))
+      diagnostics-rev)))))
 
 (def (agentic-ai-lab-sandbox-profile-policy-presentation-diagnostics (projections : :list))
   (reverse
@@ -410,13 +414,9 @@
 
 ;;; Keep the parameter name distinct from the `profiles:` slot. gerbil-poo lazy
 ;;; slot resolution can otherwise capture the slot name and recurse on read.
-(def (agentic-ai-lab-sandbox-profile-presentation-bundle/rev (profile-list : :list)
-                                                        registry
-                                                        (policies-rev : :list)
-                                                        (intents-rev : :list)
-                                                        (summaries-rev : :list)
-                                                        (handoffs-rev : :list)) => :list
-  (if (null? profile-list)
+(def (agentic-ai-lab-sandbox-profile-presentation-bundle/rev profile-list registry policies-rev intents-rev summaries-rev handoffs-rev)
+  (using ((profile-list :- :list) (policies-rev :- :list) (intents-rev :- :list) (summaries-rev :- :list) (handoffs-rev :- :list))
+    (if (null? profile-list)
     (list (reverse policies-rev)
           (reverse intents-rev)
           (reverse summaries-rev)
@@ -436,16 +436,17 @@
        (cons (agentic-ai-lab-sandbox-profile-runtime-summary profile)
              summaries-rev)
        (cons (agentic-ai-lab-sandbox-profile-handoff-summary profile)
-             handoffs-rev)))))
+             handoffs-rev))))))
 
-(def (agentic-ai-lab-sandbox-profile-presentation-bundle (profile-list : :list) registry) => :list
-  (agentic-ai-lab-sandbox-profile-presentation-bundle/rev
+(def (agentic-ai-lab-sandbox-profile-presentation-bundle profile-list registry)
+  (using (profile-list : :list)
+    (agentic-ai-lab-sandbox-profile-presentation-bundle/rev
    profile-list
    registry
    '()
    '()
    '()
-   '()))
+   '())))
 
 (def (agenticAiLabSandboxProfilesPresentation/registry (profile-list : :list) registry)
   (let* ((presentation-bundle

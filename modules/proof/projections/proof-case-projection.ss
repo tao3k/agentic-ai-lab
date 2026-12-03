@@ -34,9 +34,10 @@
       (bit obligation-bit)
       (satisfied? (and obligation-satisfied? #t))))
 
-(def (agentic-ai-lab-proof-obligation-layout-ref (name : :symbol))
-  (let (entry (assq name +agentic-ai-lab-authorized-effect-obligation-layout+))
-    (and entry (cdr entry))))
+(def (agentic-ai-lab-proof-obligation-layout-ref name)
+  (using (name : :symbol)
+    (let (entry (assq name +agentic-ai-lab-authorized-effect-obligation-layout+))
+    (and entry (cdr entry)))))
 
 (def (agentic-ai-lab-proof-obligation-valid? obligation) => :boolean
   (if (and (eq? (.ref obligation 'kind) 'agentic-ai-lab-proof-obligation)
@@ -49,20 +50,23 @@
     #t
     #f))
 
-(def (agentic-ai-lab-proof-obligation-insert obligation (obligations : :list))
-  (if (null? obligations)
+(def (agentic-ai-lab-proof-obligation-insert obligation obligations)
+  (using (obligations :- :list)
+    (if (null? obligations)
       (list obligation)
       (if (< (.ref obligation 'bit) (.ref (car obligations) 'bit))
           (cons obligation obligations)
           (cons (car obligations)
                 (agentic-ai-lab-proof-obligation-insert obligation
-                                                  (cdr obligations))))))
+                                                  (cdr obligations)))))))
 
-(def (agentic-ai-lab-proof-obligations-sort (obligations : :list))
-  (foldl agentic-ai-lab-proof-obligation-insert '() obligations))
+(def (agentic-ai-lab-proof-obligations-sort obligations)
+  (using (obligations : :list)
+    (foldl agentic-ai-lab-proof-obligation-insert '() obligations)))
 
-(def (agentic-ai-lab-proof-obligations-unique? (obligations : :list)) => :boolean
-  (if (car
+(def (agentic-ai-lab-proof-obligations-unique? obligations)
+  (using (obligations : :list)
+    (if (car
        (foldl
         (lambda (obligation state)
           (if (not (car state))
@@ -77,10 +81,11 @@
         (list #t '() '())
         obligations))
     #t
-    #f))
+    #f)))
 
-(def (agentic-ai-lab-proof-obligations-complete? (obligations : :list)) => :boolean
-  (if (and (= (length obligations)
+(def (agentic-ai-lab-proof-obligations-complete? obligations)
+  (using (obligations : :list)
+    (if (and (= (length obligations)
               (length +agentic-ai-lab-authorized-effect-obligation-layout+))
            (andmap
             (lambda (layout-entry)
@@ -91,17 +96,18 @@
                #t))
             +agentic-ai-lab-authorized-effect-obligation-layout+))
     #t
-    #f))
+    #f)))
 
-(def (agentic-ai-lab-proof-obligation-mask (obligations : :list) (satisfied-only? : :boolean))
-  (foldl
+(def (agentic-ai-lab-proof-obligation-mask obligations satisfied-only?)
+  (using ((obligations : :list) (satisfied-only? : :boolean))
+    (foldl
    (lambda (obligation mask)
      (if (or (not satisfied-only?)
              (.ref obligation 'satisfied?))
        (+ mask (expt 2 (.ref obligation 'bit)))
        mask))
    0
-   obligations))
+   obligations)))
 
 (def (agentic-ai-lab-proof-obligation-family-build obligations)
   (unless (and (list? obligations)

@@ -35,10 +35,11 @@
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
-(def (opt-ref obj (key : :symbol) default)
-  (if (and (object? obj) (.slot? obj key))
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
     (.ref obj key)
-    default))
+    default)))
 
 (.def GraphNodeSpec.
   kind: 'agentic-ai-lab.graph-engine.graph-node-spec.v1)
@@ -95,8 +96,9 @@
          (hash-put! node-map id n)
          (hash-put! dep-map id (.ref n 'depends-on))))
      nodes)
-    (def (strongconnect (v : :string))
-      (hash-put! indices v index-counter)
+    (def (strongconnect v)
+      (using (v : :string)
+        (hash-put! indices v index-counter)
       (hash-put! lowlinks v index-counter)
       (set! index-counter (+ index-counter 1))
       (set! stack (cons v stack))
@@ -127,7 +129,7 @@
                                     (topology := (if cyclic? 'cyclic-feedback-scc 'acyclic-dag-node))
                                     (cyclic?))))
                   (set! sccs-rev (cons scc-obj sccs-rev)))
-                (pop-loop next-comp)))))))
+                (pop-loop next-comp))))))))
     (for-each
      (lambda (v)
        (unless (hash-key? indices v)
@@ -137,23 +139,22 @@
     ;; so `(reverse sccs-rev)` is already a valid topological Condensation DAG order!
     (reverse sccs-rev)))
 
-(def (find-contract-for-scc (scc :~ object?) (contracts : :list))
-  (let ((members (.ref scc 'members)))
+(def (find-contract-for-scc scc contracts)
+  (using ((scc :~ object?) (contracts : :list))
+    (let ((members (.ref scc 'members)))
     (find (lambda (c)
             (let ((cm (.ref c 'scc-member-ids)))
               (and (= (length cm) (length members))
                    (every (lambda (m) (and (member m cm) #t)) members))))
-          contracts)))
+          contracts))))
 
-(def (make-exec-receipt (admitted? : :boolean) (status : :symbol) (reason : :symbol)
-                        (condensation-sccs : :list) (acyclic-nodes-executed : :list)
-                        (cyclic-sccs-converged : :list) (total-cycle-iterations : :fixnum)
-                        final-state halted-scc-id)
-  (.o (:: @ UnifiedGraphExecutionReceipt.)
+(def (make-exec-receipt admitted? status reason condensation-sccs acyclic-nodes-executed cyclic-sccs-converged total-cycle-iterations final-state halted-scc-id)
+  (using ((admitted? : :boolean) (status : :symbol) (reason : :symbol) (condensation-sccs : :list) (acyclic-nodes-executed : :list) (cyclic-sccs-converged : :list) (total-cycle-iterations : :fixnum))
+    (.o (:: @ UnifiedGraphExecutionReceipt.)
       (admitted?) (status) (reason) (condensation-sccs)
       (acyclic-nodes-executed) (cyclic-sccs-converged)
       (total-cycle-iterations) (final-state) (halted-scc-id)
-      (action-authorized? := #f)))
+      (action-authorized? := #f))))
 
 ;;; Execute ANY unified graph (acyclic DAG, tree, OR cyclic feedback subgraphs)
 ;;; over its Tarjan SCC Condensation DAG with strict fail-closed termination guards.
