@@ -15,7 +15,7 @@
    "type": "git",
    "subDir": "dev/proofs/lean",
    "scope": "",
-   "rev": "a4bd1d6e656a308a3ecae58eb31802fee19433b0",
+   "rev": "19986e3534541e674abf5522c0a90b8e6bd4d812",
    "name": "YuanxuProof",
    "manifestFile": "lake-manifest.json",
    "inputRev": "31113acb0c9736e82a3179c6974dcf315645bc58",

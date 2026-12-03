@@ -10,7 +10,7 @@
         (only-in "../../init.ss" tao3k/agentic-ai-lab.init.exports)
         (only-in "./run-lab-tests.ss" default-test-files))
 
-(def +compile-wave-size+ 28)
+(def +compile-wave-size+ 96)
 
 (def (snapshot-registry-keys)
   (let ((keys (make-hash-table)))
