@@ -18,10 +18,12 @@
 
 ;; : (-> String String String Void)
 (def (darwin-gerbil-build-scenario-run phase toolchain receipt-path)
+  ;; Temporary wall-clock margin (60s -> 120s) for pure Gerbil v0.19 typed-def
+  ;; ~1.scm codegen overhead; tracked in https://github.com/tao3k/gerbil/issues/26.
   (let* ((elapsed-ms
           (benchmark-elapsed-ms
            (lambda ()
-             (run-process/batch '("timeout" "--signal=TERM" "--kill-after=5s" "60s" "gerbil" "build")))))
+             (run-process/batch '("timeout" "--signal=TERM" "--kill-after=5s" "120s" "gerbil" "build")))))
          (receipt
           `((schema . agentic-ai-lab.darwin-gerbil-build-scenario.v1)
             (phase . ,phase)
@@ -29,7 +31,7 @@
             (entrypoint . "build.ss")
             (measurement-owner . asp-gerbil-scheme/benchmark-api)
             (executor . "gerbil build")
-            (timeout-seconds . 60)
+            (timeout-seconds . 120)
             (elapsed-ms . ,(exact->inexact elapsed-ms))
             (status . 0))))
     (call-with-output-file

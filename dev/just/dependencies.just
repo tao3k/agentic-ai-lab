@@ -29,10 +29,13 @@ build-testing:
     just build-test-support
 
 # Yuanxu owns the import closure; explicit files only narrow the same projection.
+# Temporary wall-clock margin (600s -> 1200s) while keeping 4G heap and full
+# GERBIL_BUILD_CORES concurrency; Gerbil v0.19 typed-def ~1.scm codegen overhead
+# is tracked in https://github.com/tao3k/gerbil/issues/26.
 [group('build')]
 [positional-arguments]
 build-test-support *paths:
-    GAMBOPT="${GAMBOPT:+$GAMBOPT,}max-heap=4G,live-ratio=50,debug={{ gerbil_test_debug }}" GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} {{ gerbil_test_timeout }} 600s gerbil -:max-heap=4G,live-ratio=50,debug={{ gerbil_test_debug }} interactive t/harness/build-test-support.ss "$@"
+    GAMBOPT="${GAMBOPT:+$GAMBOPT,}max-heap=4G,live-ratio=50,debug={{ gerbil_test_debug }}" GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} {{ gerbil_test_timeout }} 1200s gerbil -:max-heap=4G,live-ratio=50,debug={{ gerbil_test_debug }} interactive t/harness/build-test-support.ss "$@"
 
 # Reuse the maintained, hash-locked qualification inputs; retain a GC root.
 [group('dependency')]
