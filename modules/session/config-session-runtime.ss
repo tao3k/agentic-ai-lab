@@ -7,7 +7,7 @@
 ;;; Invariant: syntax modules expand to these pure constructors, not directly
 ;;; to the wider session object graph.
 
-(import (only-in :tao3k/agentic-ai-lab/modules/agent-sandbox/config
+(import (only-in :tao3k/agentic-ai-lab/modules/sandbox/config
                  agentic-ai-lab-default-sandbox-profiles)
         :tao3k/agentic-ai-lab/modules/session/agent
         :tao3k/agentic-ai-lab/modules/session/agent-param

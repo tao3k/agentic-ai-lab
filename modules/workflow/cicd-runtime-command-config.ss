@@ -8,7 +8,7 @@
 ;;; policy data, while Marlin owns execution, process lifecycle, and retries.
 
 (import :tao3k/yuanxu/module-system/selection/objects
-        :tao3k/agentic-ai-lab/modules/sandbox-core/profile-catalog
+        :tao3k/agentic-ai-lab/modules/sandbox/profile-catalog
         :tao3k/agentic-ai-lab/modules/funflow/graph-projection
         :tao3k/agentic-ai-lab/modules/funflow/check-types
         :tao3k/agentic-ai-lab/modules/funflow/check-objects

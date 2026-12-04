@@ -16,7 +16,7 @@
                  yuanxu-settings
                  yuanxu-user-module-bundles->modules
                  yuanxu-user-module-selection)
-        (only-in :tao3k/agentic-ai-lab/modules/agent-sandbox/config
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/config
                  agentic-ai-lab-sandbox-profile-config)
         (only-in :tao3k/agentic-ai-lab/modules/workflow/scenario/configuration/presentation-config
                  agenticAiLabUserConfigPresentation)

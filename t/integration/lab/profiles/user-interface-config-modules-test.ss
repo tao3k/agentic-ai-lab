@@ -1,4 +1,4 @@
-(import (only-in :tao3k/agentic-ai-lab/modules/agent-sandbox/func agentic-ai-lab-sandbox-profile-network-policy agentic-ai-lab-sandbox-profile-capabilities agentic-ai-lab-sandbox-profile-resource-policy agentic-ai-lab-sandbox-profile-metadata agentic-ai-lab-sandbox-profile-by-name))
+(import (only-in :tao3k/agentic-ai-lab/modules/sandbox/func agentic-ai-lab-sandbox-profile-network-policy agentic-ai-lab-sandbox-profile-capabilities agentic-ai-lab-sandbox-profile-resource-policy agentic-ai-lab-sandbox-profile-metadata agentic-ai-lab-sandbox-profile-by-name))
 ;;; -*- Gerbil -*-
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;;
@@ -21,7 +21,7 @@
         :tao3k/agentic-ai-lab/modules/workflow/scenario/configuration/entrypoints
         :tao3k/agentic-ai-lab/modules/workflow/scenario/configuration/presentation-config
         :tao3k/yuanxu/module-system/selection/objects
-        :tao3k/agentic-ai-lab/modules/agent-sandbox/config
+        :tao3k/agentic-ai-lab/modules/sandbox/config
         (only-in "../../../../user-interface/custom/my-module/profiles/session"
                  agentic-ai-lab-custom-my-module-session-module)
         (only-in "../../../../user-interface/custom/my-module/profiles/task"

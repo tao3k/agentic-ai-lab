@@ -16,7 +16,7 @@
 
 (import :std/test
         (only-in :clan/poo/object .o .ref)
-        (only-in :tao3k/agentic-ai-lab/modules/nono-sandbox/profile-interface
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/features/nono/profile-interface
                  nono-sandbox-profile)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-epistemic-consolidation
                  agentic-ai-lab-ai-agentic-context-memory-candidate)

@@ -11,7 +11,7 @@
         :tao3k/yuanxu/utilities/runtime-receipt-syntax
         (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime-command-config
                  agentic-ai-lab-user-alist-ref)
-        :tao3k/agentic-ai-lab/modules/sandbox-core/profile-catalog
+        :tao3k/agentic-ai-lab/modules/sandbox/profile-catalog
         (only-in :tao3k/agentic-ai-lab/modules/funflow/graph-projection
                  yuanxu-funflow-check-map->functional-dag
                  yuanxu-funflow-functional-dag->alist)

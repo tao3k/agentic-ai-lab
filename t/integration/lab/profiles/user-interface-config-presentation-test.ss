@@ -1,4 +1,4 @@
-(import (only-in :tao3k/agentic-ai-lab/modules/agent-sandbox/func agentic-ai-lab-sandbox-profile? agentic-ai-lab-sandbox-profile-name agentic-ai-lab-sandbox-profile-backend-kind agentic-ai-lab-sandbox-profile-capabilities agentic-ai-lab-sandbox-profile-metadata))
+(import (only-in :tao3k/agentic-ai-lab/modules/sandbox/func agentic-ai-lab-sandbox-profile? agentic-ai-lab-sandbox-profile-name agentic-ai-lab-sandbox-profile-backend-kind agentic-ai-lab-sandbox-profile-capabilities agentic-ai-lab-sandbox-profile-metadata))
 ;;; -*- Gerbil -*-
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;;
@@ -15,12 +15,12 @@
         :tao3k/yuanxu/module-system/selection/objects
         :tao3k/agentic-ai-lab/modules/workflow/scenario/configuration/presentation-config
         :clan/poo/object
-        :tao3k/agentic-ai-lab/modules/sandbox-core/profile
-        :tao3k/agentic-ai-lab/modules/sandbox-core/profile-interface
-        :tao3k/agentic-ai-lab/modules/nono-sandbox/config
-        :tao3k/agentic-ai-lab/modules/nono-sandbox/profile-interface
+        :tao3k/agentic-ai-lab/modules/sandbox/profile-core
+        :tao3k/agentic-ai-lab/modules/sandbox/profile-interface
+        :tao3k/agentic-ai-lab/modules/sandbox/features/nono/config
+        :tao3k/agentic-ai-lab/modules/sandbox/features/nono/profile-interface
         :tao3k/agentic-ai-lab/modules/workflow/scenario/configuration/selection-policy
-        :tao3k/agentic-ai-lab/modules/agent-sandbox/config
+        :tao3k/agentic-ai-lab/modules/sandbox/config
         (only-in "../../../../user-interface/custom/my-module/profiles/agent-sandbox-audit"
                  agentic-ai-lab-custom-module-agent-sandbox-audit-module))
 

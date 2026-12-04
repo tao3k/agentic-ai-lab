@@ -12,7 +12,7 @@
 ;;;      Drives `ContextTrunk.`'s live `kv-prefix-digest`, MINJA/MemoryGraft
 ;;;      quarantine, active-defeater L3 disclosure floor, Stage-1 ORG AST repair,
 ;;;      and Capstone-47 zero-LLM `DeterministicAuditCapsule`.
-;;;   2. `modules/nono-sandbox/profile-interface.ss` + `modules/funflow/governed-runner.ss`:
+;;;   2. `modules/sandbox/features/nono/profile-interface.ss` + `modules/funflow/governed-runner.ss`:
 ;;;      Projects real POO `nono-sandbox-profile` into Slice 52 Lethal-Trifecta
 ;;;      admission (`funflow-admit-external-task-sandbox`).
 ;;;   3. `modules/authorization/providers/cedar/objects.ss`:

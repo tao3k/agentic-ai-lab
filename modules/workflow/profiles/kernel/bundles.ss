@@ -15,11 +15,11 @@
                  agentic-ai-lab-session-module-bundles)
         (only-in :tao3k/agentic-ai-lab/modules/governor/config
                  agentic-ai-lab-loop-governor-module-bundles)
-        (only-in :tao3k/agentic-ai-lab/modules/nono-sandbox/config
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/features/nono/config
                  agentic-ai-lab-nono-sandbox-module-bundles)
-        (only-in :tao3k/agentic-ai-lab/modules/cubeSandbox/config
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/features/cube/config
                  agentic-ai-lab-cubeSandbox-module-bundles)
-        (only-in :tao3k/agentic-ai-lab/modules/docker-sandbox/config
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/features/docker/config
                  agentic-ai-lab-docker-sandbox-module-bundles))
 
 (export yuanxu-funflow-cicd-default-payload

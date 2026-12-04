@@ -17,7 +17,7 @@
         :tao3k/agentic-ai-lab/modules/workflow/scenario/configuration/presentation-config
         :tao3k/agentic-ai-lab/modules/workflow/funflow-config
         :tao3k/agentic-ai-lab/modules/workflow/cicd-config
-        :tao3k/agentic-ai-lab/modules/agent-sandbox/config
+        :tao3k/agentic-ai-lab/modules/sandbox/config
         (only-in :tao3k/agentic-ai-lab/modules/funflow/check-objects yuanxu-cicd-check-map? yuanxu-cicd-check-name yuanxu-cicd-check-profile yuanxu-cicd-check-dependency-refs yuanxu-cicd-check-map-name yuanxu-cicd-check-map-checks)
         (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime agentic-ai-lab-cicd-check-map->receipts)
         (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-config agentic-ai-lab-user-workflow-cicd-runtime-command-manifest-summaries))

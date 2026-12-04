@@ -7,7 +7,7 @@
 
 (import (only-in :clan/poo/object .o))
 
-(eval '(import "./modules/sandbox-core/resource-contract.ss"))
+(eval '(import "./modules/sandbox/resource-contract.ss"))
 
 ;; : (-> AgenticAILabTypeFactsSandboxScenarioExpr AgenticAILabTypeFactsSandboxScenarioValue)
 (def (type-facts-sandbox-scenario-eval expr)

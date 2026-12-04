@@ -8,6 +8,7 @@
   :load-modules "./modules" mode: auto export: ModulesSource :test-dir "./t"
   (ai-agentic-context +memory)
   (gitops +worktrunk)
+  (sandbox +nono +docker +cube +fanout)
   (my-module @ "./user-interface/custom/my-module")
   :load-modules "./modules/c-abi" mode: auto mount: CAbi
   :load-modules "./scenarios" mode: explicit mount: scenarios :test-dir "./t"

@@ -18,9 +18,9 @@
         (only-in :tao3k/agentic-ai-lab/modules/loop-engine/control/governor-marlin
                  +loop-governor-marlin-loop-engine-discovery-schema+
                  loop-governor-marlin-loop-engine-discovery)
-        (only-in :tao3k/agentic-ai-lab/modules/cubeSandbox/config
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/features/cube/config
                  agentic-ai-lab-cubeSandbox-module-bundles)
-        (only-in :tao3k/agentic-ai-lab/modules/nono-sandbox/config
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/features/nono/config
                  agentic-ai-lab-nono-sandbox-module-bundles)
         (only-in "../../../support/loop-engine-runtime-manifest-receipts"
                  check-custom-loop-runtime-manifest-request-receipts)

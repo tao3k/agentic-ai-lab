@@ -5,7 +5,7 @@
 ;;; Step 4 Focused Integration Suite:
 ;;; Verifies `modules/funflow/governed-runner.ss` wiring `control-plane/runner.ss`
 ;;; onto Slice 52 `FunflowCasStore.` (singleflight + atomic rename + pinned GC),
-;;; real `modules/nono-sandbox/profile-interface.ss` (`nono-sandbox-profile`)
+;;; real `modules/sandbox/features/nono/profile-interface.ss` (`nono-sandbox-profile`)
 ;;; sandbox admission (env-digest pinning & Lethal-Trifecta blocking), and
 ;;; `FencedEffect.` idempotency-only skip rules.
 
@@ -13,7 +13,7 @@
         (only-in :std/io/tempfile make-temporary-file-name)
         (only-in :clan/poo/object .o .ref object?)
         (only-in :clan/poo/number Integer)
-        (only-in :tao3k/agentic-ai-lab/modules/nono-sandbox/profile-interface
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/features/nono/profile-interface
                  nono-sandbox-profile)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/api
                  make-pure-task make-external-task

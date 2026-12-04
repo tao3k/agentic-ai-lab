@@ -205,7 +205,7 @@
           (check-equal? (length source-refs) 1)
           (check-equal? (yuanxu-module-source-ref-kind interface-source) 'local)
           (check-equal? (yuanxu-module-source-ref-value interface-source)
-                        "modules/nono-sandbox/interface.ss")
+                        "modules/sandbox/features/nono/interface.ss")
           (check-equal? (cdr (assoc 'entrypoint-role interface-metadata))
                         'interface)
           (check-equal? (length plans) 1)
@@ -240,7 +240,7 @@
               (length (agentic-ai-lab-module-system-source-refs))))
           (check-equal? (and (member (path-expand "modules/services/opentofu/interface.ss") source-values) #t) #t)
           (check-equal? (car source-values)
-                        (path-expand "modules/agent-sandbox/interface.ss"))
+                        (path-expand "modules/sandbox/interface.ss"))
           ;; Integration facades remain present, but cannot advertise the
           ;; four-role Module receipt that belongs to validated Modules.
           (for-each
@@ -258,12 +258,12 @@
                     (check-equal? (cdr (assoc 'kind metadata)) 'framework-entrypoint)
                     (check-equal? (assoc 'required-roles metadata) #f)))) plans))
            agentic-ai-lab-maintained-integration-directories)
-          (check-equal? (if (member (path-expand "modules/sandbox-core/interface.ss")
+          (check-equal? (if (member (path-expand "modules/sandbox/interface.ss")
                                     source-values)
                           #t
                           #f)
                         #t)
-          (check-equal? (if (member (path-expand "modules/nono-sandbox/interface.ss")
+          (check-equal? (if (member (path-expand "modules/sandbox/features/nono/interface.ss")
                                     source-values)
                           #t
                           #f)

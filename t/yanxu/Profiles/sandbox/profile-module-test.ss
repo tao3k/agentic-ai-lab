@@ -9,7 +9,7 @@
         (only-in :clan/poo/type TypeError?)
         (only-in :gerbil/expander core-import-module expander-context-id)
         (only-in :gerbil/runtime/loader list-modules)
-        :tao3k/agentic-ai-lab/modules/agent-sandbox/interface
+        :tao3k/agentic-ai-lab/modules/sandbox/interface
         (only-in :tao3k/yuanxu/module-system/building/source-closure for-each-build-module)
         (only-in :tao3k/yuanxu/module-system/interface yuanxu-load-modules)
         (only-in :tao3k/yuanxu/observability/testing-fixture yuanxu-test-fixture)
@@ -59,7 +59,7 @@
       ;; Walk official import contexts, not Make targets or a second loader.
       (def identities '())
       (for-each-build-module
-        (core-import-module ':tao3k/agentic-ai-lab/modules/agent-sandbox/interface)
+        (core-import-module ':tao3k/agentic-ai-lab/modules/sandbox/interface)
         (lambda (context) (set! identities (cons (symbol->string (expander-context-id context)) identities))))
       (for-each
         (lambda (prefix)

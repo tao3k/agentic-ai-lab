@@ -18,10 +18,10 @@
                  database-module
                  agentic-ai-lab-artifact-profile?
                  agentic-ai-lab-artifact-database-profile?)
-        :tao3k/agentic-ai-lab/modules/cubeSandbox/config
-        :tao3k/agentic-ai-lab/modules/docker-sandbox/config
-        :tao3k/agentic-ai-lab/modules/nono-sandbox/config
-        (only-in :tao3k/agentic-ai-lab/modules/sandbox-core/profile
+        :tao3k/agentic-ai-lab/modules/sandbox/features/cube/config
+        :tao3k/agentic-ai-lab/modules/sandbox/features/docker/config
+        :tao3k/agentic-ai-lab/modules/sandbox/features/nono/config
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/profile-core
                  agentic-ai-lab-sandbox-profile-backend-kind
                  agentic-ai-lab-sandbox-profile-name))
 

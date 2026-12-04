@@ -7,7 +7,7 @@
 ;;; Invariant: this owner emits handoff-readiness data and never executes CI.
 
 (import :tao3k/yuanxu/module-system/selection/objects
-        :tao3k/agentic-ai-lab/modules/sandbox-core/profile-catalog
+        :tao3k/agentic-ai-lab/modules/sandbox/profile-catalog
         :tao3k/agentic-ai-lab/modules/workflow/cicd-config
         (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime agentic-ai-lab-cicd-check-map->pipeline-run agentic-ai-lab-cicd-check-map->pipeline-result))
 

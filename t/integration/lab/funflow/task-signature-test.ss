@@ -14,7 +14,7 @@
         (only-in :tao3k/agentic-ai-lab/modules/custom-task/funs make-custom-repeat-task)
         (only-in :tao3k/agentic-ai-lab/modules/text/funs make-word-count-task)
         (only-in :tao3k/agentic-ai-lab/modules/docker/funs make-docker-task)
-        (only-in :tao3k/agentic-ai-lab/modules/agent-sandbox/api make-agent-sandbox-task)
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/api make-agent-sandbox-task)
         (only-in :tao3k/agentic-ai-lab/modules/workflow/flows-builders
                  make-ccompilation-store-workflow make-tensorflow-workflow make-makefile-tool-workflow)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/flow flow-input-contract flow-output-contract)

@@ -6,7 +6,7 @@
 ;;; Wires FunFlow's declarative `control-plane/runner.ss` directly onto:
 ;;; 1. Slice 52 `FunflowCasStore.` (thread-safe `lookup-or-wait` singleflight,
 ;;;    crash-atomic temp-write-then-rename, and `AuditCapsule`-pinned CAS GC).
-;;; 2. Real POO Sandbox Profiles (`modules/nono-sandbox/profile-interface.ss`
+;;; 2. Real POO Sandbox Profiles (`modules/sandbox/features/nono/profile-interface.ss`
 ;;;    / `modules/docker/`) via `sandbox-profile->external-binding` and
 ;;;    `funflow-admit-external-task-sandbox` (pinning `env-digest` and blocking
 ;;;    unendorsed Lethal-Trifecta BEFORE invoking any runtime adapter).
@@ -50,7 +50,7 @@
     #t #f))
 
 ;;; Projects a real POO sandbox profile (e.g. `nono-sandbox-profile` from
-;;; `modules/nono-sandbox/profile-interface.ss` or a Docker profile) into
+;;; `modules/sandbox/features/nono/profile-interface.ss` or a Docker profile) into
 ;;; Slice 52's `ExternalSandboxProfile.` admission structure.
 (def (sandbox-profile->external-binding
       profile

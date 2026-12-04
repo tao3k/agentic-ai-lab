@@ -21,9 +21,9 @@
         :tao3k/agentic-ai-lab/modules/workflow/scenario/configuration/presentation-config
         :tao3k/yuanxu/graph/interface
         :tao3k/yuanxu/module-system/schema/interface
-        :tao3k/agentic-ai-lab/modules/sandbox-core/shared-object
-        :tao3k/agentic-ai-lab/modules/nono-sandbox/objects
-        :tao3k/agentic-ai-lab/modules/cubeSandbox/objects)
+        :tao3k/agentic-ai-lab/modules/sandbox/shared-object
+        :tao3k/agentic-ai-lab/modules/sandbox/features/nono/objects
+        :tao3k/agentic-ai-lab/modules/sandbox/features/cube/objects)
 
 (export module-extension-test)
 

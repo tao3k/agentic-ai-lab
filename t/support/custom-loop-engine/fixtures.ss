@@ -12,9 +12,9 @@
         (only-in :tao3k/agentic-ai-lab/modules/loop-engine/runtime
                  loop-engine-capability-receipt?
                  agentic-ai-lab-user-loop-engine-capability-receipt-ref)
-        (only-in :tao3k/agentic-ai-lab/modules/cubeSandbox/config
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/features/cube/config
                  agentic-ai-lab-cubeSandbox-module-bundles)
-        (only-in :tao3k/agentic-ai-lab/modules/nono-sandbox/config
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/features/nono/config
                  agentic-ai-lab-nono-sandbox-module-bundles)
         (only-in "../../../user-interface/custom/my-module/cases/loop-engine-owner"
                  agentic-ai-lab-custom-my-module-loop-engine-case))

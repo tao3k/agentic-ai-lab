@@ -148,7 +148,7 @@
               (append
                 (map (lambda (target)
                        (cons (car target)
-                         (cons (string-append "modules/nono-sandbox/" (cadr target))
+                         (cons (string-append "modules/sandbox/features/nono/" (cadr target))
                                (cddr target))))
                   (.get tao3k/agentic-ai-lab.init.exports modules nono-sandbox __std-make-spec))
                 `((gxc: "t/qualification/context-temporal/c-abi-caller"

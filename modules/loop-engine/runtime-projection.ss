@@ -8,8 +8,8 @@
         (only-in :tao3k/agentic-ai-lab/modules/funflow/graph-projection
                  yuanxu-funflow-workflow-agreement)
         :tao3k/yuanxu/module-system/selection/objects
-        :tao3k/agentic-ai-lab/modules/sandbox-core/profile-catalog
-        :tao3k/agentic-ai-lab/modules/sandbox-core/backend-capability-catalog
+        :tao3k/agentic-ai-lab/modules/sandbox/profile-catalog
+        :tao3k/agentic-ai-lab/modules/sandbox/backend-capability-catalog
         :tao3k/agentic-ai-lab/modules/workflow/cicd-config
         :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime-command-config
         "core.ss"

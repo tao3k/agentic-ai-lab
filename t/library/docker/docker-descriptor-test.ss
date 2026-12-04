@@ -22,7 +22,7 @@
                  test-suite)
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/api
         :tao3k/agentic-ai-lab/modules/docker/interface
-        :tao3k/agentic-ai-lab/modules/agent-sandbox/resource)
+        :tao3k/agentic-ai-lab/modules/sandbox/resource)
 
 (export docker-descriptor-test)
 

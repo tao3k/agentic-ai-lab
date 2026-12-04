@@ -18,7 +18,7 @@
 (import :std/test
         (only-in :clan/poo/object .o .ref)
         (only-in :clan/poo/number Integer)
-        (only-in :tao3k/agentic-ai-lab/modules/nono-sandbox/profile-interface
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/features/nono/profile-interface
                  nono-sandbox-profile)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/api
                  make-pure-task make-external-task

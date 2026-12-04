@@ -11,7 +11,7 @@
                  check-equal?
                  test-suite)
         (only-in :clan/poo/object .ref)
-        (only-in :tao3k/agentic-ai-lab/modules/agent-sandbox/config
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/config
                  agentic-ai-lab-default-sandbox-profiles)
         :tao3k/agentic-ai-lab/modules/session/config)
 

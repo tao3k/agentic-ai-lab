@@ -8,7 +8,7 @@
 
 (import :std/test
         (only-in :clan/poo/object .o .ref object?)
-        (only-in :tao3k/agentic-ai-lab/modules/nono-sandbox/profile-interface
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/features/nono/profile-interface
                  nono-sandbox-profile)
         :tao3k/agentic-ai-lab/modules/graph-engine/interface
         :tao3k/agentic-ai-lab/modules/graph-engine/features/sqlite-turso/adapter)
