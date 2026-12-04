@@ -5,6 +5,11 @@
 ;;; Product-owned selection; Core prepares sources without runtime activation.
 (import (only-in :tao3k/yuanxu/lang yuanxu!))
 (yuanxu!
+  :test-independent-dirs
+  ("contribution" "fixtures" "harness" "integration" "library" "model-study"
+   "module-system-poo-performance-test-support" "performance" "qualification"
+   "research" "scenarios" "support")
+  require-owner-tests?: #t
   :load-modules "./modules" mode: auto export: ModulesSource :test-dir "./t"
   (ai-agentic-context +memory)
   (gitops +worktrunk)

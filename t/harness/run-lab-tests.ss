@@ -1,30 +1,17 @@
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 (import (only-in :std/misc/process run-process)
-        (only-in :clan/poo/object .get .call)
-        (only-in :std/source this-source-file)
-        (only-in :tao3k/yuanxu/module-system/source/directory module-directory-context)
-        (only-in :tao3k/yuanxu/module-system/building/test-projection admit-module-test-layout!)
+        (only-in :clan/poo/object .get)
         (only-in "../../init.ss" tao3k/agentic-ai-lab.init.exports))
 (export main default-test-files admit-lab-test-layout!)
 
 (def (admit-lab-test-layout!)
-  (def init (path-normalize (path-expand "../../init.ss" (path-directory (this-source-file)))))
-  (def context
-    (module-directory-context init
-      (lambda (_) (error "test roster must leave publications cold"))
-      publication-prepares-source?: #t))
-  (def tests
-    (.call (.get tao3k/agentic-ai-lab.init.exports tests qualification)
-      .select (.get context loader-roots)))
-  (def files (.get tests spec))
-  ((.get tests admit-current))
-  (admit-module-test-layout! context files
-    require-owner-tests?: #t
-    independent-directories:
-    '("contribution" "fixtures" "harness" "integration" "library" "model-study"
-      "module-system-poo-performance-test-support" "performance" "qualification"
-      "research" "scenarios" "support")))
+  ;; Layout admission is built into Yuanxu Core via init.ss (:test-independent-dirs
+  ;; and require-owner-tests?: #t). Demanding aggregate qualification automatically
+  ;; enforces the complete Loader test-tree layout without evaluating publications.
+  (def qualification (.get tao3k/agentic-ai-lab.init.exports tests qualification))
+  ((.get qualification admit-current))
+  (.get qualification spec))
 
 (def (default-test-files)
   (def root (path-normalize (current-directory)))
