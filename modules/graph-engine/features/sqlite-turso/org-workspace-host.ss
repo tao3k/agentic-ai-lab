@@ -1,0 +1,37 @@
+;;; -*- Gerbil -*-
+;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+;;; Optional `+sqlite-turso` Confined Workspace Org-Context Host Facade
+;;; (`modules/graph-engine/features/sqlite-turso/org-workspace-host.ss`).
+;;; Re-exports modularized `org-workspace-{cache,journal,session-ops,commands,rpc}.ss`.
+
+(import "org-workspace-cache.ss"
+        "org-workspace-journal.ss"
+        "org-workspace-session-ops.ss"
+        "org-workspace-commands.ss"
+        "org-workspace-rpc.ss")
+
+(export make-org-workspace-session-cache
+        org-workspace-session-cache?
+        org-workspace-session-cache-stats
+        org-workspace-session-cache-evict!
+        load-journal-entry-attestations
+        save-journal-entry-attestations!
+        load-journal-entry-mutations
+        append-journal-entry-mutation!
+        load-journal-causal-events
+        open-org-workspace-session
+        commit-org-workspace-session-writeback!
+        commit-org-workspace-fleet-proposals!
+        claim-org-workspace-anchor!
+        handover-org-workspace-anchor!
+        sweep-org-workspace-upstream-invalidation
+        recover-org-workspace-session!
+        decode-json-trust-role
+        decode-json-evidence-fact
+        decode-json-org-edit-op
+        org-workspace-host-command
+        org-workspace-host-handle-json-request
+        org-workspace-host-serve-stdio!
+        org-workspace-host-cli-main)

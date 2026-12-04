@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+name: Context governance proof
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/10-19-design/10.06-poo-module-system/agentic-ai-context/4[0-9]-*'
+      - 'docs/10-19-design/10.06-poo-module-system/agentic-ai-context/5[0-9]-*'
+      - 'docs/10-19-design/10.06-poo-module-system/agentic-ai-context/6[0-9]-*'
+      - 'docs/10-19-design/10.06-poo-module-system/agentic-ai-context/7[0-9]-*'
+      - 'docs/10-19-design/10.06-poo-module-system/agentic-ai-context/00-design-map.org'
+      - 'proofs/ContextGovernance/**'
+      - 'dev/just/proofs.just'
+      - '.github/workflows/context-governance-proof.yml'
+  pull_request:
+    paths:
+      - 'docs/10-19-design/10.06-poo-module-system/agentic-ai-context/4[0-9]-*'
+      - 'docs/10-19-design/10.06-poo-module-system/agentic-ai-context/5[0-9]-*'
+      - 'docs/10-19-design/10.06-poo-module-system/agentic-ai-context/6[0-9]-*'
+      - 'docs/10-19-design/10.06-poo-module-system/agentic-ai-context/7[0-9]-*'
+      - 'docs/10-19-design/10.06-poo-module-system/agentic-ai-context/00-design-map.org'
+      - 'proofs/ContextGovernance/**'
+      - 'dev/just/proofs.just'
+      - '.github/workflows/context-governance-proof.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: context-governance-proof-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  context-governance-lake-proof:
+    name: Org-as-Context modularity & Lean 4 Lake proof (Slices 40-70)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - name: Check ORG modularity budget
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 packages/automation/org_modularization.py scan --max-lines 1000 --fail-on-unmodularized
+      - name: Install the declared Lean toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat proofs/ContextGovernance/lean-toolchain)"
+      - name: Build ContextGovernance Lake package and audit all 31 namespaces
+        working-directory: proofs/ContextGovernance
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake build
+          lake env lean ContextGovernanceAxioms.lean

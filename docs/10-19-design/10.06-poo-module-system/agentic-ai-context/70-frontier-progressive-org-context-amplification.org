@@ -1,0 +1,299 @@
+#+title: Frontier-Aware Natural-Language Progressive Disclosure: Org-as-Context × ASCENT × Typed Gerbil v0.19 × Lean 4
+#+date: [2026-12-02]
+#+language: en
+#+property: STATUS authoritative-architecture-and-engineering-spec
+#+begin_comment
+SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+end_comment
+
+* Executive thesis
+
+Agentic AI Lab supersedes legacy SysML v2 side-channel modeling and flat prompt
+concatenation with a single, machine-verifiable architecture:
+*Frontier-Aware Natural-Language Progressive Disclosure* built directly over
+versioned Org documents (=Org-as-Context=), compiled in one pass by
+=gerbil-ascent= Datalog, written back structurally via the official Orgize
+editor, persisted through a Journal-First SQLite WAL + Marlin CAS pipeline, and
+proved end-to-end in Lean 4 (=proofs/ContextGovernance=, 31 namespaces, 0
+=sorry=, 0 custom axioms).
+
+The central scientific claim is falsifiable and architectural:
+
+1. *Why it amplifies LLM/Agent reasoning*: Transformer self-attention is a
+   finite signal-to-noise budget (=O(N^2)= cross-token dilution and
+   "lost-in-the-middle" interference). Dumping an entire project graph or
+   history into context forces an agent to spend reasoning capacity filtering
+   completed work, downstream blocked prerequisites, and verbose thought
+   traces. Frontier-aware progressive disclosure projects /only/ the
+   causally executable active frontier at full working resolution (=L2=),
+   compresses downstream blocked obligations to single-line =L1= interface
+   stubs (=WAITING_ON:=), collapses verified completed obligations to =L0=
+   anchors, and folds verbose =#+BEGIN_THINKING= traces via Orgize AST spans
+   until an explicit defeater, human blocker, or agent drill-down requests
+   =L3=.
+2. *Why it is strictly more scientific than raw prompts and community Skills*:
+   Community =SKILL.md= / slash-command / RAG-style skill triggers treat
+   instructions as /static text triggers with unverified self-report/.
+   In contrast, =Org-as-Context × ASCENT= enforces a *closed-loop formal
+   contract* across natural language and symbolic graph semantics:
+   dependency-ordered frontier gating, monotonic evidence discharge with
+   trust-tier floors (=model-proposal < observed-fact < user-intent=),
+   preemptive =L3= safety override on defeaters and human blockers,
+   autonomous =:RULE_FACET:= activation bound to the live active frontier,
+   complete structured Omission Receipts, and bit-for-bit KV-prefix stability.
+
+* First-principles comparison: Raw Prompts vs. Community Skills vs. Org-as-Context × ASCENT
+
+| Architectural dimension | Raw long-context prompt | Community =Skills= (=SKILL.md= / static triggers) | Agentic AI Lab (=Org-as-Context × ASCENT × Lean 4=) |
+|-------------------------+-------------------------+----------------------------------------------------+-----------------------------------------------------|
+| Activation mechanism | Everything pasted upfront; zero scoping | Keyword / description / LLM heuristic trigger; model can forget, mis-trigger, or over-trigger | Deterministic Datalog fixpoint (=active_frontier_obligation=) compiles Org =:DEPENDS_ON:=, =:REQUIRED_EVIDENCE:=, =:TRUST_FLOOR:=, and =:RULE_FACET:= into exact active obligations and facets |
+| Dependency & ordering guarantees | Purely advisory prose; LLM routinely skips prerequisites | Independent flat markdown files; no cross-skill topological DAG or prerequisite blocking | Strict DAG partition proved in Lean 4 Slice 70: =active_frontier_obligation= (all deps discharged -> =L2=) disjoint from =horizon_blocked_obligation= (unmet deps -> =L1= stub + =WAITING_ON:=) |
+| Working-memory lifecycle | Monotonically grows until context rot / lossy compaction | Static text stays loaded once triggered; no discharge-driven collapse | Dynamic breathing memory: =L1= (horizon) -> =L2= (active frontier) -> =L3= (defeater/blocker/drill-down) -> =L0= (evidence-discharged collapse) |
+| Epistemic trust & authority | Prose instruction ("please ask the user"); easily spoofed by tool output or model self-claim | Skill text carries no formal trust-tier separation; model can declare itself "done" | Machine-enforced trust lattice: =model-proposal (0) < observed-fact (1) < user-intent (2)=; a =user-intent= gate rejects =observed-fact= and =model-proposal= spoofs Fail-Closed |
+| Safety & contradiction handling | Contradictory findings buried in scrollback | No automatic preemption when a hypothesis is defeated or human approval is required | Safety dominance (=disclose_depth = 3=): any active defeater or =blocked_on_human= unconditionally escalates headline + parent to =L3= (unfolding =#+BEGIN_THINKING= traces) |
+| Compression transparency | Silent truncation or lossy LLM summarization ("context amnesia") | Opaque omission of unloaded skills | Complete structured =OmissionReceipt= enumerating every compressed/folded node (=property_id=, =level=, =reason=, =omitted_bytes=, =drill_down_level=3=) plus lossless on-demand =drill_downs= |
+| KV-cache economics | Prefix invalidated on every edit or history rewrite | Inserting/removing skills mid-prompt invalidates KV cache | Two-Zone KV-Prefix-Stable rendering: frozen Zone-1 Topology Index (=zone1_prefix_digest= invariant across turns and =TODO->DONE= writebacks) followed by volatile Zone-2 Frontier & Omission Receipt |
+| State writeback & durability | Ephemeral chat transcript or fragile regex edits | No unified AST writeback or crash-safe journal | Official Orgize AST editor + Journal-First SQLite WAL + Marlin CAS atomic rename + multi-worktree fleet rebase with ASCENT byte-span conflict detection |
+
+* Core mathematical invariants (Lean 4 Slices 70–72 + Slices 61–69)
+
+All core invariants are mechanized in Lean 4 inside
+[[file:../../../../proofs/ContextGovernance/lakefile.lean][proofs/ContextGovernance]]
+and audited via =just check-context-governance-lake= (5,685 declarations across
+34 namespaces, zero =sorry=, zero custom axioms):
+
+** Frontier vs. Horizon partition and breathing disclosure (Slice 70)
+
+Defined in [[file:70-frontier-progressive-disclosure-and-omission-completeness.lean][70-frontier-progressive-disclosure-and-omission-completeness.lean]]:
+
+- *Disjointness & completeness* (=active_horizon_disjoint=, =unsat_partition_active_or_horizon=):
+  Every unsatisfied obligation in the DAG is classified into /exactly one/ of:
+  - =active_frontier_obligation=: unsatisfied AND all =:DEPENDS_ON:=
+    prerequisites are already discharged.
+  - =horizon_blocked_obligation=: unsatisfied AND at least one prerequisite
+    remains unsatisfied.
+- *Frontier-only automatic expansion* (=active_frontier_disclosed_at_floor=,
+  =horizon_blocked_compressed_to_L1=, =discharged_collapses_to_L0=):
+  - Active frontier obligations automatically disclose at their declared
+    =:DISCLOSURE_FLOOR:= (default =L2=, with =#+BEGIN_THINKING= folded via
+    Orgize AST spans).
+  - Horizon-blocked downstream obligations compress strictly to =L1=
+    (headline + =;; WAITING_ON: <deps>= + unchecked checklist), withholding
+    premature implementation details and thinking traces until prerequisites
+    discharge.
+  - Discharged obligations collapse cleanly to =L0= single-line anchors.
+- *Unconditional safety dominance* (=defeater_or_human_blocker_forces_L3=):
+  An active defeater or =blocked_on_human= status unconditionally overrides
+  compression to =L3= (full raw AST slice including unfolded =#+BEGIN_THINKING=).
+- *Autonomous active-frontier facet synthesis* (=active_frontier_facet_triggers_automatically=,
+  =horizon_only_facet_suppressed_until_frontier=):
+  A headline's =:RULE_FACET:= property triggers automatically (along with its
+  =:RULE_IMPLIES:= transitive closure) /if and only if/ the headline enters the
+  active frontier—eliminating manual caller-supplied =case_signals= while
+  suppressing premature downstream guidance.
+- *Omission Receipt completeness* (=omission_receipt_complete_for_every_compressed_node=):
+  Every node rendered below =L3= (or with Orgize =THINKING= spans folded at
+  =L2=) MUST emit a structured =OmissionReceipt= entry pointing to its exact
+  =property_id= and lossless =drill_down_level = 3=.
+- *Two-Zone KV-Prefix invariance* (=two_zone_kv_prefix_invariant=):
+  Zone 1 (=;; === ZONE 1: FROZEN TOPOLOGY PREFIX ===) serializes only
+  immutable topological metadata (=sourceId=, =propertyId=, =title=,
+  =dependsOnCsv=). State transitions (=TODO -> DONE=, evidence accrual,
+  frontier advance, drill-downs) mutate only Zone 2, keeping
+  =zone1_prefix_digest= bit-for-bit stable across turns.
+
+** Attested durable Org discharge, multi-agent actor scoping & budget shedding (Slice 71)
+
+Defined in [[file:71-attested-durable-discharge-actor-scope-and-budget-shedding.lean][71-attested-durable-discharge-actor-scope-and-budget-shedding.lean]]:
+
+- *Cryptographically attested durable Org discharge persistence*
+  (=spoofed_done_without_receipt_rejected=,
+  =contract_tamper_invalidates_persisted_receipt=,
+  =retracted_premise_reopens_persisted_discharge=,
+  =untrusted_forged_done_blocked=):
+  =project-frontier-to-org-edits= stamps =:DISCHARGE_EVIDENCE_IDS:=,
+  =:DISCHARGE_TRUST_TIER:=, and a canonical SHA-256 =:DISCHARGE_RECEIPT:= bound
+  to =(obId, reqEv, minTrustRole, premiseIds, evIds, trustTier)=. Subsequent
+  turns and cold restarts verify the receipt on disk and advance the frontier
+  purely from the Org file without replaying historical in-memory evidence,
+  while manual =* DONE= spoofs, post-writeback contract edits, forged
+  untrusted writebacks, and retracted premises all fail closed.
+- *Multi-agent actor-scoped frontier views & fleet-shared KV-prefix*
+  (=peer_owned_active_frontier_compressed_to_L1=,
+  =self_or_unowned_active_frontier_keeps_floor=,
+  =peer_safety_or_drilldown_overrides_actor_scope=,
+  =fleet_zone1_kv_prefix_shared_across_all_viewers=):
+  When =viewer_actor_id= is provided, parallel active-frontier obligations
+  owned/claimed (=:OWNER_ACTOR:= / =:AGENT_ID:=) by a peer actor compress to
+  =L1= (=;; OWNED_BY: <peer>=, Omission Receipt =peer-owned-l1=) and suppress
+  peer-only =:RULE_FACET:= guidance, while active defeaters, human blockers,
+  and explicit drill-downs unconditionally override to =L3= and all =N=
+  concurrent agents share one bit-for-bit identical Zone-1 KV-cache prefix.
+- *Safety-monotone deterministic context budget shedding*
+  (=safety_nodes_never_shed_under_any_budget=,
+  =shed_active_frontier_emits_budget_omission_receipt=):
+  When =max_disclosed_bytes= is active, excess lower-priority =L2= active-frontier
+  nodes shed deterministically to =L1= with explicit =budget-shed-l1= Omission
+  Receipt entries (=drill_down_level = 3=), while =L3= safety/defeater/blocker/
+  drill-down nodes are NEVER shed and Zone-1 prefix digest remains invariant.
+
+** Consumer-local imported-gate attestation ledger & Two-Zone Turn Packet (Slice 72)
+
+Defined in [[file:72-consumer-local-imported-attestation-and-turn-packet-soundness.lean][72-consumer-local-imported-attestation-and-turn-packet-soundness.lean]]:
+
+- *Consumer-local isolation & upstream immutability*
+  (=consumer_local_isolation_blocks_cross_entry_replay=):
+  When a consumer work document (=work/task-A.org=) discharges an obligation
+  declared in a shared imported upstream policy (=../phased-engineering-governance.org=),
+  =project-frontier-to-org-edits= NEVER mutates the upstream file. Instead it
+  records an entry-path-bound SHA-256 attestation inside the consumer's own
+  Orgize-managed =:ATTESTATION_LEDGER: imported-gates= section. Sibling
+  consumers (=work/task-B.org=) remain completely isolated, and copying an
+  attestation verbatim across entry paths fails verification Fail-Closed.
+- *Upstream policy tightening sensitivity & anti-forgery*
+  (=upstream_policy_tightening_invalidates_consumer_attestation=,
+  =retracted_premise_reopens_imported_attestation=,
+  =forged_imported_attestation_blocked_fail_closed=):
+  Tightening upstream =:REQUIRED_EVIDENCE:= / =:MIN_TRUST_ROLE:= / =:PREMISE_IDS:=
+  or retracting a premise immediately reopens the consumer's imported gate, and
+  untrusted =model-proposal= attempts to forge ledger entries without live
+  qualifying evidence are rejected Fail-Closed.
+- *Two-Zone Turn Packet & KV-Prefix invariance*
+  (=appending_attestation_ledger_preserves_zone1_topology=,
+  =two_zone_turn_packet_concat_exact=):
+  Internal =:ATTESTATION_LEDGER: imported-gates= sections are excluded from the
+  Zone-1 Frozen Topology Prefix so committing imported attestations keeps
+  =zone1_prefix_digest= bit-for-bit stable. =org-context-session->turn-packet=
+  and Python =OrgProgressiveTurnDriver= expose explicit
+  =(zone1_prefix_text, zone2_frontier_text)= splits plus structured
+  =actionable_obligations= with exact =missing_evidence_ids=.
+
+** Org-First Convergence in =graph-engine=: Clean Org, External Journal Ledger, Native GQL & Temporal Causality (Slice 73)
+
+Defined in [[file:73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean][73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean]]:
+
+- *Zero-boilerplate natural-language Org & Soft/Hard Org Contract Templates*
+  (=soft_advisory_contract_never_blocks_admission=,
+  =hard_error_contract_blocks_fail_closed=):
+  Clean natural-language Org documents ([[file:../../../../modules/ai-agentic-context/org-contract/templates/clean-delivery/delivery.org][clean-delivery/delivery.org]]) require
+  ZERO =:OBLIGATION_KIND:=, ZERO =:DISCLOSURE_FLOOR:=, and ZERO secondary
+  =:org-progressive-rules= DSL: native =* TODO= headlines become obligations,
+  Org tags (=:tool:= / =:human:=) map directly to authority tiers, =:AFTER:=
+  resolves dependencies by ID or title, and Orgize native =scheme :org-contract=
+  separates hard =error= boundaries from non-blocking =warning=/=info=
+  advisories so divergent model exploration is never artificially stifled.
+- *Externalized SQLite WAL Journal Ledger (=ledger_mode="journal"=)*
+  (=journal_ledger_keeps_org_text_pure=, =external_journal_spoof_rejected=,
+  =external_journal_cross_entry_replay_blocked=,
+  =external_journal_contract_tamper_invalidated=):
+  All cryptographic discharge attestations (both local and imported) live
+  exclusively inside the hash-chained SQLite WAL Journal
+  (=modules/temporal-causality/runtime/durable-journal.ss=), leaving EVERY
+  =.org= file 100% pure human text (only native =* DONE= transitions, ZERO
+  =sha256:= properties, ZERO machine ledger sections) while preserving strict
+  anti-spoof, sibling isolation, and contract-tamper invalidation.
+- *Native ISO GQL + Temporal Causality Bitemporal Causal Cone*
+  (=bitemporal_clean_cone_stays_collapsed=,
+  =bitemporal_dirty_cone_reopens_to_L3=,
+  =incomparable_clock_domain_marks_cone_dirty=,
+  =unrelated_mutation_preserves_clean_cone=,
+  =scheduled_future_folds_to_L1=, =overdue_deadline_escalates_to_L3=):
+  Converged inside =modules/graph-engine/org-temporal-gql-context.ss=:
+  - Bounded native ISO GQL (=graph-org-gql-query= / RPC =gql-query=) executes
+    real =MATCH ... RETURN ...= queries over Orgize Elements & =DEPENDS_ON= /
+    =HAS_ITEM= edges for exact structural drill-down;
+  - Real =modules/temporal-causality/time/bitemporal-cone.ss= evaluates every
+    sealed discharge against observed =(valid-time x knowledge-time)=
+    mutations: clean cones remain collapsed at =L0=, whereas dirty or
+    incomparable-clock cones reopen and escalate ONLY the affected causal
+    subgraph to =L3=;
+  - Native Org =SCHEDULED:= future tasks fold cleanly to =L1=
+    (=temporally_deferred=), while overdue =DEADLINE:= commitments escalate
+    unconditionally to =L3= (=temporally_overdue=).
+
+** End-to-end Stages 1–14 proof & implementation atlas
+
+| Stage | Lean 4 Slice | Authoritative Gerbil v0.19 / Python Modules | Verified Guarantee |
+|-------+--------------+---------------------------------------------+--------------------|
+| Stage 1 | [[file:61-org-context-obligation-fusion-and-authority-floor.lean][Slice 61]] | =modules/graph-engine/org-context-compiler.ss=, =modules/ai-agentic-context/funs-org-progressive-rules.ss= | Single-pass fused ASCENT solve across =ObligationGraph= + =OrgHeadline= + trust-tier authority floor |
+| Stage 2 | [[file:62-org-import-dag-contract-closure-and-agent-mutation.lean][Slice 62]] | =modules/ai-agentic-context/org-contract/{imports,import-runtime}.ss= | Confined workspace multi-file Org Import DAG, cycle detection, and Fail-Closed contract closure |
+| Stage 3 | [[file:63-org-edit-writeback-and-discharge-backed-transitions.lean][Slice 63]] | =modules/graph-engine/org-context-writeback.ss= | Official Orgize AST writeback + evidence-backed =TODO -> DONE= gating (no self-declared completion) |
+| Stage 4 | [[file:64-concurrent-worktree-org-writeback-and-import-epoch-consistency.lean][Slice 64]] | =modules/graph-engine/org-fleet-coordinator.ss= | Multi-worktree concurrent rebase, ASCENT transitive byte-span conflict check, lease exclusivity, upstream invalidation sweep |
+| Stage 5 | [[file:65-journal-org-atomic-writeback-and-cold-recovery.lean][Slice 65]] | =modules/graph-engine/features/sqlite-turso/adapter.ss= | Journal-First SQLite WAL + Marlin CAS atomic disk rename + crash roll-forward recovery |
+| Stage 6 | [[file:66-org-context-session-fleet-workspace-host.lean][Slice 66]] | =modules/graph-engine/org-context-session.ss=, =modules/graph-engine/features/sqlite-turso/org-workspace-host.ss= | Pure POO =OrgContextSession.= + confined workspace host + POO-free JSON wire serialization |
+| Stage 7 | [[file:67-json-wire-decoder-and-cross-language-host-boundary.lean][Slice 67]] | =dev/durable/org-context-host.ss=, =packages/python-runtime/src/agentic_ai_lab_runtime/_org_context_host.py= | Fail-Closed JSON wire decoders + zero-=ctypes= typed Python client + zero authority escalation (=action_authorized=False=) |
+| Stage 8 | [[file:68-persistent-jsonl-host-session-isolation.lean][Slice 68]] | =org-workspace-host.ss= (=serve-stdio=), =_org_context_host.py= | Persistent JSON-Lines warm daemon, strict request-ID correlation, per-request fault & WAL handle isolation |
+| Stage 9–10 | [[file:69-incremental-subtree-contract-and-session-cache.lean][Slice 69]] | =org-contract/imports.ss= (subtree/root-header SHA-256 unit memo), =org-workspace-host.ss= (Tier-1/Tier-2 cache) | Content-verified multi-workspace session caching + warm-vs-cold extensional equivalence via live on-disk SHA-256 checks |
+| Stage 11 | [[file:70-frontier-progressive-disclosure-and-omission-completeness.lean][Slice 70]] | =ascent-reconciler.ss=, =funs-org-progressive-rules.ss=, =org-context-compiler.ss=, =org-context-session.ss=, =org-workspace-host.ss=, =_org_context_host.py= | Frontier-only =L2= / Horizon =L1= / Discharged =L0=, autonomous active-frontier =:RULE_FACET:=, Orgize AST =THINKING= span folding, Two-Zone KV-prefix digest, closed-loop =drill_downs= + =OmissionReceipt= + byte compression telemetry |
+| Stage 12 | [[file:71-attested-durable-discharge-actor-scope-and-budget-shedding.lean][Slice 71]] | =funs-org-elements-gql.ss=, =funs-org-progressive-rules.ss=, =org-context-compiler.ss=, =org-context-writeback.ss=, =org-context-session.ss=, =org-workspace-host.ss=, =_org_context_host.py= | Cryptographically attested durable Org discharge persistence (anti-spoof & premise retraction), fleet-scoped =viewer_actor_id= frontier views sharing one Zone-1 KV-prefix, and safety-monotone =max_disclosed_bytes= budget shedding |
+| Stage 13 | [[file:72-consumer-local-imported-attestation-and-turn-packet-soundness.lean][Slice 72]] | =funs-org-elements-gql.ss=, =funs-org-progressive-rules.ss=, =org-context-compiler.ss=, =org-context-writeback.ss=, =org-context-session.ss=, =_org_context_host.py=, =graph_engine.py= | Consumer-local entry-bound imported-gate discharge attestation ledger (zero upstream mutation, cross-entry replay rejection, upstream tightening invalidation), explicit Two-Zone Turn Packet + structured =actionable_obligations=, and zero-domain-logic Python =OrgProgressiveTurnDriver= |
+| Stage 14 | [[file:73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean][Slice 73]] | =org-temporal-gql-context.ss=, =org-contract/imports.ss=, =org-context-{attestation,compiler-core,admission,writeback,session}.ss=, =org-workspace-{cache,journal,session-ops,commands,rpc,host}.ss=, =_org_context_host.py=, =templates/clean-delivery/= | Org-First convergence in =graph-engine=: zero-boilerplate clean Org (=* TODO= + =:tool:/:human:= + =:AFTER:=), Soft/Hard Org Contract severity, externalized SQLite WAL Journal ledger (zero hashes in =.org=), native ISO GQL =gql-query=, Org =SCHEDULED=/=DEADLINE= temporal folding/escalation, and real =bitemporal-cone= precision re-opening |
+| Stage 15 | [[file:74-durable-bitemporal-log-temporal-lens-replay-and-reseal-soundness.lean][Slice 74]] | =org-temporal-gql-context.ss=, =org-context-attestation.ss=, =org-workspace-{journal,commands,rpc}.ss=, =_org_context_host.py=, =graph_engine.py=, =org-temporal-gql-journal-test.ss= | Durable SQLite WAL bitemporal mutation log (=record-mutation=) surviving cold restarts, auto-recovery re-sealing at superseding =(vt', kt')= with zero =.org= pollution, output-sensitive =structural-impact= closure + witness trajectories, real =:gerbil-ascent/temporal/lens= =temporal-replay=, clean 6-verb Python =GraphOrgWorkspace= facade, and repo-wide =<= 1000=-line Scheme modularity |
+| Stage 16 | [[file:75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness.lean][Slice 75]] | =org-context-{attestation,compiler-core,session}.ss=, =funs-org-progressive-{rules,render}.ss=, =org-temporal-gql-context.ss=, =org-workspace-{session-ops,commands,rpc}.ss=, =scheme_modularization.py=, =_org_context_host.py= | Native =gerbil-ascent= N-hop transitive bitemporal cascade invalidation + root-focused progressive disclosure (root =L3= vs cascade-stale =L1= =CASCADE_STALE_FROM= stubs), real =:gerbil-ascent/temporal/lens= counterfactual =temporal-fork= (=what_if_fork=) & verified generation =temporal-compare= (=compare_generations=), and automated =scheme_modularization.py= =<= 1000=-line CI gate |
+
+* Typed Gerbil v0.19 engineering standard
+
+All new and refactored Scheme runtime modules in Agentic AI Lab follow *Gerbil
+v0.19 Typed Gerbil Scheme* (aligned with =core/module-system/design/44-current-project-programming-style.org=):
+
+- Sealed runtime records use =(defstruct name (fields ...) final: #t)= instead
+  of raw mutable vectors or untyped tagged lists.
+- Functions declare static Gerbil v0.19 parameter and return types:
+  =(x : :string)=, =(n : :fixnum)=, =(buf : :u8vector)=, =(xs : :list)=,
+  =(ht :~ hash-table?)=, =(opt :? :string := #f)=, =(st : struct-type)=,
+  and return annotations =(=> :string / => :fixnum / => :boolean / => :list)=.
+- Fixnum arithmetic uses checked/unboxed =fx+=, =fx-=, =fx<=, =fx>=, =fx>=
+  within typed loops.
+- Local single bindings use Gerbil's concise =(let (x expr) ...)= form;
+  POO prototypes use =(slot)= punning and =(slot := expr)= syntax.
+- *Strict =<= 1000=-line Scheme module ceiling*: every project =.ss= file
+  under =modules/=, =dev/=, and =t/= MUST stay at or below 1,000 lines by
+  splitting cohesive responsibilities behind thin public re-export facades
+  with strictly acyclic imports.
+- Yuanxu watchdog interrupts (=current-execution-progress-check=,
+  =heap-overflow-exception?=, =terminated-thread-exception?=) are NEVER
+  swallowed inside =with-catch=.
+- Org parsing and structural editing belong exclusively to the official
+  Orgize parser and editor (=org-source-element-graph=, =org-edit-*=);
+  line-splitting or regex rewriting of Org syntax is prohibited.
+
+* Supersession of legacy SysML v2 architecture
+
+With Stage 11, *Org-as-Context × Typed Gerbil v0.19 × ASCENT × Lean 4* is the
+sole authoritative architecture for Agentic AI Context governance. The
+historical SysML v2 side-channel models (=docs/.../agentic-ai-context/*.sysml=),
+SysML scenario driver scripts (=run-*-scenarios.py=,
+=run-context-governance-chain.py=, =run-concurrency.py=, etc.), legacy SysML
+allocation offload splits (=00-design-map--offload-*.org=), and the
+SysML-bound lockfile (=40-48-source-bindings-v1.json=) have been removed from
+the active tree; their complete historical record remains preserved in Git
+history.
+
+* Falsifiable verification gates
+
+Every claim in this specification is verified Fail-Closed by automated checks:
+
+1. *Lean 4 Proof & Axiom Audit*: =just check-context-governance-lake=
+   (must report 0 =sorry= and 0 custom axioms across all 36 namespaces).
+2. *Org & Scheme Modularity + Contract Hygiene*:
+   =python3 packages/automation/org_modularization.py scan --max-lines 1000 --fail-on-unmodularized=,
+   =python3 packages/automation/scheme_modularization.py scan --max-lines 1000 --fail-on-unmodularized=,
+   =python3 packages/automation/check_license_contract.py=,
+   =python3 packages/automation/check_namespace_contract.py=.
+3. *Scheme Serial Fail-Closed Suites*:
+   =t/yanxu/modules/ai-agentic-context/org-elements-gql-progressive-test.ss= and
+   all suites under =t/yanxu/modules/graph-engine/= (including
+   =org-json-wire-mutation-cli-test.ss= and =org-temporal-gql-journal-test.ss=),
+   explicitly testing negative controls (horizon suppression, autonomous
+   active-frontier facets, defeater =L3= preemption, =observed-fact= spoof
+   rejection on =user-intent= gates, Orgize AST thinking folding, =drill_downs=
+   round-trip, bit-for-bit =zone1_prefix_digest= invariance, durable WAL
+   mutation reopen + re-seal recovery, =structural-impact=, and real
+   =:gerbil-ascent/temporal/lens= time-travel replay).
+4. *Python Zero-ctypes End-to-End Progressive Loop*:
+   =packages/python-runtime/tests/unit/test_org_context_host.py= driving a real
+   multi-turn warm =serve-stdio= progressive disclosure loop and clean 6-verb
+   =GraphOrgWorkspace= facade verifying real UTF-8 byte compression, Omission
+   Receipt completeness, targeted =drill_downs=, KV-prefix invariance, durable
+   WAL reopen/re-seal, and =temporal_replay=.

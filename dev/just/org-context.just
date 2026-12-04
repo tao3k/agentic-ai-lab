@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+# Start a persistent warm JSON-Lines stdio server sharing content-addressed contract memo.
+[group('org-context')]
+org-context-serve-stdio:
+    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} gxi {{ gerbil_test_runtime_options }} dev/durable/org-context-host.ss serve-stdio
+
+# Inspect a confined multi-file Org Context workspace and emit canonical JSON.
+[group('org-context')]
+org-context-inspect workspace entry signals="" focus="":
+    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/org-context-host.ss inspect "{{ workspace }}" "{{ entry }}" "{{ signals }}" "{{ focus }}"
+
+# Sweep dependent vs unaffected workspace Org files after upstream Org edits.
+[group('org-context')]
+org-context-sweep workspace entries updated:
+    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/org-context-host.ss sweep "{{ workspace }}" "{{ entries }}" "{{ updated }}"
+
+# Cold-recover an Org workspace from SQLite WAL and emit canonical JSON.
+[group('org-context')]
+org-context-recover workspace entry journal:
+    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/org-context-host.ss recover "{{ workspace }}" "{{ entry }}" "{{ journal }}"
+
+# Project solved frontier onto an Org workspace via SQLite WAL + CAS rename from JSON request.
+[group('org-context')]
+org-context-project-commit workspace entry journal request_json:
+    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/org-context-host.ss project-and-commit "{{ workspace }}" "{{ entry }}" "{{ journal }}" "{{ request_json }}"
+
+# Apply governed Orgize edits onto an Org workspace via SQLite WAL + CAS rename from JSON request.
+[group('org-context')]
+org-context-apply-edits workspace entry journal request_json:
+    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/org-context-host.ss apply-edits "{{ workspace }}" "{{ entry }}" "{{ journal }}" "{{ request_json }}"
+
+# Atomically claim a durable Org anchor lease from a JSON request.
+[group('org-context')]
+org-context-claim workspace entry journal request_json:
+    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/org-context-host.ss claim "{{ workspace }}" "{{ entry }}" "{{ journal }}" "{{ request_json }}"
+
+# Atomically transfer custody of a durable Org anchor lease from a JSON request.
+[group('org-context')]
+org-context-handover workspace entry journal request_json:
+    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/org-context-host.ss handover "{{ workspace }}" "{{ entry }}" "{{ journal }}" "{{ request_json }}"
+
+# Rebase and atomically commit concurrent multi-worktree Org proposals from a JSON request.
+[group('org-context')]
+org-context-fleet-rebase workspace entry journal request_json:
+    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/org-context-host.ss fleet-rebase "{{ workspace }}" "{{ entry }}" "{{ journal }}" "{{ request_json }}"

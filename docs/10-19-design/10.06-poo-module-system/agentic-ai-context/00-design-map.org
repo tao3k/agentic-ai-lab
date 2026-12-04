@@ -1,0 +1,144 @@
+#+title: Agentic AI Context: Org-as-Context × GraphEngine × ASCENT × Lean 4 Architecture Map
+#+date: [2026-12-02]
+#+language: en
+#+property: STATUS authoritative-architecture-map
+#+begin_comment
+SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+end_comment
+
+* Scope and reading rule
+
+This map indexes the authoritative *Agentic AI Context* architecture in
+Agentic AI Lab. Legacy SysML v2 allocation models (=*.sysml=), SysML scenario
+runners, and SysML-bound lockfiles have been superseded and removed from the
+active tree (their full history remains preserved in Git).
+
+The authoritative design spine is:
+
+1. *Versioned Org documents as Context* (=Org-as-Context=), parsed and edited
+   strictly through the official Orgize parser and editor.
+2. *Single-pass fused ASCENT Datalog compilation* over =ObligationGraph= ×
+   =OrgHeadline= implementing Frontier-Aware Progressive Disclosure
+   (=L0= discharged collapse, =L1= horizon-blocked stub + =WAITING_ON:=,
+   =L2= active frontier with Orgize AST =THINKING= span folding, =L3=
+   defeater / human-blocker / on-demand drill-down), autonomous active-frontier
+   =:RULE_FACET:= activation, complete =OmissionReceipt=, and Two-Zone
+   KV-Prefix-Stable rendering.
+3. *Typed Gerbil v0.19 Scheme* runtime modules with Journal-First SQLite WAL +
+   Marlin CAS atomic writeback, multi-worktree fleet rebase, and a two-tier
+   content-verified persistent =serve-stdio= JSON-Lines host consumed by a
+   zero-=ctypes= typed Python client.
+4. *Mechanized Lean 4 formal proofs* under
+   [[file:../../../../proofs/ContextGovernance/lakefile.lean][proofs/ContextGovernance]]
+   (Slices =40=–=70= closed by capstone =47=, audited via
+   =just check-context-governance-lake= with 0 =sorry= and 0 custom axioms).
+
+* Primary architectural entry points
+
+| Document | Role |
+|----------+------|
+| [[file:70-frontier-progressive-org-context-amplification.org][70: Frontier-Aware Natural-Language Progressive Disclosure]] | Authoritative first-principles scientific grounding, comparison vs. raw prompts & community Skills, Stages 1–11 architecture, Typed Gerbil v0.19 standard, and Lean 4 Slices 61–70 atlas |
+| [[file:index.org][Repository Index]] & [[file:topology.org][Topology]] | Repository-level Org entry point and cross-document Git provenance discovery |
+| [[file:35-org-context-modules.org][35: Org Context Modules]] | Confined Org document modules, property drawers, and contract selection |
+| [[file:48-progressive-disclosure-and-two-stage-org-repair.org][48: Progressive Disclosure & Two-Stage Org Repair]] | Original =L0..L3= join-semilattice and Org AST auto-repair foundation (extended by Slice 70) |
+| [[file:51-memory-poisoning-quarantine-and-kv-prefix-serialization.org][51: Memory Quarantine & KV-Prefix Serialization]] | Quarantine-before-recall epistemic defense and Two-Zone KV-prefix foundation |
+| [[file:57-obligation-fixpoint-reconciler.org][57: Obligation-Fixpoint Reconciler]] | Declarative ASCENT Datalog obligation reconciliation replacing imperative ReAct loops |
+| [[file:59-graph-engine-convergent-tree-and-apex-join.org][59: GraphEngine Convergent Tree & Apex Join]] | Unified GraphEngine disjoint DAG frontier and Trunk-anchored branch convergence |
+| [[file:60-unified-cyclic-scc-and-durable-tree-recovery.org][60: Tarjan SCC Cyclic Feedback & Durable WAL Recovery]] | Mixed acyclic/cyclic SCC governance and crash-safe SQLite WAL journal recovery |
+| [[file:47-end-to-end-context-governance-assurance-closure.org][47: End-to-End Context Governance Assurance Closure]] | Capstone closure linking all upstream Lean 4 proof planes (=40=–=70=) |
+
+* Core runtime and feature ownership
+
+Yuanxu owns Feature composition under =module-system/feature=. Optional
+capabilities (=+memory=, =+sqlite-turso=) compose cleanly without leaking
+durable hosts or mutable singletons into pure core modules:
+
+- *Pure Context & Progressive Rules*:
+  [[file:../../../../modules/ai-agentic-context/interface.ss][modules/ai-agentic-context/interface.ss]],
+  [[file:../../../../modules/ai-agentic-context/funs-org-progressive-rules.ss][funs-org-progressive-rules.ss]],
+  [[file:../../../../modules/ai-agentic-context/org-contract/imports.ss][org-contract/imports.ss]],
+  [[file:../../../../modules/ai-agentic-context/org-contract/import-runtime.ss][org-contract/import-runtime.ss]].
+- *Pure GraphEngine & Org-Context Pipeline*:
+  [[file:../../../../modules/graph-engine/ascent-reconciler.ss][ascent-reconciler.ss]],
+  [[file:../../../../modules/graph-engine/org-temporal-gql-context.ss][org-temporal-gql-context.ss]],
+  [[file:../../../../modules/graph-engine/org-context-compiler.ss][org-context-compiler.ss]],
+  [[file:../../../../modules/graph-engine/org-context-writeback.ss][org-context-writeback.ss]],
+  [[file:../../../../modules/graph-engine/org-fleet-coordinator.ss][org-fleet-coordinator.ss]],
+  [[file:../../../../modules/graph-engine/org-context-session.ss][org-context-session.ss]].
+- *Optional =+sqlite-turso= Durable Workspace Host*:
+  [[file:../../../../modules/graph-engine/features/sqlite-turso/adapter.ss][adapter.ss]],
+  [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-host.ss][org-workspace-host.ss]],
+  [[file:../../../../dev/durable/org-context-host.ss][dev/durable/org-context-host.ss]].
+- *Zero-=ctypes= Typed Python Client*:
+  [[file:../../../../packages/python-runtime/src/agentic_ai_lab_runtime/_org_context_host.py][_org_context_host.py]],
+  [[file:../../../../packages/python-runtime/src/agentic_ai_lab_runtime/graph_engine.py][graph_engine.py]].
+
+* Lean 4 formal proof slices (Slices 40–73)
+
+All 34 Lean 4 namespaces build together under
+[[file:../../../../proofs/ContextGovernance/lakefile.lean][proofs/ContextGovernance/lakefile.lean]]
+and are checked axiom-clean by
+[[file:../../../../proofs/ContextGovernance/ContextGovernanceAxioms.lean][ContextGovernanceAxioms.lean]]:
+
+- *Foundational governance planes (Slices 40–46, 48–60)*:
+  [[file:40-context-governance-boundary.lean][40]],
+  [[file:41-epistemic-consolidation-governance.lean][41]],
+  [[file:42-multi-repo-multi-agent-declassification.lean][42]],
+  [[file:43-ascent-security-branch-omission-refinement.lean][43]],
+  [[file:44-temporal-causal-survival-and-memory-quotient.lean][44]],
+  [[file:45-org-sexpr-gql-candidate-exchange-search.lean][45]],
+  [[file:46-durable-agenda-session-sandbox-governance.lean][46]],
+  [[file:48-progressive-disclosure-and-two-stage-org-repair.lean][48]],
+  [[file:49-scoped-detour-funflow-concurrent-shared-context.lean][49]],
+  [[file:50-literature-frontier-detour-confinement-and-causal-audit.lean][50]],
+  [[file:51-memory-poisoning-quarantine-and-kv-prefix-serialization.lean][51]],
+  [[file:52-funflow-cas-singleflight-and-external-sandbox-binding.lean][52]],
+  [[file:53-yuanxu-c4-profile-convergence-and-interface-slots.lean][53]],
+  [[file:54-durable-work-engine-core-challenge.lean][54]],
+  [[file:55-mcp-tool-poisoning-and-camel-capability-flow.lean][55]],
+  [[file:56-ascent-governed-loop-termination.lean][56]],
+  [[file:57-obligation-fixpoint-reconciler.lean][57]],
+  [[file:58-delegation-attenuation-and-cedar-toctou-fence.lean][58]],
+  [[file:59-graph-engine-convergent-tree-and-apex-join.lean][59]],
+  [[file:60-unified-cyclic-scc-and-durable-tree-recovery.lean][60]].
+- *Org-as-Context × GraphEngine × Frontier Progressive Disclosure (Slices 61–75)*:
+  [[file:61-org-context-obligation-fusion-and-authority-floor.lean][61: Obligation Fusion & Authority Floor]],
+  [[file:62-org-import-dag-contract-closure-and-agent-mutation.lean][62: Import DAG & Contract Closure]],
+  [[file:63-org-edit-writeback-and-discharge-backed-transitions.lean][63: Orgize Edit Writeback & Discharge Gating]],
+  [[file:64-concurrent-worktree-org-writeback-and-import-epoch-consistency.lean][64: Concurrent Fleet Rebase & Lease Exclusivity]],
+  [[file:65-journal-org-atomic-writeback-and-cold-recovery.lean][65: Journal-First SQLite WAL & Cold Recovery]],
+  [[file:66-org-context-session-fleet-workspace-host.lean][66: OrgContextSession & Workspace Host]],
+  [[file:67-json-wire-decoder-and-cross-language-host-boundary.lean][67: Fail-Closed JSON Wire & Python Boundary]],
+  [[file:68-persistent-jsonl-host-session-isolation.lean][68: Persistent JSONL Host & Fault Isolation]],
+  [[file:69-incremental-subtree-contract-and-session-cache.lean][69: Subtree Contract Memo & Two-Tier Session Cache]],
+  [[file:70-frontier-progressive-disclosure-and-omission-completeness.lean][70: Frontier Progressive Disclosure & Omission Completeness]],
+  [[file:71-attested-durable-discharge-actor-scope-and-budget-shedding.lean][71: Attested Durable Discharge, Actor-Scoped Views & Budget Shedding]],
+  [[file:72-consumer-local-imported-attestation-and-turn-packet-soundness.lean][72: Consumer-Local Imported Attestation Ledger & Two-Zone Turn Packet]],
+  [[file:73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean][73: Clean Org, External Journal Ledger, Soft/Hard Contracts & Bitemporal Cone]],
+  [[file:74-durable-bitemporal-log-temporal-lens-replay-and-reseal-soundness.lean][74: Durable Bitemporal Log, Auto-Recovery Re-Sealing & Temporal Lens Replay]],
+  [[file:75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness.lean][75: Transitive Bitemporal Cascade, Root-Focused L3/L1 Disclosure & Counterfactual Fork]].
+- *Capstone closure*:
+  [[file:47-end-to-end-context-governance-assurance-closure.lean][47: End-to-End Context Governance Closure]].
+
+* Authoritative verification commands
+
+#+begin_src sh
+# 1. Lean 4 proof build + full 36-namespace axiom audit (0 sorry, 0 extra axioms)
+just check-context-governance-lake
+
+# 2. Org & Scheme modularity, SPDX license, and namespace hygiene contracts
+python3 packages/automation/org_modularization.py scan --max-lines 1000 --fail-on-unmodularized
+python3 packages/automation/scheme_modularization.py scan --max-lines 1000 --fail-on-unmodularized
+python3 packages/automation/check_license_contract.py
+python3 packages/automation/check_namespace_contract.py
+
+# 3. Serial Fail-Closed Gerbil v0.19 Scheme suites (unset GERBIL_LOADPATH)
+just test-file t/yanxu/modules/ai-agentic-context/org-elements-gql-progressive-test.ss
+just test-file t/yanxu/modules/graph-engine/org-context-fusion-test.ss
+just test-file t/yanxu/modules/graph-engine/org-json-wire-mutation-cli-test.ss
+just test-file t/yanxu/modules/graph-engine/org-temporal-gql-journal-test.ss
+
+# 4. Python zero-ctypes end-to-end warm/cold Org-Context host suite
+packages/python-runtime/.venv/bin/pytest -o addopts="" packages/python-runtime/tests/unit/test_org_context_host.py
+#+end_src

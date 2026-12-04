@@ -16,35 +16,40 @@
 (export standard-resolution-admitted-bundle
         standard-resolution-admitted-receipt)
 
-(def (standard-resolution-catalog-shell? catalog)
-  (and (object? catalog)
-       (.slot? catalog 'kind)
-       (eq? (.ref catalog 'kind) +poo-flow-standard-catalog-kind+)
-       (.slot? catalog 'edition-index)
-       (hash-table? (.ref catalog 'edition-index))
-       (.slot? catalog 'artifact-index)
-       (hash-table? (.ref catalog 'artifact-index))))
+(def (standard-resolution-catalog-shell? catalog) => :boolean
+  (if (and (object? catalog)
+           (.slot? catalog 'kind)
+           (eq? (.ref catalog 'kind) +agentic-ai-lab-standard-catalog-kind+)
+           (.slot? catalog 'edition-index)
+           (hash-table? (.ref catalog 'edition-index))
+           (.slot? catalog 'artifact-index)
+           (hash-table? (.ref catalog 'artifact-index)))
+    #t
+    #f))
 
-(def (standard-resolution-admitted-members? values expected-count index)
-  (and (exact-integer? expected-count)
-       (>= expected-count 0)
-       (let loop ((rest values) (count 0))
-         (cond
-          ((pair? rest)
-           (and (< count expected-count)
-                (let (value (car rest))
-                  (and (object? value)
-                       (.slot? value 'identity)
-                       (eq? value (hash-ref index (.ref value 'identity) #f))))
-                (loop (cdr rest) (+ count 1))))
-          ((null? rest) (= count expected-count))
-          (else #f)))))
+(def (standard-resolution-admitted-members? items expected-count index)
+  (using (index :~ hash-table?)
+    (if (and (exact-integer? expected-count)
+           (>= expected-count 0)
+           (let loop ((rest items) (count 0))
+             (cond
+              ((pair? rest)
+               (and (< count expected-count)
+                    (let (value (car rest))
+                      (and (object? value)
+                           (.slot? value 'identity)
+                           (eq? value (hash-ref index (.ref value 'identity) #f))))
+                    (loop (cdr rest) (+ count 1))))
+              ((null? rest) (= count expected-count))
+              (else #f))))
+    #t
+    #f)))
 
 (def (standard-resolution-admitted-bundle
-      catalog-value root-identities-value edition-values edition-count-value
-      artifact-values artifact-count-value terminology-snapshot-digest-value
-      byte-count-value maximum-depth-value operation-count-value
-      closure-digest-value)
+      catalog-value (root-identities-value : :list) edition-values edition-count-value
+      artifact-values artifact-count-value (terminology-snapshot-digest-value : :string)
+      (byte-count-value : :integer) (maximum-depth-value : :integer)
+      (operation-count-value : :integer) (closure-digest-value : :string))
   (unless (and (standard-resolution-catalog-shell? catalog-value)
                (standard-resolution-admitted-members?
                 edition-values edition-count-value
@@ -53,7 +58,7 @@
                 artifact-values artifact-count-value
                 (.ref catalog-value 'artifact-index)))
     (error "resolved Standard bundle contains a non-catalog member"))
-  (.o kind: +poo-flow-standard-bundle-kind+
+  (.o kind: +agentic-ai-lab-standard-bundle-kind+
       root-identities: root-identities-value
       editions: edition-values
       artifacts: artifact-values
@@ -67,8 +72,8 @@
       generation: closure-digest-value
       runtime-executed?: #f))
 
-(def (standard-resolution-admitted-receipt root-identities-value bundle-value)
-  (.o kind: +poo-flow-standard-resolution-receipt-kind+
+(def (standard-resolution-admitted-receipt (root-identities-value : :list) bundle-value)
+  (.o kind: +agentic-ai-lab-standard-resolution-receipt-kind+
       valid?: #t
       roots: root-identities-value
       bundle: bundle-value

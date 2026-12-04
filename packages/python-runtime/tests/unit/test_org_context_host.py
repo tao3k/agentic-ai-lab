@@ -1,0 +1,1339 @@
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+"""Stage 8 Cross-Language End-to-End Tests for `OrgWorkspaceClient` (Python -> Scheme -> WAL)."""
+
+from __future__ import annotations
+
+import shutil
+import time
+from pathlib import Path
+
+import pytest
+
+from agentic_ai_lab_runtime.graph_engine import (
+    GraphEngineError,
+    OrgBoundWorkspaceHandle,
+    OrgCacheStats,
+    OrgEditOpSpec,
+    OrgEvidenceSpec,
+    OrgFleetProposalSpec,
+    OrgWorkspaceClient,
+    validate_host_wire_response,
+    validate_rpc_frame,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+TEMPLATES_ROOT = (
+    REPO_ROOT
+    / "modules"
+    / "ai-agentic-context"
+    / "org-contract"
+    / "templates"
+    / "governance-rules"
+)
+
+INDEPENDENT_NOTE_ORG = (
+    ":PROPERTIES:\n"
+    ":ID: py-independent-root\n"
+    ":CONTRACT_ID: context.governance.rules.v1\n"
+    ":CONTRACT_REVISION: 1\n"
+    ":PROJECT_ID: agentic-ai-lab\n"
+    ":END:\n"
+    "#+title: Independent Python Work Note\n\n"
+    "* TODO Local Independent Gate\n"
+    ":PROPERTIES:\n"
+    ":ID: gate-py-independent\n"
+    ":OBLIGATION_KIND: gate\n"
+    ":REQUIRED_EVIDENCE: ev:py-local\n"
+    ":MIN_TRUST_ROLE: observed-fact\n"
+    ":DISCLOSURE_FLOOR: 2\n"
+    ":END:\n"
+    "Does not import phased-engineering-governance.org.\n"
+)
+
+
+def _engineering_evidence() -> list[OrgEvidenceSpec]:
+    ids = (
+        "ev:root-audit-receipt",
+        "ev:arch-leverage-review",
+        "ev:adversarial-negative-controls",
+        "ev:anti-defensive-audit",
+        "ev:zero-hardcode-check",
+        "ev:native-typed-gerbil-check",
+        "ev:no-reinvented-lib-check",
+        "ev:lean-axiom-audit-ok",
+        "ev:scheme-regression-ok",
+        "ev:stage-arch-design-ok",
+        "ev:stage-impl-verified",
+    )
+    return [
+        OrgEvidenceSpec(evidence_id=eid, payload=f"verified:{eid}", origin_tier="observed-fact")
+        for eid in ids
+    ]
+
+
+def _seed_workspace(tmp_path: Path) -> Path:
+    ws = tmp_path / "workspace"
+    (ws / "contracts").mkdir(parents=True)
+    (ws / "work").mkdir(parents=True)
+    for rel in (
+        "contracts/engineering-delivery-contract.org",
+        "phased-engineering-governance.org",
+        "work/phased-stage-delivery.org",
+    ):
+        shutil.copy2(TEMPLATES_ROOT / rel, ws / rel)
+    (ws / "work" / "independent-note.org").write_text(INDEPENDENT_NOTE_ORG, encoding="utf-8")
+    return ws
+
+
+def test_slice67_wire_client_fail_closed_guards() -> None:
+    # Unknown trust role & unknown edit op rejected Fail-Closed at construction!
+    with pytest.raises(GraphEngineError, match="unknown-trust-role"):
+        OrgEvidenceSpec(evidence_id="ev:1", payload="x", origin_tier="superuser")  # type: ignore[arg-type]
+
+    with pytest.raises(GraphEngineError, match="unknown-org-edit-op"):
+        OrgEditOpSpec(op="raw-eval", payload={})
+
+    # Tampered wire response claiming action_authorized=True MUST be blocked unconditionally!
+    with pytest.raises(GraphEngineError, match="wire-authority-escalation-blocked"):
+        validate_host_wire_response(0, {"ok": True, "action_authorized": True})
+
+    with pytest.raises(GraphEngineError, match="wire-authority-escalation-blocked"):
+        validate_host_wire_response(0, {"ok": True, "action-authorized?": True})
+
+    # Inconsistent (exit_code, ok) pairs rejected Fail-Closed!
+    with pytest.raises(GraphEngineError, match="wire-exit-code-inconsistent"):
+        validate_host_wire_response(0, {"ok": False, "action_authorized": False})
+
+    with pytest.raises(GraphEngineError, match="wire-exit-code-inconsistent"):
+        validate_host_wire_response(2, {"ok": True, "action_authorized": False})
+
+    assert validate_host_wire_response(0, {"ok": True, "action_authorized": False}) is True
+    assert validate_host_wire_response(2, {"ok": False, "action_authorized": False}) is False
+
+
+def test_python_client_inspect_and_escape_fail_closed() -> None:
+    client = OrgWorkspaceClient(repo_root=REPO_ROOT)
+    snap = client.inspect(
+        TEMPLATES_ROOT,
+        "work/phased-stage-delivery.org",
+        signals=("phased-delivery", "formal-verification"),
+        focus_property_ids=("gate-stage-architecture",),
+    )
+    assert snap.entry_path == "work/phased-stage-delivery.org"
+    assert snap.action_authorized is False
+    assert snap.governance_healthy is True
+    assert len(snap.ordered_paths) == 3
+    assert len(snap.unsatisfied_obligation_ids) == 8
+    assert "phased-architecture-gate" in snap.triggered_facets
+
+    with pytest.raises(GraphEngineError, match="org-context-inspect-rejected"):
+        client.inspect(TEMPLATES_ROOT, "../escape.org")
+
+
+def test_python_client_full_lifecycle_wal_mutations_and_recovery(tmp_path: Path) -> None:
+    ws = _seed_workspace(tmp_path)
+    db = tmp_path / "py-s8-journal.sqlite"
+    entry = "work/phased-stage-delivery.org"
+    entry_file = ws / entry
+    client = OrgWorkspaceClient(repo_root=REPO_ROOT)
+
+    # 1. project_and_commit with engineering observed-fact evidence
+    eng_ev = _engineering_evidence()
+    proj1 = client.project_and_commit(
+        ws, entry, db, evidence=eng_ev, proposer_role="observed-fact", cut=1
+    )
+    assert proj1.ok is True
+    assert proj1.changed is True
+    assert proj1.exit_code == 0
+    assert proj1.action_authorized is False
+    assert len(proj1.discharged_obligation_ids) == 6
+    assert "gate-stage-ship-approval" in proj1.unsatisfied_obligation_ids
+
+    disk1 = entry_file.read_text(encoding="utf-8")
+    assert "* DONE Stage Architecture & Leverage Approval" in disk1
+    assert "* TODO Stage Ship & GitHub Push Approval" in disk1
+
+    # Idempotent second pass is a 0-change noop!
+    proj2 = client.project_and_commit(
+        ws, entry, db, evidence=eng_ev, proposer_role="observed-fact", cut=1
+    )
+    assert proj2.ok is True
+    assert proj2.changed is False
+    assert proj2.reason == "org-workspace-writeback-noop"
+
+    # 2. Slice 63 premature DONE on human gate via apply_edits -> Fail-Closed exit 2, disk untouched!
+    bad_done = client.apply_edits(
+        ws,
+        entry,
+        db,
+        [OrgEditOpSpec.set_todo("gate-stage-ship-approval", "DONE")],
+        evidence=eng_ev,
+        proposer_role="observed-fact",
+    )
+    assert bad_done.ok is False
+    assert bad_done.exit_code == 2
+    assert bad_done.reason == "premature-done-transition-blocked"
+    assert entry_file.read_text(encoding="utf-8") == disk1
+
+    # 3. Durable claim -> foreign claim blocked -> legitimate custody handover!
+    claim_ok = client.claim(
+        ws, entry, db, node_id="gate-stage-architecture", actor_id="agent/py-a", now=100, ttl=300
+    )
+    assert claim_ok.ok is True
+    assert claim_ok.exit_code == 0
+
+    claim_bad = client.claim(
+        ws, entry, db, node_id="gate-stage-architecture", actor_id="agent/py-b", now=110, ttl=300
+    )
+    assert claim_bad.ok is False
+    assert claim_bad.exit_code == 2
+    assert claim_bad.reason == "anchor-lease-conflict"
+
+    handover_ok = client.handover(
+        ws,
+        entry,
+        db,
+        node_id="gate-stage-architecture",
+        from_actor_id="agent/py-a",
+        next_actor_id="agent/py-b",
+        custody_oid="custody:py-s8",
+        now=120,
+        ttl=300,
+    )
+    assert handover_ok.ok is True
+    assert ":OWNER_ACTOR: agent/py-b" in entry_file.read_text(encoding="utf-8")
+    assert ":CUSTODY_OID: custody:py-s8" in entry_file.read_text(encoding="utf-8")
+
+    # 4. Concurrent multi-worktree fleet_rebase: disjoint merge succeeds; overlap rejects all-or-nothing!
+    snap_before = client.inspect(ws, entry)
+    fleet_ok = client.fleet_rebase(
+        ws,
+        entry,
+        db,
+        [
+            OrgFleetProposalSpec(
+                actor_id="agent/py-b",
+                task_id="t-py-a",
+                worktree="wt/py-b",
+                base_doc_digest=snap_before.entry_doc_digest,
+                base_import_digest=snap_before.import_digest,
+                edit_ops=(
+                    OrgEditOpSpec.upsert_properties("gate-stage-architecture", {"PY_A": "v1"}),
+                ),
+            ),
+            OrgFleetProposalSpec(
+                actor_id="agent/py-c",
+                task_id="t-py-b",
+                worktree="wt/py-c",
+                base_doc_digest=snap_before.entry_doc_digest,
+                base_import_digest=snap_before.import_digest,
+                edit_ops=(
+                    OrgEditOpSpec.upsert_properties("gate-stage-implementation", {"PY_B": "v2"}),
+                ),
+            ),
+        ],
+        now=130,
+    )
+    assert fleet_ok.ok is True
+    assert fleet_ok.exit_code == 0
+    assert len(fleet_ok.applied_actor_ids) == 2
+    disk_fleet = entry_file.read_text(encoding="utf-8")
+    assert ":PY_A: v1" in disk_fleet
+    assert ":PY_B: v2" in disk_fleet
+
+    snap_after = client.inspect(ws, entry)
+    fleet_conflict = client.fleet_rebase(
+        ws,
+        entry,
+        db,
+        [
+            OrgFleetProposalSpec(
+                actor_id="agent/py-c",
+                task_id="t-c1",
+                worktree="wt/c1",
+                base_doc_digest=snap_after.entry_doc_digest,
+                base_import_digest=snap_after.import_digest,
+                edit_ops=(
+                    OrgEditOpSpec.upsert_properties("gate-stage-implementation", {"X": "1"}),
+                ),
+            ),
+            OrgFleetProposalSpec(
+                actor_id="agent/py-d",
+                task_id="t-c2",
+                worktree="wt/c2",
+                base_doc_digest=snap_after.entry_doc_digest,
+                base_import_digest=snap_after.import_digest,
+                edit_ops=(
+                    OrgEditOpSpec.upsert_properties("gate-stage-implementation", {"X": "2"}),
+                ),
+            ),
+        ],
+        now=140,
+    )
+    assert fleet_conflict.ok is False
+    assert fleet_conflict.exit_code == 2
+    assert len(fleet_conflict.conflicts) > 0
+    assert entry_file.read_text(encoding="utf-8") == disk_fleet
+
+    # 5. Upstream invalidation sweep & steady-state WAL cold recovery
+    sweep = client.sweep_upstream_invalidation(
+        ws,
+        entry_paths=(entry, "work/independent-note.org"),
+        updated_paths=("phased-engineering-governance.org",),
+    )
+    assert sweep.ok is True
+    assert sweep.invalidated_entries == (entry,)
+    assert sweep.unaffected_entries == ("work/independent-note.org",)
+
+    rec_ok, rec_snap, _ = client.recover(ws, entry, db)
+    assert rec_ok is True
+    assert rec_snap is not None
+    assert rec_snap.entry_path == entry
+    assert rec_snap.action_authorized is False
+
+
+def test_slice68_rpc_frame_validation_guards() -> None:
+    # Request-ID mismatch rejected Fail-Closed!
+    with pytest.raises(GraphEngineError, match="rpc-request-id-mismatch"):
+        validate_rpc_frame(
+            "req-7",
+            {
+                "schema": "agentic-ai-lab.graph-engine.org-host-rpc-response.v1",
+                "id": "req-8",
+                "exit_code": 0,
+                "ok": True,
+                "action_authorized": False,
+                "result": {"ok": True},
+            },
+        )
+
+    # Outer or inner action_authorized=True rejected unconditionally!
+    with pytest.raises(GraphEngineError, match="wire-authority-escalation-blocked"):
+        validate_rpc_frame(
+            "req-7",
+            {
+                "schema": "agentic-ai-lab.graph-engine.org-host-rpc-response.v1",
+                "id": "req-7",
+                "exit_code": 0,
+                "ok": True,
+                "action_authorized": True,
+                "result": {"ok": True},
+            },
+        )
+
+    with pytest.raises(GraphEngineError, match="wire-authority-escalation-blocked"):
+        validate_rpc_frame(
+            "req-7",
+            {
+                "schema": "agentic-ai-lab.graph-engine.org-host-rpc-response.v1",
+                "id": "req-7",
+                "exit_code": 0,
+                "ok": True,
+                "action_authorized": False,
+                "result": {"ok": True, "action-authorized?": True},
+            },
+        )
+
+    ec, res = validate_rpc_frame(
+        "req-7",
+        {
+            "schema": "agentic-ai-lab.graph-engine.org-host-rpc-response.v1",
+            "id": "req-7",
+            "exit_code": 0,
+            "ok": True,
+            "action_authorized": False,
+            "result": {"ok": True, "ready": True, "action_authorized": False},
+        },
+    )
+    assert ec == 0
+    assert res["ready"] is True
+
+
+def test_python_persistent_serve_stdio_lifecycle_fault_isolation_and_warm_speed(
+    tmp_path: Path,
+) -> None:
+    ws = _seed_workspace(tmp_path)
+    db = tmp_path / "py-s9-warm-journal.sqlite"
+    entry = "work/phased-stage-delivery.org"
+    entry_file = ws / entry
+    eng_ev = _engineering_evidence()
+
+    t0 = time.monotonic()
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        assert client.is_persistent_open is True
+        assert client.ping() is True
+
+        # 1. Fault isolation: malformed JSON line fails closed without crashing the warm host!
+        bad_frame = client.send_raw_rpc_line("{malformed-jsonl-frame")
+        assert bad_frame["exit_code"] == 2
+        assert bad_frame["ok"] is False
+        assert bad_frame["action_authorized"] is False
+        assert client.is_persistent_open is True
+
+        # 2. inspect + path-escape negative control over the SAME warm session
+        snap0 = client.inspect(
+            ws, entry, signals=("phased-delivery", "formal-verification")
+        )
+        assert snap0.entry_path == entry
+        assert len(snap0.ordered_paths) == 3
+        assert len(snap0.unsatisfied_obligation_ids) == 8
+
+        with pytest.raises(GraphEngineError, match="org-context-inspect-rejected"):
+            client.inspect(ws, "../escape.org")
+        assert client.is_persistent_open is True
+
+        # 3. project_and_commit + idempotent noop + Slice 63 premature DONE block
+        proj1 = client.project_and_commit(
+            ws, entry, db, evidence=eng_ev, proposer_role="observed-fact", cut=1
+        )
+        assert proj1.ok is True
+        assert proj1.changed is True
+        assert len(proj1.discharged_obligation_ids) == 6
+
+        proj2 = client.project_and_commit(
+            ws, entry, db, evidence=eng_ev, proposer_role="observed-fact", cut=1
+        )
+        assert proj2.ok is True
+        assert proj2.changed is False
+        assert proj2.reason == "org-workspace-writeback-noop"
+
+        disk_after_proj = entry_file.read_text(encoding="utf-8")
+        bad_done = client.apply_edits(
+            ws,
+            entry,
+            db,
+            [OrgEditOpSpec.set_todo("gate-stage-ship-approval", "DONE")],
+            evidence=eng_ev,
+            proposer_role="observed-fact",
+        )
+        assert bad_done.ok is False
+        assert bad_done.exit_code == 2
+        assert bad_done.reason == "premature-done-transition-blocked"
+        assert entry_file.read_text(encoding="utf-8") == disk_after_proj
+
+        # 4. claim -> conflict -> handover -> fleet_rebase (disjoint + overlap)
+        assert (
+            client.claim(
+                ws, entry, db, node_id="gate-stage-architecture", actor_id="agent/w-a", now=100, ttl=300
+            ).ok
+            is True
+        )
+        conflict_claim = client.claim(
+            ws, entry, db, node_id="gate-stage-architecture", actor_id="agent/w-b", now=110, ttl=300
+        )
+        assert conflict_claim.ok is False
+        assert conflict_claim.reason == "anchor-lease-conflict"
+
+        assert (
+            client.handover(
+                ws,
+                entry,
+                db,
+                node_id="gate-stage-architecture",
+                from_actor_id="agent/w-a",
+                next_actor_id="agent/w-b",
+                custody_oid="custody:warm-s9",
+                now=120,
+                ttl=300,
+            ).ok
+            is True
+        )
+
+        snap_pre = client.inspect(ws, entry)
+        fleet_ok = client.fleet_rebase(
+            ws,
+            entry,
+            db,
+            [
+                OrgFleetProposalSpec(
+                    actor_id="agent/w-b",
+                    task_id="t-w1",
+                    worktree="wt/w1",
+                    base_doc_digest=snap_pre.entry_doc_digest,
+                    base_import_digest=snap_pre.import_digest,
+                    edit_ops=(
+                        OrgEditOpSpec.upsert_properties("gate-stage-architecture", {"WARM_A": "1"}),
+                    ),
+                ),
+                OrgFleetProposalSpec(
+                    actor_id="agent/w-c",
+                    task_id="t-w2",
+                    worktree="wt/w2",
+                    base_doc_digest=snap_pre.entry_doc_digest,
+                    base_import_digest=snap_pre.import_digest,
+                    edit_ops=(
+                        OrgEditOpSpec.upsert_properties("gate-stage-implementation", {"WARM_B": "2"}),
+                    ),
+                ),
+            ],
+            now=130,
+        )
+        assert fleet_ok.ok is True
+        assert len(fleet_ok.applied_actor_ids) == 2
+
+        disk_fleet = entry_file.read_text(encoding="utf-8")
+        snap_post = client.inspect(ws, entry)
+        fleet_bad = client.fleet_rebase(
+            ws,
+            entry,
+            db,
+            [
+                OrgFleetProposalSpec(
+                    actor_id="agent/w-c",
+                    task_id="t-x1",
+                    worktree="wt/x1",
+                    base_doc_digest=snap_post.entry_doc_digest,
+                    base_import_digest=snap_post.import_digest,
+                    edit_ops=(
+                        OrgEditOpSpec.upsert_properties("gate-stage-implementation", {"K": "1"}),
+                    ),
+                ),
+                OrgFleetProposalSpec(
+                    actor_id="agent/w-d",
+                    task_id="t-x2",
+                    worktree="wt/x2",
+                    base_doc_digest=snap_post.entry_doc_digest,
+                    base_import_digest=snap_post.import_digest,
+                    edit_ops=(
+                        OrgEditOpSpec.upsert_properties("gate-stage-implementation", {"K": "2"}),
+                    ),
+                ),
+            ],
+            now=140,
+        )
+        assert fleet_bad.ok is False
+        assert len(fleet_bad.conflicts) > 0
+        assert entry_file.read_text(encoding="utf-8") == disk_fleet
+
+        # 5. sweep + recover over same warm session
+        sweep = client.sweep_upstream_invalidation(
+            ws,
+            entry_paths=(entry, "work/independent-note.org"),
+            updated_paths=("phased-engineering-governance.org",),
+        )
+        assert sweep.ok is True
+        assert sweep.invalidated_entries == (entry,)
+        assert sweep.unaffected_entries == ("work/independent-note.org",)
+
+        rec_ok, rec_snap, _ = client.recover(ws, entry, db)
+        assert rec_ok is True
+        assert rec_snap is not None
+        assert rec_snap.entry_path == entry
+
+    elapsed_warm = time.monotonic() - t0
+    assert client.is_persistent_open is False
+    assert elapsed_warm > 0.0
+    print(f"\nWARM-SERVE-STDIO-15-OPS-ELAPSED={elapsed_warm:.2f}s")
+
+
+def test_stage10_multi_workspace_verified_cache_external_drift_and_unit_memo(
+    tmp_path: Path,
+) -> None:
+    ws_a = _seed_workspace(tmp_path / "ws_a_container")
+    ws_b = _seed_workspace(tmp_path / "ws_b_container")
+    db_a = tmp_path / "ws-a.sqlite"
+    db_b = tmp_path / "ws-b.sqlite"
+    entry = "work/phased-stage-delivery.org"
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        ha = client.for_workspace(ws_a, db_a)
+        hb = client.for_workspace(ws_b, db_b)
+        assert isinstance(ha, OrgBoundWorkspaceHandle)
+        assert isinstance(hb, OrgBoundWorkspaceHandle)
+
+        # 1. Cold inspect on ws_a -> Tier-1 hit on repeat -> Tier-2 hit on new signals!
+        snap_a1 = ha.inspect(entry)
+        t_hit = time.monotonic()
+        snap_a2 = ha.inspect(entry)
+        hit_ms = (time.monotonic() - t_hit) * 1000.0
+        assert snap_a2 == snap_a1
+
+        snap_a_sig = ha.inspect(entry, signals=("formal-verification",))
+        assert snap_a_sig.cut == 1
+        assert snap_a_sig.generation == 1
+        assert "formal-leverage-facet" in snap_a_sig.triggered_facets
+
+        st1 = client.cache_stats()
+        assert isinstance(st1, OrgCacheStats)
+        assert st1.action_authorized is False
+        assert st1.session_hits >= 1
+        assert st1.compiled_hits >= 1
+
+        # 2. Populate ws_b on the same warm daemon
+        snap_b1 = hb.inspect(entry)
+        snap_b2 = hb.inspect(entry)
+        assert snap_b2 == snap_b1
+        st2 = client.cache_stats()
+        assert st2.compiled_entries == 2
+        assert st2.session_hits > st1.session_hits
+
+        # 3. Single-headline claim on ws_a hits unit contract memo (untouched subtrees + root-header)
+        #    and post-commit inspect hits Tier-2 while preserving exact cut=1, generation=1!
+        unit_hits_before = st2.unit_memo_hits
+        compiled_hits_before = st2.compiled_hits
+        claim_rcpt = ha.claim(
+            entry, node_id="gate-stage-architecture", actor_id="agent/s10-py", now=50, ttl=300
+        )
+        assert claim_rcpt.ok is True
+        assert claim_rcpt.changed is True
+        snap_a_post = ha.inspect(entry)
+        assert snap_a_post.cut == 1
+        assert snap_a_post.generation == 1
+        assert snap_a_post.entry_doc_digest == claim_rcpt.entry_doc_digest
+        assert snap_a_post.entry_doc_digest != snap_a1.entry_doc_digest
+        st3 = client.cache_stats()
+        assert st3.unit_memo_hits > unit_hits_before
+        assert st3.compiled_hits > compiled_hits_before
+
+        # 4. External out-of-band disk edit on ws_a forces Fail-Closed cache miss on ws_a,
+        #    while ws_b remains completely isolated and still hits Tier-1!
+        a_file = ws_a / entry
+        a_file.write_text(
+            a_file.read_text(encoding="utf-8") + "\n# external-oob-human-edit\n",
+            encoding="utf-8",
+        )
+        ev_before_oob = st3.evictions
+        hits_before_oob = st3.session_hits
+        snap_a_oob = ha.inspect(entry)
+        assert snap_a_oob.entry_doc_digest != snap_a_post.entry_doc_digest
+        snap_b3 = hb.inspect(entry)
+        assert snap_b3.entry_doc_digest == snap_b1.entry_doc_digest
+        st4 = client.cache_stats()
+        assert st4.evictions > ev_before_oob
+        assert st4.session_hits > hits_before_oob
+
+        # 5. Selective workspace eviction of ws_a leaves ws_b intact; global clear empties all!
+        ev_a = ha.evict_cache()
+        assert ev_a > 0
+        hits_before_b4 = client.cache_stats().session_hits
+        snap_b4 = hb.inspect(entry)
+        assert snap_b4 == snap_b1
+        assert client.cache_stats().session_hits > hits_before_b4
+
+        ev_all = client.evict_cache()
+        assert ev_all > 0
+        st_final = client.cache_stats()
+        assert st_final.session_entries == 0
+        assert st_final.compiled_entries == 0
+        print(
+            f"\nSTAGE10-TIER1-HIT-MS={hit_ms:.1f}ms "
+            f"SESSION_HITS={st_final.session_hits} COMPILED_HITS={st_final.compiled_hits} "
+            f"UNIT_MEMO_HITS={st_final.unit_memo_hits}"
+        )
+
+
+def test_stage11_frontier_progressive_amplification_drill_down_and_kv_prefix_stability(
+    tmp_path: Path,
+) -> None:
+    """Falsifiable Stage 11 multi-turn progressive disclosure & KV-prefix stability loop."""
+    from agentic_ai_lab_runtime.graph_engine import (
+        OrgCompressionMetrics,
+        OrgOmissionEntry,
+    )
+
+    ws = _seed_workspace(tmp_path / "stage11_ws")
+    entry = "work/phased-stage-delivery.org"
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        h = client.for_workspace(ws)
+
+        # Turn 1: ZERO manual signals -> ONLY root gate in active frontier (L2, thinking folded);
+        # 7 downstream gates compressed to L1 WAITING_ON stubs; autonomous root-audit-facet!
+        snap1 = h.inspect(entry)
+        assert snap1.action_authorized is False
+        assert snap1.active_frontier_obligation_ids == ("gate-root-audit",)
+        assert len(snap1.horizon_blocked_obligation_ids) == 7
+        assert "root-audit-facet" in snap1.triggered_facets
+        assert "no-hardcoding-facet" in snap1.triggered_facets
+        assert "anti-defensive-ai-facet" not in snap1.triggered_facets
+        assert "formal-leverage-facet" not in snap1.triggered_facets
+        assert snap1.zone1_prefix_digest != ""
+        assert isinstance(snap1.compression_metrics, OrgCompressionMetrics)
+        assert snap1.compression_metrics.raw_org_bytes > snap1.compression_metrics.disclosed_slice_bytes > 0
+        assert snap1.compression_metrics.compression_ratio_pct >= 50
+        assert len(snap1.omission_receipt) >= 6
+        assert all(isinstance(o, OrgOmissionEntry) for o in snap1.omission_receipt)
+        omit_by_id = {o.property_id: o for o in snap1.omission_receipt}
+        assert omit_by_id["gate-root-audit"].reason == "thinking-folded-l2"
+        assert omit_by_id["gate-adversarial-anti-defensive"].reason == "horizon-blocked-l1"
+        assert "Are we touching the semantic owner" not in snap1.rendered_progressive_org
+        assert "WAITING_ON: gate-root-audit" in snap1.rendered_progressive_org
+
+        # Turn 1b: Closed-loop agent drill-down to L3 unfolds Orgize THINKING while keeping Zone-1 identical!
+        snap_drill = h.inspect(entry, drill_downs={"gate-root-audit": 3})
+        assert snap_drill.zone1_prefix_digest == snap1.zone1_prefix_digest
+        assert "Are we touching the semantic owner" in snap_drill.rendered_progressive_org
+        assert "gate-root-audit" not in {o.property_id for o in snap_drill.omission_receipt}
+
+        # Negative control: invalid drill-down level rejected Fail-Closed!
+        with pytest.raises(GraphEngineError, match="invalid-drill-down-depth"):
+            h.inspect(entry, drill_downs={"gate-root-audit": 9})
+
+        # Turn 2: Evidence discharges gate-root-audit -> collapses to L0, advances frontier to gates 2 & 3,
+        # activates anti-defensive-ai-facet automatically, and preserves exact Zone-1 prefix digest!
+        turn2_ev = (
+            OrgEvidenceSpec("ev:root-audit-receipt", "audit-ok", "observed-fact"),
+            OrgEvidenceSpec("ev:arch-leverage-review", "arch-ok", "observed-fact"),
+        )
+        snap2 = h.inspect(entry, evidence=turn2_ev)
+        assert snap2.zone1_prefix_digest == snap1.zone1_prefix_digest
+        assert snap2.discharged_obligation_ids == ("gate-root-audit",)
+        assert "gate-adversarial-anti-defensive" in snap2.active_frontier_obligation_ids
+        assert "gate-native-clean-impl" in snap2.active_frontier_obligation_ids
+        assert "gate-formal-verification" in snap2.horizon_blocked_obligation_ids
+        assert "anti-defensive-ai-facet" in snap2.triggered_facets
+        assert "formal-leverage-facet" not in snap2.triggered_facets
+        assert "[ID: gate-root-audit | L0]" in snap2.rendered_progressive_org
+
+    # Turn 3: Cold one-shot inspect-json matches warm serve-stdio bit-for-bit!
+    cold_client = OrgWorkspaceClient(repo_root=REPO_ROOT)
+    snap2_cold = cold_client.inspect(ws, entry, evidence=turn2_ev)
+    assert snap2_cold == snap2
+    assert snap1.compression_metrics is not None
+    assert snap2.compression_metrics is not None
+    print(
+        f"\nSTAGE11-COMPRESSION turn1={snap1.compression_metrics.compression_ratio_pct}% "
+        f"({snap1.compression_metrics.disclosed_slice_bytes}B/{snap1.compression_metrics.raw_org_bytes}B, "
+        f"omitted_nodes={len(snap1.omission_receipt)}) "
+        f"turn2={snap2.compression_metrics.compression_ratio_pct}% "
+        f"zone1_digest={snap1.zone1_prefix_digest[:16]}..."
+    )
+
+
+def test_stage12_attested_durable_discharge_actor_scope_and_budget_shedding(
+    tmp_path: Path,
+) -> None:
+    """Falsifiable Stage 12 end-to-end durable attested discharge, fleet actor scoping & budget shedding."""
+    ws = _seed_workspace(tmp_path / "stage12_ws")
+    db = tmp_path / "stage12.sqlite"
+    entry = "phased-engineering-governance.org"
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        h = client.for_workspace(ws, db)
+
+        # 1. Turn 1: project_and_commit persists `* DONE` + canonical SHA-256 `:DISCHARGE_RECEIPT:` onto disk!
+        ev_root = (
+            OrgEvidenceSpec("ev:root-audit-receipt", "audit-ok", "observed-fact"),
+            OrgEvidenceSpec("ev:arch-leverage-review", "arch-ok", "observed-fact"),
+        )
+        rcpt1 = h.project_and_commit(entry, evidence=ev_root, proposer_role="observed-fact")
+        assert rcpt1.ok is True
+        assert rcpt1.changed is True
+        disk_after_t1 = (ws / entry).read_text(encoding="utf-8")
+        assert ":DISCHARGE_RECEIPT:" in disk_after_t1
+
+        # 2. Turn 2: Fresh inspect with ZERO carried-over evidence advances frontier purely from disk!
+        snap2 = h.inspect(entry)
+        assert snap2.persisted_discharged_ids == ("gate-root-audit",)
+        assert snap2.discharged_obligation_ids == ("gate-root-audit",)
+        assert "gate-adversarial-anti-defensive" in snap2.active_frontier_obligation_ids
+        assert "gate-native-clean-impl" in snap2.active_frontier_obligation_ids
+        assert "anti-defensive-ai-facet" in snap2.triggered_facets
+
+        # 3. Fleet claims: two parallel agents claim the two active-frontier gates!
+        c_alpha = h.claim(
+            entry, node_id="gate-adversarial-anti-defensive", actor_id="agent/alpha", now=10, ttl=300
+        )
+        c_beta = h.claim(
+            entry, node_id="gate-native-clean-impl", actor_id="agent/beta", now=20, ttl=300
+        )
+        assert c_alpha.ok is True and c_beta.ok is True
+
+        snap_alpha = h.inspect(entry, viewer_actor_id="agent/alpha")
+        snap_beta = h.inspect(entry, viewer_actor_id="agent/beta")
+        assert snap_alpha.viewer_actor_id == "agent/alpha"
+        assert snap_beta.viewer_actor_id == "agent/beta"
+        # Both fleet agents share ONE bit-for-bit identical Zone-1 KV-cache prefix!
+        assert snap_alpha.zone1_prefix_digest == snap_beta.zone1_prefix_digest == snap2.zone1_prefix_digest
+        assert "OWNED_BY: agent/beta" in snap_alpha.rendered_progressive_org
+        assert "OWNED_BY: agent/alpha" in snap_beta.rendered_progressive_org
+        assert "anti-defensive-ai-facet" in snap_alpha.triggered_facets
+        assert "native-semantics-facet" not in snap_alpha.triggered_facets
+        assert "native-semantics-facet" in snap_beta.triggered_facets
+        assert "anti-defensive-ai-facet" not in snap_beta.triggered_facets
+        omit_alpha = {o.property_id: o for o in snap_alpha.omission_receipt}
+        assert omit_alpha["gate-native-clean-impl"].reason == "peer-owned-l1"
+
+        # 4. Safety-monotone budget shedding: tight budget sheds L2 active frontier while preserving L3 drill-down!
+        snap_unshed = h.inspect(entry, drill_downs={"gate-human-push-auth": 3})
+        snap_shed = h.inspect(
+            entry, drill_downs={"gate-human-push-auth": 3}, max_disclosed_bytes=1500
+        )
+        assert snap_shed.budget_max_bytes == 1500
+        assert snap_shed.budget_shed_count >= 1
+        assert snap_shed.zone1_prefix_digest == snap2.zone1_prefix_digest
+        assert snap_shed.compression_metrics is not None
+        assert snap_unshed.compression_metrics is not None
+        assert (
+            snap_shed.compression_metrics.disclosed_slice_bytes
+            < snap_unshed.compression_metrics.disclosed_slice_bytes
+        )
+        assert "BUDGET_SHED:" in snap_shed.rendered_progressive_org
+        assert "observed-fact` CI pass or" in snap_shed.rendered_progressive_org
+        assert any(o.reason == "budget-shed-l1" for o in snap_shed.omission_receipt)
+
+        # Negative controls: invalid viewer_actor_id or max_disclosed_bytes rejected Fail-Closed!
+        with pytest.raises(GraphEngineError, match="invalid-viewer-actor-id"):
+            h.inspect(entry, viewer_actor_id="   ")
+        with pytest.raises(GraphEngineError, match="invalid-max-disclosed-bytes"):
+            h.inspect(entry, max_disclosed_bytes=0)
+
+        # 5. Adversarial out-of-band manual `* DONE` spoof on disk without valid receipt NEVER discharges!
+        gov_file = ws / entry
+        spoofed = gov_file.read_text(encoding="utf-8").replace(
+            "* TODO Formal Verification Leverage & Solid Checklist",
+            "* DONE Formal Verification Leverage & Solid Checklist",
+        )
+        gov_file.write_text(spoofed, encoding="utf-8")
+        snap_spoof = h.inspect(entry)
+        assert "gate-formal-verification" not in snap_spoof.persisted_discharged_ids
+        assert "gate-formal-verification" not in snap_spoof.discharged_obligation_ids
+        assert "gate-root-audit" in snap_spoof.persisted_discharged_ids
+
+    # 6. Cold one-shot inspect-json matches warm serve-stdio bit-for-bit on Stage 12 flags!
+    cold = OrgWorkspaceClient(repo_root=REPO_ROOT)
+    snap_cold_alpha = cold.inspect(ws, entry, viewer_actor_id="agent/alpha", max_disclosed_bytes=1500)
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as warm2:
+        snap_warm_alpha = warm2.inspect(ws, entry, viewer_actor_id="agent/alpha", max_disclosed_bytes=1500)
+    assert snap_cold_alpha == snap_warm_alpha
+    print(
+        f"\nSTAGE12-TELEMETRY persisted={snap2.persisted_discharged_ids} "
+        f"alpha_slice={snap_alpha.compression_metrics.disclosed_slice_bytes if snap_alpha.compression_metrics else 0}B "
+        f"shed_slice={snap_shed.compression_metrics.disclosed_slice_bytes if snap_shed.compression_metrics else 0}B "
+        f"shed_count={snap_shed.budget_shed_count} shared_zone1={snap_alpha.zone1_prefix_digest[:16]}..."
+    )
+
+
+def test_stage13_consumer_local_imported_ledger_and_progressive_turn_driver(
+    tmp_path: Path,
+) -> None:
+    """Falsifiable Stage 13 4-turn multi-file closed loop via `OrgProgressiveTurnDriver`."""
+    from agentic_ai_lab_runtime.graph_engine import (
+        OrgActionableObligation,
+        OrgAgentTurnPacket,
+        OrgProgressiveTurnDriver,
+    )
+
+    ws = _seed_workspace(tmp_path / "stage13_ws")
+    db = tmp_path / "stage13.sqlite"
+    entry = "work/phased-stage-delivery.org"
+    sibling = "work/sibling-delivery.org"
+    (ws / sibling).write_text((ws / entry).read_text(encoding="utf-8"), encoding="utf-8")
+    upstream_file = ws / "phased-engineering-governance.org"
+    orig_upstream_bytes = upstream_file.read_bytes()
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        h = client.for_workspace(ws, db)
+        driver = h.turn_driver(entry)
+        assert isinstance(driver, OrgProgressiveTurnDriver)
+
+        # Turn 1: Observe initial multi-file frontier (ZERO manual signals)
+        pkt1 = driver.observe()
+        assert isinstance(pkt1, OrgAgentTurnPacket)
+        assert pkt1.action_authorized is False
+        assert driver.last_snapshot is not None
+        assert pkt1.zone1_prefix_text + pkt1.zone2_frontier_text == driver.last_snapshot.rendered_progressive_org
+        assert len(pkt1.actionable_obligations) == 1
+        assert isinstance(pkt1.actionable_obligations[0], OrgActionableObligation)
+        assert pkt1.actionable_obligations[0].obligation_id == "gate-root-audit"
+        assert set(pkt1.actionable_obligations[0].missing_evidence_ids) == {
+            "ev:root-audit-receipt",
+            "ev:arch-leverage-review",
+        }
+
+        # Turn 1b: Lossless drill-down on omitted thinking trace keeps KV-prefix cache hit!
+        pkt1_drill = driver.drill_down(["gate-root-audit"], level=3)
+        assert "Are we touching the semantic owner" in pkt1_drill.zone2_frontier_text
+        assert driver.history[-1].kv_prefix_cache_hit is True
+
+        # Turn 2: Commit ONLY imported gate-root-audit -> persisted in entry ledger, upstream untouched!
+        rcpt2, pkt2 = driver.submit_and_commit(
+            (
+                OrgEvidenceSpec("ev:root-audit-receipt", "ok", "observed-fact"),
+                OrgEvidenceSpec("ev:arch-leverage-review", "ok", "observed-fact"),
+            )
+        )
+        assert rcpt2.ok is True and rcpt2.changed is True
+        assert upstream_file.read_bytes() == orig_upstream_bytes
+        assert driver.history[-1].kv_prefix_cache_hit is True
+        assert {o.obligation_id for o in pkt2.actionable_obligations} == {
+            "gate-adversarial-anti-defensive",
+            "gate-native-clean-impl",
+        }
+
+        # Turn 3: Commit gates 2 & 3 (both imported!) -> ZERO carried-over evidence from Turn 2!
+        rcpt3, pkt3 = driver.submit_and_commit(
+            (
+                OrgEvidenceSpec("ev:adversarial-negative-controls", "ok", "observed-fact"),
+                OrgEvidenceSpec("ev:anti-defensive-audit", "ok", "observed-fact"),
+                OrgEvidenceSpec("ev:zero-hardcode-check", "ok", "observed-fact"),
+                OrgEvidenceSpec("ev:native-typed-gerbil-check", "ok", "observed-fact"),
+                OrgEvidenceSpec("ev:no-reinvented-lib-check", "ok", "observed-fact"),
+            )
+        )
+        assert rcpt3.ok is True and rcpt3.changed is True
+        assert upstream_file.read_bytes() == orig_upstream_bytes
+        assert {o.obligation_id for o in pkt3.actionable_obligations} == {
+            "gate-stage-architecture",
+            "gate-formal-verification",
+        }
+
+        # Turn 4: Commit local entry gate `gate-stage-architecture` (`* DONE`) WITHOUT replaying Turns 1-3 evidence!
+        rcpt4, pkt4 = driver.submit_and_commit(
+            (OrgEvidenceSpec("ev:stage-arch-design-ok", "ok", "observed-fact"),)
+        )
+        assert rcpt4.ok is True and rcpt4.changed is True
+        assert driver.last_snapshot is not None
+        assert "gate-stage-architecture" in driver.last_snapshot.discharged_obligation_ids
+        assert "gate-root-audit" in driver.last_snapshot.persisted_discharged_ids
+        assert "gate-stage-architecture" in driver.last_snapshot.persisted_discharged_ids
+        assert {o.obligation_id for o in pkt4.actionable_obligations} == {"gate-formal-verification"}
+
+        # End-to-end KV-prefix stability across ALL 5 observations (including ledger creation & updates!)
+        assert driver.kv_prefix_stable is True
+        assert driver.mean_compression_ratio_pct >= 70.0
+
+        # Sibling consumer isolation: `work/sibling-delivery.org` STILL sees `gate-root-audit` unsatisfied!
+        sib_snap = h.inspect(sibling)
+        assert sib_snap.persisted_discharged_ids == ()
+        assert sib_snap.active_frontier_obligation_ids == ("gate-root-audit",)
+
+        print(
+            f"\nSTAGE13-4TURN-LOOP turns={len(driver.history)} "
+            f"kv_stable={driver.kv_prefix_stable} "
+            f"mean_compression={driver.mean_compression_ratio_pct:.1f}% "
+            f"persisted_total={len(driver.last_snapshot.persisted_discharged_ids)} "
+            f"zone1={pkt1.zone1_prefix_digest[:16]}..."
+        )
+
+
+def test_stage14_clean_org_journal_ledger_gql_and_bitemporal_cone(
+    tmp_path: Path,
+) -> None:
+    """Falsifiable Stage 14 Org-First Convergence in `graph_engine`:
+    clean natural-language Org + Soft/Hard Org Contract + external SQLite Journal ledger
+    (ZERO hashes in `.org`) + native ISO GQL `gql_query` + `SCHEDULED`/`DEADLINE` +
+    bitemporal causal-cone precision re-opening.
+    """
+    from agentic_ai_lab_runtime.graph_engine import (
+        OrgBitemporalMutation,
+        OrgContractAdvisory,
+        OrgGqlQueryResult,
+    )
+
+    clean_src = (
+        REPO_ROOT
+        / "modules"
+        / "ai-agentic-context"
+        / "org-contract"
+        / "templates"
+        / "clean-delivery"
+    )
+    ws = tmp_path / "stage14_clean_ws"
+    ws.mkdir(parents=True)
+    for fname in ("template-contract.org", "delivery.org"):
+        (ws / fname).write_text(
+            (clean_src / fname).read_text(encoding="utf-8"), encoding="utf-8"
+        )
+    db = tmp_path / "stage14.sqlite"
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        h = client.for_workspace(ws, db)
+        driver = h.turn_driver("delivery.org", ledger_mode="journal")
+
+        # 1. Observe clean natural-language Org (ZERO :OBLIGATION_KIND: / :DISCLOSURE_FLOOR:)
+        pkt1 = driver.observe(valid_time=1796200000, knowledge_time=1796200000)
+        assert pkt1.ledger_mode == "journal"
+        assert pkt1.action_authorized is False
+        assert len(pkt1.contract_advisories) == 1
+        assert isinstance(pkt1.contract_advisories[0], OrgContractAdvisory)
+        assert pkt1.contract_advisories[0].severity == "warning"
+        assert pkt1.contract_advisories[0].assertion_id == "clean-delivery.advise-notes-section"
+        assert [o.obligation_id for o in pkt1.actionable_obligations] == ["root-audit"]
+        assert pkt1.temporally_deferred_ids == ("future-release",)
+        assert pkt1.temporally_overdue_ids == ()
+
+        # 2. Native ISO GQL queries over Orgize Elements & :AFTER: DEPENDS_ON graph
+        gql_human = driver.gql_query(
+            element_kind="headline",
+            where_field="tags",
+            where_op="contains",
+            where_value=":human:",
+        )
+        assert isinstance(gql_human, OrgGqlQueryResult)
+        assert gql_human.action_authorized is False
+        assert "MATCH" in gql_human.gql
+        assert gql_human.row_count == 1
+        assert gql_human.matched_nodes[0].property_id == "human-push"
+        assert "explicit human approval" in gql_human.matched_nodes[0].raw_excerpt
+
+        gql_deps = driver.gql_query(element_kind="headline", relation="depends-on")
+        assert "DEPENDS_ON" in gql_deps.gql
+        assert gql_deps.row_count >= 3
+
+        # 3. Commit root-audit in `ledger_mode="journal"` -> ZERO hashes in `.org`!
+        rcpt, pkt2 = driver.submit_and_commit(
+            (OrgEvidenceSpec("ev:complete:root-audit", "audit-ok", "observed-fact"),),
+            valid_time=1796200000,
+            knowledge_time=1796200000,
+        )
+        assert rcpt.ok is True
+        assert rcpt.ledger_mode == "journal"
+        assert rcpt.journal_attestations_persisted == 1
+        disk_text = (ws / "delivery.org").read_text(encoding="utf-8")
+        assert "* DONE Root Audit" in disk_text
+        assert ":DISCHARGE_RECEIPT:" not in disk_text
+        assert "sha256:" not in disk_text
+        assert "ATTESTED_IMPORTED_DISCHARGES" not in disk_text
+        assert [o.obligation_id for o in pkt2.actionable_obligations] == ["impl-verify"]
+        assert driver.kv_prefix_stable is True
+
+        # 4. Temporal schedule: overdue DEADLINE escalates to L3 while future SCHEDULED stays L1!
+        pkt_overdue = driver.observe(valid_time=1796300000, knowledge_time=1796300000)
+        assert pkt_overdue.temporally_overdue_ids == ("impl-verify",)
+        assert pkt_overdue.temporally_deferred_ids == ("future-release",)
+        assert "SCHEDULED_DEFERRED:" in pkt_overdue.zone2_frontier_text
+
+        # 5. Bitemporal Causal Cone: unrelated mutation stays collapsed; dirty late mutation reopens!
+        pkt_clean_cone = driver.observe(
+            valid_time=1796200500,
+            knowledge_time=1796200500,
+            bitemporal_mutations=(
+                OrgBitemporalMutation(
+                    id="m-unrel",
+                    subject="unrelated-node",
+                    valid_time=1796200100,
+                    knowledge_time=1796200100,
+                ),
+            ),
+        )
+        assert pkt_clean_cone.bitemporal_invalidated_ids == ()
+        assert [o.obligation_id for o in pkt_clean_cone.actionable_obligations] == ["impl-verify"]
+
+        pkt_dirty_cone = driver.observe(
+            valid_time=1796200500,
+            knowledge_time=1796200500,
+            bitemporal_mutations=(
+                OrgBitemporalMutation(
+                    id="m-dirty-root",
+                    subject="root-audit",
+                    valid_time=1796199000,
+                    knowledge_time=1796200500,
+                ),
+            ),
+        )
+        assert pkt_dirty_cone.bitemporal_invalidated_ids == ("root-audit",)
+        assert [o.obligation_id for o in pkt_dirty_cone.actionable_obligations] == ["root-audit"]
+
+        # Incomparable clock domain fails closed and reopens affected causal cone!
+        pkt_incomp = driver.observe(
+            valid_time=1796200500,
+            knowledge_time=1796200500,
+            bitemporal_mutations=(
+                OrgBitemporalMutation(
+                    id="m-alien",
+                    subject="root-audit",
+                    valid_time=10,
+                    knowledge_time=10,
+                    clock_domain="alien.clock.v1",
+                ),
+            ),
+        )
+        assert pkt_incomp.bitemporal_invalidated_ids == ("root-audit",)
+
+        print(
+            f"\nSTAGE14-CONVERGED clean_org_pure=True advisories={len(pkt1.contract_advisories)} "
+            f"gql_deps={gql_deps.row_count} kv_stable={driver.kv_prefix_stable} "
+            f"dirty_reopened={pkt_dirty_cone.bitemporal_invalidated_ids}"
+        )
+
+
+def test_stage15_graph_org_workspace_durable_log_reseal_and_temporal_lens(
+    tmp_path: Path,
+) -> None:
+    """Falsifiable Stage 15 end-to-end verification of `GraphOrgWorkspace`:
+    6-verb clean facade (`view`, `query_gql`, `structural_impact`, `commit`,
+    `record_mutation`, `temporal_replay`), durable WAL bitemporal mutation
+    surviving cold restart, auto-recovery re-sealing at superseding `(vt', kt')`
+    while keeping `.org` 100% pure, and real `:gerbil-ascent/temporal/lens`
+    time-travel replay (historical `partial` with zero future leakage vs full
+    `complete` + `valid`).
+    """
+    from agentic_ai_lab_runtime.graph_engine import (
+        GraphOrgWorkspace,
+        OrgBitemporalMutation,
+        OrgMutationRecordReceipt,
+        OrgStructuralImpactResult,
+        OrgTemporalReplayResult,
+    )
+
+    clean_src = (
+        REPO_ROOT
+        / "modules"
+        / "ai-agentic-context"
+        / "org-contract"
+        / "templates"
+        / "clean-delivery"
+    )
+    ws = tmp_path / "stage15_clean_ws"
+    ws.mkdir(parents=True)
+    for fname in ("template-contract.org", "delivery.org"):
+        (ws / fname).write_text(
+            (clean_src / fname).read_text(encoding="utf-8"), encoding="utf-8"
+        )
+    db = tmp_path / "stage15.sqlite"
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        h = client.for_workspace(ws, db)
+        gw = h.graph_workspace("delivery.org")
+        assert isinstance(gw, GraphOrgWorkspace)
+
+        # 1. Structural impact closure over `:AFTER:` DEPENDS_ON graph
+        imp = gw.structural_impact(["root-audit"], relations=("DEPENDS_ON",))
+        assert isinstance(imp, OrgStructuralImpactResult)
+        assert imp.status == "snapshot-scoped-impact"
+        assert imp.action_authorized is False
+        assert {"root-audit", "impl-verify", "human-push", "future-release"}.issubset(
+            set(imp.affected_property_ids)
+        )
+        assert len(imp.trajectories) >= 3
+
+        # 2. Native ISO GQL query through the same facade
+        gql = gw.query_gql(element_kind="headline", relation="depends-on")
+        assert "DEPENDS_ON" in gql.gql
+        assert gql.row_count >= 3
+
+        # 3. Turn 1 commit `root-audit` at (vt=1796200000, kt=1796200000) in Journal mode
+        rcpt1, pkt1 = gw.commit(
+            (OrgEvidenceSpec("ev:complete:root-audit", "ok", "observed-fact"),),
+            valid_time=1796200000,
+            knowledge_time=1796200000,
+        )
+        assert rcpt1.ok is True
+        assert rcpt1.ledger_mode == "journal"
+        assert rcpt1.journal_attestations_persisted == 1
+        assert [o.obligation_id for o in pkt1.actionable_obligations] == ["impl-verify"]
+
+        # 4. Durably record late-arriving bitemporal mutation in SQLite WAL Journal
+        mrec = gw.record_mutation(
+            OrgBitemporalMutation(
+                id="m-py-late-audit",
+                subject="root-audit",
+                valid_time=1796199000,
+                knowledge_time=1796200500,
+            )
+        )
+        assert isinstance(mrec, OrgMutationRecordReceipt)
+        assert mrec.recorded is True
+        assert mrec.changed is True
+        assert mrec.total_mutations == 1
+        assert mrec.action_authorized is False
+
+    # 5. Cold restart (brand new warm process, ZERO in-memory mutations, ZERO explicit time args):
+    # durable WAL mutation automatically reopens `root-audit`!
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as cold_client:
+        gw2 = cold_client.for_workspace(ws, db).graph_workspace("delivery.org")
+        pkt_cold = gw2.view()
+        assert pkt_cold.bitemporal_invalidated_ids == ("root-audit",)
+        assert [o.obligation_id for o in pkt_cold.actionable_obligations] == ["root-audit"]
+
+        # 6. Auto-recovery re-sealing at superseding (vt'=1796201000, kt'=1796201000)
+        org_before_reseal = (ws / "delivery.org").read_text(encoding="utf-8")
+        rcpt_reseal, pkt_resealed = gw2.commit(
+            (OrgEvidenceSpec("ev:complete:root-audit", "re-audited", "observed-fact"),),
+            valid_time=1796201000,
+            knowledge_time=1796201000,
+        )
+        assert rcpt_reseal.ok is True
+        assert rcpt_reseal.journal_attestations_persisted == 1
+        assert (ws / "delivery.org").read_text(encoding="utf-8") == org_before_reseal
+        assert "sha256:" not in org_before_reseal
+        assert ":DISCHARGE_RECEIPT:" not in org_before_reseal
+        assert pkt_resealed.bitemporal_invalidated_ids == ()
+        assert [o.obligation_id for o in pkt_resealed.actionable_obligations] == ["impl-verify"]
+
+        # 6b. Discharge downstream `impl-verify` to build a 2-hop transitive causal DAG:
+        #     `ev0 -> ev2 -> ev3` AND `ev1 (retroactive mutation) -> ev2 -> ev3`!
+        rcpt_impl, _pkt_impl = gw2.commit(
+            (OrgEvidenceSpec("ev:complete:impl-verify", "tests-green", "observed-fact"),),
+            valid_time=1796201500,
+            knowledge_time=1796201500,
+        )
+        assert rcpt_impl.ok is True
+
+        # 7. Real `:gerbil-ascent/temporal/lens` time-travel replay:
+        #    historical cut -> `partial` (no future leakage); full cut -> `complete` + `valid`!
+        rep_hist = gw2.temporal_replay(
+            start_valid_time=1796190000,
+            end_valid_time=1796210000,
+            as_of_knowledge_time=1796200200,
+        )
+        assert isinstance(rep_hist, OrgTemporalReplayResult)
+        assert rep_hist.status == "partial"
+        assert rep_hist.event_count == 4
+        assert rep_hist.reachable_rows == ()
+        assert rep_hist.action_authorized is False
+
+        rep_full = gw2.temporal_replay(
+            start_valid_time=1796190000,
+            end_valid_time=1796210000,
+            as_of_knowledge_time=1796202000,
+        )
+        assert rep_full.status == "complete"
+        assert rep_full.verification == "valid"
+        assert rep_full.cut_complete is True
+        assert rep_full.event_count == 4
+        assert len(rep_full.reachable_rows) == 2
+        assert len(rep_full.causal_events) == 4
+
+        print(
+            f"\nSTAGE15-TEMPORAL-LENS affected={imp.affected_property_ids} "
+            f"cold_reopened={pkt_cold.bitemporal_invalidated_ids} "
+            f"resealed_clean={pkt_resealed.bitemporal_invalidated_ids == ()} "
+            f"hist={rep_hist.status} full={rep_full.status}/{rep_full.verification} "
+            f"rows={len(rep_full.reachable_rows)}"
+        )
+
+
+def test_stage16_transitive_cascade_counterfactual_fork_and_generation_compare(
+    tmp_path: Path,
+) -> None:
+    """Falsifiable Stage 16 end-to-end verification via `GraphOrgWorkspace`:
+    2-hop transitive bitemporal cascade (`root-audit <- impl-verify <- human-push`),
+    root-focused L3 vs compact L1 (`CASCADE_STALE_FROM`) progressive disclosure,
+    isolated counterfactual `what_if_fork` (`temporal-fork`), and verified
+    generation diff `compare_generations` (`temporal-compare`).
+    """
+    from agentic_ai_lab_runtime.graph_engine import (
+        OrgBitemporalMutation,
+        OrgHypotheticalCausalEvent,
+        OrgTemporalCompareResult,
+        OrgTemporalForkResult,
+    )
+
+    clean_src = (
+        REPO_ROOT
+        / "modules"
+        / "ai-agentic-context"
+        / "org-contract"
+        / "templates"
+        / "clean-delivery"
+    )
+    ws = tmp_path / "stage16_clean_ws"
+    ws.mkdir(parents=True)
+    for fname in ("template-contract.org", "delivery.org"):
+        (ws / fname).write_text(
+            (clean_src / fname).read_text(encoding="utf-8"), encoding="utf-8"
+        )
+    db = tmp_path / "stage16.sqlite"
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        gw = client.for_workspace(ws, db).graph_workspace("delivery.org")
+
+        # 1. Discharge full 3-hop chain (root-audit -> impl-verify -> human-push)
+        r1, _ = gw.commit(
+            (OrgEvidenceSpec("ev:complete:root-audit", "ok", "observed-fact"),),
+            valid_time=1796200000,
+            knowledge_time=1796200000,
+        )
+        r2, _ = gw.commit(
+            (OrgEvidenceSpec("ev:complete:impl-verify", "ok", "observed-fact"),),
+            valid_time=1796200100,
+            knowledge_time=1796200100,
+        )
+        r3, _ = gw.commit(
+            (OrgEvidenceSpec("ev:complete:human-push", "approved", "user-intent"),),
+            proposer_role="user-intent",
+            valid_time=1796200200,
+            knowledge_time=1796200200,
+        )
+        assert r1.ok and r2.ok and r3.ok
+
+        # 2. Record retroactive mutation on root-audit
+        gw.record_mutation(
+            OrgBitemporalMutation(
+                id="m-py-s16-cascade",
+                subject="root-audit",
+                valid_time=1796199000,
+                knowledge_time=1796200500,
+            )
+        )
+
+    # 3. Cold restart: 2-hop transitive cascade invalidates ALL 3 while keeping downstream L1!
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as cold_client:
+        gw2 = cold_client.for_workspace(ws, db).graph_workspace("delivery.org")
+        pkt = gw2.view()
+        assert pkt.bitemporal_root_invalidated_ids == ("root-audit",)
+        assert set(pkt.bitemporal_cascade_invalidated_ids) == {"impl-verify", "human-push"}
+        assert [o.obligation_id for o in pkt.actionable_obligations] == ["root-audit"]
+        assert "CASCADE_STALE_FROM:" in pkt.zone2_frontier_text
+        assert "[ID: impl-verify | L1]" in pkt.zone2_frontier_text
+        assert "[ID: human-push | L1]" in pkt.zone2_frontier_text
+
+        # Re-seal root-audit at (1796201000, 1796201000)
+        rcpt_rs, pkt_rs = gw2.commit(
+            (OrgEvidenceSpec("ev:complete:root-audit", "re-audited", "observed-fact"),),
+            valid_time=1796201000,
+            knowledge_time=1796201000,
+        )
+        assert rcpt_rs.ok is True
+        assert [o.obligation_id for o in pkt_rs.actionable_obligations] == ["impl-verify"]
+        assert "human-push" in pkt_rs.bitemporal_cascade_invalidated_ids
+
+        # 4. Counterfactual `what_if_fork` (isolated `hypothetical` scope, zero mutation!)
+        org_before = (ws / "delivery.org").read_text(encoding="utf-8")
+        fork = gw2.what_if_fork(
+            fork_name="py-what-if-release",
+            hypothetical_events=(
+                OrgHypotheticalCausalEvent(
+                    event_id="hyp:py:signoff",
+                    valid_time=1796205000,
+                    knowledge_time=1796205000,
+                    parent_ids=("ev:discharge:root-audit:seq4",),
+                ),
+            ),
+            start_valid_time=1796190000,
+            end_valid_time=1796220000,
+            as_of_knowledge_time=1796215000,
+        )
+        assert isinstance(fork, OrgTemporalForkResult)
+        assert fork.scope_kind == "hypothetical"
+        assert fork.base_status == "complete"
+        assert fork.forked_status == "complete"
+        assert fork.forked_verification == "valid"
+        assert fork.base_event_count == 5
+        assert fork.forked_event_count == 6
+        assert len(fork.added_rows) == 1
+        assert fork.removed_rows == ()
+        assert fork.action_authorized is False
+        assert (ws / "delivery.org").read_text(encoding="utf-8") == org_before
+
+        # 5. Verified generation diff `compare_generations` (`temporal-compare`)
+        cmp_res = gw2.compare_generations(
+            before_event_count=2,
+            after_event_count=5,
+            start_valid_time=1796190000,
+            end_valid_time=1796220000,
+            as_of_knowledge_time=1796215000,
+        )
+        assert isinstance(cmp_res, OrgTemporalCompareResult)
+        assert cmp_res.before_status == "complete"
+        assert cmp_res.after_status == "complete"
+        assert cmp_res.removed_rows == ()
+        assert len(cmp_res.added_rows) >= 2
+        assert cmp_res.action_authorized is False
+
+        print(
+            f"\nSTAGE16-CASCADE-FORK-COMPARE roots={pkt.bitemporal_root_invalidated_ids} "
+            f"cascade={pkt.bitemporal_cascade_invalidated_ids} "
+            f"fork_scope={fork.scope_kind}/{fork.forked_verification} "
+            f"fork_added={len(fork.added_rows)} cmp_added={len(cmp_res.added_rows)}"
+        )
+
+
+
+
+
+
