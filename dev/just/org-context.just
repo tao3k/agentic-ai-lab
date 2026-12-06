@@ -45,3 +45,8 @@ org-context-handover workspace entry journal request_json:
 [group('org-context')]
 org-context-fleet-rebase workspace entry journal request_json:
     @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/org-context-host.ss fleet-rebase "{{ workspace }}" "{{ entry }}" "{{ journal }}" "{{ request_json }}"
+
+# Audit Core Yuanxu + Agentic AI Lab Org documents via `Profiles/document` (heap-fenced, read-only).
+[group('org-context')]
+org-context-audit-docs workspace=".":
+    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/org-doc-audit.ss "{{ workspace }}"

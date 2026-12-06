@@ -11,7 +11,7 @@
    "research" "scenarios" "support")
   require-owner-tests?: #t
   :load-modules "./modules" mode: auto export: ModulesSource :test-dir "./t"
-  (ai-agentic-context +memory)
+  (ai-agentic-context +memory +document)
   (gitops +worktrunk)
   (sandbox +nono +docker +cube +fanout)
   (my-module @ "./user-interface/custom/my-module")
@@ -23,6 +23,7 @@
   (developer @ "./user-interface/scenarios/developer")
   :load-modules "./user-interface/profiles" mode: explicit mount: Profiles :test-dir "./t"
   (sandbox)
+  (document)
   (langchain)
   (langgraph)
   (crewai)

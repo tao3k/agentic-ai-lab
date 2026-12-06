@@ -1,0 +1,82 @@
+{
+  "repo-order": ["core-yuanxu", "agentic-ai-lab"],
+  "repos": {
+    "core-yuanxu": {
+      "owner-repo": "gebril-yuanxu",
+      "repo-root": "core",
+      "roots": ["core/docs", "core/module-system/design"],
+      "mode": "report",
+      "allow-link-escape?": false,
+      "allowed-link-prefixes": [],
+      "allowed-doc-kinds": [
+        "index",
+        "design-spec",
+        "architecture",
+        "rfc",
+        "reference",
+        "guide",
+        "qualification-report",
+        "historical-archive"
+      ],
+      "allowed-statuses": ["draft", "active", "accepted", "superseded", "archived"],
+      "required-keywords": ["TITLE"],
+      "required-root-properties": ["OWNER_REPO", "DOC_KIND"],
+      "required-sections-by-kind": {
+        "design-spec": ["Scope"],
+        "rfc": ["Motivation"]
+      },
+      "forbidden-terms": [
+        "agentic-ai-lab",
+        "poo-flow",
+        "marlin-agent-core",
+        "user-interface/profiles",
+        "modules/sandbox",
+        "crewai",
+        "langchain",
+        "langgraph",
+        "loop-engine"
+      ],
+      "exempt-doc-kinds": ["historical-archive"],
+      "forbidden-filenames": []
+    },
+    "agentic-ai-lab": {
+      "owner-repo": "agentic-ai-lab",
+      "repo-root": "",
+      "roots": ["docs"],
+      "mode": "report",
+      "allow-link-escape?": false,
+      "allowed-link-prefixes": [
+        "core/docs",
+        "core/module-system/design",
+        "modules",
+        "user-interface",
+        "scenarios",
+        "t",
+        "init.ss"
+      ],
+      "allowed-doc-kinds": [
+        "index",
+        "design-spec",
+        "consumer-migration",
+        "reference",
+        "guide",
+        "research-note",
+        "qualification-report",
+        "historical-archive"
+      ],
+      "allowed-statuses": ["draft", "active", "accepted", "superseded", "archived"],
+      "required-keywords": ["TITLE"],
+      "required-root-properties": ["OWNER_REPO", "DOC_KIND"],
+      "required-sections-by-kind": {
+        "design-spec": ["Ownership"],
+        "consumer-migration": ["Ownership"]
+      },
+      "forbidden-terms": [],
+      "exempt-doc-kinds": ["index", "historical-archive"],
+      "forbidden-filenames": [
+        "44-current-project-programming-style",
+        "14-directory-module-tree-design"
+      ]
+    }
+  }
+}
