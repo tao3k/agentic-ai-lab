@@ -10,7 +10,7 @@
         (only-in :tao3k/yuanxu/modules/json-schema/json-proto json-proto-at)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/types
                  ModuleArchitectureConfigContract)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/objects
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/arch-audit-objects
                  ModuleArchitectureScope.))
 
 (export main)

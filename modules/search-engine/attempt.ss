@@ -2,7 +2,7 @@
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 ;;; Pure per-stage temporal attempt and predecessor admission. No physical execution.
-(import (only-in :clan/poo/object .ref object?)
+(import (only-in :clan/poo/object .ref .slot? object?)
         (only-in :std/list/list every ormap)
         :tao3k/yuanxu/object/role-syntax
         (only-in :tao3k/agentic-ai-lab/modules/search-engine/func agentic-ai-lab-search-stage?))
@@ -15,9 +15,9 @@
 (def (kind? value expected)
   (using (expected : :symbol)
     (if (and (object? value)
-           (with-catch (lambda (_) #f)
-             (lambda () (eq? (.ref value 'kind) expected))))
-    #t #f)))
+             (.slot? value 'kind)
+             (eq? (.ref value 'kind) expected))
+      #t #f)))
 (def (text? value) => :boolean
   (if (and (string? value) (> (string-length value) 0)) #t #f))
 

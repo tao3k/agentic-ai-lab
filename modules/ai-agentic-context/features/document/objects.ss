@@ -8,14 +8,15 @@
 ;;; (`user-interface/profiles/document`) with a JSON/POO config, or inherit
 ;;; from `BaseOrgDocumentContract.` for custom higher-order Org rules.
 
-(import (only-in :clan/poo/object .def .ref .all-slots object<-alist)
-        (only-in :clan/poo/type validate)
+(import (only-in :clan/poo/object object<-alist)
         "types.ss"
         "func.ss"
         "workspace.ss"
+        "doc-governance-objects.ss"
         "readme-projector.ss"
         "readme-projector-objects.ss"
         "arch-audit.ss"
+        "arch-audit-objects.ss"
         "repo-contracts.ss"
         "repo-contracts-workspace.ss"
         "repo-contracts-objects.ss"
@@ -29,79 +30,6 @@
         OrgModularizeScope.
         ContextDocumentExports
         EnableContextDocument)
-
-(.def BaseOrgDocumentContract.
-  owner-repo: 'unknown
-  repo-root: ""
-  roots: '("docs")
-  filename-filter: #f
-  exclude-prefixes: '()
-  mode: 'report
-  allow-link-escape?: #f
-  allowed-link-prefixes: '()
-  allowed-doc-kinds: '("index" "design-spec" "reference" "guide" "historical-archive")
-  allowed-statuses: '("draft" "active" "superseded" "archived")
-  required-keywords: '("TITLE")
-  required-root-properties: '("OWNER_REPO" "DOC_KIND")
-  forbidden-terms: '()
-  exempt-doc-kinds: '("historical-archive")
-  forbidden-filenames: '())
-
-(.def (DocGovernanceScope. @ [] config)
-  compiled: (org-doc-compile-governance-config config)
-  repo-order: (.ref compiled 'repo-order)
-  contracts: (.ref compiled 'contracts)
-  preview:
-  (object<-alist
-   (list (cons 'repo-count (.ref compiled 'repo-count))
-         (cons 'repo-order repo-order)
-         (cons 'repos
-               (object<-alist
-                (map (lambda (repo-key)
-                       (let ((c (.ref contracts repo-key)))
-                         (cons repo-key
-                               (object<-alist
-                                (list (cons 'owner-repo (.ref c 'owner-repo))
-                                      (cons 'repo-root (.ref c 'repo-root))
-                                      (cons 'roots (.ref c 'roots))
-                                      (cons 'mode (.ref c 'mode))
-                                      (cons 'rule-count (.ref c 'rule-count)))))))
-                     repo-order)))))
-  validate-document:
-  (lambda (repo-key rel-path source-text . rest)
-    (let ((extra-rules (if (pair? rest) (car rest) '())))
-      (org-doc-evaluate-source (.ref contracts repo-key) rel-path source-text
-                               extra-rules: extra-rules)))
-  validate-snapshot:
-  (lambda (repo-key documents . rest)
-    (let ((extra-rules (if (pair? rest) (car rest) '())))
-      (org-doc-evaluate-snapshot (.ref contracts repo-key) documents
-                                 extra-rules: extra-rules)))
-  validate-workspace:
-  (lambda (workspace-root . rest)
-    (let ((extra-rules-by-repo (if (pair? rest) (car rest) #f)))
-      (org-doc-validate-governance-workspace compiled workspace-root
-                                             extra-rules-by-repo: extra-rules-by-repo))))
-
-(.def (ModuleArchitectureScope. @ [] config)
-  admitted: (validate ModuleArchitectureConfigContract config)
-  preview:
-  (object<-alist
-   (list (cons 'owner-repo (.ref admitted 'owner-repo))
-         (cons 'modules-root (.ref admitted 'modules-root))
-         (cons 'ui-root (.ref admitted 'ui-root))
-         (cons 'required-section-count (length (.ref admitted 'required-readme-sections)))
-         (cons 'io-primitive-count (length (.ref admitted 'io-primitives)))))
-  audit-workspace:
-  (lambda (workspace-root)
-    (org-module-architecture-audit-workspace admitted workspace-root))
-  audit-scheme-source:
-  (lambda (rel-path role source-text . rest)
-    (let ((mod-rel (if (pair? rest) (car rest) #f)))
-      (org-arch-audit-scheme-source rel-path role source-text admitted mod-rel: mod-rel)))
-  audit-module-readme:
-  (lambda (mod-rel iface-source readme-source)
-    (org-arch-audit-module-readme mod-rel iface-source readme-source admitted)))
 
 (def ContextDocumentExports
   (object<-alist

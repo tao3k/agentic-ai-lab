@@ -11,7 +11,7 @@
         (only-in :std/list/list any filter filter-map)
         (only-in :std/string/misc string-trim string-prefix? string-contains)
         "func.ss"
-        "readme-projector.ss")
+        "scheme-reader.ss")
 
 (export org-arch-audit-scheme-source
         org-arch-audit-text-leaks

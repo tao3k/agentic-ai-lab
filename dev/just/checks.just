@@ -33,7 +33,7 @@ check-license-contract:
 # Gate 2: enforce RFC 169 source-role purity and Library-vs-UI isolation invariants via pure Scheme AST + Orgize.
 [group('check')]
 check-module-architecture:
-    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/module-arch-audit.ss "{{ justfile_directory() }}"
+    @if [ -f "{{ agentic_ai_lab_library_path }}/tao3k/agentic-ai-lab/dev/durable/module-arch-audit.o1" ]; then GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} -e '(begin (load-module "tao3k/agentic-ai-lab/dev/durable/module-arch-audit") (tao3k/agentic-ai-lab/dev/durable/module-arch-audit#main "{{ justfile_directory() }}") (exit 0))'; else GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/module-arch-audit.ss "{{ justfile_directory() }}"; fi
 
 # Validate every first-party manifest and Runtime ABI projection against VERSION via pure Scheme (`Profiles/repo-contracts`).
 [group('check')]
