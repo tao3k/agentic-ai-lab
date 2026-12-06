@@ -21,8 +21,9 @@
         (only-in :tao3k/yuanxu/module-system/selection/objects
                  yuanxu-user-config-presentation-kind
                  yuanxu-user-config?)
+        (only-in :tao3k/agentic-ai-lab/user-interface/scenarios/developer/objects
+                 agenticAiLabRootDeveloperDeclarationCase)
         (only-in :tao3k/agentic-ai-lab/modules/workflow/scenario/configuration/declaration-case
-                 agenticAiLabRootDeveloperDeclarationCase
                  agentic-ai-lab-declaration-case?
                  agentic-ai-lab-declaration-case-name
                  agentic-ai-lab-declaration-case-case-file
@@ -67,7 +68,7 @@
         (check-equal? (agentic-ai-lab-declaration-case-name case-object)
                       'developer)
         (check-equal? (agentic-ai-lab-declaration-case-case-file case-object)
-                      "modules/workflow/scenario/configuration/declaration-case.ss")
+                      "user-interface/scenarios/developer/objects.ss")
         (check-equal? (agentic-ai-lab-declaration-case-init-file case-object)
                       "init.ss")
         (check-equal? (agentic-ai-lab-declaration-case-custom-module-file

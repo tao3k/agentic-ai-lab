@@ -21,7 +21,8 @@
                  agentic-ai-lab-governance-profile?
                  agentic-ai-lab-governance-threat-model-kind)
         (only-in :tao3k/agentic-ai-lab/modules/governance/objects
-                 AgenticAILabGovernanceThreatModel.
+                 AgenticAILabGovernanceThreatModel.)
+        (only-in :tao3k/agentic-ai-lab/modules/governance/func
                  agentic-ai-lab-governance-precondition
                  agentic-ai-lab-governance-threat
                  agentic-ai-lab-governance-threat-blocking?

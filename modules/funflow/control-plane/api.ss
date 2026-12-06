@@ -23,7 +23,7 @@
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/agent-harness
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/replay
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/runner
-        :tao3k/agentic-ai-lab/modules/funflow/control-plane/config)
+        :tao3k/agentic-ai-lab/modules/funflow/control-plane/run-config)
 
 (export (import: :tao3k/agentic-ai-lab/modules/funflow/control-plane/roles)
         (import: :tao3k/agentic-ai-lab/modules/funflow/control-plane/failure)
@@ -42,4 +42,4 @@
         (import: :tao3k/agentic-ai-lab/modules/funflow/control-plane/agent-harness)
         (import: :tao3k/agentic-ai-lab/modules/funflow/control-plane/replay)
         (import: :tao3k/agentic-ai-lab/modules/funflow/control-plane/runner)
-        (import: :tao3k/agentic-ai-lab/modules/funflow/control-plane/config))
+        (import: :tao3k/agentic-ai-lab/modules/funflow/control-plane/run-config))

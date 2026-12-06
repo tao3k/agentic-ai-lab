@@ -1,178 +1,107 @@
 ;;; -*- Gerbil -*-
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
-;;; Inert Context prototypes and the Memory Feature refinement.
-(import (only-in :clan/poo/object .def .o)
+
+;;; Boundary: POO prototypes, Memory Feature refinement, and the runtime
+;;; `ContextOperations` surface for `ai-agentic-context`.
+;;; Invariant: configuration defaults live in `config.ss`, pure functions in
+;;; `func.ss`/`funs-*.ss`, and inert base prototypes in `prototypes.ss`.
+
+(import (only-in :clan/poo/object .o)
         (only-in "funs-features.ss" ContextCoreProfile context-profile-from-feature-ids)
-        "types.ss")
-(export AiAgenticContextTemporalPolicy. AiAgenticContextOrgAnchor. AiAgenticContextOrgProperty.
-        AiAgenticContextGovernanceGraph. AiAgenticContextOrgElementGraph.
-        AiAgenticContextOrgFacetSpec. DefaultOrgFacetSpecs
-        AiAgenticContextProgressiveRuleConfig. AiAgenticContextAgentAffinity.
-        AiAgenticContextSubtreeProposal. AiAgenticContextSubtreeCommitReceipt.
-        AiAgenticContextEndorsementReceipt. AiAgenticContextRestrictionEnvelope.
-        AiAgenticContextOmittedAlternativesReceipt. AiAgenticContextEpistemicProjection.
-        AiAgenticContextDeclassificationCert. AiAgenticContextConsolidationReceipt.
-        AiAgenticContextDelta. AiAgenticContextEdit. AiAgenticContextScope.
-        ContextCoreProfile EnableMemory)
+        "types.ss"
+        "prototypes.ss"
+        "funs-scope.ss"
+        "funs-org-properties.ss"
+        "funs-governance-graph.ss"
+        "funs-org-elements-gql.ss"
+        "funs-org-progressive-rules.ss"
+        "funs-subtree-mediation.ss"
+        "funs-trust-lattice.ss"
+        "funs-epistemic-consolidation.ss"
+        "funs-assembly-pipeline.ss"
+        "org-contract/elements.ss"
+        "org-contract/imports.ss")
+
+(export (import: "prototypes.ss")
+        ContextCoreProfile
+        EnableMemory
+        ContextOperations)
 
 (def (EnableMemory scope)
   (.o (:: self scope)
     profile: (context-profile-from-feature-ids '(ai-agentic-context/core ai-agentic-context/memory))))
 
-(.def AiAgenticContextScope.
-  (kind 'agentic-ai-lab.ai-agentic-context.scope.v1)
-  (bundle #f) (organization #f) (epoch #f) (project #f) (worktree #f)
-  (source-cut #f) (actor #f) (task #f) (destination #f)
-  (session #f) (turn #f))
-
-(.def AiAgenticContextEdit.
-  (kind 'agentic-ai-lab.ai-agentic-context.edit.v1)
-  (identity #f) (expected #f) (replacement #f))
-(.def AiAgenticContextDelta.
-  (kind 'agentic-ai-lab.ai-agentic-context.delta.v1)
-  (base-digest #f) (target-digest #f) (edits '()) (order '()))
-
-(.def AiAgenticContextOrgAnchor.
-  (kind 'agentic-ai-lab.ai-agentic-context.org-anchor.v1)
-  (org-id #f) (container-kind #f) (container-start #f)
-  (value-start #f) (value-end #f) (source-digest #f) (parser-identity #f)
-  (projection-digest #f) (scope-digest #f) (session #f) (turn #f)
-  (semantic-digest #f) (source-authenticated? #f) (action-authorized? #f))
-
-(.def AiAgenticContextOrgProperty.
-  (kind 'agentic-ai-lab.ai-agentic-context.org-property.v1)
-  (container-kind #f) (container-start #f) (container-end #f) (drawer-end #f)
-  (key #f) (key-start #f) (key-end #f)
-  (value #f) (value-start #f) (value-end #f))
-
-(.def AiAgenticContextTemporalPolicy.
-  (kind 'agentic-ai-lab.ai-agentic-context.temporal-policy.v1)
-  (identity #f) (revision #f) (window #f) (clock-role #f) (purposes '()) (semantic-digest #f))
-
-(.def AiAgenticContextGovernanceGraph.
-  (kind 'agentic-ai-lab.ai-agentic-context.governance-graph.v1)
-  (identity 'context-governance) (semantic-revision #f)
-  (element-space #f) (graph #f) (source-digests '()) (element-identities '())
-  (complete? #t) (source-authenticated? #f) (action-authorized? #f))
-
-(.def AiAgenticContextOrgElementGraph.
-  (kind 'agentic-ai-lab.ai-agentic-context.org-element-graph.v1)
-  (identity 'context-org-elements) (semantic-revision #f)
-  (element-space #f) (graph #f) (source-digests '()) (source-texts '())
-  (element-identities '()) (complete? #t)
-  (source-authenticated? #f) (action-authorized? #f))
-
-(.def AiAgenticContextOrgFacetSpec.
-  (kind := 'agentic-ai-lab.ai-agentic-context.org-facet-spec.v1)
-  (facet-id := #f)
-  (triggers := '())
-  (implies := '())
-  (instruction := ""))
-
-(def DefaultOrgFacetSpecs
-  (list
-   (.o (:: @ AiAgenticContextOrgFacetSpec.)
-       (facet-id := 'inline-checklist)
-       (triggers := '(actionable-steps inline-checklist))
-       (implies := '())
-       (instruction := "Synthesize a compact `* TODO` heading with `[0/N]` statistics cookie and `- [ ]` checklist items inside the active Org file."))
-   (.o (:: @ AiAgenticContextOrgFacetSpec.)
-       (facet-id := 'scheduled-todo-dag)
-       (triggers := '(multi-step multi-agent scheduled-todo-dag))
-       (implies := '(inline-checklist))
-       (instruction := "Synthesize prioritized `* TODO [#A/#B]` subtrees with `SCHEDULED:` / `DEADLINE:` timestamps and `:DEPENDS_ON:` links."))
-   (.o (:: @ AiAgenticContextOrgFacetSpec.)
-       (facet-id := 'invariant-section)
-       (triggers := '(cross-module protocol-change abi-change invariant-section))
-       (implies := '(scheduled-todo-dag sod-reviewer))
-       (instruction := "Synthesize an architecture/invariant section with `:ID:` and `:CUSTOM_ID:` referenced via `:DEPENDS_ON:` by implementation tasks."))
-   (.o (:: @ AiAgenticContextOrgFacetSpec.)
-       (facet-id := 'competing-hypotheses)
-       (triggers := '(competing-hypotheses security-inquiry debugging-ambiguous))
-       (implies := '())
-       (instruction := "Synthesize competing hypothesis subtrees with `:ACTIVE_DEFEATERS:` and non-destructive discriminator checks."))
-   (.o (:: @ AiAgenticContextOrgFacetSpec.)
-       (facet-id := 'attach-media)
-       (triggers := '(has-attachments multimodal attach-media))
-       (implies := '())
-       (instruction := "Tag media-bearing headings with `:ATTACH:` + `:ID:` and reference artifacts via standard `[[attachment:<filename>]]` links."))
-   (.o (:: @ AiAgenticContextOrgFacetSpec.)
-       (facet-id := 'sod-reviewer)
-       (triggers := '(governed-mutation sod-reviewer))
-       (implies := '())
-       (instruction := "Populate distinct `:AGENT_ID:`, `:REVIEWER_AGENT_ID:`, and `:TASK_ID:` properties enforcing separation of duties."))
-   (.o (:: @ AiAgenticContextOrgFacetSpec.)
-       (facet-id := 'gitops-split)
-       (triggers := '(gitops-split over-watermark))
-       (implies := '())
-       (instruction := "Split matured `DONE` subtrees or oversized scratch sections intact into GitOps collection files with `:CONTEXT_ORIGIN_*:` provenance."))))
-
-(.def AiAgenticContextProgressiveRuleConfig.
-  (kind 'agentic-ai-lab.ai-agentic-context.progressive-rule-config.v1)
-  (split-line-watermark 1000)
-  (default-focus-depth 2)
-  (require-sod-reviewer? #f)
-  (fold-thinking-by-default? #t)
-  (allow-agent-drill-down? #t)
-  (facet-specs := DefaultOrgFacetSpecs)
-  (extra-implications := '()))
-
-(.def AiAgenticContextAgentAffinity.
-  (kind 'agentic-ai-lab.ai-agentic-context.agent-affinity.v1)
-  (agent-id #f) (project-id #f) (task-id #f)
-  (anchor-identity #f) (property-id #f) (source-id #f)
-  (container-start 0) (container-end 0)
-  (score-bps 0) (reasons '()) (write-eligible? #f) (action-authorized? #f))
-
-(.def AiAgenticContextSubtreeProposal.
-  (kind 'agentic-ai-lab.ai-agentic-context.subtree-proposal.v1)
-  (source-id #f) (base-generation #f) (target-property-id #f)
-  (agent-id #f) (task-id #f) (session-id #f)
-  (expected-subtree-digest #f) (replacement-body "")
-  (nonce #f) (lease-id #f))
-
-(.def AiAgenticContextSubtreeCommitReceipt.
-  (kind 'agentic-ai-lab.ai-agentic-context.subtree-commit-receipt.v1)
-  (accepted? #f) (reason 'uninitialized)
-  (source-id #f) (committed-generation #f) (target-property-id #f)
-  (agent-id #f) (before-subtree-digest #f) (after-subtree-digest #f)
-  (rebased? #f) (mediation-state #f) (mediation-receipt #f) (next-source-cut #f))
-
-(.def AiAgenticContextEndorsementReceipt.
-  (kind 'agentic-ai-lab.ai-agentic-context.endorsement-receipt.v1)
-  (content-digest #f) (bound-cut #f) (proposer #f) (endorser #f)
-  (target-role 'observed-fact) (semantic-digest #f))
-
-(.def AiAgenticContextRestrictionEnvelope.
-  (kind 'agentic-ai-lab.ai-agentic-context.restriction-envelope.v1)
-  (domain #f) (readers '()) (destinations '()) (capabilities '())
-  (lease-start 0) (lease-end 0) (trust-ceiling 'observed-fact)
-  (obligations '()) (semantic-digest #f))
-
-(.def AiAgenticContextOmittedAlternativesReceipt.
-  (kind 'agentic-ai-lab.ai-agentic-context.omitted-alternatives-receipt.v1)
-  (inquiry-id #f) (omitted-hypotheses '()) (claims-exhaustive? #f) (semantic-digest #f))
-
-(.def AiAgenticContextEpistemicProjection.
-  (kind 'agentic-ai-lab.ai-agentic-context.epistemic-projection.v1)
-  (admitted? #f) (status 'uninitialized) (inquiry-id #f)
-  (budget 0) (total-cost 0) (selected-hypotheses '()) (retained-defeaters '())
-  (restriction-digest #f) (omission-receipt #f) (claims-exhaustive? #f)
-  (action-authorized? #f))
-
-(.def AiAgenticContextDeclassificationCert.
-  (kind 'agentic-ai-lab.ai-agentic-context.declassification-cert.v1)
-  (source-repo #f) (target-repo #f) (bound-source-cut #f) (bound-target-cut #f)
-  (raw-digest #f) (redacted-digest #f) (preserves-defeaters? #t)
-  (proposer #f) (declassifier #f) (recipient #f)
-  (origin-role 'observed-fact) (recipient-role 'observed-fact)
-  (semantic-digest #f))
-
-(.def AiAgenticContextConsolidationReceipt.
-  (kind 'agentic-ai-lab.ai-agentic-context.consolidation-receipt.v1)
-  (admitted? #f) (reason 'uninitialized) (insight-id #f)
-  (proposer #f) (evidence-owner #f) (approver #f)
-  (outcome-receipt-digest #f) (cited-premises '()) (defeat-conditions '())
-  (raw-cost 0) (quotient-cost 0) (audit-hook-id #f) (watermark-covered? #f)
-  (org-promoted? #f) (semantic-digest #f) (action-authorized? #f))
+(def ContextOperations
+  (.o admit-scope: agentic-ai-lab-ai-agentic-context-scope-admit
+      admission-type: AiAgenticContextAdmissionType
+      scope-prototype: AiAgenticContextScope.
+      scope-shape?: agentic-ai-lab-ai-agentic-context-scope-shape?
+      org-source: context-org-source
+      org-import-graph-prototype: OrgImportGraph.
+      (org-import-graph?)
+      (normalize-confined-org-path)
+      (extract-org-import-refs)
+      (evaluate-org-document-contracts)
+      (make-memory-org-source-resolver)
+      (resolve-org-import-graph)
+      org-contract-schema-prototype: OrgContractSchema.
+      org-contract-catalog: DefaultOrgContractCatalog
+      contract-schema-resolver: resolve-org-contract-schema
+      org-properties: agentic-ai-lab-ai-agentic-context-org-properties
+      org-property-disjoint?: agentic-ai-lab-ai-agentic-context-org-property-disjoint?
+      org-property-contains?: agentic-ai-lab-ai-agentic-context-org-property-contains?
+      governance-graph: agentic-ai-lab-ai-agentic-context-governance-graph
+      topology-entries: agentic-ai-lab-ai-agentic-context-topology-entries
+      agent-affinities: agentic-ai-lab-ai-agentic-context-agent-affinities
+      governance-conflicts: agentic-ai-lab-ai-agentic-context-governance-conflicts
+      org-element-graph: agentic-ai-lab-ai-agentic-context-org-element-graph
+      org-element->gql-query: agentic-ai-lab-ai-agentic-context-org-element->gql-query
+      org-elements-select: agentic-ai-lab-ai-agentic-context-org-elements-select
+      ready-task-slices: agentic-ai-lab-ai-agentic-context-ready-task-slices
+      babel-upsert-results: agentic-ai-lab-ai-agentic-context-babel-upsert-results
+      checklist-set: agentic-ai-lab-ai-agentic-context-checklist-set
+      headline-set-todo: agentic-ai-lab-ai-agentic-context-headline-set-todo
+      fission-subtree: agentic-ai-lab-ai-agentic-context-fission-subtree
+      org-facet-spec-prototype: AiAgenticContextOrgFacetSpec.
+      default-org-facet-specs: DefaultOrgFacetSpecs
+      (make-org-facet-spec)
+      (make-progressive-disclosure-bundle)
+      (extract-disclosure-graph-from-solution)
+      progressive-rule-config-prototype: AiAgenticContextProgressiveRuleConfig.
+      parse-rule-overrides: agentic-ai-lab-ai-agentic-context-parse-rule-overrides
+      ascent-disclosure-graph: agentic-ai-lab-ai-agentic-context-ascent-disclosure-graph
+      render-progressive-org: agentic-ai-lab-ai-agentic-context-render-progressive-org
+      ast-auto-repair: agentic-ai-lab-ai-agentic-context-ast-auto-repair
+      repair-org: agentic-ai-lab-ai-agentic-context-repair-org
+      subtree-proposal-prototype: AiAgenticContextSubtreeProposal.
+      org-subtree-digest: agentic-ai-lab-ai-agentic-context-org-subtree-digest
+      subtree-mediation-init: agentic-ai-lab-ai-agentic-context-subtree-mediation-init
+      subtree-issue-token: agentic-ai-lab-ai-agentic-context-subtree-issue-token
+      subtree-commit: agentic-ai-lab-ai-agentic-context-subtree-commit
+      endorsement-receipt: agentic-ai-lab-ai-agentic-context-endorsement-receipt
+      admit-trust-promotion: agentic-ai-lab-ai-agentic-context-admit-trust-promotion
+      restriction-envelope: agentic-ai-lab-ai-agentic-context-restriction-envelope
+      restriction-meet: agentic-ai-lab-ai-agentic-context-restriction-meet
+      handoff-assess: agentic-ai-lab-ai-agentic-context-handoff-assess
+      kv-prefix-admit: agentic-ai-lab-ai-agentic-context-kv-prefix-admit
+      declassification-cert: agentic-ai-lab-ai-agentic-context-declassification-cert
+      admit-declassification: agentic-ai-lab-ai-agentic-context-admit-declassification
+      project-epistemic: agentic-ai-lab-ai-agentic-context-project-epistemic
+      admit-security-branch: agentic-ai-lab-ai-agentic-context-admit-security-branch
+      admit-consolidation: agentic-ai-lab-ai-agentic-context-admit-consolidation
+      quotient-survives?: agentic-ai-lab-ai-agentic-context-quotient-survives?
+      join-provider-receipts: agentic-ai-lab-ai-agentic-context-join-provider-receipts
+      memory-candidate: agentic-ai-lab-ai-agentic-context-memory-candidate
+      admit-memory-promotion: agentic-ai-lab-ai-agentic-context-admit-memory-promotion
+      recall-memories: agentic-ai-lab-ai-agentic-context-recall-memories
+      serialize-two-zone-prompt: agentic-ai-lab-ai-agentic-context-serialize-two-zone-prompt
+      admit-confined-detour-return: agentic-ai-lab-ai-agentic-context-admit-confined-detour-return
+      causal-counterfactual-audit: agentic-ai-lab-ai-agentic-context-causal-counterfactual-audit
+      evaluate-stall-advisory: agentic-ai-lab-ai-agentic-context-evaluate-stall-advisory
+      verify-tool-schema-pin: agentic-ai-lab-ai-agentic-context-verify-tool-schema-pin
+      admit-mcp-tool-registration: agentic-ai-lab-ai-agentic-context-admit-mcp-tool-registration
+      admit-camel-sensitive-sink: agentic-ai-lab-ai-agentic-context-admit-camel-sensitive-sink
+      audit-tool-metadata-decision-dependence: agentic-ai-lab-ai-agentic-context-audit-tool-metadata-decision-dependence
+      replay-audit-capsule: agentic-ai-lab-ai-agentic-context-replay-audit-capsule
+      assemble-governed-turn: agentic-ai-lab-ai-agentic-context-assemble-governed-turn))

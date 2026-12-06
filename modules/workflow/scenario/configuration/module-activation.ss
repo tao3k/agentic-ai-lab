@@ -18,7 +18,7 @@
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/failure
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/task
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/flow
-        :tao3k/agentic-ai-lab/modules/funflow/control-plane/config
+        :tao3k/agentic-ai-lab/modules/funflow/control-plane/run-config
         :tao3k/yuanxu/module-system/source/imports
         :tao3k/yuanxu/module-system/source/objects
         :tao3k/agentic-ai-lab/modules/module-authoring/module-descriptor

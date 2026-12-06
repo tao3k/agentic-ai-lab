@@ -318,7 +318,7 @@
           (check-equal? (and (member "tao3k/agentic-ai-lab/modules/funflow/store-flow" targets) #t) #t)
           (for-each (lambda (target) (check-equal? (member target targets) #f))
                     '("tao3k/agentic-ai-lab/modules/funflow/store"
-                      "tao3k/agentic-ai-lab/modules/funflow/control-plane/config"
+                      "tao3k/agentic-ai-lab/modules/funflow/control-plane/run-config"
                       "tao3k/agentic-ai-lab/modules/funflow/control-plane/agent-harness"))
           (def selected-owners '(tao3k/agentic-ai-lab/modules/nix/interface
                                  tao3k/yuanxu/modules/json-schema/interface

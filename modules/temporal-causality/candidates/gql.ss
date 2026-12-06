@@ -16,7 +16,7 @@
         (only-in :tao3k/agentic-ai-lab/modules/query/contracts
                  agentic-ai-lab-query-source-content-identity
                  agentic-ai-lab-query-bind-execution-receipt)
-        (only-in :tao3k/agentic-ai-lab/modules/query/objects
+        (only-in :tao3k/agentic-ai-lab/modules/query/func
                  agentic-ai-lab-query-execution-candidate)
         (only-in :tao3k/agentic-ai-lab/modules/query/results/types
                  agentic-ai-lab-query-result-set?)

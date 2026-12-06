@@ -18,7 +18,7 @@
                  runtime-query-execution-candidate<-json
                  contract-validate-payload
                  runtime-c-round-trip)
-        (only-in :tao3k/agentic-ai-lab/modules/query/objects
+        (only-in :tao3k/agentic-ai-lab/modules/query/func
                  agentic-ai-lab-query-execution-candidate)
         (only-in :tao3k/agentic-ai-lab/modules/query/types
                  agentic-ai-lab-query-execution-candidate?))

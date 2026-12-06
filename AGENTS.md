@@ -34,3 +34,19 @@ SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 ## Execution artifacts
 
 - Do not commit raw build/test/qualification logs or compressed logs. Keep them in local or CI artifacts; source control holds executable gates and structured summaries.
+
+## Engineering Gate Checklist (Mandatory Architecture & Delivery Standard)
+
+Every architectural change, module refactoring, or feature delivery must be self-audited and reported against all 11 engineering gates with exact measured numbers (never fabricate metrics or omit failures):
+
+1. **Formal-Model-First / Contract-Model-First (Gate 1)**: For protocol, concurrency, state-machine, or higher-order contract changes, verify the Quint/Lean/contract model (positive cases plus adversarial/negative mutations) before implementation; record `N/A (pure structural refactor)` only when no state or protocol semantics changed.
+2. **Gate 2 Static Invariants**: Run `just check-module-architecture` (RFC 169 source-role purity across `types`/`func`/`objects`/`config`/`interface`, E007 dependency direction, and zero Library-to-UI leaks) and require `enforced_violations=0`.
+3. **Gate 3 Concurrency & Regression**: Run `just test-lab-layout` plus all affected heap-fenced `just test-file` suites serially, requiring `MODULE-OK`, `HARNESS-OK`, `OK`, and zero `ERROR`, `Heap overflow`, or `Stack overflow` markers.
+4. **Quantitative Benchmark (Same-Baseline Comparison)**: Report before/after measurements on the same workload (e.g., audit latency, line/file reduction, violation counts) whenever performance or modularity changes.
+5. **Documentation Sync & Org Contract**: Run `just org-context-audit-docs` (dual-repo Core + Lab `enforce` mode) and require `violating=0`, `passed=#t`.
+6. **Rule 4a (Zero Hardware / Core / Memory / User-Path Hardcoding)**: Zero hardcoded CPU counts, memory magic numbers, or personal `/Users/...` or `/home/...` paths; scale adaptively with input size.
+7. **Rule 4b (Native Semantics / Zero Extraneous Env Vars)**: Zero ad hoc toggle environment variables; features take effect natively via Yuanxu selection and L1 JSON composition.
+8. **Rule 4c (Fail-Closed / Zero Defensive Exception Swallowing)**: Never silently swallow contract, parse, or boundary errors into `#f` or `'()`; emit structured fail-closed diagnostics or raise typed errors.
+9. **Downstream Read-Only Isolation & Temp-Directory Hygiene**: Preserve unrelated submodules and staged entries (e.g., `packages/lambda-aitia`, `core/` on Lab-only changes) untouched and leave zero stray `/tmp` temporary directories.
+10. **Rule 4d (Zero Reinvention / Zero Exemptions)**: Reuse canonical Core/Lab libraries (`json-proto`, `ai-agentic-context +document`, POO prototypes) and delete duplicates rather than maintaining compatibility stubs or exemptions.
+11. **Rule 4e (Zero Engineering-Progress / Blueprint Namespace Pollution)**: Public APIs, exports, module names, and source identifiers must use domain-native naming with zero `M*`/`B*`/`P*`/`AC*`/`Wave*` progress or blueprint tags in new library code.

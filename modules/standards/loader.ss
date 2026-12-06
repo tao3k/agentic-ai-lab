@@ -10,7 +10,7 @@
         (only-in :std/hash/misc hash-remove!)
         (only-in :std/list/list find)
         "types.ss"
-        "objects.ss")
+        "values.ss")
 
 (export agentic-ai-lab-standard-materialization-context
         agentic-ai-lab-standard-load-source

@@ -7,7 +7,7 @@
         (only-in :std/list/list every delete-duplicates/hash find)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
                  org-source-headline-parser-identity)
-        "types.ss" "objects.ss" "funs-org-properties.ss" "funs-projection.ss" "funs-scope.ss")
+        "types.ss" "prototypes.ss" "funs-org-properties.ss" "funs-projection.ss" "funs-scope.ss")
 (export agentic-ai-lab-ai-agentic-context-org-anchors
         agentic-ai-lab-ai-agentic-context-org-anchors-replay)
 

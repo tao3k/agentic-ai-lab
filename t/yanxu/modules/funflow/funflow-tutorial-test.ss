@@ -31,7 +31,7 @@
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/runtime-protocol
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/runtime-command-invocation make-procedure-runtime-command)
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/runner
-        :tao3k/agentic-ai-lab/modules/funflow/control-plane/config
+        :tao3k/agentic-ai-lab/modules/funflow/control-plane/run-config
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/graph
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/roles
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/policy

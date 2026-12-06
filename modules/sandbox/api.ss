@@ -26,7 +26,7 @@
                  runtime-adapter-capabilities runtime-adapter-submitter
                  runtime-adapter-fetcher runtime-adapter-store-putter
                  runtime-adapter-store-getter make-rust-adapter adapter-submit)
-        (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/config make-run-config)
+        (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/run-config make-run-config)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/flow
                  default-flow-declaration-registry task-flow)
         :tao3k/agentic-ai-lab/modules/sandbox/alist

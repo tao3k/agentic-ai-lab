@@ -14,7 +14,7 @@
                  execution-request-request execution-request-plan-id)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/strategy make-local-eager-strategy)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/runtime-adapter make-rust-adapter)
-        (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/config make-run-config)
+        (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/run-config make-run-config)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/flow
                  default-flow-declaration-registry external-flow flow-then)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/runtime-command-descriptor

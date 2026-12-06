@@ -24,7 +24,7 @@
                  strategy-cache-policy strategy-failure-policy strategy-planner
                  make-local-eager-strategy)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/runtime-adapter make-request-only-adapter)
-        (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/config make-run-config)
+        (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/run-config make-run-config)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/flow
                  default-flow-declaration-registry FlowContract task-flow)
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/projection-syntax)

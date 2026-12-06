@@ -24,7 +24,7 @@
                  agentic-ai-lab-runtime-language-admission-receipt-failures
                  agentic-ai-lab-contract-artifact-projection-receipt
                  agentic-ai-lab-contract-artifact-projection-receipt-failures)
-        (only-in :tao3k/agentic-ai-lab/modules/query/objects
+        (only-in :tao3k/agentic-ai-lab/modules/query/func
                  agentic-ai-lab-query-execution-candidate)
         (only-in :tao3k/agentic-ai-lab/modules/query/types
                  agentic-ai-lab-query-execution-candidate?))

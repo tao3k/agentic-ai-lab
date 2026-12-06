@@ -18,7 +18,7 @@
                  org-element-graph-records)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
                  org-source-element-graph org-source-element-field)
-        "types.ss" "objects.ss" "funs-org-properties.ss"
+        "types.ss" "prototypes.ss" "funs-org-properties.ss"
         "funs-org-elements-gql.ss" "org-contract/elements.ss"
         "funs-org-progressive-render.ss" "funs-org-repair.ss")
 (export make-org-facet-spec

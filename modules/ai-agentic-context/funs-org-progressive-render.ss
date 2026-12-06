@@ -15,7 +15,7 @@
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
                  org-source-element-graph org-source-element-field)
         (only-in "funs-scope.ss" agentic-ai-lab-ai-agentic-context-digest)
-        "types.ss" "objects.ss")
+        "types.ss" "prototypes.ss")
 (export progressive-render-item
         agentic-ai-lab-ai-agentic-context-render-progressive-bundle
         agentic-ai-lab-ai-agentic-context-render-progressive-org)

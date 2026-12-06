@@ -4,7 +4,7 @@
 ;;; Context Governance Boundary (Slices 40 & 42).
 (import (only-in :clan/poo/object .o .ref .slot? object?)
         (only-in :std/list/list every delete-duplicates/hash)
-        "types.ss" "objects.ss" "funs-scope.ss")
+        "types.ss" "prototypes.ss" "funs-scope.ss")
 (export agentic-ai-lab-ai-agentic-context-trust-rank
         agentic-ai-lab-ai-agentic-context-trust<=?
         agentic-ai-lab-ai-agentic-context-trust-min

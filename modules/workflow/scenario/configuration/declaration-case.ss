@@ -15,7 +15,6 @@
         agentic-ai-lab-declaration-case-default-module-keys
         agentic-ai-lab-declaration-case-default-trace-stages
         agenticAiLabDeclarationCase
-        agenticAiLabRootDeveloperDeclarationCase
         agentic-ai-lab-declaration-case?
         agentic-ai-lab-declaration-case-name
         agentic-ai-lab-declaration-case-case-file
@@ -137,24 +136,6 @@
 ;; agenticAiLabRootDeveloperDeclarationCase
 ;;   | contract: builds the developer case from the supplied root config facade
 ;;   | doc m%
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agenticAiLabRootDeveloperDeclarationCase agentic-ai-lab-user-config)
-;;       ;; => root developer case object
-;;       ```
-;;     %
-(def (agenticAiLabRootDeveloperDeclarationCase (config :~ object?))
-  (agenticAiLabDeclarationCase
-   'developer
-   "modules/workflow/scenario/configuration/declaration-case.ss"
-   "init.ss"
-   "user-interface/custom/my-module/interface.ss"
-   config
-   (agentic-ai-lab-declaration-case-default-setting-keys)
-   (agentic-ai-lab-declaration-case-default-module-keys)
-   (agentic-ai-lab-declaration-case-default-trace-stages)))
-
 (def (agentic-ai-lab-declaration-case? value) => :boolean
   (agentic-ai-lab-declaration-case-object-kind?
    value

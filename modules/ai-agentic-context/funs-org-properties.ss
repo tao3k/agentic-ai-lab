@@ -7,7 +7,7 @@
 (import (only-in :clan/poo/object .o .ref)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
                  parse-org-events)
-        "objects.ss")
+        "prototypes.ss")
 (export frame agentic-ai-lab-ai-agentic-context-org-properties
         agentic-ai-lab-ai-agentic-context-org-property-key?
         agentic-ai-lab-ai-agentic-context-org-property-disjoint?

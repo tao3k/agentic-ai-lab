@@ -3,10 +3,12 @@
 ;;;
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
-;;; Boundary: turn an admitted governance Profile into a generic contribution.
-;;; Invariant: this projection remains inert and grants no runtime authority.
-(import (only-in :clan/poo/object .ref .slot?)
-        (only-in :std/list/list every)
+;;; Boundary: pure governance constructors, threat assessment logic, and
+;;; contribution projections.
+;;; Invariant: all assessments remain inert semantic values and grant no runtime authority.
+(import (only-in :clan/poo/object .o .ref .slot?)
+        (only-in :clan/poo/type validate)
+        (only-in :std/list/list every filter)
         (only-in :tao3k/yuanxu/contribution/objects
                  make-contribution
                  contribution?)
@@ -15,13 +17,93 @@
                  yuanxu-user-module-selection-flags
                  yuanxu-user-module-selection-key)
         (only-in :tao3k/agentic-ai-lab/modules/governance/types
+                 agentic-ai-lab-governance-source-kind
+                 agentic-ai-lab-governance-precondition-kind
+                 agentic-ai-lab-governance-threat-kind
+                 agentic-ai-lab-governance-assessment-kind
+                 AgenticAILabGovernanceSource
+                 AgenticAILabGovernancePrecondition
+                 AgenticAILabGovernanceThreat
+                 AgenticAILabGovernanceAssessment
                  agentic-ai-lab-governance-profile?
-                 agentic-ai-lab-governance-assess))
+                 agentic-ai-lab-governance-assess
+                 agentic-ai-lab-governance-assess-threats))
 
-(export agentic-ai-lab-governance-contribution
+(export agentic-ai-lab-governance-source
+        agentic-ai-lab-governance-precondition
+        agentic-ai-lab-governance-threat
+        agentic-ai-lab-governance-threat-blocking?
+        agentic-ai-lab-governance-assessment-value
+        agentic-ai-lab-governance-default-assessment
+        agentic-ai-lab-governance-assessment
+        agentic-ai-lab-governance-contribution
         agentic-ai-lab-governance-module-contribution
         agentic-ai-lab-governance-module-config
         agentic-ai-lab-governance-evaluate)
+
+(def (agentic-ai-lab-governance-source identity-value path-value language-value)
+  (validate
+   AgenticAILabGovernanceSource
+   (.o kind: agentic-ai-lab-governance-source-kind
+       governance-kind: agentic-ai-lab-governance-source-kind
+       identity: identity-value
+       path: path-value
+       language: language-value)))
+
+(def (agentic-ai-lab-governance-precondition identity-value observed-value
+                                       evidence-value)
+  (validate
+   AgenticAILabGovernancePrecondition
+   (.o kind: agentic-ai-lab-governance-precondition-kind
+       identity: identity-value
+       observed?: (if observed-value #t #f)
+       evidence: evidence-value)))
+
+(def (agentic-ai-lab-governance-threat identity-value severity-value phase-value
+                                 precondition-values
+                                 mitigations: (mitigation-values '())
+                                 acceptance-authority:
+                                 (acceptance-authority-value #f))
+  (validate
+   AgenticAILabGovernanceThreat
+   (.o kind: agentic-ai-lab-governance-threat-kind
+       identity: identity-value
+       severity: severity-value
+       phase: phase-value
+       preconditions: precondition-values
+       mitigations: mitigation-values
+       acceptance-authority: acceptance-authority-value)))
+
+(def (agentic-ai-lab-governance-assessment-value
+      profile model unresolved-threat-values context-value)
+  (validate
+   AgenticAILabGovernanceAssessment
+   (.o kind: agentic-ai-lab-governance-assessment-kind
+       profile-identity: (.ref profile 'identity)
+       model-identity: (.ref model 'identity)
+       assessed-threats: (.ref model 'threats)
+       unresolved-threats: unresolved-threat-values
+       handoff-ready?: (null? unresolved-threat-values)
+       runtime-executed?: #f
+       context: context-value)))
+
+(def (agentic-ai-lab-governance-threat-blocking? threat) => :boolean
+  (if (and (memq (.ref threat 'severity) '(high critical))
+           (memq (.ref threat 'phase) '(exposed realized)))
+    #t
+    #f))
+
+(def (agentic-ai-lab-governance-default-assessment model profile context-value)
+  (let* ((threats (.ref model 'threats))
+         (unresolved
+          (map (lambda (threat) (.ref threat 'identity))
+               (filter agentic-ai-lab-governance-threat-blocking? threats))))
+    (agentic-ai-lab-governance-assessment-value
+     profile model unresolved context-value)))
+
+(def (agentic-ai-lab-governance-assessment profile context)
+  (agentic-ai-lab-governance-assess-threats
+   (.ref profile 'threat-model) profile context))
 
 ;;; Derived Profiles replace their runtime method slot while callers retain one
 ;;; open protocol.  The result remains a semantic assessment, not authority.
@@ -45,7 +127,7 @@
    requirements))
 
 ;;; Module families declare their identity once on the Profile.  This shared
-;;; projection keeps contributor funs/config roles thin without introducing a
+;;; projection keeps contributor func/config roles thin without introducing a
 ;;; macro or a parallel module declaration language.
 (def (agentic-ai-lab-governance-module-contribution
       profile-value module-family-value facets requirements)

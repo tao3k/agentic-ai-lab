@@ -27,11 +27,13 @@
                  AgenticAILabSchemeGqlQueryLanguage. AgenticAILabGqlQueryProgram.
                  GraphSyntaxNode. GraphSyntaxStep. GraphSyntaxPath.
                  GraphSyntaxEquals. GraphSyntaxLiteral. GraphSyntaxProperty.
-                 GraphSyntaxProjection. agentic-ai-lab-query-result-contract)
+                 GraphSyntaxProjection.)
+        (only-in :tao3k/agentic-ai-lab/modules/query/func
+                 agentic-ai-lab-query-result-contract)
         (only-in :tao3k/agentic-ai-lab/modules/query/gql agentic-ai-lab-query->gql)
         (only-in :tao3k/agentic-ai-lab/modules/query/scheme-graph
                  agentic-ai-lab-query-select-scheme-graph)
-        "types.ss" "objects.ss" "funs-scope.ss" "funs-org-properties.ss"
+        "types.ss" "prototypes.ss" "funs-scope.ss" "funs-org-properties.ss"
         "funs-org-elements-projection.ss")
 (export agentic-ai-lab-ai-agentic-context-org-element-graph
         agentic-ai-lab-ai-agentic-context-org-element->gql-query

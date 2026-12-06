@@ -20,7 +20,7 @@
                  org-source-element-graph org-source-element-field)
         (only-in :tao3k/agentic-ai-lab/modules/query/objects
                  AgenticAILabQueryElementSpace.)
-        "types.ss" "objects.ss" "funs-scope.ss" "funs-org-properties.ss")
+        "types.ss" "prototypes.ss" "funs-scope.ss" "funs-org-properties.ss")
 (export agentic-ai-lab-ai-agentic-context-org-element-graph
         org-source-cut?
         utf8-slice

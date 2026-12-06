@@ -11,11 +11,13 @@
                  org-source-headline-elements
                  org-source-headline-elements?
                  org-source-headline-parser-identity)
-        (only-in "objects.ss"
-                 AgenticAILabQuery. AgenticAILabSchemeGqlQueryLanguage.
+        (only-in "prototypes.ss"
                  AgenticAILabGqlQueryProgram.
                  GraphSyntaxPath. GraphSyntaxNode. GraphSyntaxEquals.
-                 GraphSyntaxProperty. GraphSyntaxLiteral. GraphSyntaxProjection.
+                 GraphSyntaxProperty. GraphSyntaxLiteral. GraphSyntaxProjection.)
+        (only-in "languages.ss"
+                 AgenticAILabQuery. AgenticAILabSchemeGqlQueryLanguage.)
+        (only-in "func.ss"
                  agentic-ai-lab-query-element-space
                  agentic-ai-lab-query-result-contract)
         (only-in "types.ss" AgenticAILabQuery)

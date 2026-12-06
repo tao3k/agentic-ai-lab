@@ -6,7 +6,7 @@
         (only-in :clan/poo/type validate)
         (only-in :std/crypto/digest sha256)
         (only-in :std/encoding/hex hex-encode)
-        "types.ss" "objects.ss")
+        "types.ss" "prototypes.ss")
 (export agentic-ai-lab-ai-agentic-context-scope-admit
         agentic-ai-lab-ai-agentic-context-digest)
 (def (agentic-ai-lab-ai-agentic-context-digest x) => :string

@@ -18,9 +18,11 @@
                  agentic-ai-lab-query-provider?
                  agentic-ai-lab-query-admission-receipt?
                  agentic-ai-lab-query-execution-candidate?)
-        (only-in "objects.ss"
-                 AgenticAILabQuery.
-                 QueryReceiptBindingExecutor
+        (only-in "prototypes.ss"
+                 QueryReceiptBindingExecutor)
+        (only-in "languages.ss"
+                 AgenticAILabQuery.)
+        (only-in "func.ss"
                  agentic-ai-lab-source-query-receipt)
         (only-in "gql.ss" agentic-ai-lab-query->gql))
 

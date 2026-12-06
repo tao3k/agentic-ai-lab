@@ -8,7 +8,7 @@
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/objects agentic-ai-lab-temporal-instant agentic-ai-lab-temporal-interval)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/func agentic-ai-lab-temporal-interval-contains?)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/uncertainty-funs agentic-ai-lab-temporal-bounded-observation-replay)
-        "types.ss" "objects.ss" "funs-scope.ss")
+        "types.ss" "prototypes.ss" "funs-scope.ss")
 (export agentic-ai-lab-ai-agentic-context-temporal-policy
         agentic-ai-lab-ai-agentic-context-temporal-policy-replay
         agentic-ai-lab-ai-agentic-context-temporal-assess)

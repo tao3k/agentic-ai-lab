@@ -5,7 +5,7 @@
 ;;; Consolidation (Slices 41, 43, 44 & 45).
 (import (only-in :clan/poo/object .o .ref .slot? object?)
         (only-in :std/list/list every find delete-duplicates/hash append-map)
-        "types.ss" "objects.ss" "funs-scope.ss")
+        "types.ss" "prototypes.ss" "funs-scope.ss")
 (export agentic-ai-lab-ai-agentic-context-project-epistemic
         agentic-ai-lab-ai-agentic-context-admit-security-branch
         agentic-ai-lab-ai-agentic-context-admit-consolidation

@@ -17,7 +17,7 @@
                  agentic-ai-lab-strict-mediation-result-receipt)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
                  org-source-element-graph)
-        "types.ss" "objects.ss" "funs-scope.ss" "funs-org-properties.ss"
+        "types.ss" "prototypes.ss" "funs-scope.ss" "funs-org-properties.ss"
         "funs-governance-graph.ss" "org-contract/elements.ss" "org-contract/imports.ss")
 (export agentic-ai-lab-ai-agentic-context-org-subtree-digest
         agentic-ai-lab-ai-agentic-context-subtree-mediation-init

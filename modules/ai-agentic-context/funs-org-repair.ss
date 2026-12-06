@@ -24,7 +24,7 @@
                  org-contract-result-passed?)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
                  org-source-element-graph org-source-element-field)
-        "types.ss" "objects.ss" "funs-org-properties.ss" "org-contract/elements.ss")
+        "types.ss" "prototypes.ss" "funs-org-properties.ss" "org-contract/elements.ss")
 (export agentic-ai-lab-ai-agentic-context-ast-auto-repair
         agentic-ai-lab-ai-agentic-context-repair-org)
 

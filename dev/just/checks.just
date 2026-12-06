@@ -31,6 +31,11 @@ check-license-contract:
     python3 packages/automation/check_license_contract.py
     python3 -m unittest discover -s packages/automation/tests -p 'test_*.py'
 
+# Gate 2: enforce RFC 169 source-role purity and Library-vs-UI isolation invariants.
+[group('check')]
+check-module-architecture:
+    python3 packages/automation/check_module_architecture.py
+
 # Validate every first-party manifest and Runtime ABI projection against VERSION.
 [group('check')]
 check-version-contract:

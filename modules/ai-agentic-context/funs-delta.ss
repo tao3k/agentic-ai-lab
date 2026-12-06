@@ -4,7 +4,7 @@
 ;;; Reference Delta admission always independently reprojects the target bytes.
 (import (only-in :clan/poo/object .o .ref)
         (only-in :std/list/list every delete-duplicates/hash)
-        "types.ss" "objects.ss" "funs-projection.ss" "funs-scope.ss")
+        "types.ss" "prototypes.ss" "funs-projection.ss" "funs-scope.ss")
 (export agentic-ai-lab-ai-agentic-context-delta-between
         agentic-ai-lab-ai-agentic-context-delta-apply
         agentic-ai-lab-ai-agentic-context-delta-rebase

@@ -9,7 +9,7 @@
 (import (only-in :clan/poo/object .ref)
         (only-in :gerbil-parser/graph-support/syntax
                  graph-syntax-program->source)
-        (only-in "objects.ss" agentic-ai-lab-gql-query-program?))
+        (only-in "func.ss" agentic-ai-lab-gql-query-program?))
 
 (export agentic-ai-lab-query-program->gql
         agentic-ai-lab-query->gql)

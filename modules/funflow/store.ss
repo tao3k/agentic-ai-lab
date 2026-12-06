@@ -27,7 +27,7 @@
                  runtime-adapter-fetcher runtime-adapter-store-putter
                  runtime-adapter-store-getter make-rust-adapter
                  make-request-only-adapter)
-        (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/config make-run-config)
+        (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/run-config make-run-config)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/flow
                  default-flow-declaration-registry flow-name flow-steps
                  flow-input-contract flow-output-contract))
