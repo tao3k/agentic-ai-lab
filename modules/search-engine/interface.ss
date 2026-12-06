@@ -15,5 +15,18 @@
   identity: 'search-engine
   tags: '(search engine)
   core: (.o scope-contract: SearchEngineScope
-            exports: (.o library: 'tao3k/agentic-ai-lab/modules/search-engine/interface))
+            exports: (.o library: 'tao3k/agentic-ai-lab/modules/search-engine/interface
+                         stage: agentic-ai-lab-search-stage
+                         chain: agentic-ai-lab-search-chain
+                         parallel: agentic-ai-lab-search-parallel
+                         merge: agentic-ai-lab-search-merge
+                         strategy: agentic-ai-lab-search-strategy
+                         factor-observation: agentic-ai-lab-search-factor-observation
+                         stage?: agentic-ai-lab-search-stage?
+                         composition?: agentic-ai-lab-search-composition?
+                         strategy?: agentic-ai-lab-search-strategy?
+                         node-flow: agentic-ai-lab-search-node-flow
+                         engine: agentic-ai-lab-search-engine
+                         frontier: agentic-ai-lab-search-engine-frontier
+                         evidence: agentic-ai-lab-search-engine-evidence))
   features: (.o))

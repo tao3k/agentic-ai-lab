@@ -18,5 +18,15 @@
   identity: 'standards
   tags: '(standards policy)
   core: (.o scope-contract: StandardsScope
-            exports: (.o library: 'tao3k/agentic-ai-lab/modules/standards/interface))
+            exports: (.o library: 'tao3k/agentic-ai-lab/modules/standards/interface
+                         Module.: AgenticAILabStandardsModule.
+                         module: agentic-ai-lab-standards-module
+                         default-budget: agentic-ai-lab-standard-default-budget
+                         empty-catalog: agentic-ai-lab-standard-empty-catalog
+                         digest: agentic-ai-lab-standard-digest
+                         find-edition: agentic-ai-lab-standard-catalog-find-edition
+                         find-artifact: agentic-ai-lab-standard-catalog-find-artifact
+                         observe: agentic-ai-lab-standard-catalog-observe
+                         resolve: agentic-ai-lab-standard-resolve
+                         compose-profiles: agentic-ai-lab-standard-compose-profiles))
   features: (.o))

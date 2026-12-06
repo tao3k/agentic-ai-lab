@@ -34,11 +34,51 @@ BLUEPRINT_TAG_RE = re.compile(r"\b(?:AC\d{2}|Wave\d+|M[0-9]+[-_]|P[0-9]+[-_]|B[0
 SWALLOW_EXN_RE = re.compile(
     r"\(\s*with-catch\s+\(\s*lambda\s+\(\s*_[A-Za-z0-9_-]*\s*\)\s*(?:#f|#t|'\(\))\s*\)"
 )
-FUNC_IMPORTS_OBJECTS_RE = re.compile(r'(?:"(?:\./)?objects\.ss"|/objects\b)')
+SELF_OBJECTS_REL_RE = re.compile(r'"(?:\./)?objects\.ss"')
 
 
 def strip_comments(text: str) -> str:
     return re.sub(r";[^\n]*", "", text)
+
+
+def extract_form_blocks(code: str, heads: tuple[str, ...]) -> str:
+    """Extract balanced parenthesized forms starting with any head in `heads`."""
+    blocks: list[str] = []
+    pattern = re.compile(r"\(\s*(?:" + "|".join(re.escape(h) for h in heads) + r")(?:\s|\()")
+    idx = 0
+    n = len(code)
+    while idx < n:
+        match = pattern.search(code, idx)
+        if not match:
+            break
+        start = match.start()
+        depth = 0
+        in_str = False
+        esc = False
+        pos = start
+        while pos < n:
+            ch = code[pos]
+            if in_str:
+                if esc:
+                    esc = False
+                elif ch == "\\":
+                    esc = True
+                elif ch == '"':
+                    in_str = False
+            else:
+                if ch == '"':
+                    in_str = True
+                elif ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+                    if depth == 0:
+                        pos += 1
+                        break
+            pos += 1
+        blocks.append(code[start:pos])
+        idx = pos
+    return "\n".join(blocks)
 
 
 def count_forms(code: str) -> dict[str, int]:
@@ -101,8 +141,20 @@ def check_file(path: Path, role: str) -> list[str]:
             violations.append(f"[Rule-1c:func-has-macros] {rel}")
         if stats["io"] > 0:
             violations.append(f"[Rule-1c:func-has-io] {rel}")
-        import_block = "\n".join(re.findall(r"\(\s*import\b.*?\)", code, re.S))
-        if FUNC_IMPORTS_OBJECTS_RE.search(import_block):
+        import_block = extract_form_blocks(code, ("import", "use-modules", "use-lab-modules"))
+        mod_rel = path.parent.relative_to(MODULES_DIR).as_posix()
+        self_abs_re = re.compile(
+            r":tao3k/agentic-ai-lab/modules/" + re.escape(mod_rel) + r"/objects(?:\s|\)|$)"
+        )
+        self_short_re = re.compile(
+            r"\(\s*" + re.escape(mod_rel) + r"\b[^()]*objects:"
+            r"|\(\s*" + re.escape(mod_rel) + r"\s+(?:\([^)]*\)\s*)*\(\s*objects:"
+        )
+        if (
+            SELF_OBJECTS_REL_RE.search(import_block)
+            or self_abs_re.search(import_block)
+            or self_short_re.search(import_block)
+        ):
             violations.append(f"[Rule-1c:E007-func-imports-objects] {rel}")
 
     # Rule 1d: interface.ss must be a thin publication descriptor

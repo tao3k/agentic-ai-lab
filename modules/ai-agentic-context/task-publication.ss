@@ -3,16 +3,18 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 (import (only-in :clan/poo/object .o .ref .slot?)
-        (only-in :clan/poo/type Type. define-type element? raise-type-error)
-        (only-in :clan/poo/type List OrFalse Record)
+        (only-in :clan/poo/type Type. define-type element? raise-type-error List OrFalse Record)
         (only-in :std/list/list every find)
         (only-in :std/string/uuid random-uuid uuid->string)
-        (only-in :tao3k/agentic-ai-lab/modules/gitops/features/worktree/objects gitops-worktree-dependency)
-        (only-in :tao3k/agentic-ai-lab/modules/gitops/features/worktree/types GitOpsWorktreeDependency)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/policy-host
-                 agentic-ai-lab-temporal-support-policy-host-registered)
-        :tao3k/agentic-ai-lab/modules/search-engine/interface
+        :tao3k/agentic-ai-lab/modules/module-authoring/use
         "funs-scope.ss" "query-provider.ss" "use-host.ss" "worktree-selection.ss")
+(use-lab-modules
+  (gitops/features/worktree
+    (objects: gitops-worktree-dependency)
+    (types: GitOpsWorktreeDependency))
+  (temporal-causality truth-maintenance/support/policy-host:
+    agentic-ai-lab-temporal-support-policy-host-registered)
+  (search-engine *))
 (export evaluation receipt-binding query-batch context-task-read-scope context-task-publication-host context-task-select! context-task-select-worktree!
         context-task-start! context-task-query! context-task-publish!
         context-task-cancel! context-task-current context-task-history

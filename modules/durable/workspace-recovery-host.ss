@@ -4,19 +4,16 @@
 ;;; workspace recovery deployment and operator commands over the normal host API.
 (import :clan/poo/object
         :std/encoding/json
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/objects AiAgenticContextScope.)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-features ContextCoreProfile)
-        :tao3k/agentic-ai-lab/modules/ai-agentic-context/session-host
-        :tao3k/agentic-ai-lab/modules/ai-agentic-context/use-host
-        :tao3k/agentic-ai-lab/modules/ai-agentic-context/durable-owner
-        :tao3k/agentic-ai-lab/modules/ai-agentic-context/runtime-service
-        :tao3k/agentic-ai-lab/modules/ai-agentic-context/workspace-endpoint
-        :tao3k/agentic-ai-lab/modules/query/semantic/context-restriction
-        :tao3k/agentic-ai-lab/modules/authorization/providers/cedar/interface
-        :tao3k/agentic-ai-lab/modules/temporal-causality/runtime/durable-journal
-        :tao3k/agentic-ai-lab/modules/temporal-causality/time/objects
-        :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/policy
-        :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/policy-host)
+        :tao3k/agentic-ai-lab/modules/module-authoring/use)
+(use-lab-modules
+  (ai-agentic-context
+    (objects: AiAgenticContextScope.) (funs-features: ContextCoreProfile)
+    (session-host: *) (use-host: *) (durable-owner: *) (runtime-service: *) (workspace-endpoint: *))
+  (query semantic/context-restriction: *)
+  (authorization/providers/cedar *)
+  (temporal-causality
+    (runtime/durable-journal: *) (time/objects: *)
+    (truth-maintenance/support/policy: *) (truth-maintenance/support/policy-host: *)))
 (export durable-workspace-recovery-host)
 
 (def (text path) (using (path : :string)

@@ -15,5 +15,14 @@
   identity: 'evidence-assessment
   tags: '(evidence assessment reasoning)
   core: (.o scope-contract: EvidenceAssessmentScope
-            exports: (.o library: 'tao3k/agentic-ai-lab/modules/evidence-assessment/interface))
+            exports: (.o library: 'tao3k/agentic-ai-lab/modules/evidence-assessment/interface
+                         Case.: AgenticAILabEvidenceAssessmentCase.
+                         reference: agentic-ai-lab-evidence-reference
+                         claim: agentic-ai-lab-evidence-claim
+                         step: agentic-ai-lab-evidence-step
+                         hypothesis: agentic-ai-lab-evidence-hypothesis
+                         branch: agentic-ai-lab-evidence-branch
+                         evaluate: agentic-ai-lab-evidence-assessment-evaluate
+                         hypothesis-result: agentic-ai-lab-evidence-hypothesis-result
+                         explore: agentic-ai-lab-evidence-assessment-explore))
   features: (.o))

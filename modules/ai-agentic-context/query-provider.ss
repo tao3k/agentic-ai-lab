@@ -4,20 +4,9 @@
 (import
  (only-in :clan/poo/object .o .ref .slot? .call object? object<-alist .alist/sort)
  (only-in :clan/poo/mop clos-class clos-make-instance clos-compose-method-bundle .defmethod .defmethod-bundle)
-        (only-in :clan/poo/type validate)
+ (only-in :clan/poo/type validate)
  (only-in :std/list/list find every delete-duplicates/hash)
- :tao3k/agentic-ai-lab/modules/query/objects
- (only-in :tao3k/agentic-ai-lab/modules/query/types AgenticAILabQuery agentic-ai-lab-query?)
- :tao3k/agentic-ai-lab/modules/query/contracts
- :tao3k/agentic-ai-lab/modules/query/gql
- :tao3k/agentic-ai-lab/modules/query/func
- :tao3k/agentic-ai-lab/modules/query/scheme-select
- :tao3k/agentic-ai-lab/modules/query/results/func
- :tao3k/agentic-ai-lab/modules/temporal-causality/runtime/change-feed
- :tao3k/agentic-ai-lab/modules/temporal-causality/evaluator/positive-proof
- :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/interface
- :tao3k/agentic-ai-lab/modules/temporal-causality/revisions/interface
- :tao3k/agentic-ai-lab/modules/temporal-causality/time/objects
+ :tao3k/agentic-ai-lab/modules/module-authoring/use
  (only-in
   :gerbil-ascent/candidate/checked-program
   reasoning-source-snapshot
@@ -35,6 +24,14 @@
  "org-contract/elements.ss"
  "org-contract/descendants.ss"
  "funs-scope.ss")
+
+(use-lab-modules
+  (query
+    (types: AgenticAILabQuery agentic-ai-lab-query?)
+    (objects: *) (contracts: *) (gql: *) (func: *) (scheme-select: *) (results/func: *))
+  (temporal-causality
+    (runtime/change-feed: *) (evaluator/positive-proof: *)
+    (truth-maintenance/support/interface: *) (revisions/interface: *) (time/objects: *)))
 
 (export
  context-org-source

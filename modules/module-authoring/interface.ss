@@ -9,14 +9,16 @@
         "module-interface.ss"
         "module-source-collection.ss"
         "module-descriptor.ss"
-        "module-option-projection.ss")
+        "module-option-projection.ss"
+        "use.ss")
 (export ModuleAuthoring
         (import: "types.ss")
         (import: "semantic-module.ss")
         (import: "module-interface.ss")
         (import: "module-source-collection.ss")
         (import: "module-descriptor.ss")
-        (import: "module-option-projection.ss"))
+        (import: "module-option-projection.ss")
+        (import: "use.ss"))
 
 (.def ModuleAuthoring
   identity: 'module-authoring

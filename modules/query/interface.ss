@@ -24,5 +24,13 @@
   identity: 'query
   tags: '(query gql)
   core: (.o scope-contract: QueryScope
-            exports: (.o library: 'tao3k/agentic-ai-lab/modules/query/interface))
+            exports: (.o library: 'tao3k/agentic-ai-lab/modules/query/interface
+                         Module.: AgenticAILabQueryModule.
+                         gql-program?: agentic-ai-lab-gql-query-program?
+                         element-space: agentic-ai-lab-query-element-space
+                         result-contract: agentic-ai-lab-query-result-contract
+                         provider: agentic-ai-lab-query-provider
+                         execution-candidate: agentic-ai-lab-query-execution-candidate
+                         source-receipt: agentic-ai-lab-source-query-receipt
+                         admit: agentic-ai-lab-query-admit))
   features: (.o))
