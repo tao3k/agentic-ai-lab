@@ -5,6 +5,7 @@
 ;;; Package input: manifest -> kind index -> one hashed Contract input.
 ;;; schema.json is an audit export, never a runtime input. No legacy fallback.
 (import :clan/poo/object
+        (only-in :std/list/list every)
         (only-in :tao3k/yuanxu/types/contracts yuanxu-validation-evidence-accepted?)
         (only-in :std/misc/ports read-all-as-u8vector)
         (only-in :std/crypto/digest sha256)
@@ -15,7 +16,8 @@
                  yuanxu-json-schema-source->json-like yuanxu-json-schema-read-port)
         (only-in :tao3k/yuanxu/modules/json-schema/functional yuanxu-contract-object-ref)
         "./types.ss")
-(export agentic-ai-lab-opentofu-read-provider-artifact)
+(export agentic-ai-lab-opentofu-read-provider-artifact
+        opentofu-artifact-modules)
 
 (def (required rows key)
   (using (key : :symbol)
@@ -96,3 +98,16 @@
              (manifest (call-with-input-string text yuanxu-json-schema-read-port)))
         (admit-artifact ProviderArtifactContract manifest "provider-artifact-manifest-rejected")
         (indexed-artifact directory manifest (cons path text))))))
+
+(def (opentofu-artifact-modules directory module-prototype provider-config)
+  (unless (and (string? directory) (file-exists? directory))
+    (error "build-required: OpenTofu artifact collection has not been injected"))
+  (let (names (directory-files directory))
+    (unless (every (cut pregexp-match "^[A-Za-z0-9_]+$" <>) names)
+      (error "invalid-opentofu-artifact-collection-name" directory))
+    (object<-fun
+      (lambda (name)
+        (.cc module-prototype 'config
+          (.cc provider-config 'provider-artifact
+            (string-append directory "/" (symbol->string name)))))
+      keys: (map string->symbol names))))

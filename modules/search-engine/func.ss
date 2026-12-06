@@ -8,7 +8,7 @@
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/flow flow-output-contract)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/runtime-protocol AdapterResult))
 ;;; Search composition is declarative; execution remains consumer-owned.
-(import (only-in :clan/poo/object .ref object?)
+(import (only-in :clan/poo/object .ref .slot? object?)
         :tao3k/yuanxu/object/role-syntax
         :tao3k/agentic-ai-lab/modules/search-engine/roles
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/flow
@@ -34,10 +34,9 @@
 (def (agentic-ai-lab-search-kind? value expected)
   (using (expected : :symbol)
     (if (and (object? value)
-           (with-catch
-            (lambda (_) #f)
-            (lambda () (eq? (.ref value 'kind) expected))))
-    #t #f)))
+             (.slot? value 'kind)
+             (eq? (.ref value 'kind) expected))
+      #t #f)))
 
 (def (agentic-ai-lab-search-stage? value) => :boolean
   (agentic-ai-lab-search-kind? value 'search-stage))
@@ -69,10 +68,9 @@
 
 (def (agentic-ai-lab-valid-search-stage-role? role) => :boolean
   (if (and (object? role)
-           (with-catch
-            (lambda (_) #f)
-            (lambda () (memq (.ref role 'search/stage-role)
-                             '(acquisition refinement reasoning projection)))))
+           (.slot? role 'search/stage-role)
+           (memq (.ref role 'search/stage-role)
+                 '(acquisition refinement reasoning projection)))
     #t #f))
 
 (def (agentic-ai-lab-search-stage name operation arguments input-domain output-domain role

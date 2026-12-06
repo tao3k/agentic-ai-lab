@@ -33,19 +33,25 @@
          (dag-proj (.ref plan 'dag-projection))
          (task-id (.ref plan 'task-id))
          (progressive
-          (with-catch
-            (lambda (_err) #f)
-            (lambda ()
-              (let* ((src-cut-obj (context-org-source (or (opt-ref task 'org-path task-id) task-id)
-                                                      1
-                                                      org-source-text
-                                                      #t))
-                     (elem-graph (agentic-ai-lab-ai-agentic-context-org-element-graph
-                                  task-id (list src-cut-obj))))
-                (agentic-ai-lab-ai-agentic-context-ascent-disclosure-graph
-                 elem-graph
-                 (.o focus-property-ids: (list (.ref dag-proj 'root-id))
-                     drill-downs: (opt-ref journal-state 'drill-downs '()))))))))
+          (if (and (string? org-source-text) (> (string-length org-source-text) 0))
+            (with-catch
+              (lambda (err)
+                (.o kind: 'context.durable.disclosure-error.v1
+                    task-id: (.ref plan 'task-id)
+                    error: (with-output-to-string (lambda () (display-exception err)))
+                    action-authority?: #f))
+              (lambda ()
+                (let* ((src-cut-obj (context-org-source (or (opt-ref task 'org-path task-id) task-id)
+                                                        1
+                                                        org-source-text
+                                                        #t))
+                       (elem-graph (agentic-ai-lab-ai-agentic-context-org-element-graph
+                                    task-id (list src-cut-obj))))
+                  (agentic-ai-lab-ai-agentic-context-ascent-disclosure-graph
+                   elem-graph
+                   (.o focus-property-ids: (list (.ref dag-proj 'root-id))
+                       drill-downs: (opt-ref journal-state 'drill-downs '()))))))
+            #f)))
     (.o (:: @ plan)
         bind-these: #f
         disclosure-graph: progressive)))

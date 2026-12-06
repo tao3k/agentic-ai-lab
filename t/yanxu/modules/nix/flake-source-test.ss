@@ -231,7 +231,7 @@
               (rejects? "stale external package derivation"
                 (lambda ()
                   (parameterize ((current-expander-context (make-top-context)))
-                    (eval-syntax '(import :tao3k/agentic-ai-lab/modules/nix/objects))
+                    (eval-syntax '(import :tao3k/agentic-ai-lab/modules/nix/guard))
                     (for-each eval-syntax (.get child guard-forms))))))
             (write-source providers (string-append "{ artifacts }: " provider-text))
             (assert 'lock-unchanged (equal? lock-text (module-source-read lock)))

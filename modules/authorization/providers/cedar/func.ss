@@ -7,10 +7,8 @@
 ;;; Invariant: this adapter only constructs inert POO values; the independent
 ;;; Rust+Lean Runtime Host remains the sole dual-engine execution boundary.
 (import (only-in :clan/poo/object .cc .ref)
-        (only-in :std/misc/ports read-all-as-string)
         (only-in :tao3k/agentic-ai-lab/modules/authorization/providers/cedar/values
                  agentic-ai-lab-cedar-authority-snapshot
-                 agentic-ai-lab-cedar-policy
                  agentic-ai-lab-cedar-authorization-request
                  agentic-ai-lab-cedar-runtime-handoff)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/runtime/durable-journal
@@ -18,7 +16,6 @@
         (only-in "contracts.ss" agentic-ai-lab-cedar-governance-contract))
 
 (export agentic-ai-lab-cedar-governance-snapshot
-        agentic-ai-lab-cedar-policy-file
         agentic-ai-lab-cedar-workspace-retry-request)
 
 ;; Construct the existing Cedar request from owner-admitted bytes. The
@@ -45,19 +42,6 @@
           sequence-value
           (string->utf8 (journal-pack (list packed-command original-digest)))
           semantic-root execution-root execution-root (.ref (car observations) 'digest))))))
-
-;; Load the exact exported Cedar artifact as an inert POO policy value.
-;; Cedar syntax and policy-set expansion remain owned by the runtime boundary.
-(def (agentic-ai-lab-cedar-policy-file identity path)
-  (unless (and (string? path)
-               (>= (string-length path) 6)
-               (string=? (substring path (- (string-length path) 6)
-                                    (string-length path))
-                         ".cedar"))
-    (error "Cedar policy file must be an exported .cedar artifact" path))
-  (agentic-ai-lab-cedar-policy
-   identity
-   (call-with-input-file path read-all-as-string)))
 
 (def (agentic-ai-lab-cedar-governance-snapshot
       composition-identity profile-values assessment-values

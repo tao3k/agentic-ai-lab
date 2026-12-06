@@ -32,8 +32,7 @@
         agentic-ai-lab-opentofu-provider-from-directory
         opentofu-required-provider
         opentofu-configuration-build-inputs
-        opentofu-configuration-classify
-        opentofu-artifact-modules)
+        opentofu-configuration-classify)
 
 ;; Derive demand and input from the final declared configuration. Admission
 ;; precedes field projection, so malformed names/Types cannot fail as getters
@@ -503,16 +502,3 @@
         (.cc (yuanxu-classification-evidence 'opentofu/configuration candidate
                (null? failures) (reverse failures) context)
              'children (reverse children)))))
-
-(def (opentofu-artifact-modules directory module-prototype provider-config)
-  (unless (and (string? directory) (file-exists? directory))
-    (error "build-required: OpenTofu artifact collection has not been injected"))
-  (let (names (directory-files directory))
-    (unless (every (cut pregexp-match "^[A-Za-z0-9_]+$" <>) names)
-      (error "invalid-opentofu-artifact-collection-name" directory))
-    (object<-fun
-      (lambda (name)
-        (.cc module-prototype 'config
-          (.cc provider-config 'provider-artifact
-            (string-append directory "/" (symbol->string name)))))
-      keys: (map string->symbol names))))

@@ -9,12 +9,24 @@
         (only-in :std/encoding/hex hex-encode)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/revisions/func
                  agentic-ai-lab-temporal-evidence-as-of)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/objects agentic-ai-lab-temporal-derivation)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/func
+                 agentic-ai-lab-temporal-derivation
                  agentic-ai-lab-temporal-dependency-index agentic-ai-lab-temporal-reverse-dependency-plan-from-cuts))
-(export agentic-ai-lab-temporal-support-program agentic-ai-lab-temporal-support-inventory
+(export agentic-ai-lab-temporal-support-premise agentic-ai-lab-temporal-support
+        agentic-ai-lab-temporal-support-program agentic-ai-lab-temporal-support-inventory
         agentic-ai-lab-temporal-support-evaluate agentic-ai-lab-temporal-support-reverse-plan)
 (def (text? x) => :boolean (if (and (string? x) (< 0 (string-length x) 257)) #t #f))
+(def (agentic-ai-lab-temporal-support-premise subject-value revision-value)
+  (unless (and (text? subject-value) (text? revision-value))
+    (error "invalid support premise identity"))
+  (validate AgenticAILabTemporalSupportPremise (.o kind: 'agentic-ai-lab.temporal-causality.support-premise
+      subject-identity: subject-value revision-identity: revision-value)))
+(def (agentic-ai-lab-temporal-support id-value conclusion-value proof-value premises-value parents-value)
+  (unless (and (text? id-value) (text? conclusion-value) (text? proof-value))
+    (error "invalid support identity"))
+  (validate AgenticAILabTemporalSupport (.o kind: 'agentic-ai-lab.temporal-causality.support
+      identity: id-value conclusion-identity: conclusion-value proof-identity: proof-value
+      premises: premises-value conclusion-premises: parents-value)))
 (def (unique? xs) (using (xs : :list)
     (= (length xs) (length (delete-duplicates/hash xs)))))
 (def (digest x) => :string

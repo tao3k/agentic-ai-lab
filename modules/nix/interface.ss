@@ -4,7 +4,8 @@
 (import (only-in :clan/poo/object .def .o .cc)
         (only-in "./config.ss" NixConfig)
         (only-in "./types.ss" NixScopeContract NixConfigContract NixSourceContract NixFlakeSourceContract)
-        (only-in "./objects.ss" NixSource. NixFlakeSource. agentic-ai-lab-nix-admit-generation)
+        (only-in "./objects.ss" NixSource. NixFlakeSource.)
+        (only-in "./guard.ss" agentic-ai-lab-nix-admit-generation)
         (only-in "./func.ss" agentic-ai-lab-nix-source-inputs))
 (export Nix)
 

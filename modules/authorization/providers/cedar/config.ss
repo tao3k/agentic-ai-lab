@@ -5,7 +5,8 @@
 
 (import (only-in :clan/poo/mop clos-class clos-make-instance)
         (only-in :tao3k/agentic-ai-lab/modules/authorization/objects
-                 AuthorizationCapabilityContractExecutor
+                 AuthorizationCapabilityContractExecutor)
+        (only-in :tao3k/agentic-ai-lab/modules/authorization/func
                  agentic-ai-lab-authorization-provider))
 
 (export CedarCapabilityContractExecutor

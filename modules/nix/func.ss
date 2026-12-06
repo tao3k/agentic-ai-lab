@@ -3,7 +3,6 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 (import (only-in "./progress.ss" make-nix-progress-reader) :clan/poo/object
         (only-in :tao3k/agentic-ai-lab/bindings/nix-c-api/derivation-session query-derivation-session)
-        (only-in :std/misc/process run-process)
         (only-in :tao3k/yuanxu/ops/func run-script)
         (only-in :tao3k/yuanxu/ops/progress execution-idle-seconds execution-total-seconds)
         (only-in :std/string/misc string-subst)
@@ -12,7 +11,7 @@
                  current-module-source-observer current-module-process-trace-budget)
         (only-in :std/crypto/digest sha256)
         (only-in :std/encoding/hex hex-encode))
-(export agentic-ai-lab-nix-flake-source-inputs agentic-ai-lab-nix-flake-instantiate current-nix-process-observer current-nix-process-completion-observer agentic-ai-lab-nix-instantiate agentic-ai-lab-nix-realize agentic-ai-lab-nix-source-inputs call-with-nix-derivation-query)
+(export agentic-ai-lab-nix-flake-source-inputs agentic-ai-lab-nix-flake-instantiate current-nix-process-observer current-nix-process-completion-observer agentic-ai-lab-nix-instantiate agentic-ai-lab-nix-realize agentic-ai-lab-nix-source-inputs call-with-nix-derivation-query admit-derivation!)
 (export agentic-ai-lab-nix-verify-store)
 ;; Optional build-tool observability at the actual process boundary. No cache or
 ;; Provider-specific instrumentation; default execution has no observer.
@@ -25,6 +24,11 @@
 (def nix-derivation-query? (make-parameter #f))
 (def (call-with-nix-derivation-query (thunk : :procedure))
   (parameterize ((nix-derivation-query? #t)) (thunk)))
+
+(def (admit-derivation! source expected)
+  (using (expected : :string)
+    (unless (equal? (call-with-nix-derivation-query (lambda () (.call source .instantiate))) expected)
+      (error "stale external package derivation; regenerate the selected build graph" expected))))
 (def (observed-nix-command argv)
   ;; Logging only: preserve the original command/mode and never issue an extra
   ;; cache probe, preload a result, or change execution/currentness policy.

@@ -5,7 +5,8 @@
         (only-in :std/error Error? Error-message)
         (only-in :std/io/tempfile call-with-temporary-directory)
         (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
-        (only-in :tao3k/agentic-ai-lab/modules/nix/objects NixSource. agentic-ai-lab-nix-admit-generation)
+        (only-in :tao3k/agentic-ai-lab/modules/nix/objects NixSource.)
+        (only-in :tao3k/agentic-ai-lab/modules/nix/guard agentic-ai-lab-nix-admit-generation)
         (only-in :tao3k/yuanxu/module-system/source/admission current-module-source-observer
                  current-module-process-trace-budget)
         (only-in :tao3k/agentic-ai-lab/modules/nix/func current-nix-process-observer call-with-nix-derivation-query))

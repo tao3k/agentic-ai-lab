@@ -5,8 +5,7 @@
         (only-in :tao3k/yuanxu/types/contracts yuanxu-validation-evidence-accepted?)
         (only-in :tao3k/yuanxu/module-system/source/admission module-source-admit-current! module-source-type module-source-read
                  module-source-checked-operation module-source-operation-procedure))
-(export NixSource. NixFlakeSource. agentic-ai-lab-nix-admit-generation
-        agentic-ai-lab-nix-flake-admit-generation)
+(export NixSource. NixFlakeSource.)
 (.def (NixSource. source [])
   .restore-build:
   (lambda (graph)
@@ -59,7 +58,7 @@
           ;; entry guard when its caller has immediately run that exact guard.
           ;; Tail checks and all external effect boundaries remain unchanged.
           admit-current: (module-source-operation-procedure %source-operation)
-          guard-imports: '(:tao3k/agentic-ai-lab/modules/nix/objects)
+          guard-imports: '(:tao3k/agentic-ai-lab/modules/nix/guard)
           guard-forms:
           (list (.call source-value .guard-form derivation)))))
   .build:
@@ -96,22 +95,3 @@
        ',(map (lambda (key) (cons key (.ref arguments key))) (.all-slots arguments))
        ',source-inputs
        ',(map (lambda (key) (cons key (.ref inputs key))) (.all-slots inputs)))))
-
-(def (admit-derivation! source expected)
-  (using (expected : :string)
-    (unless (equal? (call-with-nix-derivation-query (lambda () (.call source .instantiate))) expected)
-    (error "stale external package derivation; regenerate the selected build graph" expected))))
-
-;; Serialized generated build guard: rows are a private wire boundary, not a DSL.
-(def (agentic-ai-lab-nix-admit-generation (expression-path : :string) (argument-rows : :list) (expected : :string) (tools #f))
-  (let (source (.cc NixSource. 'expression expression-path 'arguments (object<-alist argument-rows)
-                    'config (if tools (object<-alist tools) NixConfig)))
-    (admit-derivation! source expected)))
-(def (agentic-ai-lab-nix-flake-admit-generation (reference : :string) (attribute : :string) (expected : :string) (executable : :string)
-        (argument-rows : :list := '()) (observations : :list := '()) (input-rows : :list := '()))
-  (admit-derivation!
-    (.cc NixFlakeSource. 'reference reference 'attribute attribute
-      'config (.cc NixConfig 'nix executable)
-      'arguments (object<-alist argument-rows) 'source-inputs observations
-      'inputs (object<-alist input-rows))
-    expected))

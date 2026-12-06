@@ -8,7 +8,7 @@
 (import :clan/poo/object
         (only-in "./execution.ss" OpenTofuExecution. NullExecution. opentofu-execution)
         (only-in :tao3k/yuanxu/types/contracts YuanxuContract.)
-        "./func.ss" "./types.ss" "./config.ss"
+        "./func.ss" "./source.ss" "./types.ss" "./config.ss"
         (only-in :tao3k/yuanxu/modules/json-schema/config JsonSchemaScope))
 
 (export JsonSchemaScope
