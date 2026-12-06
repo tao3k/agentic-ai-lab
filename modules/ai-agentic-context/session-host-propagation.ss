@@ -22,7 +22,12 @@
         "use-host.ss"
         "query-provider.ss"
         "session-host-state.ss")
-(export #t)
+(export agentic-ai-lab-ai-agentic-context-session-host-enable-propagation!
+        agentic-ai-lab-ai-agentic-context-session-host-propagations
+        ensure-source-observer!
+        ensure-authority-observers!
+        ensure-policy-observer!
+        ensure-query-observer!)
 
 (def (agentic-ai-lab-ai-agentic-context-session-host-enable-propagation! host) => :boolean
   (let ((s (state host)) (seen (make-hash-table-eq)))

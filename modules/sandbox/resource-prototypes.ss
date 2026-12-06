@@ -7,7 +7,13 @@
 
 (import (only-in :clan/poo/object .def))
 
-(export #t)
+(export agentic-ai-lab-runtime-filesystem-prototype
+        agentic-ai-lab-runtime-volume-filesystem-prototype
+        agentic-ai-lab-snapshot-filesystem-prototype
+        agentic-ai-lab-runtime-filesystem-resources-prototype
+        agentic-ai-lab-runtime-volume-resources-prototype
+        agentic-ai-lab-snapshot-resources-prototype
+        agentic-ai-lab-runtime-volume-ports-resources-prototype)
 
 ;;; Runtime resources are modeled as a first-class POO object so backend
 ;;; profiles can extend concrete slots without reintroducing ad hoc alists.

@@ -315,10 +315,12 @@
           (when (> swallow-cnt 0)
             (add-viol! (string-append "[Rule-4c:silent-exception-swallow] " rel-path
                                       " (count=" (number->string swallow-cnt) ")")))
-          ;; Rule 4e: zero blueprint/progress tags in export clauses
+          ;; Rule 1e & 4e: zero wildcard `(export #t)` and zero blueprint tags in canonical role exports
           (let ((export-forms (filter (lambda (f) (and (pair? f) (eq? (car f) 'export))) forms)))
             (for-each
              (lambda (ef)
+               (when (memq #t (cdr ef))
+                 (add-viol! (string-append "[Rule-1e:canonical-wildcard-export] " rel-path)))
                (let ((syms (collect-export-symbols (cdr ef) '())))
                  (when (any (lambda (s) (identifier-has-blueprint-tag? (symbol->string s))) syms)
                    (add-viol! (string-append "[Rule-4e:blueprint-tag-in-export] " rel-path)))))

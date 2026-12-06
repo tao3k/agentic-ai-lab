@@ -86,6 +86,11 @@
                           "(def (f x) (with-catch (lambda (_e) #f) (lambda () x)))\n" "demo"))
       (check-equal? (has-viol? (.ref r-4c 'violations) "Rule-4c:silent-exception-swallow") #t)
 
+      ;; Rule 1e: wildcard (export #t) in canonical role
+      (def r-1e (audit-ss "modules/demo/func.ss" "func.ss"
+                          "(export #t)\n(def (helper x) x)\n" "demo"))
+      (check-equal? (has-viol? (.ref r-1e 'violations) "Rule-1e:canonical-wildcard-export") #t)
+
       ;; Rule 4e: blueprint tag in export
       (def r-4e (audit-ss "modules/demo/func.ss" "func.ss"
                           "(export Wave4-helper)\n(def (Wave4-helper x) x)\n" "demo"))

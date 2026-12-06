@@ -14,7 +14,12 @@
         :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy
         :tao3k/yuanxu/utilities/final-projection-syntax)
 
-(export #t)
+(export agentic-ai-lab-sandbox-profiles-presentation-kind
+        agentic-ai-lab-sandbox-profile-form
+        agentic-ai-lab-sandbox-profile-tail
+        agentic-ai-lab-sandbox-profile-backend-values
+        agentic-ai-lab-sandbox-profile-list-form
+        agentic-ai-lab-sandbox-profile-config)
 
 ;;; The presentation kind names the shallow, non-executing view used by agents
 ;;; and CLI tooling before any backend descriptor is realized.

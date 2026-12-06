@@ -4,7 +4,12 @@
 
 ;;; Boundary: applies canonical organization bundles to the semantic kernel state.
 ;;; Invariant: transitions retain bundle identity and emit explicit acceptance receipts.
-(export #t)
+(export +agentic-ai-lab-organization-bundle-kernel-state-schema+
+        +agentic-ai-lab-organization-bundle-kernel-receipt-schema+
+        kernel-state
+        agentic-ai-lab-organization-bundle-kernel-open
+        agentic-ai-lab-organization-bundle-kernel-validate
+        agentic-ai-lab-organization-bundle-kernel-advance)
 
 (import (only-in :clan/poo/object .o .ref object?)
         :tao3k/agentic-ai-lab/modules/query/semantic/organization-bundle)

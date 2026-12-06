@@ -4,7 +4,12 @@
 
 ;;; Boundary: compares canonical organization bundles through a shadow-evaluation lane.
 ;;; Invariant: shadow comparison observes divergence without changing accepted state.
-(export #t)
+(export +agentic-ai-lab-organization-shadow-receipt-schema+
+        agentic-ai-lab-organization-shadow-fact
+        agentic-ai-lab-organization-shadow-profile
+        agentic-ai-lab-organization-bundle-shadow-facts
+        agentic-ai-lab-organization-shadow-profile/all
+        agentic-ai-lab-organization-bundle-shadow-compare)
 
 (import (only-in :clan/poo/object .o .ref object?)
         :tao3k/agentic-ai-lab/modules/query/semantic/organization-bundle

@@ -14,7 +14,31 @@
         (only-in :std/encoding/hex hex-encode)
         (only-in :std/list/list every filter find delete-duplicates/hash))
 
-(export #t)
+(export strategy-admit-node
+        strategy-admit-frontier
+        strategy-cas-fingerprint
+        strategy-archive-guard
+        FunflowNode.
+        EffectClass.
+        PureCAS.
+        VerifiedEpistemic.
+        FencedEffect.
+        ExternalSandboxProfile.
+        funflow-admit-external-task-sandbox
+        EffectAdmissionProtocol
+        FunflowEffectMethods
+        admit-node-effect
+        funflow-admit-node-effect
+        funflow-envelope-meet
+        funflow-dag-node
+        funflow-pure-cas-content-key
+        funflow-cas-fingerprint
+        funflow-admit-frontier-with
+        funflow-canonical-sha256
+        canonical-sha256
+        opt-ref
+        node-id-symbol
+        spans-disjoint?)
 
 (.defgeneric (strategy-admit-node strategy node context)
   slot: .admit-node)

@@ -5,7 +5,12 @@
 
 ;;; Boundary: pure value-shape predicates shared by human-audit validation.
 
-(export #t)
+(export loop-human-audit-alist-ref
+        loop-human-audit-member?
+        loop-human-audit-alist?
+        loop-human-audit-list-of?
+        loop-human-audit-state-fact-list?
+        loop-human-audit-governor-contract?)
 
 ;;; Boundary: loop human audit alist ref is the policy-visible edge for loop
 ;;; behavior, keeping validation, lookup, or projection responsibilities
