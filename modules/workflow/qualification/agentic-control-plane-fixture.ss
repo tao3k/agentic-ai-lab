@@ -5,7 +5,8 @@
 
 ;;; Boundary: deterministic AC-10 fixture joining qualified owner identities.
 
-(export #t)
+(export agentic-ai-lab-agentic-control-plane-canonical-fixture
+        agentic-ai-lab-agentic-control-plane-negative-fixtures)
 
 (import (only-in :clan/poo/object .ref object? object<-alist)
         (only-in :std/crypto/digest sha256)

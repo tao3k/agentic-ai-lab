@@ -6,7 +6,7 @@
 ;;; Boundary: verifies existing benchmark receipts against the performance matrix.
 ;;; Invariant: qualification never synthesizes or substitutes measurements.
 
-(export #t)
+(export agentic-ai-lab-performance-matrix-verify)
 
 (import :gerbil/core
         (only-in :clan/poo/object object<-alist object?)
@@ -100,7 +100,7 @@
          (runtime-blocks-value (receipt-blocks runtime-lines))
          (observed (map runtime-block-signature runtime-blocks-value))
          (expected (expected-runtime-signatures))
-         (runtime-lines (receipt-lines runtime-proof-path))
+         (runtime-proof-lines (receipt-lines runtime-proof-path))
          (python-lines (receipt-lines python-proof-path))
          (diagnostics '()))
     (def (reject! code observed-value)
@@ -116,10 +116,10 @@
                                 "lookup-complexity=O(log-n-plus-k)")
                  (line-present? runtime-lines "abi-v1-frozen=false"))
       (reject! 'invalid-runtime-performance-contract runtime-path))
-    (unless (and (proof-profile-complete? runtime-lines)
-                 (line-present? runtime-lines "threshold-status=baseline-only")
-                 (line-present? runtime-lines "allocations-per-item=0")
-                 (line-present? runtime-lines "crossings-per-item=3"))
+    (unless (and (proof-profile-complete? runtime-proof-lines)
+                 (line-present? runtime-proof-lines "threshold-status=baseline-only")
+                 (line-present? runtime-proof-lines "allocations-per-item=0")
+                 (line-present? runtime-proof-lines "crossings-per-item=3"))
       (reject! 'invalid-runtime-proof-baseline runtime-proof-path))
     (unless (and (proof-profile-complete? python-lines)
                  (line-present? python-lines "threshold-status=baseline-only")

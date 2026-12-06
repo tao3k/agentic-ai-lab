@@ -5,7 +5,7 @@
 
 ;;; Boundary: assemble AC-10 release evidence without re-deciding owner results.
 
-(export #t)
+(export agentic-ai-lab-ac10-release-assurance-assemble)
 
 (import (only-in :clan/poo/object .ref object? object<-alist)
         :tao3k/agentic-ai-lab/modules/workflow/contracts/release-assurance-manifest

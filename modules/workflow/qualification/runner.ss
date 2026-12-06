@@ -7,7 +7,16 @@
 ;;; Build execution, scheduling, resource guards, and process receipts are
 ;;; owned by std/make through the native Gerbil build entrypoints.
 
-(export #t)
+(export +agentic-ai-lab-ac10-release-gates+
+        agentic-ai-lab-qualification-gate
+        agentic-ai-lab-qualification-gate-digest
+        agentic-ai-lab-agentic-control-plane-gate-registry
+        agentic-ai-lab-qualification-gate-receipt
+        agentic-ai-lab-qualification-run-receipt
+        find-gate
+        agentic-ai-lab-qualification-verify-run
+        agentic-ai-lab-qualification-run-receipt->alist
+        agentic-ai-lab-qualification-verification-receipt->alist)
 
 (import (only-in :clan/poo/object .o .ref object? object<-alist)
         (only-in :std/crypto/digest sha256)

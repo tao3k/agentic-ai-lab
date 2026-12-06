@@ -86,8 +86,7 @@
                           "(def (f x) (with-catch (lambda (_e) #f) (lambda () x)))\n" "demo"))
       (check-equal? (has-viol? (.ref r-4c 'violations) "Rule-4c:silent-exception-swallow") #t)
 
-      ;; Rule 1e: wildcard (export #t) rejected in canonical AND non-canonical library modules,
-      ;; while configured qualification harnesses remain exempt
+      ;; Rule 1e: wildcard (export #t) rejected across ALL module files (zero exemptions)
       (def r-1e-canon (audit-ss "modules/demo/func.ss" "func.ss"
                                 "(export #t)\n(def (helper x) x)\n" "demo"))
       (check-equal? (has-viol? (.ref r-1e-canon 'violations) "Rule-1e:library-wildcard-export") #t)
@@ -96,7 +95,7 @@
       (check-equal? (has-viol? (.ref r-1e-lib 'violations) "Rule-1e:library-wildcard-export") #t)
       (def r-1e-qual (audit-ss "modules/workflow/qualification/fixture.ss" "fixture.ss"
                                "(export #t)\n(def (helper x) x)\n" #f))
-      (check-equal? (has-viol? (.ref r-1e-qual 'violations) "Rule-1e:library-wildcard-export") #f)
+      (check-equal? (has-viol? (.ref r-1e-qual 'violations) "Rule-1e:library-wildcard-export") #t)
 
       ;; Rule 4e: blueprint tag in export
       (def r-4e (audit-ss "modules/demo/func.ss" "func.ss"

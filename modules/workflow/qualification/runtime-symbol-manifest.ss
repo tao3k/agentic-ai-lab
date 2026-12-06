@@ -9,7 +9,13 @@ prelude: :gerbil/polydactyl
 ;;; Boundary: Scheme owns JSON runtime-symbol manifest validation.
 ;;; Invariant: shell collection supplies nm facts but cannot decide manifest validity.
 
-(export #t)
+(export +agentic-ai-lab-runtime-symbol-manifest-schema+
+        +agentic-ai-lab-runtime-symbol-manifest-version+
+        agentic-ai-lab-runtime-symbol-manifest-prototype
+        agentic-ai-lab-runtime-symbol-manifest-receipt-prototype
+        agentic-ai-lab-runtime-symbol-manifest-read
+        agentic-ai-lab-runtime-symbol-manifest-read-file
+        agentic-ai-lab-runtime-symbol-manifest-verify)
 
 (import (only-in :clan/poo/object .cc .def .ref object?)
         (only-in :std/list/walist PureAList? walist->list)

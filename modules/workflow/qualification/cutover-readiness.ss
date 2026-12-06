@@ -6,7 +6,26 @@
 ;;; Boundary: AC-11 preflight verifies supplied cutover evidence.
 ;;; Invariant: readiness checks cannot authorize or execute cutover.
 
-(export #t)
+(export +agentic-ai-lab-cutover-readiness-input-kind+
+        +agentic-ai-lab-cutover-readiness-receipt-kind+
+        +agentic-ai-lab-cutover-required-legacy-guards+
+        agentic-ai-lab-cutover-readiness-input?
+        agentic-ai-lab-cutover-readiness-source-revision
+        agentic-ai-lab-cutover-readiness-ac10-source-revision
+        agentic-ai-lab-cutover-readiness-ac10-manifest-digest
+        agentic-ai-lab-cutover-readiness-symbol-source-revision
+        agentic-ai-lab-cutover-readiness-symbol-receipt
+        agentic-ai-lab-cutover-readiness-version-source-revision
+        agentic-ai-lab-cutover-readiness-version-receipt
+        agentic-ai-lab-cutover-readiness-legacy-guards
+        agentic-ai-lab-cutover-readiness-external-blocker
+        agentic-ai-lab-cutover-readiness-decision-required?
+        agentic-ai-lab-cutover-readiness-abi-v1-frozen?
+        agentic-ai-lab-cutover-readiness-deletion-authorized?
+        agentic-ai-lab-cutover-legacy-guard
+        agentic-ai-lab-cutover-external-blocker
+        agentic-ai-lab-cutover-readiness-input
+        agentic-ai-lab-cutover-readiness-verify)
 
 (import (only-in :clan/poo/object .ref object<-alist)
         :tao3k/yuanxu/object/role-syntax

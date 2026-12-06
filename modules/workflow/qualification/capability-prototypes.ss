@@ -5,9 +5,31 @@
 
 ;;; Boundary: orthogonal POO capabilities for qualification object families.
 
-(export #t)
+(export +agentic-ai-lab-versioned-capability-slots+
+        +agentic-ai-lab-revision-bound-capability-slots+
+        +agentic-ai-lab-owner-bound-capability-slots+
+        +agentic-ai-lab-evidence-bound-capability-slots+
+        +agentic-ai-lab-decision-state-capability-slots+
+        agentic-ai-lab-versioned-capability-prototype
+        agentic-ai-lab-revision-bound-capability-prototype
+        agentic-ai-lab-owner-bound-capability-prototype
+        agentic-ai-lab-evidence-bound-capability-prototype
+        agentic-ai-lab-decision-state-capability-prototype
+        agentic-ai-lab-versioned-capability
+        agentic-ai-lab-revision-bound-capability
+        agentic-ai-lab-owner-bound-capability
+        agentic-ai-lab-evidence-bound-capability
+        agentic-ai-lab-decision-state-capability
+        agentic-ai-lab-versioned-capability-valid?
+        agentic-ai-lab-revision-bound-capability-valid?
+        agentic-ai-lab-owner-bound-capability-valid?
+        agentic-ai-lab-evidence-bound-capability-valid?
+        agentic-ai-lab-decision-state-capability-valid?
+        agentic-ai-lab-qualification-capabilities-valid?
+        agentic-ai-lab-qualification-capability-composition-diagnostics
+        agentic-ai-lab-qualification-capability-composition-assert!)
 
-(import (only-in :clan/poo/object .ref)
+(import (only-in :clan/poo/object .ref .slot? object?)
         :tao3k/yuanxu/object/role-syntax
         (only-in :std/list/list fold fold-right))
 
@@ -95,8 +117,9 @@
    (supers agentic-ai-lab-decision-state-capability-prototype)))
 
 (def (qualification-capability-slot/default value (slot : :symbol) default)
-  (with-catch (lambda (_failure) default)
-              (lambda () (.ref value slot))))
+  (if (and (object? value) (.slot? value slot))
+    (.ref value slot)
+    default))
 
 (def (agentic-ai-lab-versioned-capability-valid? value) => :boolean
   (if (and (qualification-capability-slot/default

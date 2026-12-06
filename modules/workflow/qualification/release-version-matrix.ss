@@ -5,7 +5,22 @@
 
 ;;; Boundary: bind qualified version owners without freezing ABI v1.
 
-(export #t)
+(export +agentic-ai-lab-release-version-matrix-kind+
+        +agentic-ai-lab-release-version-matrix-receipt-kind+
+        +agentic-ai-lab-ac11-qualified-proof-vector-version+
+        +agentic-ai-lab-ac11-qualified-proof-schema-fingerprint+
+        +agentic-ai-lab-ac11-qualified-proof-vector-domain+
+        +agentic-ai-lab-ac11-qualified-proof-theorem-set-domain+
+        agentic-ai-lab-release-version-matrix?
+        agentic-ai-lab-release-version-matrix-bundle-schema
+        agentic-ai-lab-release-version-matrix-runtime-abi
+        agentic-ai-lab-release-version-matrix-proof-vector
+        agentic-ai-lab-release-version-matrix-assurance-schema
+        agentic-ai-lab-release-version-matrix-owner-artifacts
+        agentic-ai-lab-release-version-matrix-abi-v1-frozen?
+        agentic-ai-lab-release-version-matrix
+        agentic-ai-lab-ac11-current-release-version-matrix
+        agentic-ai-lab-ac11-release-version-matrix-verify)
 
 (import (only-in :clan/poo/object .ref object? object<-alist)
         :tao3k/yuanxu/object/role-syntax
