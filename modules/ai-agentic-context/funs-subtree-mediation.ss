@@ -17,10 +17,8 @@
                  agentic-ai-lab-strict-mediation-result-receipt)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
                  org-scan-contract-and-import-signals)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
-                 org-source-element-graph)
         "types.ss" "prototypes.ss" "funs-scope.ss" "funs-org-properties.ss"
-        "funs-governance-graph.ss" "org-contract/elements.ss" "org-contract/imports.ss")
+        "funs-governance-graph.ss" "org-contract/elements.ss" "org-contract/inline-rules.ss")
 (export agentic-ai-lab-ai-agentic-context-org-subtree-digest
         agentic-ai-lab-ai-agentic-context-subtree-mediation-init
         agentic-ai-lab-ai-agentic-context-subtree-issue-token
@@ -242,8 +240,8 @@
                                                                       next-source-text next-bytes next-prop-entries #t))
                          (inline-passed?
                           (if has-inline-contract?
-                            (.ref (evaluate-org-document-contracts
-                                   source-id (org-source-element-graph next-source-text) '() #f #t)
+                            (.ref (evaluate-org-document-rules
+                                   source-id next-source-text '() #f #t)
                                   'passed?)
                             #t)))
                     (if (not inline-passed?)

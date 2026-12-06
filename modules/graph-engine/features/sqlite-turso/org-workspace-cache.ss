@@ -10,10 +10,10 @@
         (only-in :tao3k/yuanxu/ops/progress current-execution-progress-check)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-scope
                  agentic-ai-lab-ai-agentic-context-digest)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
-                 org-import-graph?
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/layers
+                 org-context-layer-graph?
                  org-contract-memo-stats)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/import-runtime
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/workspace-runtime
                  read-confined-workspace-org-digest)
         (only-in "../../org-fleet-coordinator.ss" compute-org-document-digest)
         (only-in "../../org-context-session.ss" org-context-session?))
@@ -79,12 +79,10 @@
 (def (session-ordered-file-digests sess)
   (using (sess :~ org-context-session?)
     (let (ig (.ref sess 'import-graph))
-    (if (org-import-graph? ig)
-      (map (lambda (c)
-             (let (p (.ref c 'identity))
-               (cons p (compute-org-document-digest p (.ref c 'source)))))
-           (.ref ig 'ordered-cuts))
-      (list (cons (.ref sess 'entry-path) (.ref sess 'entry-doc-digest)))))))
+      (if (and (org-context-layer-graph? ig)
+               (pair? (.ref ig 'ordered-file-digests)))
+        (.ref ig 'ordered-file-digests)
+        (list (cons (.ref sess 'entry-path) (.ref sess 'entry-doc-digest)))))))
 
 (def (workspace-root-real-dir-or-false (ws : :string))
   (with-catch
@@ -199,7 +197,7 @@
             n))))))
 
 (def (org-workspace-session-cache-stats cache)
-  (let ((memo-al (org-contract-memo-stats))
+  (let ((memo (org-contract-memo-stats))
         (valid? (org-workspace-cache-state? cache)))
     (list->hash-table
      (list (cons "ok" #t)
@@ -209,10 +207,10 @@
            (cons "compiled_hits" (if valid? (org-workspace-cache-state-compiled-hits cache) 0))
            (cons "misses" (if valid? (org-workspace-cache-state-misses cache) 0))
            (cons "evictions" (if valid? (org-workspace-cache-state-evictions cache) 0))
-           (cons "file_memo_entries" (cdr (assq 'file-memo-entries memo-al)))
-           (cons "unit_memo_entries" (cdr (assq 'unit-memo-entries memo-al)))
-           (cons "unit_memo_hits" (cdr (assq 'unit-memo-hits memo-al)))
-           (cons "unit_memo_misses" (cdr (assq 'unit-memo-misses memo-al)))
+           (cons "file_memo_entries" (.ref memo 'file-memo-entries))
+           (cons "unit_memo_entries" (.ref memo 'unit-memo-entries))
+           (cons "unit_memo_hits" (.ref memo 'unit-memo-hits))
+           (cons "unit_memo_misses" (.ref memo 'unit-memo-misses))
            (cons "action_authorized" #f)))))
 
 (def (session-cache-store! cache (workspace-root : :string) (sess :~ org-context-session?)

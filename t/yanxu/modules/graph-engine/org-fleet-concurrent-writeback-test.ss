@@ -19,9 +19,11 @@
                  org-edit-set-checkbox
                  org-edit-upsert-properties
                  org-edit-append-section)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/layers
+                 make-org-context-layer
+                 extend-org-context-layer
                  make-memory-org-source-resolver
-                 resolve-org-import-graph)
+                 resolve-org-context-layers)
         (only-in :tao3k/agentic-ai-lab/modules/graph-engine/obligation-graph
                  make-obligation
                  make-obligation-graph
@@ -146,7 +148,6 @@
    ":CONTRACT_REVISION: 1\n"
    ":PROJECT_ID: agentic-ai-lab\n"
    ":FLEET_ID: fleet-alpha\n"
-   ":CONTRACT_FILE: ../policies/fleet-contract.org\n"
    ":END:\n"
    "#+title: Multi-Worktree Fleet Mission\n\n"
    "* TODO Backend Subsystem\n"
@@ -208,7 +209,6 @@
    ":CONTRACT_REVISION: 1\n"
    ":PROJECT_ID: agentic-ai-lab\n"
    ":FLEET_ID: fleet-lease\n"
-   ":CONTRACT_FILE: ../policies/fleet-contract.org\n"
    ":END:\n"
    "#+title: Leased Multi-Worktree Mission\n\n"
    "* TODO Backend Subsystem\n"
@@ -236,6 +236,15 @@
    ":END:\n"
    "- [ ] Verify leased child item\n"))
 
+(def fleet-policy-layer
+  (make-org-context-layer "policies/fleet-contract" role: 'policy source-path: "policies/fleet-contract.org"))
+
+(def fleet-mission-layer
+  (extend-org-context-layer fleet-policy-layer "work/fleet-mission" source-path: "work/fleet-mission.org"))
+
+(def leased-mission-layer
+  (extend-org-context-layer fleet-policy-layer "work/leased-mission" source-path: "work/leased-mission.org"))
+
 (def graph-engine-org-fleet-concurrent-writeback-test
   (test-suite "Stage 4: Multi-Actor Concurrent Org Writeback, ASCENT Overlap/Lease Algebra & Import-Epoch Consistency"
 
@@ -243,8 +252,8 @@
       (let* ((resolver (make-memory-org-source-resolver
                         (list (cons "policies/fleet-contract.org" fleet-contract-org)
                               (cons "work/fleet-mission.org" fleet-mission-org))))
-             (ig (resolve-org-import-graph "work/fleet-mission.org" resolver))
-             (imp-dig (.ref ig 'import-digest))
+             (ig (resolve-org-context-layers fleet-mission-layer resolver))
+             (imp-dig (.ref ig 'layer-digest))
              (doc-dig (compute-org-document-digest "work/fleet-mission.org" fleet-mission-org))
              (actor-be (make-fleet-actor "task-be" "wt/backend"))
              (actor-fe (make-fleet-actor "task-fe" "wt/frontend"))
@@ -276,11 +285,13 @@
                       "work/fleet-mission.org" fleet-mission-org (list prop-be prop-fe)
                       live-actors: (list actor-be actor-fe)
                       source-resolver: resolver
+                      context-layer: fleet-mission-layer
                       live-import-digest: imp-dig))
              (rec-ba (reconcile-concurrent-org-writebacks
                       "work/fleet-mission.org" fleet-mission-org (list prop-fe prop-be)
                       live-actors: (list actor-be actor-fe)
                       source-resolver: resolver
+                      context-layer: fleet-mission-layer
                       live-import-digest: imp-dig))
              (next-txt (.ref rec-ab 'next-org-text))
              (handoff (.ref rec-ab 'marlin-handoff))
@@ -326,8 +337,8 @@
       (let* ((resolver (make-memory-org-source-resolver
                         (list (cons "policies/fleet-contract.org" fleet-contract-org)
                               (cons "work/fleet-mission.org" fleet-mission-org))))
-             (ig (resolve-org-import-graph "work/fleet-mission.org" resolver))
-             (imp-dig (.ref ig 'import-digest))
+             (ig (resolve-org-context-layers fleet-mission-layer resolver))
+             (imp-dig (.ref ig 'layer-digest))
              (doc-dig (compute-org-document-digest "work/fleet-mission.org" fleet-mission-org))
              (hier (extract-org-anchor-hierarchy fleet-mission-org))
              (actor-a (make-fleet-actor "task-a" "wt/a"))
@@ -344,7 +355,7 @@
              (rec-same (reconcile-concurrent-org-writebacks
                         "work/fleet-mission.org" fleet-mission-org (list p-same-a p-same-b)
                         live-actors: (list actor-a actor-b)
-                        source-resolver: resolver live-import-digest: imp-dig))
+                        source-resolver: resolver context-layer: fleet-mission-layer live-import-digest: imp-dig))
              ;; 2b. 3-level ancestor/descendant overlap (sec-backend contains sec-backend-db contains sec-backend-db-mig!)
              (p-anc (make-org-worktree-writeback-proposal
                      "agent/a" "task-a" "wt/a" 1 "work/fleet-mission.org" doc-dig
@@ -357,7 +368,7 @@
              (rec-tree (reconcile-concurrent-org-writebacks
                         "work/fleet-mission.org" fleet-mission-org (list p-anc p-desc)
                         live-actors: (list actor-a actor-b)
-                        source-resolver: resolver live-import-digest: imp-dig))
+                        source-resolver: resolver context-layer: fleet-mission-layer live-import-digest: imp-dig))
              ;; 2c. Level-2 append-section nesting hazard colliding with edit to last section (`sec-frontend-ui`)
              (p-last-edit (make-org-worktree-writeback-proposal
                            "agent/a" "task-a" "wt/a" 1 "work/fleet-mission.org" doc-dig
@@ -376,7 +387,7 @@
              (rec-nest (reconcile-concurrent-org-writebacks
                         "work/fleet-mission.org" fleet-mission-org (list p-last-edit p-lvl2-append)
                         live-actors: (list actor-a actor-b)
-                        source-resolver: resolver live-import-digest: imp-dig))
+                        source-resolver: resolver context-layer: fleet-mission-layer live-import-digest: imp-dig))
              ;; 2d. Same actor-id submitting two racing tasks on the same anchor!
              (p-race-1 (make-org-worktree-writeback-proposal
                         "agent/same" "task-a" "wt/a" 1 "work/fleet-mission.org" doc-dig
@@ -389,7 +400,7 @@
              (rec-race (reconcile-concurrent-org-writebacks
                         "work/fleet-mission.org" fleet-mission-org (list p-race-1 p-race-2)
                         live-actors: (list actor-a actor-b)
-                        source-resolver: resolver live-import-digest: imp-dig)))
+                        source-resolver: resolver context-layer: fleet-mission-layer live-import-digest: imp-dig)))
         ;; Verify exact Orgize span parent edges extracted
         (check (and (member '("sec-backend" . "sec-backend-db") (.ref hier 'parent-edges)) #t) => #t)
         (check (and (member '("sec-backend-db" . "sec-backend-db-mig") (.ref hier 'parent-edges)) #t) => #t)
@@ -413,8 +424,8 @@
       (let* ((resolver (make-memory-org-source-resolver
                         (list (cons "policies/fleet-contract.org" fleet-contract-org)
                               (cons "work/leased-mission.org" leased-mission-org))))
-             (ig (resolve-org-import-graph "work/leased-mission.org" resolver))
-             (imp-dig (.ref ig 'import-digest))
+             (ig (resolve-org-context-layers leased-mission-layer resolver))
+             (imp-dig (.ref ig 'layer-digest))
              (doc-dig (compute-org-document-digest "work/leased-mission.org" leased-mission-org))
              (leases-active (extract-org-active-leases leased-mission-org 150))
              (leases-expired (extract-org-active-leases leased-mission-org 250))
@@ -434,17 +445,17 @@
              (rec-foreign-blocked (reconcile-concurrent-org-writebacks
                                    "work/leased-mission.org" leased-mission-org (list prop-foreign)
                                    live-actors: (list actor-foreign)
-                                   source-resolver: resolver live-import-digest: imp-dig now: 150))
+                                   source-resolver: resolver context-layer: leased-mission-layer live-import-digest: imp-dig now: 150))
              ;; Active lease at now=150 allows legitimate owner!
              (rec-owner-ok (reconcile-concurrent-org-writebacks
                             "work/leased-mission.org" leased-mission-org (list prop-owner)
                             live-actors: (list actor-owner)
-                            source-resolver: resolver live-import-digest: imp-dig now: 150))
+                            source-resolver: resolver context-layer: leased-mission-layer live-import-digest: imp-dig now: 150))
              ;; Expired lease at now=250 admits foreign actor!
              (rec-expired-ok (reconcile-concurrent-org-writebacks
                               "work/leased-mission.org" leased-mission-org (list prop-foreign)
                               live-actors: (list actor-foreign)
-                              source-resolver: resolver live-import-digest: imp-dig now: 250)))
+                              source-resolver: resolver context-layer: leased-mission-layer live-import-digest: imp-dig now: 250)))
         (check (length leases-active) => 1)
         (check (length leases-expired) => 0)
         (check (.ref rec-foreign-blocked 'accepted?) => #f)
@@ -457,8 +468,8 @@
       (let* ((resolver (make-memory-org-source-resolver
                         (list (cons "policies/fleet-contract.org" fleet-contract-org)
                               (cons "work/fleet-mission.org" fleet-mission-org))))
-             (ig (resolve-org-import-graph "work/fleet-mission.org" resolver))
-             (imp-dig (.ref ig 'import-digest))
+             (ig (resolve-org-context-layers fleet-mission-layer resolver))
+             (imp-dig (.ref ig 'layer-digest))
              (doc-dig (compute-org-document-digest "work/fleet-mission.org" fleet-mission-org))
              ;; Mid-flight C4 trunk steering bumps fencing-epoch 1 -> 2
              (actor0 (make-fleet-actor "task-be" "wt/backend"))
@@ -475,7 +486,7 @@
              (r-stale-ep (reconcile-concurrent-org-writebacks
                           "work/fleet-mission.org" fleet-mission-org (list p-stale-ep)
                           live-actors: (list actor-pivoted)
-                          source-resolver: resolver live-import-digest: imp-dig))
+                          source-resolver: resolver context-layer: fleet-mission-layer live-import-digest: imp-dig))
              ;; 4b. Worktree mismatch
              (p-bad-wt (make-org-worktree-writeback-proposal
                         "agent/be" "task-be" "wt/rogue" 2
@@ -485,7 +496,7 @@
              (r-bad-wt (reconcile-concurrent-org-writebacks
                         "work/fleet-mission.org" fleet-mission-org (list p-bad-wt)
                         live-actors: (list actor-pivoted)
-                        source-resolver: resolver live-import-digest: imp-dig))
+                        source-resolver: resolver context-layer: fleet-mission-layer live-import-digest: imp-dig))
              ;; 4c. Detached actor forbidden
              (p-det (make-org-worktree-writeback-proposal
                      "agent/det" "task-det" "main" 1
@@ -495,7 +506,7 @@
              (r-det (reconcile-concurrent-org-writebacks
                      "work/fleet-mission.org" fleet-mission-org (list p-det)
                      live-actors: (list actor-detached)
-                     source-resolver: resolver live-import-digest: imp-dig))
+                     source-resolver: resolver context-layer: fleet-mission-layer live-import-digest: imp-dig))
              ;; 4d. Stale cross-file OrgImportGraph digest
              (p-stale-imp (make-org-worktree-writeback-proposal
                            "agent/be" "task-be" "wt/backend" 2
@@ -505,7 +516,7 @@
              (r-stale-imp (reconcile-concurrent-org-writebacks
                            "work/fleet-mission.org" fleet-mission-org (list p-stale-imp)
                            live-actors: (list actor-pivoted)
-                           source-resolver: resolver live-import-digest: imp-dig))
+                           source-resolver: resolver context-layer: fleet-mission-layer live-import-digest: imp-dig))
              ;; 4e. Authority escalation above max-proposer-role
              (p-esc (make-org-worktree-writeback-proposal
                      "agent/be" "task-be" "wt/backend" 2
@@ -516,7 +527,7 @@
              (r-esc (reconcile-concurrent-org-writebacks
                      "work/fleet-mission.org" fleet-mission-org (list p-esc)
                      live-actors: (list actor-pivoted)
-                     source-resolver: resolver live-import-digest: imp-dig
+                     source-resolver: resolver context-layer: fleet-mission-layer live-import-digest: imp-dig
                      max-proposer-role: 'observed-fact))
              ;; 4f. Premature DONE forgery during multi-actor rebase -> atomic rejection!
              (actor-fe (make-fleet-actor "task-fe" "wt/frontend"))
@@ -534,7 +545,7 @@
              (r-forge (reconcile-concurrent-org-writebacks
                        "work/fleet-mission.org" fleet-mission-org (list p-ok-fe p-forge-done)
                        live-actors: (list actor-pivoted actor-fe)
-                       source-resolver: resolver live-import-digest: imp-dig)))
+                       source-resolver: resolver context-layer: fleet-mission-layer live-import-digest: imp-dig)))
         (check (.ref r-stale-ep 'accepted?) => #f)
         (check (.ref r-stale-ep 'reason) => 'stale-fencing-epoch)
         (check (.ref r-bad-wt 'accepted?) => #f)
@@ -562,23 +573,19 @@
              (mid-rules
               (string-append
                ":PROPERTIES:\n:ID: mid-rules-root\n:CONTRACT_ID: context.governance.rules.v1\n"
-               ":CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n"
-               ":CONTRACT_FILE: ../policies/base-contract.org\n:END:\n#+title: Mid Rules\n"))
+               ":CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n:END:\n#+title: Mid Rules\n"))
              (svc-a-org
               (string-append
                ":PROPERTIES:\n:ID: svc-a-root\n:CONTRACT_ID: context.governance.rules.v1\n"
-               ":CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n"
-               ":IMPORT_ORG: ../shared/mid-rules.org\n:END:\n#+title: Service A\n"))
+               ":CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n:END:\n#+title: Service A\n"))
              (svc-b-org
               (string-append
                ":PROPERTIES:\n:ID: svc-b-root\n:CONTRACT_ID: context.governance.rules.v1\n"
-               ":CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n"
-               ":CONTRACT_FILE: ../policies/base-contract.org\n:END:\n#+title: Service B\n"))
+               ":CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n:END:\n#+title: Service B\n"))
              (indep-org
               (string-append
                ":PROPERTIES:\n:ID: indep-root\n:CONTRACT_ID: context.governance.rules.v1\n"
-               ":CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n"
-               ":CONTRACT_FILE: ../policies/other-contract.org\n:END:\n#+title: Independent\n"))
+               ":CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n:END:\n#+title: Independent\n"))
              (resolver (make-memory-org-source-resolver
                         (list (cons "policies/base-contract.org" base-policy)
                               (cons "policies/other-contract.org" other-policy)
@@ -586,9 +593,15 @@
                               (cons "work/svc-a.org" svc-a-org)
                               (cons "work/svc-b.org" svc-b-org)
                               (cons "work/indep.org" indep-org))))
-             (ig-a (resolve-org-import-graph "work/svc-a.org" resolver))
-             (ig-b (resolve-org-import-graph "work/svc-b.org" resolver))
-             (ig-i (resolve-org-import-graph "work/indep.org" resolver))
+             (l-base (make-org-context-layer "policies/base-contract" role: 'policy source-path: "policies/base-contract.org"))
+             (l-other (make-org-context-layer "policies/other-contract" role: 'policy source-path: "policies/other-contract.org"))
+             (l-mid (extend-org-context-layer l-base "shared/mid-rules" source-path: "shared/mid-rules.org"))
+             (l-svc-a (extend-org-context-layer l-mid "work/svc-a" source-path: "work/svc-a.org"))
+             (l-svc-b (extend-org-context-layer l-base "work/svc-b" source-path: "work/svc-b.org"))
+             (l-indep (extend-org-context-layer l-other "work/indep" source-path: "work/indep.org"))
+             (ig-a (resolve-org-context-layers l-svc-a resolver))
+             (ig-b (resolve-org-context-layers l-svc-b resolver))
+             (ig-i (resolve-org-context-layers l-indep resolver))
              (inv-rep (propagate-upstream-org-change
                        (list (.o (actor-id := "agent/svc-a") (task-id := "t-a")
                                  (apex-obligation-id := "ob-a") (import-graph := ig-a))

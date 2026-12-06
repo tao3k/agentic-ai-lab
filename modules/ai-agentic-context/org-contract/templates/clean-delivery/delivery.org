@@ -3,7 +3,6 @@
 :CONTRACT_ID: context.org.v1
 :CONTRACT_REVISION: 1
 :PROJECT_ID: agentic-ai-lab
-:CONTRACT_FILE: ./template-contract.org
 :END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later

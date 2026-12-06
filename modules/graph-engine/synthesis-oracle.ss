@@ -33,7 +33,7 @@
                  agentic-ai-lab-ai-agentic-context-trust-role?)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
                  DefaultOrgContractCatalog)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/paths
                  normalize-confined-org-path)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-assembly-pipeline
                  agentic-ai-lab-ai-agentic-context-assemble-governed-turn)
@@ -127,6 +127,7 @@
       before-org-text
       edit-ops
       source-resolver: (source-resolver #f)
+      context-layer: (context-layer #f)
       catalog: (catalog DefaultOrgContractCatalog)
       proposer-role: (proposer-role 'model-proposal)
       generation: (generation 1)
@@ -149,6 +150,7 @@
         (before-org-text)
         (edit-ops)
         (source-resolver)
+        (context-layer)
         (catalog)
         (proposer-role)
         (generation)
@@ -206,6 +208,7 @@
       expected-source-path: (expected-source-path #f)
       expected-before-org-text: (expected-before-org-text #f)
       authoritative-source-resolver: (authoritative-source-resolver #f)
+      authoritative-context-layer: (authoritative-context-layer #f)
       authoritative-catalog: (authoritative-catalog #f)
       authoritative-extra-contracts: (authoritative-extra-contracts '()))
   (using ((max-branches : :fixnum)
@@ -300,6 +303,8 @@
                                edit-ops
                                source-resolver: (or authoritative-source-resolver
                                                     (opt-ref proposal 'source-resolver #f))
+                               context-layer: (or authoritative-context-layer
+                                                  (opt-ref proposal 'context-layer #f))
                                catalog: (or authoritative-catalog
                                             (opt-ref proposal 'catalog DefaultOrgContractCatalog))
                                proposer-role: req-role
@@ -534,6 +539,7 @@
                    expected-source-path: (and context-spec (opt-ref context-spec 'source-path #f))
                    expected-before-org-text: (and context-spec (opt-ref context-spec 'org-text #f))
                    authoritative-source-resolver: (and context-spec (opt-ref context-spec 'source-resolver #f))
+                   authoritative-context-layer: (and context-spec (opt-ref context-spec 'context-layer #f))
                    authoritative-catalog: (and context-spec (opt-ref context-spec 'catalog #f))
                    authoritative-extra-contracts: (if context-spec
                                                     (opt-ref context-spec 'extra-contract-definitions '())

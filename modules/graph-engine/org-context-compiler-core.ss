@@ -17,12 +17,8 @@
                  relational-prepare-queries relational-open-session
                  relational-session-prepare-replacements
                  relational-session-prepare-transaction)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
-                 org-scan-contract-and-import-signals)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-projection-scan
                  org-scan-projection-document)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
-                 org-source-element-graph)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
                  agentic-ai-lab-ai-agentic-context-org-element-graph-shape?
                  agentic-ai-lab-ai-agentic-context-progressive-rule-config-shape?
@@ -33,13 +29,12 @@
                  agentic-ai-lab-ai-agentic-context-digest)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
                  context-org-source context-org-source/scanned DefaultOrgContractCatalog)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
-                 org-import-graph?
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/layers
+                 org-context-layer?
+                 org-context-layer-graph?
                  normalize-confined-org-path
-                 extract-org-import-refs
-                 extract-org-import-refs-from-signals
-                 evaluate-org-document-contracts
-                 resolve-org-import-graph)
+                 evaluate-org-document-rules
+                 resolve-org-context-layers)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-org-elements-gql
                  agentic-ai-lab-ai-agentic-context-org-element-graph)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-org-progressive-rules
@@ -226,23 +221,16 @@
 
 
 (def (confirm-inline-contracts! (source-path : :string) (text : :string) (extra-defs : :list))
-  (let-values (((_bytes _props _imports has-inline-contract? has-contract-ref?)
-                (if (null? extra-defs)
-                  (org-scan-contract-and-import-signals text)
-                  (values #f '() '() #t #t))))
-    (if (and (null? extra-defs) (not has-inline-contract?) (not has-contract-ref?))
-      #t
-      (let* ((view (org-source-element-graph text))
-             (eval-res (evaluate-org-document-contracts source-path view extra-defs #t)))
-        (unless (.ref eval-res 'passed?)
-          (error "Org Contract verification failed"
-                 source-path
-                 (map (lambda (f)
-                        (list (.ref f 'contract-id)
-                              (.ref f 'assertion-id)
-                              (.ref f 'message)))
-                      (.ref eval-res 'failures))))
-        view))))
+  (let ((eval-res (evaluate-org-document-rules source-path text extra-defs #t #t)))
+    (unless (.ref eval-res 'passed?)
+      (error "Org Contract verification failed"
+             source-path
+             (map (lambda (f)
+                    (list (.ref f 'contract-id)
+                          (.ref f 'assertion-id)
+                          (.ref f 'message)))
+                  (.ref eval-res 'failures))))
+    eval-res))
 
 (def (make-overlay-source-resolver (canonical-entry : :string) (entry-text : :string) base-resolver) => :procedure
   (lambda (path)
@@ -251,20 +239,31 @@
        ((equal? norm canonical-entry) entry-text)
        ((procedure? base-resolver) (base-resolver norm))
        (else
-        (error "Org document declares file import but no source-resolver was supplied"
+        (error "OrgContextLayer requires a source-resolver for external layer source"
                canonical-entry norm))))))
 
 (def (admit-org-element-graph org-input graph-id source-id generation catalog source-resolver extra-contract-definitions)
   (using ((graph-id : :string) (source-id : :string) (generation : :fixnum) (extra-contract-definitions : :list))
     (cond
-   ((org-import-graph? org-input)
+   ((org-context-layer-graph? org-input)
     (unless (.ref org-input 'contracts-passed?)
-      (error "OrgImportGraph did not pass contract confirmation" (.ref org-input 'entry-path)))
+      (error "OrgContextLayerGraph did not pass contract confirmation" (.ref org-input 'entry-path)))
     (values
      (agentic-ai-lab-ai-agentic-context-org-element-graph
       (string->symbol (string-append "org-ctx/" graph-id))
-      (.ref org-input 'ordered-cuts) #t)
+      (.ref org-input 'ordered-cuts) #t 0 (.ref org-input 'prescanned-docs))
      org-input))
+   ((org-context-layer? org-input)
+    (let ((lg (resolve-org-context-layers
+               org-input source-resolver
+               catalog: catalog
+               generation: generation
+               extra-rules: extra-contract-definitions)))
+      (values
+       (agentic-ai-lab-ai-agentic-context-org-element-graph
+        (string->symbol (string-append "org-ctx/" graph-id))
+        (.ref lg 'ordered-cuts) #t 0 (.ref lg 'prescanned-docs))
+       lg)))
    ((agentic-ai-lab-ai-agentic-context-org-element-graph-shape? org-input)
     (for-each
      (lambda (pair)
@@ -282,44 +281,27 @@
       org-input #t)
      #f))
    ((string? org-input)
-    (if (procedure? source-resolver)
-      (let* ((canonical-entry (normalize-confined-org-path "" source-id))
-             (overlay (make-overlay-source-resolver canonical-entry org-input source-resolver))
-             (ig (resolve-org-import-graph
-                  canonical-entry overlay
-                  catalog: catalog
-                  generation: generation
-                  extra-contract-definitions: extra-contract-definitions)))
-        (values
-         (agentic-ai-lab-ai-agentic-context-org-element-graph
-          (string->symbol (string-append "org-ctx/" graph-id))
-          (.ref ig 'ordered-cuts) #t)
-         ig))
-      ;; Standalone single Org text: single-pass native projection+contract+import scan
-      ;; shared across `context-org-source/scanned` and `org-element-graph` (ZERO double-parse!).
-      ;; Fail-Closed if the document declares external imports without a resolver.
-      (let* ((scanned (org-scan-projection-document org-input))
-             (bytes (.ref scanned 'bytes))
-             (prop-entries (.ref scanned 'prop-entries))
-             (import-items (.ref scanned 'import-items))
-             (has-inline-contract? (.ref scanned 'has-inline-contract?))
-             (has-contract-ref? (.ref scanned 'has-contract-ref?))
-             (cut (context-org-source/scanned source-id generation org-input bytes prop-entries #t catalog))
-             (_ (when (or has-inline-contract? has-contract-ref? (pair? extra-contract-definitions))
-                  (confirm-inline-contracts! source-id org-input extra-contract-definitions)))
-             (refs (extract-org-import-refs-from-signals source-id import-items))
-             (prescanned (make-hash-table)))
-        (when (pair? refs)
-          (error "Org document declares file imports but no source-resolver was supplied"
-                 source-id (map (lambda (r) (.ref r 'target-path)) refs)))
-        (hash-put! prescanned source-id scanned)
-        (values
-         (agentic-ai-lab-ai-agentic-context-org-element-graph
-          (string->symbol (string-append "org-ctx/" graph-id))
-          (list cut) #t 0 prescanned)
-         #f))))
+    ;; Standalone single Org text: single-pass native projection scan shared
+    ;; across `context-org-source/scanned` and `org-element-graph`, plus
+    ;; converged POO inline `:org-contract` evaluation (ZERO double-parse!).
+    (let* ((canonical-entry (normalize-confined-org-path "" source-id))
+           (scanned (org-scan-projection-document org-input))
+           (bytes (.ref scanned 'bytes))
+           (prop-entries (.ref scanned 'prop-entries))
+           (has-inline-contract? (.ref scanned 'has-inline-contract?))
+           (has-contract-ref? (.ref scanned 'has-contract-ref?))
+           (cut (context-org-source/scanned canonical-entry generation org-input bytes prop-entries #t catalog))
+           (_ (when (or has-inline-contract? has-contract-ref? (pair? extra-contract-definitions))
+                (confirm-inline-contracts! canonical-entry org-input extra-contract-definitions)))
+           (prescanned (make-hash-table)))
+      (hash-put! prescanned canonical-entry scanned)
+      (values
+       (agentic-ai-lab-ai-agentic-context-org-element-graph
+        (string->symbol (string-append "org-ctx/" graph-id))
+        (list cut) #t 0 prescanned)
+       #f)))
    (else
-    (error "org-context->obligation-graph expects OrgImportGraph, OrgElementGraph, active OrgSource cuts, or Org text"
+    (error "org-context->obligation-graph expects OrgContextLayerGraph, OrgContextLayer, OrgElementGraph, active OrgSource cuts, or Org text"
            org-input)))))
 
 
@@ -358,10 +340,10 @@
                      (.ref elem-graph 'source-texts))))
            (all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes (.ref elem-graph 'graph))))
            (headlines (filter (lambda (n) (eq? (.ref n 'label) 'OrgHeadline)) all-nodes))
-           (canonical-entry (if (org-import-graph? import-graph)
+           (canonical-entry (if (org-context-layer-graph? import-graph)
                               (.ref import-graph 'entry-path)
                               (normalize-confined-org-path "" source-id)))
-           (contract-advisories (if (org-import-graph? import-graph)
+           (contract-advisories (if (org-context-layer-graph? import-graph)
                                   (opt-ref import-graph 'contract-advisories '())
                                   '()))
            (imported-attestations (extract-entry-imported-attestations headlines canonical-entry))
@@ -562,7 +544,7 @@
          (canonical-entry
           (cond
            ((string? (opt-ref compiled 'entry-path #f)) (.ref compiled 'entry-path))
-           ((org-import-graph? ig) (.ref ig 'entry-path))
+           ((org-context-layer-graph? ig) (.ref ig 'entry-path))
            (else "")))
          (imported-attestations (extract-entry-imported-attestations headlines canonical-entry))
          (known-anchors (make-hash-table))

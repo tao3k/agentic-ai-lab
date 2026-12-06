@@ -8,10 +8,10 @@
         "query-provider.ss"
         "funs-governance-graph.ss"
         "funs-subtree-mediation.ss"
-        "org-contract/imports.ss")
+        "org-contract/layers.ss")
 (export gov-owner-state context-governance-host
         context-governance-enroll-source!
-        context-governance-enroll-import-graph!
+        context-governance-enroll-layer-graph!
         context-governance-resolve-source
         context-governance-source-resolver
         context-governance-live-graph
@@ -64,13 +64,13 @@
         (append (gov-owner-state-source-ids s) (list (string-copy sid)))))
     admitted))
 
-(def (context-governance-enroll-import-graph! host (import-graph :~ org-import-graph?)) => :list
-  (unless (.ref import-graph 'contracts-passed?)
-    (error "Cannot enroll OrgImportGraph whose contracts did not pass"
-           (.ref import-graph 'entry-path)))
+(def (context-governance-enroll-layer-graph! host (layer-graph :~ org-context-layer-graph?)) => :list
+  (unless (.ref layer-graph 'contracts-passed?)
+    (error "Cannot enroll OrgContextLayerGraph whose contracts did not pass"
+           (.ref layer-graph 'entry-path)))
   (map (lambda (cut)
          (context-governance-enroll-source! host cut))
-       (.ref import-graph 'ordered-cuts)))
+       (.ref layer-graph 'ordered-cuts)))
 
 (def (context-governance-resolve-source host (source-id : :string))
   (let* ((s (state host))

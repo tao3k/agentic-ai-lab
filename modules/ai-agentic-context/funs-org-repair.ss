@@ -7,26 +7,14 @@
         (only-in :std/error exception->string)
         (only-in :std/list/list every find filter-map append-map delete-duplicates/hash)
         (only-in :std/string/misc string-trim string-prefix? string-contains)
-        (only-in :orgize/languages/org/modules/org-contract/source
-                 org-source-contract-definitions)
-        (only-in :orgize/languages/org/modules/org-contract/evaluation
-                 org-contract-evaluate-definition)
-        (only-in :orgize/languages/org/modules/org-contract/values
-                 org-contract-definition-assertions
-                 org-contract-assertion-id
-                 org-contract-assertion-message
-                 org-contract-assertion-fix
-                 org-contract-result-assertion-id
-                 org-contract-result-passed?)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
                  org-validate-parse!
                  org-scan-has-inline-contract?
                  org-scan-contract-and-import-signals)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-projection-scan
                  org-scan-projection-document)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
-                 org-source-element-graph)
-        "types.ss" "prototypes.ss" "funs-org-properties.ss" "org-contract/elements.ss")
+        "types.ss" "prototypes.ss" "funs-org-properties.ss"
+        "org-contract/elements.ss" "org-contract/inline-rules.ss")
 (export agentic-ai-lab-ai-agentic-context-ast-auto-repair
         agentic-ai-lab-ai-agentic-context-repair-org)
 
@@ -296,33 +284,20 @@
                   (cons (if open-drawer line (normalize-checkbox-line line fixes-box))
                         out)))))))))
 
-(def (evaluate-inline-org-contracts org-text)
+(def (evaluate-inline-org-contracts org-text (source-id : :string := "inline.org"))
   (using (org-text : :string)
     (if (not (org-scan-has-inline-contract? org-text))
       '()
-      (let* ((view (org-source-element-graph org-text))
-             (defs (org-source-contract-definitions view))
-             (failures '()))
-        (for-each
-         (lambda (d)
-           (let* ((scope-id (if (eq? (.ref d 'scope) 'document) 0 (.ref d 'source-scope-id)))
-                  (results (org-contract-evaluate-definition d view scope-id))
-                  (assertions (org-contract-definition-assertions d)))
-             (for-each
-              (lambda (res)
-                (unless (org-contract-result-passed? res)
-                  (let* ((aid (org-contract-result-assertion-id res))
-                         (adecl (find (lambda (a) (equal? (org-contract-assertion-id a) aid))
-                                      assertions))
-                         (assertionId aid)
-                         (message (or (and adecl (org-contract-assertion-message adecl))
-                                      (string-append "Failed inline Org Contract assertion: " aid)))
-                         (fixHint (or (and adecl (org-contract-assertion-fix adecl))
-                                      "Update the Org section to satisfy the declared org-elements expectation.")))
-                    (set! failures (cons (.o assertionId message fixHint) failures)))))
-              results)))
-         defs)
-        (reverse failures)))))
+      (let ((res (evaluate-org-document-rules source-id org-text '() #f #t)))
+        (map (lambda (f)
+               (let* ((assertionId (.ref f 'assertion-id))
+                      (message (.ref f 'message))
+                      (raw-fix (.ref f 'fix))
+                      (fixHint (if (and (string? raw-fix) (not (string-empty? raw-fix)))
+                                 raw-fix
+                                 "Update the Org section to satisfy the declared org-elements expectation.")))
+                 (.o assertionId message fixHint)))
+             (.ref res 'failures))))))
 
 (def (agentic-ai-lab-ai-agentic-context-repair-org
       source-id generation raw-org-text
@@ -357,7 +332,7 @@
                      (org-scan-contract-and-import-signals repairedOrg)))
          (let ((cut (context-org-source/scanned source-id generation repairedOrg bytes prop-entries #t catalog))
                (inline-failures (if has-inline-contract?
-                                  (evaluate-inline-org-contracts repairedOrg)
+                                  (evaluate-inline-org-contracts repairedOrg source-id)
                                   '())))
            (if (pair? inline-failures)
              (let* ((first-f (car inline-failures))

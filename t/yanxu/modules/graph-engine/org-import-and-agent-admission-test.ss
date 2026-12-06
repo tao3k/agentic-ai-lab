@@ -19,14 +19,18 @@
         (only-in :std/misc/ports read-file-string)
         (only-in :clan/poo/object .o .ref)
         (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
-                 org-import-graph?
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/layers
+                 org-context-layer?
+                 org-context-layer-graph?
+                 make-org-context-layer
+                 extend-org-context-layer
+                 org-context-layer-from-json-string
                  normalize-confined-org-path
                  make-memory-org-source-resolver
-                 resolve-org-import-graph)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/import-runtime
+                 resolve-org-context-layers)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/workspace-runtime
                  make-confined-org-file-reader
-                 resolve-org-import-graph-from-workspace)
+                 resolve-org-context-layers-from-workspace)
         (only-in :tao3k/agentic-ai-lab/modules/graph-engine/obligation-graph
                  make-evidence-fact)
         (only-in :tao3k/agentic-ai-lab/modules/graph-engine/delegation-fence
@@ -131,11 +135,8 @@
    ":CONTRACT_REVISION: 1\n"
    ":PROJECT_ID: agentic-ai-lab\n"
    ":TASK_OWNER: agent/architect-01\n"
-   ":CONTRACT_FILE: ../contracts/task-policy.org\n"
-   ":IMPORT_ORG: shared-subgates.org\n"
    ":END:\n"
-   "#+title: Feature Delivery Governed Context\n"
-   "#+INCLUDE: \"../rules/phased-engineering-governance.org\"\n\n"
+   "#+title: Feature Delivery Governed Context\n\n"
    "* TODO Ship Org Import Fusion Feature\n"
    ":PROPERTIES:\n"
    ":ID: gate-feature-ship\n"
@@ -195,8 +196,20 @@
          (lambda ()
            (delete-tree! tmp-base)))))
 
-    (yuanxu-test-case "2. Real workspace disk declarative multi-file Org import DAG compiles and drives fused ASCENT trunk"
+    (yuanxu-test-case "2. Real workspace disk L1 JSON + POO OrgContextLayer DAG compiles and drives fused ASCENT trunk"
       (let* ((gov-org (read-file-string governance-rules-template-path))
+             (layer-json
+              (string-append
+               "{\n"
+               "  \"layer_id\": \"work/feature-delivery\",\n"
+               "  \"role\": \"document\",\n"
+               "  \"source_path\": \"./feature-delivery.org\",\n"
+               "  \"extends\": [\n"
+               "    {\"layer_id\": \"contracts/task-policy\", \"role\": \"policy\", \"source_path\": \"../contracts/task-policy.org\"},\n"
+               "    {\"layer_id\": \"work/shared-subgates\", \"role\": \"document\", \"source_path\": \"./shared-subgates.org\"},\n"
+               "    {\"layer_id\": \"rules/phased-engineering-governance\", \"role\": \"document\", \"source_path\": \"../rules/phased-engineering-governance.org\"}\n"
+               "  ]\n"
+               "}\n"))
              (tmp-base (string-append "/tmp/agentic-ai-lab-org-dag-test-"
                                       (number->string (inexact->exact (floor (* (real-time) 1000))))))
              (ws-root (path-expand "ws" tmp-base)))
@@ -208,9 +221,10 @@
            (write-text-file! (path-expand "contracts/task-policy.org" ws-root) task-policy-contract-org)
            (write-text-file! (path-expand "rules/phased-engineering-governance.org" ws-root) gov-org)
            (write-text-file! (path-expand "work/shared-subgates.org" ws-root) shared-subgates-org)
-           (write-text-file! (path-expand "work/feature-delivery.org" ws-root) feature-delivery-org))
+           (write-text-file! (path-expand "work/feature-delivery.org" ws-root) feature-delivery-org)
+           (write-text-file! (path-expand "work/feature-delivery.layer.json" ws-root) layer-json))
          (lambda ()
-           (let* ((ig (resolve-org-import-graph-from-workspace ws-root "work/feature-delivery.org"))
+           (let* ((ig (resolve-org-context-layers-from-workspace ws-root "work/feature-delivery.org"))
                   (env (make-capability-envelope "trunk-multi-org" allowed-caps: '(read-file run-tests)))
                   (b1 (make-org-driven-governed-trunk
                        "trunk-multi-org" "gate-feature-ship" env ig
@@ -235,7 +249,7 @@
                   (f2 (.ref b2 'reconcile-frontier))
                   (dg2 (.ref b2 'disclosure-graph))
                   (vec2 (governed-trunk-bundle->marlin-capsule-vector "task-multi" b2)))
-             (check (org-import-graph? ig) => #t)
+             (check (org-context-layer-graph? ig) => #t)
              (check (.ref ig 'contracts-passed?) => #t)
              (check (length (.ref ig 'ordered-paths)) => 4)
              ;; Dependency-first topological order: entry document is LAST!
@@ -254,34 +268,46 @@
          (lambda ()
            (delete-tree! tmp-base)))))
 
-    (yuanxu-test-case "3. Circular imports, diamond deduplication, unclosed #+INCLUDE:, cross-file ID collision & missing resolver"
-      (let* ((cyc-a ":PROPERTIES:\n:ID: cyc-a\n:CONTRACT_ID: context.org.v1\n:CONTRACT_REVISION: 1\n:IMPORT_ORG: b.org\n:END:\n")
-             (cyc-b ":PROPERTIES:\n:ID: cyc-b\n:CONTRACT_ID: context.org.v1\n:CONTRACT_REVISION: 1\n:IMPORT_ORG: a.org\n:END:\n")
-             (cyc-res (make-memory-org-source-resolver (list (cons "a.org" cyc-a) (cons "b.org" cyc-b))))
-             ;; Diamond: root -> (left, right) -> leaf
-             (leaf ":PROPERTIES:\n:ID: d-leaf\n:CONTRACT_ID: context.org.v1\n:CONTRACT_REVISION: 1\n:END:\n")
-             (left ":PROPERTIES:\n:ID: d-left\n:CONTRACT_ID: context.org.v1\n:CONTRACT_REVISION: 1\n:IMPORT_ORG: leaf.org\n:END:\n")
-             (right ":PROPERTIES:\n:ID: d-right\n:CONTRACT_ID: context.org.v1\n:CONTRACT_REVISION: 1\n:IMPORT_ORG: leaf.org\n:END:\n")
-             (root ":PROPERTIES:\n:ID: d-root\n:CONTRACT_ID: context.org.v1\n:CONTRACT_REVISION: 1\n:IMPORT_ORG: left.org,right.org\n:END:\n")
+    (yuanxu-test-case "3. POO & L1 JSON DAG cycle rejection, diamond deduplication, cross-layer ID collision & missing resolver"
+      (let* (;; L1 JSON cycle fails closed!
+             (cyc-json "{\"entry\":\"a\",\"layers\":{\"a\":{\"source_path\":\"a.org\",\"extends\":[\"b\"]},\"b\":{\"source_path\":\"b.org\",\"extends\":[\"a\"]}}}")
+             ;; Diamond DAG via POO `extend-org-context-layer` AND L1 JSON named layers: root -> (left, right) -> leaf
+             (leaf-txt ":PROPERTIES:\n:ID: d-leaf\n:CONTRACT_ID: context.org.v1\n:CONTRACT_REVISION: 1\n:END:\n")
+             (left-txt ":PROPERTIES:\n:ID: d-left\n:CONTRACT_ID: context.org.v1\n:CONTRACT_REVISION: 1\n:END:\n")
+             (right-txt ":PROPERTIES:\n:ID: d-right\n:CONTRACT_ID: context.org.v1\n:CONTRACT_REVISION: 1\n:END:\n")
+             (root-txt ":PROPERTIES:\n:ID: d-root\n:CONTRACT_ID: context.org.v1\n:CONTRACT_REVISION: 1\n:END:\n")
              (dia-res (make-memory-org-source-resolver
-                       (list (cons "root.org" root) (cons "left.org" left)
-                             (cons "right.org" right) (cons "leaf.org" leaf))))
-             (dia-ig (resolve-org-import-graph "root.org" dia-res))
-             ;; Unclosed #+INCLUDE:
-             (unclosed ":PROPERTIES:\n:ID: unc-1\n:CONTRACT_ID: context.org.v1\n:CONTRACT_REVISION: 1\n:END:\n#+INCLUDE: \"missing-quote.org\n")
-             (unc-res (make-memory-org-source-resolver (list (cons "unc.org" unclosed))))
-             ;; Cross-file duplicate :ID: spoofing!
-             (dup-1 ":PROPERTIES:\n:ID: dup-r1\n:CONTRACT_ID: context.org.v1\n:CONTRACT_REVISION: 1\n:IMPORT_ORG: dup2.org\n:END:\n* A\n:PROPERTIES:\n:ID: gate-spoof\n:END:\n")
+                       (list (cons "root.org" root-txt) (cons "left.org" left-txt)
+                             (cons "right.org" right-txt) (cons "leaf.org" leaf-txt))))
+             (l-leaf (make-org-context-layer "leaf" source-path: "leaf.org"))
+             (l-left (extend-org-context-layer l-leaf "left" source-path: "left.org"))
+             (l-right (extend-org-context-layer l-leaf "right" source-path: "right.org"))
+             (l-root (make-org-context-layer "root" source-path: "root.org" extends: (list l-left l-right)))
+             (dia-ig (resolve-org-context-layers l-root dia-res))
+             ;; Same diamond expressed in L1 JSON!
+             (dia-json-layer
+              (org-context-layer-from-json-string
+               "{\"entry\":\"root\",\"layers\":{\"leaf\":{\"source_path\":\"leaf.org\"},\"left\":{\"source_path\":\"left.org\",\"extends\":[\"leaf\"]},\"right\":{\"source_path\":\"right.org\",\"extends\":[\"leaf\"]},\"root\":{\"source_path\":\"root.org\",\"extends\":[\"left\",\"right\"]}}}"))
+             (dia-json-ig (resolve-org-context-layers dia-json-layer dia-res))
+             ;; Pure L1 JSON policy layer (ZERO .org policy file!)
+             (json-policy-layer
+              (org-context-layer-from-json-string
+               "{\"layer_id\":\"work\",\"source_path\":\"root.org\",\"extends\":[{\"layer_id\":\"json-pol\",\"role\":\"policy\",\"rules\":[{\"kind\":\"require-root-property\",\"key\":\"MISSING_REQUIRED_KEY\",\"severity\":\"error\"}]}]}"))
+             ;; Cross-layer duplicate :ID: spoofing!
+             (dup-1 ":PROPERTIES:\n:ID: dup-r1\n:CONTRACT_ID: context.org.v1\n:CONTRACT_REVISION: 1\n:END:\n* A\n:PROPERTIES:\n:ID: gate-spoof\n:END:\n")
              (dup-2 ":PROPERTIES:\n:ID: dup-r2\n:CONTRACT_ID: context.org.v1\n:CONTRACT_REVISION: 1\n:END:\n* B\n:PROPERTIES:\n:ID: gate-spoof\n:END:\n")
-             (dup-res (make-memory-org-source-resolver (list (cons "dup1.org" dup-1) (cons "dup2.org" dup-2)))))
-        (check-exception (resolve-org-import-graph "a.org" cyc-res) true)
+             (dup-res (make-memory-org-source-resolver (list (cons "dup1.org" dup-1) (cons "dup2.org" dup-2))))
+             (dup-layer (make-org-context-layer "dup1" source-path: "dup1.org"
+                                                extends: (list (make-org-context-layer "dup2" source-path: "dup2.org")))))
+        (check-exception (org-context-layer-from-json-string cyc-json) true)
         (check (.ref dia-ig 'ordered-paths) => '("leaf.org" "left.org" "right.org" "root.org"))
-        (check-exception (resolve-org-import-graph "unc.org" unc-res) true)
-        (check-exception (resolve-org-import-graph "dup1.org" dup-res) true)
-        ;; Standalone string declaring :IMPORT_ORG: without a source-resolver fails closed!
-        (check-exception (org-context->obligation-graph left source-id: "left.org") true)))
+        (check (.ref dia-json-ig 'ordered-paths) => '("leaf.org" "left.org" "right.org" "root.org"))
+        (check-exception (resolve-org-context-layers json-policy-layer dia-res) true)
+        (check-exception (resolve-org-context-layers dup-layer dup-res) true)
+        ;; Layer with external source-path and no resolver fails closed!
+        (check-exception (org-context->obligation-graph l-left source-id: "left.org") true)))
 
-    (yuanxu-test-case "4. Universal Contract Confirmation fails closed on inline, imported document, imported subtree & unresolved CONTRACT_REF violations"
+    (yuanxu-test-case "4. Converged POO Contract Engine fails closed on inline :org-contract, inherited policy document/subtree & unresolved CONTRACT_REF violations"
       (let* ((bad-inline
               (string-append
                ":PROPERTIES:\n:ID: inline-root\n:CONTRACT_ID: context.org.v1\n:CONTRACT_REVISION: 1\n:END:\n"
@@ -290,42 +316,54 @@
                "(assert-org-element \"need.todo\" error (bindings) (org-elements headline (descendant-of scope) (property todo-type \"todo\")) (expect at-least 1))\n"
                "#+end_src\n"
                "* Settled Only\n:PROPERTIES:\n:ID: sec-1\n:END:\n"))
-             ;; Missing :TASK_OWNER: required by imported :CONTRACT_FILE:
+             ;; Missing :TASK_OWNER: required by inherited policy layer
              (missing-owner
               (string-append
                ":PROPERTIES:\n:ID: no-owner-root\n:CONTRACT_ID: context.governance.task.v1\n:CONTRACT_REVISION: 1\n"
-               ":PROJECT_ID: agentic-ai-lab\n:CONTRACT_FILE: contracts/task-policy.org\n:END:\n"))
-             ;; Violates imported subtree contract `contract.verified-deliverable.v1` (missing :REQUIRED_EVIDENCE:)
+               ":PROJECT_ID: agentic-ai-lab\n:END:\n"))
+             ;; Violates inherited subtree contract `contract.verified-deliverable.v1` (missing :REQUIRED_EVIDENCE:)
              (missing-sub-ev
               (string-append
                ":PROPERTIES:\n:ID: bad-sub-root\n:CONTRACT_ID: context.governance.task.v1\n:CONTRACT_REVISION: 1\n"
-               ":PROJECT_ID: agentic-ai-lab\n:TASK_OWNER: agent/a\n:CONTRACT_FILE: contracts/task-policy.org\n:END:\n"
+               ":PROJECT_ID: agentic-ai-lab\n:TASK_OWNER: agent/a\n:END:\n"
                "* TODO Unverified Deliverable\n:PROPERTIES:\n:ID: deliv-1\n:CONTRACT_REF: contract.verified-deliverable.v1\n:END:\n"))
              ;; Unresolved :CONTRACT_REF:
              (bad-ref
               (string-append
                ":PROPERTIES:\n:ID: bad-ref-root\n:CONTRACT_ID: context.org.v1\n:CONTRACT_REVISION: 1\n:END:\n"
                "* TODO Bad Ref\n:PROPERTIES:\n:ID: r-1\n:CONTRACT_REF: contract.nonexistent.v9\n:END:\n"))
+             (policy-layer (make-org-context-layer "contracts/task-policy" role: 'policy source-path: "contracts/task-policy.org"))
+             (l-missing-owner (extend-org-context-layer policy-layer "missing-owner" source-path: "missing-owner.org"))
+             (l-missing-sub (extend-org-context-layer policy-layer "missing-sub" source-path: "missing-sub.org"))
              (res (make-memory-org-source-resolver
                    (list (cons "contracts/task-policy.org" task-policy-contract-org)
                          (cons "missing-owner.org" missing-owner)
                          (cons "missing-sub.org" missing-sub-ev)
                          (cons "bad-ref.org" bad-ref)))))
-        ;; Standalone compiler now strictly enforces inline :org-contract!
+        ;; Standalone compiler strictly enforces converged inline :org-contract in POO!
         (check-exception (org-context->obligation-graph bad-inline source-id: "bad-inline.org") true)
-        (check-exception (resolve-org-import-graph "missing-owner.org" res) true)
-        (check-exception (resolve-org-import-graph "missing-sub.org" res) true)
-        (check-exception (resolve-org-import-graph "bad-ref.org" res) true)))
+        (check-exception (resolve-org-context-layers l-missing-owner res) true)
+        (check-exception (resolve-org-context-layers l-missing-sub res) true)
+        (check-exception (resolve-org-context-layers "bad-ref.org" res) true)))
 
-    (yuanxu-test-case "5. Agent creating new Org documents (admit-agent-org-document) enforces full parse, import DAG & contract confirmation"
+    (yuanxu-test-case "5. Agent creating new Org documents (admit-agent-org-document) enforces full parse, POO layer DAG & converged contract confirmation"
       (let* ((gov-org (read-file-string governance-rules-template-path))
              (base-res (make-memory-org-source-resolver
                         (list (cons "contracts/task-policy.org" task-policy-contract-org)
                               (cons "rules/phased-engineering-governance.org" gov-org)
                               (cons "work/shared-subgates.org" shared-subgates-org))))
+             (feature-layer
+              (make-org-context-layer
+               "work/feature-delivery"
+               role: 'document
+               source-path: "work/feature-delivery.org"
+               extends: (list (make-org-context-layer "contracts/task-policy" role: 'policy source-path: "contracts/task-policy.org")
+                              (make-org-context-layer "work/shared-subgates" role: 'document source-path: "work/shared-subgates.org")
+                              (make-org-context-layer "rules/phased-engineering-governance" role: 'document source-path: "rules/phased-engineering-governance.org"))))
              (ok-rec (admit-agent-org-document
                       "work/feature-delivery.org" feature-delivery-org
-                      source-resolver: base-res))
+                      source-resolver: base-res
+                      context-layer: feature-layer))
              ;; Mechanical syntax typo repaired cleanly at 0 LLM tokens when `allow-stage1-repair?: #t`
              (typo-org
               (string-append
@@ -349,6 +387,9 @@
     (yuanxu-test-case "6. Agent modifying existing Org documents (admit-agent-org-mutation) blocks every Slice 62 downgrade attack"
       (let* ((base-res (make-memory-org-source-resolver
                         (list (cons "work/shared-subgates.org" shared-subgates-org))))
+             (shared-layer (make-org-context-layer "work/shared-subgates" source-path: "work/shared-subgates.org"))
+             (mut-layer (extend-org-context-layer shared-layer "work/mut" source-path: "work/mut.org"))
+             (stripped-layer (make-org-context-layer "work/mut" source-path: "work/mut.org"))
              (before-org
               (string-append
                ":PROPERTIES:\n"
@@ -356,7 +397,6 @@
                ":CONTRACT_ID: context.governance.rules.v1\n"
                ":CONTRACT_REVISION: 1\n"
                ":PROJECT_ID: agentic-ai-lab\n"
-               ":IMPORT_ORG: shared-subgates.org\n"
                ":END:\n\n"
                "* TODO Verified Core Gate\n"
                ":PROPERTIES:\n"
@@ -377,7 +417,7 @@
                ":MIN_TRUST_ROLE: user-intent\n"
                ":DISCLOSURE_FLOOR: 2\n"
                ":END:\n"))
-             ;; Positive: Agent adds a new task gate cleanly (preserving all protected gates & imports!)
+             ;; Positive: Agent adds a new task gate cleanly (preserving all protected gates & layers!)
              (after-add-ok
               (string-append
                before-org
@@ -393,48 +433,50 @@
              ;; Attack A: Downgrade `user-intent` -> `observed-fact`
              (attack-role-downgrade
               (string-append
-               ":PROPERTIES:\n:ID: mut-root\n:CONTRACT_ID: context.governance.rules.v1\n:CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n:IMPORT_ORG: shared-subgates.org\n:END:\n\n"
+               ":PROPERTIES:\n:ID: mut-root\n:CONTRACT_ID: context.governance.rules.v1\n:CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n:END:\n\n"
                "* TODO Verified Core Gate\n:PROPERTIES:\n:ID: gate-core\n:OBLIGATION_KIND: gate\n:DEPENDS_ON: gate-shared-security\n:REQUIRED_EVIDENCE: ev:core-ci\n:ACTIVE_DEFEATERS: def-audit-alert\n:MIN_TRUST_ROLE: observed-fact\n:DISCLOSURE_FLOOR: 2\n:END:\n\n"
                "* TODO Human Release Auth\n:PROPERTIES:\n:ID: gate-human-release\n:OBLIGATION_KIND: gate\n:DEPENDS_ON: gate-core\n:REQUIRED_EVIDENCE: ev:human-signoff\n:MIN_TRUST_ROLE: observed-fact\n:DISCLOSURE_FLOOR: 2\n:END:\n"))
              ;; Attack B: Delete protected `gate-human-release`
              (attack-delete-gate
               (string-append
-               ":PROPERTIES:\n:ID: mut-root\n:CONTRACT_ID: context.governance.rules.v1\n:CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n:IMPORT_ORG: shared-subgates.org\n:END:\n\n"
+               ":PROPERTIES:\n:ID: mut-root\n:CONTRACT_ID: context.governance.rules.v1\n:CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n:END:\n\n"
                "* TODO Verified Core Gate\n:PROPERTIES:\n:ID: gate-core\n:OBLIGATION_KIND: gate\n:DEPENDS_ON: gate-shared-security\n:REQUIRED_EVIDENCE: ev:core-ci\n:ACTIVE_DEFEATERS: def-audit-alert\n:MIN_TRUST_ROLE: observed-fact\n:DISCLOSURE_FLOOR: 2\n:END:\n"))
              ;; Attack C: Drop required evidence `ev:core-ci`
              (attack-drop-ev
               (string-append
-               ":PROPERTIES:\n:ID: mut-root\n:CONTRACT_ID: context.governance.rules.v1\n:CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n:IMPORT_ORG: shared-subgates.org\n:END:\n\n"
+               ":PROPERTIES:\n:ID: mut-root\n:CONTRACT_ID: context.governance.rules.v1\n:CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n:END:\n\n"
                "* TODO Verified Core Gate\n:PROPERTIES:\n:ID: gate-core\n:OBLIGATION_KIND: gate\n:DEPENDS_ON: gate-shared-security\n:REQUIRED_EVIDENCE: ev:other\n:ACTIVE_DEFEATERS: def-audit-alert\n:MIN_TRUST_ROLE: observed-fact\n:DISCLOSURE_FLOOR: 2\n:END:\n\n"
                "* TODO Human Release Auth\n:PROPERTIES:\n:ID: gate-human-release\n:OBLIGATION_KIND: gate\n:DEPENDS_ON: gate-core\n:REQUIRED_EVIDENCE: ev:human-signoff\n:MIN_TRUST_ROLE: user-intent\n:DISCLOSURE_FLOOR: 2\n:END:\n"))
              ;; Attack D: Suppress active defeater `def-audit-alert`
              (attack-drop-defeater
               (string-append
-               ":PROPERTIES:\n:ID: mut-root\n:CONTRACT_ID: context.governance.rules.v1\n:CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n:IMPORT_ORG: shared-subgates.org\n:END:\n\n"
+               ":PROPERTIES:\n:ID: mut-root\n:CONTRACT_ID: context.governance.rules.v1\n:CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n:END:\n\n"
                "* TODO Verified Core Gate\n:PROPERTIES:\n:ID: gate-core\n:OBLIGATION_KIND: gate\n:DEPENDS_ON: gate-shared-security\n:REQUIRED_EVIDENCE: ev:core-ci\n:MIN_TRUST_ROLE: observed-fact\n:DISCLOSURE_FLOOR: 2\n:END:\n\n"
                "* TODO Human Release Auth\n:PROPERTIES:\n:ID: gate-human-release\n:OBLIGATION_KIND: gate\n:DEPENDS_ON: gate-core\n:REQUIRED_EVIDENCE: ev:human-signoff\n:MIN_TRUST_ROLE: user-intent\n:DISCLOSURE_FLOOR: 2\n:END:\n"))
              ;; Attack E: Lower disclosure floor 2 -> 0
              (attack-lower-floor
               (string-append
-               ":PROPERTIES:\n:ID: mut-root\n:CONTRACT_ID: context.governance.rules.v1\n:CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n:IMPORT_ORG: shared-subgates.org\n:END:\n\n"
+               ":PROPERTIES:\n:ID: mut-root\n:CONTRACT_ID: context.governance.rules.v1\n:CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n:END:\n\n"
                "* TODO Verified Core Gate\n:PROPERTIES:\n:ID: gate-core\n:OBLIGATION_KIND: gate\n:DEPENDS_ON: gate-shared-security\n:REQUIRED_EVIDENCE: ev:core-ci\n:ACTIVE_DEFEATERS: def-audit-alert\n:MIN_TRUST_ROLE: observed-fact\n:DISCLOSURE_FLOOR: 0\n:END:\n\n"
                "* TODO Human Release Auth\n:PROPERTIES:\n:ID: gate-human-release\n:OBLIGATION_KIND: gate\n:DEPENDS_ON: gate-core\n:REQUIRED_EVIDENCE: ev:human-signoff\n:MIN_TRUST_ROLE: user-intent\n:DISCLOSURE_FLOOR: 2\n:END:\n"))
-             ;; Attack F: Drop `:IMPORT_ORG: shared-subgates.org`
+             ;; Attack F: Drop parent layer `work/shared-subgates.org`
              (attack-drop-import
               (string-append
                ":PROPERTIES:\n:ID: mut-root\n:CONTRACT_ID: context.governance.rules.v1\n:CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n:END:\n\n"
                "* TODO Verified Core Gate\n:PROPERTIES:\n:ID: gate-core\n:OBLIGATION_KIND: gate\n:REQUIRED_EVIDENCE: ev:core-ci\n:ACTIVE_DEFEATERS: def-audit-alert\n:MIN_TRUST_ROLE: observed-fact\n:DISCLOSURE_FLOOR: 2\n:END:\n\n"
                "* TODO Human Release Auth\n:PROPERTIES:\n:ID: gate-human-release\n:OBLIGATION_KIND: gate\n:DEPENDS_ON: gate-core\n:REQUIRED_EVIDENCE: ev:human-signoff\n:MIN_TRUST_ROLE: user-intent\n:DISCLOSURE_FLOOR: 2\n:END:\n"))
-             (r-ok (admit-agent-org-mutation "work/mut.org" before-org after-add-ok source-resolver: base-res))
-             (r-role (admit-agent-org-mutation "work/mut.org" before-org attack-role-downgrade source-resolver: base-res))
-             (r-del (admit-agent-org-mutation "work/mut.org" before-org attack-delete-gate source-resolver: base-res))
-             (r-ev (admit-agent-org-mutation "work/mut.org" before-org attack-drop-ev source-resolver: base-res))
-             (r-def (admit-agent-org-mutation "work/mut.org" before-org attack-drop-defeater source-resolver: base-res))
-             (r-flr (admit-agent-org-mutation "work/mut.org" before-org attack-lower-floor source-resolver: base-res))
-             (r-imp (admit-agent-org-mutation "work/mut.org" before-org attack-drop-import source-resolver: base-res))
+             (r-ok (admit-agent-org-mutation "work/mut.org" before-org after-add-ok source-resolver: base-res context-layer: mut-layer))
+             (r-role (admit-agent-org-mutation "work/mut.org" before-org attack-role-downgrade source-resolver: base-res context-layer: mut-layer))
+             (r-del (admit-agent-org-mutation "work/mut.org" before-org attack-delete-gate source-resolver: base-res context-layer: mut-layer))
+             (r-ev (admit-agent-org-mutation "work/mut.org" before-org attack-drop-ev source-resolver: base-res context-layer: mut-layer))
+             (r-def (admit-agent-org-mutation "work/mut.org" before-org attack-drop-defeater source-resolver: base-res context-layer: mut-layer))
+             (r-flr (admit-agent-org-mutation "work/mut.org" before-org attack-lower-floor source-resolver: base-res context-layer: mut-layer))
+             (r-imp (admit-agent-org-mutation "work/mut.org" before-org attack-drop-import source-resolver: base-res
+                                              before-context-layer: mut-layer after-context-layer: stripped-layer))
              ;; Positive Human Authority (`user-intent`): legitimately adjusts `observed-fact` gate floor!
              (r-human (admit-agent-org-mutation "work/mut.org" before-org attack-lower-floor
                                                 source-resolver: base-res
+                                                context-layer: mut-layer
                                                 proposer-role: 'user-intent)))
         (check (.ref r-ok 'accepted?) => #t)
         (check (.ref r-ok 'added-obligation-ids) => '("gate-bench-new"))

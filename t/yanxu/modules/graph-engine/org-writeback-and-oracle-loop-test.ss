@@ -21,10 +21,12 @@
                  org-edit-append-section)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/objects
                  AiAgenticContextSubtreeProposal.)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
-                 org-import-graph?
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/layers
+                 org-context-layer-graph?
+                 make-org-context-layer
+                 extend-org-context-layer
                  make-memory-org-source-resolver
-                 resolve-org-import-graph)
+                 resolve-org-context-layers)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-subtree-mediation
                  agentic-ai-lab-ai-agentic-context-org-subtree-digest)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/query-provider
@@ -32,7 +34,7 @@
                  context-query-current-source)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/governance-host
                  context-governance-host
-                 context-governance-enroll-import-graph!
+                 context-governance-enroll-layer-graph!
                  context-governance-resolve-source
                  context-governance-source-resolver
                  context-governance-issue-token
@@ -128,7 +130,6 @@
    ":CONTRACT_REVISION: 1\n"
    ":PROJECT_ID: agentic-ai-lab\n"
    ":TASK_OWNER: agent/release-bot\n"
-   ":CONTRACT_FILE: policies/task-contract.org\n"
    ":END:\n"
    "#+title: Release Verification Gates\n\n"
    "* TODO Automated Test Suite Gate\n"
@@ -160,8 +161,6 @@
    ":CONTRACT_REVISION: 1\n"
    ":PROJECT_ID: agentic-ai-lab\n"
    ":TASK_OWNER: agent/feature-worker\n"
-   ":CONTRACT_FILE: ../policies/task-contract.org\n"
-   ":IMPORT_ORG: ../shared/upstream-gate.org\n"
    ":END:\n"
    "#+title: Feature Delivery Work Graph\n\n"
    "* TODO Ship Verified Feature\n"
@@ -195,7 +194,6 @@
    ":CONTRACT_REVISION: 1\n"
    ":PROJECT_ID: agentic-ai-lab\n"
    ":TASK_OWNER: agent/oracle-worker\n"
-   ":CONTRACT_FILE: policies/task-contract.org\n"
    ":END:\n"
    "#+title: Live SynthesisOracle Org Context\n\n"
    "* TODO Architecture Synthesis Gate\n"
@@ -230,6 +228,22 @@
    ":END:\n"
    "DEFEATER-UNMASKED-DETAIL must unfold to L3 automatically when defeater is active.\n"))
 
+(def stage3-policy-layer
+  (make-org-context-layer "policies/task-contract" role: 'policy source-path: "policies/task-contract.org"))
+
+(def release-gates-layer
+  (extend-org-context-layer stage3-policy-layer "release-gates" source-path: "release-gates.org"))
+
+(def feature-delivery-layer
+  (make-org-context-layer
+   "work/feature-delivery"
+   source-path: "work/feature-delivery.org"
+   extends: (list stage3-policy-layer
+                  (make-org-context-layer "shared/upstream-gate" source-path: "shared/upstream-gate.org"))))
+
+(def oracle-loop-layer
+  (extend-org-context-layer stage3-policy-layer "oracle-loop" source-path: "oracle-loop.org"))
+
 (def graph-engine-org-writeback-and-oracle-loop-test
   (test-suite "Stage 3: Governed Org-Edit Writeback, Slice 63 DONE Gate & Live Oracle Loop"
 
@@ -243,6 +257,7 @@
                         release-gates-org
                         (list (org-edit-set-todo "gate-tests" "DONE"))
                         source-resolver: resolver
+                        context-layer: release-gates-layer
                         proposer-role: 'model-proposal))
              ;; 1b. model-proposal forging DONE with only model-proposal-tier evidence -> STILL blocked!
              (wb-weak-ev (apply-governed-org-edits
@@ -250,6 +265,7 @@
                           release-gates-org
                           (list (org-edit-set-todo "gate-tests" "DONE"))
                           source-resolver: resolver
+                          context-layer: release-gates-layer
                           proposer-role: 'model-proposal
                           evidence: (list (make-evidence-fact
                                            "ev:tests-ok" "self-claim"
@@ -261,6 +277,7 @@
                               release-gates-org
                               (list (org-edit-set-todo "gate-human-signoff" "DONE"))
                               source-resolver: resolver
+                              context-layer: release-gates-layer
                               proposer-role: 'observed-fact
                               evidence: (list (make-evidence-fact
                                                "ev:human-ok" "ci-bot-claim"
@@ -272,6 +289,7 @@
                            release-gates-org
                            (list (org-edit-set-todo "gate-tests" "DONE"))
                            source-resolver: resolver
+                           context-layer: release-gates-layer
                            proposer-role: 'model-proposal
                            evidence: (list (make-evidence-fact
                                             "ev:tests-ok" "ci-green"
@@ -283,6 +301,7 @@
                            release-gates-org
                            (list (org-edit-set-todo "gate-human-signoff" "DONE"))
                            source-resolver: resolver
+                           context-layer: release-gates-layer
                            proposer-role: 'observed-fact
                            evidence: (list (make-evidence-fact
                                             "ev:human-ok" "human-approved"
@@ -331,6 +350,7 @@
                         (list (org-edit-set-checkbox "gate-tests" 0 #t)
                               (org-edit-append-section new-subgate))
                         source-resolver: resolver
+                        context-layer: release-gates-layer
                         proposer-role: 'model-proposal))
              ;; 2b. Delete required :REQUIRED_EVIDENCE: property -> Fail-Closed!
              (wb-del-ev (apply-governed-org-edits
@@ -338,6 +358,7 @@
                          release-gates-org
                          (list (org-edit-delete-properties "gate-tests" '("REQUIRED_EVIDENCE")))
                          source-resolver: resolver
+                         context-layer: release-gates-layer
                          proposer-role: 'model-proposal))
              ;; 2c. Non-org-edit-op? rejected Fail-Closed!
              (wb-bad-op (apply-governed-org-edits
@@ -345,6 +366,7 @@
                          release-gates-org
                          (list '(forged-raw-edit "gate-tests"))
                          source-resolver: resolver
+                         context-layer: release-gates-layer
                          proposer-role: 'model-proposal)))
         (check (.ref wb-valid 'accepted?) => #t)
         (check (.ref wb-valid 'changed?) => #t)
@@ -368,7 +390,7 @@
              (ev-list (list (make-evidence-fact "ev:upstream-sec" "sec-pass" origin-tier: 'observed-fact endorsed?: #t)
                             (make-evidence-fact "ev:feature-tests" "unit-pass" origin-tier: 'observed-fact endorsed?: #t)))
              (compiled1 (org-context->obligation-graph
-                         feature-delivery-org
+                         feature-delivery-layer
                          graph-id: "s3-feature"
                          source-id: "work/feature-delivery.org"
                          source-resolver: resolver
@@ -380,6 +402,7 @@
                    "work/feature-delivery.org"
                    feature-delivery-org
                    source-resolver: resolver
+                   context-layer: feature-delivery-layer
                    proposer-role: 'observed-fact))
              (next-txt (.ref wb1 'next-org-text))
              (handoff (org-writeback-receipt->marlin-handoff wb1))
@@ -390,7 +413,7 @@
                                (cons "shared/upstream-gate.org" upstream-audit-org)
                                (cons "work/feature-delivery.org" next-txt))))
              (compiled2 (org-context->obligation-graph
-                         next-txt
+                         feature-delivery-layer
                          graph-id: "s3-feature-2"
                          source-id: "work/feature-delivery.org"
                          source-resolver: resolver2
@@ -402,6 +425,7 @@
                    "work/feature-delivery.org"
                    next-txt
                    source-resolver: resolver2
+                   context-layer: feature-delivery-layer
                    proposer-role: 'observed-fact)))
         (check (org-writeback-receipt? wb1) => #t)
         (check (.ref wb1 'accepted?) => #t)
@@ -442,7 +466,7 @@
                     "gate-synthesis"
                     description: "Synthesize verification sub-gate for architecture spec"))
              (compiled (org-context->obligation-graph
-                        oracle-loop-org
+                        oracle-loop-layer
                         graph-id: "s3-oracle-loop"
                         source-id: "oracle-loop.org"
                         source-resolver: resolver
@@ -451,6 +475,7 @@
              (ctx-spec (.o (source-path := "oracle-loop.org")
                            (org-text := oracle-loop-org)
                            (source-resolver := resolver)
+                           (context-layer := oracle-loop-layer)
                            (compiled-context-graph := compiled)))
              (seen-disclosed-org #f)
              (seen-disclosure-graph #f)
@@ -474,6 +499,7 @@
                                        ("DISCLOSURE_FLOOR" . "2"))
                          body: "Synthesized verification sub-gate.")))
                  source-resolver: resolver
+                 context-layer: oracle-loop-layer
                  proposer-role: 'model-proposal)))
              (rep-ok (reconcile-to-fixed-point g0 oracle-fn: good-oracle context-spec: ctx-spec))
              (final-obs (map (lambda (o) (.ref o 'obligation-id))
@@ -497,6 +523,7 @@
                  oracle-loop-org
                  (list (org-edit-set-todo "gate-defeated" "DONE"))
                  source-resolver: resolver
+                 context-layer: oracle-loop-layer
                  proposer-role: 'model-proposal)))
              (rep-done (reconcile-to-fixed-point g0 oracle-fn: premature-done-oracle context-spec: ctx-spec))
              ;; Negative Control C: Direct forged evidence smuggling on proposal -> blocked!
@@ -564,7 +591,6 @@
                ":CONTRACT_ID: context.governance.work.v1\n"
                ":CONTRACT_REVISION: 1\n"
                ":PROJECT_ID: agentic-ai-lab\n"
-               ":IMPORT_ORG: ../policies/hosted-rules.org\n"
                ":END:\n"
                "#+title: Hosted Work Document\n\n"
                "* Inline Checklist Contract\n"
@@ -593,10 +619,14 @@
              (resolver (make-memory-org-source-resolver
                         (list (cons "policies/hosted-rules.org" hosted-rules-org)
                               (cons "work/hosted-work.org" hosted-work-org))))
-             (ig (resolve-org-import-graph "work/hosted-work.org" resolver))
+             (hosted-layer (make-org-context-layer
+                            "work/hosted-work"
+                            source-path: "work/hosted-work.org"
+                            extends: (list (make-org-context-layer "policies/hosted-rules" source-path: "policies/hosted-rules.org"))))
+             (ig (resolve-org-context-layers hosted-layer resolver))
              (qhost (context-query-host))
              (ghost (context-governance-host qhost "s3-host-seed" "sha256:s3-policy-v1"))
-             (enrolled (context-governance-enroll-import-graph! ghost ig))
+             (enrolled (context-governance-enroll-layer-graph! ghost ig))
              (live-resolver (context-governance-source-resolver ghost))
              (before-commit-text (live-resolver "work/hosted-work.org"))
              (work-cut1 (context-query-current-source qhost "work/hosted-work.org"))
@@ -630,7 +660,7 @@
                             (lease-id := "lease-s3-1")))
              (tok-good (context-governance-issue-token ghost good-prop 20 100))
              (res-good (context-governance-commit-subtree! ghost good-prop (.ref tok-good 'token) 25)))
-        (check (org-import-graph? ig) => #t)
+        (check (org-context-layer-graph? ig) => #t)
         (check (length enrolled) => 2)
         (check (context-governance-resolve-source ghost "policies/hosted-rules.org") => hosted-rules-org)
         (check before-commit-text => hosted-work-org)

@@ -19,10 +19,12 @@
                  agentic-ai-lab-ai-agentic-context-digest)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
                  DefaultOrgContractCatalog)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
-                 org-import-graph?
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/layers
+                 org-context-layer?
+                 org-context-layer-graph?
+                 make-org-context-layer
                  normalize-confined-org-path
-                 resolve-org-import-graph)
+                 resolve-org-context-layers)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-org-progressive-rules
                  agentic-ai-lab-ai-agentic-context-ast-auto-repair)
         "obligation-graph.ss"
@@ -39,15 +41,37 @@
 ;;; Agent Org Document & Mutation Admission Gate (Slice 62)
 ;;; ---------------------------------------------------------------------------
 
+(def (overlay-context-layer-text context-layer (canonical-path : :string) (effective-text : :string))
+  (cond
+    ((org-context-layer? context-layer)
+     (make-org-context-layer
+      (.ref context-layer 'layer-id)
+      role: (.ref context-layer 'role)
+      source-path: (or (.ref context-layer 'source-path) canonical-path)
+      source-text: effective-text
+      extends: (.ref context-layer 'extends)
+      rules: (.ref context-layer 'rules)))
+    ((hash-table? context-layer)
+     (let ((cp (hash-copy context-layer)))
+       (hash-put! cp "source_text" effective-text)
+       cp))
+    (else
+     (make-org-context-layer
+      canonical-path
+      role: 'document
+      source-path: canonical-path
+      source-text: effective-text))))
+
 ;;; Admits an Agent-created or standalone Agent-authored `.org` document:
 ;;;   1. Optional zero-token Stage-1 Orgize AST repair
-;;;   2. Full declarative import DAG resolution (`:IMPORT_ORG:`, `:CONTRACT_FILE:`, `#+INCLUDE:`)
-;;;   3. Universal Org Contract confirmation across every file in the import DAG
+;;;   2. POO / L1 JSON `OrgContextLayer.` DAG resolution
+;;;   3. Universal converged POO `+document` & inline `:org-contract` confirmation
 ;;;   4. Full `ObligationGraph.` compilation + fused ASCENT `DisclosureGraph` solve
 (def (admit-agent-org-document
       source-path
       candidate-org-text
       source-resolver: (source-resolver #f)
+      context-layer: (context-layer #f)
       catalog: (catalog DefaultOrgContractCatalog)
       proposer-role: (proposer-role 'model-proposal)
       allow-stage1-repair?: (allow-stage1-repair? #f)
@@ -87,12 +111,13 @@
                (.ref (agentic-ai-lab-ai-agentic-context-ast-auto-repair candidate-org-text) 'repairedOrg)
                candidate-org-text))
             (overlay (make-overlay-source-resolver canonical-path effective-text source-resolver))
+            (entry-layer (overlay-context-layer-text context-layer canonical-path effective-text))
             (import-graph
-             (resolve-org-import-graph
-              canonical-path overlay
+             (resolve-org-context-layers
+              entry-layer overlay
               catalog: catalog
               generation: generation
-              extra-contract-definitions: extra-contract-definitions))
+              extra-rules: extra-contract-definitions))
             (compiled
              (org-context->obligation-graph
               import-graph
@@ -177,10 +202,10 @@
     (for-each
      (lambda (ob) (hash-put! after-by-id (.ref ob 'obligation-id) ob))
      (.ref after-og 'obligations))
-    ;; 1. Proposers below `user-intent` MUST NOT drop declared governance imports!
+    ;; 1. Proposers below `user-intent` MUST NOT drop declared parent context layers!
     (when (and (< proposer-rank user-rank)
-               (org-import-graph? before-ig)
-               (org-import-graph? after-ig))
+               (org-context-layer-graph? before-ig)
+               (org-context-layer-graph? after-ig))
       (let ((before-entry (.ref before-ig 'entry-path))
             (after-paths (.ref after-ig 'ordered-paths)))
         (for-each
@@ -273,7 +298,7 @@
            (eq? (.ref adm 'accepted?) #t)
            (null? extra-contract-definitions)
            (equal? (.ref adm 'source-path) canonical-path)
-           (org-import-graph? (.ref adm 'import-graph))
+           (org-context-layer-graph? (.ref adm 'import-graph))
            (fused-reconcile-disclosure? (.ref adm 'fused-disclosure))
            (let ((ccg (.ref adm 'compiled-context-graph)))
              (and (compiled-graph-matches-entry-text? ccg canonical-path after-org-text)
@@ -289,6 +314,9 @@
       before-org-text
       after-org-text
       source-resolver: (source-resolver #f)
+      context-layer: (context-layer #f)
+      before-context-layer: (before-context-layer #f)
+      after-context-layer: (after-context-layer #f)
       catalog: (catalog DefaultOrgContractCatalog)
       proposer-role: (proposer-role 'model-proposal)
       allow-stage1-repair?: (allow-stage1-repair? #f)
@@ -322,6 +350,7 @@
             (admit-agent-org-document
              source-path before-org-text
              source-resolver: source-resolver
+             context-layer: (or before-context-layer context-layer)
              catalog: catalog
              proposer-role: proposer-role
              allow-stage1-repair?: #f
@@ -361,6 +390,7 @@
                 (admit-agent-org-document
                  source-path after-org-text
                  source-resolver: source-resolver
+                 context-layer: (or after-context-layer context-layer)
                  catalog: catalog
                  proposer-role: proposer-role
                  allow-stage1-repair?: allow-stage1-repair?

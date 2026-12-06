@@ -24,8 +24,8 @@
                  agentic-ai-lab-ai-agentic-context-digest)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
                  DefaultOrgContractCatalog)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
-                 org-import-graph?
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/layers
+                 org-context-layer-graph?
                  normalize-confined-org-path)
         (only-in "obligation-graph.ss" evidence-authority-rank obligation-graph?)
         "task-actor.ss"
@@ -299,12 +299,12 @@
            norm-updated
            (append-map
             (lambda (b)
-              (let ((ig (.ref b 'import-graph)))
-                (unless (org-import-graph? ig)
-                  (error "propagate-upstream-org-change requires OrgImportGraph." (.ref b 'actor-id)))
+              (let ((ig (or (opt-ref b 'layer-graph #f) (opt-ref b 'import-graph #f))))
+                (unless (org-context-layer-graph? ig)
+                  (error "propagate-upstream-org-change requires OrgContextLayerGraph." (.ref b 'actor-id)))
                 (append (.ref ig 'ordered-paths)
                         (append-map (lambda (e) (list (car e) (cadr e)))
-                                    (.ref ig 'import-edges)))))
+                                    (.ref ig 'layer-edges)))))
             actor-bindings))))
     (for-each (lambda (p) (hash-put! updated-set p #t)) norm-updated)
     (for-each (lambda (b) (hash-put! binding-by-actor (.ref b 'actor-id) b)) actor-bindings)
@@ -316,7 +316,7 @@
               (append-map
                (lambda (b)
                  (let ((ai (hash-get act->i (.ref b 'actor-id)))
-                       (ig (.ref b 'import-graph)))
+                       (ig (or (opt-ref b 'layer-graph #f) (opt-ref b 'import-graph #f))))
                    (filter-map (lambda (p)
                                  (let ((fi (hash-get file->i p)))
                                    (and ai fi (list ai fi))))
@@ -325,11 +325,12 @@
              (import-edge-rows
               (append-map
                (lambda (b)
-                 (filter-map (lambda (e)
-                               (let ((fi (hash-get file->i (car e)))
-                                     (ti (hash-get file->i (cadr e))))
-                                 (and fi ti (list fi ti))))
-                             (.ref (.ref b 'import-graph) 'import-edges)))
+                 (let ((ig (or (opt-ref b 'layer-graph #f) (opt-ref b 'import-graph #f))))
+                   (filter-map (lambda (e)
+                                 (let ((fi (hash-get file->i (car e)))
+                                       (ti (hash-get file->i (cadr e))))
+                                   (and fi ti (list fi ti))))
+                               (.ref ig 'layer-edges))))
                actor-bindings))
              (updated-file-rows
               (filter-map (lambda (p)
@@ -368,10 +369,12 @@
                                                    (hash-get updated-set pf)
                                                    pf)))
                                           stale-pairs))))
-                       (.o (actor-id := aid)
-                           (task-id := (opt-ref binding 'task-id aid))
-                           (triggered-upstream-paths := triggered)
-                           (stale-import-digest := (.ref (.ref binding 'import-graph) 'import-digest)))))
+                       (let ((ig (or (opt-ref binding 'layer-graph #f) (opt-ref binding 'import-graph #f))))
+                         (.o (actor-id := aid)
+                             (task-id := (opt-ref binding 'task-id aid))
+                             (triggered-upstream-paths := triggered)
+                             (stale-layer-digest := (.ref ig 'layer-digest))
+                             (stale-import-digest := (.ref ig 'layer-digest))))))
                    inv-ids))
              (events
               (map (lambda (entry)

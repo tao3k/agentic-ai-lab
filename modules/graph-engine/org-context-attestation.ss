@@ -12,7 +12,7 @@
                  agentic-ai-lab-ai-agentic-context-trust-role?)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-scope
                  agentic-ai-lab-ai-agentic-context-digest)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/paths
                  normalize-confined-org-path)
         "obligation-graph.ss"
         "org-temporal-gql-context.ss")

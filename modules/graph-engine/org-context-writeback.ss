@@ -41,7 +41,7 @@
                  agentic-ai-lab-ai-agentic-context-digest)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
                  DefaultOrgContractCatalog)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/paths
                  normalize-confined-org-path)
         "obligation-graph.ss"
         "org-temporal-gql-context.ss"
@@ -101,6 +101,7 @@
       before-org-text
       edit-ops
       source-resolver: (source-resolver #f)
+      context-layer: (context-layer #f)
       catalog: (catalog DefaultOrgContractCatalog)
       proposer-role: (proposer-role 'model-proposal)
       generation: (generation 1)
@@ -148,6 +149,7 @@
                 (admit-agent-org-document
                  source-path before-org-text
                  source-resolver: source-resolver
+                 context-layer: context-layer
                  catalog: catalog
                  proposer-role: proposer-role
                  generation: generation
@@ -202,6 +204,7 @@
                 (adm (admit-agent-org-mutation
                       canonical-path before-org-text candidate-text
                       source-resolver: source-resolver
+                      context-layer: context-layer
                       catalog: catalog
                       proposer-role: proposer-role
                       generation: generation
@@ -281,6 +284,7 @@
       entry-path
       entry-org-text
       source-resolver: (source-resolver #f)
+      context-layer: (context-layer #f)
       catalog: (catalog DefaultOrgContractCatalog)
       proposer-role: (proposer-role 'observed-fact)
       generation: (generation 1)
@@ -470,6 +474,7 @@
                 entry-org-text
                 ops
                 source-resolver: source-resolver
+                context-layer: context-layer
                 catalog: catalog
                 proposer-role: proposer-role
                 generation: generation

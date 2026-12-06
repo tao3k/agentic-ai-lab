@@ -108,7 +108,8 @@
         (read-file-string (path-expand rel real-governance-rules-root))))
      '("contracts/engineering-delivery-contract.org"
        "phased-engineering-governance.org"
-       "work/phased-stage-delivery.org"))
+       "work/phased-stage-delivery.org"
+       "work/phased-stage-delivery.layer.json"))
     (write-text-file! (path-expand "work/independent-note.org" dir) independent-work-org)
     dir))
 
@@ -155,7 +156,7 @@
             (lambda ()
               (let* ((sess0 (open-org-workspace-session root "work/phased-stage-delivery.org"))
                      (doc-dig0 (.ref sess0 'entry-doc-digest))
-                     (imp-dig0 (.ref (.ref sess0 'import-graph) 'import-digest))
+                     (imp-dig0 (.ref (.ref sess0 'import-graph) 'layer-digest))
                      (prop-arch (make-org-worktree-writeback-proposal
                                  "agent/arch" "task-arch" "wt/arch" 1
                                  "work/phased-stage-delivery.org" doc-dig0
@@ -190,7 +191,7 @@
                      ;; Now submit an OVERLAPPING concurrent batch on the SAME anchor!
                      (sess1 (.ref res-ok 'session))
                      (doc-dig1 (.ref sess1 'entry-doc-digest))
-                     (imp-dig1 (.ref (.ref sess1 'import-graph) 'import-digest))
+                     (imp-dig1 (.ref (.ref sess1 'import-graph) 'layer-digest))
                      (prop-c1 (make-org-worktree-writeback-proposal
                                "agent/arch" "task-arch" "wt/arch" 1
                                "work/phased-stage-delivery.org" doc-dig1
@@ -230,7 +231,7 @@
                 (check (and (string-contains disk-after-ok ":IMPL_VERIFIER: verifier-b") #t) => #t)
                 (check (read-file-string (path-expand "phased-engineering-governance.org" root))
                        => upstream-before)
-                (check (length (directory-files (path-expand "work" root))) => 2)
+                (check (length (directory-files (path-expand "work" root))) => 3)
 
                 ;; Overlapping concurrent batch rejected ALL-OR-NOTHING with ZERO WAL or disk change!
                 (check (.ref res-bad 'ok?) => #f)

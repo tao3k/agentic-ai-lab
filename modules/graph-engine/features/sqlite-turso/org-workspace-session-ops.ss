@@ -8,17 +8,17 @@
 (import (only-in :clan/poo/object .o .ref .slot? object?)
         (only-in :std/encoding/json json->string)
         (only-in :std/list/list every filter)
-        (only-in :std/string/misc string-trim)
+        (only-in :std/string/misc string-trim string-suffix?)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
                  agentic-ai-lab-ai-agentic-context-trust-role?)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
                  DefaultOrgContractCatalog)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/paths
                  normalize-confined-org-path)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/import-runtime
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/workspace-runtime
                  make-confined-org-file-reader
                  read-confined-workspace-org-digest
-                 resolve-org-import-graph-from-workspace)
+                 resolve-org-context-layers-from-workspace)
         (only-in "../../obligation-graph.ss" make-obligation-graph)
         (only-in "../../task-actor.ss" task-actor?)
         (only-in "../../org-context-compiler.ss"
@@ -118,6 +118,11 @@
             (entry-org-text := (.ref t2-entry 'entry-org-text))
             (entry-doc-digest := (.ref t2-entry 'entry-doc-digest))
             (import-graph := ig)
+            (layer-graph := ig)
+            (context-layer := (and (object? ig)
+                                   (.slot? ig 'ordered-layers)
+                                   (pair? (.ref ig 'ordered-layers))
+                                   (car (reverse (.ref ig 'ordered-layers)))))
             (compiled-context-graph := next-ccg)
             (fused-disclosure := fused)
             (source-resolver := reader)
@@ -145,6 +150,7 @@
 (def (open-org-workspace-session
       workspace-root
       entry-rel-path
+      context-layer: (context-layer #f)
       catalog: (catalog DefaultOrgContractCatalog)
       extra-contract-definitions: (extra-contract-definitions '())
       evidence: (evidence '())
@@ -168,6 +174,9 @@
                                (null? bitemporal-mutations)
                                (eq? ledger-mode 'inline)))
          (cacheable? (and (org-workspace-session-cache? session-cache)
+                          (not context-layer)
+                          (string? entry-rel-path)
+                          (not (string-suffix? ".json" entry-rel-path))
                           (eq? catalog DefaultOrgContractCatalog)
                           (null? extra-contract-definitions)
                           (null? defeater-property-ids))))
@@ -219,14 +228,17 @@
                                (fx+ (org-workspace-cache-state-misses session-cache) 1))
                              #f))))))))))
      (let* ((reader (make-confined-org-file-reader workspace-root))
-            (ig (resolve-org-import-graph-from-workspace
-                 workspace-root entry-rel-path
+            (layer-spec (or context-layer entry-rel-path))
+            (ig (resolve-org-context-layers-from-workspace
+                 workspace-root layer-spec
                  catalog: catalog
                  generation: generation
-                 extra-contract-definitions: extra-contract-definitions))
+                 extra-rules: extra-contract-definitions))
             (sess (open-org-context-session
                    (.ref ig 'entry-path)
-                   import-graph: ig
+                   layer-graph: ig
+                   context-layer: (or context-layer
+                                      (car (reverse (.ref ig 'ordered-layers))))
                    source-resolver: reader
                    catalog: catalog
                    extra-contract-definitions: extra-contract-definitions
@@ -318,7 +330,8 @@
             (marlin-receipt := #f)
             (dispatch-errors := (.ref disp 'errors)))
         (let* ((ig (.ref session 'import-graph))
-               (exp-imp (and (object? ig) (.slot? ig 'import-digest) (.ref ig 'import-digest)))
+               (exp-imp (and (object? ig) (.slot? ig 'layer-digest) (.ref ig 'layer-digest)))
+               (ctx-layer (opt-ref session 'context-layer #f))
                (persisted-n (if (and (eq? l-mode 'journal) (pair? j-atts))
                               (save-journal-entry-attestations! journal (.ref session 'entry-path) j-atts)
                               0))
@@ -326,7 +339,8 @@
                       journal
                       (.ref disp 'envelope)
                       workspace-root: workspace-root
-                      expected-import-digest: exp-imp
+                      expected-layer-digest: exp-imp
+                      context-layer: ctx-layer
                       simulate-crash-before-disk-rename?: simulate-crash-before-disk-rename?))
                (rec (reconcile-marlin-execution-receipt actor rcpt))
                (reloaded
@@ -417,13 +431,14 @@
       max-proposer-role: (max-proposer-role 'observed-fact)
       simulate-crash-before-disk-rename?: (simulate-crash-before-disk-rename? #f))
   (let* ((ig (.ref session 'import-graph))
-         (live-imp (and (object? ig) (.slot? ig 'import-digest) (.ref ig 'import-digest)))
+         (live-imp (and (object? ig) (.slot? ig 'layer-digest) (.ref ig 'layer-digest)))
          (rebase (reconcile-concurrent-org-writebacks
                   (.ref session 'entry-path)
                   (.ref session 'entry-org-text)
                   proposals
                   live-actors: live-actors
                   source-resolver: (.ref session 'source-resolver)
+                  context-layer: (opt-ref session 'context-layer #f)
                   catalog: (.ref session 'catalog)
                   generation: (.ref session 'generation)
                   cut: (.ref session 'cut)
@@ -540,6 +555,7 @@
               node-id actor-id worktree lease-epoch
               now: now ttl: ttl
               source-resolver: (.ref session 'source-resolver)
+              context-layer: (opt-ref session 'context-layer #f)
               catalog: (.ref session 'catalog)
               proposer-role: proposer-role
               evidence: (.ref session 'evidence)
@@ -597,6 +613,7 @@
               custody-oid: custody-oid
               now: now ttl: ttl
               source-resolver: (.ref session 'source-resolver)
+              context-layer: (opt-ref session 'context-layer #f)
               catalog: (.ref session 'catalog)
               proposer-role: proposer-role
               evidence: (.ref session 'evidence)
@@ -642,12 +659,13 @@
       extra-contract-definitions: (extra-contract-definitions '()))
   (let* ((bindings
           (map (lambda (ep)
-                 (let ((ig (resolve-org-import-graph-from-workspace
+                 (let ((ig (resolve-org-context-layers-from-workspace
                             workspace-root ep
                             catalog: catalog
-                            extra-contract-definitions: extra-contract-definitions)))
+                            extra-rules: extra-contract-definitions)))
                    (.o (actor-id := (.ref ig 'entry-path))
                        (task-id := (.ref ig 'entry-path))
+                       (layer-graph := ig)
                        (import-graph := ig)
                        (apex-obligation-id := (.ref ig 'entry-path)))))
                entry-rel-paths))

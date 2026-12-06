@@ -15,11 +15,14 @@
         (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
                  org-edit-set-checkbox)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/import-runtime
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/layers
+                 make-org-context-layer
+                 extend-org-context-layer)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/workspace-runtime
                  org-workspace-writeback-commit?
                  make-confined-org-file-reader
                  read-confined-workspace-org-digest
-                 resolve-org-import-graph-from-workspace
+                 resolve-org-context-layers-from-workspace
                  commit-governed-org-writeback-to-workspace!)
         (only-in :tao3k/agentic-ai-lab/modules/graph-engine/obligation-graph
                  make-obligation
@@ -134,7 +137,6 @@
    ":CONTRACT_REVISION: 1\n"
    ":PROJECT_ID: agentic-ai-lab\n"
    ":FLEET_ID: fleet-s5\n"
-   ":CONTRACT_FILE: ../policies/s5-contract.org\n"
    ":END:\n"
    "#+title: Stage 5 Durable Workspace Mission\n\n"
    "* TODO Backend Subsystem\n"
@@ -162,6 +164,12 @@
    ":END:\n"
    "- [ ] Render recovery receipt status\n"))
 
+(def s5-mission-layer
+  (extend-org-context-layer
+   (make-org-context-layer "policies/s5-contract" role: 'policy source-path: "policies/s5-contract.org")
+   "work/mission"
+   source-path: "work/mission.org"))
+
 (def (seed-s5-workspace! root)
   (write-text-file! (path-expand "policies/s5-contract.org" root) s5-contract-org)
   (write-text-file! (path-expand "work/mission.org" root) s5-mission-org))
@@ -174,8 +182,8 @@
              (db-path (path-expand "journal.db" root)))
         (try
           (seed-s5-workspace! root)
-          (let* ((ig (resolve-org-import-graph-from-workspace root "work/mission.org"))
-                 (imp-dig (.ref ig 'import-digest))
+          (let* ((ig (resolve-org-context-layers-from-workspace root s5-mission-layer))
+                 (imp-dig (.ref ig 'layer-digest))
                  (reader (make-confined-org-file-reader root))
                  (doc-dig (compute-org-document-digest "work/mission.org" s5-mission-org))
                  (actor-be (make-s5-actor "task-be" "wt/backend"))
@@ -192,6 +200,7 @@
                           "work/mission.org" s5-mission-org (list prop-be prop-fe)
                           live-actors: (list actor-be actor-fe)
                           source-resolver: reader
+                          context-layer: s5-mission-layer
                           live-import-digest: imp-dig))
                  (cedar (make-graph-cedar-handoff "pol/s5" "permit(principal, action, resource);" "trunk-task-be"))
                  (sbx (admit-graph-nono-sandbox has-untrusted-input?: #f has-private-data?: #f))
@@ -207,12 +216,13 @@
               (let* ((rcpt (durable-trunk-execute-marlin-dispatch!
                             j (.ref disp 'envelope)
                             workspace-root: root
-                            expected-import-digest: imp-dig))
+                            expected-layer-digest: imp-dig
+                            context-layer: s5-mission-layer))
                      (rec-actor (reconcile-marlin-execution-receipt actor-be rcpt))
                      (rec-cold (durable-trunk-recover-org-writeback j root "work/mission.org"))
                      (disk-txt (read-file-string (path-expand "work/mission.org" root)))
                      (work-files (directory-files (path-expand "work" root)))
-                     (ig-after (resolve-org-import-graph-from-workspace root "work/mission.org")))
+                     (ig-after (resolve-org-context-layers-from-workspace root s5-mission-layer)))
                 (check (.ref rebase 'accepted?) => #t)
                 (check (.ref disp 'admitted?) => #t)
                 (check (marlin-execution-receipt? rcpt) => #t)
@@ -236,8 +246,8 @@
              (db-path (path-expand "journal.db" root)))
         (try
           (seed-s5-workspace! root)
-          (let* ((ig (resolve-org-import-graph-from-workspace root "work/mission.org"))
-                 (imp-dig (.ref ig 'import-digest))
+          (let* ((ig (resolve-org-context-layers-from-workspace root s5-mission-layer))
+                 (imp-dig (.ref ig 'layer-digest))
                  (reader (make-confined-org-file-reader root))
                  (doc-dig (compute-org-document-digest "work/mission.org" s5-mission-org))
                  (actor-be (make-s5-actor "task-be" "wt/backend"))
@@ -249,6 +259,7 @@
                           "work/mission.org" s5-mission-org (list prop)
                           live-actors: (list actor-be)
                           source-resolver: reader
+                          context-layer: s5-mission-layer
                           live-import-digest: imp-dig))
                  (disp (make-graph-marlin-dispatch
                         actor-be
@@ -260,7 +271,8 @@
             (let ((rcpt (durable-trunk-execute-marlin-dispatch!
                          j1 (.ref disp 'envelope)
                          workspace-root: root
-                         expected-import-digest: imp-dig
+                         expected-layer-digest: imp-dig
+                         context-layer: s5-mission-layer
                          simulate-crash-before-disk-rename?: #t)))
               (durable-trunk-close! j1)
               (check (.ref rcpt 'status) => 'journal-committed-pending-disk-rename)
@@ -290,8 +302,8 @@
              (db-path (path-expand "journal.db" root)))
         (try
           (seed-s5-workspace! root)
-          (let* ((ig (resolve-org-import-graph-from-workspace root "work/mission.org"))
-                 (imp-dig (.ref ig 'import-digest))
+          (let* ((ig (resolve-org-context-layers-from-workspace root s5-mission-layer))
+                 (imp-dig (.ref ig 'layer-digest))
                  (reader (make-confined-org-file-reader root))
                  (doc-dig (compute-org-document-digest "work/mission.org" s5-mission-org))
                  (actor-be (make-s5-actor "task-be" "wt/backend"))
@@ -303,6 +315,7 @@
                           "work/mission.org" s5-mission-org (list prop)
                           live-actors: (list actor-be)
                           source-resolver: reader
+                          context-layer: s5-mission-layer
                           live-import-digest: imp-dig))
                  (disp (make-graph-marlin-dispatch
                         actor-be
@@ -314,7 +327,8 @@
             (durable-trunk-execute-marlin-dispatch!
              j1 (.ref disp 'envelope)
              workspace-root: root
-             expected-import-digest: imp-dig
+             expected-layer-digest: imp-dig
+             context-layer: s5-mission-layer
              simulate-crash-before-disk-rename?: #t)
             (durable-trunk-close! j1)
             ;; Out-of-band external editor mutates disk file!
@@ -337,8 +351,8 @@
         (try
           (seed-s5-workspace! root)
           (write-text-file! outside-file s5-mission-org)
-          (let* ((ig (resolve-org-import-graph-from-workspace root "work/mission.org"))
-                 (imp-dig (.ref ig 'import-digest))
+          (let* ((ig (resolve-org-context-layers-from-workspace root s5-mission-layer))
+                 (imp-dig (.ref ig 'layer-digest))
                  (reader (make-confined-org-file-reader root))
                  (doc-dig (compute-org-document-digest "work/mission.org" s5-mission-org))
                  (actor-be (make-s5-actor "task-be" "wt/backend"))
@@ -350,6 +364,7 @@
                           "work/mission.org" s5-mission-org (list prop)
                           live-actors: (list actor-be)
                           source-resolver: reader
+                          context-layer: s5-mission-layer
                           live-import-digest: imp-dig))
                  (handoff (.ref rebase 'marlin-handoff))
                  (tampered-handoff
@@ -368,7 +383,7 @@
                               (string-append s5-contract-org "\n# Policy v2 comment\n"))
             (check (rejected? (lambda ()
                                 (commit-governed-org-writeback-to-workspace!
-                                 root handoff expected-import-digest: imp-dig)))
+                                 root handoff expected-layer-digest: imp-dig entry-spec: s5-mission-layer)))
                    => #t)
             ;; Restore policy, then mutate target file -> CAS before-digest mismatch rejected!
             (write-text-file! (path-expand "policies/s5-contract.org" root) s5-contract-org)
@@ -393,26 +408,26 @@
                  (wb-claim-a (governed-durable-org-claim-writeback
                               "work/mission.org" s5-mission-org
                               "sec-backend" "agent/a" "wt/a" 1
-                              now: 100 ttl: 120 source-resolver: reader))
+                              now: 100 ttl: 120 source-resolver: reader context-layer: s5-mission-layer))
                  (commit-a (commit-governed-org-writeback-to-workspace! root wb-claim-a))
                  (claimed-txt (.ref wb-claim-a 'next-org-text))
                  ;; 5b. Foreign Actor B tries to claim child `sec-backend-db` under leased `sec-backend` -> ASCENT blocks!
                  (wb-foreign-child (governed-durable-org-claim-writeback
                                     "work/mission.org" claimed-txt
                                     "sec-backend-db" "agent/b" "wt/b" 1
-                                    now: 150 ttl: 120 source-resolver: reader))
+                                    now: 150 ttl: 120 source-resolver: reader context-layer: s5-mission-layer))
                  ;; 5c. Non-owner unauthorized handover at `observed-fact` -> rejected!
                  (wb-bad-handover (governed-durable-org-handover-writeback
                                    "work/mission.org" claimed-txt
                                    "sec-backend" "agent/rogue" "agent/b" "wt/b" 2
-                                   now: 160 ttl: 120 source-resolver: reader
+                                   now: 160 ttl: 120 source-resolver: reader context-layer: s5-mission-layer
                                    proposer-role: 'observed-fact))
                  ;; 5d. Authorized owner handover `agent/a -> agent/b` -> admitted & committed atomically!
                  (wb-ok-handover (governed-durable-org-handover-writeback
                                   "work/mission.org" claimed-txt
                                   "sec-backend" "agent/a" "agent/b" "wt/b" 2
                                   custody-oid: "custody:s5-01"
-                                  now: 165 ttl: 120 source-resolver: reader))
+                                  now: 165 ttl: 120 source-resolver: reader context-layer: s5-mission-layer))
                  (commit-b (commit-governed-org-writeback-to-workspace!
                             root (org-writeback-receipt->marlin-handoff wb-ok-handover)))
                  (final-disk (read-file-string (path-expand "work/mission.org" root))))

@@ -23,8 +23,7 @@
                  agentic-ai-lab-ai-agentic-context-digest)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
                  DefaultOrgContractCatalog)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
-                 org-import-graph?
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/paths
                  normalize-confined-org-path)
         "obligation-graph.ss"
         "task-actor.ss"
@@ -432,6 +431,7 @@
       proposals
       live-actors: (live-actors '())
       source-resolver: (source-resolver #f)
+      context-layer: (context-layer #f)
       catalog: (catalog DefaultOrgContractCatalog)
       live-import-digest: (live-import-digest #f)
       now: (now 0)
@@ -551,6 +551,7 @@
                    (final-adm (admit-agent-org-mutation
                                canonical-path before-org-text cur-text
                                source-resolver: source-resolver
+                               context-layer: context-layer
                                catalog: catalog
                                proposer-role: (foldl (lambda (p acc)
                                                        (if (< (evidence-authority-rank (.ref p 'proposer-role))
@@ -623,6 +624,7 @@
                         cur-text
                         (.ref p 'edit-ops)
                         source-resolver: source-resolver
+                        context-layer: context-layer
                         catalog: catalog
                         proposer-role: (.ref p 'proposer-role)
                         generation: cur-gen
@@ -680,6 +682,7 @@
       now: (now 0)
       ttl: (ttl 120)
       source-resolver: (source-resolver #f)
+      context-layer: (context-layer #f)
       catalog: (catalog DefaultOrgContractCatalog)
       proposer-role: (proposer-role 'observed-fact)
       evidence: (evidence '())
@@ -730,6 +733,7 @@
        before-org-text
        claim-ops
        source-resolver: source-resolver
+       context-layer: context-layer
        catalog: catalog
        proposer-role: proposer-role
        evidence: evidence
@@ -749,6 +753,7 @@
       now: (now 0)
       ttl: (ttl 120)
       source-resolver: (source-resolver #f)
+      context-layer: (context-layer #f)
       catalog: (catalog DefaultOrgContractCatalog)
       proposer-role: (proposer-role 'observed-fact)
       evidence: (evidence '())
@@ -786,6 +791,7 @@
                     (cons "CUSTODY_OID" custody-oid))
               #f))
        source-resolver: source-resolver
+       context-layer: context-layer
        catalog: catalog
        proposer-role: proposer-role
        evidence: evidence

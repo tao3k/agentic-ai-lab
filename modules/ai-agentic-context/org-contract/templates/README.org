@@ -81,32 +81,40 @@ facts and user-case signals to derive triggered structural facets for Flash
 synthesis, =L0..L3= progressive disclosure spans, and two-stage AST/Flash
 repair. See [[file:../../../../docs/10-19-design/org-elements-gql-context-design.org][Org Elements, GQL, and ASCENT Progressive Context Design]].
 
-* Declarative Multi-File Governance Rules Workspace
+* POO + L1 JSON Extension Layer Governance Rules Workspace
 
 [[file:governance-rules/work/phased-stage-delivery.org][governance-rules/work/phased-stage-delivery.org]] (=context.governance.rules.v1=)
-demonstrates an executable, self-hosting multi-file Org Context import DAG:
-- =:CONTRACT_FILE: ../contracts/engineering-delivery-contract.org= enforces document-level
-  =:TASK_OWNER:= / =:PROJECT_ID:= and subtree =:CONTRACT_REF: contract.engineering-gate.v1=
-  invariants across all consumer work documents.
-- =:IMPORT_ORG: ../phased-engineering-governance.org= imports reusable symbolic
-  =:org-progressive-rules= facets and upstream engineering gates (=gate-root-audit=,
-  =gate-adversarial-anti-defensive=, =gate-native-clean-impl=, =gate-formal-verification=,
-  =gate-human-push-auth=).
-- Consumed directly by =open-org-workspace-session= / =org-workspace-host-command=
-  for fused =gerbil-ascent= solving, =L0..L3= progressive disclosure, and
-  Journal-First atomic CAS writeback.
+paired with its L1 JSON extension layer manifest
+[[file:governance-rules/work/phased-stage-delivery.layer.json][governance-rules/work/phased-stage-delivery.layer.json]] demonstrates an
+executable, self-hosting multi-layer Org Context POO DAG:
+- The =policy= parent layer
+  [[file:governance-rules/contracts/engineering-delivery-contract.org][contracts/engineering-delivery-contract.org]]
+  enforces document-level =:TASK_OWNER:= / =:PROJECT_ID:= and subtree
+  =:CONTRACT_REF: contract.engineering-gate.v1= invariants via inline
+  =scheme :org-contract= rules converged into the POO =+document= engine.
+- The =document= parent layer
+  [[file:governance-rules/phased-engineering-governance.org][phased-engineering-governance.org]]
+  provides reusable symbolic =:org-progressive-rules= facets and upstream
+  engineering gates (=gate-root-audit=, =gate-adversarial-anti-defensive=,
+  =gate-native-clean-impl=, =gate-formal-verification=, =gate-human-push-auth=).
+- Consumed directly by =resolve-org-context-layers-from-workspace= /
+  =open-org-workspace-session= / =org-workspace-host-command= for fused
+  =gerbil-ascent= solving, =L0..L3= progressive disclosure, and Journal-First
+  atomic CAS writeback.
 
-* Clean Org-First Delivery Template (Stage 14)
+* Clean Org-First Delivery Template
 
 [[file:clean-delivery/delivery.org][clean-delivery/delivery.org]] paired with
+[[file:clean-delivery/delivery.layer.json][clean-delivery/delivery.layer.json]] and
 [[file:clean-delivery/template-contract.org][clean-delivery/template-contract.org]]
 demonstrates the zero-boilerplate Org-First profile converged in =graph-engine=:
 - Plain =* TODO= headlines with native Org tags (=:tool:= / =:human:=), =:AFTER:=
   dependencies (resolved by ID or title), and native =SCHEDULED:= / =DEADLINE:=
   timestamps — with ZERO =:OBLIGATION_KIND:=, ZERO =:DISCLOSURE_FLOOR:=, ZERO
   =:org-progressive-rules= blocks, and ZERO embedded =sha256:= receipts.
-- =template-contract.org= uses official Orgize =scheme :org-contract= with BOTH
-  hard =error= boundaries and soft =warning= advisories so divergent model
-  notes are guided rather than stifled.
+- =template-contract.org= uses inline =scheme :org-contract= rules (converged
+  into POO =+document= =OrgDocRuleType=) with BOTH hard =error= boundaries and
+  soft =warning= advisories so divergent model notes are guided rather than
+  stifled.
 - All cryptographic discharge attestations and bitemporal coordinates live
   exclusively in the external SQLite WAL Journal (=ledger_mode="journal"=).

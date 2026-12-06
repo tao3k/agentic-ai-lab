@@ -100,7 +100,8 @@
         (read-file-string (path-expand rel real-governance-rules-root))))
      '("contracts/engineering-delivery-contract.org"
        "phased-engineering-governance.org"
-       "work/phased-stage-delivery.org"))
+       "work/phased-stage-delivery.org"
+       "work/phased-stage-delivery.layer.json"))
     dir))
 
 (def (make-s6-actor task-id worktree)

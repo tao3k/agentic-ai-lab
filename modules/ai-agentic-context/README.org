@@ -72,13 +72,18 @@
 | =scope-prototype= | =POO (kind, bundle, organization, epoch, project, worktree, ...)= | prototype |
 | =scope-shape?= | ~(spec) => :boolean~ | predicate |
 | =org-source= | =(identity generation source (active? #t) (catalog DefaultOrgContractCatalog))= | function |
-| =org-import-graph-prototype= | =POO (kind, action-authorized?)= | prototype |
-| =org-import-graph?= | ~(v) => :boolean~ | predicate |
-| =normalize-confined-org-path= | ~((base-dir : :string) (raw-path : :string)) => :string~ | function |
-| =extract-org-import-refs= | ~((source-path : :string) view) => :list~ | function |
-| =evaluate-org-document-contracts= | ~((source-path : :string) view (external-contract-defs : :list := '()) (strict-contract-ref? : :boolean := #t) (evaluate-local-definitions? : :boolean := #t))~ | function |
-| =make-memory-org-source-resolver= | ~((entries : :list)) => :procedure~ | function |
-| =resolve-org-import-graph= | =(entry-path read-source-fn catalog: (catalog DefaultOrgContractCatalog) generation: (generation 1) max-files: (max-files 64) max-depth: (max-depth 16) unique-global-ids?: (unique-global-ids? #t) extra-contract-definitions: (extra-contract-definitions '()))= | function |
+| =org-context-layer-prototype= | =POO (kind, role, source-path, source-text, extends, rules, ...)= | prototype |
+| =org-context-layer?= | ~(v) => :boolean~ | predicate |
+| =make-org-context-layer= | ~((layer-id : :string) role: (role : :symbol := 'document) source-path: (source-path #f) source-text: (source-text #f) extends: (extends : :list := '()) rules: (rules : :list := '()))~ | function |
+| =extend-org-context-layer= | ~((base-layer :~ org-context-layer?) (layer-id : :string) role: (role : :symbol := 'document) source-path: (source-path #f) source-text: (source-text #f) extra-extends: (extra-extends : :list := '()) rules: (rules : :list := '()))~ | function |
+| =org-context-layer<-json= | ~(jspec (base-path : :string := ""))~ | function |
+| =org-context-layer-from-json-string= | ~((json-str : :string) (base-dir : :string := ""))~ | function |
+| =org-context-layer-graph-prototype= | =POO (kind, action-authorized?)= | prototype |
+| =org-context-layer-graph?= | ~(v) => :boolean~ | predicate |
+| =normalize-confined-org-path= | =((base-path : :string) (raw-ref : :string))= | function |
+| =evaluate-org-document-rules= | ~((source-path : :string) source-or-ctx (external-contract-defs : :list := '()) (strict-contract-ref? : :boolean := #t) (evaluate-local-definitions? : :boolean := #t))~ | function |
+| =make-memory-org-source-resolver= | ~(sources) => :procedure~ | function |
+| =resolve-org-context-layers= | ~(entry-spec (read-source-fn #f) catalog: (catalog DefaultOrgContractCatalog) generation: (generation : :fixnum := 1) max-layers: (max-layers : :fixnum := 64) max-depth: (max-depth : :fixnum := 16) unique-global-ids?: (unique-global-ids? : :boolean := #t) extra-rules: (extra-rules : :list := '()))~ | function |
 | =org-contract-schema-prototype= | =(let ...)= | value |
 | =org-contract-catalog= | =(let ...)= | value |
 | =contract-schema-resolver= | ~((contract-identity :~ text?) (catalog :~ object? := DefaultOrgContractCatalog))~ | function |
@@ -107,12 +112,7 @@
 | =ascent-disclosure-graph= | ~((elem-graph :~ agentic-ai-lab-ai-agentic-context-org... (options : :t := #f))~ | function |
 | =render-progressive-org= | ~((elem-graph :~ agentic-ai-lab-ai-agentic-context-org... disclosure-graph (source-filter :? :string := #f) (max-disclosed-bytes :? :fixnum := #f))~ | function |
 | =ast-auto-repair= | =(raw-org-text (defaults #f))= | function |
-| =repair-org= | =(source-id generation raw-org-text (defaults #f) (catalog DefaultOrgContractCatalog))= | function |
-| =subtree-proposal-prototype= | =POO (kind, source-id, base-generation, target-property-id, agent-id, task-id, ...)= | prototype |
-| =org-subtree-digest= | =(source-cut target-property-id)= | function |
-| =subtree-mediation-init= | =(seed (revocation-epoch 0))= | function |
-| =subtree-issue-token= | =(gov-graph source-cut proposal policy-digest now-tick expiry-tick revocation-epoch)= | function |
-| _(+29 more in interface.ss)_ | - | - |
+| _(+34 more in interface.ss)_ | - | - |
 
 ** Opt-in Features
 

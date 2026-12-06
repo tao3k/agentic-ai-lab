@@ -71,7 +71,8 @@
         (read-file-string (path-expand rel real-governance-rules-root))))
      '("contracts/engineering-delivery-contract.org"
        "phased-engineering-governance.org"
-       "work/phased-stage-delivery.org"))
+       "work/phased-stage-delivery.org"
+       "work/phased-stage-delivery.layer.json"))
     dir))
 
 (def (run-cli . args)
@@ -705,9 +706,17 @@
         (dynamic-wind
           void
           (lambda ()
-            ;; Seed sibling consumer B importing the exact same upstream governance file
+            ;; Seed sibling consumer B extending the exact same upstream governance & policy layers
             (write-text-file! (path-expand entry-b ws)
                               (read-file-string (path-expand entry-a ws)))
+            (write-text-file! (path-expand "work/second-delivery.layer.json" ws)
+                              (string-append
+                               "{\"layer_id\":\"governance-rules/work/second-delivery\",\"role\":\"document\","
+                               "\"source_path\":\"./second-delivery.org\","
+                               "\"extends\":["
+                               "{\"layer_id\":\"governance-rules/contracts/engineering-delivery-contract\",\"role\":\"policy\",\"source_path\":\"../contracts/engineering-delivery-contract.org\"},"
+                               "{\"layer_id\":\"governance-rules/phased-engineering-governance\",\"role\":\"document\",\"source_path\":\"../phased-engineering-governance.org\"}"
+                               "]}\n"))
 
             ;; 8a. Turn 1 baseline inspect on entry-a -> capture Zone-1 digest before ledger creation
             (let-values (((_s0 f0)

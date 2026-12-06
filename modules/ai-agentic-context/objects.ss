@@ -21,7 +21,7 @@
         "funs-epistemic-consolidation.ss"
         "funs-assembly-pipeline.ss"
         "org-contract/elements.ss"
-        "org-contract/imports.ss")
+        "org-contract/layers.ss")
 
 (export (import: "prototypes.ss")
         ContextCoreProfile
@@ -38,13 +38,18 @@
       scope-prototype: AiAgenticContextScope.
       scope-shape?: agentic-ai-lab-ai-agentic-context-scope-shape?
       org-source: context-org-source
-      org-import-graph-prototype: OrgImportGraph.
-      (org-import-graph?)
+      org-context-layer-prototype: OrgContextLayer.
+      (org-context-layer?)
+      (make-org-context-layer)
+      (extend-org-context-layer)
+      (org-context-layer<-json)
+      (org-context-layer-from-json-string)
+      org-context-layer-graph-prototype: OrgContextLayerGraph.
+      (org-context-layer-graph?)
       (normalize-confined-org-path)
-      (extract-org-import-refs)
-      (evaluate-org-document-contracts)
+      (evaluate-org-document-rules)
       (make-memory-org-source-resolver)
-      (resolve-org-import-graph)
+      (resolve-org-context-layers)
       org-contract-schema-prototype: OrgContractSchema.
       org-contract-catalog: DefaultOrgContractCatalog
       contract-schema-resolver: resolve-org-contract-schema

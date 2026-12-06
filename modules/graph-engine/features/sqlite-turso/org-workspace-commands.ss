@@ -7,7 +7,7 @@
 (import (only-in :clan/poo/object .o .ref .slot? object?)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
                  agentic-ai-lab-ai-agentic-context-trust-role?)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/paths
                  normalize-confined-org-path)
         (only-in "../../task-actor.ss" task-actor?)
         (only-in "../../org-temporal-gql-context.ss"
@@ -38,6 +38,7 @@
       command
       workspace-root
       entry-rel-path
+      context-layer: (context-layer #f)
       journal: (journal #f)
       actor: (actor #f)
       cedar-handoff: (cedar-handoff #f)
@@ -100,6 +101,7 @@
             (eff-muts (append j-muts bitemporal-mutations))
             (sess (open-org-workspace-session
                    workspace-root entry-rel-path
+                   context-layer: context-layer
                    evidence: evidence
                    case-signals: case-signals
                    focus-property-ids: focus-property-ids
@@ -122,6 +124,7 @@
     ((gql-query)
      (let* ((sess (open-org-workspace-session
                    workspace-root entry-rel-path
+                   context-layer: context-layer
                    cut: cut
                    session-cache: session-cache))
             (elem-graph (.ref (.ref sess 'compiled-context-graph) 'org-element-graph))
@@ -160,6 +163,7 @@
     ((structural-impact)
      (let* ((sess (open-org-workspace-session
                    workspace-root entry-rel-path
+                   context-layer: context-layer
                    cut: cut
                    session-cache: session-cache))
             (elem-graph (.ref (.ref sess 'compiled-context-graph) 'org-element-graph))
@@ -356,6 +360,7 @@
             (eff-muts (append j-muts bitemporal-mutations))
             (sess (open-org-workspace-session
                    workspace-root entry-rel-path
+                   context-layer: context-layer
                    evidence: evidence
                    case-signals: case-signals
                    focus-property-ids: focus-property-ids
@@ -415,6 +420,7 @@
        (error "org-workspace-host-command 'apply-edits requires journal and TaskActor." command))
      (let* ((sess (open-org-workspace-session
                    workspace-root entry-rel-path
+                   context-layer: context-layer
                    evidence: evidence
                    case-signals: case-signals
                    focus-property-ids: focus-property-ids
@@ -458,6 +464,7 @@
        (error "org-workspace-host-command 'fleet-rebase-and-commit requires journal and coordinator TaskActor." command))
      (let* ((sess (open-org-workspace-session
                    workspace-root entry-rel-path
+                   context-layer: context-layer
                    evidence: evidence
                    case-signals: case-signals
                    focus-property-ids: focus-property-ids
@@ -487,6 +494,7 @@
        (error "org-workspace-host-command 'claim requires journal, TaskActor., node-id:, and actor-id:" command))
      (let* ((sess (open-org-workspace-session
                    workspace-root entry-rel-path
+                   context-layer: context-layer
                    evidence: evidence
                    case-signals: case-signals
                    focus-property-ids: focus-property-ids
@@ -512,6 +520,7 @@
        (error "org-workspace-host-command 'handover requires journal, TaskActor., node-id:, from-actor-id:, next-actor-id:" command))
      (let* ((sess (open-org-workspace-session
                    workspace-root entry-rel-path
+                   context-layer: context-layer
                    evidence: evidence
                    case-signals: case-signals
                    focus-property-ids: focus-property-ids

@@ -62,7 +62,7 @@
      (lambda (fname)
        (write-text-file! (path-expand fname dir)
                          (read-file-string (path-expand fname real-clean-delivery-root))))
-     '("template-contract.org" "delivery.org"))
+     '("template-contract.org" "delivery.org" "delivery.layer.json"))
     dir))
 
 (def (copy-multi-workspace! tag)
@@ -78,7 +78,8 @@
         (read-file-string (path-expand rel real-governance-rules-root))))
      '("contracts/engineering-delivery-contract.org"
        "phased-engineering-governance.org"
-       "work/phased-stage-delivery.org"))
+       "work/phased-stage-delivery.org"
+       "work/phased-stage-delivery.layer.json"))
     dir))
 
 (def graph-engine-org-temporal-gql-journal-test

@@ -27,9 +27,9 @@
                  journal-commit!
                  journal-terminal!
                  journal-verify!)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/paths
                  normalize-confined-org-path)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/import-runtime
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/workspace-runtime
                  read-confined-workspace-org-digest
                  verify-workspace-org-cas-preconditions
                  atomic-write-confined-org-file!
@@ -112,6 +112,8 @@
       executed-wave-ids: (executed-wave-ids '())
       workspace-root: (workspace-root #f)
       expected-import-digest: (expected-import-digest #f)
+      expected-layer-digest: (expected-layer-digest #f)
+      context-layer: (context-layer #f)
       simulate-crash-before-disk-rename?: (simulate-crash-before-disk-rename? #f))
   (using ((branch-outcomes : :list)
           (executed-wave-ids : :list)
@@ -129,10 +131,11 @@
             (error "durable-trunk-execute-marlin-dispatch!: commit-org-writeback requires workspace-root"))
           (let* ((wb-handoff (and (.slot? dispatch-envelope 'org-writeback-handoff)
                                   (.ref dispatch-envelope 'org-writeback-handoff)))
-                 ;; 1. Fail-Closed CAS + symlink + import-digest check BEFORE touching SQLite!
+                 ;; 1. Fail-Closed CAS + symlink + layer-digest check BEFORE touching SQLite!
                  (pre (verify-workspace-org-cas-preconditions
                        workspace-root wb-handoff
-                       expected-import-digest: expected-import-digest))
+                       expected-layer-digest: (or expected-layer-digest expected-import-digest)
+                       entry-spec: context-layer))
                  (canonical-rel (.ref pre 'canonical-rel))
                  (before-dig (.ref pre 'before-digest))
                  (after-dig (.ref pre 'after-digest))

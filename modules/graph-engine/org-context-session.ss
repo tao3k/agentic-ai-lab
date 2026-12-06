@@ -31,8 +31,8 @@
                  agentic-ai-lab-ai-agentic-context-trust-role?)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
                  DefaultOrgContractCatalog)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
-                 org-import-graph?
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/layers
+                 org-context-layer-graph?
                  normalize-confined-org-path)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/objects
                  agentic-ai-lab-temporal-instant
@@ -138,21 +138,22 @@
     (using (res :- :list) res))))
 
 (def (resolve-entry-text-from-import-graph ig)
-  (using (ig :~ org-import-graph?)
+  (using (ig :~ org-context-layer-graph?)
     (let* ((entry (.ref ig 'entry-path))
          (cut (find (lambda (c) (equal? (.ref c 'identity) entry))
                     (.ref ig 'ordered-cuts))))
     (unless cut
-      (error "OrgImportGraph missing entry cut" entry))
+      (error "OrgContextLayerGraph missing entry cut" entry))
     (.ref cut 'source))))
 
-;;; Opens a pure immutable `OrgContextSession.` from either an `OrgImportGraph.`
-;;; or `(entry-path, entry-org-text, source-resolver:)`, executing full contract
-;;; confirmation, `ObligationGraph.` compilation, and fused `gerbil-ascent` solve.
+;;; Opens a pure immutable `OrgContextSession.` from either an `OrgContextLayerGraph.`,
+;;; an `OrgContextLayer.`, or `(entry-path, entry-org-text, source-resolver:)`.
 (def (open-org-context-session
       entry-path
       entry-org-text: (entry-org-text #f)
       import-graph: (import-graph #f)
+      layer-graph: (layer-graph #f)
+      context-layer: (context-layer #f)
       source-resolver: (source-resolver #f)
       catalog: (catalog DefaultOrgContractCatalog)
       extra-contract-definitions: (extra-contract-definitions '())
@@ -174,12 +175,14 @@
       cedar-grant-live?: (cedar-grant-live? #t)
       mcp-manifest-healthy?: (mcp-manifest-healthy? #t))
   (let* ((canonical-entry (normalize-confined-org-path "" entry-path))
+         (supplied-lg (or layer-graph import-graph))
          (input-source
           (cond
-           ((org-import-graph? import-graph) import-graph)
+           ((org-context-layer-graph? supplied-lg) supplied-lg)
+           (context-layer context-layer)
            ((string? entry-org-text) entry-org-text)
            ((procedure? source-resolver) (source-resolver canonical-entry))
-           (else (error "open-org-context-session requires entry-org-text, import-graph, or source-resolver"
+           (else (error "open-org-context-session requires entry-org-text, layer-graph, context-layer, or source-resolver"
                         canonical-entry))))
          (compiled
           (org-context->obligation-graph
@@ -198,12 +201,12 @@
            query-valid-time: query-valid-time
            query-knowledge-time: query-knowledge-time
            bitemporal-mutations: bitemporal-mutations))
-         (ig (or (and (org-import-graph? import-graph) import-graph)
+         (ig (or (and (org-context-layer-graph? supplied-lg) supplied-lg)
                  (.ref compiled 'import-graph)))
          (effective-entry-text
           (cond
            ((string? entry-org-text) entry-org-text)
-           ((org-import-graph? ig) (resolve-entry-text-from-import-graph ig))
+           ((org-context-layer-graph? ig) (resolve-entry-text-from-import-graph ig))
            ((string? input-source) input-source)
            (else (error "Unable to resolve entry Org text for session" canonical-entry))))
          (entry-dig (compute-org-document-digest canonical-entry effective-entry-text))
@@ -229,6 +232,8 @@
         (entry-org-text := effective-entry-text)
         (entry-doc-digest := entry-dig)
         (import-graph := ig)
+        (layer-graph := ig)
+        (context-layer)
         (compiled-context-graph := compiled)
         (fused-disclosure := fused)
         (bitemporal-cone := cone)
@@ -407,6 +412,8 @@
           (entry-org-text := next-txt)
           (entry-doc-digest := (.ref wb 'after-digest))
           (import-graph := (or next-ig (.ref session 'import-graph)))
+          (layer-graph := (or next-ig (opt-ref session 'layer-graph (.ref session 'import-graph))))
+          (context-layer := (opt-ref session 'context-layer #f))
           (compiled-context-graph := (or next-ccg (.ref session 'compiled-context-graph)))
           (fused-disclosure := next-fused)
           (bitemporal-cone := next-cone)
@@ -429,6 +436,7 @@
               (.ref session 'entry-org-text)
               edit-ops
               source-resolver: (.ref session 'source-resolver)
+             context-layer: (opt-ref session 'context-layer #f)
               catalog: (.ref session 'catalog)
               proposer-role: proposer-role
               generation: (.ref session 'generation)
@@ -467,6 +475,7 @@
               (.ref session 'entry-path)
               (.ref session 'entry-org-text)
               source-resolver: (.ref session 'source-resolver)
+             context-layer: (opt-ref session 'context-layer #f)
               catalog: (.ref session 'catalog)
               proposer-role: proposer-role
               generation: (.ref session 'generation)
@@ -635,11 +644,11 @@
          (deferred-ids (opt-ref fused 'temporally-deferred-ids '()))
          (overdue-ids (opt-ref fused 'temporally-overdue-ids '()))
          (ledger-mode-str (symbol->string (opt-ref session 'ledger-mode 'inline)))
-         (ordered-paths (if (org-import-graph? ig)
+         (ordered-paths (if (org-context-layer-graph? ig)
                           (.ref ig 'ordered-paths)
                           (list (.ref session 'entry-path))))
-         (imp-dig (if (org-import-graph? ig)
-                    (.ref ig 'import-digest)
+         (imp-dig (if (org-context-layer-graph? ig)
+                    (.ref ig 'layer-digest)
                     (.ref session 'entry-doc-digest))))
     (list
      (cons 'schema 'agentic-ai-lab.graph-engine.org-context-session-wire.v1)
