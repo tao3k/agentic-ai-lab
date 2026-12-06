@@ -14,6 +14,7 @@
         "func.ss"
         "workspace.ss"
         "readme-projector.ss"
+        "readme-projector-objects.ss"
         "arch-audit.ss"
         "repo-contracts.ss"
         "repo-contracts-workspace.ss"
@@ -81,21 +82,6 @@
     (let ((extra-rules-by-repo (if (pair? rest) (car rest) #f)))
       (org-doc-validate-governance-workspace compiled workspace-root
                                              extra-rules-by-repo: extra-rules-by-repo))))
-
-(.def (ModuleReadmeScope. @ [] config)
-  admitted: (validate ModuleReadmeProjectorConfigContract config)
-  preview:
-  (object<-alist
-   (list (cons 'owner-repo (.ref admitted 'owner-repo))
-         (cons 'modules-root (.ref admitted 'modules-root))
-         (cons 'init-module-path (.ref admitted 'init-module-path))
-         (cons 'boundary-count (length (.all-slots (.ref admitted 'boundaries))))))
-  check-workspace:
-  (lambda (workspace-root)
-    (org-module-readme-check-workspace admitted workspace-root))
-  project-workspace!:
-  (lambda (workspace-root)
-    (org-module-readme-project-workspace! admitted workspace-root)))
 
 (.def (ModuleArchitectureScope. @ [] config)
   admitted: (validate ModuleArchitectureConfigContract config)

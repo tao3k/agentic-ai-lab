@@ -54,9 +54,9 @@ org-context-audit-docs workspace=".":
 # Project NixOS-style Org-Contract module README.org files from Scheme AST via native `(read)` (heap-fenced).
 [group('org-context')]
 project-module-readmes:
-    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/module-readme-projector.ss --write
+    @if [ -x "{{ agentic_ai_lab_gerbil_path }}/bin/module-readme-projector" ]; then GAMBOPT="max-heap=2G,debug=q" timeout --foreground --signal=TERM --kill-after=5s 120s "{{ agentic_ai_lab_gerbil_path }}/bin/module-readme-projector" --write; else GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/module-readme-projector.ss --write; fi
 
 # Verify zero AST drift across all primary module README.org files via native Scheme `(read)` (heap-fenced).
 [group('org-context')]
 check-module-readmes:
-    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/module-readme-projector.ss --check
+    @if [ -x "{{ agentic_ai_lab_gerbil_path }}/bin/module-readme-projector" ]; then GAMBOPT="max-heap=2G,debug=q" timeout --foreground --signal=TERM --kill-after=5s 120s "{{ agentic_ai_lab_gerbil_path }}/bin/module-readme-projector" --check; else GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/module-readme-projector.ss --check; fi

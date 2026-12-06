@@ -3,7 +3,7 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 ;;; Boundary: pure higher-order Org Document Contract combinators over Orgize's
-;;; parser-owned `OrgElementGraph`.
+;;; parser-owned native event stream (`parse-org-native-events`).
 ;;; Invariant: ZERO filesystem I/O, ZERO regex, ZERO `eval`, ZERO `objects.ss`
 ;;; import (RFC 169 + E007 compliant). All diagnostics are immutable POO values
 ;;; with `action-authority?: #f`.
@@ -12,9 +12,7 @@
         (only-in :clan/poo/type validate)
         (only-in :std/list/list any every find filter filter-map delete-duplicates/hash)
         (only-in :std/string/misc string-trim string-prefix? string-contains)
-        (only-in :orgize/languages/org/modules/org-elements/values org-element-graph-records)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
-                 org-source-element-graph org-source-element-field)
+        "org-events-ast.ss"
         "types.ss")
 
 (export ;; Graph & context helpers
@@ -189,20 +187,21 @@
             (if (or inside-repo? allow-escape? inside-allowed?) #t #f)))))))
 
 ;; ---------------------------------------------------------------------------
-;; Pure Org document graph context (parser-owned Orgize records)
+;; Pure Org document graph context (parser-owned Orgize native event stream)
 ;; ---------------------------------------------------------------------------
 
 (def (org-doc-context (rel-path : :string)
                       (source-text : :string)
                       repo-root: (repo-root : :string := "")
                       owner-repo: (owner-repo : :symbol := 'unknown))
-  (let* ((parsed
+  (let* ((bytes (string->utf8 source-text))
+         (parsed
           (with-catch
             (lambda (err)
               (cons 'parse-error
-                    (with-output-to-string (lambda () (display-exception err)))))
+                    (with-output-to-string (lambda () (display-exception err (current-output-port))))))
             (lambda ()
-              (cons 'ok (org-source-element-graph source-text))))))
+              (cons 'ok (parse-org-native-events source-text))))))
     (if (eq? (car parsed) 'parse-error)
       (object<-alist
        (list (cons 'kind 'context.org-doc-context.v1)
@@ -211,74 +210,18 @@
              (cons 'repo-root (strip-trailing-slash repo-root))
              (cons 'owner-repo owner-repo)
              (cons 'source-text source-text)
-             (cons 'bytes #f)
+             (cons 'bytes bytes)
              (cons 'parse-error (cdr parsed))
              (cons 'graph #f)
              (cons 'root #f)
              (cons 'records '())
+             (cons 'headlines '())
+             (cons 'links '())
              (cons 'children-index (make-hash-table-eqv))
              (cons 'root-props (make-hash-table))
              (cons 'kw-index (make-hash-table))))
-      (let* ((graph (cdr parsed))
-             (records (org-element-graph-records graph))
-             (children-index (make-hash-table-eqv))
-             (id-index (make-hash-table-eqv))
-             (root-props (make-hash-table))
-             (kw-index (make-hash-table))
-             (root-rec #f))
-        (for-each
-         (lambda (rec)
-           (let ((rid (.ref rec 'id))
-                 (p (.ref rec 'parent))
-                 (k (.ref rec 'kind)))
-             (hash-put! id-index rid rec)
-             (when (equal? k "org-data")
-               (set! root-rec rec))
-             (when p
-               (hash-put! children-index p
-                          (cons rec (or (hash-get children-index p) '()))))))
-         records)
-        ;; Restore source order per parent
-        (hash-for-each
-         (lambda (k v) (hash-put! children-index k (reverse v)))
-         children-index)
-        ;; Single O(N) pass to index keywords & root properties (case-insensitive)
-        (let ((root-id (and root-rec (.ref root-rec 'id))))
-          (for-each
-           (lambda (rec)
-             (let ((k (.ref rec 'kind)))
-               (cond
-                 ((equal? k "keyword")
-                  (let ((kw (org-doc-field rec "key"))
-                        (val (org-doc-field rec "value")))
-                    (when (and (string? kw) (string? val))
-                      (let ((up (string-upcase (string-trim kw)))
-                            (tv (string-trim val)))
-                        (hash-put! kw-index up (cons tv (or (hash-get kw-index up) '())))
-                        (when (string=? up "PROPERTY")
-                          (let ((parts (filter (lambda (s) (not (string-empty? s)))
-                                               (string-split tv #\space))))
-                            (when (pair? parts)
-                              (let* ((pkey (string-upcase (car parts)))
-                                     (klen (string-length (car parts)))
-                                     (pval (if (> (string-length tv) klen)
-                                             (string-trim (substring tv klen (string-length tv)))
-                                             "")))
-                                (unless (hash-key? root-props pkey)
-                                  (hash-put! root-props pkey pval))))))))))
-                 ((and root-id (equal? k "node-property"))
-                  (let* ((drawer (hash-get id-index (.ref rec 'parent)))
-                         (drawer-parent (and drawer (.ref drawer 'parent))))
-                    (when (equal? drawer-parent root-id)
-                      (let ((pk (org-doc-field rec "key"))
-                            (pv (org-doc-field rec "value")))
-                        (when (and (string? pk) (string? pv))
-                          (hash-put! root-props (string-upcase (string-trim pk))
-                                     (string-trim pv))))))))))
-           records))
-        (hash-for-each
-         (lambda (k v) (hash-put! kw-index k (reverse v)))
-         kw-index)
+      (let-values (((root-rec records headlines links children-index root-props kw-index)
+                    (org-native-events->context-indices bytes (cdr parsed))))
         (object<-alist
          (list (cons 'kind 'context.org-doc-context.v1)
                (cons 'rel-path rel-path)
@@ -286,11 +229,13 @@
                (cons 'repo-root (strip-trailing-slash repo-root))
                (cons 'owner-repo owner-repo)
                (cons 'source-text source-text)
-               (cons 'bytes #f)
+               (cons 'bytes bytes)
                (cons 'parse-error #f)
-               (cons 'graph graph)
+               (cons 'graph #f)
                (cons 'root root-rec)
                (cons 'records records)
+               (cons 'headlines headlines)
+               (cons 'links links)
                (cons 'children-index children-index)
                (cons 'root-props root-props)
                (cons 'kw-index kw-index)))))))
@@ -323,7 +268,14 @@
                   (cons head acc))))))))
 
 (def (org-doc-field record field-name)
-  (org-source-element-field record field-name))
+  (let ((fields (and (object? record) (.slot? record 'fields) (.ref record 'fields))))
+    (cond
+      ((pair? fields)
+       (let ((entry (assoc field-name fields)))
+         (and entry (cdr entry))))
+      ((hash-table? fields)
+       (hash-get fields field-name))
+      (else #f))))
 
 (def (org-doc-record-text ctx record)
   (let* ((bytes (or (.ref ctx 'bytes) (string->utf8 (.ref ctx 'source-text))))
@@ -590,13 +542,19 @@
              (string-append id "." (string-downcase title))
              severity
              (lambda (ctx scope)
-               (filter (lambda (rec)
-                         (and (equal? (.ref rec 'kind) "headline")
-                              (let ((t (or (org-doc-field rec "source-title")
-                                           (org-doc-field rec "title")
-                                           "")))
-                                (string-ci-contains? t title))))
-                       (org-doc-descendants ctx scope)))
+               (let* ((root (org-doc-root ctx))
+                      (candidates
+                       (if (and root scope (equal? (.ref scope 'id) (.ref root 'id))
+                                (.slot? ctx 'headlines))
+                         (.ref ctx 'headlines)
+                         (filter (lambda (rec) (equal? (.ref rec 'kind) "headline"))
+                                 (org-doc-descendants ctx scope)))))
+                 (filter (lambda (rec)
+                           (let ((t (or (org-doc-field rec "source-title")
+                                        (org-doc-field rec "title")
+                                        "")))
+                             (string-ci-contains? t title)))
+                         candidates)))
              'at-least 1
              message: (string-append "document is missing required section heading '" title "'")
              fix: (string-append "Add a '* " title "' section to this document")))
@@ -609,8 +567,12 @@
   (org-rule-forbid
     id severity
     (lambda (ctx scope)
-      (filter (lambda (r) (equal? (.ref r 'kind) "link"))
-              (org-doc-descendants ctx scope)))
+      (let ((root (org-doc-root ctx)))
+        (if (and root scope (equal? (.ref scope 'id) (.ref root 'id))
+                 (.slot? ctx 'links))
+          (.ref ctx 'links)
+          (filter (lambda (r) (equal? (.ref r 'kind) "link"))
+                  (org-doc-descendants ctx scope)))))
     (lambda (ctx link-rec)
       (let ((raw (org-doc-field link-rec "path")))
         (not (org-link-confined? (.ref ctx 'rel-path)
