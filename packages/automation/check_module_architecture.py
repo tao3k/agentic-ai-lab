@@ -35,6 +35,7 @@ SWALLOW_EXN_RE = re.compile(
     r"\(\s*with-catch\s+\(\s*lambda\s+\(\s*_[A-Za-z0-9_-]*\s*\)\s*(?:#f|#t|'\(\))\s*\)"
 )
 SELF_OBJECTS_REL_RE = re.compile(r'"(?:\./)?objects\.ss"')
+EMPTY_FACADE_RE = re.compile(r"exports:\s*\(\s*\.o\s+library:\s*'[^\s\)]+\s*\)")
 
 
 def strip_comments(text: str) -> str:
@@ -141,28 +142,22 @@ def check_file(path: Path, role: str) -> list[str]:
             violations.append(f"[Rule-1c:func-has-macros] {rel}")
         if stats["io"] > 0:
             violations.append(f"[Rule-1c:func-has-io] {rel}")
-        import_block = extract_form_blocks(code, ("import", "use-modules", "use-lab-modules"))
+        import_block = extract_form_blocks(code, ("import",))
         mod_rel = path.parent.relative_to(MODULES_DIR).as_posix()
         self_abs_re = re.compile(
             r":tao3k/agentic-ai-lab/modules/" + re.escape(mod_rel) + r"/objects(?:\s|\)|$)"
         )
-        self_short_re = re.compile(
-            r"\(\s*" + re.escape(mod_rel) + r"\b[^()]*objects:"
-            r"|\(\s*" + re.escape(mod_rel) + r"\s+(?:\([^)]*\)\s*)*\(\s*objects:"
-        )
-        if (
-            SELF_OBJECTS_REL_RE.search(import_block)
-            or self_abs_re.search(import_block)
-            or self_short_re.search(import_block)
-        ):
+        if SELF_OBJECTS_REL_RE.search(import_block) or self_abs_re.search(import_block):
             violations.append(f"[Rule-1c:E007-func-imports-objects] {rel}")
 
-    # Rule 1d: interface.ss must be a thin publication descriptor
+    # Rule 1d: interface.ss must be a thin publication descriptor with real POO exports
     elif role == "interface.ss":
         if stats["def_fn"] > 0:
             violations.append(f"[Rule-1d:interface-has-functions] {rel}")
         if stats["io"] > 0:
             violations.append(f"[Rule-1d:interface-has-io] {rel}")
+        if EMPTY_FACADE_RE.search(code):
+            violations.append(f"[Rule-1d:empty-interface-facade] {rel}")
 
     # Rule 4c: zero silent exception swallowing in canonical role files
     if stats["swallow"] > 0:

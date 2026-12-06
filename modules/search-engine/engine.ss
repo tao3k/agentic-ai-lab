@@ -5,13 +5,12 @@
 (import (only-in :clan/poo/object .ref object?)
         (only-in :std/list/list every filter ormap)
         :tao3k/yuanxu/object/role-syntax
-        :tao3k/agentic-ai-lab/modules/module-authoring/use
-        "func.ss" "attempt.ss")
-(use-lab-modules
-  (temporal-causality
-    (types: agentic-ai-lab-causal-event?)
-    (objects: agentic-ai-lab-temporal-observation agentic-ai-lab-causal-event)
-    (func: agentic-ai-lab-causal-event-graph)))
+        :tao3k/agentic-ai-lab/modules/search-engine/func
+        :tao3k/agentic-ai-lab/modules/search-engine/attempt
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/types agentic-ai-lab-causal-event?)
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/objects
+                 agentic-ai-lab-temporal-observation agentic-ai-lab-causal-event)
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/func agentic-ai-lab-causal-event-graph))
 (export lowered agentic-ai-lab-search-engine agentic-ai-lab-search-engine-frontier
         agentic-ai-lab-search-engine-evidence
         agentic-ai-lab-search-engine-issue agentic-ai-lab-search-engine-complete

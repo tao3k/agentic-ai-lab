@@ -17,5 +17,15 @@
   identity: 'custom-task
   tags: '(task workflow)
   core: (.o scope-contract: CustomTaskScope
-            exports: (.o library: 'tao3k/agentic-ai-lab/modules/custom-task/interface))
+            exports: (.o library: 'tao3k/agentic-ai-lab/modules/custom-task/interface
+                         descriptor: custom-task-family-descriptor
+                         task-family-registry: make-custom-task-family-registry
+                         enable-strategy: custom-enable-strategy
+                         enabled-strategy: make-custom-enabled-strategy
+                         run-config: make-custom-run-config
+                         repeat-task: make-custom-repeat-task
+                         operation: task-custom-operation
+                         payload: task-custom-payload
+                         repeat?: task-custom-repeat?
+                         repeat-flow: custom-repeat-flow))
   features: (.o))

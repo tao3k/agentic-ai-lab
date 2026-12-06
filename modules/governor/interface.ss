@@ -17,5 +17,6 @@
   identity: 'governor
   tags: '(governor control)
   core: (.o scope-contract: GovernorScope
-            exports: (.o library: 'tao3k/agentic-ai-lab/modules/governor/interface))
+            exports: (.o library: 'tao3k/agentic-ai-lab/modules/governor/interface
+                         bundles: agentic-ai-lab-loop-governor-module-bundles))
   features: (.o))

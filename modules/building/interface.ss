@@ -15,5 +15,13 @@
   identity: 'building
   tags: '(building module-system)
   core: (.o scope-contract: BuildingScope
-            exports: (.o library: 'tao3k/agentic-ai-lab/modules/building/interface))
+            exports: (.o library: 'tao3k/agentic-ai-lab/modules/building/interface
+                         ObservabilityPolicy.: agentic-ai-lab-build-observability-policy-prototype
+                         default-observability-policy: agentic-ai-lab-default-build-observability-policy
+                         official-contribution-sources: agentic-ai-lab-official-contribution-sources
+                         official-contribution-load-path: agentic-ai-lab-official-contribution-load-path
+                         elapsed-milliseconds: agentic-ai-lab-build-elapsed-milliseconds
+                         make-observed-projector: agentic-ai-lab-make-observed-package-spec-projector
+                         admit-package-spec!: agentic-ai-lab-admit-build-package-spec!
+                         observe-projection: agentic-ai-lab-observe-build-projection))
   features: (.o))
