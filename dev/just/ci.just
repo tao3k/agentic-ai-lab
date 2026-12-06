@@ -5,14 +5,11 @@
 # GitHub Actions workflows stay thin and delegate dynamic checks here so local
 # runs and CI execute the exact same code.
 
-# Run repository license, version, namespace, automation unit, and ORG modularity gates.
+# Run repository license, version, namespace, Scheme/ORG modularity gates (pure Scheme `Profiles/repo-contracts`), and remaining automation unit tests.
 [group('ci')]
 ci-contracts:
-    python3 packages/automation/check_license_contract.py
-    python3 packages/automation/check_version_contract.py
-    python3 packages/automation/check_namespace_contract.py
+    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/repo-contracts-audit.ss --all
     python3 -m unittest discover -s packages/automation/tests -p 'test_*.py'
-    python3 packages/automation/org_modularization.py scan --max-lines 1000 --fail-on-unmodularized
 
 # Install/verify Gerbil runtime dependencies, rebuild vendored Core, and link Lab.
 [group('ci')]

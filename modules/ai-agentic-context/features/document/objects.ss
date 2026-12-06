@@ -14,12 +14,15 @@
         "func.ss"
         "workspace.ss"
         "readme-projector.ss"
-        "arch-audit.ss")
+        "arch-audit.ss"
+        "repo-contracts.ss"
+        "repo-contracts-workspace.ss")
 
 (export BaseOrgDocumentContract.
         DocGovernanceScope.
         ModuleReadmeScope.
         ModuleArchitectureScope.
+        RepoContractsScope.
         ContextDocumentExports
         EnableContextDocument)
 
@@ -111,6 +114,37 @@
   (lambda (mod-rel iface-source readme-source)
     (org-arch-audit-module-readme mod-rel iface-source readme-source admitted)))
 
+(.def (RepoContractsScope. @ [] config)
+  admitted: (validate RepoContractsConfigContract config)
+  preview:
+  (object<-alist
+   (list (cons 'license-expression (.ref admitted 'license-expression))
+         (cons 'version-file (.ref admitted 'version-file))
+         (cons 'scheme-max-lines (.ref admitted 'scheme-max-lines))
+         (cons 'org-max-lines (.ref admitted 'org-max-lines))
+         (cons 'toml-target-count (length (.ref admitted 'toml-version-targets)))
+         (cons 'json-target-count (length (.ref admitted 'json-version-targets)))))
+  audit-license:
+  (lambda (workspace-root)
+    (org-repo-audit-license-workspace admitted workspace-root))
+  audit-version:
+  (lambda (workspace-root)
+    (org-repo-audit-version-workspace admitted workspace-root))
+  audit-namespace:
+  (lambda (workspace-root)
+    (org-repo-audit-namespace-workspace admitted workspace-root))
+  audit-scheme-modularity:
+  (lambda (workspace-root . rest)
+    (let ((max-l (if (pair? rest) (car rest) #f)))
+      (org-repo-audit-scheme-modularity-workspace admitted workspace-root max-lines: max-l)))
+  audit-org-modularity:
+  (lambda (workspace-root . rest)
+    (let ((max-l (if (pair? rest) (car rest) #f)))
+      (org-repo-audit-org-modularity-workspace admitted workspace-root max-lines: max-l)))
+  audit-all:
+  (lambda (workspace-root)
+    (org-repo-audit-all-contracts-workspace admitted workspace-root)))
+
 (def ContextDocumentExports
   (object<-alist
    (list
@@ -120,6 +154,7 @@
     (cons 'DocGovernanceScope. DocGovernanceScope.)
     (cons 'ModuleReadmeScope. ModuleReadmeScope.)
     (cons 'ModuleArchitectureScope. ModuleArchitectureScope.)
+    (cons 'RepoContractsScope. RepoContractsScope.)
     ;; Contracts
     (cons 'OrgDocRepoGovernanceConfig OrgDocRepoGovernanceConfig)
     (cons 'OrgDocGovernanceConfigContract OrgDocGovernanceConfigContract)
@@ -129,6 +164,9 @@
     (cons 'ModuleArchitectureConfigContract ModuleArchitectureConfigContract)
     (cons 'ModuleArchitectureScopeContract ModuleArchitectureScopeContract)
     (cons 'ModuleArchitectureReceiptType ModuleArchitectureReceiptType)
+    (cons 'RepoContractsConfigContract RepoContractsConfigContract)
+    (cons 'RepoContractsScopeContract RepoContractsScopeContract)
+    (cons 'RepoContractsReceiptType RepoContractsReceiptType)
     (cons 'OrgDocRuleType OrgDocRuleType)
     (cons 'OrgDocDiagnosticType OrgDocDiagnosticType)
     (cons 'OrgDocReceiptType OrgDocReceiptType)
@@ -186,7 +224,17 @@
     (cons 'audit-scheme-source org-arch-audit-scheme-source)
     (cons 'audit-text-leaks org-arch-audit-text-leaks)
     (cons 'audit-module-readme-org org-arch-audit-module-readme)
-    (cons 'audit-architecture-workspace org-module-architecture-audit-workspace))))
+    (cons 'audit-architecture-workspace org-module-architecture-audit-workspace)
+    ;; Pure Scheme repository contract & modularity auditors
+    (cons 'parse-toml parse-toml)
+    (cons 'glob-match? glob-match?)
+    (cons 'parse-semver parse-semver)
+    (cons 'audit-repo-license org-repo-audit-license-workspace)
+    (cons 'audit-repo-version org-repo-audit-version-workspace)
+    (cons 'audit-repo-namespace org-repo-audit-namespace-workspace)
+    (cons 'audit-repo-scheme-modularity org-repo-audit-scheme-modularity-workspace)
+    (cons 'audit-repo-org-modularity org-repo-audit-org-modularity-workspace)
+    (cons 'audit-repo-all-contracts org-repo-audit-all-contracts-workspace))))
 
 (def EnableContextDocument
   (make-context-document-refinement ContextDocumentExports))

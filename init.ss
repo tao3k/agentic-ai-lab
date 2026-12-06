@@ -31,6 +31,7 @@
   (document)
   (module-readme)
   (module-architecture)
+  (repo-contracts)
   (langchain)
   (langgraph)
   (crewai)

@@ -14,6 +14,7 @@
   (document)
   (module-readme)
   (module-architecture)
+  (repo-contracts)
   :load-modules (from: :tao3k/yuanxu/init ModulesSource)
   mode: explicit mount: YuanxuModules
   (json-schema))

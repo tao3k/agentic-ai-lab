@@ -9,6 +9,7 @@
 ;;; L1 JSON layers through `json-proto` with zero boilerplate.
 
 (import (only-in :clan/poo/object .cc .ref .slot? object?)
+        (only-in :clan/poo/number UInt)
         (only-in :clan/poo/type define-type Type. Record MonomorphicObject List String Symbol Bool OrFalse))
 
 (export OrgDocRepoGovernanceConfig
@@ -19,6 +20,9 @@
         ModuleArchitectureConfigContract
         ModuleArchitectureScopeContract
         ModuleArchitectureReceiptType
+        RepoContractsConfigContract
+        RepoContractsScopeContract
+        RepoContractsReceiptType
         ContextDocumentFeatureContract
         OrgDocRuleType
         OrgDocDiagnosticType
@@ -161,6 +165,100 @@
                     (procedure? (.ref value 'audit-scheme-source))
                     (.slot? value 'audit-module-readme)
                     (procedure? (.ref value 'audit-module-readme)))))
+
+(def CanonicalLicenseFileSpec
+  (Record path: (list String)
+          markers: (list (List String))))
+
+(def TomlVersionTargetSpec
+  (Record path: (list String)
+          keys: (list (List String))))
+
+(def JsonVersionTargetSpec
+  (Record path: (list String)
+          label: (list String)
+          keys: (list (List String))))
+
+(def LineAbiTargetSpec
+  (Record path: (list String)
+          label: (list String)
+          major-prefix: (list String)
+          minor-prefix: (list String)
+          suffix: (list String optional: #t default: "")))
+
+(def RepoContractsConfigContract
+  (Record license-expression: (list String)
+          copyright-text: (list String)
+          reuse-file: (list String optional: #t default: "REUSE.toml")
+          root-license-and-marker: (list String)
+          canonical-license-files: (list (List CanonicalLicenseFileSpec))
+          published-license-copies: (list (List String))
+          version-file: (list String optional: #t default: "VERSION")
+          toml-version-targets: (list (List TomlVersionTargetSpec))
+          json-version-targets: (list (List JsonVersionTargetSpec))
+          pkgconfig-file: (list String)
+          scheme-abi-file: (list String)
+          line-abi-targets: (list (List LineAbiTargetSpec))
+          obsolete-product-stem: (list (List String))
+          obsolete-product-separators: (list (List String))
+          obsolete-module-prefix-parts: (list (List String))
+          allowed-git-ref-parts: (list (List String))
+          namespace-evidence-suffixes: (list (List String))
+          namespace-source-suffixes: (list (List String))
+          namespace-source-filenames: (list (List String))
+          proof-pin-submodule: (list String)
+          proof-pin-lakefile: (list String)
+          proof-pin-manifest: (list String)
+          proof-pin-url: (list String)
+          proof-pin-package: (list String)
+          proof-pin-subdir: (list String)
+          scheme-modularity-roots: (list (List String))
+          scheme-max-lines: (list UInt optional: #t default: 1000)
+          org-modularity-roots: (list (List String))
+          org-max-lines: (list UInt optional: #t default: 1000)
+          org-frozen-prefixes: (list (List String) optional: #t default: '())))
+
+(define-type (RepoContractsReceiptType @ Type.)
+  identity: 'ai-agentic-context/repo-contracts-receipt
+  .element?: (lambda (value)
+               (and (object? value)
+                    (.slot? value 'kind)
+                    (eq? (.ref value 'kind) 'context.repo-contracts-receipt.v1)
+                    (.slot? value 'license)
+                    (object? (.ref value 'license))
+                    (.slot? value 'version)
+                    (object? (.ref value 'version))
+                    (.slot? value 'namespace)
+                    (object? (.ref value 'namespace))
+                    (.slot? value 'scheme-modularity)
+                    (object? (.ref value 'scheme-modularity))
+                    (.slot? value 'org-modularity)
+                    (object? (.ref value 'org-modularity))
+                    (.slot? value 'passed?)
+                    (boolean? (.ref value 'passed?))
+                    (.slot? value 'action-authority?)
+                    (eq? (.ref value 'action-authority?) #f))))
+
+(define-type (RepoContractsScopeContract @ Type.)
+  identity: 'ai-agentic-context/repo-contracts-scope
+  .element?: (lambda (value)
+               (and (object? value)
+                    (.slot? value 'config)
+                    (object? (.ref value 'config))
+                    (.slot? value 'preview)
+                    (object? (.ref value 'preview))
+                    (.slot? value 'audit-license)
+                    (procedure? (.ref value 'audit-license))
+                    (.slot? value 'audit-version)
+                    (procedure? (.ref value 'audit-version))
+                    (.slot? value 'audit-namespace)
+                    (procedure? (.ref value 'audit-namespace))
+                    (.slot? value 'audit-scheme-modularity)
+                    (procedure? (.ref value 'audit-scheme-modularity))
+                    (.slot? value 'audit-org-modularity)
+                    (procedure? (.ref value 'audit-org-modularity))
+                    (.slot? value 'audit-all)
+                    (procedure? (.ref value 'audit-all)))))
 
 (define-type (ContextDocumentFeatureContract @ Type.)
   identity: 'ai-agentic-context/document-feature
