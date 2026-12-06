@@ -61,7 +61,7 @@ lab_test_env := (gerbil_test_heap_env +
     " GERBIL_PATH=" + quote(agentic_ai_lab_gerbil_path) +
     " GERBIL_LOADPATH=" + quote(agentic_ai_lab_dev_library_path + ":" + justfile_directory()) +
     " " + gerbil_darwin_env)
-lab_test_fixtures := 'python3 packages/automation/gerbil_test_inputs.py --inputs "${AGENTIC_AI_LAB_OPENTOFU_TEST_INPUTS:-' + agentic_ai_lab_gerbil_path + '/test-inputs}"'
+lab_test_fixtures := 'gxi packages/automation/gerbil-test-inputs.ss --inputs "${AGENTIC_AI_LAB_OPENTOFU_TEST_INPUTS:-' + agentic_ai_lab_gerbil_path + '/test-inputs}"'
 gerbil_test_timeout := "timeout --foreground --signal=TERM --kill-after=5s"
 # Temporary wall-clock margin (120s -> 300s) for cold A/B deployment suites
 # under pure Gerbil v0.19 typed-def ~1.scm codegen overhead; tracked in

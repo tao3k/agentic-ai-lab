@@ -50,7 +50,7 @@ test-testing-integration:
 [group('test')]
 test-package-file path:
     mkdir -p "{{ justfile_directory() }}/.gerbil/test-results"
-    GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}" python3 packages/automation/gerbil_test_inputs.py --inputs "{{ agentic_ai_lab_gerbil_path }}/test-inputs" -- {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 1200s gerbil {{ gerbil_test_runtime_options }} test "{{ path }}"
+    GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}" gxi packages/automation/gerbil-test-inputs.ss --inputs "{{ agentic_ai_lab_gerbil_path }}/test-inputs" -- {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 1200s gerbil {{ gerbil_test_runtime_options }} test "{{ path }}"
 
 # Keep the official Harness receipts and add process wall/user/system timing.
 [group('test')]

@@ -20,7 +20,7 @@ concurrency:
 
 # Keep this workflow thin: environment setup, caches, and artifact uploads live
 # here; dynamic gate logic, receipt checks, and target discovery live in
-# `dev/just/ci.just` and `packages/automation/ci_gates.py`.
+# `dev/just/ci.just` and `packages/automation/ci-gates.ss`.
 jobs:
   license-contract:
     name: Repository contracts (Scheme)
@@ -266,7 +266,7 @@ jobs:
         if: runner.os == 'Linux'
         env:
           PYTHONPATH: ${{ github.workspace }}/packages/python-runtime/src
-        run: gerbil env python3 packages/automation/native_library_handoff.py
+        run: gerbil env gxi packages/automation/native-library-handoff.ss
 
       - name: Retain native library handoffs
         if: ${{ always() && runner.os == 'Linux' }}
@@ -403,15 +403,20 @@ jobs:
     name: Discover Lean proof targets
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      GERBIL_RELEASE_ROOT: ${{ github.workspace }}/.ci/gerbil-release/release-v0.19-2591dcd
     outputs:
       matrix: ${{ steps.discover.outputs.matrix }}
     steps:
       - name: Checkout agentic-ai-lab
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
+      - name: Install immutable Gerbil v0.19 release
+        run: python3 packages/automation/install_gerbil_release.py "$GERBIL_RELEASE_ROOT"
+
       - name: Discover targets from packages/proofs/lean/lakefile.lean
         id: discover
-        run: echo "matrix=$(python3 packages/automation/ci_gates.py lean-matrix)" >> "$GITHUB_OUTPUT"
+        run: echo "matrix=$(gxi packages/automation/ci-gates.ss lean-matrix)" >> "$GITHUB_OUTPUT"
 
   lean-proof:
     name: Lean module / ${{ matrix.owner }}
@@ -510,12 +515,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y protobuf-compiler
 
+      - name: Install immutable Gerbil v0.19 release
+        run: python3 packages/automation/install_gerbil_release.py "${{ github.workspace }}/.ci/gerbil-release/release-v0.19-2591dcd"
+
       - name: Build, test, and replay Cedar AOT Runtime Host
         shell: bash
         run: |
           set -euo pipefail
           host="$RUNNER_TEMP/cedarRuntimeHost"
-          AGENTIC_AI_LAB_CEDAR_BUILD_PROFILE=dev python3 packages/automation/build_cedar_runtime_host.py "$host"
+          AGENTIC_AI_LAB_CEDAR_BUILD_PROFILE=dev gxi packages/automation/build-cedar-runtime-host.ss "$host"
           AGENTIC_AI_LAB_CEDAR_RUNTIME_HOST="$host" cargo test --locked \
             --manifest-path bindings/cedar-gerbil/Cargo.toml \
             -p agentic-ai-lab-cedar-authority --features runtime-host-qualification \

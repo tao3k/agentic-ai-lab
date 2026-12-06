@@ -48,12 +48,12 @@ ci-authoring-carriers log_path:
     #!/usr/bin/env bash
     set -euo pipefail
     (cd "{{ justfile_directory() }}/core" && GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_library_path }}" /usr/bin/time -p just test-file t/module-authoring-dispatch-work-test.ss) 2>&1 | tee "{{ log_path }}"
-    python3 packages/automation/ci_gates.py verify-focused-log "{{ log_path }}"
+    gxi packages/automation/ci-gates.ss verify-focused-log "{{ log_path }}"
 
 # Run real selected downstream qualification suites and verify all receipts.
 [group('ci')]
 ci-qualify-downstreams log_dir:
-    python3 packages/automation/ci_gates.py qualify-downstreams --log-dir "{{ log_dir }}"
+    gxi packages/automation/ci-gates.ss qualify-downstreams --log-dir "{{ log_dir }}"
 
 # Build the Lab development library into an isolated qualification prefix and install dev deps.
 [group('ci')]
@@ -92,6 +92,6 @@ ci-performance:
 # Build Cedar AOT Runtime Host, run Rust qualification tests, and replay artifact cases.
 [group('ci')]
 ci-cedar-runtime-host host_path:
-    AGENTIC_AI_LAB_CEDAR_BUILD_PROFILE=dev python3 packages/automation/build_cedar_runtime_host.py "{{ host_path }}"
+    AGENTIC_AI_LAB_CEDAR_BUILD_PROFILE=dev gxi packages/automation/build-cedar-runtime-host.ss "{{ host_path }}"
     AGENTIC_AI_LAB_CEDAR_RUNTIME_HOST="{{ host_path }}" cargo test --locked --manifest-path "{{ cedar_workspace }}" -p agentic-ai-lab-cedar-authority --features runtime-host-qualification --test runtime_host --test authorization --test case_check
     cargo run --locked --quiet --manifest-path "{{ cedar_workspace }}" -p agentic-ai-lab-cedar-authority --bin cedar-case-check -- bindings/cedar-gerbil/fixtures/atomic-case/manifest.json "{{ host_path }}" bindings/cedar-gerbil/fixtures/atomic-case/policies.cedar

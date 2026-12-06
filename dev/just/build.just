@@ -46,7 +46,7 @@ build-bundle-v1:
 # Build the single Lean-linked Cedar Runtime Host at an explicit output path (Nix: $out/bin/cedarRuntimeHost).
 [group('build')]
 build-cedar-runtime-host out:
-    python3 packages/automation/build_cedar_runtime_host.py "{{ out }}"
+    gxi packages/automation/build-cedar-runtime-host.ss "{{ out }}"
 
 [group('build')]
 build-semantic-runtime output:
