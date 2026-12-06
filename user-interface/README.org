@@ -18,6 +18,7 @@ JSON layers through Yuanxu's built-in =config= =role-prelude= (=json-proto= +
 - [[file:profiles/sandbox/interface.ss][Sandbox]]: L1 JSON agent sandbox profile catalog (=sandbox.json=).
 - [[file:profiles/document/interface.ss][Document]]: multi-repo Org Document Contract governance (=document.json=).
 - [[file:profiles/module-readme/interface.ss][Module README]]: Real-Case NixOS-style Org-Contract module README projector (=module-readme.json=).
+- [[file:profiles/module-architecture/interface.ss][Module Architecture]]: Real-Case pure Scheme AST + Orgize Gate 2 architecture auditor (=module-architecture.json=).
 - [[file:profiles/langchain/interface.ss][LangChain]]: linear memory, prompt, model and parser policies (=langchain.json=).
 - [[file:profiles/langgraph/interface.ss][LangGraph]]: typed state, routing, bounded loops and explicit handoff (=langgraph.json=).
 - [[file:profiles/crewai/interface.ss][CrewAI]]: agent/task/crew/flow relationships and guardrails (=crewai.json=).
@@ -36,6 +37,7 @@ in =objects.ss=, and one thin declarative =interface.ss=.
 
 - =just test-file t/yanxu/Profiles/document/profile-module-test.ss=
 - =just test-file t/yanxu/Profiles/module-readme/profile-module-test.ss=
+- =just test-file t/yanxu/Profiles/module-architecture/profile-module-test.ss=
 - =just test-file t/yanxu/Profiles/sandbox/profile-module-test.ss=
 - =just test-file t/yanxu/scenarios/control-plane/scenario-test.ss=
 - =just org-context-audit-docs=

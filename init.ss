@@ -30,6 +30,7 @@
   (sandbox)
   (document)
   (module-readme)
+  (module-architecture)
   (langchain)
   (langgraph)
   (crewai)

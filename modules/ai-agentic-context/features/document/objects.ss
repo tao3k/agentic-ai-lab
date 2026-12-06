@@ -13,11 +13,13 @@
         "types.ss"
         "func.ss"
         "workspace.ss"
-        "readme-projector.ss")
+        "readme-projector.ss"
+        "arch-audit.ss")
 
 (export BaseOrgDocumentContract.
         DocGovernanceScope.
         ModuleReadmeScope.
+        ModuleArchitectureScope.
         ContextDocumentExports
         EnableContextDocument)
 
@@ -89,6 +91,26 @@
   (lambda (workspace-root)
     (org-module-readme-project-workspace! admitted workspace-root)))
 
+(.def (ModuleArchitectureScope. @ [] config)
+  admitted: (validate ModuleArchitectureConfigContract config)
+  preview:
+  (object<-alist
+   (list (cons 'owner-repo (.ref admitted 'owner-repo))
+         (cons 'modules-root (.ref admitted 'modules-root))
+         (cons 'ui-root (.ref admitted 'ui-root))
+         (cons 'required-section-count (length (.ref admitted 'required-readme-sections)))
+         (cons 'io-primitive-count (length (.ref admitted 'io-primitives)))))
+  audit-workspace:
+  (lambda (workspace-root)
+    (org-module-architecture-audit-workspace admitted workspace-root))
+  audit-scheme-source:
+  (lambda (rel-path role source-text . rest)
+    (let ((mod-rel (if (pair? rest) (car rest) #f)))
+      (org-arch-audit-scheme-source rel-path role source-text admitted mod-rel: mod-rel)))
+  audit-module-readme:
+  (lambda (mod-rel iface-source readme-source)
+    (org-arch-audit-module-readme mod-rel iface-source readme-source admitted)))
+
 (def ContextDocumentExports
   (object<-alist
    (list
@@ -97,12 +119,16 @@
     (cons 'BaseOrgDocumentContract. BaseOrgDocumentContract.)
     (cons 'DocGovernanceScope. DocGovernanceScope.)
     (cons 'ModuleReadmeScope. ModuleReadmeScope.)
+    (cons 'ModuleArchitectureScope. ModuleArchitectureScope.)
     ;; Contracts
     (cons 'OrgDocRepoGovernanceConfig OrgDocRepoGovernanceConfig)
     (cons 'OrgDocGovernanceConfigContract OrgDocGovernanceConfigContract)
     (cons 'OrgDocGovernanceScopeContract OrgDocGovernanceScopeContract)
     (cons 'ModuleReadmeProjectorConfigContract ModuleReadmeProjectorConfigContract)
     (cons 'ModuleReadmeScopeContract ModuleReadmeScopeContract)
+    (cons 'ModuleArchitectureConfigContract ModuleArchitectureConfigContract)
+    (cons 'ModuleArchitectureScopeContract ModuleArchitectureScopeContract)
+    (cons 'ModuleArchitectureReceiptType ModuleArchitectureReceiptType)
     (cons 'OrgDocRuleType OrgDocRuleType)
     (cons 'OrgDocDiagnosticType OrgDocDiagnosticType)
     (cons 'OrgDocReceiptType OrgDocReceiptType)
@@ -155,7 +181,12 @@
     (cons 'scheme-source->forms scheme-source->forms)
     (cons 'scheme-forms-extract-surface scheme-forms-extract-surface)
     (cons 'scheme-interface-descriptor scheme-interface-descriptor)
-    (cons 'project-module-readme-org project-module-readme-org))))
+    (cons 'project-module-readme-org project-module-readme-org)
+    ;; Pure Scheme AST + Orgize AST Gate 2 module architecture auditor
+    (cons 'audit-scheme-source org-arch-audit-scheme-source)
+    (cons 'audit-text-leaks org-arch-audit-text-leaks)
+    (cons 'audit-module-readme-org org-arch-audit-module-readme)
+    (cons 'audit-architecture-workspace org-module-architecture-audit-workspace))))
 
 (def EnableContextDocument
   (make-context-document-refinement ContextDocumentExports))

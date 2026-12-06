@@ -13,6 +13,7 @@
   :load-modules "../../user-interface/profiles" mode: explicit mount: Profiles
   (document)
   (module-readme)
+  (module-architecture)
   :load-modules (from: :tao3k/yuanxu/init ModulesSource)
   mode: explicit mount: YuanxuModules
   (json-schema))

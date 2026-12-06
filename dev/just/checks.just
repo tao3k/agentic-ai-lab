@@ -31,10 +31,10 @@ check-license-contract:
     python3 packages/automation/check_license_contract.py
     python3 -m unittest discover -s packages/automation/tests -p 'test_*.py'
 
-# Gate 2: enforce RFC 169 source-role purity and Library-vs-UI isolation invariants.
+# Gate 2: enforce RFC 169 source-role purity and Library-vs-UI isolation invariants via pure Scheme AST + Orgize.
 [group('check')]
 check-module-architecture:
-    python3 packages/automation/check_module_architecture.py
+    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/module-arch-audit.ss "{{ justfile_directory() }}"
 
 # Validate every first-party manifest and Runtime ABI projection against VERSION.
 [group('check')]

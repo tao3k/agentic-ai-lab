@@ -1,0 +1,36 @@
+{
+  "owner-repo": "agentic-ai-lab",
+  "package-prefix": ":tao3k/agentic-ai-lab/",
+  "modules-root": "modules",
+  "ui-root": "user-interface",
+  "required-readme-sections": [
+    "Module Identity and Boundary",
+    "Options and Types",
+    "Public POO Interface and Functions",
+    "Hygienic Macros",
+    "Downstream Usage",
+    "Verification"
+  ],
+  "io-primitives": [
+    "open-process",
+    "run-process",
+    "call-with-input-file",
+    "call-with-output-file",
+    "create-directory",
+    "delete-file",
+    "rename-file",
+    "file-exists?",
+    "directory-files",
+    "sqlite-open",
+    "open-input-file",
+    "open-output-file"
+  ],
+  "forbidden-ui-leak-roots": [
+    "user-interface",
+    "scenarios"
+  ],
+  "forbidden-user-path-roots": [
+    "Users",
+    "home"
+  ]
+}

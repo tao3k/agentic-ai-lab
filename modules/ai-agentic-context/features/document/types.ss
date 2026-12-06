@@ -16,6 +16,9 @@
         OrgDocGovernanceScopeContract
         ModuleReadmeProjectorConfigContract
         ModuleReadmeScopeContract
+        ModuleArchitectureConfigContract
+        ModuleArchitectureScopeContract
+        ModuleArchitectureReceiptType
         ContextDocumentFeatureContract
         OrgDocRuleType
         OrgDocDiagnosticType
@@ -112,6 +115,52 @@
                     (procedure? (.ref value 'check-workspace))
                     (.slot? value 'project-workspace!)
                     (procedure? (.ref value 'project-workspace!)))))
+
+(def ModuleArchitectureConfigContract
+  (Record owner-repo: (list Symbol)
+          package-prefix: (list String)
+          modules-root: (list String optional: #t default: "modules")
+          ui-root: (list String optional: #t default: "")
+          required-readme-sections: (list (List String))
+          io-primitives: (list (List String))
+          forbidden-ui-leak-roots: (list (List String) optional: #t default: '())
+          forbidden-user-path-roots: (list (List String) optional: #t default: '())))
+
+(define-type (ModuleArchitectureReceiptType @ Type.)
+  identity: 'ai-agentic-context/module-architecture-receipt
+  .element?: (lambda (value)
+               (and (object? value)
+                    (.slot? value 'kind)
+                    (eq? (.ref value 'kind) 'context.module-architecture-receipt.v1)
+                    (.slot? value 'scanned-files)
+                    (integer? (.ref value 'scanned-files))
+                    (.slot? value 'procedures)
+                    (integer? (.ref value 'procedures))
+                    (.slot? value 'modules)
+                    (integer? (.ref value 'modules))
+                    (.slot? value 'primary-readmes)
+                    (integer? (.ref value 'primary-readmes))
+                    (.slot? value 'enforced-violations)
+                    (integer? (.ref value 'enforced-violations))
+                    (.slot? value 'passed?)
+                    (boolean? (.ref value 'passed?))
+                    (.slot? value 'action-authority?)
+                    (eq? (.ref value 'action-authority?) #f))))
+
+(define-type (ModuleArchitectureScopeContract @ Type.)
+  identity: 'ai-agentic-context/module-architecture-scope
+  .element?: (lambda (value)
+               (and (object? value)
+                    (.slot? value 'config)
+                    (object? (.ref value 'config))
+                    (.slot? value 'preview)
+                    (object? (.ref value 'preview))
+                    (.slot? value 'audit-workspace)
+                    (procedure? (.ref value 'audit-workspace))
+                    (.slot? value 'audit-scheme-source)
+                    (procedure? (.ref value 'audit-scheme-source))
+                    (.slot? value 'audit-module-readme)
+                    (procedure? (.ref value 'audit-module-readme)))))
 
 (define-type (ContextDocumentFeatureContract @ Type.)
   identity: 'ai-agentic-context/document-feature
