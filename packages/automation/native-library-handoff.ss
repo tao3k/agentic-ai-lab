@@ -6,6 +6,7 @@
 ;;; Gerbil Scheme using `:std/crypto/digest` (`sha256`).
 
 (import (only-in :std/crypto/digest sha256)
+        (only-in :std/encoding/json write-json)
         (only-in :std/list/list filter)
         (only-in :std/misc/ports read-all-as-string read-all-as-u8vector)
         (only-in :std/misc/process run-process)
@@ -37,37 +38,13 @@
 (def (sha256-hex-file (path : :string)) => :string
   (sha256-hex-bytes (call-with-input-file path read-all-as-u8vector)))
 
-(def (json-quote (s : :string)) => :string
-  (let ((out (open-output-string)))
-    (write-char #\" out)
-    (for-each
-     (lambda (c)
-       (cond
-         ((char=? c #\") (display "\\\"" out))
-         ((char=? c #\\) (display "\\\\" out))
-         ((char=? c #\newline) (display "\\n" out))
-         (else (write-char c out))))
-     (string->list s))
-    (write-char #\" out)
-    (get-output-string out)))
-
-(def (json-encode-val v) => :string
-  (cond
-    ((string? v) (json-quote v))
-    ((eq? v #t) "true")
-    ((eq? v #f) "false")
-    ((number? v) (number->string v))
-    (else (json-quote (object->string v)))))
-
 (def (json-encode-object (alist : :list)) => :string
-  (string-append
-    "{\n"
-    (string-join
-      (map (lambda (kv)
-             (string-append "  " (json-quote (car kv)) ": " (json-encode-val (cdr kv))))
-           alist)
-      ",\n")
-    "\n}\n"))
+  (let ((ht (make-hash-table)))
+    (for-each (lambda (kv) (hash-put! ht (car kv) (cdr kv))) alist)
+    (call-with-output-string
+      (lambda (port)
+        (write-json port ht)
+        (newline port)))))
 
 (def (write-json-file! (path : :string) (alist : :list))
   (create-directory* (path-directory path))

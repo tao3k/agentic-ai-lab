@@ -5,10 +5,13 @@
 # GitHub Actions workflows stay thin and delegate dynamic checks here so local
 # runs and CI execute the exact same code.
 
-# Run repository license, version, namespace, Scheme/ORG modularity gates (pure Scheme `Profiles/repo-contracts`), and remaining automation unit tests.
+# Run repository license, version, namespace, Scheme/ORG modularity gates (pure Scheme `Profiles/repo-contracts`), Scheme automation unit suites, and the pre-Gerbil installer bootstrapper test.
 [group('ci')]
 ci-contracts:
     @if [ -x "{{ agentic_ai_lab_gerbil_path }}/bin/repo-contracts-audit" ]; then GAMBOPT="max-heap=2G,debug=q" timeout --foreground --signal=TERM --kill-after=5s 120s "{{ agentic_ai_lab_gerbil_path }}/bin/repo-contracts-audit" --all; else GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/repo-contracts-audit.ss --all; fi
+    just test-file t/library/automation/automation-helpers-test.ss
+    just test-file t/library/automation/semantic-link-flags-test.ss
+    just test-file t/library/automation/progress-watch-test.ss
     python3 -m unittest discover -s packages/automation/tests -p 'test_*.py'
 
 # Install/verify Gerbil runtime dependencies, rebuild vendored Core, and link Lab.
@@ -69,7 +72,7 @@ ci-build-dev-qualification qualification_dir:
 [group('ci')]
 ci-semantic-aot output_dir:
     mkdir -p "{{ output_dir }}"
-    GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_library_path }}" python3 bindings/runtime-c/tools/build-semantic.py --output "{{ output_dir }}/libagentic_ai_lab_semantic.{{ runtime_c_extension }}"
+    GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_library_path }}" gxi {{ gerbil_test_runtime_options }} bindings/runtime-c/tools/build-semantic.ss --output "{{ output_dir }}/libagentic_ai_lab_semantic.{{ runtime_c_extension }}"
 
 # Run declared ASCENT package integration and python-testing cases.
 [group('ci')]

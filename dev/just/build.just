@@ -50,7 +50,7 @@ build-cedar-runtime-host out:
 
 [group('build')]
 build-semantic-runtime output:
-    python3 bindings/runtime-c/tools/build-semantic.py --output "{{ output }}"
+    gxi {{ gerbil_test_runtime_options }} bindings/runtime-c/tools/build-semantic.ss --output "{{ output }}"
 
 # An explicit AOT caller consumes the published library; it owns no module list.
 [group('build')]
@@ -65,7 +65,7 @@ build-context-workspace-owner:
 
 # Incrementally compile the Scheme document/contract/architecture audit library
 # and durable CLI modules to native C (.o1), and link standalone zero-Orgize-fold
-# AOT binaries `.gerbil/bin/{repo-contracts-audit,module-readme-projector}`.
+# AOT binaries `.gerbil/bin/{repo-contracts-audit,module-readme-projector,progress-watch}`.
 [group('build')]
 build-governance-tools:
     rm -rf "{{ agentic_ai_lab_library_path }}/tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document"
@@ -74,3 +74,4 @@ build-governance-tools:
     GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 300s gerbil {{ gerbil_test_runtime_options }} interactive -e '(import :std/make) (make (quote ("modules/query/semantic/orgize-source-interface" "modules/ai-agentic-context/features/document/confined-fs" "modules/ai-agentic-context/features/document/scheme-reader" "modules/ai-agentic-context/features/document/org-events-ast" "modules/ai-agentic-context/features/document/types" "modules/ai-agentic-context/features/document/func" "modules/ai-agentic-context/features/document/doc-governance-workspace" "modules/ai-agentic-context/features/document/doc-governance-objects" "modules/ai-agentic-context/features/document/readme-projector" "modules/ai-agentic-context/features/document/arch-audit" "modules/ai-agentic-context/features/document/arch-audit-workspace" "modules/ai-agentic-context/features/document/arch-audit-objects" "modules/ai-agentic-context/features/document/repo-contracts" "modules/ai-agentic-context/features/document/repo-contracts-workspace" "modules/ai-agentic-context/features/document/repo-contracts-objects" "modules/ai-agentic-context/features/document/readme-projector-workspace" "modules/ai-agentic-context/features/document/readme-projector-objects" "modules/ai-agentic-context/features/document/org-modularize" "modules/ai-agentic-context/features/document/org-modularize-workspace" "modules/ai-agentic-context/features/document/org-modularize-objects" "modules/ai-agentic-context/features/document/workspace" "modules/ai-agentic-context/features/document/objects" "dev/durable/module-arch-audit" "dev/durable/org-doc-audit" "dev/durable/org-doc-audit-driver")) srcdir: "." libdir: "{{ agentic_ai_lab_library_path }}" prefix: "tao3k/agentic-ai-lab" verbose: #t)'
     GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 300s gxc {{ gerbil_test_runtime_options }} -exe -o "{{ agentic_ai_lab_gerbil_path }}/bin/repo-contracts-audit" dev/durable/repo-contracts-audit.ss
     GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 300s gxc {{ gerbil_test_runtime_options }} -exe -o "{{ agentic_ai_lab_gerbil_path }}/bin/module-readme-projector" dev/durable/module-readme-projector.ss
+    GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 300s gxc {{ gerbil_test_runtime_options }} -exe -o "{{ agentic_ai_lab_gerbil_path }}/bin/progress-watch" packages/automation/progress-watch.ss

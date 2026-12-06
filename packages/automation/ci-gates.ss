@@ -8,7 +8,8 @@
 ;;; module so receipt verification, downstream qualification, and dynamic
 ;;; Lean proof discovery share one authoritative Scheme implementation.
 
-(import (only-in :std/list/list any filter filter-map)
+(import (only-in :std/encoding/json write-json)
+        (only-in :std/list/list any filter filter-map)
         (only-in :std/misc/ports read-all-as-string)
         (only-in :std/misc/process run-process run-process/batch)
         (only-in :std/source this-source-file)
@@ -166,31 +167,19 @@
       (error "no Lean module/scenario targets discovered" lakefile))
     entries))
 
-(def (json-quote-str (s : :string)) => :string
-  (let ((out (open-output-string)))
-    (write-char #\" out)
-    (for-each
-     (lambda (c)
-       (cond
-         ((char=? c #\") (display "\\\"" out))
-         ((char=? c #\\) (display "\\\\" out))
-         ((char=? c #\newline) (display "\\n" out))
-         (else (write-char c out))))
-     (string->list s))
-    (write-char #\" out)
-    (get-output-string out)))
-
 (def (lean-matrix->json (entries : :list)) => :string
-  (string-append
-    "{\"include\":["
-    (string-join
-      (map (lambda (e)
-             (string-append "{\"owner\":" (json-quote-str (car e))
-                            ",\"target\":" (json-quote-str (cadr e))
-                            ",\"ffi\":" (if (caddr e) "true" "false") "}"))
-           entries)
-      ",")
-    "]}"))
+  (let ((rows
+         (list->vector
+           (map (lambda (e)
+                  (let ((ht (make-hash-table)))
+                    (hash-put! ht "owner" (car e))
+                    (hash-put! ht "target" (cadr e))
+                    (hash-put! ht "ffi" (if (caddr e) #t #f))
+                    ht))
+                entries)))
+        (root (make-hash-table)))
+    (hash-put! root "include" rows)
+    (call-with-output-string (lambda (port) (write-json port root)))))
 
 (def (exit-code<-status (st : :fixnum)) => :fixnum
   (if (= (bitwise-and st 127) 0)

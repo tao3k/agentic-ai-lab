@@ -18,7 +18,7 @@
         (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/types
                  ModuleReadmeScopeContract)
-        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/workspace
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/doc-governance-workspace
                  org-doc-validate-repo-workspace))
 
 (export module-readme-profile-test)

@@ -110,7 +110,8 @@ test-temporal-family-archive executable library sha256 directory:
     test -f "{{ library }}"
     log="$(mktemp)"
     trap 'rm -f "$log"' EXIT
-    MRR_RUNTIME_PROGRESS=1 AGENTIC_AI_LAB_RUNTIME_TRACE=1 AGENTIC_AI_LAB_ARCHIVE_DIRECTORY="{{ directory }}" AGENTIC_AI_LAB_SEMANTIC_LIBRARY="{{ library }}" AGENTIC_AI_LAB_SEMANTIC_SHA256="{{ sha256 }}" timeout --foreground --signal=TERM --kill-after=1s 45s python3 "{{ justfile_directory() }}/packages/python-runtime/tools/watch.py" "{{ executable }}" --exact original_mrr_values_project_to_real_runtime_poo --nocapture --test-threads=1 2>&1 | tee "$log"
+    if [ -x "{{ agentic_ai_lab_gerbil_path }}/bin/progress-watch" ]; then watch_cmd=("{{ agentic_ai_lab_gerbil_path }}/bin/progress-watch"); else watch_cmd=(gxi "{{ justfile_directory() }}/packages/automation/progress-watch.ss"); fi
+    MRR_RUNTIME_PROGRESS=1 AGENTIC_AI_LAB_RUNTIME_TRACE=1 AGENTIC_AI_LAB_ARCHIVE_DIRECTORY="{{ directory }}" AGENTIC_AI_LAB_SEMANTIC_LIBRARY="{{ library }}" AGENTIC_AI_LAB_SEMANTIC_SHA256="{{ sha256 }}" timeout --foreground --signal=TERM --kill-after=1s 45s "${watch_cmd[@]}" "{{ executable }}" --exact original_mrr_values_project_to_real_runtime_poo --nocapture --test-threads=1 2>&1 | tee "$log"
     test "$(grep -Ec '^test result: ok\. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;' "$log" || true)" = 2
     grep -Eq '^Fresh-process full Family proof archive replay verified$' "$log"
     test -s "{{ directory }}/archive.ss"
@@ -134,7 +135,8 @@ test-ascent-integration:
     set -euo pipefail
     log="$(mktemp)"
     trap 'rm -f "$log"' EXIT
-    GERBIL_LOADPATH="{{ justfile_directory() }}${GERBIL_LOADPATH:+:$GERBIL_LOADPATH}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=1s 45s python3 "{{ justfile_directory() }}/packages/python-runtime/tools/watch.py" gerbil {{ gerbil_test_runtime_options }} env gerbil {{ gerbil_test_runtime_options }} t/harness/ascent-guarded-runner.ss 2>&1 | tee "$log"
+    if [ -x "{{ agentic_ai_lab_gerbil_path }}/bin/progress-watch" ]; then watch_cmd=("{{ agentic_ai_lab_gerbil_path }}/bin/progress-watch"); else watch_cmd=(gxi "{{ justfile_directory() }}/packages/automation/progress-watch.ss"); fi
+    GERBIL_LOADPATH="{{ justfile_directory() }}${GERBIL_LOADPATH:+:$GERBIL_LOADPATH}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=1s 45s "${watch_cmd[@]}" gerbil {{ gerbil_test_runtime_options }} env gerbil {{ gerbil_test_runtime_options }} t/harness/ascent-guarded-runner.ss 2>&1 | tee "$log"
     if grep -E 'ERROR (CHECK|CASE|HARNESS|MODULE)|Heap overflow|Stack overflow' "$log" >/dev/null; then exit 1; fi
     grep -F 'CASE-OK guarded copy and join preserve source snapshots' "$log" >/dev/null
     grep -F 'MODULE-OK t/integration/ascent-integration/guarded-test.ss' "$log" >/dev/null
