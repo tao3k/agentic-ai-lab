@@ -10,6 +10,9 @@
                  utf8-slice-bytes
                  org-prop-ref
                  org-validate-parse!
+                 org-scan-has-inline-contract?
+                 org-scan-property-entries
+                 org-scan-contract-and-import-signals
                  org-scan-headlines
                  org-scan-special-block-spans
                  org-scan-src-blocks
@@ -180,4 +183,45 @@
         (check-equal? (.ref (car sbs) 'raw-body) "Prompt body\n")
         (check-equal? (length lks) 2)
         (check-equal? (.ref (car lks) 'path) "id:h-2")
-        (check-equal? (.ref (car lks) 'description) "Beta")))))
+        (check-equal? (.ref (car lks) 'description) "Beta")))
+
+    (yuanxu-test-case "org-scan-contract-and-import-signals extracts strict properties, imports, and contract flags"
+      (let* ((plain
+              (string-append
+               ":PROPERTIES:\n:ID: root-1\n:IMPORT_ORG: a.org, b.org\n:CONTRACT_FILE: rules.org\n:EMPTY_PROP:\n:END:\n"
+               "#+INCLUDE: \"inc/part.org\" :lines \"1-5\"\n"
+               "Paragraph mentioning :org-contract as plain text.\n"
+               "* Section One\n:PROPERTIES:\n:ID: sec-1\n:CONTRACT_REF: c-ref-1\n:END:\n"
+               "#+BEGIN_SRC scheme\n:PROPERTIES:\n:ID: fake-in-src\n:END:\n#+END_SRC\n"))
+             (with-contract
+              (string-append
+               ":PROPERTIES:\n:ID: root-2\n:END:\n"
+               "#+BEGIN_SRC scheme :org-contract\n(org-contract \"c1\" scope: document)\n#+END_SRC\n"))
+             (unclosed-inc "#+INCLUDE: \"broken.org\n"))
+        (check-equal? (org-scan-has-inline-contract? plain) #f)
+        (check-equal? (org-scan-has-inline-contract? with-contract) #t)
+        (let-values (((bytes props imports has-ic? has-cr?)
+                      (org-scan-contract-and-import-signals plain)))
+          (check-equal? (length props) 6)
+          ;; `:ID: fake-in-src` inside #+BEGIN_SRC must NOT be collected!
+          (check-equal? (map (lambda (e) (utf8-slice-bytes bytes (vector-ref e 5) (vector-ref e 6))) props)
+                        '("ID" "IMPORT_ORG" "CONTRACT_FILE" "EMPTY_PROP" "ID" "CONTRACT_REF"))
+          ;; Empty property has #f value span
+          (check-equal? (vector-ref (list-ref props 3) 7) #f)
+          (check-equal? has-ic? #f)
+          (check-equal? has-cr? #t)
+          ;; Imports preserve exact source offset + (import-org < contract-file < include) order
+          (check-equal? (map (lambda (it) (list (vector-ref it 2) (vector-ref it 3) (vector-ref it 4))) imports)
+                        '((import-org "a.org, b.org" #f)
+                          (contract-file "rules.org" #f)
+                          (include "inc/part.org" #f))))
+        (let-values (((_b _p _i has-ic? has-cr?)
+                      (org-scan-contract-and-import-signals with-contract)))
+          (check-equal? has-ic? #t)
+          (check-equal? has-cr? #f))
+        (let-values (((_b _p imports _ic _cr)
+                      (org-scan-contract-and-import-signals unclosed-inc)))
+          (check-equal? (length imports) 1)
+          (check-equal? (vector-ref (car imports) 2) 'include)
+          (check-equal? (vector-ref (car imports) 3) #f)
+          (check-equal? (vector-ref (car imports) 4) "\"broken.org"))))))

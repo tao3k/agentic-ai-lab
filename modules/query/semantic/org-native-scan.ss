@@ -17,6 +17,10 @@
         org-prop-ref
         org-prop-ref-ci
         org-validate-parse!
+        org-scan-has-inline-contract?
+        org-scan-property-entries
+        org-property-objects-from-entries
+        org-scan-contract-and-import-signals
         parse-todo-keyword-value
         headline-first-token
         find-stack-tag
@@ -675,3 +679,252 @@
 (def (org-validate-parse! (org-text : :string)) => :boolean
   (parse-org-native-events org-text)
   #t)
+
+;;; ---------------------------------------------------------------------------
+;;; 7. Single-pass Strict Property, Import & Inline-Contract Signal Scanners
+;;;    (funs-org-properties.ss, org-contract/elements.ss, org-contract/imports.ss,
+;;;     funs-org-repair.ss, funs-subtree-mediation.ss, org-context-compiler-core.ss)
+;;; ---------------------------------------------------------------------------
+
+;;; Fast compiled O(N) check whether `org-text` declares any `:org-contract`
+;;; source header key or `org-contract` source language (conservative,
+;;; case-insensitive, fail-closed over parser-owned native events).
+(def (org-scan-has-inline-contract? (org-text : :string)) => :boolean
+  (let* ((bytes (string->utf8 org-text))
+         (events (parse-org-native-events org-text)))
+    (let loop ((rest events))
+      (if (null? rest)
+        #f
+        (let ((ev (car rest)))
+          (if (and (pair? ev) (eq? (car ev) 'token))
+            (let ((tok (cadr ev)))
+              (if (or (eq? tok 'SourceHeaderKey) (eq? tok 'SourceLanguage))
+                (let* ((s (caddr ev))
+                       (e (cadddr ev))
+                       (len (fx- e s)))
+                  ;; "org-contract" is 12 ASCII bytes; skip allocation on non-matching lengths!
+                  (if (and (fx= len 12)
+                           (string-ci=? (utf8-slice-bytes bytes s e) "org-contract"))
+                    #t
+                    (loop (cdr rest))))
+                (loop (cdr rest))))
+            (loop (cdr rest))))))))
+
+;;; Single-pass strictly-validated O(N) scanner returning:
+;;;   (values bytes prop-entries import-items has-inline-contract? has-contract-ref?)
+;;; where:
+;;; - `bytes` is `(string->utf8 source)`
+;;; - `prop-entries` is ordinal-sorted list of vectors:
+;;;     #(ordinal container-kind container-start container-end drawer-end
+;;;       key-start key-end val-start val-end)
+;;;   (val-start/val-end are #f when absent or zero-length)
+;;; - `import-items` is source-order list of vectors:
+;;;     #(start sub-order kind payload-a payload-b)
+;;;   matching `extract-org-import-refs` ordering (`import-org`=0, `contract-file`=1, `include`=2)
+;;; - `has-inline-contract?` is #t iff any `SourceHeaderKey` or `SourceLanguage` is "org-contract"
+;;; - `has-contract-ref?` is #t iff any drawer property on OrgFile/OrgSection has key "CONTRACT_REF"
+;;;   with a non-empty trimmed value.
+(def (org-scan-contract-and-import-signals (source : :string))
+  (let* ((bytes (string->utf8 source))
+         (size (u8vector-length bytes))
+         (events (parse-org-native-events source))
+         (stack '())
+         (offset 0)
+         (roots 0)
+         (ordinal 0)
+         (completed '())
+         (import-items '())
+         (has-inline-contract? #f)
+         (has-contract-ref? #f))
+    ;; Frame layout: #(kind start aux-a aux-b aux-c)
+    ;; - OrgNodeProperty:   aux-a=key-span, aux-b=val-span, aux-c=#f
+    ;; - OrgPropertyDrawer: aux-a=owned-rev (list of #(ord key-span val-span))
+    ;; - OrgFile/OrgSection: aux-a=owned-rev (list of #(ord drawer-end key-span val-span)),
+    ;;                       aux-b=first-import-org, aux-c=first-contract-file
+    ;; - OrgKeyword:        aux-a=kw-key-span, aux-b=inc-path-span, aux-c=inc-unclosed-span
+    (let loop ((rest events))
+      (if (null? rest)
+        (begin
+          (unless (and (fx= roots 1) (null? stack) (fx= offset size))
+            (error "Incomplete Org property tree"))
+          (let ((sorted-props
+                 (list-sort (lambda (a b) (fx< (vector-ref a 0) (vector-ref b 0)))
+                            completed))
+                (sorted-imports
+                 (list-sort (lambda (a b)
+                              (let ((sa (vector-ref a 0)) (sb (vector-ref b 0)))
+                                (if (fx= sa sb)
+                                  (fx< (vector-ref a 1) (vector-ref b 1))
+                                  (fx< sa sb))))
+                            import-items)))
+            (values bytes sorted-props sorted-imports has-inline-contract? has-contract-ref?)))
+        (let ((ev (car rest)))
+          (unless (pair? ev) (error "Invalid Orgize structural event"))
+          (let ((op (car ev)))
+            (cond
+              ((eq? op 'start)
+               (let ((tail (cdr ev)))
+                 (unless (and (pair? tail) (null? (cdr tail)) (symbol? (car tail)))
+                   (error "Invalid Orgize node start"))
+                 (let ((tag (car tail)))
+                   (when (and (null? stack) (not (eq? tag 'OrgFile)))
+                     (error "Org property projection requires an OrgFile root"))
+                   (when (null? stack) (set! roots (fx+ roots 1)))
+                   (set! stack
+                     (cons (vector tag offset
+                                   (if (or (eq? tag 'OrgPropertyDrawer)
+                                           (eq? tag 'OrgFile)
+                                           (eq? tag 'OrgSection))
+                                     '()
+                                     #f)
+                                   #f #f)
+                           stack))
+                   (loop (cdr rest)))))
+              ((eq? op 'token)
+               (let ((t1 (cdr ev)))
+                 (unless (and (pair? t1) (pair? (cdr t1)) (pair? (cddr t1)) (null? (cdddr t1)))
+                   (error "Org tokens do not partition source"))
+                 (let ((tok (car t1))
+                       (s (cadr t1))
+                       (e (caddr t1)))
+                   (unless (and (symbol? tok) (pair? stack)
+                                (fixnum? s) (fixnum? e)
+                                (fx= s offset) (fx<= offset e) (fx<= e size))
+                     (error "Org tokens do not partition source"))
+                   (case tok
+                     ((PropertyKey)
+                      (let ((np (find-stack-tag stack 'OrgNodeProperty)))
+                        (when np (vector-set! np 2 (cons s e)))))
+                     ((PropertyValue)
+                      (let ((np (find-stack-tag stack 'OrgNodeProperty)))
+                        (when np (vector-set! np 3 (cons s e)))))
+                     ((SourceHeaderKey SourceLanguage)
+                      (when (and (not has-inline-contract?)
+                                 (fx= (fx- e s) 12)
+                                 (string-ci=? (utf8-slice-bytes bytes s e) "org-contract"))
+                        (set! has-inline-contract? #t)))
+                     ((KeywordKey)
+                      (let ((kw (find-stack-tag stack 'OrgKeyword)))
+                        (when kw (vector-set! kw 2 (cons s e)))))
+                     ((IncludePathValue)
+                      (let ((kw (find-stack-tag stack 'OrgKeyword)))
+                        (when kw (vector-set! kw 3 (cons s e)))))
+                     ((IncludePathUnclosed)
+                      (let ((kw (find-stack-tag stack 'OrgKeyword)))
+                        (when kw (vector-set! kw 4 (cons s e))))))
+                   (set! offset e)
+                   (loop (cdr rest)))))
+              ((eq? op 'finish)
+               (unless (and (null? (cdr ev)) (pair? stack))
+                 (error "Unbalanced Orgize tree"))
+               (let* ((f (car stack))
+                      (enclosing (cdr stack))
+                      (tag (vector-ref f 0)))
+                 (set! stack enclosing)
+                 (cond
+                   ((and (eq? tag 'OrgNodeProperty)
+                         (vector-ref f 2)
+                         (pair? enclosing) (pair? (cdr enclosing))
+                         (eq? (vector-ref (car enclosing) 0) 'OrgPropertyDrawer)
+                         (let ((ck (vector-ref (cadr enclosing) 0)))
+                           (or (eq? ck 'OrgFile) (eq? ck 'OrgSection))))
+                    (let* ((drw (car enclosing))
+                           (container (cadr enclosing))
+                           (ks (vector-ref f 2))
+                           (vs (vector-ref f 3))
+                           (klen (fx- (cdr ks) (car ks))))
+                      (vector-set! drw 2 (cons (vector ordinal ks vs) (vector-ref drw 2)))
+                      (set! ordinal (fx+ ordinal 1))
+                      ;; Check IMPORT_ORG (10), CONTRACT_FILE (13), CONTRACT_REF (12)
+                      (when (and vs (fx< (car vs) (cdr vs)))
+                        (cond
+                          ((and (fx= klen 10)
+                                (not (vector-ref container 3))
+                                (string-ci=? (utf8-slice-bytes bytes (car ks) (cdr ks)) "IMPORT_ORG"))
+                           (vector-set! container 3 (utf8-slice-bytes bytes (car vs) (cdr vs))))
+                          ((and (fx= klen 13)
+                                (not (vector-ref container 4))
+                                (string-ci=? (utf8-slice-bytes bytes (car ks) (cdr ks)) "CONTRACT_FILE"))
+                           (vector-set! container 4 (utf8-slice-bytes bytes (car vs) (cdr vs))))
+                          ((and (not has-contract-ref?)
+                                (fx= klen 12)
+                                (string-ci=? (utf8-slice-bytes bytes (car ks) (cdr ks)) "CONTRACT_REF"))
+                           (let ((val (string-trim (utf8-slice-bytes bytes (car vs) (cdr vs)))))
+                             (unless (string-empty? val)
+                               (set! has-contract-ref? #t))))))))
+                   ((and (eq? tag 'OrgPropertyDrawer)
+                         (pair? (vector-ref f 2))
+                         (pair? enclosing)
+                         (let ((ck (vector-ref (car enclosing) 0)))
+                           (or (eq? ck 'OrgFile) (eq? ck 'OrgSection))))
+                    (let ((container (car enclosing)))
+                      (for-each
+                       (lambda (it)
+                         (vector-set! container 2
+                           (cons (vector (vector-ref it 0) offset (vector-ref it 1) (vector-ref it 2))
+                                 (vector-ref container 2))))
+                       (vector-ref f 2))))
+                   ((or (eq? tag 'OrgFile) (eq? tag 'OrgSection))
+                    (let ((cstart (vector-ref f 1))
+                          (owned (vector-ref f 2))
+                          (imp-org (vector-ref f 3))
+                          (cf-val (vector-ref f 4)))
+                      (when (pair? owned)
+                        (for-each
+                         (lambda (it)
+                           (let* ((ks (vector-ref it 2))
+                                  (vs (vector-ref it 3))
+                                  (valid-v? (and vs (fx< (car vs) (cdr vs)))))
+                             (set! completed
+                               (cons (vector (vector-ref it 0)
+                                             tag cstart offset
+                                             (vector-ref it 1)
+                                             (car ks) (cdr ks)
+                                             (if valid-v? (car vs) #f)
+                                             (if valid-v? (cdr vs) #f))
+                                     completed))))
+                         owned))
+                      (when imp-org
+                        (set! import-items (cons (vector cstart 0 'import-org imp-org #f) import-items)))
+                      (when cf-val
+                        (set! import-items (cons (vector cstart 1 'contract-file cf-val #f) import-items)))))
+                   ((eq? tag 'OrgKeyword)
+                    (let ((kspan (vector-ref f 2)))
+                      (when (and kspan (fx= (fx- (cdr kspan) (car kspan)) 7)
+                                 (string-ci=? (utf8-slice-bytes bytes (car kspan) (cdr kspan)) "INCLUDE"))
+                        (let ((pspan (vector-ref f 3))
+                              (uspan (vector-ref f 4)))
+                          (set! import-items
+                            (cons (vector (vector-ref f 1) 2 'include
+                                          (and pspan (utf8-slice-bytes bytes (car pspan) (cdr pspan)))
+                                          (and uspan (utf8-slice-bytes bytes (car uspan) (cdr uspan))))
+                                  import-items)))))))
+                 (loop (cdr rest))))
+              (else (error "Unknown Orgize structural event")))))))))
+
+;;; Single-pass strictly-validated property entries scanner returning `(values bytes prop-entries)`.
+(def (org-scan-property-entries (source : :string))
+  (let-values (((bytes props _imports _has-ic _has-cr)
+                (org-scan-contract-and-import-signals source)))
+    (values bytes props)))
+
+;;; Compiled POO projection of scanned property entries to `org-property.v1` objects.
+(def (org-property-objects-from-entries (bytes : :u8vector) (entries : :list)) => :list
+  (map (lambda (entry)
+         (let* ((ks (vector-ref entry 5))
+                (ke (vector-ref entry 6))
+                (vs (vector-ref entry 7))
+                (ve (vector-ref entry 8)))
+           (object<-alist
+            (list (cons 'kind 'agentic-ai-lab.ai-agentic-context.org-property.v1)
+                  (cons 'container-kind (vector-ref entry 1))
+                  (cons 'container-start (vector-ref entry 2))
+                  (cons 'container-end (vector-ref entry 3))
+                  (cons 'drawer-end (vector-ref entry 4))
+                  (cons 'key (utf8-slice-bytes bytes ks ke))
+                  (cons 'key-start ks)
+                  (cons 'key-end ke)
+                  (cons 'value (and vs ve (utf8-slice-bytes bytes vs ve)))
+                  (cons 'value-start vs)
+                  (cons 'value-end ve)))))
+       entries))

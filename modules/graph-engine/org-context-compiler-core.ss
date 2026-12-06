@@ -14,6 +14,8 @@
         (only-in :gerbil-ascent/program/api
                  relational-fragment relational-compose relational-admit
                  relational-solve relational-query)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
+                 org-scan-contract-and-import-signals)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
                  org-source-element-graph)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
@@ -25,11 +27,12 @@
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-scope
                  agentic-ai-lab-ai-agentic-context-digest)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
-                 context-org-source DefaultOrgContractCatalog)
+                 context-org-source context-org-source/scanned DefaultOrgContractCatalog)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/imports
                  org-import-graph?
                  normalize-confined-org-path
                  extract-org-import-refs
+                 extract-org-import-refs-from-signals
                  evaluate-org-document-contracts
                  resolve-org-import-graph)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-org-elements-gql
@@ -190,17 +193,23 @@
 
 
 (def (confirm-inline-contracts! (source-path : :string) (text : :string) (extra-defs : :list))
-  (let* ((view (org-source-element-graph text))
-         (eval-res (evaluate-org-document-contracts source-path view extra-defs #t)))
-    (unless (.ref eval-res 'passed?)
-      (error "Org Contract verification failed"
-             source-path
-             (map (lambda (f)
-                    (list (.ref f 'contract-id)
-                          (.ref f 'assertion-id)
-                          (.ref f 'message)))
-                  (.ref eval-res 'failures))))
-    view))
+  (let-values (((_bytes _props _imports has-inline-contract? has-contract-ref?)
+                (if (null? extra-defs)
+                  (org-scan-contract-and-import-signals text)
+                  (values #f '() '() #t #t))))
+    (if (and (null? extra-defs) (not has-inline-contract?) (not has-contract-ref?))
+      #t
+      (let* ((view (org-source-element-graph text))
+             (eval-res (evaluate-org-document-contracts source-path view extra-defs #t)))
+        (unless (.ref eval-res 'passed?)
+          (error "Org Contract verification failed"
+                 source-path
+                 (map (lambda (f)
+                        (list (.ref f 'contract-id)
+                              (.ref f 'assertion-id)
+                              (.ref f 'message)))
+                      (.ref eval-res 'failures))))
+        view))))
 
 (def (make-overlay-source-resolver (canonical-entry : :string) (entry-text : :string) base-resolver) => :procedure
   (lambda (path)
@@ -255,17 +264,20 @@
          ig))
       ;; Standalone single Org text: strictly confirm catalog schema + inline contracts,
       ;; and Fail-Closed if the document declares external imports without a resolver!
-      (let* ((cut (context-org-source source-id generation org-input #t catalog))
-             (view (confirm-inline-contracts! source-id org-input extra-contract-definitions))
-             (refs (extract-org-import-refs source-id view)))
-        (when (pair? refs)
-          (error "Org document declares file imports but no source-resolver was supplied"
-                 source-id (map (lambda (r) (.ref r 'target-path)) refs)))
-        (values
-         (agentic-ai-lab-ai-agentic-context-org-element-graph
-          (string->symbol (string-append "org-ctx/" graph-id))
-          (list cut) #t)
-         #f))))
+      (let-values (((bytes prop-entries import-items has-inline-contract? has-contract-ref?)
+                    (org-scan-contract-and-import-signals org-input)))
+        (let* ((cut (context-org-source/scanned source-id generation org-input bytes prop-entries #t catalog))
+               (_ (when (or has-inline-contract? has-contract-ref? (pair? extra-contract-definitions))
+                    (confirm-inline-contracts! source-id org-input extra-contract-definitions)))
+               (refs (extract-org-import-refs-from-signals source-id import-items)))
+          (when (pair? refs)
+            (error "Org document declares file imports but no source-resolver was supplied"
+                   source-id (map (lambda (r) (.ref r 'target-path)) refs)))
+          (values
+           (agentic-ai-lab-ai-agentic-context-org-element-graph
+            (string->symbol (string-append "org-ctx/" graph-id))
+            (list cut) #t)
+           #f)))))
    (else
     (error "org-context->obligation-graph expects OrgImportGraph, OrgElementGraph, active OrgSource cuts, or Org text"
            org-input)))))

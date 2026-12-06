@@ -61,6 +61,8 @@
                  org-contract-expectation-count
                  org-contract-result-assertion-id
                  org-contract-result-passed?)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
+                 org-scan-contract-and-import-signals)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
                  org-source-element-graph org-source-element-field)
         "../funs-scope.ss"
@@ -73,6 +75,7 @@
         org-import-graph?
         normalize-confined-org-path
         extract-org-import-refs
+        extract-org-import-refs-from-signals
         org-contract-definition-root-header-only?
         org-contract-memo-stats
         evaluate-org-document-contracts
@@ -266,6 +269,45 @@
                    (error "Empty #+INCLUDE path in Org document" source-path))
                  (record-ref! inc-path 'include))))))))
      records)
+    (reverse refs)))
+
+;;; Fast single-pass projection of declarative Org file-path references from
+;;; `org-scan-contract-and-import-signals` (`import-items`), preserving exact
+;;; source-offset ordering, deduplication, and fail-closed `#+INCLUDE:` errors.
+(def (extract-org-import-refs-from-signals (source-path : :string) (import-items : :list)) => :list
+  (let ((base-dir (path-dir-of source-path))
+        (seen (make-hash-table))
+        (refs '()))
+    (def (record-ref! raw ikind)
+      (using ((raw :- :string) (ikind :- :symbol))
+        (let* ((target (normalize-confined-org-path base-dir raw))
+               (dedup-key (cons target ikind)))
+          (unless (hash-get seen dedup-key)
+            (hash-put! seen dedup-key #t)
+            (set! refs
+              (cons (.o (:: @ OrgImportRef.)
+                        (from-path := source-path)
+                        (raw-path := raw)
+                        (target-path := target)
+                        (import-kind := ikind))
+                    refs))))))
+    (for-each
+     (lambda (item)
+       (let ((ikind (vector-ref item 2))
+             (payload-a (vector-ref item 3))
+             (payload-b (vector-ref item 4)))
+         (case ikind
+           ((import-org contract-file)
+            (when (string? payload-a)
+              (for-each (lambda (p) (record-ref! p ikind))
+                        (split-csv-paths payload-a))))
+           ((include)
+            (when payload-b
+              (error "Unclosed #+INCLUDE path in Org document" source-path payload-b))
+            (unless (and (string? payload-a) (not (string-empty? (string-trim payload-a))))
+              (error "Empty #+INCLUDE path in Org document" source-path))
+            (record-ref! payload-a 'include)))))
+     import-items)
     (reverse refs)))
 
 ;;; ---------------------------------------------------------------------------
@@ -695,91 +737,111 @@
           (unless (and (string? raw-text)
                        (<= (u8vector-length (string->utf8 raw-text)) 1048576))
             (error "Org import source invalid or exceeds 1 MiB" canonical-path))
-          ;; Parse ONCE with Orgize and validate catalog schema Fail-Closed!
-          (let* ((view (org-source-element-graph raw-text))
-                 (cut (context-org-source canonical-path generation raw-text #t catalog))
-                 (doc-contract-id (.ref cut 'contract-identity))
-                 (doc-source-digest (.ref cut 'source-digest))
-                 (refs (extract-org-import-refs canonical-path view))
-                 (imported-defs '())
-                 (imported-fingerprints '()))
-            ;; Visit imported targets FIRST (dependency-first topological order!)
-            (for-each
-             (lambda (ref)
-               (let ((target (.ref ref 'target-path))
-                     (ikind (.ref ref 'import-kind)))
-                 (set! import-edges (cons (list canonical-path target ikind) import-edges))
-                 (visit! target (+ depth 1) (cons canonical-path stack) ikind)
-                 ;; `:CONTRACT_FILE:` applies ALL its definitions (document + subtree)
-                 ;; to the importing document; `:IMPORT_ORG:` / `#+INCLUDE:` applies
-                 ;; subtree contracts + document contracts matching this doc's CONTRACT_ID.
-                 (let* ((target-defs (or (hash-get defs-by-path target) '()))
-                        (target-closure-dig (or (hash-get closure-digest-by-path target) ""))
-                        (applicable
-                         (if (eq? ikind 'contract-file)
-                           target-defs
-                           (filter (lambda (d)
-                                     (or (eq? (org-contract-definition-scope d) 'subtree)
-                                         (equal? (org-contract-definition-id d) doc-contract-id)))
-                                   target-defs))))
-                   (set! imported-fingerprints
-                     (cons (list target ikind target-closure-dig) imported-fingerprints))
-                   (set! imported-defs (append imported-defs applicable)))))
-             refs)
-            ;; Confirm EVERY contract on this document!
-            ;; Pure `:CONTRACT_FILE:` definition files validate their syntax, catalog schema,
-            ;; and any contracts they themselves import; their exported consumer contracts
-            ;; apply to every work document importing them (matching Orgize `directory-runtime.ss`).
-            (let* ((eval-local? (not (eq? visit-kind 'contract-file)))
-                   (memo-key
-                    (and (null? extra-contract-definitions)
-                         (digest (list 'org-contract-eval.v1
-                                       canonical-path
-                                       doc-source-digest
-                                       doc-contract-id
-                                       (reverse imported-fingerprints)
-                                       eval-local?))))
-                   (cached (and memo-key (org-contract-eval-memo-get memo-key)))
-                   (eval-res
-                    (or cached
+          ;; Single-pass compiled native scan validates tree completeness, extracts
+          ;; properties + import references, and detects inline `:org-contract` /
+          ;; `:CONTRACT_REF:` presence; heavy `org-source-element-graph` is built
+          ;; lazily ONLY on memo miss when at least one contract applies.
+          (let-values (((bytes prop-entries import-items has-inline-contract? has-contract-ref?)
+                        (org-scan-contract-and-import-signals raw-text)))
+            (let* ((cut (context-org-source/scanned canonical-path generation raw-text bytes prop-entries #t catalog))
+                   (doc-contract-id (.ref cut 'contract-identity))
+                   (doc-source-digest (.ref cut 'source-digest))
+                   (refs (extract-org-import-refs-from-signals canonical-path import-items))
+                   (imported-defs '())
+                   (imported-fingerprints '()))
+              ;; Visit imported targets FIRST (dependency-first topological order!)
+              (for-each
+               (lambda (ref)
+                 (let ((target (.ref ref 'target-path))
+                       (ikind (.ref ref 'import-kind)))
+                   (set! import-edges (cons (list canonical-path target ikind) import-edges))
+                   (visit! target (+ depth 1) (cons canonical-path stack) ikind)
+                   ;; `:CONTRACT_FILE:` applies ALL its definitions (document + subtree)
+                   ;; to the importing document; `:IMPORT_ORG:` / `#+INCLUDE:` applies
+                   ;; subtree contracts + document contracts matching this doc's CONTRACT_ID.
+                   (let* ((target-defs (or (hash-get defs-by-path target) '()))
+                          (target-closure-dig (or (hash-get closure-digest-by-path target) ""))
+                          (applicable
+                           (if (eq? ikind 'contract-file)
+                             target-defs
+                             (filter (lambda (d)
+                                       (or (eq? (org-contract-definition-scope d) 'subtree)
+                                           (equal? (org-contract-definition-id d) doc-contract-id)))
+                                     target-defs))))
+                     (set! imported-fingerprints
+                       (cons (list target ikind target-closure-dig) imported-fingerprints))
+                     (set! imported-defs (append imported-defs applicable)))))
+               refs)
+              ;; Confirm EVERY contract on this document!
+              ;; Pure `:CONTRACT_FILE:` definition files validate their syntax, catalog schema,
+              ;; and any contracts they themselves import; their exported consumer contracts
+              ;; apply to every work document importing them (matching Orgize `directory-runtime.ss`).
+              (let* ((eval-local? (not (eq? visit-kind 'contract-file)))
+                     (memo-key
+                      (and (null? extra-contract-definitions)
+                           (digest (list 'org-contract-eval.v1
+                                         canonical-path
+                                         doc-source-digest
+                                         doc-contract-id
+                                         (reverse imported-fingerprints)
+                                         eval-local?))))
+                     (cached (and memo-key (org-contract-eval-memo-get memo-key)))
+                     (eval-res
+                      (cond
+                       (cached cached)
+                       ((and (not has-inline-contract?)
+                             (not has-contract-ref?)
+                             (null? extra-contract-definitions)
+                             (null? imported-defs))
+                        (.o (kind := 'agentic-ai-lab.ai-agentic-context.org-contract-evaluation.v1)
+                            (source-path := canonical-path)
+                            (passed? := #t)
+                            (results := '())
+                            (failures := '())
+                            (advisories := '())
+                            (local-definitions := '())
+                            (combined-definitions := '())
+                            (action-authorized? := #f)))
+                       (else
                         (evaluate-org-document-contracts
-                         canonical-path view
+                         canonical-path
+                         (org-source-element-graph raw-text)
                          (append extra-contract-definitions imported-defs)
                          #t
-                         eval-local?))))
-              (unless (.ref eval-res 'passed?)
-                (error "Org Contract verification failed"
-                       canonical-path
-                       (map (lambda (f)
-                              (list (.ref f 'contract-id)
-                                    (.ref f 'assertion-id)
-                                    (.ref f 'message)))
-                            (.ref eval-res 'failures))))
-              (when (and memo-key (not cached))
-                (org-contract-eval-memo-put! memo-key eval-res))
-              ;; Global unique `:ID:` enforcement across the entire import DAG
-              (when unique-global-ids?
-                (for-each
-                 (lambda (node)
-                   (let ((pid (.ref node 'propertyId)))
-                     (when (hash-get global-ids pid)
-                       (error "Duplicate :ID: across Org import DAG"
-                              pid (hash-get global-ids pid) canonical-path))
-                     (hash-put! global-ids pid canonical-path)))
-                 (.ref cut 'nodes)))
-              (hash-put! defs-by-path canonical-path (.ref eval-res 'combined-definitions))
-              (hash-put! closure-digest-by-path
+                         eval-local?)))))
+                (unless (.ref eval-res 'passed?)
+                  (error "Org Contract verification failed"
                          canonical-path
-                         (digest (list 'org-closure.v1
-                                       canonical-path
-                                       doc-source-digest
-                                       (reverse imported-fingerprints))))
-              (hash-remove! visiting canonical-path)
-              (hash-put! visited canonical-path #t)
-              (set! ordered-paths (cons canonical-path ordered-paths))
-              (set! ordered-cuts (cons cut ordered-cuts))
-              (set! all-evals (cons eval-res all-evals))
-              (set! all-defs (append all-defs (.ref eval-res 'local-definitions)))))))))
+                         (map (lambda (f)
+                                (list (.ref f 'contract-id)
+                                      (.ref f 'assertion-id)
+                                      (.ref f 'message)))
+                              (.ref eval-res 'failures))))
+                (when (and memo-key (not cached))
+                  (org-contract-eval-memo-put! memo-key eval-res))
+                ;; Global unique `:ID:` enforcement across the entire import DAG
+                (when unique-global-ids?
+                  (for-each
+                   (lambda (node)
+                     (let ((pid (.ref node 'propertyId)))
+                       (when (hash-get global-ids pid)
+                         (error "Duplicate :ID: across Org import DAG"
+                                pid (hash-get global-ids pid) canonical-path))
+                       (hash-put! global-ids pid canonical-path)))
+                   (.ref cut 'nodes)))
+                (hash-put! defs-by-path canonical-path (.ref eval-res 'combined-definitions))
+                (hash-put! closure-digest-by-path
+                           canonical-path
+                           (digest (list 'org-closure.v1
+                                         canonical-path
+                                         doc-source-digest
+                                         (reverse imported-fingerprints))))
+                (hash-remove! visiting canonical-path)
+                (hash-put! visited canonical-path #t)
+                (set! ordered-paths (cons canonical-path ordered-paths))
+                (set! ordered-cuts (cons cut ordered-cuts))
+                (set! all-evals (cons eval-res all-evals))
+                (set! all-defs (append all-defs (.ref eval-res 'local-definitions))))))))))
     (visit! root-canonical 0 '() 'entry)
     (let* ((final-paths (reverse ordered-paths))
            (final-cuts (reverse ordered-cuts))

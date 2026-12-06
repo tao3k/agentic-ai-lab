@@ -52,15 +52,20 @@
 
 (def (container-groups props)
   (using (props : :list)
-    (let loop ((rest props) (groups '()))
-    (if (null? rest)
-      (map (lambda (g) (cons (car g) (reverse (cdr g)))) (reverse groups))
-      (let* ((p (car rest))
-             (k (list (.ref p 'container-kind) (.ref p 'container-start) (.ref p 'container-end))))
-        (if (assoc k groups)
-          (loop (cdr rest)
-                (map (lambda (g) (if (equal? (car g) k) (cons k (cons p (cdr g))) g)) groups))
-          (loop (cdr rest) (cons (list k p) groups))))))))
+    (let ((buckets (make-hash-table))
+          (order '()))
+      (for-each
+       (lambda (p)
+         (let ((k (list (.ref p 'container-kind) (.ref p 'container-start) (.ref p 'container-end))))
+           (let ((cur (hash-get buckets k)))
+             (if cur
+               (hash-put! buckets k (cons p cur))
+               (begin
+                 (hash-put! buckets k (list p))
+                 (set! order (cons k order)))))))
+       props)
+      (map (lambda (k) (cons k (reverse (hash-get buckets k))))
+           (reverse order)))))
 
 (def (drawer-value props key)
   (using ((props : :list) (key : :string))

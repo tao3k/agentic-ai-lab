@@ -15,6 +15,8 @@
                  agentic-ai-lab-strict-mediate
                  agentic-ai-lab-strict-mediation-result-state
                  agentic-ai-lab-strict-mediation-result-receipt)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
+                 org-scan-contract-and-import-signals)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
                  org-source-element-graph)
         "types.ss" "prototypes.ss" "funs-scope.ss" "funs-org-properties.ss"
@@ -233,33 +235,38 @@
                      (suffix (utf8->string (subu8vector raw-bytes (.ref located 'body-end)
                                                         (u8vector-length raw-bytes))))
                      (committed-generation (+ live-gen 1))
-                     (next-source-text (string-append prefix safe-body suffix))
-                     (next-source-cut (context-org-source source-id committed-generation
-                                                          next-source-text #t))
-                     (inline-contract-eval
-                      (evaluate-org-document-contracts
-                       source-id (org-source-element-graph next-source-text) '() #f #t)))
-                (if (not (.ref inline-contract-eval 'passed?))
-                  (reject-commit mediation-state proposal 'inline-org-contract-violated)
-                  (let* ((after-subtree-digest
-                          (agentic-ai-lab-ai-agentic-context-org-subtree-digest next-source-cut target-property-id))
-                         (obs (digest (list 'org-subtree-commit-observation.v1
-                                            source-id committed-generation target-property-id
-                                            after-subtree-digest (.ref next-source-cut 'semantic-digest))))
-                         (med-res (agentic-ai-lab-strict-mediate
-                                   mediation-state token val-ctx (.ref mediation-state 'execution-root) obs))
-                         (next-state (agentic-ai-lab-strict-mediation-result-state med-res))
-                         (med-rec (agentic-ai-lab-strict-mediation-result-receipt med-res)))
-                    (if (not (and (.ref med-rec 'accepted?) (eq? (.ref med-rec 'outcome) 'committed)))
-                      (reject-commit next-state proposal (.ref med-rec 'code) med-rec)
-                      (let ((accepted? #t)
-                            (reason 'committed)
-                            (agent-id (.ref proposal 'agent-id))
-                            (before-subtree-digest (.ref located 'subtree-digest))
-                            (rebased? (> live-gen (.ref proposal 'base-generation)))
-                            (mediation-state next-state)
-                            (mediation-receipt med-rec))
-                        (.o (:: @ AiAgenticContextSubtreeCommitReceipt.)
-                            accepted? reason source-id committed-generation target-property-id
-                            agent-id before-subtree-digest after-subtree-digest
-                            rebased? mediation-state mediation-receipt next-source-cut)))))))))))))))
+                     (next-source-text (string-append prefix safe-body suffix)))
+                (let-values (((next-bytes next-prop-entries _imports has-inline-contract? _has-cr)
+                              (org-scan-contract-and-import-signals next-source-text)))
+                  (let* ((next-source-cut (context-org-source/scanned source-id committed-generation
+                                                                      next-source-text next-bytes next-prop-entries #t))
+                         (inline-passed?
+                          (if has-inline-contract?
+                            (.ref (evaluate-org-document-contracts
+                                   source-id (org-source-element-graph next-source-text) '() #f #t)
+                                  'passed?)
+                            #t)))
+                    (if (not inline-passed?)
+                      (reject-commit mediation-state proposal 'inline-org-contract-violated)
+                      (let* ((after-subtree-digest
+                              (agentic-ai-lab-ai-agentic-context-org-subtree-digest next-source-cut target-property-id))
+                             (obs (digest (list 'org-subtree-commit-observation.v1
+                                                source-id committed-generation target-property-id
+                                                after-subtree-digest (.ref next-source-cut 'semantic-digest))))
+                             (med-res (agentic-ai-lab-strict-mediate
+                                       mediation-state token val-ctx (.ref mediation-state 'execution-root) obs))
+                             (next-state (agentic-ai-lab-strict-mediation-result-state med-res))
+                             (med-rec (agentic-ai-lab-strict-mediation-result-receipt med-res)))
+                        (if (not (and (.ref med-rec 'accepted?) (eq? (.ref med-rec 'outcome) 'committed)))
+                          (reject-commit next-state proposal (.ref med-rec 'code) med-rec)
+                          (let ((accepted? #t)
+                                (reason 'committed)
+                                (agent-id (.ref proposal 'agent-id))
+                                (before-subtree-digest (.ref located 'subtree-digest))
+                                (rebased? (> live-gen (.ref proposal 'base-generation)))
+                                (mediation-state next-state)
+                                (mediation-receipt med-rec))
+                            (.o (:: @ AiAgenticContextSubtreeCommitReceipt.)
+                                accepted? reason source-id committed-generation target-property-id
+                                agent-id before-subtree-digest after-subtree-digest
+                                rebased? mediation-state mediation-receipt next-source-cut)))))))))))))))))

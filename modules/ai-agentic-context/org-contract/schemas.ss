@@ -49,17 +49,21 @@
 
 (def (section-drawers props)
   (using (props : :list)
-    (let loop ((rest props) (groups '()))
-    (if (null? rest)
-      (map (lambda (g) (reverse (cdr g))) (reverse groups))
-      (let (p (car rest))
-        (if (not (eq? (.ref p 'container-kind) 'OrgSection))
-          (loop (cdr rest) groups)
-          (let (k (list (.ref p 'container-start) (.ref p 'container-end)))
-            (if (assoc k groups)
-              (loop (cdr rest)
-                    (map (lambda (g) (if (equal? (car g) k) (cons k (cons p (cdr g))) g)) groups))
-              (loop (cdr rest) (cons (list k p) groups))))))))))
+    (let ((buckets (make-hash-table))
+          (order '()))
+      (for-each
+       (lambda (p)
+         (when (eq? (.ref p 'container-kind) 'OrgSection)
+           (let* ((k (cons (.ref p 'container-start) (.ref p 'container-end)))
+                  (cur (hash-get buckets k)))
+             (if cur
+               (hash-put! buckets k (cons p cur))
+               (begin
+                 (hash-put! buckets k (list p))
+                 (set! order (cons k order)))))))
+       props)
+      (map (lambda (k) (reverse (hash-get buckets k)))
+           (reverse order)))))
 
 (def (admit-root-groups! schema-identity required-groups at-root)
   (using ((schema-identity : :string) (required-groups : :list) (at-root : :procedure))

@@ -19,7 +19,9 @@
                  org-contract-result-assertion-id
                  org-contract-result-passed?)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
-                 org-validate-parse!)
+                 org-validate-parse!
+                 org-scan-has-inline-contract?
+                 org-scan-contract-and-import-signals)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-projection-scan
                  org-scan-projection-document)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
@@ -296,29 +298,31 @@
 
 (def (evaluate-inline-org-contracts org-text)
   (using (org-text : :string)
-    (let* ((view (org-source-element-graph org-text))
-         (defs (org-source-contract-definitions view))
-         (failures '()))
-    (for-each
-     (lambda (d)
-       (let* ((scope-id (if (eq? (.ref d 'scope) 'document) 0 (.ref d 'source-scope-id)))
-              (results (org-contract-evaluate-definition d view scope-id))
-              (assertions (org-contract-definition-assertions d)))
-         (for-each
-          (lambda (res)
-            (unless (org-contract-result-passed? res)
-              (let* ((aid (org-contract-result-assertion-id res))
-                     (adecl (find (lambda (a) (equal? (org-contract-assertion-id a) aid))
-                                  assertions))
-                     (assertionId aid)
-                     (message (or (and adecl (org-contract-assertion-message adecl))
-                                  (string-append "Failed inline Org Contract assertion: " aid)))
-                     (fixHint (or (and adecl (org-contract-assertion-fix adecl))
-                                  "Update the Org section to satisfy the declared org-elements expectation.")))
-                (set! failures (cons (.o assertionId message fixHint) failures)))))
-          results)))
-     defs)
-    (reverse failures))))
+    (if (not (org-scan-has-inline-contract? org-text))
+      '()
+      (let* ((view (org-source-element-graph org-text))
+             (defs (org-source-contract-definitions view))
+             (failures '()))
+        (for-each
+         (lambda (d)
+           (let* ((scope-id (if (eq? (.ref d 'scope) 'document) 0 (.ref d 'source-scope-id)))
+                  (results (org-contract-evaluate-definition d view scope-id))
+                  (assertions (org-contract-definition-assertions d)))
+             (for-each
+              (lambda (res)
+                (unless (org-contract-result-passed? res)
+                  (let* ((aid (org-contract-result-assertion-id res))
+                         (adecl (find (lambda (a) (equal? (org-contract-assertion-id a) aid))
+                                      assertions))
+                         (assertionId aid)
+                         (message (or (and adecl (org-contract-assertion-message adecl))
+                                      (string-append "Failed inline Org Contract assertion: " aid)))
+                         (fixHint (or (and adecl (org-contract-assertion-fix adecl))
+                                      "Update the Org section to satisfy the declared org-elements expectation.")))
+                    (set! failures (cons (.o assertionId message fixHint) failures)))))
+              results)))
+         defs)
+        (reverse failures)))))
 
 (def (agentic-ai-lab-ai-agentic-context-repair-org
       source-id generation raw-org-text
@@ -349,31 +353,35 @@
          (.o kind accepted? stage repairedOrg appliedFixes
              sourceCut flashRepairRequest action-authorized?)))
      (lambda ()
-       (let ((cut (context-org-source source-id generation repairedOrg #t catalog))
-             (inline-failures (evaluate-inline-org-contracts repairedOrg)))
-         (if (pair? inline-failures)
-           (let* ((first-f (car inline-failures))
-                  (diagnostic (.ref first-f 'message))
-                  (fixHint (.ref first-f 'fixHint))
-                  (offendingSlice (if (> (string-length repairedOrg) 2048)
-                                    (substring repairedOrg 0 2048)
-                                    repairedOrg))
-                  (sourceId (string-copy source-id))
-                  (flashRepairRequest
-                   (.o kind: 'agentic-ai-lab.ai-agentic-context.flash-repair-request.v1
-                       sourceId offendingSlice diagnostic fixHint inlineFailures: inline-failures))
-                  (kind 'agentic-ai-lab.ai-agentic-context.org-repair-receipt.v1)
-                  (accepted? #f)
-                  (stage 'needs-flash-semantic-repair)
-                  (sourceCut #f)
-                  (action-authorized? #f))
-             (.o kind accepted? stage repairedOrg appliedFixes
-                 sourceCut flashRepairRequest action-authorized?))
-           (let ((kind 'agentic-ai-lab.ai-agentic-context.org-repair-receipt.v1)
-                 (accepted? #t)
-                 (stage (if (.ref stage1 'repaired?) 'ast-auto-repaired 'clean-as-is))
-                 (sourceCut cut)
-                 (flashRepairRequest #f)
-                 (action-authorized? #f))
-             (.o kind accepted? stage repairedOrg appliedFixes
-                 sourceCut flashRepairRequest action-authorized?))))))))
+       (let-values (((bytes prop-entries _imports has-inline-contract? _has-cr)
+                     (org-scan-contract-and-import-signals repairedOrg)))
+         (let ((cut (context-org-source/scanned source-id generation repairedOrg bytes prop-entries #t catalog))
+               (inline-failures (if has-inline-contract?
+                                  (evaluate-inline-org-contracts repairedOrg)
+                                  '())))
+           (if (pair? inline-failures)
+             (let* ((first-f (car inline-failures))
+                    (diagnostic (.ref first-f 'message))
+                    (fixHint (.ref first-f 'fixHint))
+                    (offendingSlice (if (> (string-length repairedOrg) 2048)
+                                      (substring repairedOrg 0 2048)
+                                      repairedOrg))
+                    (sourceId (string-copy source-id))
+                    (flashRepairRequest
+                     (.o kind: 'agentic-ai-lab.ai-agentic-context.flash-repair-request.v1
+                         sourceId offendingSlice diagnostic fixHint inlineFailures: inline-failures))
+                    (kind 'agentic-ai-lab.ai-agentic-context.org-repair-receipt.v1)
+                    (accepted? #f)
+                    (stage 'needs-flash-semantic-repair)
+                    (sourceCut #f)
+                    (action-authorized? #f))
+               (.o kind accepted? stage repairedOrg appliedFixes
+                   sourceCut flashRepairRequest action-authorized?))
+             (let ((kind 'agentic-ai-lab.ai-agentic-context.org-repair-receipt.v1)
+                   (accepted? #t)
+                   (stage (if (.ref stage1 'repaired?) 'ast-auto-repaired 'clean-as-is))
+                   (sourceCut cut)
+                   (flashRepairRequest #f)
+                   (action-authorized? #f))
+               (.o kind accepted? stage repairedOrg appliedFixes
+                   sourceCut flashRepairRequest action-authorized?)))))))))
