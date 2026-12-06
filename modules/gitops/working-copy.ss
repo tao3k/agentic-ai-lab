@@ -3,14 +3,9 @@
 ;;; GitOps library semantics. Execution and custody belong to the selected consumer.
 (import "types.ss" "objects.ss" "contracts.ss"
         (only-in :clan/poo/type element? raise-type-error)
-        (only-in :clan/poo/object .o .cc .get object?)
-        (only-in :orgize/languages/org/modules/org-elements/source-interface
-                 org-source-element-graph)
-        (only-in :orgize/languages/org/modules/org-elements/query
-                 make-org-element-query-context org-element-map org-element-select org-element-property)
-        (only-in :orgize/languages/org/modules/org-elements/syntax org-elements property)
-        (only-in :orgize/languages/org/modules/org-elements/values
-                 org-element-graph-id-of))
+        (only-in :clan/poo/object .o .cc .get .ref object?)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
+                 org-scan-headlines org-prop-ref))
 (export GitOpsWorkingCopyPolicy gitops-bind-working-copy-policy
         gitops-select-working-copy gitops-working-copy-evidence
         gitops-admit-working-copy-receipt gitops-refresh-working-copy-evidence)
@@ -29,45 +24,42 @@
                (string? revision-value)
                (> (string-length revision-value) 0))
     (error "GitOps requires one source-qualified Org anchor and policy revision"))
-  (def graph (org-source-element-graph (.get source-value text)))
-  (def context (make-org-element-query-context graph))
-  (def document (car (org-element-map context "org-data" true)))
-  (def document-id ((org-element-graph-id-of graph) document))
-  (def ids
-    (org-element-select
-      (org-elements node-property
-        (property key "ID")
-        (property value anchor-value))
-      context document-id '()))
-  (def headings
-    (org-element-map context "headline"
-      (lambda (heading)
-        (equal? (org-element-property context heading "property:ID") anchor-value))))
-  (unless (and (= (length ids) 1) (= (length headings) 1))
-    (error "GitOps requires one source-qualified Org anchor and policy revision"))
-  (def heading (car headings))
-  (def allowed-text (org-element-property context heading "property:GITOPS_ALLOWED"))
-  (def preferred-text (org-element-property context heading "property:GITOPS_PREFERRED"))
-  (def allowed-words
-    (and (string? allowed-text)
-         (filter (lambda (word) (> (string-length word) 0))
-                 (string-split allowed-text #\space))))
-  (unless (pair? allowed-words)
-    (error "Missing GitOps capability declaration"))
-  (unless (and (string? preferred-text)
-               (> (string-length preferred-text) 0)
-               (equal? (string-split preferred-text #\space) (list preferred-text)))
-    (error "Missing GitOps provider preference"))
-  (def declared (map string->symbol allowed-words))
-  (def preferred (string->symbol preferred-text))
-  (unless (memq preferred declared)
-    (error "GitOps preference must name a declared capability"))
-  (def parent-capabilities (.get parent allowed))
-  (.cc parent source: source-value
-       anchor: anchor-value
-       revision: revision-value
-       allowed: (filter (cut memq <> parent-capabilities) declared)
-       preferred: preferred))
+  (let-values (((headlines all-node-props _root-props)
+                (org-scan-headlines (.get source-value text))))
+    (def id-count
+      (length (filter (lambda (kv)
+                        (and (equal? (car kv) "ID")
+                             (equal? (cdr kv) anchor-value)))
+                      all-node-props)))
+    (def headings
+      (filter (lambda (heading)
+                (equal? (org-prop-ref (.ref heading 'properties) "ID") anchor-value))
+              headlines))
+    (unless (and (= id-count 1) (= (length headings) 1))
+      (error "GitOps requires one source-qualified Org anchor and policy revision"))
+    (def heading-props (.ref (car headings) 'properties))
+    (def allowed-text (org-prop-ref heading-props "GITOPS_ALLOWED"))
+    (def preferred-text (org-prop-ref heading-props "GITOPS_PREFERRED"))
+    (def allowed-words
+      (and (string? allowed-text)
+           (filter (lambda (word) (> (string-length word) 0))
+                   (string-split allowed-text #\space))))
+    (unless (pair? allowed-words)
+      (error "Missing GitOps capability declaration"))
+    (unless (and (string? preferred-text)
+                 (> (string-length preferred-text) 0)
+                 (equal? (string-split preferred-text #\space) (list preferred-text)))
+      (error "Missing GitOps provider preference"))
+    (def declared (map string->symbol allowed-words))
+    (def preferred (string->symbol preferred-text))
+    (unless (memq preferred declared)
+      (error "GitOps preference must name a declared capability"))
+    (def parent-capabilities (.get parent allowed))
+    (.cc parent source: source-value
+         anchor: anchor-value
+         revision: revision-value
+         allowed: (filter (cut memq <> parent-capabilities) declared)
+         preferred: preferred)))
 
 (def (gitops-select-working-copy policy availability)
   (require-gitops-value GitOpsWorkingCopyPolicyType policy)

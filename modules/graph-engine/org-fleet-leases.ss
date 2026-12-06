@@ -11,10 +11,9 @@
         (only-in :std/string/misc string-trim)
         (only-in :gerbil-ascent/program/api
                  relational-fragment relational-compose relational-admit relational-solve relational-query)
-        (only-in :orgize/languages/org/modules/org-elements/values
-                 org-element-graph-records org-element-graph-field-of)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
+                 org-scan-headlines org-prop-ref)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
-                 org-source-element-graph
                  org-edit-op?
                  org-edit-upsert-properties)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
@@ -99,69 +98,57 @@
 ;;; ---------------------------------------------------------------------------
 
 ;;; Extracts exact headline anchor list, `(parent-id . child-id)` containment
-;;; edges from official Orgize byte spans, and the ordered list of headline IDs.
+;;; edges from official Orgize native event nesting, and the ordered list of
+;;; headline IDs in O(N) time.
 (def (extract-org-anchor-hierarchy (org-text : :string))
-  (let* ((view (org-source-element-graph org-text))
-         (field-of (org-element-graph-field-of view))
-         (headlines
-          (list-sort (lambda (a b) (< (.ref a 'start) (.ref b 'start)))
-                     (filter (lambda (r) (equal? (.ref r 'kind) "headline"))
-                             (org-element-graph-records view))))
-         (nodes
-          (filter-map
-           (lambda (r)
-             (let ((pid (string-trim (or (field-of r "property:ID") ""))))
-               (and (not (string-empty? pid))
-                    (.o (anchor-id := pid)
-                        (start := (.ref r 'start))
-                        (end := (.ref r 'end))))))
-           headlines))
-         (parent-edges
-          (filter-map
-           (lambda (child)
-             (let* ((cid (.ref child 'anchor-id))
-                    (cs (.ref child 'start))
-                    (ce (.ref child 'end))
-                    (enclosing
-                     (filter (lambda (p)
-                               (and (not (equal? (.ref p 'anchor-id) cid))
-                                    (< (.ref p 'start) cs)
-                                    (<= ce (.ref p 'end))))
-                             nodes))
-                    ;; Innermost enclosing headline has the largest `start` offset.
-                    (parent
-                     (and (pair? enclosing)
-                          (foldl (lambda (cand best)
-                                   (if (> (.ref cand 'start) (.ref best 'start)) cand best))
-                                 (car enclosing)
-                                 (cdr enclosing)))))
-               (and parent (cons (.ref parent 'anchor-id) cid))))
-           nodes))
-         (anchor-ids (map (lambda (n) (.ref n 'anchor-id)) nodes)))
-    (.o (kind := 'agentic-ai-lab.graph-engine.org-anchor-hierarchy.v1)
-        (anchor-ids)
-        (parent-edges)
-        (first-anchor-id := (and (pair? anchor-ids) (car anchor-ids)))
-        (last-anchor-id := (and (pair? anchor-ids) (car (reverse anchor-ids)))))))
+  (let-values (((headlines _all-props _root-props) (org-scan-headlines org-text)))
+    (let ((sec->pid (make-hash-table-eqv))
+          (sec->parent (make-hash-table-eqv))
+          (anchored-rev '()))
+      (for-each
+       (lambda (h)
+         (let ((sid (.ref h 'id))
+               (parent-sid (.ref h 'parent-id))
+               (pid (string-trim (or (org-prop-ref (.ref h 'properties) "ID") ""))))
+           (when parent-sid
+             (hash-put! sec->parent sid parent-sid))
+           (unless (string-empty? pid)
+             (hash-put! sec->pid sid pid)
+             (set! anchored-rev (cons (cons sid pid) anchored-rev)))))
+       headlines)
+      (let* ((anchored (reverse anchored-rev))
+             (parent-edges
+              (filter-map
+               (lambda (entry)
+                 (let ((cid (cdr entry)))
+                   (let walk ((p (hash-get sec->parent (car entry))))
+                     (and p
+                          (let ((ppid (hash-get sec->pid p)))
+                            (if (and ppid (not (equal? ppid cid)))
+                              (cons ppid cid)
+                              (walk (hash-get sec->parent p))))))))
+               anchored))
+             (anchor-ids (map cdr anchored)))
+        (.o (kind := 'agentic-ai-lab.graph-engine.org-anchor-hierarchy.v1)
+            (anchor-ids)
+            (parent-edges)
+            (first-anchor-id := (and (pair? anchor-ids) (car anchor-ids)))
+            (last-anchor-id := (and (pair? anchor-ids) (car (reverse anchor-ids)))))))))
 
 ;;; Extracts active `:OWNER_ACTOR:` / `:CLAIM_STATE:` leases natively from Orgize
 ;;; properties (active iff `CLAIM_STATE = "claimed-active"` and `now < heartbeat + ttl`).
 (def (extract-org-active-leases (org-text : :string) (now : :fixnum := 0)) => :list
-  (let* ((view (org-source-element-graph org-text))
-         (field-of (org-element-graph-field-of view))
-         (headlines
-          (list-sort (lambda (a b) (< (.ref a 'start) (.ref b 'start)))
-                     (filter (lambda (r) (equal? (.ref r 'kind) "headline"))
-                             (org-element-graph-records view)))))
+  (let-values (((headlines _all-props _root-props) (org-scan-headlines org-text)))
     (filter-map
      (lambda (r)
-       (let ((pid (string-trim (or (field-of r "property:ID") "")))
-             (owner (string-trim (or (field-of r "property:OWNER_ACTOR") "")))
-             (state (string-downcase (string-trim (or (field-of r "property:CLAIM_STATE") ""))))
-             (hb (parse-nonneg-int-or (field-of r "property:CLAIM_HEARTBEAT_AT") 0))
-             (ttl (parse-nonneg-int-or (field-of r "property:CLAIM_TTL_SEC") 120))
-             (wt (string-trim (or (field-of r "property:CLAIM_WORKTREE") "main")))
-             (epoch (parse-nonneg-int-or (field-of r "property:CLAIM_LEASE_EPOCH") 0)))
+       (let* ((props (.ref r 'properties))
+              (pid (string-trim (or (org-prop-ref props "ID") "")))
+              (owner (string-trim (or (org-prop-ref props "OWNER_ACTOR") "")))
+              (state (string-downcase (string-trim (or (org-prop-ref props "CLAIM_STATE") ""))))
+              (hb (parse-nonneg-int-or (org-prop-ref props "CLAIM_HEARTBEAT_AT") 0))
+              (ttl (parse-nonneg-int-or (org-prop-ref props "CLAIM_TTL_SEC") 120))
+              (wt (string-trim (or (org-prop-ref props "CLAIM_WORKTREE") "main")))
+              (epoch (parse-nonneg-int-or (org-prop-ref props "CLAIM_LEASE_EPOCH") 0)))
          (and (not (string-empty? pid))
               (not (string-empty? owner))
               (equal? state "claimed-active")

@@ -14,10 +14,8 @@
         (only-in :gerbil-ascent/program/api
                  relational-fragment relational-compose relational-export
                  relational-admit relational-solve relational-query)
-        (only-in :orgize/languages/org/modules/org-elements/values
-                 org-element-graph-records)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
-                 org-source-element-graph org-source-element-field)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
+                 org-scan-src-blocks)
         "types.ss" "prototypes.ss" "funs-org-properties.ss"
         "funs-org-elements-gql.ss" "org-contract/elements.ss"
         "funs-org-progressive-render.ss" "funs-org-repair.ss")
@@ -118,13 +116,10 @@
       (base-config :~ agentic-ai-lab-ai-agentic-context-progressive-rule-config-shape? := AiAgenticContextProgressiveRuleConfig.))
   (unless (agentic-ai-lab-ai-agentic-context-progressive-rule-config-shape? base-config)
     (error "Invalid progressive rule override inputs"))
-  (let* ((view (org-source-element-graph org-text))
-         (blocks (filter (lambda (r)
-                           (and (equal? (.ref r 'kind) "src-block")
-                                (equal? (org-source-element-field r "language") "scheme")
-                                (let (hk (org-source-element-field r "header-key"))
-                                  (and (list? hk) (member "org-progressive-rules" hk)))))
-                         (org-element-graph-records view)))
+  (let* ((blocks (filter (lambda (r)
+                           (and (equal? (.ref r 'language) "scheme")
+                                (member "org-progressive-rules" (.ref r 'header-keys))))
+                         (org-scan-src-blocks org-text)))
          (split-line-watermark (.ref base-config 'split-line-watermark))
          (default-focus-depth (.ref base-config 'default-focus-depth))
          (require-sod-reviewer? (.ref base-config 'require-sod-reviewer?))
@@ -134,7 +129,7 @@
          (extra-implications (opt-ref base-config 'extra-implications '())))
     (for-each
      (lambda (blk)
-       (let (body (or (org-source-element-field blk "body") ""))
+       (let (body (or (.ref blk 'body) ""))
          (call-with-input-string body
            (lambda (port)
              (let loop ()

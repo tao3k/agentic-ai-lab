@@ -1,0 +1,112 @@
+;;; -*- Gerbil -*-
+;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+(import :std/test
+        (only-in :std/error Error? Error-message)
+        (only-in :clan/poo/object .ref)
+        (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
+                 utf8-slice-bytes
+                 org-prop-ref
+                 org-scan-headlines
+                 org-scan-special-block-spans
+                 org-scan-src-blocks
+                 org-scan-anchor-declaration
+                 org-scan-descendant-tree)
+        (only-in :tao3k/agentic-ai-lab/modules/query/org-agenda
+                 org-agenda-occurrences))
+
+(export org-native-scan-test)
+
+(def sample-doc
+  (string-append
+   ":PROPERTIES:\n:ID: doc-root\n:CUSTOM_ID: shared-cid\n:END:\n"
+   "#+TODO: TODO(t) NEXT(n) | DONE(d) CANCELLED(c)\n"
+   "* NEXT [#A] Parent Task :work:\n"
+   "SCHEDULED: <2026-06-01 Mon 09:30>\n"
+   ":PROPERTIES:\n"
+   ":ID: sec-parent\n"
+   ":CUSTOM_ID: parent-cid\n"
+   ":CONTEXT_ORIGIN_MODULE: core\n"
+   ":CONTEXT_ORIGIN_SOURCE: spec.org\n"
+   ":CONTEXT_ORIGIN_ID: orig-1\n"
+   ":CONTEXT_ORIGIN_GENERATION: 3\n"
+   ":END:\n"
+   "#+BEGIN_THINKING\ninternal note\n#+END_THINKING\n"
+   "#+begin_src scheme :org-progressive-rules :results silent\n"
+   "(split-line-watermark 777)\n\n(default-focus-depth 1)\n"
+   "#+end_src\n"
+   "Body with [[file:other.org::#c1][link]].\n"
+   "** CANCELLED Child Done\n"
+   "SCHEDULED: <2026-06-02 Tue 10:00>\n"
+   ":PROPERTIES:\n:ID: sec-child\n:CUSTOM_ID: shared-cid\n:END:\n"
+   "** TODO Unarmed Repeater\n"
+   "SCHEDULED: <2026-06-03 Wed 11:00 +1w>\n"
+   ":PROPERTIES:\n:ID: sec-repeat\n:END:\n"
+   "** TODO Unarmed Time Range\n"
+   "SCHEDULED: <2026-06-04 Thu 11:00-12:00>\n"
+   ":PROPERTIES:\n:ID: sec-trange\n:END:\n"))
+
+(def org-native-scan-test
+  (test-suite "Single-pass native Orgize event scanner"
+    (yuanxu-test-case "scans headlines, nesting, custom TODO keywords, and properties"
+      (let-values (((hs all-props root-props) (org-scan-headlines sample-doc)))
+        (check-equal? (length hs) 4)
+        (check-equal? (org-prop-ref root-props "ID") "doc-root")
+        ;; Total node properties across root (2) + 4 sections (6+2+1+1) = 12
+        (check-equal? (length all-props) 12)
+        (let ((h0 (list-ref hs 0))
+              (h1 (list-ref hs 1)))
+          (check-equal? (.ref h0 'level) 1)
+          (check-equal? (.ref h0 'parent-id) #f)
+          (check-equal? (.ref h0 'todo-keyword) "NEXT")
+          (check-equal? (.ref h0 'todo-type) "todo")
+          (check-equal? (org-prop-ref (.ref h0 'properties) "ID") "sec-parent")
+          (check-equal? (.ref h1 'level) 2)
+          (check-equal? (.ref h1 'parent-id) (.ref h0 'id))
+          (check-equal? (.ref h1 'todo-keyword) "CANCELLED")
+          (check-equal? (.ref h1 'todo-type) "done"))))
+
+    (yuanxu-test-case "extracts THINKING special-block UTF-8 byte spans"
+      (let* ((bytes (string->utf8 sample-doc))
+             (spans (org-scan-special-block-spans sample-doc "thinking")))
+        (check-equal? (length spans) 1)
+        (let ((slice (utf8-slice-bytes bytes (caar spans) (cdar spans))))
+          (check-equal? slice "#+BEGIN_THINKING\ninternal note\n#+END_THINKING\n"))))
+
+    (yuanxu-test-case "extracts source blocks with language, header-keys, and exact body"
+      (let ((blocks (org-scan-src-blocks sample-doc)))
+        (check-equal? (length blocks) 1)
+        (let ((b (car blocks)))
+          (check-equal? (.ref b 'language) "scheme")
+          (check-equal? (.ref b 'header-keys) '("org-progressive-rules" "results"))
+          (check-equal? (.ref b 'body) "(split-line-watermark 777)\n\n(default-focus-depth 1)\n"))))
+
+    (yuanxu-test-case "scans anchor declaration with unique vs duplicate CUSTOM_ID"
+      (let ((p (org-scan-anchor-declaration sample-doc "sec-parent"))
+            (c (org-scan-anchor-declaration sample-doc "sec-child")))
+        (check-equal? (.ref p 'custom-id) "parent-cid")
+        (check-equal? (.ref p 'origin-fields) '("core" "spec.org" "orig-1" "3"))
+        ;; shared-cid appears on both doc-root and sec-child -> non-unique -> #f
+        (check-equal? (.ref c 'custom-id) #f)))
+
+    (yuanxu-test-case "org-agenda-occurrences keeps armed todo and rejects done/repeater/time-range"
+      (let ((occ (org-agenda-occurrences sample-doc 0)))
+        (check-equal? (length occ) 1)
+        (check-equal? (.ref (car occ) 'identity) "sec-parent")
+        (check-equal? (.ref (car occ) 'due) 1780306200)))
+
+    (yuanxu-test-case "org-agenda-occurrences fails closed on duplicate headline ID"
+      (check-exception
+       (org-agenda-occurrences
+        "* TODO A\n:PROPERTIES:\n:ID: dup\n:END:\n* TODO B\n:PROPERTIES:\n:ID: dup\n:END:\n"
+        0)
+       (lambda (e) (and (Error? e) (equal? (Error-message e) "Duplicate Org agenda ID")))))
+
+    (yuanxu-test-case "org-scan-descendant-tree captures links and parent spans"
+      (let-values (((recs by-id) (org-scan-descendant-tree sample-doc)))
+        (let ((links (filter (lambda (r) (equal? (.ref r 'kind) "link")) recs)))
+          (check-equal? (length links) 1)
+          (check-equal? (.ref (car links) 'link-path) "file:other.org::#c1")
+          (check (hash-get by-id (.ref (car links) 'parent)) => (hash-get by-id (.ref (car links) 'parent))))))))

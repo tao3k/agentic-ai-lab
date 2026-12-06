@@ -63,5 +63,6 @@ None (100% POO + functional surface).
 * Verification
 
 - =just test-file t/yanxu/modules/query/module-test.ss=
+- =just test-file t/yanxu/modules/query/org-native-scan-test.ss=
 - =just check-module-architecture=
 - =just org-context-audit-docs=

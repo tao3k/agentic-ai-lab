@@ -26,10 +26,9 @@
         (only-in :std/string/misc string-trim)
         (only-in :tao3k/yuanxu/ops/progress
                  current-execution-progress-check)
-        (only-in :orgize/languages/org/modules/org-elements/values
-                 org-element-graph-records org-element-graph-field-of)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
+                 org-scan-headlines org-prop-ref)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
-                 org-source-element-graph
                  org-edit-op?
                  org-apply-edits
                  make-org-section-spec
@@ -313,12 +312,8 @@
                         (hash-put! ob-by-id (.ref o 'obligation-id) o)
                         (.ref o 'obligation-id))
                       (.ref og 'obligations)))
-         (entry-view (org-source-element-graph entry-org-text))
-         (field-of (org-element-graph-field-of entry-view))
          (entry-headlines
-          (filter (lambda (r) (equal? (.ref r 'kind) "headline"))
-                  (list-sort (lambda (a b) (< (.ref a 'start) (.ref b 'start)))
-                             (org-element-graph-records entry-view))))
+          (let-values (((hs _ap _rp) (org-scan-headlines entry-org-text))) hs))
          (entry-pid-set (make-hash-table))
          (ledger-headline-pid #f)
          (existing-ledger-raw "")
@@ -333,7 +328,7 @@
                          (else #f)))
                       external-attestations))
          (journal-att-rev '())
-         (ops '()))
+         (ops-rev '()))
     ;; Emit pure external Journal attestations ONLY for newly discharged or
     ;; newly re-sealed obligations — never silently overwrite authentic earlier
     ;; `(sealed-valid-time, sealed-knowledge-time)` coordinates of obligations
@@ -371,53 +366,54 @@
      discharged-ids)
     (for-each
      (lambda (r)
-       (let ((pid (string-trim (or (field-of r "property:ID") "")))
-             (todo-type (or (field-of r "todo-type") ""))
-             (frontier-status (string-trim (or (field-of r "property:FRONTIER_STATUS") "")))
-             (discharged-cut (string-trim (or (field-of r "property:DISCHARGED_AT_CUT") "")))
-             (existing-rcpt (string-trim (or (field-of r "property:DISCHARGE_RECEIPT") "")))
-             (blocked-cut (string-trim (or (field-of r "property:BLOCKED_AT_CUT") "")))
-             (ledger-kind (string-trim (or (field-of r "property:ATTESTATION_LEDGER") ""))))
+       (let* ((props (.ref r 'properties))
+              (pid (string-trim (or (org-prop-ref props "ID") "")))
+              (todo-type (or (.ref r 'todo-type) ""))
+              (frontier-status (string-trim (or (org-prop-ref props "FRONTIER_STATUS") "")))
+              (discharged-cut (string-trim (or (org-prop-ref props "DISCHARGED_AT_CUT") "")))
+              (existing-rcpt (string-trim (or (org-prop-ref props "DISCHARGE_RECEIPT") "")))
+              (blocked-cut (string-trim (or (org-prop-ref props "BLOCKED_AT_CUT") "")))
+              (ledger-kind (string-trim (or (org-prop-ref props "ATTESTATION_LEDGER") ""))))
          (unless (string-empty? pid)
            (hash-put! entry-pid-set pid #t))
          (when (and (equal? ledger-kind "imported-gates") (not (string-empty? pid)))
            (set! ledger-headline-pid pid)
            (set! existing-ledger-raw
-             (string-trim (or (field-of r "property:ATTESTED_IMPORTED_DISCHARGES") ""))))
+             (string-trim (or (org-prop-ref props "ATTESTED_IMPORTED_DISCHARGES") ""))))
          (when (and (not (string-empty? pid)) (member pid ob-ids))
            (cond
             ((member pid discharged-ids)
              (unless (equal? todo-type "done")
-               (set! ops (append ops (list (org-edit-set-todo pid "DONE")))))
+               (set! ops-rev (cons (org-edit-set-todo pid "DONE") ops-rev)))
              (unless journal-mode?
                (let-values (((ev-csv tier-str rcpt)
                              (obligation-discharge-attestation (hash-get ob-by-id pid) live-ev)))
                  (unless (and (equal? frontier-status "discharged")
                               (equal? discharged-cut cut-str)
                               (equal? existing-rcpt rcpt))
-                   (set! ops
-                     (append ops
-                             (list (org-edit-upsert-properties
-                                    pid
-                                    (list (cons "DISCHARGED_AT_CUT" cut-str)
-                                          (cons "DISCHARGE_EVIDENCE_IDS" ev-csv)
-                                          (cons "DISCHARGE_RECEIPT" rcpt)
-                                          (cons "DISCHARGE_TRUST_TIER" tier-str)
-                                          (cons "FRONTIER_STATUS" "discharged"))
-                                    #f))))))))
+                   (set! ops-rev
+                     (cons (org-edit-upsert-properties
+                            pid
+                            (list (cons "DISCHARGED_AT_CUT" cut-str)
+                                  (cons "DISCHARGE_EVIDENCE_IDS" ev-csv)
+                                  (cons "DISCHARGE_RECEIPT" rcpt)
+                                  (cons "DISCHARGE_TRUST_TIER" tier-str)
+                                  (cons "FRONTIER_STATUS" "discharged"))
+                            #f)
+                           ops-rev))))))
             ((member pid blocked-ids)
              (unless (equal? todo-type "todo")
-               (set! ops (append ops (list (org-edit-set-todo pid "TODO")))))
+               (set! ops-rev (cons (org-edit-set-todo pid "TODO") ops-rev)))
              (unless journal-mode?
                (unless (and (equal? frontier-status "blocked-on-human")
                             (equal? blocked-cut cut-str))
-                 (set! ops
-                   (append ops
-                           (list (org-edit-upsert-properties
-                                  pid
-                                  (list (cons "BLOCKED_AT_CUT" cut-str)
-                                        (cons "FRONTIER_STATUS" "blocked-on-human"))
-                                  #f)))))))))))
+                 (set! ops-rev
+                   (cons (org-edit-upsert-properties
+                          pid
+                          (list (cons "BLOCKED_AT_CUT" cut-str)
+                                (cons "FRONTIER_STATUS" "blocked-on-human"))
+                          #f)
+                         ops-rev)))))))))
      entry-headlines)
     ;; Inline imported-gate ledger only in legacy `'inline` mode; `'journal` keeps `.org` 100% pure!
     (unless journal-mode?
@@ -450,24 +446,25 @@
                 (let ((next-ledger-str (format-imported-discharge-ledger entries)))
                   (unless (equal? next-ledger-str existing-ledger-raw)
                     (if ledger-headline-pid
-                      (set! ops
-                        (append ops
-                                (list (org-edit-upsert-properties
-                                       ledger-headline-pid
-                                       (list (cons "ATTESTATION_LEDGER" "imported-gates")
-                                             (cons "ATTESTED_IMPORTED_DISCHARGES" next-ledger-str))
-                                       #f))))
-                      (set! ops
-                        (append ops
-                                (list (org-edit-append-section
-                                       (make-org-section-spec
-                                        1 "Imported Gate Discharge Attestations"
-                                        properties:
-                                        (list (cons "ID" "imported-discharge-ledger")
-                                              (cons "ATTESTATION_LEDGER" "imported-gates")
-                                              (cons "ATTESTED_IMPORTED_DISCHARGES" next-ledger-str))
-                                        body: ""))))))))))))))
+                      (set! ops-rev
+                        (cons (org-edit-upsert-properties
+                               ledger-headline-pid
+                               (list (cons "ATTESTATION_LEDGER" "imported-gates")
+                                     (cons "ATTESTED_IMPORTED_DISCHARGES" next-ledger-str))
+                               #f)
+                              ops-rev))
+                      (set! ops-rev
+                        (cons (org-edit-append-section
+                               (make-org-section-spec
+                                1 "Imported Gate Discharge Attestations"
+                                properties:
+                                (list (cons "ID" "imported-discharge-ledger")
+                                      (cons "ATTESTATION_LEDGER" "imported-gates")
+                                      (cons "ATTESTED_IMPORTED_DISCHARGES" next-ledger-str))
+                                body: ""))
+                              ops-rev)))))))))))
     (let* ((journal-attestations (reverse journal-att-rev))
+           (ops (reverse ops-rev))
            (wb (apply-governed-org-edits
                 canonical-entry
                 entry-org-text

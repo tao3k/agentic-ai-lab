@@ -8,13 +8,11 @@
         (only-in :tao3k/agentic-ai-lab/modules/gitops/dependency GitOpsModuleDependency)
         (only-in :tao3k/agentic-ai-lab/modules/gitops/features/work/types GitOpsWorkBinding)
         (only-in :tao3k/agentic-ai-lab/modules/gitops/features/worktrunk/types GitOpsWorkTrunkBinding)
-        (only-in :orgize/languages/org/modules/org-elements/source-interface org-source-element-graph)
-        (only-in :orgize/languages/org/modules/org-elements/source-graph org-source-element-field)
-        (only-in :orgize/languages/org/modules/org-elements/syntax org-elements descendant-of)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
+                 org-scan-anchor-declaration)
         (only-in :orgize/languages/org/modules/org-elements/link-properties
                  org-link-protocol org-link-file-path org-link-file-path-kind
                  org-link-search org-link-search-kind org-link-search-value)
-        (only-in :orgize/languages/org/modules/org-elements/values org-element-graph-records)
         "org-contract/descendants.ss")
 (export resolve-worktree-org-selection task-dependencies-current? same-task-dependencies?
         task-dependency-versions)
@@ -73,36 +71,25 @@
 
 (def (task-dependency-versions (dependencies : :list)) => :list (map task-dependency-version dependencies))
 
-(def (origin-at record anchor)
-    (using (anchor : :string)
-    (let* ((fields
-             (map (lambda (key) (org-source-element-field record key))
-                  '("property:CONTEXT_ORIGIN_MODULE" "property:CONTEXT_ORIGIN_SOURCE"
-                    "property:CONTEXT_ORIGIN_ID" "property:CONTEXT_ORIGIN_GENERATION"))))
-      (match fields
-        ([#f #f #f #f] #f)
-        ([module-name source-id anchor-id version]
-         (let (generation (and (string? version) (string->number version)))
-           (unless (and (every (lambda (value)
-                                (and (string? value) (< 0 (string-length value) 257)))
-                              (list module-name source-id anchor-id))
-                        (exact-integer? generation) (<= 1 generation 65534)
-                        (equal? (number->string generation) version))
-             (error "Incomplete or invalid Org origin at selected anchor" anchor))
-           (list (string->symbol module-name) source-id anchor-id generation)))))))
+(def (origin-from-fields (fields : :list) (anchor : :string))
+  (match fields
+    ([#f #f #f #f] #f)
+    ([module-name source-id anchor-id version]
+     (let (generation (and (string? version) (string->number version)))
+       (unless (and (every (lambda (value)
+                            (and (string? value) (< 0 (string-length value) 257)))
+                          (list module-name source-id anchor-id))
+                    (exact-integer? generation) (<= 1 generation 65534)
+                    (equal? (number->string generation) version))
+         (error "Incomplete or invalid Org origin at selected anchor" anchor))
+       (list (string->symbol module-name) source-id anchor-id generation)))))
 
-(def (anchor-declaration source anchor key cut)
-  (using ((anchor : :string) (key : :list) (cut : :string))
-    (let* ((records (org-element-graph-records (org-source-element-graph (.ref source 'source))))
-         (record (context-org-anchor-element records anchor)))
-    (unless record (error "Worktree Org anchor is missing" (.ref source 'identity) anchor))
-    (let (custom-id (org-source-element-field record "property:CUSTOM_ID"))
-      (list key cut (origin-at record anchor)
-            (and custom-id
-                 (= 1 (length (filter (lambda (row)
-                                         (equal? custom-id (org-source-element-field row "property:CUSTOM_ID")))
-                                       records)))
-                 custom-id))))))
+(def (anchor-declaration source (anchor : :string) (key : :list) (cut : :string))
+  (let ((scanned (org-scan-anchor-declaration (.ref source 'source) anchor)))
+    (unless scanned (error "Worktree Org anchor is missing" (.ref source 'identity) anchor))
+    (list key cut
+          (origin-from-fields (.ref scanned 'origin-fields) anchor)
+          (.ref scanned 'custom-id))))
 
 ;; The loaded Yuanxu namespace owns path resolution. A Worktree declaration
 ;; names the Org modules visible to its Tasks. read-source admits authority
@@ -229,7 +216,7 @@
               (when window
                 (let* ((result (context-org-descendants cut anchor
                                  (.ref window 'max-depth) (.ref window 'result-bound)
-                                 (org-elements link (descendant-of scope))))
+                                 'links))
                        (version (.ref cut 'generation))
                        (trail (cons key trail)))
                   (for-each (lambda (node) (follow-hop key version node trail)) (.ref result 'descendants))))

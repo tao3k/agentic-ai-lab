@@ -10,10 +10,8 @@
                  yuanxu-graph-edges yuanxu-graph-edge-from yuanxu-graph-edge-to
                  yuanxu-graph-edge-kind yuanxu-graph-nodes yuanxu-graph-node-id
                  yuanxu-graph-node-payload)
-        (only-in :orgize/languages/org/modules/org-elements/values
-                 org-element-graph-records)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
-                 org-source-element-graph org-source-element-field)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
+                 org-scan-special-block-spans)
         (only-in "funs-scope.ss" agentic-ai-lab-ai-agentic-context-digest)
         "types.ss" "prototypes.ss")
 (export progressive-render-item
@@ -50,18 +48,8 @@
 
 ;;; Extracts official Orgize parser-owned `#+BEGIN_THINKING ... #+END_THINKING`
 ;;; `special-block` UTF-8 byte spans `(start . end)` sorted by `start`.
-(def (extract-orgize-thinking-spans org-text)
-  (using (org-text : :string)
-    (let* ((view (org-source-element-graph org-text))
-         (spans
-          (filter-map
-           (lambda (r)
-             (and (equal? (.ref r 'kind) "special-block")
-                  (let (nm (org-source-element-field r "name"))
-                    (and (string? nm) (string-ci=? (string-trim nm) "THINKING")))
-                  (cons (.ref r 'start) (.ref r 'end))))
-           (org-element-graph-records view))))
-    (list-sort (lambda (a b) (fx< (car a) (car b))) spans))))
+(def (extract-orgize-thinking-spans (org-text : :string)) => :list
+  (org-scan-special-block-spans org-text "THINKING"))
 
 ;;; Folds `#+BEGIN_THINKING` blocks strictly via Orgize AST byte spans (ZERO
 ;;; line-splitting / regex!). Returns `(values folded-text saved-bytes folded?)`.
