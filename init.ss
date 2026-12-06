@@ -21,12 +21,12 @@
   (aws-validation)
   (aws)
   (developer @ "./user-interface/scenarios/developer")
-  :load-modules "./profiles" mode: explicit mount: Profiles :test-dir "./t"
+  :load-modules "./user-interface/profiles" mode: explicit mount: Profiles :test-dir "./t"
   (sandbox)
-  (langchain @ "./user-interface/profiles/langchain")
-  (langgraph @ "./user-interface/profiles/langgraph")
-  (crewai @ "./user-interface/profiles/crewai")
-  (tool-calling @ "./user-interface/profiles/tool-calling")
+  (langchain)
+  (langgraph)
+  (crewai)
+  (tool-calling)
   :load-modules (from: :tao3k/yuanxu/init ModulesSource)
   mode: explicit mount: YuanxuModules
   (json-schema))

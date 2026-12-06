@@ -6,12 +6,14 @@
 ;;; Boundary: canonical Sandbox Yuanxu module scope contracts and types.
 
 (import "profile-contract.ss"
+        "config-contract.ss"
         (only-in :clan/poo/object .cc .ref .slot? object?)
         (only-in :clan/poo/type define-type Type. Record List))
 
 (export SandboxScope
         SandboxProfilesScopeContract
-        (import: "profile-contract.ss"))
+        (import: "profile-contract.ss")
+        (import: "config-contract.ss"))
 
 (define-type (SandboxScope @ Type.)
   identity: 'sandbox/scope

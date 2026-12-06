@@ -19,10 +19,10 @@
                  agentic-ai-lab-query-element-space
                  agentic-ai-lab-query-result-contract)
         (only-in "types.ss" AgenticAILabQuery)
-        (only-in "funs.ss" agentic-ai-lab-query-admit)
+        (only-in "func.ss" agentic-ai-lab-query-admit)
         (only-in "gql.ss" agentic-ai-lab-query->gql)
         (only-in "scheme-select.ss" agentic-ai-lab-query-select-scheme-nodes)
-        (only-in "results/funs.ss"
+        (only-in "results/func.ss"
                  agentic-ai-lab-query-result-cell agentic-ai-lab-query-result-row
                  agentic-ai-lab-query-result-set agentic-ai-lab-query-result-set-replay))
 

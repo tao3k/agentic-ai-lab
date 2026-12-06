@@ -8,11 +8,11 @@
 (import (only-in :clan/poo/object .def .o)
         "types.ss"
         "objects.ss"
-        "funs.ss")
+        "func.ss")
 (export GraphEngine
         (import: "types.ss")
         (import: "objects.ss")
-        (import: "funs.ss"))
+        (import: "func.ss"))
 
 (.def GraphEngine
   identity: 'graph-engine

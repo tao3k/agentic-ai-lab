@@ -15,7 +15,7 @@
                  agentic-ai-lab-temporal-trajectory-delta)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/impact/types
                  agentic-ai-lab-temporal-impact-contrast?)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/impact/funs
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/impact/func
                  agentic-ai-lab-temporal-impact-contrast)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/impact/refresh-objects
                  agentic-ai-lab-temporal-impact-refresh-value))

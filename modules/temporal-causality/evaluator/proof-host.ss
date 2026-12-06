@@ -5,7 +5,7 @@
 (import (only-in :clan/poo/object .o .ref .slot? object? .call)
         (only-in :std/list/list delete-duplicates/hash)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/objects agentic-ai-lab-temporal-derivation)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/funs agentic-ai-lab-temporal-dependency-index agentic-ai-lab-temporal-reverse-dependency-plan)
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/func agentic-ai-lab-temporal-dependency-index agentic-ai-lab-temporal-reverse-dependency-plan)
         (only-in :std/crypto/digest sha256) (only-in :std/encoding/hex hex-encode)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/revisions/interface agentic-ai-lab-temporal-evidence-journal)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/interface agentic-ai-lab-temporal-support-program)

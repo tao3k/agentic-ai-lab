@@ -10,7 +10,7 @@
         (only-in :std/list/list every)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/trajectory/types
                  agentic-ai-lab-temporal-trajectory-series?)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/trajectory/funs
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/trajectory/func
                  agentic-ai-lab-temporal-trajectory-replay)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/trajectory/delta-objects
                  agentic-ai-lab-temporal-trajectory-delta-value))

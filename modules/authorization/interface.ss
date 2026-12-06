@@ -4,7 +4,7 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 (import (only-in :clan/poo/object .def .o)
-        "types.ss" "objects.ss" "contracts.ss" "funs.ss" "config.ss"
+        "types.ss" "objects.ss" "contracts.ss" "func.ss" "config.ss"
         (only-in "providers/cedar/objects.ss"
                  agentic-ai-lab-cedar-policy
                  agentic-ai-lab-cedar-authority-snapshot))
@@ -12,7 +12,7 @@
         (import: "types.ss")
         (import: "objects.ss")
         (import: "contracts.ss")
-        (import: "funs.ss")
+        (import: "func.ss")
         (import: "config.ss"))
 
 (.def Authorization

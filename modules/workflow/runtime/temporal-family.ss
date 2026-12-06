@@ -12,7 +12,7 @@
                  agentic-ai-lab-temporal-model-observation
                  agentic-ai-lab-temporal-constraint agentic-ai-lab-temporal-hypothesis
                  agentic-ai-lab-temporal-query)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/funs
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/func
                  agentic-ai-lab-temporal-model agentic-ai-lab-temporal-overlapping-model
                  agentic-ai-lab-temporal-model-classify))
 (export temporal-family-values temporal-family-task temporal-family-call temporal-family-observe)

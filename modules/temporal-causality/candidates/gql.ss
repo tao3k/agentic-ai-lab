@@ -12,7 +12,7 @@
                  agentic-ai-lab-query? agentic-ai-lab-query-element-space?
                  agentic-ai-lab-query-provider?
                  agentic-ai-lab-source-query-receipt?)
-        (only-in :tao3k/agentic-ai-lab/modules/query/funs agentic-ai-lab-query-admit)
+        (only-in :tao3k/agentic-ai-lab/modules/query/func agentic-ai-lab-query-admit)
         (only-in :tao3k/agentic-ai-lab/modules/query/contracts
                  agentic-ai-lab-query-source-content-identity
                  agentic-ai-lab-query-bind-execution-receipt)
@@ -20,11 +20,11 @@
                  agentic-ai-lab-query-execution-candidate)
         (only-in :tao3k/agentic-ai-lab/modules/query/results/types
                  agentic-ai-lab-query-result-set?)
-        (only-in :tao3k/agentic-ai-lab/modules/query/results/funs
+        (only-in :tao3k/agentic-ai-lab/modules/query/results/func
                  agentic-ai-lab-query-result-set-replay)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/candidates/types
                  agentic-ai-lab-candidate-scope? agentic-ai-lab-candidate-receipt?)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/candidates/funs
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/candidates/func
                  agentic-ai-lab-candidate-receipt agentic-ai-lab-candidate-check))
 (export agentic-ai-lab-gql-candidate-receipt agentic-ai-lab-gql-candidate-row-check)
 

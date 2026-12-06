@@ -3,7 +3,7 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 (import (only-in :clan/poo/object .o .ref .call)
-        (only-in "funs.ss" agentic-ai-lab-cedar-workspace-retry-request)
+        (only-in "func.ss" agentic-ai-lab-cedar-workspace-retry-request)
         (only-in "runtime-port.ss" agentic-ai-lab-cedar-runtime-port))
 (export agentic-ai-lab-cedar-workspace-host agentic-ai-lab-cedar-open-workspace-host)
 

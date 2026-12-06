@@ -5,7 +5,8 @@
 
 ;;; Boundary: stable facade for POO tool specs, catalogs, and receipts.
 
-(import :tao3k/agentic-ai-lab/modules/tool-core/objects-spec
+(import :tao3k/agentic-ai-lab/modules/module-authoring/module-config-syntax
+        :tao3k/agentic-ai-lab/modules/tool-core/objects-spec
         :tao3k/agentic-ai-lab/modules/tool-core/objects-catalog
         :tao3k/agentic-ai-lab/modules/tool-core/objects-handoff
         :tao3k/agentic-ai-lab/modules/tool-core/objects-receipt
@@ -42,4 +43,33 @@
         agentic-ai-lab-tool-core-builtin-write-workspace-file
         agentic-ai-lab-tool-core-builtin-run-shell-command
         agentic-ai-lab-tool-core-mcp-tool
-        agentic-ai-lab-tool-core-default-catalog)
+        agentic-ai-lab-tool-core-default-catalog
+        tool-spec
+        tool-catalog)
+
+;; : PooToolSpecPrototype
+(defpoo-module-config-prototype
+  tool-spec
+  (slots ((kind +agentic-ai-lab-tool-core-spec-kind+)
+          (tool-ref #f)
+          (tool-kind 'custom)
+          (actions '())
+          (input-schema '())
+          (output-schema '())
+          (runtime-owner "marlin-agent-core")
+          (handoff-operation 'tool/custom)
+          (sandbox-required? #f)
+          (sandbox-profile-ref #f)
+          (runtime-backend 'marlin-tool-adapter)
+          (metadata '())
+          (runtime-executed #f))))
+
+;; : PooToolCatalogPrototype
+(defpoo-module-config-prototype
+  tool-catalog
+  (slots ((kind +agentic-ai-lab-tool-core-catalog-kind+)
+          (catalog-ref 'tool-core/catalog)
+          (tools '())
+          (metadata '())
+          (runtime-owner "marlin-agent-core")
+          (runtime-executed #f))))

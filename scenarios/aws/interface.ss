@@ -4,7 +4,8 @@
 (import (only-in :clan/poo/object .def .o .cc .get)
         (only-in "./config.ss" Config)
         (only-in "./types.ss" AWSInterfaceContract)
-        (only-in "./func.ss" AWSScenarioScope. aws-opentofu-configuration))
+        (only-in "./objects.ss" AWSScenarioScope.)
+        (only-in "./func.ss" aws-opentofu-configuration))
 (export AWS)
 
 (.def (AWS @ [] config)

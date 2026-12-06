@@ -77,4 +77,6 @@
         agentic-ai-lab-memory-repair-job-receipt
         agentic-ai-lab-ai-agentic-context-memory-local-session-store
         agentic-ai-lab-ai-agentic-context-memory-durable-project-store
-        agentic-ai-lab-ai-agentic-context-memory-default-catalog)
+        agentic-ai-lab-ai-agentic-context-memory-default-catalog
+        memory-store-spec
+        memory-catalog)

@@ -6,7 +6,7 @@
         (only-in "../../../qualification/context-memory-init.ss" tao3k/agentic-ai-lab/t/qualification.context-memory-init.exports)
         (only-in :clan/poo/object .o .get .ref)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/objects AiAgenticContextScope.)
-        :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs
+        :tao3k/agentic-ai-lab/modules/ai-agentic-context/func
         :tao3k/agentic-ai-lab/modules/query/semantic/context-restriction)
 (export ai-agentic-context-core-test)
 

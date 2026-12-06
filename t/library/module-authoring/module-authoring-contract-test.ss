@@ -55,7 +55,8 @@
    ((string-suffix? "/config.ss" path) 'config)
    ((string-suffix? "/interface.ss" path) 'interface)
    ((string-suffix? "/types.ss" path) 'types)
-   ((string-suffix? "/funs.ss" path) 'funs)
+   ((or (string-suffix? "/func.ss" path) (string-suffix? "/funs.ss" path)) 'func)
+   ((string-suffix? "/syntax.ss" path) 'syntax)
    (else 'objects)))
 
 (def (user-interface-source-admission path)
@@ -219,7 +220,7 @@
       (yuanxu-module-authoring-admission-accepted?
        (yuanxu-module-authoring-admit-datum
         test-module-interface
-        'funs
+        'func
         '(def (select-elements elements)
            (filter selected? elements))))
       #t))

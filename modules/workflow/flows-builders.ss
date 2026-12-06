@@ -20,7 +20,7 @@
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/runtime-command-descriptor
                  make-stdout-runtime-command-descriptor)
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/projection-syntax
-        :tao3k/agentic-ai-lab/modules/docker/funs
+        :tao3k/agentic-ai-lab/modules/docker/func
         :tao3k/agentic-ai-lab/modules/funflow/store)
 
 (export make-docker-store-run-config

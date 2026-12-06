@@ -39,12 +39,12 @@
     :tao3k/agentic-ai-lab/modules/temporal-causality/time/objects
     :tao3k/agentic-ai-lab/modules/temporal-causality/revisions/types
     :tao3k/agentic-ai-lab/modules/temporal-causality/revisions/objects
-    :tao3k/agentic-ai-lab/modules/temporal-causality/time/funs
-    :tao3k/agentic-ai-lab/modules/temporal-causality/revisions/funs
+    :tao3k/agentic-ai-lab/modules/temporal-causality/time/func
+    :tao3k/agentic-ai-lab/modules/temporal-causality/revisions/func
     :tao3k/agentic-ai-lab/modules/temporal-causality/revisions/interface
     :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/types
     :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/objects
-    :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/funs
+    :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/func
     :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/policy
     :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/interface
     :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/interface

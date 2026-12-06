@@ -5,11 +5,11 @@
 
 ;;; Public domain-neutral Standards core module interface.
 (import (only-in :clan/poo/object .def .o)
-        "types.ss" "objects.ss" "funs.ss" "loader.ss" "contracts.ss" "config.ss")
+        "types.ss" "objects.ss" "func.ss" "loader.ss" "contracts.ss" "config.ss")
 (export Standards
         (import: "types.ss")
         (import: "objects.ss")
-        (import: "funs.ss")
+        (import: "func.ss")
         (import: "loader.ss")
         (import: "contracts.ss")
         (import: "config.ss"))

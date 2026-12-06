@@ -23,6 +23,7 @@ in this product chapter.
 | Guestbook source, environment changes and resources | [[file:11-guestbook-source-comparison.org][Guestbook comparison]] |
 | Existing JSON Schema bridge and domain integration | [[file:12-guestbook-schema-profile-plan-chain.org][Schema-to-plan consumer design]] |
 | Consumption of Core directory protocols | [[file:14-directory-module-tree-design.org][Directory design consumer router]] |
+| Sandbox Profile migration to layered configuration | [[file:21-sandbox-profile-layered-configuration.org][Sandbox layered configuration plan]] |
 | Complete auto/explicit init and Guestbook config | [[file:../../../core/docs/10-19-design/11-configuration-languages/11.18-guestbook-auto-explicit-init-examples.org][Guestbook init examples]] |
 
 Agentic AI Lab's existing code and the Core submodule pin are unchanged. Migration of

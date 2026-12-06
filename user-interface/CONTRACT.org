@@ -19,8 +19,9 @@ The root selects user-owned sources with ordinary source rows:
 (my-module @ "./user-interface/custom/my-module")
 ;; In the existing scenarios window:
 (developer @ "./user-interface/scenarios/developer")
-;; In the existing Profiles window:
-(langgraph @ "./user-interface/profiles/langgraph")
+;; In the Profiles window (:load-modules "./user-interface/profiles" mount: Profiles):
+(sandbox)
+(langgraph)
 #+end_src
 
 These are clauses of the one root declaration, not additional declarations or
@@ -39,7 +40,8 @@ lexical bindings. User modules do not add =gerbil.pkg=, loader factories,
 import-prefix registries, runtime workers or test schedulers. Normal package
 imports still express library dependencies inside role implementations.
 
-Profiles now use =profiles/<name>/{types,config,objects,interface}.ss=. Their
+Profiles live under =user-interface/profiles/<name>/{types,config,objects,interface}.ss=
+(with L1 data in =<name>.json= decoded by =json-proto= through =ConfigContract=). Their
 Config is ordinary data. The reusable =Profile.= prototype reads its bound
 final Config and constructs the existing SemanticModuleContract value. It does
 not capture a parent's already projected profile. The module scope publishes

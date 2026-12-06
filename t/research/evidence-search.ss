@@ -8,9 +8,9 @@
                  gerbil-ascent-session-run gerbil-ascent-session-replace-source!)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/objects agentic-ai-lab-temporal-instant agentic-ai-lab-temporal-interval)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/revisions/objects agentic-ai-lab-temporal-evidence-revision)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/revisions/funs agentic-ai-lab-temporal-evidence-journal agentic-ai-lab-temporal-evidence-as-of)
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/revisions/func agentic-ai-lab-temporal-evidence-journal agentic-ai-lab-temporal-evidence-as-of)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/objects agentic-ai-lab-temporal-derivation)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/funs
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/func
                  agentic-ai-lab-temporal-dependency-index agentic-ai-lab-temporal-reverse-dependency-plan-from-cuts)
         :tao3k/agentic-ai-lab/modules/evidence-assessment/candidate/evidence-store
         (only-in :gerbil-ascent/candidate/checked-program reasoning-source-snapshot))

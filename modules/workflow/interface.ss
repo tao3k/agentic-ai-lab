@@ -4,11 +4,11 @@
 
 ;;; Public workflow module interface.
 (import (only-in :clan/poo/object .def .o)
-        "types.ss" "objects.ss" "funs.ss" "config.ss")
+        "types.ss" "objects.ss" "func.ss" "config.ss")
 (export Workflow
         (import: "types.ss")
         (import: "objects.ss")
-        (import: "funs.ss")
+        (import: "func.ss")
         (import: "config.ss"))
 
 (.def Workflow

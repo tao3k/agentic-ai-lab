@@ -19,7 +19,7 @@
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/impact/scope-objects
                  agentic-ai-lab-temporal-impact-scope-value
                  agentic-ai-lab-temporal-impact-scope-audit-value)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/impact/funs
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/impact/func
                  agentic-ai-lab-temporal-intervention-window-audit))
 (export agentic-ai-lab-temporal-impact-scope
         agentic-ai-lab-temporal-impact-scope-audit)

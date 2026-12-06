@@ -9,7 +9,7 @@
         (only-in :clan/poo/type validate)
         "types.ss"
         "objects.ss"
-        "funs.ss"
+        "func.ss"
         "loader.ss")
 
 (export agentic-ai-lab-standard-default-budget

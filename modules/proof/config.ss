@@ -8,7 +8,7 @@
 (import (only-in :clan/poo/object .o)
         (only-in :clan/poo/type validate)
         "types.ss"
-        "funs.ss")
+        "func.ss")
 
 (export AgenticAILabProofModule.
         agentic-ai-lab-proof-module)

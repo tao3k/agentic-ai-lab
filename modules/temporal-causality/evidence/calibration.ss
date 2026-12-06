@@ -26,7 +26,7 @@
                  relational-choice-solve
                  relational-program-query)
         "types.ss"
-        "funs.ss")
+        "func.ss")
 
 (export PooFlowEvidenceCalibrationSpec
         PooFlowEvidenceCalibrationReceipt

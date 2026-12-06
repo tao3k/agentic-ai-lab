@@ -7,7 +7,7 @@
         (only-in :tao3k/agentic-ai-lab/modules/workflow/runtime/temporal-family temporal-family-values)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/admission/interface
                  agentic-ai-lab-temporal-source-snapshot agentic-ai-lab-temporal-family-admit)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/applicability/funs
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/applicability/func
                  agentic-ai-lab-temporal-family-applicability)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/lifecycle/interface
                  agentic-ai-lab-temporal-family-revision-root

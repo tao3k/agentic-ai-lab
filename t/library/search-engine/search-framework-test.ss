@@ -9,7 +9,7 @@
         (only-in :clan/poo/object .ref)
         :tao3k/yuanxu/object/role-syntax
         :tao3k/agentic-ai-lab/modules/search-engine/interface
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/funs
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/func
                  agentic-ai-lab-causal-event-graph))
 
 (export agentic-ai-lab-search-framework-test)

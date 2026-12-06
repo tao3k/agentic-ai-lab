@@ -30,7 +30,7 @@
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/objects
                  agentic-ai-lab-temporal-observation
                  agentic-ai-lab-causal-event)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/funs
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/func
                  agentic-ai-lab-structural-impact-analyze
                  agentic-ai-lab-causal-event-graph
                  agentic-ai-lab-causal-cut)
@@ -42,7 +42,7 @@
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/objects
                  agentic-ai-lab-temporal-instant
                  agentic-ai-lab-temporal-axes)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/funs
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/func
                  agentic-ai-lab-temporal-compare)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/bitemporal-cone
                  agentic-ai-lab-bitemporal-mutation?

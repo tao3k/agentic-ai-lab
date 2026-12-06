@@ -5,11 +5,11 @@
 
 ;;; Public engine-neutral Proof core interface.
 (import (only-in :clan/poo/object .def .o)
-        "types.ss" "objects.ss" "funs.ss" "config.ss")
+        "types.ss" "objects.ss" "func.ss" "config.ss")
 (export Proof
         (import: "types.ss")
         (import: "objects.ss")
-        (import: "funs.ss")
+        (import: "func.ss")
         (import: "config.ss"))
 
 (.def Proof

@@ -21,7 +21,7 @@
         (only-in :std/encoding/hex hex-encode)
         (only-in :std/list/list every)
         "types.ss"
-        "funs.ss")
+        "func.ss")
 
 (export agentic-ai-lab-bitemporal-mutation-kind
         agentic-ai-lab-bitemporal-cone-receipt-kind

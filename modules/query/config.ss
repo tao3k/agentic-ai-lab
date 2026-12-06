@@ -9,7 +9,7 @@
                  AgenticAILabQuery. AgenticAILabQueryElementSpace.
                  AgenticAILabGqlQueryLanguage. AgenticAILabSchemeGqlQueryLanguage.
                  AgenticAILabQueryResultContract.)
-        (only-in "funs.ss" agentic-ai-lab-query-admit)
+        (only-in "func.ss" agentic-ai-lab-query-admit)
         (only-in "gql.ss" agentic-ai-lab-query->gql)
         (only-in "contracts.ss" agentic-ai-lab-query-bind-execution-receipt)
         (only-in "scheme-select.ss" agentic-ai-lab-query-select-scheme-nodes)
@@ -20,7 +20,7 @@
         (only-in "results/objects.ss"
                  AgenticAILabQueryResultCell. AgenticAILabQueryResultRow.
                  AgenticAILabQueryResultSet.)
-        (only-in "results/funs.ss"
+        (only-in "results/func.ss"
                  agentic-ai-lab-query-result-cell agentic-ai-lab-query-result-row
                  agentic-ai-lab-query-result-set))
 

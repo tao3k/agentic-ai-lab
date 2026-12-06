@@ -21,7 +21,7 @@
    :tao3k/yuanxu/graph/types
    :tao3k/agentic-ai-lab/modules/temporal-causality/types
    :tao3k/agentic-ai-lab/modules/temporal-causality/objects
-   :tao3k/agentic-ai-lab/modules/temporal-causality/funs
+   :tao3k/agentic-ai-lab/modules/temporal-causality/func
    :tao3k/agentic-ai-lab/modules/temporal-causality/time/types
    :tao3k/agentic-ai-lab/modules/temporal-causality/time/objects
    :tao3k/agentic-ai-lab/modules/temporal-causality/time/uncertainty-types
@@ -88,14 +88,14 @@
    :tao3k/agentic-ai-lab/modules/temporal-causality/conclusions/types
    :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/types
    :tao3k/agentic-ai-lab/modules/temporal-causality/conclusions/objects
-   :tao3k/agentic-ai-lab/modules/temporal-causality/conclusions/funs
+   :tao3k/agentic-ai-lab/modules/temporal-causality/conclusions/func
    :tao3k/agentic-ai-lab/modules/temporal-causality/admission/interface
    :tao3k/agentic-ai-lab/modules/temporal-causality/applicability/types
    :tao3k/agentic-ai-lab/modules/temporal-causality/applicability/objects
-   :tao3k/agentic-ai-lab/modules/temporal-causality/applicability/funs
+   :tao3k/agentic-ai-lab/modules/temporal-causality/applicability/func
    :tao3k/agentic-ai-lab/modules/temporal-causality/lifecycle/types
    :tao3k/agentic-ai-lab/modules/temporal-causality/lifecycle/objects
-   :tao3k/agentic-ai-lab/modules/temporal-causality/lifecycle/funs
+   :tao3k/agentic-ai-lab/modules/temporal-causality/lifecycle/func
    :tao3k/agentic-ai-lab/modules/temporal-causality/lifecycle/interface
    :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/objects
    :tao3k/agentic-ai-lab/modules/workflow/runtime/temporal-admission

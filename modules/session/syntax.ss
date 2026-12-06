@@ -10,7 +10,7 @@
 (import (only-in :clan/poo/object object<-alist)
         (only-in :tao3k/agentic-ai-lab/modules/workflow/scenario/configuration/selection-policy
                  agentic-ai-lab-product-use-module)
-        "funs.ss"
+        "func.ss"
         :tao3k/agentic-ai-lab/modules/session/durable-policy
         :tao3k/agentic-ai-lab/modules/session/agent
         :tao3k/agentic-ai-lab/modules/session/agent-param
@@ -25,7 +25,7 @@
         :tao3k/agentic-ai-lab/modules/session/config-session-syntax
         :tao3k/agentic-ai-lab/modules/session/config-policy-syntax)
 
-(export (import: "funs.ss")
+(export (import: "func.ss")
         (import: :tao3k/agentic-ai-lab/modules/session/durable-policy)
         (import: :tao3k/agentic-ai-lab/modules/session/agent)
         (import: :tao3k/agentic-ai-lab/modules/session/agent-param)

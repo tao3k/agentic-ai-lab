@@ -4,11 +4,11 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 (import (only-in :clan/poo/object .def .o)
-        "types.ss" "objects.ss" "funs.ss" "config.ss" "attempt.ss" "engine.ss")
+        "types.ss" "objects.ss" "func.ss" "config.ss" "attempt.ss" "engine.ss")
 (export SearchEngine
         (import: "types.ss")
         (import: "objects.ss")
-        (import: "funs.ss")
+        (import: "func.ss")
         (import: "config.ss") (import: "attempt.ss") (import: "engine.ss"))
 
 (.def SearchEngine

@@ -12,7 +12,7 @@
                  yuanxu-graph-node-id yuanxu-graph-node-payload
                  yuanxu-graph-edge-from yuanxu-graph-edge-to yuanxu-graph-edge-kind)
         (only-in "types.ss" agentic-ai-lab-query?)
-        (only-in "funs.ss" agentic-ai-lab-query-admit)
+        (only-in "func.ss" agentic-ai-lab-query-admit)
         (only-in "contracts.ss" agentic-ai-lab-query-source-content-identity))
 (export agentic-ai-lab-query-select-scheme-graph)
 

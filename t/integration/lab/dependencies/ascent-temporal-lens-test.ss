@@ -9,7 +9,7 @@
 (begin-syntax (install-test-source-observation!))
 (import (only-in :std/error Error?)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/objects agentic-ai-lab-causal-event agentic-ai-lab-temporal-observation)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/funs agentic-ai-lab-causal-event-graph agentic-ai-lab-causal-cut)
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/func agentic-ai-lab-causal-event-graph agentic-ai-lab-causal-cut)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/objects agentic-ai-lab-temporal-instant)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/uncertainty-funs agentic-ai-lab-temporal-bounded-observation)
         :tao3k/agentic-ai-lab/modules/temporal-causality/ascent-exchange

@@ -1,4 +1,3 @@
-(import (only-in "func.ss" agentic-ai-lab-sandbox-profile-names agenticAiLabSandboxProfilesPresentation))
 ;;; -*- Gerbil -*-
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;;
@@ -7,70 +6,25 @@
 ;;; Boundary: user-facing agent sandbox profile declarations.
 ;;; Invariant: profiles are inert data until a runtime bridge consumes them.
 
-(import (only-in :clan/poo/object .o .ref object<-alist)
-        (only-in :clan/poo/type element?)
+(import (only-in "func.ss"
+                 agentic-ai-lab-sandbox-profile-names
+                 agenticAiLabSandboxProfilesPresentation)
+        "syntax.ss"
         :tao3k/agentic-ai-lab/modules/sandbox/profile
         :tao3k/agentic-ai-lab/modules/sandbox/profile-contract
-        :tao3k/agentic-ai-lab/modules/sandbox/projection-syntax
-        :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy
-        :tao3k/yuanxu/utilities/final-projection-syntax)
+        :tao3k/agentic-ai-lab/modules/sandbox/config-form-support)
 
-(export agentic-ai-lab-sandbox-profile-kind
+(export (import: "syntax.ss")
+        agentic-ai-lab-sandbox-profile-kind
         AgenticAILabSandboxProfileContract
         agentic-ai-lab-sandbox-profile-contract-admitted?
         agentic-ai-lab-sandbox-profile-type-contract->alist
         agentic-ai-lab-require-sandbox-profile-contract!
         agentic-ai-lab-sandbox-profiles-presentation-kind
-        agentic-ai-lab-sandbox-profile
-        agentic-ai-lab-sandbox-profiles
         agentic-ai-lab-sandbox-profile-config
         agentic-ai-lab-default-sandbox-profiles
         agentic-ai-lab-default-sandbox-profile-names
         agentic-ai-lab-default-sandbox-profile-presentation)
-
-(import :tao3k/agentic-ai-lab/modules/sandbox/config-form-support)
-;;; Bass-style profile rows are just data recipes. The macro is deliberately a
-;;; thin syntax bridge; semantic state lives in the POO profile object slots.
-;; agentic-ai-lab-sandbox-profile
-;;   : (-> Symbol SandboxProfileForm... PooSandboxProfile)
-;;   | contract: expands one profile row into inert POO data only
-;;   | doc m%
-;;       `agentic-ai-lab-sandbox-profile` expands one named inert profile recipe.
-;;
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profile agent/nono
-;;         (backend nono)
-;;         (network deny-by-default))
-;;       ;; => POO profile recipe, not a runtime request
-;;       ```
-;;     %
-(defrules agentic-ai-lab-sandbox-profile ()
-  ((_ name form ...)
-   (agentic-ai-lab-sandbox-profile-config 'name '(form ...))))
-
-;; agentic-ai-lab-sandbox-profiles
-;;   : (-> SandboxProfileRow... [PooSandboxProfile])
-;;   | contract: preserves declaration order for agent/tool presentation
-;;   | doc m%
-;;       `agentic-ai-lab-sandbox-profiles` preserves profile declaration order.
-;;
-;;       # Examples
-;;
-;;       ```scheme
-;;       (agentic-ai-lab-sandbox-profiles
-;;         (agent/nono (backend nono))
-;;         (agent/cube (backend cubeSandbox cube-local)))
-;;       ;; => ordered profile recipes
-;;       ```
-;;     %
-(defrules agentic-ai-lab-sandbox-profiles ()
-  ((_)
-   '())
-  ((_ (name form ...) profile-clause ...)
-   (cons (agentic-ai-lab-sandbox-profile name form ...)
-         (agentic-ai-lab-sandbox-profiles profile-clause ...))))
 
 ;;; Built-in sandbox profiles are upstream defaults, not user init content. A
 ;;; downstream project can select or override them later without owning backend
@@ -127,5 +81,5 @@
 ;;; Default profile presentation is a stable upstream receipt for downstream
 ;;; user interfaces that should not duplicate nono/cube policy recipes.
 ;; : (-> Unit POOObject)
-(def (agentic-ai-lab-default-sandbox-profile-presentation)
-  (agenticAiLabSandboxProfilesPresentation agentic-ai-lab-default-sandbox-profiles))
+(def agentic-ai-lab-default-sandbox-profile-presentation
+  (cut agenticAiLabSandboxProfilesPresentation agentic-ai-lab-default-sandbox-profiles))

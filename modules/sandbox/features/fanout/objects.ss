@@ -7,7 +7,7 @@
 ;;; `.validate`, `.admit`) and Yuanxu Feature refinement for `(sandbox +fanout)`.
 
 (import (only-in :clan/poo/object .def .o object?)
-        "funs.ss")
+        "func.ss")
 
 (export SandboxClosure.
         FanoutScenario.

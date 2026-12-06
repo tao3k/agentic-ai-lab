@@ -6,7 +6,7 @@
         (only-in :std/list/list every delete-duplicates/hash)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/types agentic-ai-lab-temporal-interval?)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/objects agentic-ai-lab-temporal-instant agentic-ai-lab-temporal-interval)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/funs agentic-ai-lab-temporal-interval-contains?)
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/func agentic-ai-lab-temporal-interval-contains?)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/uncertainty-funs agentic-ai-lab-temporal-bounded-observation-replay)
         "types.ss" "objects.ss" "funs-scope.ss")
 (export agentic-ai-lab-ai-agentic-context-temporal-policy

@@ -13,7 +13,7 @@
         (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
         :tao3k/agentic-ai-lab/modules/sandbox/features/fanout/types
         :tao3k/agentic-ai-lab/modules/sandbox/features/fanout/objects
-        :tao3k/agentic-ai-lab/modules/sandbox/features/fanout/funs)
+        :tao3k/agentic-ai-lab/modules/sandbox/features/fanout/func)
 
 (export sandbox-fanout-closure-test)
 

@@ -5,7 +5,7 @@
         (only-in :clan/poo/object .o .ref)
         :std/test
         :tao3k/agentic-ai-lab/modules/temporal-causality/objects
-        :tao3k/agentic-ai-lab/modules/temporal-causality/funs
+        :tao3k/agentic-ai-lab/modules/temporal-causality/func
         :tao3k/agentic-ai-lab/modules/temporal-causality/admission/interface
         :tao3k/agentic-ai-lab/modules/temporal-causality/lifecycle/interface
         :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/interface)

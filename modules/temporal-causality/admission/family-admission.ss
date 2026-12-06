@@ -10,11 +10,11 @@
         (only-in :std/encoding/hex hex-encode)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/types
                  agentic-ai-lab-temporal-model? agentic-ai-lab-temporal-query?)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/funs
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/func
                  agentic-ai-lab-temporal-model-replay agentic-ai-lab-temporal-model-classify)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/conclusions/types
                  agentic-ai-lab-temporal-conclusion-revision?)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/conclusions/funs
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/conclusions/func
                  agentic-ai-lab-temporal-conclusion-root))
 (export AgenticAILabTemporalSourceSnapshot AgenticAILabTemporalFamilyAdmission
         agentic-ai-lab-temporal-source-snapshot? agentic-ai-lab-temporal-family-admission?

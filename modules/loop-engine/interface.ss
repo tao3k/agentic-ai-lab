@@ -7,14 +7,15 @@
 ;;; Graph/DAG/Tree/ASCENT runtime lives in `modules/graph-engine/interface.ss`).
 
 (import (only-in :clan/poo/object .def .o)
-        "types.ss" "objects.ss" "funs.ss" "config.ss"
+        "types.ss" "objects.ss" "func.ss" "syntax.ss" "config.ss"
         (only-in "control/descriptor.ss" loop-agent-role)
         (only-in "control/strategy.ss" loop-strategy-plan?)
         (only-in "control/governor.ss" loop-governor-role))
 (export LoopEngine
         (import: "types.ss")
         (import: "objects.ss")
-        (import: "funs.ss")
+        (import: "func.ss")
+        (import: "syntax.ss")
         (import: "config.ss"))
 
 (.def LoopEngine

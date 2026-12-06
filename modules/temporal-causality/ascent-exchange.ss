@@ -10,7 +10,7 @@
         (only-in :std/encoding/hex hex-encode)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/types
                  agentic-ai-lab-causal-event-graph? agentic-ai-lab-causal-cut?)
-        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/funs agentic-ai-lab-causal-cut)
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/func agentic-ai-lab-causal-cut)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/types agentic-ai-lab-temporal-instant?)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/uncertainty-types
                  agentic-ai-lab-temporal-bounded-observation?)

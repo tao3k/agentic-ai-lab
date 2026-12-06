@@ -8,7 +8,8 @@
 (import "profile.ss" "request.ss" "resource.ss"
         (only-in :clan/poo/object .def .get .ref)
         (only-in "types.ss" agentic-ai-lab-sandbox-profile-kind SandboxProfilesScopeContract)
-        (only-in "func.ss" normalize-sandbox-profile agenticAiLabSandboxProfilesPresentation))
+        (only-in "func.ss" normalize-sandbox-profile agenticAiLabSandboxProfilesPresentation)
+        (only-in "config-projection.ss" sandbox-config-profile-list))
 (export (import: "profile.ss")
         (import: "request.ss")
         (import: "resource.ss"))
@@ -25,7 +26,8 @@
   metadata: '((declared-by . module-config) (runtime-executed . #f)))
 
 (.def (SandboxProfiles. @ (.get SandboxProfilesScopeContract proto) config profiles)
+  ;; A typed config is admitted and projected here; a plain list passes through.
   profiles: (map (lambda (value) (normalize-sandbox-profile SandboxProfile. value))
-                 (.ref config 'profiles))
+                 (sandbox-config-profile-list config))
   preview: (agenticAiLabSandboxProfilesPresentation profiles))
 (export SandboxProfile. SandboxProfiles.)

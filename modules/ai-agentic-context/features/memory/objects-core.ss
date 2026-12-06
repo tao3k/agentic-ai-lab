@@ -7,6 +7,7 @@
 
 (import (only-in :clan/poo/object .o .ref object? object<-alist)
         :tao3k/yuanxu/utilities/final-projection-syntax
+        :tao3k/agentic-ai-lab/modules/module-authoring/module-config-syntax
         (only-in :tao3k/agentic-ai-lab/modules/session/objects-core
                  agentic-ai-lab-session-require
                  agentic-ai-lab-session-every?))
@@ -31,7 +32,9 @@
         agentic-ai-lab-memory-store-spec-commit-policies
         agentic-ai-lab-memory-store-spec-recall-policies
         agentic-ai-lab-memory-store-spec->alist
-        agentic-ai-lab-memory-reverse-onto)
+        agentic-ai-lab-memory-reverse-onto
+        memory-store-spec
+        memory-catalog)
 
 ;; agentic-ai-lab-memory-field-rows
 ;;   : (-> FieldRow... Alist)
@@ -78,6 +81,31 @@
 ;; : [Symbol]
 (def +agentic-ai-lab-memory-durable-job-states+
   '(planned claimable claimed completed failed stale repair-required))
+
+(defpoo-module-config-prototype
+  memory-store-spec
+  (slots ((kind +agentic-ai-lab-ai-agentic-context-memory-store-spec-kind+)
+          (store-ref #f)
+          (store-kind 'custom)
+          (namespace 'session)
+          (scopes '())
+          (recall-policies '())
+          (commit-policies '())
+          (runtime-owner "marlin-agent-core")
+          (handoff-operation 'memory/custom)
+          (durable? #f)
+          (runtime-backend 'marlin-memory-adapter)
+          (metadata '())
+          (runtime-executed #f))))
+
+(defpoo-module-config-prototype
+  memory-catalog
+  (slots ((kind +agentic-ai-lab-ai-agentic-context-memory-catalog-kind+)
+          (catalog-ref 'memory-core/catalog)
+          (stores '())
+          (metadata '())
+          (runtime-owner "marlin-agent-core")
+          (runtime-executed #f))))
 
 (def (agentic-ai-lab-memory-slot object (key : :symbol) default-value)
   (with-catch

@@ -1,0 +1,166 @@
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+title: Config Languages 21: Sandbox Profile Layered Configuration Migration
+#+date: [2026-12-05]
+#+property: STATUS l1-json-variant-implemented-and-tested
+
+* Ownership
+
+The layer model, =.def= versus =.new/checked=, the Record audit and the
+=json-proto= specification are owned by Core:
+[[file:../../../core/docs/10-19-design/11-configuration-languages/11.72-layered-configuration-json-layers-and-final-admission.org][11.72 Layered Configuration]]. This document is the first consumer migration
+plan. It adds no parallel mechanism.
+
+* Current state
+
+| Fact | Source |
+|------+--------|
+| The Profile config is 22 lines of nested =.o= with an untyped alist for resources | [[file:../../../user-interface/profiles/sandbox/config.ss][user-interface/profiles/sandbox/config.ss]] |
+| The scope Contract types =profiles= as a positional =List= | [[file:../../../modules/sandbox/types.ss][modules/sandbox/types.ss]] |
+| Profile slots =network-policy=, =capabilities=, =resource-policy=, =metadata= are untyped lists | [[file:../../../modules/sandbox/profile-contract.ss][modules/sandbox/profile-contract.ss]] |
+| Each entry is refined over =SandboxProfile.= defaults, then published in list order | [[file:../../../modules/sandbox/objects.ss][modules/sandbox/objects.ss]] |
+| Tests observe order =(agent/nono agent/cube)= and rewrite =cpu . 2= in =config.ss= text to prove re-admission | [[file:../../../t/yanxu/Profiles/sandbox/profile-module-test.ss][profile-module-test.ss]] |
+
+Consequences: entries cannot be refined by name; JSON cannot represent the
+resource alist without losing symbols (=project-workspace=, =read-write=); and
+the test couples to the textual form of =config.ss=.
+
+* Target
+
+** Contract (=modules/sandbox=)
+
+#+begin_src scheme
+(define-type SandboxFilesystemPath
+  (Record role: [Symbol] source: [String]
+          project-marker: [String optional: #t] mode: [Symbol]))
+(define-type SandboxFilesystemPolicy
+  (Record scope: [Symbol]
+          access: [Symbol optional: #t] snapshot: [Symbol optional: #t]
+          materialized-by: [Symbol optional: #t] mounts: [Symbol optional: #t]
+          paths: [(List SandboxFilesystemPath) optional: #t]))
+(define-type SandboxResourcePolicy
+  (Record filesystem: [SandboxFilesystemPolicy optional: #t]
+          cpu: [UInt optional: #t] memory: [String optional: #t]
+          timeout-ms: [UInt optional: #t]))
+;; plus a pure projection SandboxResourcePolicy -> existing resource alist,
+;; so runtime summaries and handoff rows stay unchanged.
+#+end_src
+
+The Profile config Contract types =profiles= as
+=(MonomorphicObject SandboxProfileRecord)= and adds =profile-order:
+[(List Symbol)]=. =SandboxProfiles.= publishes entries in =profile-order=,
+keeping the existing ordered list for every downstream consumer.
+
+** Profile module (=user-interface/profiles/sandbox=)
+
+L1 variant, data in JSON:
+
+#+begin_src scheme
+(import (only-in "./types.ss" SandboxProfilesConfigContract))
+(export Config)
+
+(def Base (json-proto SandboxProfilesConfigContract "./sandbox.json"))
+(.def (Config @ [Base]))
+#+end_src
+
+#+begin_src json
+{
+  "profiles": {
+    "agent/nono": {
+      "backend-kind": "nono", "backend-ref": "nono",
+      "capabilities": ["process-run", "filesystem-read", "filesystem-write", "tmpdir"],
+      "resource-policy": {
+        "filesystem": {
+          "scope": "project-workspace", "access": "read-write",
+          "paths": [{"role": "project-workspace", "source": ".",
+                     "project-marker": "gerbil.pkg", "mode": "read-write"}]
+        },
+        "cpu": 2, "memory": "4Gi", "timeout-ms": 300000
+      }
+    },
+    "agent/cube": {
+      "backend-kind": "cube", "backend-ref": "cube-local",
+      "network-policy": ["allowlisted", "github.com", "crates.io"],
+      "capabilities": ["process-run", "filesystem-read", "cache-mount"],
+      "resource-policy": {
+        "filesystem": {"scope": "snapshot", "snapshot": "clone", "access": "read-only"},
+        "cpu": 4, "memory": "8Gi", "timeout-ms": 600000
+      }
+    }
+  }
+}
+#+end_src
+
+L2 variant, no JSON: the same values as one =.def Config= with a
+=profiles: (.o agent/nono: (.o ...) agent/cube: (.o ...))= slot. Both variants
+publish identical values; the choice is about who edits the data.
+
+=network-policy= keeps its current mixed list ='(allowlisted "github.com" ...)=.
+Its JSON form needs a typed Record (mode plus hosts) before =allowlisted= can
+round-trip as a symbol. Until then this field stays in Scheme for JSON users.
+
+* Size estimate (not measured)
+
+| Change | File | Lines |
+|--------+------+-------|
+| Typed resource Records and projection to the existing alist | =modules/sandbox= Contract owner | 50-80 |
+| Name-keyed =profiles=, =profile-order= | =modules/sandbox/types.ss= | 10-20 |
+| Ordered publication from the name-keyed object | =modules/sandbox/objects.ss= | 10-15 |
+| Profile config | =user-interface/profiles/sandbox/config.ss= | 22 to about 8 (L1) or about 20 (L2) |
+| Profile data | =user-interface/profiles/sandbox/sandbox.json= (new) | about 35 |
+| Test fixture copies =sandbox.json=; re-admission edit targets JSON | =profile-module-test.ss= | 10-20 changed |
+| New tests: JSON overlay, unknown key, order | =profile-module-test.ss= | 40-60 |
+
+Consumer total: about 160-250 lines including tests. With the Core
+=json-proto= part from 11.72 (about 290-420 including tests), the whole change
+is about 450-650 lines. The part an ordinary author edits is about 45 lines.
+
+* Order of work
+
+1. Contract: typed resource Records, name-keyed =profiles=, =profile-order=,
+   ordered publication. Existing tests must pass unchanged in the L2 variant.
+2. Core: =json-proto= with its focused tests.
+3. Consumer: switch =user-interface/profiles/sandbox= to the L1 variant and update the
+   re-admission test to edit =sandbox.json=.
+
+* Implementation status and evidence boundary (2026-12-05)
+
+Implemented and tested with the Lab =just test-file= entrypoint:
+
+| Change | File |
+|--------+------|
+| Typed Records: filesystem path and policy, resource, network, profile, profiles plus =profile-order= | [[file:../../../modules/sandbox/config-contract.ss][config-contract.ss]] (new, 57 lines) |
+| Pure projection to the existing profile objects and resource alist; one admission by =validate= at publication; a plain list config passes through | [[file:../../../modules/sandbox/config-projection.ss][config-projection.ss]] (new, 86 lines) |
+| =SandboxProfiles.= publishes through the projection | [[file:../../../modules/sandbox/objects.ss][objects.ss]] |
+| Profile data | [[file:../../../user-interface/profiles/sandbox/sandbox.json][sandbox.json]] (new) |
+| Profile config: =(json-proto SandboxProfilesConfigContract "./sandbox.json")= and a one-parent =.def= (zero =.def=/=json-proto= imports via =yuanxu!= per-role prelude collection) | [[file:../../../user-interface/profiles/sandbox/config.ss][config.ss]] (22 to 12 lines) |
+| Fixture copies =sandbox.json=; re-admission edits the JSON; new case for =ci.json= over base, order and unknown key | [[file:../../../t/yanxu/Profiles/sandbox/profile-module-test.ss][profile-module-test.ss]] |
+
+Every pre-existing assertion of =profile-module-test.ss= passes unchanged, so the
+published profile alists are identical to the former Scheme config.
+
+Deviations from the plan above:
+
+- =network-policy= is a typed =network= Record (=mode= and =hosts=) projected to
+  the legacy list, so JSON can carry it. The plan kept it in Scheme.
+- =profile-order= is part of the data (a JSON array), not Scheme.
+- Core needed two supporting changes found by this migration: the E007 reverse
+  dependency check now matches the Module's qualified role (parent directory and
+  name) instead of the bare name, because a Profile named =sandbox= importing
+  =modules/sandbox/interface= was refused; and =modules/json-schema/interface.ss=
+  declares =role-prelude: (.o config: '((only-in "./json-proto.ss" json-proto)))=
+  while keeping =modules/json-schema/json-proto.ss= out of =core-spec.ss=.
+  Selecting =(json-schema)= in =init.ss= collects and injects =json-proto= into
+  the =config= role prelude automatically, so =user-interface/profiles/sandbox/config.ss=
+  needs no import for =.def= or =json-proto= and no facade file.
+- The projection covers the field shapes of this Profile (path, filesystem,
+  cpu, memory, timeout-ms, network, capabilities). =metadata= and other legacy
+  alist fields still come from the =SandboxProfile.= defaults.
+
+All five UI Profiles (=sandbox=, =langchain=, =langgraph=, =crewai=,
+=tool-calling=) now live under =user-interface/profiles/= (mounted as
+=Profiles= in =init.ss=, with top-level =profiles/= removed) and use L1 JSON
+files decoded by =json-proto= through closed =Record= contracts.
+
+Not done: a typed Record for legacy =metadata= fields outside this shape.

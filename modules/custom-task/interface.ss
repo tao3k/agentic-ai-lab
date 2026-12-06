@@ -6,11 +6,11 @@
 ;;; Public custom-task module interface; all internal roles close through this file.
 
 (import (only-in :clan/poo/object .def .o)
-        "types.ss" "objects.ss" "funs.ss" "config.ss")
+        "types.ss" "objects.ss" "func.ss" "config.ss")
 (export CustomTask
         (import: "types.ss")
         (import: "objects.ss")
-        (import: "funs.ss")
+        (import: "func.ss")
         (import: "config.ss"))
 
 (.def CustomTask

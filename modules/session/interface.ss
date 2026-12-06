@@ -8,14 +8,14 @@
 (import (only-in :clan/poo/object .def .o)
         "types.ss"
         "objects.ss"
-        "funs.ss"
+        "func.ss"
         "syntax.ss"
         "config.ss"
         "lifecycle-gate.ss")
 (export Session
         (import: "types.ss")
         (import: "objects.ss")
-        (import: "funs.ss")
+        (import: "func.ss")
         (import: "syntax.ss")
         (import: "config.ss")
         (import: "lifecycle-gate.ss"))

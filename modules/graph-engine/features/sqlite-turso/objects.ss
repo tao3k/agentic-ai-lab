@@ -2,11 +2,10 @@
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
-;;; Optional Yuanxu Feature refinement for `(graph-engine +sqlite-turso)`.
-;;; Never loaded unless explicitly selected by a Marlin/runtime host.
+;;; Optional Yuanxu Feature refinement POO bundle for `(graph-engine +sqlite-turso)`.
+;;; Contract lives in types.ss; refinement helper lives in func.ss.
 
-(import (only-in :clan/poo/object .o .ref .slot? object?)
-        (only-in :clan/poo/type Type. define-type)
+(import (only-in :clan/poo/object .o)
         (only-in "./adapter.ss"
                  plan-turso-substrate-envelope
                  durable-trunk-open
@@ -34,10 +33,12 @@
                  org-workspace-host-command
                  org-workspace-host-handle-json-request
                  org-workspace-host-serve-stdio!
-                 org-workspace-host-cli-main))
+                 org-workspace-host-cli-main)
+        "types.ss"
+        "func.ss")
 
-(export GraphEngineSqliteTursoExports
-        GraphEngineSqliteTursoContract
+(export (import: "types.ss")
+        GraphEngineSqliteTursoExports
         EnableGraphEngineSqliteTurso)
 
 (def GraphEngineSqliteTursoExports
@@ -69,13 +70,5 @@
       (org-workspace-host-serve-stdio!)
       (org-workspace-host-cli-main)))
 
-(define-type (GraphEngineSqliteTursoContract @ Type.)
-  identity: 'graph-engine/sqlite-turso-feature
-  .element?: (lambda (scope)
-    (and (object? scope)
-         (.slot? scope 'sqlite-turso)
-         (object? (.ref scope 'sqlite-turso)))))
-
-(def (EnableGraphEngineSqliteTurso (inherited :~ object?))
-  (.o (:: self inherited)
-      sqlite-turso: GraphEngineSqliteTursoExports))
+(def EnableGraphEngineSqliteTurso
+  (make-graph-engine-sqlite-turso-refinement GraphEngineSqliteTursoExports))

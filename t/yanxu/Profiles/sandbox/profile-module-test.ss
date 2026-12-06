@@ -20,18 +20,22 @@
   .prepare:
   (lambda (workspace)
     (def root (.get workspace root))
-    (def destination (path-expand "profiles/sandbox" root))
+    (def destination (path-expand "user-interface/profiles/sandbox" root))
     (create-directory* destination)
     (for-each
       (lambda (role)
-        (copy-file (path-expand role (path-expand "profiles/sandbox" owner))
+        (copy-file (path-expand role (path-expand "user-interface/profiles/sandbox" owner))
                    (path-expand role destination)))
-      '("types.ss" "objects.ss" "config.ss" "interface.ss"))
+      '("types.ss" "objects.ss" "config.ss" "interface.ss" "sandbox.json"))
     (write-source (path-expand "gerbil.pkg" root)
       (string-append "(package: " (symbol->string (gensym 'profile-modules-)) ")\n"))
     (write-source (path-expand "init.ss" root)
-      "(import :tao3k/yuanxu/module-system/selection/init-syntax)\n(yuanxu! :load-modules \"./profiles\" mode: explicit mount: Profiles (sandbox))\n")
-    (write-source (path-expand "profiles/unselected/interface.ss" root)
+      (string-append
+        "(import :tao3k/yuanxu/module-system/selection/init-syntax)\n"
+        "(yuanxu!\n"
+        "  :load-modules \"./user-interface/profiles\" mode: explicit mount: Profiles (sandbox)\n"
+        "  :load-modules (from: :tao3k/yuanxu/init ModulesSource) mode: explicit mount: YuanxuModules (json-schema))\n"))
+    (write-source (path-expand "user-interface/profiles/unselected/interface.ss" root)
       "(error \"unselected Profile was loaded\")\n")
     (.o (:: resource [workspace])
         view: (yuanxu-load-modules (path-expand "init.ss" (.get resource root)))
@@ -45,10 +49,11 @@
     (yuanxu-test-fixture "rename changes the window, not module identity or protocol"
       (modules ProfileModulesFixture)
       (def view (.get modules view))
-      (check-equal? (.all-slots/sort (.get view modules)) '(Profiles))
+      (check-equal? (.all-slots/sort (.get view modules)) '(Profiles YuanxuModules))
       (def package (cadr (call-with-input-file (path-expand "gerbil.pkg" (.get modules root)) read)))
       (check-equal? (.get view selected-graph module-order)
-                    (list (string->symbol (string-append (symbol->string package) "/profiles/sandbox/interface"))))
+                    (list 'tao3k/yuanxu/modules/json-schema/interface
+                          (string->symbol (string-append (symbol->string package) "/user-interface/profiles/sandbox/interface"))))
       (check-equal? (.slot? (.get view modules Profiles) 'unselected) #f)
       (def profiles (.get (.get modules scope) profiles))
       (check-equal? (map agentic-ai-lab-sandbox-profile-name profiles) '(agent/nono agent/cube))
@@ -100,9 +105,9 @@
       (def parent (.get modules scope))
       (def previous (.get parent preview))
       (def first-profile (car (.get parent profiles)))
-      (def file (path-expand "profiles/sandbox/config.ss" (.get modules root)))
+      (def file (path-expand "user-interface/profiles/sandbox/sandbox.json" (.get modules root)))
       (def original (call-with-input-file file read-all-as-string))
-      (write-source file (pregexp-replace "cpu [.] 2" original "cpu . 3"))
+      (write-source file (pregexp-replace "\"cpu\": 2" original "\"cpu\": 3"))
       (check-exception (.call view admit-current) error?)
       (def next (yuanxu-load-modules (path-expand "init.ss" (.get modules root))))
       (def final (.get next modules Profiles sandbox))
@@ -112,6 +117,37 @@
       (check-equal? (.ref previous 'profile-count) 2)
       (check-equal? (.get final preview profile-count) 2)
       (.call next admit-current))
+    (yuanxu-test-fixture "JSON layers compose by parent order and an unknown key is refused"
+      (modules ProfileModulesFixture)
+      (def root (.get modules root))
+      (def directory (path-expand "user-interface/profiles/sandbox" root))
+      (def (layer-config parents)
+        (string-append
+          "(import (only-in \"./types.ss\" SandboxProfilesConfigContract))\n"
+          "(export Config)\n"
+          "(def Base (json-proto SandboxProfilesConfigContract \"./sandbox.json\"))\n"
+          "(def CiTune (json-proto SandboxProfilesConfigContract \"./ci.json\"))\n"
+          "(.def (Config @ " parents "))\n"))
+      (def (published)
+        (.get (yuanxu-load-modules (path-expand "init.ss" root)) modules Profiles sandbox profiles))
+      (write-source (path-expand "ci.json" directory)
+        "{\"profiles\": {\"agent/nono\": {\"resource\": {\"timeout-ms\": 600000}}}}")
+      (write-source (path-expand "config.ss" directory) (layer-config "[CiTune Base]"))
+      (let (profiles (published))
+        ;; Order stays the declared data; the leftmost layer wins one field and
+        ;; every sibling field of the base survives.
+        (check-equal? (map agentic-ai-lab-sandbox-profile-name profiles) '(agent/nono agent/cube))
+        (check-equal? (alist-value 'timeout-ms (agentic-ai-lab-sandbox-profile-resource-policy (car profiles)))
+                      600000)
+        (check-equal? (alist-value 'cpu (agentic-ai-lab-sandbox-profile-resource-policy (car profiles))) 2)
+        (check-equal? (alist-value 'timeout-ms (agentic-ai-lab-sandbox-profile-resource-policy (cadr profiles)))
+                      600000))
+      (write-source (path-expand "config.ss" directory) (layer-config "[Base CiTune]"))
+      (check-equal? (alist-value 'timeout-ms (agentic-ai-lab-sandbox-profile-resource-policy (car (published))))
+                    300000)
+      (write-source (path-expand "ci.json" directory)
+        "{\"profiles\": {\"agent/nono\": {\"resource\": {\"cpus\": 4}}}}")
+      (check-exception (published) error?))
     (yuanxu-test-fixture "projects module configuration into validated sandbox values"
       (modules ProfileModulesFixture)
       (def user-sandbox-profiles (.get (.get modules scope) profiles))

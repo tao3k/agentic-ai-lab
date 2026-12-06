@@ -11,14 +11,14 @@
         (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/task
                  make-pure-task task-input-contract task-output-contract task-executor)
-        (only-in :tao3k/agentic-ai-lab/modules/custom-task/funs make-custom-repeat-task)
-        (only-in :tao3k/agentic-ai-lab/modules/text/funs make-word-count-task)
-        (only-in :tao3k/agentic-ai-lab/modules/docker/funs make-docker-task)
+        (only-in :tao3k/agentic-ai-lab/modules/custom-task/func make-custom-repeat-task)
+        (only-in :tao3k/agentic-ai-lab/modules/text/func make-word-count-task)
+        (only-in :tao3k/agentic-ai-lab/modules/docker/func make-docker-task)
         (only-in :tao3k/agentic-ai-lab/modules/sandbox/api make-agent-sandbox-task)
         (only-in :tao3k/agentic-ai-lab/modules/workflow/flows-builders
                  make-ccompilation-store-workflow make-tensorflow-workflow make-makefile-tool-workflow)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/flow flow-input-contract flow-output-contract)
-        (only-in :tao3k/agentic-ai-lab/modules/search-engine/funs
+        (only-in :tao3k/agentic-ai-lab/modules/search-engine/func
                  agentic-ai-lab-search-stage agentic-ai-lab-search-chain agentic-ai-lab-search-node-flow)
         (only-in :tao3k/agentic-ai-lab/modules/search-engine/objects agentic-ai-lab-search-acquisition-role)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/runtime-protocol AdapterResult))

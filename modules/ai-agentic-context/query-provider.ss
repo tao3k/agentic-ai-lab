@@ -10,9 +10,9 @@
  (only-in :tao3k/agentic-ai-lab/modules/query/types AgenticAILabQuery agentic-ai-lab-query?)
  :tao3k/agentic-ai-lab/modules/query/contracts
  :tao3k/agentic-ai-lab/modules/query/gql
- :tao3k/agentic-ai-lab/modules/query/funs
+ :tao3k/agentic-ai-lab/modules/query/func
  :tao3k/agentic-ai-lab/modules/query/scheme-select
- :tao3k/agentic-ai-lab/modules/query/results/funs
+ :tao3k/agentic-ai-lab/modules/query/results/func
  :tao3k/agentic-ai-lab/modules/temporal-causality/runtime/change-feed
  :tao3k/agentic-ai-lab/modules/temporal-causality/evaluator/positive-proof
  :tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/support/interface
