@@ -12,7 +12,7 @@
         (only-in :std/list/list any every filter filter-map)
         (only-in :std/string/misc string-trim string-prefix? string-suffix? string-contains)
         (only-in :clan/poo/support/json json<-string)
-        "readme-projector.ss")
+        "scheme-reader.ss")
 
 (export parse-toml
         toml-nested-ref
@@ -20,6 +20,11 @@
         compile-glob-set-matcher
         parse-semver
         count-source-lines
+        count-u8vector-lines
+        u8vector-contains-ascii?
+        u8vector-ci-contains-ascii?
+        string-ci-contains-ascii?
+        string-find-pos
         extract-scheme-abi-pair
         extract-line-prefix-value
         audit-reuse-toml-text
@@ -28,6 +33,7 @@
         audit-package-json-license
         audit-proof-pin-texts
         build-obsolete-identity-matcher
+        build-obsolete-identity-u8-fast-check
         namespace-evidence-path?
         audit-namespace-path-and-text)
 
@@ -46,9 +52,94 @@
 (def (ident-ch? c) => :boolean
   (or (char-alphabetic? c) (digit-ch? c) (char=? c #\_) (char=? c #\/)))
 
+;; Zero-allocation ASCII case-insensitive substring search (no string-downcase copy).
+(def (ascii-lower-code (c : :char)) => :fixnum
+  (let ((n (char->integer c)))
+    (if (and (>= n 65) (<= n 90)) (+ n 32) n)))
+
+(def (string-ci-contains-ascii? (hay : :string) (needle-lower : :string))
+  (let ((hlen (string-length hay))
+        (nlen (string-length needle-lower)))
+    (cond
+      ((= nlen 0) #t)
+      ((> nlen hlen) #f)
+      (else
+       (let ((first-code (char->integer (string-ref needle-lower 0)))
+             (limit (- hlen nlen)))
+         (let outer ((i 0))
+           (cond
+             ((> i limit) #f)
+             ((= (ascii-lower-code (string-ref hay i)) first-code)
+              (let inner ((j 1))
+                (cond
+                  ((>= j nlen) #t)
+                  ((= (ascii-lower-code (string-ref hay (+ i j)))
+                      (char->integer (string-ref needle-lower j)))
+                   (inner (+ j 1)))
+                  (else (outer (+ i 1))))))
+             (else (outer (+ i 1))))))))))
+
+;; Zero-allocation raw-byte ASCII search over u8vector slice [0, hlen).
+(def (u8-lower (b : :fixnum)) => :fixnum
+  (if (and (>= b 65) (<= b 90)) (+ b 32) b))
+
+(def (u8vector-contains-ascii? (hay : :u8vector) (hlen : :fixnum) (needle : :u8vector))
+  (let ((nlen (u8vector-length needle)))
+    (cond
+      ((= nlen 0) #t)
+      ((> nlen hlen) #f)
+      (else
+       (let ((first (u8vector-ref needle 0))
+             (limit (- hlen nlen)))
+         (let outer ((i 0))
+           (cond
+             ((> i limit) #f)
+             ((= (u8vector-ref hay i) first)
+              (let inner ((j 1))
+                (cond
+                  ((>= j nlen) #t)
+                  ((= (u8vector-ref hay (+ i j)) (u8vector-ref needle j))
+                   (inner (+ j 1)))
+                  (else (outer (+ i 1))))))
+             (else (outer (+ i 1))))))))))
+
+(def (u8vector-ci-contains-ascii? (hay : :u8vector) (hlen : :fixnum) (needle-lower : :u8vector))
+  (let ((nlen (u8vector-length needle-lower)))
+    (cond
+      ((= nlen 0) #t)
+      ((> nlen hlen) #f)
+      (else
+       (let ((first (u8vector-ref needle-lower 0))
+             (limit (- hlen nlen)))
+         (let outer ((i 0))
+           (cond
+             ((> i limit) #f)
+             ((= (u8-lower (u8vector-ref hay i)) first)
+              (let inner ((j 1))
+                (cond
+                  ((>= j nlen) #t)
+                  ((= (u8-lower (u8vector-ref hay (+ i j))) (u8vector-ref needle-lower j))
+                   (inner (+ j 1)))
+                  (else (outer (+ i 1))))))
+             (else (outer (+ i 1))))))))))
+
+;; Fast raw-byte line counter matching Python `len(text.splitlines())` without UTF-8 decode.
+(def (count-u8vector-lines (bytes : :u8vector))
+  (let ((n (u8vector-length bytes)))
+    (if (= n 0)
+      0
+      (let loop ((i 0) (lines 0) (saw-byte? #f))
+        (cond
+          ((>= i n)
+           (if saw-byte? (+ lines 1) lines))
+          ((= (u8vector-ref bytes i) 10)
+           (loop (+ i 1) (+ lines 1) #f))
+          (else
+           (loop (+ i 1) lines #t)))))))
+
 ;; Matches Python `len(text.splitlines())`: empty string -> 0; trailing `\n`
 ;; does not add an extra blank line.
-(def (count-source-lines (text : :string)) => :fixnum
+(def (count-source-lines (text : :string))
   (let ((n (string-length text)))
     (if (= n 0)
       0
@@ -65,7 +156,7 @@
           (else
            (loop (+ i 1) lines #t)))))))
 
-(def (split-lines-clean (text : :string)) => :list
+(def (split-lines-clean (text : :string))
   (let ((raw (string-split text #\newline)))
     (let ((cleaned (map (lambda (ln)
                           (let ((len (string-length ln)))
@@ -84,7 +175,7 @@
 ;; + pre-indexed O(1) literal / prefix / suffix glob-set compiler
 ;; ---------------------------------------------------------------------------
 
-(def (glob-match? (pattern : :string) (text : :string)) => :boolean
+(def (glob-match? (pattern : :string) (text : :string))
   (let ((plen (string-length pattern))
         (tlen (string-length text)))
     (let loop ((pi 0) (ti 0) (star-pi -1) (star-ti 0))
@@ -105,7 +196,7 @@
          (loop (+ star-pi 1) (+ star-ti 1) star-pi (+ star-ti 1)))
         (else #f)))))
 
-(def (string-has-wildcard? (s : :string)) => :boolean
+(def (string-has-wildcard? (s : :string))
   (let ((n (string-length s)))
     (let loop ((i 0))
       (cond
@@ -165,7 +256,7 @@
 (def (toml-ws? c) => :boolean
   (or (char=? c #\space) (char=? c #\tab) (char=? c #\newline) (char=? c #\return)))
 
-(def (toml-skip-ws-and-comments (s : :string) (pos : :fixnum) (skip-nl? : :boolean)) => :fixnum
+(def (toml-skip-ws-and-comments (s : :string) (pos : :fixnum) (skip-nl? : :boolean))
   (let ((n (string-length s)))
     (let loop ((i pos))
       (cond
@@ -396,7 +487,7 @@
 ;; Pure SemVer + Version/ABI extractors (zero regex; Scheme ABI via native read)
 ;; ---------------------------------------------------------------------------
 
-(def (canonical-uint-str? (s : :string)) => :boolean
+(def (canonical-uint-str? (s : :string))
   (let ((n (string-length s)))
     (and (> n 0)
          (or (and (= n 1) (char=? (string-ref s 0) #\0))
@@ -510,7 +601,7 @@
                (cons 'patterns (reverse patterns))
                (cons 'frozen-patterns (reverse frozen))))))))
 
-(def (audit-cargo-toml-license (rel-path : :string) (text : :string) (expected-license : :string)) => :list
+(def (audit-cargo-toml-license (rel-path : :string) (text : :string) (expected-license : :string))
   (let ((parsed
          (with-catch
            (lambda (err) (cons 'err (with-output-to-string (lambda () (display-exception err)))))
@@ -532,7 +623,7 @@
               (set! errors (cons (string-append rel-path ": package.license must equal '" expected-license "' or inherit from the workspace") errors)))))
         (reverse errors)))))
 
-(def (audit-pyproject-toml-license (rel-path : :string) (text : :string) (expected-license : :string)) => :list
+(def (audit-pyproject-toml-license (rel-path : :string) (text : :string) (expected-license : :string))
   (let ((parsed
          (with-catch
            (lambda (err) (cons 'err (with-output-to-string (lambda () (display-exception err)))))
@@ -549,7 +640,7 @@
             (set! errors (cons (string-append rel-path ": project.license-files must equal ['LICENSE']") errors))))
         (reverse errors)))))
 
-(def (audit-package-json-license (rel-path : :string) (text : :string) (expected-license : :string)) => :list
+(def (audit-package-json-license (rel-path : :string) (text : :string) (expected-license : :string))
   (let ((parsed
          (with-catch
            (lambda (err) (cons 'err (with-output-to-string (lambda () (display-exception err)))))
@@ -565,9 +656,30 @@
 ;; Pure Namespace & Lean Proof Pin evaluators (zero regex, zero literal legacy)
 ;; ---------------------------------------------------------------------------
 
+(def (string-find-pos (hay : :string) (needle : :string))
+  (let ((hlen (string-length hay))
+        (nlen (string-length needle)))
+    (cond
+      ((= nlen 0) 0)
+      ((> nlen hlen) #f)
+      (else
+       (let ((first (string-ref needle 0))
+             (limit (- hlen nlen)))
+         (let outer ((i 0))
+           (cond
+             ((> i limit) #f)
+             ((char=? (string-ref hay i) first)
+              (let inner ((j 1))
+                (cond
+                  ((>= j nlen) i)
+                  ((char=? (string-ref hay (+ i j)) (string-ref needle j))
+                   (inner (+ j 1)))
+                  (else (outer (+ i 1))))))
+             (else (outer (+ i 1))))))))))
+
 (def (extract-quoted-strings-after (text : :string) (marker : :string))
-  (let ((idx (string-contains text marker)))
-    (if (not idx)
+  (let ((idx (string-find-pos text marker)))
+    (if (not (fixnum? idx))
       '()
       (let* ((n (string-length text))
              (start (+ idx (string-length marker))))
@@ -579,7 +691,7 @@
                 (loop (cdr res) (cons (car res) acc)))
               (loop (+ i 1) acc))))))))
 
-(def (is-sha40? (s : :string)) => :boolean
+(def (is-sha40? (s : :string))
   (and (= (string-length s) 40)
        (every hex-ch? (string->list s))))
 
@@ -588,7 +700,7 @@
                             (expected-pkg : :string)
                             (expected-subdir : :string)
                             (lakefile-text : :string)
-                            (manifest-text : :string)) => :list
+                            (manifest-text : :string))
   (let* ((marker (string-append "require " expected-pkg " from git"))
          (qs (extract-quoted-strings-after lakefile-text marker)))
     (if (not (and (= (length qs) 2)
@@ -615,37 +727,40 @@
               '()
               (list "Yuanxu proof lock must match the published Core revision"))))))))
 
-(def (replace-all-substrings (s : :string) (old : :string) (new : :string)) => :string
+(def (replace-all-substrings (s : :string) (old : :string) (new : :string))
   (let ((olen (string-length old)))
     (if (= olen 0)
       s
       (let ((out (open-output-string)))
         (let loop ((cur s))
-          (let ((idx (string-contains cur old)))
-            (if (not idx)
+          (let ((idx (string-find-pos cur old)))
+            (if (not (fixnum? idx))
               (begin (display cur out) (get-output-string out))
               (begin
                 (display (substring cur 0 idx) out)
                 (display new out)
                 (loop (substring cur (+ idx olen) (string-length cur)))))))))))
 
-(def (contains-boundary-prefix? (text-down : :string) (needle-down : :string)) => :boolean
-  (let ((nlen (string-length needle-down))
-        (tlen (string-length text-down)))
-    (if (= nlen 0)
+(def (contains-boundary-prefix-ci? (text : :string) (needle-lower : :string))
+  (let ((nlen (string-length needle-lower))
+        (tlen (string-length text)))
+    (if (or (= nlen 0) (> nlen tlen))
       #f
-      (let loop ((start 0))
-        (if (> (+ start nlen) tlen)
-          #f
-          (let ((sub (substring text-down start tlen)))
-            (let ((rel-idx (string-contains sub needle-down)))
-              (if (not rel-idx)
-                #f
-                (let ((abs-idx (+ start rel-idx)))
-                  (if (or (= abs-idx 0)
-                          (not (ident-ch? (string-ref text-down (- abs-idx 1)))))
-                    #t
-                    (loop (+ abs-idx 1))))))))))))
+      (let ((first-code (char->integer (string-ref needle-lower 0)))
+            (limit (- tlen nlen)))
+        (let outer ((i 0))
+          (cond
+            ((> i limit) #f)
+            ((and (= (ascii-lower-code (string-ref text i)) first-code)
+                  (or (= i 0) (not (ident-ch? (string-ref text (- i 1))))))
+             (let inner ((j 1))
+               (cond
+                 ((>= j nlen) #t)
+                 ((= (ascii-lower-code (string-ref text (+ i j)))
+                     (char->integer (string-ref needle-lower j)))
+                  (inner (+ j 1)))
+                 (else (outer (+ i 1))))))
+            (else (outer (+ i 1)))))))))
 
 (def (build-obsolete-identity-matcher config)
   (let* ((stems (if (.slot? config 'obsolete-product-stem) (.ref config 'obsolete-product-stem) '()))
@@ -660,17 +775,38 @@
             '()))
          (mod-needle (string-downcase (apply string-append mod-parts)))
          (allowed-ref (string-downcase (apply string-append ref-parts))))
+    (def (raw-hit? s)
+      (or (and (not (string-empty? stem-a))
+               (string-ci-contains-ascii? s stem-a)
+               (any (lambda (needle) (string-ci-contains-ascii? s needle)) product-needles))
+          (and (not (string-empty? mod-needle))
+               (contains-boundary-prefix-ci? s mod-needle))))
     (lambda (raw-line)
-      (let* ((down (string-downcase raw-line))
-             (scrubbed (if (not (string-empty? allowed-ref))
-                         (replace-all-substrings down allowed-ref "existing-pr-ref")
-                         down)))
-        (if (or (any (lambda (needle) (string-contains scrubbed needle)) product-needles)
-                (and (not (string-empty? mod-needle))
-                     (contains-boundary-prefix? scrubbed mod-needle)))
-          #t #f)))))
+      ;; Zero-allocation fast path: skip downcase & allowed-ref scrub unless raw candidate hits
+      (if (not (raw-hit? raw-line))
+        #f
+        (if (or (string-empty? allowed-ref)
+                (not (string-ci-contains-ascii? raw-line allowed-ref)))
+          #t
+          (let ((scrubbed (replace-all-substrings (string-downcase raw-line) allowed-ref "existing-pr-ref")))
+            (if (raw-hit? scrubbed) #t #f)))))))
 
-(def (dated-qualification-part? (part : :string)) => :boolean
+;; Fast raw-byte pre-filter: returns #f only when the file bytes are guaranteed
+;; to contain ZERO obsolete product stems and ZERO obsolete module prefixes
+;; (zero UTF-8 decoding on clean files).
+(def (build-obsolete-identity-u8-fast-check config)
+  (let* ((stems (if (.slot? config 'obsolete-product-stem) (.ref config 'obsolete-product-stem) '()))
+         (mod-parts (if (.slot? config 'obsolete-module-prefix-parts) (.ref config 'obsolete-module-prefix-parts) '()))
+         (stem-a (if (pair? stems) (string->utf8 (string-downcase (car stems))) #u8()))
+         (mod-b (string->utf8 (string-downcase (apply string-append mod-parts)))))
+    (lambda (bytes)
+      (let ((len (u8vector-length bytes)))
+        (or (and (> (u8vector-length stem-a) 0)
+                 (u8vector-ci-contains-ascii? bytes len stem-a))
+            (and (> (u8vector-length mod-b) 0)
+                 (u8vector-ci-contains-ascii? bytes len mod-b)))))))
+
+(def (dated-qualification-part? (part : :string))
   (let ((n (string-length part)))
     (and (>= n 10)
          (char=? (string-ref part 0) #\2)
@@ -699,13 +835,15 @@
 (def (audit-namespace-path-and-text (rel-path : :string)
                                     text-or-false
                                     matcher
-                                    (evidence-suffixes : :list)) => :list
+                                    (evidence-suffixes : :list))
   (if (namespace-evidence-path? rel-path evidence-suffixes)
     '()
     (let ((errs (if (matcher rel-path)
                   (list (string-append rel-path ": obsolete source path"))
                   '())))
-      (if (not (string? text-or-false))
+      ;; Whole-file fast path: avoid splitting into lines when entire file has zero hits
+      (if (or (not (string? text-or-false))
+              (not (matcher text-or-false)))
         errs
         (let loop ((lines (split-lines-clean text-or-false)) (lineno 1) (acc (reverse errs)))
           (if (null? lines)

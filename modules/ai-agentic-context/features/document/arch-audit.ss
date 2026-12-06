@@ -19,13 +19,13 @@
         config->user-path-needles
         config->module-leak-needles)
 
-(def (config->user-path-needles config) => :list
+(def (config->user-path-needles config)
   (map (lambda (r) (string-append "/" r "/"))
        (if (.slot? config 'forbidden-user-path-roots)
          (.ref config 'forbidden-user-path-roots)
          '())))
 
-(def (config->module-leak-needles config) => :list
+(def (config->module-leak-needles config)
   (append (map (lambda (r) (string-append r "/"))
                (if (.slot? config 'forbidden-ui-leak-roots)
                  (.ref config 'forbidden-ui-leak-roots)
@@ -39,7 +39,7 @@
 (def (org-arch-audit-text-leaks (rel-path : :string)
                                 (source-text : :string)
                                 (forbidden-substrings : :list)
-                                (tag : :string)) => :list
+                                (tag : :string))
   (if (null? forbidden-substrings)
     '()
     (let ((lines (string-split source-text #\newline)))
@@ -73,7 +73,7 @@
 
 ;; Detect blueprint/progress tags in exported identifiers:
 ;; `AC<d><d>`, `Wave<d>`, `M<d>[-_]`, `P<d>[-_]`, `B<d>[-_]` at identifier boundary.
-(def (identifier-has-blueprint-tag? (name : :string)) => :boolean
+(def (identifier-has-blueprint-tag? (name : :string))
   (let ((n (string-length name)))
     (let loop ((i 0))
       (cond
@@ -104,11 +104,11 @@
          #t)
         (else (loop (+ i 1)))))))
 
-(def (quoted-form? form) => :boolean
+(def (quoted-form? form)
   (and (pair? form)
        (memq (car form) '(quote quasiquote))))
 
-(def (silent-swallow-form? form) => :boolean
+(def (silent-swallow-form? form)
   (and (pair? form)
        (eq? (car form) 'with-catch)
        (pair? (cdr form))
@@ -127,7 +127,7 @@
                     (eq? ret #t)
                     (equal? ret '(quote ()))))))))
 
-(def (empty-interface-facade-form? form) => :boolean
+(def (empty-interface-facade-form? form)
   (cond
     ((not (pair? form)) #f)
     ((and (eq? (car form) 'exports:)
@@ -144,7 +144,7 @@
      (or (empty-interface-facade-form? (car form))
          (empty-interface-facade-form? (cdr form))))))
 
-(def (import-spec-references-self-objects? spec (self-abs-sym : :symbol)) => :boolean
+(def (import-spec-references-self-objects? spec (self-abs-sym : :symbol))
   (cond
     ((string? spec)
      (or (string=? spec "objects.ss")
@@ -335,7 +335,7 @@
 (def (org-arch-audit-module-readme (mod-rel : :string)
                                    (iface-source : :string)
                                    readme-source
-                                   config) => :list
+                                   config)
   (let* ((mods-root (.ref config 'modules-root))
          (owner-repo (.ref config 'owner-repo))
          (owner-repo-str (symbol->string owner-repo))

@@ -8,7 +8,7 @@
 # Run repository license, version, namespace, Scheme/ORG modularity gates (pure Scheme `Profiles/repo-contracts`), and remaining automation unit tests.
 [group('ci')]
 ci-contracts:
-    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/repo-contracts-audit.ss --all
+    @if [ -x "{{ agentic_ai_lab_gerbil_path }}/bin/repo-contracts-audit" ]; then GAMBOPT="max-heap=2G,debug=q" timeout --foreground --signal=TERM --kill-after=5s 120s "{{ agentic_ai_lab_gerbil_path }}/bin/repo-contracts-audit" --all; else GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/repo-contracts-audit.ss --all; fi
     python3 -m unittest discover -s packages/automation/tests -p 'test_*.py'
 
 # Install/verify Gerbil runtime dependencies, rebuild vendored Core, and link Lab.

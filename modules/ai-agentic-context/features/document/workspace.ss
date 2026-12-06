@@ -17,7 +17,8 @@
         (only-in :std/string/misc string-prefix? string-suffix? string-contains string-trim)
         "func.ss"
         "readme-projector.ss"
-        "arch-audit.ss")
+        "arch-audit.ss"
+        "repo-contracts.ss")
 
 (export org-doc-validate-repo-workspace
         org-doc-validate-governance-workspace
@@ -58,7 +59,7 @@
                      rel-root seg kind))
             (loop (cdr rest) next)))))))
 
-(def (any-segment-escape? segs) => :boolean
+(def (any-segment-escape? segs)
   (cond
     ((null? segs) #f)
     ((or (string=? (car segs) "..") (string=? (car segs) ".")) #t)
@@ -272,7 +273,7 @@
                (loop (cdr rest) (cons (cons rel full) acc)))
               (else (loop (cdr rest) acc)))))))))
 
-(def (discover-primary-module-rels (workspace-root : :string) (modules-root : :string)) => :list
+(def (discover-primary-module-rels (workspace-root : :string) (modules-root : :string))
   (let* ((mods-dir (verify-confined-root-dir! workspace-root modules-root))
          (children (list-sort string<? (directory-files mods-dir))))
     (let loop ((rest children) (acc '()))
@@ -294,20 +295,20 @@
                           ifaces)))
                (loop (cdr rest) (append (reverse sub-rels) acc))))))))))
 
-(def (read-scheme-forms-file (abs-path : :string)) => :list
+(def (read-scheme-forms-file (abs-path : :string))
   (scheme-source->forms (call-with-input-file abs-path read-all-as-string)))
 
-(def (extract-domain-reference-tail (readme-path : :string)) => :string
+(def (extract-domain-reference-tail (readme-path : :string))
   (if (not (confined-regular? readme-path))
     ""
     (let* ((text (call-with-input-file readme-path read-all-as-string))
-           (idx (string-contains text "\n* Domain Reference\n")))
-      (if idx
+           (idx (string-find-pos text "\n* Domain Reference\n")))
+      (if (fixnum? idx)
         (substring text (+ idx 1) (string-length text))
         ""))))
 
 (def (collect-workspace-module-entries (workspace-root : :string) (modules-root : :string)
-                                       (package-prefix : :string) (mod-rel : :string)) => :list
+                                       (package-prefix : :string) (mod-rel : :string))
   (let* ((mod-dir (path-expand (string-append modules-root "/" mod-rel) workspace-root))
          (canonical '("types.ss" "config.ss" "objects.ss" "func.ss" "syntax.ss" "exports.ss" "interface.ss"))
          (all-ss (walk-confined-matching mod-dir "" (lambda (fn) (string-suffix? ".ss" fn))))
@@ -329,14 +330,14 @@
                   (loop (cdr imps) acc)))))))
     (append base-entries extra-entries)))
 
-(def (collect-workspace-owner-tests (workspace-root : :string) (mod-rel : :string)) => :list
+(def (collect-workspace-owner-tests (workspace-root : :string) (mod-rel : :string))
   (let* ((rel-base (if (string-prefix? "c-abi/" mod-rel)
                      (string-append "t/yanxu/CAbi/" (substring mod-rel 6 (string-length mod-rel)))
                      (string-append "t/yanxu/modules/" mod-rel)))
          (abs-dir (path-expand rel-base workspace-root)))
     (map car (walk-confined-matching abs-dir rel-base (lambda (fn) (string-suffix? "-test.ss" fn))))))
 
-(def (render-workspace-module-readme config (workspace-root : :string) (mod-rel : :string)) => :string
+(def (render-workspace-module-readme config (workspace-root : :string) (mod-rel : :string))
   (let* ((owner-repo (symbol->string (.ref config 'owner-repo)))
          (modules-root (if (.slot? config 'modules-root) (.ref config 'modules-root) "modules"))
          (init-mod (.ref config 'init-module-path))
@@ -405,13 +406,13 @@
 ;; Confined workspace Gate 2 module architecture audit (pure Scheme + Orgize)
 ;; ---------------------------------------------------------------------------
 
-(def (rel-dirname (rel : :string)) => :string
+(def (rel-dirname (rel : :string))
   (let ((parts (string-split rel #\/)))
     (if (or (null? parts) (null? (cdr parts)))
       ""
       (string-join (reverse (cdr (reverse parts))) "/"))))
 
-(def (rel-basename (rel : :string)) => :string
+(def (rel-basename (rel : :string))
   (let ((parts (string-split rel #\/)))
     (if (null? parts) "" (car (reverse parts)))))
 

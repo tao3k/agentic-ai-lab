@@ -4,20 +4,25 @@
 
 ;;; Thin heap-fenced Scheme CLI entrypoint for `just project-module-readmes`
 ;;; and `just check-module-readmes`.
-;;; Loads the project's own Real-Case Profile `Profiles/module-readme` through
-;;; Yuanxu's official `yuanxu-load-modules` loader; zero hardcoded project data.
+;;; Decodes `user-interface/profiles/module-readme/module-readme.json` via
+;;; `json-proto-at` + compiled `ModuleReadmeScope.`.
 
-(import (only-in :clan/poo/object .get .ref)
-        (only-in :tao3k/yuanxu/module-system/interface yuanxu-load-modules))
+(import (only-in :clan/poo/object .cc .get .ref)
+        (only-in :tao3k/yuanxu/modules/json-schema/json-proto json-proto-at)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/types
+                 ModuleReadmeProjectorConfigContract)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/objects
+                 ModuleReadmeScope.))
 
 (export main)
 
 (def (main . args)
   (let* ((mode (if (pair? args) (car args) "--check"))
          (workspace (path-normalize "."))
-         (init-path (path-expand "dev/durable/org-doc-audit-init.ss" workspace))
-         (view (yuanxu-load-modules init-path))
-         (scope (.get view modules Profiles module-readme)))
+         (cfg (json-proto-at ModuleReadmeProjectorConfigContract
+                             "user-interface/profiles/module-readme/module-readme.json"
+                             workspace))
+         (scope (.cc ModuleReadmeScope. 'config cfg)))
     (cond
       ((string=? mode "--write")
        (let ((receipt ((.get scope project-workspace!) workspace)))

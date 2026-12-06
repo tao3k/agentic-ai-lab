@@ -66,6 +66,7 @@ jobs:
 
       - name: Validate repository contracts and modularity budgets via Scheme
         run: |
+          gerbil env just build-governance-tools
           gerbil env just ci-contracts
           gerbil env just check-module-architecture
           gerbil env just check-module-readmes

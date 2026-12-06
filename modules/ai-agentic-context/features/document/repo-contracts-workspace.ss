@@ -33,15 +33,10 @@
   (and (file-exists? p)
        (eq? (file-info-type (file-info p #f)) 'directory)))
 
-(def (read-utf8-prefix (abs-path : :string) (max-chars : :fixnum))
-  (with-catch
-    (lambda (_err) 'non-utf8)
-    (lambda ()
-      (call-with-input-file abs-path
-        (lambda (port)
-          (let ((buf (make-string max-chars)))
-            (let ((n (read-substring buf 0 max-chars port)))
-              (substring buf 0 n))))))))
+(def (read-bytes-prefix-into (abs-path : :string) (buf : :u8vector))
+  (call-with-input-file abs-path
+    (lambda (port)
+      (read-subu8vector buf 0 (u8vector-length buf) port))))
 
 (def (read-utf8-full (abs-path : :string))
   (with-catch
@@ -49,7 +44,7 @@
     (lambda ()
       (call-with-input-file abs-path read-all-as-string))))
 
-(def (run-git-lines (workspace-root : :string) (args : :list)) => :list
+(def (run-git-lines (workspace-root : :string) (args : :list))
   (let ((out (run-process (cons "git" args)
                           directory: workspace-root
                           coprocess: read-all-as-string)))
@@ -62,8 +57,8 @@
          (submodule-revs (make-hash-table)))
     (for-each
      (lambda (ln)
-       (let ((tab-idx (string-contains ln "\t")))
-         (when tab-idx
+       (let ((tab-idx (string-find-pos ln "\t")))
+         (when (fixnum? tab-idx)
            (let* ((meta (substring ln 0 tab-idx))
                   (path (substring ln (+ tab-idx 1) (string-length ln)))
                   (parts (filter (lambda (s) (not (string-empty? s)))
@@ -93,7 +88,7 @@
              (cons 'submodules sub-list)
              (cons 'submodule-revs submodule-revs))))))
 
-(def (path-basename-local (rel : :string)) => :string
+(def (path-basename-local (rel : :string))
   (let ((parts (string-split rel #\/)))
     (if (null? parts) "" (car (reverse parts)))))
 
@@ -102,7 +97,7 @@
     (or (string-suffix? ".log" base)
         (if (string-contains base ".log.") #t #f))))
 
-(def (u8vector-equal? a b) => :boolean
+(def (u8vector-equal? a b)
   (and (u8vector? a) (u8vector? b)
        (= (u8vector-length a) (u8vector-length b))
        (let loop ((i 0) (n (u8vector-length a)))
@@ -146,15 +141,17 @@
                                                 copyright expr '())))
                 (for-each add-err! (.ref res 'errors))
                 (.ref res 'patterns))))
-           (annotated-match? (compile-glob-set-matcher patterns)))
+           (annotated-match? (compile-glob-set-matcher patterns))
+           (license-tag-bytes (string->utf8 license-tag))
+           (copyright-tag-bytes (string->utf8 copyright-tag))
+           (hdr-buf (make-u8vector 8192)))
       (for-each
        (lambda (rel)
          (unless (annotated-match? rel)
            (let* ((abs (path-expand rel norm-root))
-                  (hdr (read-utf8-prefix abs 8192))
-                  (inline? (and (string? hdr)
-                                (string-contains hdr license-tag)
-                                (string-contains hdr copyright-tag))))
+                  (n (read-bytes-prefix-into abs hdr-buf))
+                  (inline? (and (u8vector-contains-ascii? hdr-buf n license-tag-bytes)
+                                (u8vector-contains-ascii? hdr-buf n copyright-tag-bytes))))
              (unless inline?
                (add-err! (string-append rel ": missing SPDX header or REUSE annotation"))))))
        files))
@@ -351,21 +348,27 @@
          (files (.ref snap 'files))
          (sub-revs (.ref snap 'submodule-revs))
          (matcher (build-obsolete-identity-matcher config))
+         (u8-fast-check (build-obsolete-identity-u8-fast-check config))
          (ev-sfxs (.ref config 'namespace-evidence-suffixes))
          (src-sfxs (.ref config 'namespace-source-suffixes))
          (src-names (.ref config 'namespace-source-filenames))
          (errors '()))
     (for-each
      (lambda (rel)
-       (let* ((base (path-basename-local rel))
-              (scan-body? (or (member base src-names)
-                              (any (lambda (sfx) (string-suffix? sfx rel)) src-sfxs)))
-              (body (if (and scan-body? (not (namespace-evidence-path? rel ev-sfxs)))
-                      (let ((r (read-utf8-full (path-expand rel norm-root))))
-                        (if (string? r) r #f))
-                      #f))
-              (errs (audit-namespace-path-and-text rel body matcher ev-sfxs)))
-         (for-each (lambda (e) (set! errors (cons e errors))) errs)))
+       (unless (namespace-evidence-path? rel ev-sfxs)
+         (let* ((base (path-basename-local rel))
+                (scan-body? (or (member base src-names)
+                                (any (lambda (sfx) (string-suffix? sfx rel)) src-sfxs)))
+                (body (if scan-body?
+                        (let ((raw-bytes (call-with-input-file (path-expand rel norm-root) read-all-as-u8vector)))
+                          ;; Zero UTF-8 decode when raw bytes contain neither obsolete stem nor prefix
+                          (if (u8-fast-check raw-bytes)
+                            (let ((r (read-utf8-full (path-expand rel norm-root))))
+                              (if (string? r) r #f))
+                            #f))
+                        #f))
+                (errs (audit-namespace-path-and-text rel body matcher ev-sfxs)))
+           (for-each (lambda (e) (set! errors (cons e errors))) errs))))
      files)
     ;; Lean proof pin matches Core gitlink
     (let* ((core-sub (.ref config 'proof-pin-submodule))
@@ -399,7 +402,7 @@
 ;; 4 & 5. Scheme (.ss) & Org (.org) Line-Modularity Audits
 ;; ---------------------------------------------------------------------------
 
-(def (walk-confined-by-suffix (workspace-root : :string) (roots : :list) (suffix : :string)) => :list
+(def (walk-confined-by-suffix (workspace-root : :string) (roots : :list) (suffix : :string))
   (let ((found '()))
     (def (walk-dir abs-dir rel-dir)
       (when (confined-directory? abs-dir)
@@ -435,7 +438,7 @@
      (lambda (entry)
        (let* ((rel (car entry))
               (abs (cdr entry))
-              (lc (count-source-lines (call-with-input-file abs read-all-as-string))))
+              (lc (count-u8vector-lines (call-with-input-file abs read-all-as-u8vector))))
          (when (> lc threshold)
            (set! oversized (cons (cons rel lc) oversized)))))
      files)
@@ -479,7 +482,7 @@
      (lambda (entry)
        (let* ((rel (car entry))
               (abs (cdr entry))
-              (lc (count-source-lines (call-with-input-file abs read-all-as-string))))
+              (lc (count-u8vector-lines (call-with-input-file abs read-all-as-u8vector))))
          (when (> lc threshold)
            (let ((is-frozen? (or (string-prefix? "t/qualification/" rel)
                                  (any (lambda (pat) (glob-match? pat rel)) frozen-pats))))

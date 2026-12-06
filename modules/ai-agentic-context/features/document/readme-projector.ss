@@ -13,7 +13,8 @@
         (only-in :orgize/languages/org/modules/org-edit/emit
                  format-org-property-drawer
                  make-org-section-spec
-                 format-org-section))
+                 format-org-section)
+        "scheme-reader.ss")
 
 (export scheme-source->forms
         scheme-forms-extract-surface
@@ -21,16 +22,8 @@
         project-module-readme-org)
 
 ;; ---------------------------------------------------------------------------
-;; Pure homoiconic Scheme reader & formatting helpers
+;; Pure formatting helpers (`scheme-source->forms` imported from scheme-reader.ss)
 ;; ---------------------------------------------------------------------------
-
-(def (scheme-source->forms (source-text : :string)) => :list
-  (let ((port (open-input-string source-text)))
-    (let loop ((acc '()))
-      (let ((form (read port)))
-        (if (eof-object? form)
-          (reverse acc)
-          (loop (cons form acc)))))))
 
 (def (truncate-str (s : :string) (max-len : :fixnum)) => :string
   (if (<= (string-length s) max-len)
@@ -58,7 +51,7 @@
 ;; S-expression extractors: `using`, `def`, `.def`, `Record`, `define-type`, macros
 ;; ---------------------------------------------------------------------------
 
-(def (extract-using-types (body : :list)) => :list
+(def (extract-using-types (body : :list))
   (let loop ((rest body) (acc '()))
     (if (null? rest)
       acc
@@ -77,7 +70,7 @@
             (loop (cdr rest) (append found acc)))
           (loop (cdr rest) acc))))))
 
-(def (fmt-param param using-types) => :string
+(def (fmt-param param using-types)
   (cond
     ((symbol? param)
      (let ((hit (assq param using-types)))
@@ -86,7 +79,7 @@
          (symbol->string param))))
     (else (fmt-sexpr param 55))))
 
-(def (fmt-params-list params using-types) => :string
+(def (fmt-params-list params using-types)
   (let loop ((rest params) (acc '()))
     (cond
       ((null? rest)
@@ -101,7 +94,7 @@
       (else
        (loop (cdr rest) (cons (fmt-param (car rest) using-types) acc))))))
 
-(def (fmt-def-signature form) => :string
+(def (fmt-def-signature form)
   (let* ((head (cadr form))
          (params (cdr head))
          (tail (cddr form)))
@@ -112,7 +105,7 @@
       (let ((using-types (extract-using-types tail)))
         (fmt-params-list params using-types)))))
 
-(def (extract-oop-slots expr) => :list
+(def (extract-oop-slots expr)
   (cond
     ((and (pair? expr) (eq? (car expr) '.o))
      (let loop ((rest (cdr expr)) (acc '()))
@@ -160,7 +153,7 @@
             (caddar rest))
            (else (loop (cdr rest)))))))
 
-(def (parse-record-fields record-expr) => :list
+(def (parse-record-fields record-expr)
   (let loop ((rest (cdr record-expr)) (acc '()))
     (if (and (pair? rest) (keyword? (car rest)) (pair? (cdr rest)))
       (let* ((fname (keyword->string (car rest)))
@@ -207,7 +200,7 @@
          (cons 'expands-to expands-to)
          (cons 'owner owner))))
 
-(def (fmt-slot-summary (pslots : :list)) => :string
+(def (fmt-slot-summary (pslots : :list))
   (if (null? pslots)
     "POO object"
     (let* ((names (map (lambda (p) (symbol->string (car p)))
@@ -450,7 +443,7 @@
                (cons 'core-exports-sym #f) (cons 'core-inherit #f)
                (cons 'core-slots '()) (cons 'extra-imports (reverse extra-imports)))))))
 
-(def (flatten-export-slots (slots : :list) sym-table (prefix "")) => :list
+(def (flatten-export-slots (slots : :list) sym-table (prefix ""))
   (let loop ((rest slots) (acc '()))
     (if (null? rest)
       (reverse acc)
@@ -505,7 +498,7 @@
   (let* ((parts (apply append (map (lambda (p) (string-split p #\-)) (string-split rel #\/)))))
     (string-join (map capitalize-token parts) " ")))
 
-(def (dedup-by-key (items : :list) (key-fn : :procedure)) => :list
+(def (dedup-by-key (items : :list) (key-fn : :procedure))
   (let ((seen (make-hash-table)))
     (let loop ((rest items) (acc '()))
       (if (null? rest)

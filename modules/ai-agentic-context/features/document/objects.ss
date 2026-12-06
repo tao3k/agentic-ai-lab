@@ -16,7 +16,8 @@
         "readme-projector.ss"
         "arch-audit.ss"
         "repo-contracts.ss"
-        "repo-contracts-workspace.ss")
+        "repo-contracts-workspace.ss"
+        "repo-contracts-objects.ss")
 
 (export BaseOrgDocumentContract.
         DocGovernanceScope.
@@ -113,37 +114,6 @@
   audit-module-readme:
   (lambda (mod-rel iface-source readme-source)
     (org-arch-audit-module-readme mod-rel iface-source readme-source admitted)))
-
-(.def (RepoContractsScope. @ [] config)
-  admitted: (validate RepoContractsConfigContract config)
-  preview:
-  (object<-alist
-   (list (cons 'license-expression (.ref admitted 'license-expression))
-         (cons 'version-file (.ref admitted 'version-file))
-         (cons 'scheme-max-lines (.ref admitted 'scheme-max-lines))
-         (cons 'org-max-lines (.ref admitted 'org-max-lines))
-         (cons 'toml-target-count (length (.ref admitted 'toml-version-targets)))
-         (cons 'json-target-count (length (.ref admitted 'json-version-targets)))))
-  audit-license:
-  (lambda (workspace-root)
-    (org-repo-audit-license-workspace admitted workspace-root))
-  audit-version:
-  (lambda (workspace-root)
-    (org-repo-audit-version-workspace admitted workspace-root))
-  audit-namespace:
-  (lambda (workspace-root)
-    (org-repo-audit-namespace-workspace admitted workspace-root))
-  audit-scheme-modularity:
-  (lambda (workspace-root . rest)
-    (let ((max-l (if (pair? rest) (car rest) #f)))
-      (org-repo-audit-scheme-modularity-workspace admitted workspace-root max-lines: max-l)))
-  audit-org-modularity:
-  (lambda (workspace-root . rest)
-    (let ((max-l (if (pair? rest) (car rest) #f)))
-      (org-repo-audit-org-modularity-workspace admitted workspace-root max-lines: max-l)))
-  audit-all:
-  (lambda (workspace-root)
-    (org-repo-audit-all-contracts-workspace admitted workspace-root)))
 
 (def ContextDocumentExports
   (object<-alist

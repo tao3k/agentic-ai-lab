@@ -3,19 +3,24 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 ;;; Thin heap-fenced Scheme CLI entrypoint for `just check-module-architecture`.
-;;; Loads the project's own Real-Case Profile `Profiles/module-architecture`
-;;; through Yuanxu's official `yuanxu-load-modules` loader; zero hardcoded data.
+;;; Decodes `user-interface/profiles/module-architecture/module-architecture.json`
+;;; via `json-proto-at` + compiled `ModuleArchitectureScope.`.
 
-(import (only-in :clan/poo/object .get .ref)
-        (only-in :tao3k/yuanxu/module-system/interface yuanxu-load-modules))
+(import (only-in :clan/poo/object .cc .get .ref)
+        (only-in :tao3k/yuanxu/modules/json-schema/json-proto json-proto-at)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/types
+                 ModuleArchitectureConfigContract)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/objects
+                 ModuleArchitectureScope.))
 
 (export main)
 
 (def (main . args)
   (let* ((workspace (path-normalize (if (pair? args) (car args) ".")))
-         (init-path (path-expand "dev/durable/org-doc-audit-init.ss" workspace))
-         (view (yuanxu-load-modules init-path))
-         (scope (.get view modules Profiles module-architecture))
+         (cfg (json-proto-at ModuleArchitectureConfigContract
+                             "user-interface/profiles/module-architecture/module-architecture.json"
+                             workspace))
+         (scope (.cc ModuleArchitectureScope. 'config cfg))
          (receipt ((.get scope audit-workspace) workspace)))
     (displayln "GATE-2-MODULE-ARCHITECTURE: scanned_files=" (.ref receipt 'scanned-files)
                " procedures=" (.ref receipt 'procedures)

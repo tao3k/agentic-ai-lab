@@ -28,7 +28,7 @@ check-governance-model:
 # Validate the repository and published-package license contract via pure Scheme (`Profiles/repo-contracts`).
 [group('check')]
 check-license-contract:
-    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/repo-contracts-audit.ss --license
+    @if [ -x "{{ agentic_ai_lab_gerbil_path }}/bin/repo-contracts-audit" ]; then GAMBOPT="max-heap=2G,debug=q" timeout --foreground --signal=TERM --kill-after=5s 120s "{{ agentic_ai_lab_gerbil_path }}/bin/repo-contracts-audit" --license; else GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/repo-contracts-audit.ss --license; fi
 
 # Gate 2: enforce RFC 169 source-role purity and Library-vs-UI isolation invariants via pure Scheme AST + Orgize.
 [group('check')]
@@ -38,22 +38,22 @@ check-module-architecture:
 # Validate every first-party manifest and Runtime ABI projection against VERSION via pure Scheme (`Profiles/repo-contracts`).
 [group('check')]
 check-version-contract:
-    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/repo-contracts-audit.ss --version
+    @if [ -x "{{ agentic_ai_lab_gerbil_path }}/bin/repo-contracts-audit" ]; then GAMBOPT="max-heap=2G,debug=q" timeout --foreground --signal=TERM --kill-after=5s 120s "{{ agentic_ai_lab_gerbil_path }}/bin/repo-contracts-audit" --version; else GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/repo-contracts-audit.ss --version; fi
 
 # Validate obsolete product identity exclusion and Lean Core gitlink proof pin via pure Scheme (`Profiles/repo-contracts`).
 [group('check')]
 check-namespace-contract:
-    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/repo-contracts-audit.ss --namespace
+    @if [ -x "{{ agentic_ai_lab_gerbil_path }}/bin/repo-contracts-audit" ]; then GAMBOPT="max-heap=2G,debug=q" timeout --foreground --signal=TERM --kill-after=5s 120s "{{ agentic_ai_lab_gerbil_path }}/bin/repo-contracts-audit" --namespace; else GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/repo-contracts-audit.ss --namespace; fi
 
 # Enforce the repository Scheme (`.ss`) modularity budget (<=1000 lines) via pure Scheme (`Profiles/repo-contracts`).
 [group('check')]
 check-scheme-modularity threshold="1000":
-    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/repo-contracts-audit.ss --scheme-modularity "{{ threshold }}"
+    @if [ -x "{{ agentic_ai_lab_gerbil_path }}/bin/repo-contracts-audit" ]; then GAMBOPT="max-heap=2G,debug=q" timeout --foreground --signal=TERM --kill-after=5s 120s "{{ agentic_ai_lab_gerbil_path }}/bin/repo-contracts-audit" --scheme-modularity "{{ threshold }}"; else GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/repo-contracts-audit.ss --scheme-modularity "{{ threshold }}"; fi
 
 # Enforce the repository ORG modularity budget (<=1000 lines; frozen REUSE paths exempt) via pure Scheme (`Profiles/repo-contracts`).
 [group('check')]
 check-org-modularity threshold="1000":
-    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/repo-contracts-audit.ss --org-modularity "{{ threshold }}"
+    @if [ -x "{{ agentic_ai_lab_gerbil_path }}/bin/repo-contracts-audit" ]; then GAMBOPT="max-heap=2G,debug=q" timeout --foreground --signal=TERM --kill-after=5s 120s "{{ agentic_ai_lab_gerbil_path }}/bin/repo-contracts-audit" --org-modularity "{{ threshold }}"; else GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/repo-contracts-audit.ss --org-modularity "{{ threshold }}"; fi
 
 # Generate an ASCENT competing-branch modularization plan (read-only) for one oversized ORG document.
 [group('check')]

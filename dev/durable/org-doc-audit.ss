@@ -3,13 +3,17 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 ;;; Heap-fenced CLI entrypoint for multi-repo Org document governance auditing.
-;;; Loads `Profiles/document` through Yuanxu's official `yuanxu-load-modules`
-;;; loader and emits a compact structured summary without mutating any document.
+;;; Decodes `user-interface/profiles/document/document.json` via `json-proto-at`
+;;; + compiled `DocGovernanceScope.` and emits a compact structured summary.
 
-(import (only-in :clan/poo/object .get .ref)
+(import (only-in :clan/poo/object .cc .get .ref)
         (only-in :std/list/list filter take)
         (only-in :std/string/misc string-prefix?)
-        (only-in :tao3k/yuanxu/module-system/interface yuanxu-load-modules))
+        (only-in :tao3k/yuanxu/modules/json-schema/json-proto json-proto-at)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/types
+                 OrgDocGovernanceConfigContract)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/objects
+                 DocGovernanceScope.))
 
 (export main)
 
@@ -70,12 +74,11 @@
   (let* ((workspace (if (and (pair? args) (not (string-empty? (car args))))
                       (car args)
                       "."))
-         (init-path
-          (if (string=? workspace ".")
-            (path-expand "dev/durable/org-doc-audit-init.ss" (path-normalize "."))
-            (path-expand "init.ss" (path-normalize workspace))))
-         (view (yuanxu-load-modules init-path))
-         (doc-scope (.get view modules Profiles document))
+         (norm-ws (path-normalize workspace))
+         (cfg (json-proto-at OrgDocGovernanceConfigContract
+                             "user-interface/profiles/document/document.json"
+                             norm-ws))
+         (doc-scope (.cc DocGovernanceScope. 'config cfg))
          (receipt ((.get doc-scope validate-workspace) workspace)))
     (displayln "ORG-DOC-AUDIT-START workspace=" (.ref receipt 'workspace-root)
                " repos=" (.ref receipt 'repo-order)

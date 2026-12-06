@@ -5,10 +5,15 @@
 ;;; Thin heap-fenced Scheme CLI entrypoint for repository-level contracts
 ;;; (`just ci-contracts`, `just check-license-contract`, `just check-version-contract`,
 ;;; `just check-namespace-contract`, `just check-scheme-modularity`, `just check-org-modularity`).
-;;; Loads `Profiles/repo-contracts` via Yuanxu's official `yuanxu-load-modules`.
+;;; Decodes `user-interface/profiles/repo-contracts/repo-contracts.json` directly
+;;; via `json-proto-at` + compiled `RepoContractsScope.` (zero Orgize import).
 
-(import (only-in :clan/poo/object .get .ref)
-        (only-in :tao3k/yuanxu/module-system/interface yuanxu-load-modules))
+(import (only-in :clan/poo/object .cc .get .ref)
+        (only-in :tao3k/yuanxu/modules/json-schema/json-proto json-proto-at)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/types
+                 RepoContractsConfigContract)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/repo-contracts-objects
+                 RepoContractsScope.))
 
 (export main)
 
@@ -62,9 +67,10 @@
   (let* ((cmd (if (pair? args) (car args) "--all"))
          (rest (if (pair? args) (cdr args) '()))
          (workspace (path-normalize "."))
-         (init-path (path-expand "dev/durable/org-doc-audit-init.ss" workspace))
-         (view (yuanxu-load-modules init-path))
-         (scope (.get view modules Profiles repo-contracts)))
+         (cfg (json-proto-at RepoContractsConfigContract
+                             "user-interface/profiles/repo-contracts/repo-contracts.json"
+                             workspace))
+         (scope (.cc RepoContractsScope. 'config cfg)))
     (cond
       ((string=? cmd "--all")
        (let ((r ((.get scope audit-all) workspace)))

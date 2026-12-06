@@ -67,11 +67,33 @@
 ;; Pure string / path utilities (zero regex, zero filesystem I/O)
 ;; ---------------------------------------------------------------------------
 
-(def (string-ci-contains? haystack needle) => :boolean
-  (if (and (string? haystack) (string? needle)
-           (> (string-length needle) 0)
-           (string-contains (string-downcase haystack) (string-downcase needle)))
-    #t #f))
+(def (ascii-lower-code-local (c : :char)) => :fixnum
+  (let ((n (char->integer c)))
+    (if (and (>= n 65) (<= n 90)) (+ n 32) n)))
+
+;; Zero-allocation ASCII case-insensitive substring search (no string-downcase copy).
+(def (string-ci-contains? haystack needle)
+  (if (not (and (string? haystack) (string? needle)))
+    #f
+    (let ((hlen (string-length haystack))
+          (nlen (string-length needle)))
+      (cond
+        ((or (= nlen 0) (> nlen hlen)) #f)
+        (else
+         (let ((first-code (ascii-lower-code-local (string-ref needle 0)))
+               (limit (- hlen nlen)))
+           (let outer ((i 0))
+             (cond
+               ((> i limit) #f)
+               ((= (ascii-lower-code-local (string-ref haystack i)) first-code)
+                (let inner ((j 1))
+                  (cond
+                    ((>= j nlen) #t)
+                    ((= (ascii-lower-code-local (string-ref haystack (+ i j)))
+                        (ascii-lower-code-local (string-ref needle j)))
+                     (inner (+ j 1)))
+                    (else (outer (+ i 1))))))
+               (else (outer (+ i 1)))))))))))
 
 (def (strip-trailing-slash (path : :string))
   (let ((n (string-length path)))
