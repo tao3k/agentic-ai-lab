@@ -17,8 +17,9 @@
                  org-element-query-relation org-element-query-target
                  org-element-clause-name org-element-clause-value
                  org-element-clause-match)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
+                 org-validate-parse!)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
-                 org-source-element-graph org-source-element-field
                  org-apply-edit org-extract-subtree
                  org-edit-set-todo org-edit-set-checkbox
                  org-edit-upsert-babel-results)
@@ -634,6 +635,6 @@
              (originSource (string-copy (.ref scratch-cut 'identity)))
              (originGeneration (.ref scratch-cut 'generation))
              (action-authorized? #f))
-        (org-source-element-graph targetOrg)
+        (org-validate-parse! targetOrg)
         (.o kind promotedPropertyId originSource originGeneration
             scratchOrg targetOrg promotedSubtree action-authorized?)))))

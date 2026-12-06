@@ -16,6 +16,11 @@
 (export utf8-slice-bytes
         org-prop-ref
         org-prop-ref-ci
+        org-validate-parse!
+        parse-todo-keyword-value
+        headline-first-token
+        find-stack-tag
+        join-body-spans
         org-scan-headlines
         org-scan-special-block-spans
         org-scan-src-blocks
@@ -659,3 +664,14 @@
                     rec))
                 (reverse nodes-pre-rev))))
       (values records by-id))))
+
+;;; ---------------------------------------------------------------------------
+;;; 6. Single-pass Full Projection Document Scanner
+;;;    (funs-org-elements-projection.ss, funs-org-repair.ss, funs-org-elements-gql.ss)
+;;; ---------------------------------------------------------------------------
+
+;;; Fail-closed Orgize native parser syntax check without materializing an
+;;; `OrgElementGraph`.
+(def (org-validate-parse! (org-text : :string)) => :boolean
+  (parse-org-native-events org-text)
+  #t)

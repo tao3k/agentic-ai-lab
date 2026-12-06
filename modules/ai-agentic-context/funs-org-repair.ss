@@ -7,10 +7,6 @@
         (only-in :std/error exception->string)
         (only-in :std/list/list every find filter-map append-map delete-duplicates/hash)
         (only-in :std/string/misc string-trim string-prefix? string-contains)
-        (only-in :orgize/languages/org/modules/org-elements/values
-                 org-element-graph-records)
-        (only-in :orgize/languages/org/modules/org-elements/query
-                 make-org-element-query-context org-element-property)
         (only-in :orgize/languages/org/modules/org-contract/source
                  org-source-contract-definitions)
         (only-in :orgize/languages/org/modules/org-contract/evaluation
@@ -22,8 +18,12 @@
                  org-contract-assertion-fix
                  org-contract-result-assertion-id
                  org-contract-result-passed?)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
+                 org-validate-parse!)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-projection-scan
+                 org-scan-projection-document)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
-                 org-source-element-graph org-source-element-field)
+                 org-source-element-graph)
         "types.ss" "prototypes.ss" "funs-org-properties.ss" "org-contract/elements.ss")
 (export agentic-ai-lab-ai-agentic-context-ast-auto-repair
         agentic-ai-lab-ai-agentic-context-repair-org)
@@ -114,55 +114,50 @@
 
 (def (recompute-all-cookies org-text fixes-box)
   (using (org-text : :string)
-    (let* ((bytes (string->utf8 org-text))
-         (view (org-source-element-graph org-text))
-         (records (list-sort (lambda (a b) (< (.ref a 'start) (.ref b 'start)))
-                             (org-element-graph-records view)))
-         (by-id (make-hash-table))
-         (cookies (filter (lambda (r) (equal? (.ref r 'kind) "statistics-cookie")) records))
-         (items (filter (lambda (r)
-                          (and (equal? (.ref r 'kind) "item")
-                               (org-source-element-field r "checkbox")))
-                        records)))
-    (for-each (lambda (r) (hash-put! by-id (.ref r 'id) r)) records)
-    (if (null? cookies)
-      org-text
-      ;; Patch from right to left so earlier byte offsets remain exact!
-      (foldl
-       (lambda (cookie current-text)
-         (let* ((hid (.ref cookie 'parent))
-                (owned-items
-                 (filter (lambda (it)
-                           (let loop ((pid (.ref it 'parent)))
-                             (and pid
-                                  (let (p (hash-get by-id pid))
-                                    (and p (if (member (.ref p 'kind) '("headline" "inlinetask"))
-                                             (= (.ref p 'id) hid)
-                                             (loop (.ref p 'parent))))))))
-                         items)))
-           (if (null? owned-items)
-             current-text
-             (let* ((total-cnt (length owned-items))
-                    (done-cnt
-                     (length (filter (lambda (it)
-                                       (let (cb (org-source-element-field it "checkbox"))
-                                         (or (equal? cb "X") (equal? cb "x"))))
-                                     owned-items)))
-                    (old-val (or (org-source-element-field cookie "value") ""))
-                    (new-val
-                     (if (string-contains old-val "%")
-                       (string-append "[" (number->string (quotient (* done-cnt 100) total-cnt)) "%]")
-                       (string-append "[" (number->string done-cnt) "/" (number->string total-cnt) "]"))))
-               (if (equal? old-val new-val)
+    (let* ((scanned (org-scan-projection-document org-text))
+           (cookies (.ref scanned 'cookies)))
+      (if (null? cookies)
+        org-text
+        (let ((items-by-headline (make-hash-table-eqv)))
+          (for-each
+           (lambda (it)
+             (let ((cb (.ref it 'checkbox))
+                   (hid (.ref it 'headline-id)))
+               (when (and cb hid)
+                 (hash-put! items-by-headline hid
+                            (cons cb (or (hash-get items-by-headline hid) '()))))))
+           (.ref scanned 'items))
+          ;; Patch from right to left so earlier byte offsets remain exact!
+          (foldl
+           (lambda (cookie current-text)
+             (let* ((hid (.ref cookie 'headline-id))
+                    (owned-cbs (or (hash-get items-by-headline hid) '())))
+               (if (null? owned-cbs)
                  current-text
-                 (let (cbytes (string->utf8 current-text))
-                   (set-box! fixes-box (cons 'recomputed-statistics-cookie (unbox fixes-box)))
-                   (string-append (utf8-slice cbytes 0 (.ref cookie 'start))
-                                  new-val
-                                  (utf8-slice cbytes (.ref cookie 'end)
-                                              (u8vector-length cbytes)))))))))
-       org-text
-       (reverse cookies))))))
+                 (let* ((total-cnt (length owned-cbs))
+                        (done-cnt
+                         (let loop ((rest owned-cbs) (acc 0))
+                           (if (null? rest)
+                             acc
+                             (let ((cb (car rest)))
+                               (loop (cdr rest)
+                                     (if (or (equal? cb "X") (equal? cb "x"))
+                                       (fx+ acc 1) acc))))))
+                        (old-val (or (.ref cookie 'value) ""))
+                        (new-val
+                         (if (string-contains old-val "%")
+                           (string-append "[" (number->string (quotient (* done-cnt 100) total-cnt)) "%]")
+                           (string-append "[" (number->string done-cnt) "/" (number->string total-cnt) "]"))))
+                   (if (equal? old-val new-val)
+                     current-text
+                     (let ((cbytes (string->utf8 current-text)))
+                       (set-box! fixes-box (cons 'recomputed-statistics-cookie (unbox fixes-box)))
+                       (string-append (utf8-slice cbytes 0 (.ref cookie 'start))
+                                      new-val
+                                      (utf8-slice cbytes (.ref cookie 'end)
+                                                  (u8vector-length cbytes)))))))))
+           org-text
+           (reverse cookies)))))))
 
 (def (agentic-ai-lab-ai-agentic-context-ast-auto-repair
       raw-org-text (defaults #f))
@@ -233,7 +228,7 @@
                (appliedFixes (delete-duplicates/hash (reverse (unbox fixes-box))))
                (repaired? (pair? appliedFixes))
                (kind 'agentic-ai-lab.ai-agentic-context.ast-auto-repair.v1))
-          (org-source-element-graph repairedOrg)
+          (org-validate-parse! repairedOrg)
           (.o kind repaired? appliedFixes repairedOrg))
         (let* ((line (car rest))
                (trimmed (string-trim line)))

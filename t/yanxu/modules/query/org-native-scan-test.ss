@@ -9,11 +9,14 @@
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
                  utf8-slice-bytes
                  org-prop-ref
+                 org-validate-parse!
                  org-scan-headlines
                  org-scan-special-block-spans
                  org-scan-src-blocks
                  org-scan-anchor-declaration
                  org-scan-descendant-tree)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-projection-scan
+                 org-scan-projection-document)
         (only-in :tao3k/agentic-ai-lab/modules/query/org-agenda
                  org-agenda-occurrences))
 
@@ -109,4 +112,72 @@
         (let ((links (filter (lambda (r) (equal? (.ref r 'kind) "link")) recs)))
           (check-equal? (length links) 1)
           (check-equal? (.ref (car links) 'link-path) "file:other.org::#c1")
-          (check (hash-get by-id (.ref (car links) 'parent)) => (hash-get by-id (.ref (car links) 'parent))))))))
+          (check (hash-get by-id (.ref (car links) 'parent)) => (hash-get by-id (.ref (car links) 'parent))))))
+
+    (yuanxu-test-case "org-scan-projection-document captures full rich Org document in one pass"
+      (let* ((rich
+              (string-append
+               ":PROPERTIES:\n:ID: root-0\n:GITOPS_PROJECT: proj-1\n:END:\n"
+               "#+TODO: TODO NEXT(n) | DONE(d)\n"
+               "* NEXT [#A] Alpha Task [1/2] :work:ATTACH:\n"
+               "SCHEDULED: <2026-06-01 Mon 09:30> DEADLINE: <2026-06-05 Fri>\n"
+               ":PROPERTIES:\n:ID: h-1\n:END:\n"
+               "- [X] Done item\n"
+               "- [ ] Open item\n"
+               "- Role :: Reviewer item\n"
+               "See [[id:h-2][Beta]] and [[attachment:fig.png][Fig]].\n"
+               "#+NAME: llm-1\n"
+               "#+BEGIN_SRC llm :model gemini :results raw drawer\n"
+               "Prompt body\n"
+               "#+END_SRC\n"
+               "#+RESULTS: llm-1\n"
+               ":RESULTS:\n"
+               "#+BEGIN_THINKING\n"
+               "Reasoning\n"
+               "#+END_THINKING\n"
+               "Answer\n"
+               ":END:\n"
+               "*************** TODO [#C] Inline Check :inl:\n"
+               "Body\n"
+               "*************** END\n"))
+             (doc (org-scan-projection-document rich))
+             (hs (.ref doc 'headlines))
+             (h1 (car hs))
+             (h2 (cadr hs))
+             (drs (.ref doc 'drawers-and-specials))
+             (its (.ref doc 'items))
+             (sbs (.ref doc 'src-blocks))
+             (lks (.ref doc 'links)))
+        (check-equal? (org-validate-parse! rich) #t)
+        (check-equal? (org-prop-ref (.ref doc 'root-props) "GITOPS_PROJECT") "proj-1")
+        (check-equal? (length hs) 2)
+        (check-equal? (.ref h1 'kind) "headline")
+        (check-equal? (.ref h1 'title) "Alpha Task [1/2]")
+        (check-equal? (.ref h1 'source-title) "NEXT [#A] Alpha Task [1/2] :work:ATTACH:")
+        (check-equal? (.ref h1 'todo-keyword) "NEXT")
+        (check-equal? (.ref h1 'todo-type) "todo")
+        (check-equal? (.ref h1 'priority) "A")
+        (check-equal? (.ref h1 'tags) '("work" "ATTACH"))
+        (check-equal? (.ref (.ref h1 'cookie) 'value) "[1/2]")
+        (check-equal? (.ref (.ref h1 'planning) 'keys) '("SCHEDULED" "DEADLINE"))
+        (check-equal? (.ref h2 'kind) "inlinetask")
+        (check-equal? (.ref h2 'level) 15)
+        (check-equal? (.ref h2 'priority) "C")
+        (check-equal? (.ref h2 'title) "Inline Check")
+        (check-equal? (.ref h2 'parent-headline-id) (.ref h1 'id))
+        (check-equal? (length (.ref doc 'cookies)) 1)
+        (check-equal? (length drs) 2)
+        (check-equal? (.ref (car drs) 'kind) "drawer")
+        (check-equal? (.ref (cadr drs) 'kind) "special-block")
+        (check-equal? (.ref (cadr drs) 'parent-kind) 'OrgDrawer)
+        (check-equal? (.ref (cadr drs) 'parent-id) (.ref (car drs) 'id))
+        (check-equal? (length its) 3)
+        (check-equal? (map (lambda (i) (.ref i 'checkbox)) its) '("X" " " #f))
+        (check-equal? (.ref (caddr its) 'tag) "Role ")
+        (check-equal? (length sbs) 1)
+        (check-equal? (.ref (car sbs) 'argument-keys) '("model" "results"))
+        (check-equal? (.ref (car sbs) 'argument-raws) '(":model gemini" ":results raw drawer"))
+        (check-equal? (.ref (car sbs) 'raw-body) "Prompt body\n")
+        (check-equal? (length lks) 2)
+        (check-equal? (.ref (car lks) 'path) "id:h-2")
+        (check-equal? (.ref (car lks) 'description) "Beta")))))
