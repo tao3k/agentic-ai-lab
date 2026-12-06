@@ -4,7 +4,57 @@
 
 ;;; Boundary: owns canonical release-assurance manifests and their content identity.
 ;;; Invariant: validation and digest construction use the same normalized manifest fields.
-(export #t)
+(export +agentic-ai-lab-release-assurance-manifest-schema+
+        +agentic-ai-lab-assurance-claim-kind+
+        +agentic-ai-lab-assurance-tcb-kind+
+        +agentic-ai-lab-assurance-evidence-reference-kind+
+        +agentic-ai-lab-assurance-gate-result-kind+
+        +agentic-ai-lab-assurance-abi-decision-kind+
+        agentic-ai-lab-assurance-claim?
+        agentic-ai-lab-assurance-claim-id
+        agentic-ai-lab-assurance-claim-level
+        agentic-ai-lab-assurance-claim-owner
+        agentic-ai-lab-assurance-claim-tcb
+        agentic-ai-lab-assurance-claim-evidence
+        agentic-ai-lab-assurance-claim-exclusions
+        agentic-ai-lab-assurance-claim-failure-state
+        agentic-ai-lab-assurance-tcb?
+        agentic-ai-lab-assurance-tcb-id
+        agentic-ai-lab-assurance-tcb-family
+        agentic-ai-lab-assurance-tcb-components
+        agentic-ai-lab-assurance-evidence-reference?
+        agentic-ai-lab-assurance-evidence-reference-id
+        agentic-ai-lab-assurance-evidence-reference-owner
+        agentic-ai-lab-assurance-evidence-reference-artifact
+        agentic-ai-lab-assurance-evidence-reference-digest
+        agentic-ai-lab-assurance-gate-result?
+        agentic-ai-lab-assurance-gate-result-id
+        agentic-ai-lab-assurance-gate-result-owner
+        agentic-ai-lab-assurance-gate-result-status
+        agentic-ai-lab-assurance-gate-result-evidence
+        agentic-ai-lab-assurance-abi-decision?
+        agentic-ai-lab-assurance-abi-decision-version
+        agentic-ai-lab-assurance-abi-decision-frozen?
+        agentic-ai-lab-assurance-abi-decision-review
+        agentic-ai-lab-release-assurance-manifest?
+        agentic-ai-lab-release-assurance-manifest-abi-decision
+        agentic-ai-lab-release-assurance-manifest-release-id
+        agentic-ai-lab-release-assurance-manifest-source-revision
+        agentic-ai-lab-release-assurance-manifest-host
+        agentic-ai-lab-release-assurance-manifest-toolchains
+        agentic-ai-lab-release-assurance-manifest-identities
+        agentic-ai-lab-release-assurance-manifest-tcbs
+        agentic-ai-lab-release-assurance-manifest-claims
+        agentic-ai-lab-release-assurance-manifest-gates
+        agentic-ai-lab-assurance-tcb
+        agentic-ai-lab-assurance-evidence-reference
+        agentic-ai-lab-assurance-claim
+        agentic-ai-lab-assurance-gate-result
+        agentic-ai-lab-assurance-abi-decision
+        agentic-ai-lab-release-assurance-manifest
+        agentic-ai-lab-release-assurance-manifest-normalize
+        agentic-ai-lab-release-assurance-manifest-validate
+        agentic-ai-lab-release-assurance-manifest-identity)
 
 (import (only-in :clan/poo/object .o .ref)
         (only-in :std/crypto/digest sha256)

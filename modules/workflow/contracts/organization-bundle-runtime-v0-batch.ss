@@ -4,7 +4,13 @@
 
 ;;; Boundary: encodes fixed-layout Runtime v0 batches from validated bundle events.
 ;;; Invariant: batching preserves canonical order and never changes event identity.
-(export #t)
+(export +agentic-ai-lab-runtime-v0-layout-version+
+        +agentic-ai-lab-runtime-v0-event-header-bytes+
+        agentic-ai-lab-runtime-v0-compact-id
+        agentic-ai-lab-runtime-v0-identity-entry
+        agentic-ai-lab-runtime-v0-identity-table
+        agentic-ai-lab-runtime-v0-event
+        agentic-ai-lab-runtime-v0-event->runtime-fields)
 
 (import (only-in :clan/poo/object .o .ref object? object<-alist)
         (only-in :std/list/list fold))

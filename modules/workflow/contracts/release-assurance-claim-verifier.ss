@@ -4,7 +4,10 @@
 
 ;;; Boundary: verifies release-assurance claims against manifest evidence.
 ;;; Invariant: verification can reject claims but never upgrades their assurance level.
-(export #t)
+(export +agentic-ai-lab-assurance-levels+
+        +agentic-ai-lab-assurance-tcb-families+
+        agentic-ai-lab-assurance-claim-verify
+        agentic-ai-lab-release-assurance-manifest-verify-claims)
 
 (import (only-in :clan/poo/object .o .ref)
         (only-in :tao3k/yuanxu/utilities/functional

@@ -10,8 +10,20 @@
         :clan/poo/object
         :tao3k/agentic-ai-lab/modules/sandbox/policy-support/projection-syntax)
 
-(export #t
-        (import: :clan/poo/object))
+(export (import: :clan/poo/object)
+        deny-network
+        allowlisted-network
+        runtime-volume-filesystem
+        runtime-volume-resources
+        readonly-project-workspace-filesystem
+        readonly-project-workspace-resources
+        readwrite-project-workspace-filesystem
+        readwrite-project-workspace-resources
+        sandbox-profile
+        profile-metadata-without
+        profile-derivation-path
+        profile-derivation-step
+        profile-derivation-metadata)
 
 (def (deny-network) => :list
   '(deny-by-default))

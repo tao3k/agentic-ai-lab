@@ -315,16 +315,31 @@
           (when (> swallow-cnt 0)
             (add-viol! (string-append "[Rule-4c:silent-exception-swallow] " rel-path
                                       " (count=" (number->string swallow-cnt) ")")))
-          ;; Rule 1e & 4e: zero wildcard `(export #t)` and zero blueprint tags in canonical role exports
+          ;; Rule 4e: zero blueprint tags in canonical role exports
           (let ((export-forms (filter (lambda (f) (and (pair? f) (eq? (car f) 'export))) forms)))
             (for-each
              (lambda (ef)
-               (when (memq #t (cdr ef))
-                 (add-viol! (string-append "[Rule-1e:canonical-wildcard-export] " rel-path)))
                (let ((syms (collect-export-symbols (cdr ef) '())))
                  (when (any (lambda (s) (identifier-has-blueprint-tag? (symbol->string s))) syms)
                    (add-viol! (string-append "[Rule-4e:blueprint-tag-in-export] " rel-path)))))
              export-forms)))
+        ;; Rule 1e: zero wildcard `(export #t)` in all non-exempt library files
+        (let* ((exempt-frags
+                (if (.slot? config 'wildcard-export-exempt-path-fragments)
+                  (.ref config 'wildcard-export-exempt-path-fragments)
+                  '()))
+               (exempt?
+                (any (lambda (frag) (and (string? frag)
+                                         (> (string-length frag) 0)
+                                         (string-contains rel-path frag)))
+                     exempt-frags)))
+          (unless exempt?
+            (let ((export-forms (filter (lambda (f) (and (pair? f) (eq? (car f) 'export))) forms)))
+              (for-each
+               (lambda (ef)
+                 (when (memq #t (cdr ef))
+                   (add-viol! (string-append "[Rule-1e:library-wildcard-export] " rel-path))))
+               export-forms))))
         (object<-alist
          (list (cons 'rel-path rel-path)
                (cons 'procedure-count def-fn)

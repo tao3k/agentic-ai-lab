@@ -8,7 +8,24 @@
         :tao3k/agentic-ai-lab/modules/governance/policy/protocol-person-promotion
         :tao3k/agentic-ai-lab/modules/workflow/contracts/runtime-v0-abi-schema)
 
-(export #t)
+(export +agentic-ai-lab-runtime-language-promotion-request-schema+
+        +agentic-ai-lab-runtime-language-promotion-receipt-schema+
+        +agentic-ai-lab-runtime-language-promotion-required-capabilities+
+        +agentic-ai-lab-runtime-language-promotion-outcomes+
+        agentic-ai-lab-runtime-language-promotion-idempotency-key
+        agentic-ai-lab-runtime-language-promotion-idempotency-key->alist
+        agentic-ai-lab-runtime-language-promotion-request
+        agentic-ai-lab-runtime-language-promotion-request->alist
+        agentic-ai-lab-runtime-language-promotion-request->vector
+        agentic-ai-lab-runtime-language-promotion-abi->c-header
+        agentic-ai-lab-runtime-language-promotion-capabilities-cover?
+        agentic-ai-lab-runtime-language-promotion-epochs-current?
+        agentic-ai-lab-runtime-language-promotion-receipt
+        agentic-ai-lab-runtime-language-promotion-receipt-failures
+        agentic-ai-lab-runtime-language-promotion-receipt-valid?
+        agentic-ai-lab-runtime-language-promotion-receipt-active?
+        agentic-ai-lab-runtime-language-promotion-receipt->alist
+        agentic-ai-lab-runtime-language-promotion-receipts-exactly-once?)
 
 (def +agentic-ai-lab-runtime-language-promotion-request-schema+
   (string->symbol

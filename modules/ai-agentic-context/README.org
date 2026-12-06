@@ -61,7 +61,7 @@
 | =OrgDocGovernanceConfigContract.repos= | =(MonomorphicObject OrgDocRepoGovernanceConfig)= | required | =features/document/types.ss= |
 | =OrgDocRuleType= | =Type= | 'ai-agentic-context/org-doc-rule | =features/document/types.ss= |
 | =OrgDocDiagnosticType= | =Type= | 'ai-agentic-context/org-doc-diagnostic | =features/document/types.ss= |
-| _(+66 more in types.ss)_ | - | - | - |
+| _(+67 more in types.ss)_ | - | - | - |
 
 * Public POO Interface and Functions
 

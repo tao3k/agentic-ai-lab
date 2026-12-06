@@ -7,7 +7,10 @@ prelude: :gerbil/polydactyl
 
 ;;; Boundary: declares Runtime v0 ABI capability and schema descriptors.
 ;;; Invariant: numeric capability bits and symbolic names remain a stable bijection.
-(export #t)
+(export +agentic-ai-lab-runtime-v0-abi-schema+
+        agentic-ai-lab-runtime-v0-abi-schema->c-header
+        agentic-ai-lab-runtime-v0-abi-schema->vector
+        agentic-ai-lab-runtime-v0-abi-schema->event-vector)
 
 (import (only-in :clan/poo/object .o .ref object?))
 

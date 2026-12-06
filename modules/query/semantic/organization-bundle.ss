@@ -4,9 +4,45 @@
 
 ;;; Boundary: owns canonical organization-bundle values, normalization, and validation.
 ;;; Invariant: normalized content identity is stable across equivalent input ordering.
-(export #t)
+(export +agentic-ai-lab-organization-bundle-schema+
+        +agentic-ai-lab-organization-facet-schema+
+        +agentic-ai-lab-organization-bundle-digest-algorithm+
+        agentic-ai-lab-organization-principal
+        agentic-ai-lab-organization-role
+        agentic-ai-lab-organization-agent
+        agentic-ai-lab-organization-capability
+        agentic-ai-lab-organization-delegation
+        agentic-ai-lab-organization-context-projection
+        agentic-ai-lab-organization-tool-effect
+        agentic-ai-lab-organization-protocol-transition
+        agentic-ai-lab-organization-evidence-obligation
+        agentic-ai-lab-organization-facet
+        agentic-ai-lab-organization-organization-facet
+        agentic-ai-lab-organization-authority-facet
+        agentic-ai-lab-organization-context-facet
+        agentic-ai-lab-organization-protocol-facet
+        agentic-ai-lab-organization-evidence-facet
+        agentic-ai-lab-organization-empty-organization-facet
+        agentic-ai-lab-organization-empty-authority-facet
+        agentic-ai-lab-organization-empty-context-facet
+        agentic-ai-lab-organization-empty-protocol-facet
+        agentic-ai-lab-organization-empty-evidence-facet
+        agentic-ai-lab-organization-bundle
+        agentic-ai-lab-organization-object?
+        agentic-ai-lab-organization-bundle?
+        agentic-ai-lab-organization-object-id
+        facet-entities
+        facet-relations
+        agentic-ai-lab-organization-bundle-normalize
+        agentic-ai-lab-organization-canonical->string
+        agentic-ai-lab-organization-digest
+        agentic-ai-lab-organization-bundle-identity
+        agentic-ai-lab-organization-bundle-identity->alist
+        agentic-ai-lab-organization-bundle-validate
+        agentic-ai-lab-organization-validation-accepted?
+        agentic-ai-lab-organization-validation-diagnostics)
 
-(import (only-in :clan/poo/object .o .ref object?)
+(import (only-in :clan/poo/object .o .ref .slot? object?)
         (only-in :std/crypto/digest sha256)
         (only-in :std/list/list delete-duplicates/hash)
         (only-in :std/encoding/hex hex-encode)
@@ -140,9 +176,8 @@
 
 (def (agentic-ai-lab-organization-object? value (expected-kind : :symbol)) => :boolean
   (if (and (object? value)
-           (with-catch
-            (lambda (_failure) #f)
-            (lambda () (eq? (.ref value 'kind) expected-kind))))
+           (.slot? value 'kind)
+           (eq? (.ref value 'kind) expected-kind))
     #t #f))
 
 (def (agentic-ai-lab-organization-bundle? value) => :boolean
@@ -221,8 +256,8 @@
 
 (def (semantic-kind=? value (kind : :symbol)) => :boolean
   (if (and (object? value)
-           (with-catch (lambda (_failure) #f)
-                       (lambda () (eq? (.ref value 'kind) kind))))
+           (.slot? value 'kind)
+           (eq? (.ref value 'kind) kind))
     #t #f))
 (def (facet-entities facet (kind : :symbol))
   (filter (lambda (value) (semantic-kind=? value kind))

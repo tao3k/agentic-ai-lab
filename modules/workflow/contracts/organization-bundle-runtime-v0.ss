@@ -4,7 +4,9 @@
 
 ;;; Boundary: projects semantic organization bundles into Runtime v0 control packets.
 ;;; Invariant: runtime packets carry validated bundle identity without reinterpreting policy.
-(export #t)
+(export +agentic-ai-lab-runtime-v0-control-packet-schema+
+        agentic-ai-lab-runtime-v0-control-packet
+        agentic-ai-lab-runtime-v0-control-packet->alist)
 
 (import (only-in :clan/poo/object .o .ref object?)
         :tao3k/agentic-ai-lab/modules/query/semantic/organization-bundle

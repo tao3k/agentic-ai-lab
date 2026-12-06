@@ -128,7 +128,8 @@
           required-readme-sections: (list (List String))
           io-primitives: (list (List String))
           forbidden-ui-leak-roots: (list (List String) optional: #t default: '())
-          forbidden-user-path-roots: (list (List String) optional: #t default: '())))
+          forbidden-user-path-roots: (list (List String) optional: #t default: '())
+          wildcard-export-exempt-path-fragments: (list (List String) optional: #t default: '())))
 
 (define-type (ModuleArchitectureReceiptType @ Type.)
   identity: 'ai-agentic-context/module-architecture-receipt

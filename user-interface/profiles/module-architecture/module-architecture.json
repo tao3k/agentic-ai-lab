@@ -32,5 +32,8 @@
   "forbidden-user-path-roots": [
     "Users",
     "home"
+  ],
+  "wildcard-export-exempt-path-fragments": [
+    "/qualification/"
   ]
 }

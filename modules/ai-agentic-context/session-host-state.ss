@@ -14,7 +14,42 @@
         "query-provider.ss"
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/context-restriction
                  agentic-ai-lab-context-flow-decision))
-(export #t)
+(export (struct-out session-owner-state)
+        (struct-out owner-publication)
+        (struct-out source-entry)
+        (struct-out proof-binding)
+        (struct-out host-worker)
+        (struct-out runtime-observation)
+        (struct-out context-parent)
+        (struct-out query-binding)
+        source-entry-schedule
+        publish-schedule!
+        text?
+        coordinate?
+        agentic-ai-lab-ai-agentic-context-session-host
+        state
+        context-host-disposed?
+        context-host-subscription-count
+        context-host-dispose!
+        entry
+        copy-value
+        view
+        build-task
+        observe-grant
+        context-host-session?
+        current-proof
+        observe-proof
+        binding-digest
+        owner-match
+        row-invalidated?
+        parent-list-current?
+        bound-parents-current?
+        parents-current?
+        capture-authority
+        query-current?
+        export-query
+        context-host-query-provider
+        check-query-owner!)
 
 (defstruct session-owner-state (entries owner grants policies proofs proof-required? workers observations propagation-enabled? watchers parents propagation-log disposed?) final: #t)
 ;;; The schedule and immutable terminal history publish through ONE row pointer.

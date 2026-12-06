@@ -4,9 +4,11 @@
 
 ;;; Boundary: turns canonical organization bundles into evidence-bearing contracts.
 ;;; Invariant: contract identity is derived from the normalized semantic bundle.
-(export #t)
+(export agentic-ai-lab-organization-bundle->contract
+        agentic-ai-lab-organization-bundle-contract?
+        agentic-ai-lab-organization-bundle-contract-ref)
 
-(import (only-in :clan/poo/object .o .ref object?)
+(import (only-in :clan/poo/object .o .ref .slot? object?)
         :tao3k/agentic-ai-lab/modules/query/semantic/organization-bundle)
 
 (def (agentic-ai-lab-organization-bundle->contract bundle)
@@ -19,11 +21,9 @@
 
 (def (agentic-ai-lab-organization-bundle-contract? value) => :boolean
   (if (and (object? value)
-           (with-catch
-            (lambda (_failure) #f)
-            (lambda ()
-              (eq? (.ref value 'kind)
-                   'agentic-ai-lab.organization-bundle.contract.v1))))
+           (.slot? value 'kind)
+           (eq? (.ref value 'kind)
+                'agentic-ai-lab.organization-bundle.contract.v1))
     #t
     #f))
 
