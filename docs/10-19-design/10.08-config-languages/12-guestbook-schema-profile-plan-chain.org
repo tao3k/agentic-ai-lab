@@ -1,10 +1,15 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: design-spec
+:END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 #+title: Config Languages 12: Reusing Schema Contracts Through the Guestbook Chain
 #+date: [2026-10-16]
 #+filetags: :config-language:guestbook:contracts:comparison:design:
-#+property: STATUS source-grounded-design-no-implementation-no-loader
+#+PROPERTY: STATUS active
+#+PROPERTY: STATUS_NOTE source-grounded-design-no-implementation-no-loader
 
 * The objective is one connected configuration chain
 

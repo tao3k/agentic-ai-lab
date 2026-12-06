@@ -2,7 +2,10 @@
 #+language: en
 :PROPERTIES:
 :ID: context-runtime-corrections
-:STATUS: runtime-qualified-finite-contracts-separate-from-distributed-deployment
+:STATUS: active
+:STATUS_NOTE: runtime-qualified-finite-contracts-separate-from-distributed-deployment
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
 :END:
 
 * Reading boundary

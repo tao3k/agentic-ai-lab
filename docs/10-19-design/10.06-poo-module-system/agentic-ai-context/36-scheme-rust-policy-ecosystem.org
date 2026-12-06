@@ -1,7 +1,12 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
 #+title: Context Policy Library and Downstream Execution Responsibilities
 #+date: [2026-11-16]
 #+language: en
-#+property: STATUS library-boundary-with-explicit-downstream-obligations
+#+PROPERTY: STATUS active
+#+PROPERTY: STATUS_NOTE library-boundary-with-explicit-downstream-obligations
 #+begin_comment
 SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later

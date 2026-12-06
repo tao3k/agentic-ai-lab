@@ -1,7 +1,12 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: research-note
+:END:
 #+title: Context Management Research after July 2026: Evidence, Views and Current Use
 #+date: [2026-10-25]
 #+language: en
-#+property: STATUS selected-primary-source-review-no-comparative-benchmark
+#+PROPERTY: STATUS draft
+#+PROPERTY: STATUS_NOTE selected-primary-source-review-no-comparative-benchmark
 #+begin_comment
 SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later

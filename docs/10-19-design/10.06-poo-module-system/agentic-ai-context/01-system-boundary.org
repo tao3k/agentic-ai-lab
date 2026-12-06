@@ -1,7 +1,12 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
 #+title: Agentic AI Context: Overall System Responsibilities and Lifecycles
 #+date: [2026-10-25]
 #+language: en
-#+property: STATUS org-derived-architecture-review
+#+PROPERTY: STATUS draft
+#+PROPERTY: STATUS_NOTE org-derived-architecture-review
 #+begin_comment
 SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later

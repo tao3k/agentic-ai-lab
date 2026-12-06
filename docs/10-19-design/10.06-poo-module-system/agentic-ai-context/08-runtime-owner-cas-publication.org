@@ -1,3 +1,7 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
 #+title: Runtime Context / Session Owner CAS and Evidence-Bound Terminal Publication
 #+date: [2026-10-25 Sun]
 

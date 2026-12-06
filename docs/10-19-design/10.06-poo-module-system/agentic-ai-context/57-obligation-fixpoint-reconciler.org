@@ -1,7 +1,12 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
 #+title: Slice 57: Post-ReAct Declarative Obligation-Fixpoint Reconciler (ASCENT × FunFlow × POO)
 #+date: [2026-11-24]
 #+language: en
-#+property: STATUS design-formal-proofs-and-runtime-verified
+#+PROPERTY: STATUS active
+#+PROPERTY: STATUS_NOTE design-formal-proofs-and-runtime-verified
 #+begin_comment
 SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later

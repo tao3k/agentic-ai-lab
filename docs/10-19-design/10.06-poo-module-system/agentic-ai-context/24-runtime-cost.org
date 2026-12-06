@@ -2,7 +2,10 @@
 #+language: en
 :PROPERTIES:
 :ID: context-runtime-actor-runtime-cost
-:STATUS: runtime-capacity-qualified-actor-throughput-investigation-open
+:STATUS: draft
+:STATUS_NOTE: runtime-capacity-qualified-actor-throughput-investigation-open
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: design-spec
 :END:
 
 * Accepted runtime budget and existing evidence

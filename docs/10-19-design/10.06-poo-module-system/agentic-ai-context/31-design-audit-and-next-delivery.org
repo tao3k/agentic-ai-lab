@@ -1,6 +1,9 @@
 :PROPERTIES:
 :ID: context-design-audit-next-delivery
-:STATUS: source-audit-production-and-delivery-gaps-open
+:STATUS: draft
+:STATUS_NOTE: source-audit-production-and-delivery-gaps-open
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: research-note
 :END:
 #+title: Agent Context: Design Audit and Next Delivery
 #+date: [2026-10-30]

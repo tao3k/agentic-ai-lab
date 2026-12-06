@@ -1,7 +1,12 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
 #+title: Evidence-driven Context: Bounded Concurrent Attempt Lifecycle
 #+date: [2026-10-25]
 #+language: en
-#+property: STATUS exhaustive-declared-linearizations-locally-executed
+#+PROPERTY: STATUS active
+#+PROPERTY: STATUS_NOTE exhaustive-declared-linearizations-locally-executed
 #+begin_comment
 SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later

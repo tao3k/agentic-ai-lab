@@ -1,3 +1,7 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
 #+title: Context lifecycle algorithm: autonomous deadline delivery
 #+language: en
 #+begin_comment

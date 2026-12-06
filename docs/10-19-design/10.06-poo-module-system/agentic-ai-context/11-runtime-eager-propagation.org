@@ -1,3 +1,7 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
 #+title: Source Withdrawal to Materialized Cross-Session Context Invalidation
 #+date: [2026-10-25 Sun]
 

@@ -1,7 +1,12 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: design-spec
+:END:
 #+title: Agentic AI Context: Org-as-Context × GraphEngine × ASCENT × Lean 4 Architecture Map
 #+date: [2026-12-02]
 #+language: en
-#+property: STATUS authoritative-architecture-map
+#+PROPERTY: STATUS active
+#+PROPERTY: STATUS_NOTE authoritative-architecture-map
 #+begin_comment
 SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later

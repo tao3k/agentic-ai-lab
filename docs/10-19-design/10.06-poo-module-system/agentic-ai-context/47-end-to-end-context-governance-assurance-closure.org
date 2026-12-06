@@ -1,7 +1,12 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
 #+title: End-to-End Context System and Governance Assurance Closure
 #+date: [2026-11-20]
 #+language: en
-#+property: STATUS design-and-formal-models-verified-no-scheme-changes
+#+PROPERTY: STATUS active
+#+PROPERTY: STATUS_NOTE design-and-formal-models-verified-no-scheme-changes
 #+begin_comment
 SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later

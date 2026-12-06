@@ -1,9 +1,14 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 #+TITLE: Time Windows and Open Context Evolution
 #+LANGUAGE: en
-#+PROPERTY: STATUS proposed-semantic-design-not-runtime-qualification
+#+PROPERTY: STATUS draft
+#+PROPERTY: STATUS_NOTE proposed-semantic-design-not-runtime-qualification
 
 * Decision
 

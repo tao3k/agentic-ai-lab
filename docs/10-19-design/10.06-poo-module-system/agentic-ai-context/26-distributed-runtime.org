@@ -2,7 +2,10 @@
 #+language: en
 :PROPERTIES:
 :ID: context-distributed-runtime-framework
-:STATUS: proposed-distributed-contract-runtime-local-refinements
+:STATUS: draft
+:STATUS_NOTE: proposed-distributed-contract-runtime-local-refinements
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: design-spec
 :END:
 
 * Scope and implementation boundary

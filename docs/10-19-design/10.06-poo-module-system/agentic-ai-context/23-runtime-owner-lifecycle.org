@@ -2,7 +2,10 @@
 #+language: en
 :PROPERTIES:
 :ID: context-runtime-owner-resource-lifecycle
-:STATUS: scheme-lifecycle-verified-whole-process-capacity-open
+:STATUS: draft
+:STATUS_NOTE: scheme-lifecycle-verified-whole-process-capacity-open
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
 :END:
 
 * Existing boundary and preserved failure

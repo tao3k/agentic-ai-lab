@@ -1,6 +1,11 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
 #+title: Agentic AI Context Repository Topology
 #+language: en
-#+property: STATUS design-review
+#+PROPERTY: STATUS draft
+#+PROPERTY: STATUS_NOTE design-review
 
 #+begin_comment
 SPDX-FileCopyrightText: 2026 tao3k team and Contributors

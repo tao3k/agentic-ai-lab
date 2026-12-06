@@ -102,32 +102,32 @@
       (check-equal? (.ref clean-receipt 'passed?) #t)
       (check-equal? (.ref clean-receipt 'action-authority?) #f)
 
-      ;; 2. Violating workspace in default `report` mode reports all violations + symlink without failing passed?
+      ;; 2. Violating workspace in default `enforce` mode blocks (`passed? #f`) and reports all violations + symlink
       (def dirty-receipt (validate-ws (.get fx dirty-root)))
       (check-equal? (.ref dirty-receipt 'total-documents) 3)
       (check-equal? (.ref dirty-receipt 'clean-documents) 0)
       (check-equal? (.ref dirty-receipt 'violating-documents) 3)
-      (check-equal? (.ref dirty-receipt 'passed?) #t)
+      (check-equal? (.ref dirty-receipt 'passed?) #f)
       (def breakdown (map car (.ref dirty-receipt 'rule-breakdown)))
       (check-equal? (and (member "core-yuanxu.term-isolation" breakdown) #t) #t)
       (check-equal? (and (member "core-yuanxu.link-confinement" breakdown) #t) #t)
       (check-equal? (and (member "agentic-ai-lab.duplicate-spec" breakdown) #t) #t)
       (check-equal? (and (member "org.workspace-symlink" breakdown) #t) #t))
 
-    (yuanxu-test-fixture "layered enforce override turns violations into blocking failures and rejects unknown keys"
+    (yuanxu-test-fixture "layered report override switches to non-blocking audit and invalid configs are rejected"
       (fx DocumentProfileFixture)
       (def scope (.get fx scope))
       (def base-cfg (.get scope config))
       (def base-repos (.ref base-cfg 'repos))
-      (def enforce-cfg
+      (def report-cfg
         (.o (:: @ base-cfg)
             repos: (.o (:: @ base-repos)
-                       core-yuanxu: (.o (:: @ (.ref base-repos 'core-yuanxu)) mode: 'enforce)
-                       agentic-ai-lab: (.o (:: @ (.ref base-repos 'agentic-ai-lab)) mode: 'enforce))))
-      (def enforce-scope (.cc scope 'config enforce-cfg))
-      (def dirty-enforce ((.get enforce-scope validate-workspace) (.get fx dirty-root)))
-      (check-equal? (.ref dirty-enforce 'passed?) #f)
-      (check-equal? (.ref dirty-enforce 'violating-documents) 3)
+                       core-yuanxu: (.o (:: @ (.ref base-repos 'core-yuanxu)) mode: 'report)
+                       agentic-ai-lab: (.o (:: @ (.ref base-repos 'agentic-ai-lab)) mode: 'report))))
+      (def report-scope (.cc scope 'config report-cfg))
+      (def dirty-report ((.get report-scope validate-workspace) (.get fx dirty-root)))
+      (check-equal? (.ref dirty-report 'passed?) #t)
+      (check-equal? (.ref dirty-report 'violating-documents) 3)
       (check-exception
         (validate OrgDocGovernanceConfigContract
                   (.o repo-order: '(core-yuanxu)

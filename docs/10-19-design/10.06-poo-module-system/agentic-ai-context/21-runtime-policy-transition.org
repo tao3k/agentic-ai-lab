@@ -2,7 +2,10 @@
 #+language: en
 :PROPERTIES:
 :ID: context-runtime-durable-policy-transition
-:STATUS: production-scheme-selected-package-prefixes-qualified
+:STATUS: active
+:STATUS_NOTE: production-scheme-selected-package-prefixes-qualified
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
 :END:
 
 * Existing design and the production gap

@@ -1,7 +1,10 @@
 #+title: Evidence-driven Context lifecycle: durable owner recovery
 :PROPERTIES:
 :ID: agentic-ai-context-durable-owner-recovery-20261025
-:STATUS: bounded-runtime-recovery-qualified
+:STATUS: active
+:STATUS_NOTE: bounded-runtime-recovery-qualified
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
 :END:
 #+language: en
 #+begin_comment

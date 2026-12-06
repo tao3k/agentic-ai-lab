@@ -1,3 +1,7 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: research-note
+:END:
 #+title: Scroll, CarryOn and CLM: From Context Representation to Evidence-Governed Use
 #+date: [2026-10-25 Sun]
 

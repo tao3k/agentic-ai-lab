@@ -1,5 +1,7 @@
 :PROPERTIES:
 :ID: context-production-service
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: design-spec
 :END:
 #+TITLE: Runtime Context service and the C ABI boundary
 #+LANGUAGE: en

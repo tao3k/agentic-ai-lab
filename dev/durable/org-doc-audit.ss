@@ -70,7 +70,10 @@
   (let* ((workspace (if (and (pair? args) (not (string-empty? (car args))))
                       (car args)
                       "."))
-         (init-path (path-expand "init.ss" (path-normalize workspace)))
+         (init-path
+          (if (string=? workspace ".")
+            (path-expand "dev/durable/org-doc-audit-init.ss" (path-normalize "."))
+            (path-expand "init.ss" (path-normalize workspace))))
          (view (yuanxu-load-modules init-path))
          (doc-scope (.get view modules Profiles document))
          (receipt ((.get doc-scope validate-workspace) workspace)))

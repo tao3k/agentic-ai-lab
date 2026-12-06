@@ -2,7 +2,10 @@
 #+language: en
 :PROPERTIES:
 :ID: context-repeated-owner-recovery
-:STATUS: recovery-design-under-review; historical-qualification-scoped-separately
+:STATUS: superseded
+:STATUS_NOTE: recovery-design-under-review; historical-qualification-scoped-separately
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: design-spec
 :END:
 
 * Interrupted workspace write: the design contract

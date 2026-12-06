@@ -1,10 +1,15 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: index
+:END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 #+title: Config Languages Scenario Source Corpus
 #+date: [2026-10-16]
 #+filetags: :config-language:scenarios:references:
-#+property: STATUS upstream-source-snapshots-not-executed
+#+PROPERTY: STATUS active
+#+PROPERTY: STATUS_NOTE upstream-source-snapshots-not-executed
 
 * Fixed-revision external research references
 

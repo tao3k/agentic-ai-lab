@@ -1,9 +1,14 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: index
+:END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 #+title: Agentic AI Lab Configuration Examples and Core Design References
 #+date: [2026-10-16]
-#+property: STATUS product-consumer-router-no-runtime-change
+#+PROPERTY: STATUS active
+#+PROPERTY: STATUS_NOTE product-consumer-router-no-runtime-change
 
 * Core owns the design
 
@@ -22,7 +27,7 @@ in this product chapter.
 | Source-to-domain research controls | [[file:10-source-scenario-research.org][Actual scenario research]] |
 | Guestbook source, environment changes and resources | [[file:11-guestbook-source-comparison.org][Guestbook comparison]] |
 | Existing JSON Schema bridge and domain integration | [[file:12-guestbook-schema-profile-plan-chain.org][Schema-to-plan consumer design]] |
-| Consumption of Core directory protocols | [[file:14-directory-module-tree-design.org][Directory design consumer router]] |
+| Consumption of Core directory protocols | [[file:../../../core/docs/10-19-design/11-configuration-languages/11.16-directory-contract-and-runtime-tree.org][Directory design consumer router]] |
 | Sandbox Profile migration to layered configuration | [[file:21-sandbox-profile-layered-configuration.org][Sandbox layered configuration plan]] |
 | Complete auto/explicit init and Guestbook config | [[file:../../../core/docs/10-19-design/11-configuration-languages/11.18-guestbook-auto-explicit-init-examples.org][Guestbook init examples]] |
 

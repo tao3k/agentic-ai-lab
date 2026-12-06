@@ -1,7 +1,12 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
 #+title: Slice 59: Unified GraphEngine — FunFlow C4 Disjoint DAG Frontier & Shared-Context Convergent Tree
 #+date: [2026-11-25]
 #+language: en
-#+property: STATUS design-formal-proofs-and-runtime-verified
+#+PROPERTY: STATUS active
+#+PROPERTY: STATUS_NOTE design-formal-proofs-and-runtime-verified
 #+begin_comment
 SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later

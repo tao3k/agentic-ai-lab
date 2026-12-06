@@ -2,7 +2,10 @@
 #+language: en
 :PROPERTIES:
 :ID: context-hybrid-runtime
-:STATUS: bounded-runtime-owner-integrated-rust-boundary-qualified-context-aot-export-open
+:STATUS: draft
+:STATUS_NOTE: bounded-runtime-owner-integrated-rust-boundary-qualified-context-aot-export-open
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: design-spec
 :END:
 
 [[file:28-hybrid-allocation.sysml][The SysML allocation]] separates Tokio, bounded host input, fixed VM owners,

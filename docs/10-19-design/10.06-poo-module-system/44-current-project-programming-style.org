@@ -1,7 +1,0 @@
-# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
-# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
-
-#+title: Programming Style — Core Owner
-
-The normative programming style is maintained in
-[[file:../../../core/module-system/design/44-current-project-programming-style.org][agentic-ai-lab-core]]. This file is a navigation entry, not a second policy.

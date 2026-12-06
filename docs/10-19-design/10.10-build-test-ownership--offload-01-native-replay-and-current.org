@@ -1,3 +1,7 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: design-spec
+:END:
 #+title: Native replay and current performance boundary, 2026-10-29 .. CI allowance revision after native failure diagnosis
 #+language: en
 #+begin_comment

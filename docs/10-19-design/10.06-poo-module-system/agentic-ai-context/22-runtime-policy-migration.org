@@ -2,7 +2,10 @@
 #+language: en
 :PROPERTIES:
 :ID: context-runtime-policy-migration
-:STATUS: production-scheme-bounded-runtime-corpus-qualified
+:STATUS: active
+:STATUS_NOTE: production-scheme-bounded-runtime-corpus-qualified
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
 :END:
 
 * Authority carried forward from existing Org

@@ -1,7 +1,12 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
 #+title: Frontier-Aware Natural-Language Progressive Disclosure: Org-as-Context × ASCENT × Typed Gerbil v0.19 × Lean 4
 #+date: [2026-12-02]
 #+language: en
-#+property: STATUS authoritative-architecture-and-engineering-spec
+#+PROPERTY: STATUS active
+#+PROPERTY: STATUS_NOTE authoritative-architecture-and-engineering-spec
 #+begin_comment
 SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later

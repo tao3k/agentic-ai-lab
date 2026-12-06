@@ -2,7 +2,10 @@
 #+language: en
 :PROPERTIES:
 :ID: context-runtime-durable-source-commands
-:STATUS: selected-runtime-crash-paths-qualified
+:STATUS: active
+:STATUS_NOTE: selected-runtime-crash-paths-qualified
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: design-spec
 :END:
 
 * Decision and inherited responsibilities
@@ -180,7 +183,8 @@ gate does not fabricate those outcomes from the bounded model.
 
 * Declarative Module extension through Core Features
 :PROPERTIES:
-:STATUS: proposed-composition-boundary-not-runtime-migration
+:STATUS: draft
+:STATUS_NOTE: proposed-composition-boundary-not-runtime-migration
 :END:
 
 This refinement uses the existing Core Feature System to extend a Module.

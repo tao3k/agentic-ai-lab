@@ -1,7 +1,12 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
 #+title: Org Context as Versioned Composable Modules
 #+date: [2026-11-16]
 #+language: en
-#+property: STATUS bounded-task-publication-with-scheme-correspondence
+#+PROPERTY: STATUS active
+#+PROPERTY: STATUS_NOTE bounded-task-publication-with-scheme-correspondence
 #+begin_comment
 SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later

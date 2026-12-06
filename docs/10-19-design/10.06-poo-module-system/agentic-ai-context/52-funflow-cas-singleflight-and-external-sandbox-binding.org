@@ -1,3 +1,7 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
 #+TITLE: 52: FunFlow CAS Singleflight, Fail-Closed Premise Invalidation, Finalizer Closure, and External Sandbox Binding
 #+AUTHOR: tao3k team and Contributors
 #+DATE: 2026-11-24

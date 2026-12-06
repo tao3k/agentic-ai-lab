@@ -5,7 +5,7 @@
       "owner-repo": "gebril-yuanxu",
       "repo-root": "core",
       "roots": ["core/docs", "core/module-system/design"],
-      "mode": "report",
+      "mode": "enforce",
       "allow-link-escape?": false,
       "allowed-link-prefixes": [],
       "allowed-doc-kinds": [
@@ -15,10 +15,9 @@
         "rfc",
         "reference",
         "guide",
-        "qualification-report",
-        "historical-archive"
+        "qualification-report"
       ],
-      "allowed-statuses": ["draft", "active", "accepted", "superseded", "archived"],
+      "allowed-statuses": ["draft", "active", "accepted", "superseded"],
       "required-keywords": ["TITLE"],
       "required-root-properties": ["OWNER_REPO", "DOC_KIND"],
       "required-sections-by-kind": {
@@ -36,14 +35,14 @@
         "langgraph",
         "loop-engine"
       ],
-      "exempt-doc-kinds": ["historical-archive"],
+      "exempt-doc-kinds": [],
       "forbidden-filenames": []
     },
     "agentic-ai-lab": {
       "owner-repo": "agentic-ai-lab",
       "repo-root": "",
       "roots": ["docs"],
-      "mode": "report",
+      "mode": "enforce",
       "allow-link-escape?": false,
       "allowed-link-prefixes": [
         "core/docs",
@@ -57,14 +56,14 @@
       "allowed-doc-kinds": [
         "index",
         "design-spec",
+        "architecture",
         "consumer-migration",
         "reference",
         "guide",
         "research-note",
-        "qualification-report",
-        "historical-archive"
+        "qualification-report"
       ],
-      "allowed-statuses": ["draft", "active", "accepted", "superseded", "archived"],
+      "allowed-statuses": ["draft", "active", "accepted", "superseded"],
       "required-keywords": ["TITLE"],
       "required-root-properties": ["OWNER_REPO", "DOC_KIND"],
       "required-sections-by-kind": {
@@ -72,7 +71,7 @@
         "consumer-migration": ["Ownership"]
       },
       "forbidden-terms": [],
-      "exempt-doc-kinds": ["index", "historical-archive"],
+      "exempt-doc-kinds": ["index"],
       "forbidden-filenames": [
         "44-current-project-programming-style",
         "14-directory-module-tree-design"

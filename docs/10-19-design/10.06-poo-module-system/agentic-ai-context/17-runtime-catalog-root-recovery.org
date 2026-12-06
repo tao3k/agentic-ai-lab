@@ -2,7 +2,10 @@
 #+language: en
 :PROPERTIES:
 :ID: context-runtime-catalog-root-recovery
-:STATUS: runtime-catalog-replay-qualified-owner-integration-open
+:STATUS: draft
+:STATUS_NOTE: runtime-catalog-replay-qualified-owner-integration-open
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
 :END:
 
 * Inherited owners and implemented slice

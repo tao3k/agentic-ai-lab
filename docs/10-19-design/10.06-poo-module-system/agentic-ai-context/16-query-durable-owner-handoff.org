@@ -2,7 +2,10 @@
 #+language: en
 :PROPERTIES:
 :ID: context-query-durable-owner-handoff
-:STATUS: executed-model-runtime-integration-open
+:STATUS: draft
+:STATUS_NOTE: executed-model-runtime-integration-open
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
 :END:
 
 * Baseline and qualification boundary

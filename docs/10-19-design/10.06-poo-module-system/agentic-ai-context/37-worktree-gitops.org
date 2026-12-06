@@ -1,7 +1,12 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
 #+title: Lab GitOps Library: Org-bound Create Policy and Evidence
 #+date: [2026-11-16]
 #+language: en
-#+property: STATUS unified-lab-gates-passed-locally
+#+PROPERTY: STATUS active
+#+PROPERTY: STATUS_NOTE unified-lab-gates-passed-locally
 #+begin_comment
 SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later

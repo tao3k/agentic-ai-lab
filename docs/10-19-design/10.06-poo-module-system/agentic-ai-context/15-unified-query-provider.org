@@ -1,7 +1,10 @@
 #+title: Unified GQL Provider for Evidence-bound Context
 :PROPERTIES:
 :ID: context-unified-query-provider-20261025
-:STATUS: bounded-runtime-provider-qualified
+:STATUS: active
+:STATUS_NOTE: bounded-runtime-provider-qualified
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
 :END:
 #+language: en
 

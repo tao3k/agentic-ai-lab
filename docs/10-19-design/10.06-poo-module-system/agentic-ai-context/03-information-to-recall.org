@@ -1,7 +1,12 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
 #+title: Context Round Trip: Information, Situated Use and Knowledge Reentry
 #+date: [2026-10-25]
 #+language: en
-#+property: STATUS org-derived-architectural-activity-model
+#+PROPERTY: STATUS active
+#+PROPERTY: STATUS_NOTE org-derived-architectural-activity-model
 #+begin_comment
 SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later

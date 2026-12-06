@@ -1,7 +1,12 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
 #+title: Runtime ASCENT Proof, Support and Context Lifecycle Correspondence
 #+date: [2026-10-25]
 #+language: en
-#+property: STATUS runtime-library-and-thread-paths-executed-provider-publication-open
+#+PROPERTY: STATUS draft
+#+PROPERTY: STATUS_NOTE runtime-library-and-thread-paths-executed-provider-publication-open
 #+begin_comment
 SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later

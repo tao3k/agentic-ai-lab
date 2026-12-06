@@ -2,7 +2,10 @@
 #+language: en
 :PROPERTIES:
 :ID: context-bounded-scheduling
-:STATUS: pure-runtime-kernel-and-reference-adapter-qualified-production-integration-open
+:STATUS: draft
+:STATUS_NOTE: pure-runtime-kernel-and-reference-adapter-qualified-production-integration-open
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: design-spec
 :END:
 
 * Ownership and contract
