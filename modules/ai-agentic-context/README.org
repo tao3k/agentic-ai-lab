@@ -161,6 +161,6 @@
 - =just test-file t/yanxu/modules/ai-agentic-context/clue-query-test.ss=
 - =just test-file t/yanxu/modules/ai-agentic-context/context-anti-contamination-and-kv-prefix-test.ss=
 - =just test-file t/yanxu/modules/ai-agentic-context/context-assembly-pipeline-test.ss=
-- _(+29 additional owner suites under =t/yanxu/modules/ai-agentic-context/=)_
+- _(+30 additional owner suites under =t/yanxu/modules/ai-agentic-context/=)_
 - =just check-module-architecture=
 - =just org-context-audit-docs=

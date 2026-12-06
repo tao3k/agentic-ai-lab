@@ -36,11 +36,38 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-      - name: Check ORG modularity budget
+        with:
+          submodules: true
+      - name: Install Linux prerequisites for Gerbil
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential ca-certificates git jq libsqlite3-dev libssl-dev openssl pkg-config sqlite3 zlib1g-dev
+      - name: Install supported Just CLI
+        uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
+        with:
+          just-version: '1.56.0'
+      - name: Install immutable Gerbil v0.19 release
+        run: python3 packages/automation/install_gerbil_release.py "${{ github.workspace }}/.ci/gerbil-release/release-v0.19-2591dcd"
+      - name: Record Core source revision
+        id: proof-core-source
+        run: echo "revision=$(git -C core rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Restore Gerbil package cache
+        id: proof-gerbil-pkg-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .gerbil/pkg
+            .gerbil/lib
+            .gerbil/bin
+          key: gerbil-deps-v4-${{ runner.os }}-${{ runner.arch }}-release-v0.19-2591dcd-${{ steps.proof-core-source.outputs.revision }}-${{ hashFiles('gerbil.pkg', 'core/gerbil.pkg', 'packages/automation/install_gerbil_release.py', 'packages/automation/runtime-dependencies.ss') }}
+      - name: Prepare Gerbil dependencies, Core build, and Lab link
+        run: just ci-prepare-gerbil-deps "${{ steps.proof-gerbil-pkg-cache.outputs.cache-hit || 'false' }}"
+      - name: Check ORG modularity budget via Scheme
         shell: bash
         run: |
           set -euo pipefail
-          python3 packages/automation/org_modularization.py scan --max-lines 1000 --fail-on-unmodularized
+          gerbil env just build-governance-tools
+          gerbil env just check-org-modularity 1000
       - name: Install the declared Lean toolchain
         shell: bash
         run: |

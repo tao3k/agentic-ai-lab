@@ -17,13 +17,15 @@
         "arch-audit.ss"
         "repo-contracts.ss"
         "repo-contracts-workspace.ss"
-        "repo-contracts-objects.ss")
+        "repo-contracts-objects.ss"
+        "org-modularize-objects.ss")
 
 (export BaseOrgDocumentContract.
         DocGovernanceScope.
         ModuleReadmeScope.
         ModuleArchitectureScope.
         RepoContractsScope.
+        OrgModularizeScope.
         ContextDocumentExports
         EnableContextDocument)
 
@@ -125,6 +127,7 @@
     (cons 'ModuleReadmeScope. ModuleReadmeScope.)
     (cons 'ModuleArchitectureScope. ModuleArchitectureScope.)
     (cons 'RepoContractsScope. RepoContractsScope.)
+    (cons 'OrgModularizeScope. OrgModularizeScope.)
     ;; Contracts
     (cons 'OrgDocRepoGovernanceConfig OrgDocRepoGovernanceConfig)
     (cons 'OrgDocGovernanceConfigContract OrgDocGovernanceConfigContract)

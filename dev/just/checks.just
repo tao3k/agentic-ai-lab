@@ -55,10 +55,10 @@ check-scheme-modularity threshold="1000":
 check-org-modularity threshold="1000":
     @if [ -x "{{ agentic_ai_lab_gerbil_path }}/bin/repo-contracts-audit" ]; then GAMBOPT="max-heap=2G,debug=q" timeout --foreground --signal=TERM --kill-after=5s 120s "{{ agentic_ai_lab_gerbil_path }}/bin/repo-contracts-audit" --org-modularity "{{ threshold }}"; else GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/repo-contracts-audit.ss --org-modularity "{{ threshold }}"; fi
 
-# Generate an ASCENT competing-branch modularization plan (read-only) for one oversized ORG document.
+# Generate an ASCENT competing-branch modularization plan (read-only) via pure Scheme + Orgize AST.
 [group('check')]
 plan-org-modularization file threshold="1000":
-    python3 packages/automation/org_modularization.py plan "{{ file }}" --max-lines "{{ threshold }}"
+    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} packages/automation/org-modularization.ss plan "{{ file }}" --max-lines "{{ threshold }}"
 
 # Bootstrap the expander in Gxi, then use the upstream GxTest entry point.
 # No private assertion runner; require all Cases and the final harness receipt.

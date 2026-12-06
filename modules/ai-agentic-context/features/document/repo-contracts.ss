@@ -25,6 +25,7 @@
         u8vector-ci-contains-ascii?
         string-ci-contains-ascii?
         string-find-pos
+        replace-all-substrings
         extract-scheme-abi-pair
         extract-line-prefix-value
         audit-reuse-toml-text
