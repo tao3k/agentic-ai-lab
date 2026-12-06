@@ -1,10 +1,82 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: d2
+:END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
-#+TITLE: D2 Module
+#+TITLE: D2 Module Reference
 #+LANGUAGE: en
 
-* Curiosity is an open investigation
+* Module Identity and Boundary
+
+- *Identity*: =d2= | *Tags*: =graph diagram= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/d2=
+- *Scope Contract*: =D2ScopeContract= | *Admissions*: none
+- *Boundary*: Pure POO + ASCENT relational diagram inference, explanation planning, review, authoring, scene selection, teaching projection, and D2 source emission. Zero browser/filesystem I/O.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =D2ScopeContract= | =Type= | 'd2/scope | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =config= | =POO (direction, minimum-reader-text)= | prototype |
+| =prototypes.Diagram= | =POO (identity, revision, nodes, relations, roots)= | prototype |
+| =prototypes.Node= | =POO (identity, label, kind)= | prototype |
+| =prototypes.Relation= | =POO (from, to, role)= | prototype |
+| =prototypes.Question= | =POO (identity, audience, subject, text)= | prototype |
+| =prototypes.Representation= | =POO (identity, subject, state, asset-ref)= | prototype |
+| =prototypes.AuthoringContext= | =POO (views, proposals, renders, observations, feedback, questions, ...)= | prototype |
+| =infer= | =(source-diagram)= | function |
+| =review= | =(input)= | function |
+| =plan= | =(input)= | function |
+| =author= | =(context-value)= | function |
+| =scene= | =(source-value (choices : :list) (needs : :list))= | function |
+| =teaching= | =(source-value (proposals : :list) (needs : :list) mechanism-value (policy D2Config))= | function |
+| =source= | =(d2-source-for-config config)= | value |
+| =profiles.ContextEvolution.Window= | =POO (identity, revision, scope, start, end, as-of)= | prototype |
+| =profiles.ContextEvolution.evaluate= | =(input)= | function |
+| =profiles.ContextEvolution.rows= | =(result (relation : :symbol))= | function |
+
+* Hygienic Macros
+
+None (100% POO + functional surface).
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def d2 (.get tao3k/agentic-ai-lab.init.exports modules modules d2))
+(.get d2 config) ;; prototype: POO (direction, minimum-reader-text)
+(.get d2 prototypes Diagram) ;; prototype: POO (identity, revision, nodes, relations, roots)
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/d2/authoring-test.ss=
+- =just test-file t/yanxu/modules/d2/context-window-ascent-test.ss=
+- =just test-file t/yanxu/modules/d2/explanation-test.ss=
+- =just test-file t/yanxu/modules/d2/image-reading-test.ss=
+- =just test-file t/yanxu/modules/d2/module-test.ss=
+- =just test-file t/yanxu/modules/d2/reader-review-test.ss=
+- =just test-file t/yanxu/modules/d2/reader-rules-test.ss=
+- =just test-file t/yanxu/modules/d2/scene-test.ss=
+- _(+1 additional owner suites under =t/yanxu/modules/d2/=)_
+- =just check-module-architecture=
+- =just org-context-audit-docs=
+
+* Domain Reference
+
+** Curiosity is an open investigation
 
 =ascent-composition.ss= derives =Divergence= when capture and change leave a
 shared origin and the two branches meet at a check. It derives =Explore=
@@ -28,7 +100,7 @@ a nested direction preference cannot promise an independent child direction.
 No interest score, checklist pass, or empty request list establishes curiosity
 or understanding. A learner's actual response remains distinct evidence.
 
-* Public boundary
+* Public POO Interface
 
 =interface.ss= publishes the managed =d2= Module. Consumers select it through
 their =init.ss= and obtain its scope from =init.exports=. No private-role import
@@ -61,6 +133,21 @@ Empty roots select the complete declared graph. Explicit roots select their
 reachable subgraph. General relation cycles are allowed and reported; missing
 endpoints and duplicate Node identities refuse export. None of this treats the
 diagram graph as an inheritance graph or turns its edges into execution grants.
+
+* Downstream Usage
+
+Consume =d2= directly from the Yuanxu =init.exports= POO tree without wrapper macros:
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .o .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def d2 (.get tao3k/agentic-ai-lab.init.exports modules modules d2))
+(def Diagram (.get d2 prototypes Diagram))
+(def diagram (.o (:: @ Diagram) nodes: '() relations: '()))
+(def view ((.get d2 infer) diagram))
+(def d2-text ((.get d2 source) view))
+#+end_src
 
 * Illustrative Context profile
 

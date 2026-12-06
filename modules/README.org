@@ -1,7 +1,14 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: index
+:STATUS: active
+:MODULE_IDENTITY: modules
+:END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
-#+title: Agentic AI Lab Product Module Owners
+#+TITLE: Agentic AI Lab Product Module Owners
+#+LANGUAGE: en
 
 Shared mechanisms are implemented in the independent Core submodule. This product
 repository contains maintained modules, Profiles, Scenarios, adapters and cases;

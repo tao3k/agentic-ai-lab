@@ -1,0 +1,60 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: custom-task
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Custom Task Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =custom-task= | *Tags*: =task workflow= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/custom-task=
+- *Scope Contract*: =CustomTaskScope= | *Admissions*: none
+- *Boundary*: Custom Funflow task-family descriptor, strategy activation helpers, and declarative repeat-task/repeat-flow builders. Inert values until run by a Funflow/Marlin host.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =CustomTaskScope= | =Type= | 'custom-task/scope | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =descriptor= | =(make-task-family-descriptor ...)= | value |
+| =task-family-registry= | =(. maybe-registry)= | function |
+| =enable-strategy= | =(strategy)= | function |
+| =enabled-strategy= | =()= | function |
+| =run-config= | =(. maybe-options)= | function |
+| =repeat-task= | =(lambda (name text count) (def spec (make-... : (Fun TaskContract <- Symbol String Integer)= | function |
+| =operation= | =(task)= | function |
+| =payload= | =(task)= | function |
+| =repeat?= | ~(task) => :boolean~ | predicate |
+| =repeat-flow= | =(lambda (name text count) (task-flow name ... : (Fun FlowContract <- Symbol String Integer)= | function |
+
+* Hygienic Macros
+
+None (100% POO + functional surface).
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def custom-task (.get tao3k/agentic-ai-lab.init.exports modules modules custom-task))
+(.get custom-task descriptor) ;; value: (make-task-family-descriptor ...)
+(.get custom-task task-family-registry) ;; function: (. maybe-registry)
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/custom-task/module-test.ss=
+- =just check-module-architecture=
+- =just org-context-audit-docs=

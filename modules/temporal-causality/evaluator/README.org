@@ -1,10 +1,26 @@
-#+title: Original evaluator positive proof admission
-#+begin_comment
-SPDX-FileCopyrightText: 2026 tao3k team and Contributors
-SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
-#+end_comment
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: temporal-causality/evaluator
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+TITLE: Original Evaluator Positive Proof Admission
+#+LANGUAGE: en
 
-* Owner adapter
+* Module Identity and Boundary
+
+- *Yuanxu identity*: =temporal-causality/evaluator=
+- *Parent module*: [[file:../README.org][temporal-causality]]
+- *Boundary*: Positive proof admission, replay, MRR fact/rule/derivation correspondence, and process-local registered proof Host adapters. Never fabricates source authentication, selection admission, action authorization, or durability.
+
+* Options and Types
+
+- =AgenticAILabTemporalPositiveProof=: runtime POO proof admission/replay Type (bounds: 32 relations/rules, 128 source rows, 1--4096 proof steps, 1--128 verification nodes).
+- =agentic-ai-lab-temporal-mrr-fact-content=, =agentic-ai-lab-temporal-proof-source-binding=, =agentic-ai-lab-temporal-mrr-derivation=, =agentic-ai-lab-temporal-rule-program=: bounded POO proof & rule correspondence values.
+
+* Public POO Interface and Functions
 
 Import =evaluator/interface.ss=. Public admission and replay results are runtime
 POO values of =AgenticAILabTemporalPositiveProof=. The named interop helper
@@ -40,7 +56,17 @@ all projected fields to equal the held admission. The returned value is freshly
 reconstructed. Original proof-node tamper rejects even with unchanged receipt
 binding and runtime rows. There is no serialized archive or proof ABI here.
 
-* Qualification
+* Hygienic Macros
+
+None (100% POO + functional surface).
+
+* Downstream Usage
+
+Import =:tao3k/agentic-ai-lab/modules/temporal-causality/evaluator/interface= for
+pure POO proof admission/replay constructors, and pass explicit owner-thread Host
+capabilities at the runtime boundary.
+
+* Verification
 
 Build with =just build-temporal-evaluator= and execute
 =just test-temporal-evaluator= in the package-qualified environment. The heap

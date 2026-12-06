@@ -1,5 +1,5 @@
 {
-  "repo-order": ["core-yuanxu", "agentic-ai-lab"],
+  "repo-order": ["core-yuanxu", "agentic-ai-lab", "agentic-ai-lab-module-readmes"],
   "repos": {
     "core-yuanxu": {
       "owner-repo": "gebril-yuanxu",
@@ -76,6 +76,46 @@
         "44-current-project-programming-style",
         "14-directory-module-tree-design"
       ]
+    },
+    "agentic-ai-lab-module-readmes": {
+      "owner-repo": "agentic-ai-lab",
+      "repo-root": "",
+      "roots": ["modules"],
+      "filename-filter": "README.org",
+      "exclude-prefixes": [
+        "modules/ai-agentic-context/org-contract/templates",
+        "modules/evidence-assessment/research/legacy"
+      ],
+      "mode": "enforce",
+      "allow-link-escape?": false,
+      "allowed-link-prefixes": [
+        "core/docs",
+        "core/module-system/design",
+        "modules",
+        "user-interface",
+        "scenarios",
+        "dev",
+        "bindings",
+        "t",
+        "init.ss"
+      ],
+      "allowed-doc-kinds": ["module-readme", "index"],
+      "allowed-statuses": ["draft", "active", "accepted", "superseded"],
+      "required-keywords": ["TITLE"],
+      "required-root-properties": ["OWNER_REPO", "DOC_KIND", "STATUS", "MODULE_IDENTITY"],
+      "required-sections-by-kind": {
+        "module-readme": [
+          "Module Identity and Boundary",
+          "Options and Types",
+          "Public POO Interface and Functions",
+          "Hygienic Macros",
+          "Downstream Usage",
+          "Verification"
+        ]
+      },
+      "forbidden-terms": [],
+      "exempt-doc-kinds": ["index"],
+      "forbidden-filenames": []
     }
   }
 }

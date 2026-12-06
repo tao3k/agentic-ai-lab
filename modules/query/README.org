@@ -1,0 +1,67 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: query
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Query Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =query= | *Tags*: =query gql= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/query=
+- *Scope Contract*: =QueryScope= | *Admissions*: none
+- *Boundary*: GQL query admission, element-space descriptors, result contracts, execution candidates, and Orgize semantic source adapters. Pure over immutable element graphs.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =AgenticAILabQueryResultContract= | =Type= | contract | =types.ss= |
+| =AgenticAILabQueryElementSpace= | =Type= | contract | =types.ss= |
+| =AgenticAILabQueryLanguage= | =Type= | contract | =types.ss= |
+| =AgenticAILabQueryProgram= | =Type= | contract | =types.ss= |
+| =AgenticAILabQuery= | =Type= | contract | =types.ss= |
+| =AgenticAILabQueryAdmissionReceipt= | =Type= | contract | =types.ss= |
+| =AgenticAILabQueryProvider= | =Type= | contract | =types.ss= |
+| =AgenticAILabQueryExecutionCandidate= | =Type= | contract | =types.ss= |
+| =AgenticAILabSourceQueryReceipt= | =Type= | contract | =types.ss= |
+| =QueryScope= | =Type= | 'query/scope | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =Module.= | =POO (kind, identity, query, languages, element-space, result-contract, ...)= | prototype |
+| =gql-program?= | ~(value) => :boolean~ | predicate |
+| =element-space= | =(identity-value semantic-revision-value element-identities-value complete?-value)= | function |
+| =result-contract= | =(identity-value result-kind-value required-fields-value max-results-value)= | function |
+| =provider= | =(identity-value supported-languages-value runtime-owner-value receipt-executor-value)= | function |
+| =execution-candidate= | =(provider-identity-value query-identity-value query-version-value semantic-revision-value source-content-identity-value parser-identity-value provenance-root-value result-digest-value result-count-value complete?-value)= | function |
+| =source-receipt= | =(candidate result-contract-identity-value diagnostic-values)= | function |
+| =admit= | =(query element-space)= | function |
+
+* Hygienic Macros
+
+None (100% POO + functional surface).
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def query (.get tao3k/agentic-ai-lab.init.exports modules modules query))
+(.get query Module) ;; prototype: POO (kind, identity, query, languages, element-space, result-contract, ...)
+(.get query gql-program?) ;; predicate: (value) => :boolean
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/query/module-test.ss=
+- =just check-module-architecture=
+- =just org-context-audit-docs=

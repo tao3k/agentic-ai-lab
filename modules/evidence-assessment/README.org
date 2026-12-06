@@ -1,64 +1,64 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: evidence-assessment
+:END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
-#
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
-#+TITLE: Evidence Assessment
+#+TITLE: Evidence Assessment Module Reference
+#+LANGUAGE: en
 
-* Boundary
+* Module Identity and Boundary
 
-Evidence assessment compares competing hypotheses against source-labelled POO
-claims and caller-declared support paths. A caller provides claims, steps,
-hypotheses, and one immutable Scheme GQL Query. The module selects claim nodes
-through the supported single-node GQL slice and uses Ascent to derive
-source-linked steps, reachability, missing claims, and equality conflicts.
-An optional POO evidence reference carries a source URI, an independence
-group, and an optional content digest. Missing digests remain explicit. A
-URI, source label, or digest string does not authenticate an artifact.
+- *Identity*: =evidence-assessment= | *Tags*: =evidence assessment reasoning= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/evidence-assessment=
+- *Scope Contract*: =EvidenceAssessmentScope= | *Admissions*: none
+- *Boundary*: Competing-hypothesis evaluation and bounded counterfactual branch exploration over source-labelled POO claims via GQL + ASCENT. Never authenticates sources, infers attribution, or grants effects.
 
-No domain incident, intrusion route, or policy decision is built into this
-module. A result states that supplied claims support a candidate under the
-declared steps. It does not authenticate a source, infer a historical
-attribution, authorize an action, or assign a calibrated probability.
+* Options and Types
 
-* Public values
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =EvidenceAssessmentScope= | =Type= | 'evidence-assessment/scope | =types.ss= |
 
-[[file:objects.ss][objects.ss]] exports =AgenticAILabEvidenceAssessmentCase.= and the
-=agentic-ai-lab-evidence-reference=, =agentic-ai-lab-evidence-claim=,
-=agentic-ai-lab-evidence-step=, =agentic-ai-lab-evidence-hypothesis=, and
-=agentic-ai-lab-evidence-branch= constructors. A branch proposes claims, withholds
-contested claims, or does both. An inference step has either =presence= or
-=equal-value= join semantics. A hypothesis names its outcome, candidate
-origin, and required claims. The first value is an observed outcome; the
-second is an explanatory candidate.
+* Public POO Interface and Functions
 
-[[file:funs.ss][funs.ss]] exports =agentic-ai-lab-evidence-assessment-evaluate=,
-=agentic-ai-lab-evidence-hypothesis-result=, and
-=agentic-ai-lab-evidence-assessment-explore=. Each hypothesis result is one of
-=supported=, =needs-evidence=, or =conflicted=. Missing claims preserve open
-questions for every hypothesis. Equality mismatches and conflicting values
-are attached to the affected hypotheses; an unrelated hypothesis retains
-its own status. Each reachable hypothesis carries one bounded path of
-supported step rows. =agentic-ai-lab-evidence-assessment-explore= evaluates up to
-eight caller-authored branches against every hypothesis, preserving the
-baseline, changed statuses, witness paths, and remaining gaps for each
-branch. It emits no preferred branch, probability, or next action.
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =Case.= | =POO (kind, claims, steps, query, hypotheses, unresolved)= | prototype |
+| =reference= | =(source-id source-uri independence-group-value (content-digest-value #f))= | function |
+| =claim= | =(claim-id claim-value claim-source (evidence-reference-value #f))= | function |
+| =step= | =(from-node to-node first-claim second-claim (join-mode 'presence))= | function |
+| =hypothesis= | =(hypothesis-id from-node to-node required-claim-ids)= | function |
+| =branch= | =(branch-id proposed-values withheld-identities (reason-value 'unspecified))= | function |
+| =evaluate= | =(case-value)= | function |
+| =hypothesis-result= | =(receipt (hypothesis-id : :symbol))= | function |
+| =explore= | =(case-value branch-values)= | function |
 
-The Case is declarative. The private GQL and Ascent tuples are projections
-of its POO values. The consumer must keep a source-authenticity and Host
-admission boundary outside this engine. Branches grant no tool execution.
-Downstream investigators must not count claims in one independence group as
-independent corroboration.
+* Hygienic Macros
 
-* Qualification
+None (100% POO + functional surface).
 
-Run =just test-file t/evidence-assessment-core-test.ss=. The focused test checks
-GQL selection, two competing hypotheses, a matching pair, a conflicting
-source that cannot be hidden by a matching pair, and rejection of a negative
-claim posed as positive evidence. A cyclic candidate graph reaches a finite
-fixed point under Ascent's explicit input, derivation, and output bounds. The
-test also checks a concrete witness path, three opposing hypothetical
-branches, unbound content digests, and rejection of a source-impersonating
-reference.
+* Downstream Usage
 
-* Library application ownership
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def evidence-assessment (.get tao3k/agentic-ai-lab.init.exports modules modules evidence-assessment))
+(.get evidence-assessment Case) ;; prototype: POO (kind, claims, steps, query, hypotheses, unresolved)
+(.get evidence-assessment reference) ;; function: (source-id source-uri independence-group-value (content-digest-value #f))
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/evidence-assessment/module-test.ss=
+- =just check-module-architecture=
+- =just org-context-audit-docs=
+
+* Domain Reference
+
+** Library application ownership
 See [[file:migration.org][the ASCENT application migration boundary]] for runtime, Python, Scheme and formal ownership.

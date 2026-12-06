@@ -1,0 +1,93 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: sandbox
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Sandbox Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =sandbox= | *Tags*: =sandbox isolation agent policy= | *Features*: =+nono=, =+docker=, =+cube=, =+fanout=
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/sandbox=
+- *Scope Contract*: =SandboxScope= | *Admissions*: none
+- *Boundary*: Sandbox profiles (SandboxProfile., SandboxProfiles.), resource/network/capability contracts, and opt-in backend Features (+nono, +docker, +cube, +fanout). Zero ambient process execution.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =SandboxScope= | =Type= | 'sandbox/scope | =types.ss= |
+| =CubeSandboxScope= | =Type= | 'sandbox/cube-scope | =features/cube/types.ss= |
+| =SandboxCubeFeatureContract= | =Type= | 'sandbox/cube-feature | =features/cube/types.ss= |
+| =DockerSandboxScope= | =Type= | 'sandbox/docker-scope | =features/docker/types.ss= |
+| =SandboxDockerFeatureContract= | =Type= | 'sandbox/docker-feature | =features/docker/types.ss= |
+| =NonemptyString= | =Type= | 'sandbox/fanout/nonempty-string | =features/fanout/types.ss= |
+| =NonnegativeInteger= | =Type= | 'sandbox/fanout/nonnegative-integer | =features/fanout/types.ss= |
+| =PositiveInteger= | =Type= | 'sandbox/fanout/positive-integer | =features/fanout/types.ss= |
+| =SandboxScheduleMode= | =Type= | 'sandbox/fanout/schedule-mode | =features/fanout/types.ss= |
+| =SandboxNetworkPolicyMode= | =Type= | 'sandbox/fanout/network-policy-mode | =features/fanout/types.ss= |
+| =SandboxFilesystemScopeLevel= | =Type= | 'sandbox/fanout/filesystem-scope-level | =features/fanout/types.ss= |
+| =SandboxDisclosureLevel= | =Type= | 'sandbox/fanout/disclosure-level | =features/fanout/types.ss= |
+| =SandboxFanoutFeatureContract= | =Type= | 'sandbox/fanout-feature | =features/fanout/types.ss= |
+| =NonoSandboxScope= | =Type= | 'sandbox/nono-scope | =features/nono/types.ss= |
+| =SandboxNonoFeatureContract= | =Type= | 'sandbox/nono-feature | =features/nono/types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =profile-prototype= | =POO (kind, name, backend-kind, backend-ref, network-policy, capabilities, ...)= | prototype |
+| =profiles-prototype= | =POO (profiles, preview)= | prototype |
+| =default-profiles= | =(agentic-ai-lab-sandbox-profiles ...)= | value |
+| =core-profile-object= | =(yuanxu-module-object ...)= | value |
+
+* Hygienic Macros
+
+| Macro | Syntax Form | Expands To | Source |
+|-------+-------------+------------+--------|
+| =agentic-ai-lab-sandbox-profile= | =(agentic-ai-lab-sandbox-profile name form ...)= | =(agentic-ai-lab-sandbox-profile-config 'name '(form ...))= | =syntax.ss= |
+| =agentic-ai-lab-sandbox-profiles= | =(agentic-ai-lab-sandbox-profiles)= | ='()= | =syntax.ss= |
+| =defpoo-sandbox-backend-object-family= | =(defpoo-sandbox-backend-object-family sandbox-object backend-capability ...= | =(begin (def sandbox-object (yuanxu-module-object 'sandbox-identity (list...= | =backend-object-syntax.ss= |
+| =agentic-ai-lab-cubeSandbox-profile= | =(agentic-ai-lab-cubeSandbox-profile name form ...)= | =(agentic-ai-lab-cubeSandbox-profile-config 'name '(form ...))= | =features/cube/syntax.ss= |
+| =agentic-ai-lab-cubeSandbox-profile-derive= | =(agentic-ai-lab-cubeSandbox-profile-derive parent name (option ...) form...= | =(agentic-ai-lab-cubeSandbox-profile-derive-config parent 'name '(form .....= | =features/cube/syntax.ss= |
+| =agentic-ai-lab-cubeSandbox-profiles= | =(agentic-ai-lab-cubeSandbox-profiles)= | ='()= | =features/cube/syntax.ss= |
+| =agentic-ai-lab-docker-sandbox-profile= | =(agentic-ai-lab-docker-sandbox-profile name form ...)= | =(agentic-ai-lab-docker-sandbox-profile-config 'name '(form ...))= | =features/docker/syntax.ss= |
+| =agentic-ai-lab-docker-sandbox-profile-derive= | =(agentic-ai-lab-docker-sandbox-profile-derive parent name (option ...) f...= | =(agentic-ai-lab-docker-sandbox-profile-derive-config parent 'name '(form...= | =features/docker/syntax.ss= |
+| =agentic-ai-lab-docker-sandbox-profiles= | =(agentic-ai-lab-docker-sandbox-profiles)= | ='()= | =features/docker/syntax.ss= |
+| =agentic-ai-lab-nono-sandbox-profile= | =(agentic-ai-lab-nono-sandbox-profile name form ...)= | =(agentic-ai-lab-nono-sandbox-profile-config 'name '(form ...))= | =features/nono/syntax.ss= |
+| =agentic-ai-lab-nono-sandbox-profile-derive= | =(agentic-ai-lab-nono-sandbox-profile-derive parent name (option ...) for...= | =(agentic-ai-lab-nono-sandbox-profile-derive-config parent 'name '(form ....= | =features/nono/syntax.ss= |
+| =agentic-ai-lab-nono-sandbox-profiles= | =(agentic-ai-lab-nono-sandbox-profiles)= | ='()= | =features/nono/syntax.ss= |
+| =defagent-sandbox-profile-candidate-contract= | =(defagent-sandbox-profile-candidate-contract name (field predicate) ...)= | =(def name (list (cons 'field predicate) ...))= | =profile-candidate.ss= |
+| =agent-sandbox-profile-candidate= | =(agent-sandbox-profile-candidate backend-kind source choices (field valu...= | =(make-agent-sandbox-profile-candidate backend-kind source choices (list ...= | =profile-candidate.ss= |
+| =agent-sandbox-profile-candidate-choice= | =(agent-sandbox-profile-candidate-choice action (field value) ...)= | =(make-agent-sandbox-profile-candidate-choice 'action (list (cons 'field ...= | =profile-candidate.ss= |
+| =agentic-ai-lab-sandbox-profile-prototypes= | =(agentic-ai-lab-sandbox-profile-prototypes)= | ='()= | =profile-support/prototype.ss= |
+| =agentic-ai-lab-sandbox-profile-object-profiles/build= | =(agentic-ai-lab-sandbox-profile-object-profiles/build profile-config pro...= | =(list profile-name ...)= | =profile-support/resolve.ss= |
+| =agentic-ai-lab-sandbox-profile-object-profiles= | =(agentic-ai-lab-sandbox-profile-object-profiles profile-config profile-d...= | ='()= | =profile-support/resolve.ss= |
+| =agent-sandbox-request= | =(agent-sandbox-request profile (field value) ...)= | =(make-agent-sandbox-request-with profile (lambda () (list (cons 'field v...= | =request-macro.ss= |
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def sandbox (.get tao3k/agentic-ai-lab.init.exports modules modules sandbox))
+(.get sandbox profile-prototype) ;; prototype: POO (kind, name, backend-kind, backend-ref, network-policy, capabilities, ...)
+(.get sandbox profiles-prototype) ;; prototype: POO (profiles, preview)
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/sandbox/fanout-closure-test.ss=
+- =just test-file t/yanxu/modules/sandbox/module-test.ss=
+- =just test-file t/yanxu/modules/sandbox/nono-c-binding-test.ss=
+- =just test-file t/yanxu/modules/sandbox/nono-c-language-test.ss=
+- =just test-file t/yanxu/modules/sandbox/nono-ffi-test.ss=
+- =just test-file t/yanxu/modules/sandbox/nono-live-profile-test.ss=
+- =just check-module-architecture=
+- =just org-context-audit-docs=

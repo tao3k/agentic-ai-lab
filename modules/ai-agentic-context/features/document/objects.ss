@@ -8,13 +8,16 @@
 ;;; (`user-interface/profiles/document`) with a JSON/POO config, or inherit
 ;;; from `BaseOrgDocumentContract.` for custom higher-order Org rules.
 
-(import (only-in :clan/poo/object .def .ref object<-alist)
+(import (only-in :clan/poo/object .def .ref .all-slots object<-alist)
+        (only-in :clan/poo/type validate)
         "types.ss"
         "func.ss"
-        "workspace.ss")
+        "workspace.ss"
+        "readme-projector.ss")
 
 (export BaseOrgDocumentContract.
         DocGovernanceScope.
+        ModuleReadmeScope.
         ContextDocumentExports
         EnableContextDocument)
 
@@ -22,6 +25,8 @@
   owner-repo: 'unknown
   repo-root: ""
   roots: '("docs")
+  filename-filter: #f
+  exclude-prefixes: '()
   mode: 'report
   allow-link-escape?: #f
   allowed-link-prefixes: '()
@@ -69,6 +74,21 @@
       (org-doc-validate-governance-workspace compiled workspace-root
                                              extra-rules-by-repo: extra-rules-by-repo))))
 
+(.def (ModuleReadmeScope. @ [] config)
+  admitted: (validate ModuleReadmeProjectorConfigContract config)
+  preview:
+  (object<-alist
+   (list (cons 'owner-repo (.ref admitted 'owner-repo))
+         (cons 'modules-root (.ref admitted 'modules-root))
+         (cons 'init-module-path (.ref admitted 'init-module-path))
+         (cons 'boundary-count (length (.all-slots (.ref admitted 'boundaries))))))
+  check-workspace:
+  (lambda (workspace-root)
+    (org-module-readme-check-workspace admitted workspace-root))
+  project-workspace!:
+  (lambda (workspace-root)
+    (org-module-readme-project-workspace! admitted workspace-root)))
+
 (def ContextDocumentExports
   (object<-alist
    (list
@@ -76,10 +96,13 @@
     ;; Reusable POO prototypes
     (cons 'BaseOrgDocumentContract. BaseOrgDocumentContract.)
     (cons 'DocGovernanceScope. DocGovernanceScope.)
+    (cons 'ModuleReadmeScope. ModuleReadmeScope.)
     ;; Contracts
     (cons 'OrgDocRepoGovernanceConfig OrgDocRepoGovernanceConfig)
     (cons 'OrgDocGovernanceConfigContract OrgDocGovernanceConfigContract)
     (cons 'OrgDocGovernanceScopeContract OrgDocGovernanceScopeContract)
+    (cons 'ModuleReadmeProjectorConfigContract ModuleReadmeProjectorConfigContract)
+    (cons 'ModuleReadmeScopeContract ModuleReadmeScopeContract)
     (cons 'OrgDocRuleType OrgDocRuleType)
     (cons 'OrgDocDiagnosticType OrgDocDiagnosticType)
     (cons 'OrgDocReceiptType OrgDocReceiptType)
@@ -127,7 +150,12 @@
     ;; Confined workspace audit boundary
     (cons 'validate-repo-workspace org-doc-validate-repo-workspace)
     (cons 'validate-governance-workspace org-doc-validate-governance-workspace)
-    (cons 'receipt-rule-breakdown org-doc-receipt-rule-breakdown))))
+    (cons 'receipt-rule-breakdown org-doc-receipt-rule-breakdown)
+    ;; Pure homoiconic Scheme -> Org-Contract module README projection
+    (cons 'scheme-source->forms scheme-source->forms)
+    (cons 'scheme-forms-extract-surface scheme-forms-extract-surface)
+    (cons 'scheme-interface-descriptor scheme-interface-descriptor)
+    (cons 'project-module-readme-org project-module-readme-org))))
 
 (def EnableContextDocument
   (make-context-document-refinement ContextDocumentExports))

@@ -1,0 +1,62 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: durable
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Durable Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =durable= | *Tags*: =engine policy durable= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/durable=
+- *Scope Contract*: =DurableScopeContract= | *Admissions*: none
+- *Boundary*: Pure POO recovery policies, deterministic recovery decisions, detour/blocker convergence, and durable work-unit descriptors. Persistence and crash replay stay behind host boundaries.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =detour-state= | ='(none blocker-active side-quest-active)= | default: 'none ('runtime, 'exclusive) | =interface.ss= |
+| =DurableScopeContract= | =Type= | 'durable/scope | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =recovery-policy= | =DurableRecoveryPolicy.= | value |
+| =decide-recovery= | =durable-recovery-decision= | binding |
+| =work= | =POO (bind-these, DurableWorkPolicy, RepoNode, WorktreeNode, TaskNode, SubTaskNode, ...)= | prototype |
+
+* Hygienic Macros
+
+None (100% POO + functional surface).
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def durable (.get tao3k/agentic-ai-lab.init.exports modules modules durable))
+(.get durable recovery-policy) ;; value: DurableRecoveryPolicy.
+(.get durable decide-recovery) ;; binding: durable-recovery-decision
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/durable/durable-funflow-orchestrator-test.ss=
+- =just test-file t/yanxu/modules/durable/durable-policy-manifest-test.ss=
+- =just test-file t/yanxu/modules/durable/durable-recovery-scenario-test.ss=
+- =just test-file t/yanxu/modules/durable/durable-runtime-manifest-test.ss=
+- =just test-file t/yanxu/modules/durable/durable-runtime-store-backend-test.ss=
+- =just test-file t/yanxu/modules/durable/durable-runtime-store-operation-bridge-test.ss=
+- =just test-file t/yanxu/modules/durable/durable-runtime-store-operation-test.ss=
+- =just test-file t/yanxu/modules/durable/durable-work-core-test.ss=
+- _(+1 additional owner suites under =t/yanxu/modules/durable/=)_
+- =just check-module-architecture=
+- =just org-context-audit-docs=

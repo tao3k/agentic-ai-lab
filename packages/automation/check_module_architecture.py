@@ -36,6 +36,52 @@ SWALLOW_EXN_RE = re.compile(
 )
 SELF_OBJECTS_REL_RE = re.compile(r'"(?:\./)?objects\.ss"')
 EMPTY_FACADE_RE = re.compile(r"exports:\s*\(\s*\.o\s+library:\s*'[^\s\)]+\s*\)")
+REQUIRED_README_SECTIONS = (
+    "* Module Identity and Boundary",
+    "* Options and Types",
+    "* Public POO Interface and Functions",
+    "* Hygienic Macros",
+    "* Downstream Usage",
+    "* Verification",
+)
+
+
+def primary_module_dirs() -> list[Path]:
+    result: list[Path] = []
+    for child in sorted(p for p in MODULES_DIR.iterdir() if p.is_dir() and not p.name.startswith(".")):
+        if (child / "interface.ss").exists():
+            result.append(child)
+        else:
+            for sub in sorted(child.rglob("interface.ss")):
+                result.append(sub.parent)
+    return result
+
+
+def check_module_readme(mod_dir: Path) -> list[str]:
+    violations: list[str] = []
+    rel_mod = mod_dir.relative_to(ROOT).as_posix()
+    readme = mod_dir / "README.org"
+    if not readme.is_file():
+        return [f"[Rule-5:missing-module-readme] {rel_mod}/README.org"]
+    text = readme.read_text(encoding="utf-8", errors="replace")
+    rel_readme = readme.relative_to(ROOT).as_posix()
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != ":PROPERTIES:":
+        violations.append(f"[Rule-5:readme-missing-root-drawer] {rel_readme}")
+    for prop in (":OWNER_REPO: agentic-ai-lab", ":DOC_KIND: module-readme", ":STATUS:"):
+        if prop not in text:
+            violations.append(f"[Rule-5:readme-missing-property] {rel_readme} ({prop})")
+    iface_text = (mod_dir / "interface.ss").read_text(encoding="utf-8", errors="replace")
+    m_id = re.search(r"identity:\s*'([^\s\)]+)", iface_text)
+    if m_id:
+        expected_id = f":MODULE_IDENTITY: {m_id.group(1)}"
+        if expected_id not in text:
+            violations.append(f"[Rule-5:readme-identity-mismatch] {rel_readme} (expected {expected_id})")
+    headings = {ln.strip() for ln in lines if ln.startswith("* ")}
+    for sec in REQUIRED_README_SECTIONS:
+        if sec not in headings:
+            violations.append(f"[Rule-5:readme-missing-section] {rel_readme} ({sec})")
+    return violations
 
 
 def strip_comments(text: str) -> str:
@@ -210,9 +256,13 @@ def main() -> int:
                             f"[Rule-4a:hardcoded-user-path] {p.relative_to(ROOT).as_posix()}:{lineno}"
                         )
 
+    primary_mods = primary_module_dirs()
+    for mod_dir in primary_mods:
+        violations.extend(check_module_readme(mod_dir))
+
     print(
         f"GATE-2-MODULE-ARCHITECTURE: scanned_files={scanned_files} procedures={total_procs} "
-        f"modules={len(module_dirs)} exemptions=0 enforced_violations={len(violations)}"
+        f"modules={len(module_dirs)} primary_readmes={len(primary_mods)} exemptions=0 enforced_violations={len(violations)}"
     )
     if violations:
         print("VIOLATIONS:")

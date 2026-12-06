@@ -1,0 +1,43 @@
+{
+  "owner-repo": "agentic-ai-lab",
+  "modules-root": "modules",
+  "init-module-path": ":tao3k/agentic-ai-lab/init",
+  "init-exports-symbol": "tao3k/agentic-ai-lab.init.exports",
+  "package-prefix": ":tao3k/agentic-ai-lab/",
+  "preserve-domain-notes": [
+    "d2",
+    "evidence-assessment",
+    "services/opentofu"
+  ],
+  "boundaries": {
+    "ai-agentic-context": "Org-backed agentic context graphs, progressive disclosure, Org Element GQL queries, governance topology, and higher-order Org Document Contracts (+document). Pure library; durable WAL/CAS workspace ops stay behind explicit host boundaries.",
+    "authorization": "Authorization provider/capability POO contracts and Cedar authority snapshot constructors. Pure library; policy enforcement executes at the external Cedar host boundary.",
+    "building": "Build observability policy, official contribution load-path projection, and package-spec admission layered over Core Yuanxu build projection. Zero ambient compilation on import.",
+    "c-abi/clock": "C ABI clock scope contract and identity descriptor for bindings/runtime-c. Zero ambient wall-clock reads; observed instants enter through explicit host calls.",
+    "custom-task": "Custom Funflow task-family descriptor, strategy activation helpers, and declarative repeat-task/repeat-flow builders. Inert values until run by a Funflow/Marlin host.",
+    "d2": "Pure POO + ASCENT relational diagram inference, explanation planning, review, authoring, scene selection, teaching projection, and D2 source emission. Zero browser/filesystem I/O.",
+    "docker": "Container task-family descriptor, input algebra, and inert request/flow projection. Never invokes docker processes or touches sockets.",
+    "durable": "Pure POO recovery policies, deterministic recovery decisions, detour/blocker convergence, and durable work-unit descriptors. Persistence and crash replay stay behind host boundaries.",
+    "evidence-assessment": "Competing-hypothesis evaluation and bounded counterfactual branch exploration over source-labelled POO claims via GQL + ASCENT. Never authenticates sources, infers attribution, or grants effects.",
+    "funflow": "Pure functional + POO workflow combinators (Kleisli arrows, durable DAGs, CAS singleflight store algebra, finite-choice flows). External effects cross explicit runner/Marlin handoffs.",
+    "gitops": "Working-copy selection policy and worktree/worktrunk refinement rules. Never invokes git subprocesses or mutates repository state.",
+    "governance": "Higher-order governance rules, threat-model builders, composable profiles, and deterministic evaluation receipts (action-authority?: #f).",
+    "governor": "Loop governor roles, POO prototypes, and agent/human governance node constructors. Emits inert control declarations only.",
+    "graph-engine": "Unified pure POO + ASCENT reconciler and Funflow DAG/Tree/Cyclic-SCC engine (obligation graphs, frontiers, task actors, Marlin envelopes, Org context compiler/fleet). Persistence lives in +sqlite-turso.",
+    "loop-engine": "Loop-control POO prototypes, strategy/governor/human-audit role descriptors, and policy-extension declarations. Runtime stepping belongs to Marlin / graph-engine.",
+    "model-core": "Model specifications, capability-indexed model catalogs, and deterministic model-selection policies. Zero HTTP calls or provider invocations.",
+    "module-authoring": "Product module authoring policy, user-root config source-role restrictions (UserConfigSourceRole.), module-closure inspection, and validation receipts.",
+    "nix": "Declarative Nix source descriptors (NixSource., FlakeSource.), derivation-query contracts, and generation admission. Never invokes nix-build during import or inspection.",
+    "proof": "Proof artifacts, verification receipts, impact/refinement bindings, content digests, and assurance projections. Never spawns Lean/Quint provers.",
+    "query": "GQL query admission, element-space descriptors, result contracts, execution candidates, and Orgize semantic source adapters. Pure over immutable element graphs.",
+    "sandbox": "Sandbox profiles (SandboxProfile., SandboxProfiles.), resource/network/capability contracts, and opt-in backend Features (+nono, +docker, +cube, +fanout). Zero ambient process execution.",
+    "search-engine": "Hybrid search pipeline combinators (stage, chain, parallel, merge, strategy, frontier, evidence). Pure immutable search plans without external index I/O.",
+    "services/opentofu": "Typed OpenTofu service Contracts, Nix-locked provider artifact projection, and explicitly prepared execution recipes (SelectedPackages. -> .with-packages).",
+    "session": "Report-only session chunks, lineage, placement, communication/policy contracts, and proof-backed agent lifecycle gate objects. Runtime execution belongs to marlin-agent-core.",
+    "standards": "Domain-neutral standards catalog, edition/artifact lookup, content digests, bounded resolution, and profile composition. Zero network fetches or external validator processes.",
+    "temporal-causality": "Pure POO + ASCENT bitemporal evidence reasoning, causal event graphs, trajectory assessment, structural impact, calibration, and causal-tier solving.",
+    "text": "Pure text tokenization, word-count aggregation, sorting, formatting, and Funflow word-count task descriptors. Zero I/O.",
+    "tool-core": "Tool specifications, catalog validation, and runtime-manifest config lowering. Never executes tools or grants execution authority.",
+    "workflow": "Funflow alignment specs and reusable JSON-decodable Scenario Contracts (LoopSpecContract, StageSpecContract, ScenarioSpecContract, ScenarioScopeContract) consumed natively by user-interface/scenarios/* via json-proto."
+  }
+}

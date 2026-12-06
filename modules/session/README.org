@@ -1,0 +1,92 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: session
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Session Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =session= | *Tags*: =session runtime= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/session=
+- *Scope Contract*: =SessionScope= | *Admissions*: none
+- *Boundary*: Report-only session chunks, lineage, placement, communication/policy contracts, and proof-backed agent lifecycle gate objects. Runtime execution belongs to marlin-agent-core.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =SessionScope= | =Type= | 'session/scope | =types.ss= |
+| =SessionInputRefType= | =Type= | contract | =types.ss= |
+| =SessionTaskType= | =Type= | contract | =types.ss= |
+| =SessionScheduleType= | =Type= | contract | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =bundles= | =(list ...)= | value |
+| =config= | =POO config prototype= | prototype |
+| =config?= | ~(value) => :boolean~ | predicate |
+| =config->rows= | =(config)= | function |
+| =chunk= | =(chunk-id role content . maybe-metadata)= | function |
+| =lineage= | =(session-id parent-session-ids branch-kind . maybe-metadata)= | function |
+| =placement= | =(profile-ref . maybe-metadata)= | function |
+| =value= | =(session-id chunks lineage placement . maybe-metadata)= | function |
+| =session?= | ~(value) => :boolean~ | predicate |
+| =lifecycle-receipt= | ~((session-id : :symbol) (sandbox-profile-ref : :symbol) (loop-policy-ref : :symbol) (subagent-refs : :list) (tool-capability-refs : :list) (test-receipts : :list) (proof-receipts : :list) (session-created? : :boolean) (parent-session-bound? : :boolean) (sandbox-attached? : :boolean) (sandbox-scope-contained? : :boolean) (tool-permissions-contained? : :boolean) (loop-start-guarded? : :boolean) (loop-exit-defined? : :boolean) (loop-handoff-guarded? : :boolean) (subagents-parented? : :boolean) (dependency-closed? : :boolean) (observability-clean? : :boolean) (counterexample-rejected? : :boolean)) => agentic-ai-lab-agent-lifecycle-receip...~ | function |
+| =lifecycle-gate= | =((name : :symbol) (status : :symbol) receipt (metadata : :list))= | function |
+| =lifecycle-gate->lean-facts= | ~((gate :~ object?)) => :list~ | function |
+
+* Hygienic Macros
+
+| Macro | Syntax Form | Expands To | Source |
+|-------+-------------+------------+--------|
+| =agentic-ai-lab-session-cases= | =(agentic-ai-lab-session-cases (session-case case-name (metadata metadata...= | =POO / functional expansion= | =syntax.ss= |
+| =session-tool-grant= | =(session-tool-grant grant-id tool-ref (action ...) (resource-ref ...) (t...= | =(agentic-ai-lab-session-tool-grant 'grant-id 'tool-ref '(action ...) '(r...= | =config-policy-syntax.ss= |
+| =session-tool-policy= | =(session-tool-policy policy-name scope-ref (grant ...) (denied-tool-ref ...= | =(agentic-ai-lab-session-tool-permission-policy 'policy-name 'scope-ref (...= | =config-policy-syntax.ss= |
+| =session-hook-tool-policy= | =(session-hook-tool-policy policy-name scope-ref (hook-event ...) (grant ...= | =(agentic-ai-lab-session-hook-tool-permission-policy 'policy-name 'scope-...= | =config-policy-syntax.ss= |
+| =session-model-policy= | =(session-model-policy policy-name scope-ref provider-ref model-ref (mode...= | =(agentic-ai-lab-session-model-policy 'policy-name 'scope-ref 'provider-r...= | =config-policy-syntax.ss= |
+| =session-prompt-policy= | =(session-prompt-policy policy-name scope-ref prompt-session-ref (prompt-...= | =(agentic-ai-lab-session-prompt-policy 'policy-name 'scope-ref 'prompt-se...= | =config-policy-syntax.ss= |
+| =session-isolation-policy= | =(session-isolation-policy policy-name scope-ref mode sibling-context par...= | =(agentic-ai-lab-session-isolation-policy 'policy-name 'scope-ref 'mode '...= | =config-policy-syntax.ss= |
+| =session-sandbox-policy= | =(session-sandbox-policy policy-name scope-ref profile-ref inheritance-mo...= | =(agentic-ai-lab-session-sandbox-policy 'policy-name 'scope-ref 'profile-...= | =config-policy-syntax.ss= |
+| =session-context-policy= | =(session-context-policy policy-name scope-ref visibility (allowed-sessio...= | =(agentic-ai-lab-session-context-policy 'policy-name 'scope-ref 'visibili...= | =config-policy-syntax.ss= |
+| =session-history-policy= | =(session-history-policy policy-name scope-ref retention (allowed-record ...= | =(agentic-ai-lab-session-history-policy 'policy-name 'scope-ref 'retentio...= | =config-policy-syntax.ss= |
+| =session-communication-policy= | =(session-communication-policy policy-name scope-ref (channel-ref ...) (t...= | =(agentic-ai-lab-session-communication-policy 'policy-name 'scope-ref '(c...= | =config-policy-syntax.ss= |
+| =session-sharing-policy= | =(session-sharing-policy policy-name scope-ref (memory-ref ...) (artifact...= | =(agentic-ai-lab-session-sharing-policy 'policy-name 'scope-ref '(memory-...= | =config-policy-syntax.ss= |
+| =session-resource-policy= | =(session-resource-policy policy-name scope-ref (budget-ref ...) (capabil...= | =(agentic-ai-lab-session-resource-policy 'policy-name 'scope-ref '(budget...= | =config-policy-syntax.ss= |
+| =session-resource-sharing-policy= | =(session-resource-sharing-policy policy-name scope-ref (resource-grant ....= | =(agentic-ai-lab-session-resource-sharing-policy 'policy-name 'scope-ref ...= | =config-policy-syntax.ss= |
+| =session-agent-execution-policy= | =(session-agent-execution-policy policy-name agent-ref session-ref model-...= | =(agentic-ai-lab-session-agent-execution-policy 'policy-name 'agent-ref '...= | =config-policy-syntax.ss= |
+| =session-policy-tool-attempt= | =(session-policy-tool-attempt attempt-id trigger-ref tool-ref action reso...= | =(agentic-ai-lab-session-policy-tool-attempt 'attempt-id 'trigger-ref 'to...= | =config-policy-syntax.ss= |
+| =session-policy-validation= | =(session-policy-validation validation-id scope-ref model-policy prompt-p...= | =(agentic-ai-lab-session-policy-validation-receipt 'validation-id 'scope-...= | =config-policy-syntax.ss= |
+| =session-memory-intent= | =(session-memory-intent intent-name (store store-ref) (scope scope-value)...= | =(agentic-ai-lab-session-memory-intent 'intent-name 'store-ref 'scope-val...= | =config-policy-syntax.ss= |
+| =session-transform= | =(session-transform transform-name (intent intent-value) (description des...= | =(agentic-ai-lab-session-transform 'transform-name 'intent-value descript...= | =config-policy-syntax.ss= |
+| =transform-session= | =(transform-session transform source-session derived-session-id (chunk ch...= | =(agentic-ai-lab-session-transform-apply transform source-session 'derive...= | =config-policy-syntax.ss= |
+| =session-agent-node= | =(session-agent-node agent-id (project project-ref) (root root-session-re...= | =(agentic-ai-lab-session-syntax-agent-node 'agent-id 'project-ref 'root-s...= | =config-session-syntax-agent-node.ss= |
+| =session-agent-graph= | =(session-agent-graph project-id root-session-ref agent-nodes session-val...= | =(agentic-ai-lab-session-syntax-agent-graph 'project-id 'root-session-ref...= | =config-session-syntax-agent-node.ss= |
+| =session-agent-param-contract= | =(session-agent-param-contract contract-id agent-node validation-receipt ...= | =(agentic-ai-lab-session-syntax-agent-param-contract 'contract-id agent-n...= | =config-session-syntax-agent-node.ss= |
+| =session-communication-channel= | =(session-communication-channel project-id channel-id (relation relation-...= | =(agentic-ai-lab-session-syntax-communication-channel 'project-id 'channe...= | =config-session-syntax-communication.ss= |
+| =session-communication= | =(session-communication project-id (relation relation-kind) (roots source...= | =(agentic-ai-lab-session-syntax-communication 'project-id 'relation-kind ...= | =config-session-syntax-communication.ss= |
+| _(+8 more in syntax.ss)_ | - | - | - |
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def session (.get tao3k/agentic-ai-lab.init.exports modules modules session))
+(.get session bundles) ;; value: (list ...)
+(.get session config) ;; prototype: POO config prototype
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/session/module-test.ss=
+- =just check-module-architecture=
+- =just org-context-audit-docs=

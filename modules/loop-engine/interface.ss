@@ -25,5 +25,17 @@
             exports: (.o library: 'tao3k/agentic-ai-lab/modules/loop-engine/interface
                          agent-role: loop-agent-role
                          strategy-plan?: loop-strategy-plan?
-                         governor-role: loop-governor-role))
+                         governor-role: loop-governor-role
+                         prototypes: (.o use-case: loop-engine-use-case
+                                         governor: loop-engine-governor
+                                         agent-judges: loop-engine-agent-judges
+                                         human-audit: loop-engine-human-audit
+                                         schedule: loop-engine-schedule
+                                         state: loop-engine-state
+                                         sandbox: loop-engine-sandbox
+                                         budget: loop-engine-budget
+                                         result: loop-engine-result
+                                         observability: loop-engine-observability
+                                         runtime: loop-engine-runtime
+                                         profile: loop-engine-profile)))
   features: (.o))

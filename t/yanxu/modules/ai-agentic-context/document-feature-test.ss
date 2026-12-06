@@ -17,6 +17,7 @@
                  OrgDocRuleType OrgDocReceiptType)
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/func
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/syntax
+        :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/readme-projector
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/document/objects
         (only-in "../../../fixtures/nix/directory.ss" DirectoryFixture write-source))
 
@@ -205,6 +206,91 @@
                 ":PROPERTIES:\n:OWNER_REPO: gebril-yuanxu\n:DOC_KIND: rfc\n:END:\n#+TITLE: RFC\n* Motivation\n"
                 extra-rules: (list either-section)))
       (check-equal? (.ref r2 'passed?) #t))
+
+    (test-case "module-readme Org Contract enforces fixed drawer properties, sections, and filename-filter/exclude-prefixes"
+      (define-org-doc-contract (ModuleReadmeContract. @ BaseOrgDocumentContract.)
+        owner-repo: 'agentic-ai-lab
+        repo-root: ""
+        roots: '("modules")
+        filename-filter: "README.org"
+        exclude-prefixes: '("modules/legacy")
+        mode: 'enforce
+        allow-link-escape?: #f
+        allowed-link-prefixes: '("modules" "init.ss" "t")
+        allowed-doc-kinds: '("module-readme" "index")
+        allowed-statuses: '("draft" "active" "accepted" "superseded")
+        required-keywords: '("TITLE")
+        required-root-properties: '("OWNER_REPO" "DOC_KIND" "STATUS" "MODULE_IDENTITY")
+        required-sections-by-kind:
+        (.o module-readme: '("Module Identity and Boundary"
+                             "Options and Types"
+                             "Public POO Interface and Functions"
+                             "Hygienic Macros"
+                             "Downstream Usage"
+                             "Verification")))
+      (def readme-profile (org-doc-compile-repo-contract 'module-readmes ModuleReadmeContract.))
+      (check-equal? (.ref readme-profile 'filename-filter) "README.org")
+      (check-equal? (.ref readme-profile 'exclude-prefixes) '("modules/legacy"))
+      (def valid-readme
+        (string-append
+          ":PROPERTIES:\n"
+          ":OWNER_REPO: agentic-ai-lab\n"
+          ":DOC_KIND: module-readme\n"
+          ":STATUS: active\n"
+          ":MODULE_IDENTITY: text\n"
+          ":END:\n"
+          "#+TITLE: Text Module Library\n\n"
+          "* Module Identity and Boundary\nPure text library.\n"
+          "* Options and Types\nTextScope.\n"
+          "* Public POO Interface and Functions\nExposes words and counts.\n"
+          "* Hygienic Macros\nNone.\n"
+          "* Downstream Usage\nAccess via init.exports.\n"
+          "* Verification\nRun just test-file.\n"))
+      (def ok-receipt (org-doc-evaluate-source readme-profile "modules/text/README.org" valid-readme))
+      (check-equal? (.ref ok-receipt 'passed?) #t)
+      (check-equal? (.ref ok-receipt 'clean?) #t)
+
+      ;; Negative mutation: missing MODULE_IDENTITY and missing Verification section
+      (def bad-readme
+        (string-append
+          ":PROPERTIES:\n"
+          ":OWNER_REPO: agentic-ai-lab\n"
+          ":DOC_KIND: module-readme\n"
+          ":STATUS: active\n"
+          ":END:\n"
+          "#+TITLE: Incomplete Module\n\n"
+          "* Module Identity and Boundary\nPure.\n"
+          "* Public POO Interface\nSlots.\n"
+          "* Downstream Usage\nUsage.\n"))
+      (def bad-receipt (org-doc-evaluate-source readme-profile "modules/text/README.org" bad-readme))
+      (check-equal? (.ref bad-receipt 'passed?) #f)
+      (def bad-ids (diag-rule-ids bad-receipt))
+      (check-equal? (and (member "module-readmes.prop.module_identity" bad-ids) #t) #t)
+      (check-equal? (and (member "module-readmes.sections.module-readme.verification" bad-ids) #t) #t)
+
+      ;; Homoiconic Scheme AST -> NixOS-style Org-Contract README projection roundtrip
+      (def projected-org
+        (project-module-readme-org
+          "demo"
+          (list
+            (cons "types.ss"
+                  (scheme-source->forms
+                    "(def DemoContract (Record fuel: (list UInt) handoff: (list Symbol optional: #t)))"))
+            (cons "func.ss"
+                  (scheme-source->forms
+                    "(def (demo-select policy (catalog : :list)) => :boolean #t)"))
+            (cons "syntax.ss"
+                  (scheme-source->forms
+                    "(export demo-rule)\n(defrules demo-rule () ((_ id body) (demo-select id body)))"))
+            (cons "interface.ss"
+                  (scheme-source->forms
+                    "(.def Demo identity: 'demo tags: '(demo) core: (.o scope-contract: DemoScope exports: (.o select: demo-select)))")))
+          boundary: "Demo pure module."
+          owner-tests: '("t/yanxu/modules/demo/module-test.ss")))
+      (def proj-receipt
+        (org-doc-evaluate-source readme-profile "modules/demo/README.org" projected-org))
+      (check-equal? (.ref proj-receipt 'passed?) #t)
+      (check-equal? (.ref proj-receipt 'clean?) #t))
 
     (yuanxu-test-fixture "Yuanxu Feature opt-in boundary: +document is absent unless explicitly selected"
       (fx FeatureOptInFixture)

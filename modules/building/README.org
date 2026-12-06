@@ -1,0 +1,58 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: building
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Building Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =building= | *Tags*: =building module-system= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/building=
+- *Scope Contract*: =BuildingScope= | *Admissions*: none
+- *Boundary*: Build observability policy, official contribution load-path projection, and package-spec admission layered over Core Yuanxu build projection. Zero ambient compilation on import.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =BuildingScope= | =Type= | 'building/scope | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =ObservabilityPolicy.= | =POO (id, profile, enabled?, target-budget, target-budget-action, projection-budget-ms, ...)= | prototype |
+| =default-observability-policy= | =POO (id)= | prototype |
+| =official-contribution-sources= | =(let ...)= | value |
+| =official-contribution-load-path= | =(extend-yuanxu-module-load-path ...)= | value |
+| =elapsed-milliseconds= | =((started-jiffy : :integer))= | function |
+| =make-observed-projector= | =(projector policy)= | function |
+| =admit-package-spec!= | =(package-spec policy)= | function |
+| =observe-projection= | =(policy (target-count : :fixnum) (elapsed-ms : :integer))= | function |
+
+* Hygienic Macros
+
+None (100% POO + functional surface).
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def building (.get tao3k/agentic-ai-lab.init.exports modules modules building))
+(.get building ObservabilityPolicy) ;; prototype: POO (id, profile, enabled?, target-budget, target-budget-action, projection-budget-ms, ...)
+(.get building default-observability-policy) ;; prototype: POO (id)
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/building/module-test.ss=
+- =just check-module-architecture=
+- =just org-context-audit-docs=

@@ -50,3 +50,13 @@ org-context-fleet-rebase workspace entry journal request_json:
 [group('org-context')]
 org-context-audit-docs workspace=".":
     @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/org-doc-audit.ss "{{ workspace }}"
+
+# Project NixOS-style Org-Contract module README.org files from Scheme AST via native `(read)` (heap-fenced).
+[group('org-context')]
+project-module-readmes:
+    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/module-readme-projector.ss --write
+
+# Verify zero AST drift across all primary module README.org files via native Scheme `(read)` (heap-fenced).
+[group('org-context')]
+check-module-readmes:
+    @GERBIL_PATH="{{ agentic_ai_lab_gerbil_path }}" GERBIL_LOADPATH="{{ agentic_ai_lab_dev_library_path }}:{{ justfile_directory() }}" {{ gerbil_darwin_env }} timeout --foreground --signal=TERM --kill-after=5s 120s gxi {{ gerbil_test_runtime_options }} dev/durable/module-readme-projector.ss --check

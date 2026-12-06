@@ -17,6 +17,8 @@
         (only-in :tao3k/agentic-ai-lab/modules/text/interface Text)
         (only-in :tao3k/agentic-ai-lab/modules/tool-core/interface ToolCore)
         (only-in :tao3k/agentic-ai-lab/modules/governor/interface Governor)
+        (only-in :tao3k/agentic-ai-lab/modules/loop-engine/interface LoopEngine)
+        (only-in :tao3k/agentic-ai-lab/modules/session/interface Session)
         (only-in :tao3k/agentic-ai-lab/modules/model-core/interface ModelCore)
         (only-in :tao3k/agentic-ai-lab/modules/workflow/interface Workflow)
         (only-in :tao3k/agentic-ai-lab/modules/custom-task/interface CustomTask))
@@ -68,13 +70,18 @@
           poo-catalog? poo-spec->tool-spec poo-catalog->catalog
           poo-config-flags))
       (check-module-facade! Governor
-        '(library bundles))
+        '(library bundles role prototype node-prototype make agent-node human-node node?))
+      (check-module-facade! Session
+        '(library bundles config config? config->rows chunk lineage placement
+          value session? lifecycle-receipt lifecycle-gate lifecycle-gate->lean-facts))
+      (check-module-facade! LoopEngine
+        '(library agent-role strategy-plan? governor-role prototypes))
       (check-module-facade! ModelCore
         '(library fast-text-model tool-json-model default-catalog
           default-selection-policy catalog-find supports-capability?
           supports-capabilities? select))
       (check-module-facade! Workflow
-        '(library alignment-schema alignment-spec alignment-spec?
+        '(library contracts alignment-schema alignment-spec alignment-spec?
           alignment-specs alignment-gate-proofs alignment-gate-ids))
       (check-module-facade! CustomTask
         '(library descriptor task-family-registry enable-strategy
@@ -101,6 +108,10 @@
       (check-predicate (.get ModelCore core exports default-catalog) object?)
       (check-predicate (.get ToolCore core exports bundles) pair?)
       (check-predicate (.get Governor core exports bundles) pair?)
+      (check-predicate (.get Governor core exports prototype) object?)
+      (check-predicate (.get Session core exports config) object?)
+      (check-predicate (.get LoopEngine core exports prototypes) object?)
+      (check-predicate (.get Workflow core exports contracts) object?)
       (def repeat-task-obj ((.get CustomTask core exports repeat-task) 'repeat-demo "hi" 2))
       (check-equal? ((.get CustomTask core exports repeat?) repeat-task-obj) #t)
       (check-predicate ((.get Workflow core exports alignment-specs)) pair?))))

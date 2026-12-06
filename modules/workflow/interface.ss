@@ -17,6 +17,10 @@
   tags: '(workflow orchestration)
   core: (.o scope-contract: WorkflowScope
             exports: (.o library: 'tao3k/agentic-ai-lab/modules/workflow/interface
+                         contracts: (.o LoopSpec: LoopSpecContract
+                                        StageSpec: StageSpecContract
+                                        ScenarioSpec: ScenarioSpecContract
+                                        ScenarioScope: ScenarioScopeContract)
                          alignment-schema: agentic-ai-lab-funflow-tutorial-alignment-schema
                          alignment-spec: agentic-ai-lab-funflow-tutorial-alignment-spec
                          alignment-spec?: agentic-ai-lab-funflow-tutorial-alignment-spec?

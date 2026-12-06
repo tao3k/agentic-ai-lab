@@ -29,6 +29,7 @@
   :load-modules "./user-interface/profiles" mode: explicit mount: Profiles :test-dir "./t"
   (sandbox)
   (document)
+  (module-readme)
   (langchain)
   (langgraph)
   (crewai)

@@ -54,8 +54,20 @@
       (string-append
         "#+TITLE: Lab Guide\n#+PROPERTY: OWNER_REPO agentic-ai-lab\n#+PROPERTY: DOC_KIND design-spec\n\n"
         "* Ownership\nConsumes [[file:../core/docs/index.org][Core Index]].\n"))
+    (write-source (path-expand "modules/demo/README.org" clean-dir)
+      (string-append
+        ":PROPERTIES:\n:OWNER_REPO: agentic-ai-lab\n:DOC_KIND: module-readme\n:STATUS: active\n:MODULE_IDENTITY: demo\n:END:\n"
+        "#+TITLE: Demo Module Library\n\n"
+        "* Module Identity and Boundary\nPure demo module.\n"
+        "* Options and Types\nDemoScope.\n"
+        "* Public POO Interface and Functions\nDemo facade.\n"
+        "* Hygienic Macros\nNone.\n"
+        "* Downstream Usage\nAccess via init.exports.\n"
+        "* Verification\nRun just test-file.\n"))
+    (write-source (path-expand "modules/evidence-assessment/research/legacy/old.org" clean-dir)
+      "#+TITLE: Legacy Archive\nExcluded from module-readme audit.\n")
 
-    ;; Violating multi-repo workspace (Core leak + link escape + Lab duplicate + symlink)
+    ;; Violating multi-repo workspace (Core leak + link escape + Lab duplicate + symlink + bad module README)
     (write-source (path-expand "core/docs/leak.org" dirty-dir)
       (string-append
         ":PROPERTIES:\n:OWNER_REPO: gebril-yuanxu\n:DOC_KIND: design-spec\n:END:\n"
@@ -67,6 +79,10 @@
         "* Ownership\nDuplicates Core style doc.\n"))
     (create-symbolic-link (path-expand "core/docs/leak.org" dirty-dir)
                           (path-expand "docs/linked.org" dirty-dir))
+    (write-source (path-expand "modules/demo/README.org" dirty-dir)
+      (string-append
+        ":PROPERTIES:\n:OWNER_REPO: agentic-ai-lab\n:DOC_KIND: module-readme\n:STATUS: active\n:END:\n"
+        "#+TITLE: Broken README\n\n* Notes\nMissing identity and required sections.\n"))
 
     (.o (:: resource [workspace])
         view: (yuanxu-load-modules (path-expand "init.ss" (.get resource root)))
@@ -80,11 +96,12 @@
       (fx DocumentProfileFixture)
       (def scope (.get fx scope))
       (check-equal? (object? (validate OrgDocGovernanceScopeContract scope)) #t)
-      (check-equal? (.get scope repo-order) '(core-yuanxu agentic-ai-lab))
+      (check-equal? (.get scope repo-order) '(core-yuanxu agentic-ai-lab agentic-ai-lab-module-readmes))
       (def preview (.get scope preview))
-      (check-equal? (.ref preview 'repo-count) 2)
+      (check-equal? (.ref preview 'repo-count) 3)
       (check-equal? (.ref (.ref (.ref preview 'repos) 'core-yuanxu) 'owner-repo) 'gebril-yuanxu)
       (check-equal? (.ref (.ref (.ref preview 'repos) 'agentic-ai-lab) 'owner-repo) 'agentic-ai-lab)
+      (check-equal? (.ref (.ref (.ref preview 'repos) 'agentic-ai-lab-module-readmes) 'owner-repo) 'agentic-ai-lab)
       ;; Cached access returns identical scope/preview
       (check-equal? (eq? (.get fx scope) scope) #t)
       (check-equal? (eq? (.get scope preview) preview) #t))
@@ -94,24 +111,25 @@
       (def scope (.get fx scope))
       (def validate-ws (.get scope validate-workspace))
 
-      ;; 1. Clean workspace passes with 3/3 clean docs
+      ;; 1. Clean workspace passes with 4/4 clean docs (Core + Lab + Module README, legacy excluded)
       (def clean-receipt (validate-ws (.get fx clean-root)))
-      (check-equal? (.ref clean-receipt 'total-documents) 3)
-      (check-equal? (.ref clean-receipt 'clean-documents) 3)
+      (check-equal? (.ref clean-receipt 'total-documents) 4)
+      (check-equal? (.ref clean-receipt 'clean-documents) 4)
       (check-equal? (.ref clean-receipt 'violating-documents) 0)
       (check-equal? (.ref clean-receipt 'passed?) #t)
       (check-equal? (.ref clean-receipt 'action-authority?) #f)
 
       ;; 2. Violating workspace in default `enforce` mode blocks (`passed? #f`) and reports all violations + symlink
       (def dirty-receipt (validate-ws (.get fx dirty-root)))
-      (check-equal? (.ref dirty-receipt 'total-documents) 3)
+      (check-equal? (.ref dirty-receipt 'total-documents) 4)
       (check-equal? (.ref dirty-receipt 'clean-documents) 0)
-      (check-equal? (.ref dirty-receipt 'violating-documents) 3)
+      (check-equal? (.ref dirty-receipt 'violating-documents) 4)
       (check-equal? (.ref dirty-receipt 'passed?) #f)
       (def breakdown (map car (.ref dirty-receipt 'rule-breakdown)))
       (check-equal? (and (member "core-yuanxu.term-isolation" breakdown) #t) #t)
       (check-equal? (and (member "core-yuanxu.link-confinement" breakdown) #t) #t)
       (check-equal? (and (member "agentic-ai-lab.duplicate-spec" breakdown) #t) #t)
+      (check-equal? (and (member "agentic-ai-lab-module-readmes.prop.module_identity" breakdown) #t) #t)
       (check-equal? (and (member "org.workspace-symlink" breakdown) #t) #t))
 
     (yuanxu-test-fixture "layered report override switches to non-blocking audit and invalid configs are rejected"
@@ -123,11 +141,13 @@
         (.o (:: @ base-cfg)
             repos: (.o (:: @ base-repos)
                        core-yuanxu: (.o (:: @ (.ref base-repos 'core-yuanxu)) mode: 'report)
-                       agentic-ai-lab: (.o (:: @ (.ref base-repos 'agentic-ai-lab)) mode: 'report))))
+                       agentic-ai-lab: (.o (:: @ (.ref base-repos 'agentic-ai-lab)) mode: 'report)
+                       agentic-ai-lab-module-readmes:
+                       (.o (:: @ (.ref base-repos 'agentic-ai-lab-module-readmes)) mode: 'report))))
       (def report-scope (.cc scope 'config report-cfg))
       (def dirty-report ((.get report-scope validate-workspace) (.get fx dirty-root)))
       (check-equal? (.ref dirty-report 'passed?) #t)
-      (check-equal? (.ref dirty-report 'violating-documents) 3)
+      (check-equal? (.ref dirty-report 'violating-documents) 4)
       (check-exception
         (validate OrgDocGovernanceConfigContract
                   (.o repo-order: '(core-yuanxu)

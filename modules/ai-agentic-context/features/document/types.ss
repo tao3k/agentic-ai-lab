@@ -9,11 +9,13 @@
 ;;; L1 JSON layers through `json-proto` with zero boilerplate.
 
 (import (only-in :clan/poo/object .cc .ref .slot? object?)
-        (only-in :clan/poo/type define-type Type. Record MonomorphicObject List String Symbol Bool))
+        (only-in :clan/poo/type define-type Type. Record MonomorphicObject List String Symbol Bool OrFalse))
 
 (export OrgDocRepoGovernanceConfig
         OrgDocGovernanceConfigContract
         OrgDocGovernanceScopeContract
+        ModuleReadmeProjectorConfigContract
+        ModuleReadmeScopeContract
         ContextDocumentFeatureContract
         OrgDocRuleType
         OrgDocDiagnosticType
@@ -23,6 +25,8 @@
   (Record owner-repo: (list Symbol)
           repo-root: (list String optional: #t default: "")
           roots: (list (List String))
+          filename-filter: (list (OrFalse String) optional: #t default: #f)
+          exclude-prefixes: (list (List String) optional: #t default: '())
           mode: (list Symbol)
           allow-link-escape?: (list Bool optional: #t default: #f)
           allowed-link-prefixes: (list (List String) optional: #t default: '())
@@ -86,6 +90,28 @@
                     (object? (.ref value 'contracts))
                     (.slot? value 'preview)
                     (object? (.ref value 'preview)))))
+
+(def ModuleReadmeProjectorConfigContract
+  (Record owner-repo: (list Symbol)
+          modules-root: (list String optional: #t default: "modules")
+          init-module-path: (list String)
+          init-exports-symbol: (list String)
+          package-prefix: (list String)
+          preserve-domain-notes: (list (List String) optional: #t default: '())
+          boundaries: (list (MonomorphicObject String))))
+
+(define-type (ModuleReadmeScopeContract @ Type.)
+  identity: 'ai-agentic-context/module-readme-scope
+  .element?: (lambda (value)
+               (and (object? value)
+                    (.slot? value 'config)
+                    (object? (.ref value 'config))
+                    (.slot? value 'preview)
+                    (object? (.ref value 'preview))
+                    (.slot? value 'check-workspace)
+                    (procedure? (.ref value 'check-workspace))
+                    (.slot? value 'project-workspace!)
+                    (procedure? (.ref value 'project-workspace!)))))
 
 (define-type (ContextDocumentFeatureContract @ Type.)
   identity: 'ai-agentic-context/document-feature

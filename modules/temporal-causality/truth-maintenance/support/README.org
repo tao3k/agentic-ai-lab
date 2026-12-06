@@ -1,8 +1,26 @@
-#+title: Bounded acyclic support applicability
-#+begin_comment
-SPDX-FileCopyrightText: 2026 tao3k team and Contributors
-SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
-#+end_comment
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: temporal-causality/truth-maintenance/support
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+TITLE: Bounded Acyclic Support Applicability
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Yuanxu identity*: =temporal-causality/truth-maintenance/support=
+- *Parent module*: [[file:../../README.org][temporal-causality]]
+- *Boundary*: Pure bounded acyclic support-program evaluation and policy-window replay guards over immutable evidence journals. Process-local Host policy control stays behind =support/policy-host.ss=.
+
+* Options and Types
+
+- Bounds: max 128 supports, max 128 source/parent premises per support, evaluation budget 0--128 supports, half-open =[start, end)= policy window.
+- POO values: =agentic-ai-lab-temporal-support-premise=, =agentic-ai-lab-temporal-support=, =agentic-ai-lab-temporal-support-program=, =agentic-ai-lab-temporal-support-policy=.
+
+* Public POO Interface and Functions
 
 Runtime public values are =agentic-ai-lab-temporal-support-premise= and
 =agentic-ai-lab-temporal-support=. Assemble them with
@@ -31,6 +49,18 @@ does not admit theorem proofs, prove closed causal coverage, infer absence,
 select a durable current pointer, authorize effects or retract historical
 admissions. The output's proof-admitted?, action-authorized? and durable? slots
 are false. Cycles require a separately qualified recursive profile.
+
+* Hygienic Macros
+
+None (100% POO + functional surface).
+
+* Downstream Usage
+
+Import =:tao3k/agentic-ai-lab/modules/temporal-causality/truth-maintenance/interface=
+for pure support programs and guards, or =support/policy-host.ss= at the explicit
+runtime Host boundary.
+
+* Verification
 
 Build: =just build-temporal-support=. Qualify:
 =just test-temporal-support=, using the package-qualified Gerbil environment.
