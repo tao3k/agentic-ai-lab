@@ -566,3 +566,13 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 tao3k team and Contributors"
 SPDX-License-Identifier = "Apache-2.0 AND LGPL-2.1-or-later"
+
+[[annotations]]
+path = [
+  "docs/10-19-design/10.06-poo-module-system/funflow/public-configuration/**",
+  "docs/10-19-design/10.06-poo-module-system/lab-domains/module-interface-comparison/probes/**",
+  "docs/10-19-design/10.06-poo-module-system/session-memory/recovery/**",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 tao3k team and Contributors"
+SPDX-License-Identifier = "Apache-2.0 AND LGPL-2.1-or-later"
