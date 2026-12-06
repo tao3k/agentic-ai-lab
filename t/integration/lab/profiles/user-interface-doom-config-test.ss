@@ -6,23 +6,21 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 (import (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
-         (only-in :clan/poo/object .all-slots .ref)
+        (only-in :clan/poo/object .all-slots/sort .ref)
         (only-in :std/test check-equal? test-suite)
         (only-in :clan/poo/type element?)
-        (only-in :tao3k/agentic-ai-lab/modules/funflow/scenario Scenario)
+        (only-in :tao3k/agentic-ai-lab/modules/workflow/types ScenarioSpecContract)
 
         :tao3k/yuanxu/module-system/source/collection
         (only-in :tao3k/agentic-ai-lab/modules/module-authoring/module-source-collection make-agentic-ai-lab-contribution-module-load-path agentic-ai-lab-default-module-load-path agentic-ai-lab-maintained-module-source)
         (only-in :tao3k/yuanxu/module-system/source/objects
                  yuanxu-module-source-ref-value)
-
-        (only-in :tao3k/agentic-ai-lab/user-interface/scenarios/langchain/scenario
-                 langchain-scenario)
-        (only-in :tao3k/agentic-ai-lab/user-interface/scenarios/tool-calling-agent-loop/scenario
-                 tool-calling-agent-loop-scenario)
         :tao3k/agentic-ai-lab/user-interface/config)
 
 (def (langchain-defaults) (.get tao3k/agentic-ai-lab.init.exports Profiles langchain defaults))
+(def (langchain-scenario) (.get tao3k/agentic-ai-lab.init.exports scenarios langchain))
+(def (tool-calling-agent-loop-scenario)
+  (.get tao3k/agentic-ai-lab.init.exports scenarios tool-calling-agent-loop))
 
 (export user-interface-doom-config-test)
 
@@ -30,26 +28,26 @@
   (test-suite
    "Doom-style User Interface roots"
    (yuanxu-test-case
-    "config directly composes reusable Profiles across three stages"
+    "config directly composes reusable Profiles across three stages via json-proto"
     (check-equal?
-     (element? Scenario default-agent-control-plane) #t)
+     (element? ScenarioSpecContract default-agent-control-plane) #t)
     (check-equal?
      (.ref default-agent-control-plane 'name)
      'default-agent-control-plane)
     (check-equal?
-     (length (.ref default-agent-control-plane 'modules)) 2)
+     (length (.all-slots/sort (.ref default-agent-control-plane 'control))) 7)
     (check-equal?
-     (length (.ref default-agent-control-plane 'profiles)) 19)
+     (length (.all-slots/sort (.ref default-agent-control-plane 'tools))) 11)
     (check-equal?
-     (.all-slots
+     (.all-slots/sort
       (.ref default-agent-control-plane 'stages))
-     '(development staging production)))
+     '(development production staging)))
    (yuanxu-test-case
     "Profile and Scenario libraries retain explicit import paths"
     (check-equal? (.ref (.ref (langchain-defaults) 'memory) 'name)
                   'langchain-stateless-memory)
-    (check-equal? (element? Scenario langchain-scenario) #t)
-    (check-equal? (element? Scenario tool-calling-agent-loop-scenario)
+    (check-equal? (element? ScenarioSpecContract (langchain-scenario)) #t)
+    (check-equal? (element? ScenarioSpecContract (tool-calling-agent-loop-scenario))
                   #t))
    (yuanxu-test-case
     "custom modules expose one admitted interface entry"

@@ -14,9 +14,7 @@
         (only-in :tao3k/yuanxu/module-system/authoring/roles yuanxu-semantic-module)
         (only-in :tao3k/yuanxu/profile-composition/profile-bundle
                  profiles compose yuanxu-profile-export
-                 yuanxu-module-profiles)
-        :tao3k/yuanxu/profile-composition/selection-syntax
-        )
+                 yuanxu-module-profiles yuanxu-select-module-profiles))
 
 (export profile-binding-syntax-test)
 
@@ -33,13 +31,13 @@
 (def syntax-root
   (.new Scenario name: 'syntax-root
         config: (compose profiles
-    (use-module SyntaxModule bounded))))
+    (yuanxu-select-module-profiles SyntaxModule (.ref SyntaxModule 'identity) '(bounded)))))
 
 (def default-selection
-  (use-module SyntaxModule bounded))
+  (yuanxu-select-module-profiles SyntaxModule (.ref SyntaxModule 'identity) '(bounded)))
 
 (def aliased-selection
-  (use-module SyntaxModule as secondary bounded))
+  (yuanxu-select-module-profiles SyntaxModule 'secondary '(bounded)))
 
 (def composition-demands 0)
 (def demand-root

@@ -3,7 +3,6 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 (import :std/test
         (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
-        :tao3k/yuanxu/profile-composition/selection-syntax
         (only-in :tao3k/agentic-ai-lab/modules/services/opentofu/objects OpenTofuScope. OpenTofuConfiguration.)
         :tao3k/yuanxu/types/contracts :clan/poo/object)
 (export opentofu-configuration-discovery-test)
@@ -34,7 +33,7 @@
       (def Contract (.get Infrastructure types configuration))
       (def Context (.o request: 'discovery-control))
       (def (admit candidate)
-        (use-module Infrastructure as tf
+        (let ((tf Infrastructure))
           (.call (.get tf types configuration) .admit candidate Context)))
       (assert 'contract-construction-keeps-packages-unforced
         (and (not (.ref/cached AWS 'provider)) (not (.ref/cached AWSCC 'provider))
@@ -160,7 +159,7 @@
       (assert 'old-admission-not-mutated (= (length (.get result classification children)) 9))
       (.def (Restricted @ Infrastructure) modules: (.o aws: AWS))
       (assert 'child-registry-does-not-reuse-parent-bindings
-        (use-module Restricted as tf
+        (let ((tf Restricted))
           (not (accepted? (.call (.get tf types configuration) .admit Configuration Context)))))
       (assert 'parent-registry-still-admits (accepted? (admit Configuration)))
       (assert 'discovery-reuses-public-provider-contract

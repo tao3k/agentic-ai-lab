@@ -8,8 +8,6 @@
 
 (import (only-in :tao3k/agentic-ai-lab/modules/funflow/scenario Scenario)
         (only-in :clan/poo/mop .new)
-        :tao3k/yuanxu/profile-composition/selection-syntax
-
         :tao3k/yuanxu/profile-composition/profile-bundle
         (only-in :tao3k/agentic-ai-lab/modules/workflow/profiles/human-ai-capability
                  HumanAICapabilityModule
@@ -23,8 +21,8 @@
 (def human-capability
   (.new Scenario name: 'human-capability
         config: (compose profiles
-    (use-module HumanAICapabilityModule as capability
-      access understand compose qualify act learn)
+    (yuanxu-select-module-profiles HumanAICapabilityModule 'capability
+      '(access understand compose qualify act learn))
     HumanCapabilityScenarioProfile)))
 
 ;;; Publication boundary: the example's only effect is the explicit bundle

@@ -21,6 +21,11 @@
   (aws-validation)
   (aws)
   (developer @ "./user-interface/scenarios/developer")
+  (control-plane @ "./user-interface/scenarios/control-plane")
+  (langchain @ "./user-interface/scenarios/langchain")
+  (langgraph @ "./user-interface/scenarios/langgraph")
+  (crewai @ "./user-interface/scenarios/crewai")
+  (tool-calling-agent-loop @ "./user-interface/scenarios/tool-calling-agent-loop")
   :load-modules "./user-interface/profiles" mode: explicit mount: Profiles :test-dir "./t"
   (sandbox)
   (document)

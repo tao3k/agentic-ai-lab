@@ -4,7 +4,6 @@
 ;;; Runtime operational coordination; std/test remains the assertion authority.
 (import :clan/poo/object "./objects.ss"
         :std/cli/getopt
-        (only-in :tao3k/yuanxu/profile-composition/selection-syntax use-module)
         (only-in :std/error Error? Error-message)
         (only-in :std/source this-source-file)
         (only-in :std/misc/ports read-all-as-string read-all-as-lines)
@@ -102,8 +101,7 @@
                            (thread-sleep! 1) (loop))))))
     (dynamic-wind void
       (lambda ()
-        (use-module Ops as ops
-          (with-slots (run) ops (run script arguments))))
+        (with-slots (run) Ops (run script arguments)))
       (lambda ()
         (set! stopped? #t) (thread-join! sampler)
         (let (lines (if (file-exists? (.get script log))

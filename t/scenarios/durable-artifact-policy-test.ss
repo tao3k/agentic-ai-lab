@@ -10,8 +10,6 @@
         (only-in :tao3k/yuanxu/module-system/schema/relations yuanxu-semantic-identity)
         :tao3k/yuanxu/module-system/authoring/roles
         (only-in :tao3k/agentic-ai-lab/modules/module-authoring/semantic-module UserConfigSourceRole. agentic-ai-lab-user-root-module-authoring-profile)
-        :tao3k/yuanxu/profile-composition/selection-syntax
-
         :tao3k/yuanxu/profile-composition/profile-bundle
 
         (only-in :clan/poo/type element?)
@@ -115,8 +113,8 @@
 (def artifact-composition
   (.new Scenario name: 'artifact-composition
         config: (compose profiles
-    (use-module ArtifactTestModule as artifact
-      research-report tool-output turso)
+    (yuanxu-select-module-profiles ArtifactTestModule 'artifact
+      '(research-report tool-output turso))
     ArtifactScenarioProfile)))
 
 (.def InternalReportProfile
@@ -146,8 +144,8 @@
 (def inline-artifact-composition
   (.new Scenario name: 'inline-artifact-composition
         config: (compose profiles
-    (use-module InlineArtifactTestModule as artifact
-      research-report internal-report)
+    (yuanxu-select-module-profiles InlineArtifactTestModule 'artifact
+      '(research-report internal-report))
     InlineArtifactScenarioProfile)))
 
 (def report-artifact

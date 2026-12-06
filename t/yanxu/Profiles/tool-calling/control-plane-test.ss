@@ -7,12 +7,12 @@
 (import (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
          (only-in :std/test test-suite)
         (only-in :clan/poo/object .o)
-        :tao3k/agentic-ai-lab/modules/tool-core/calling-control
-        
-        :tao3k/agentic-ai-lab/user-interface/scenarios/tool-calling-agent-loop/scenario)
+        :tao3k/agentic-ai-lab/modules/tool-core/calling-control)
 
 (def tool-calling (.get tao3k/agentic-ai-lab.init.exports Profiles tool-calling defaults))
 (def ToolCallingModule (.get tao3k/agentic-ai-lab.init.exports Profiles tool-calling profile))
+(def tool-calling-agent-loop-scenario
+  (.get tao3k/agentic-ai-lab.init.exports scenarios tool-calling-agent-loop))
 
 (export tool-calling-control-plane-test)
 

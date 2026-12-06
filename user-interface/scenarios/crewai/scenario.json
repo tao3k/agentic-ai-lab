@@ -1,0 +1,26 @@
+{
+  "name": "crewai-scenario",
+  "identity": "crewai-production",
+  "stages": {
+    "production": {
+      "graph": "crewai-flow-graph",
+      "loop": { "fuel": 6, "exit": "final-output" },
+      "proofs": {
+        "agent-tool-scope-contained": true,
+        "task-dependencies-closed": true,
+        "crew-members-declared": true,
+        "planning-before-task-dispatch": true,
+        "memory-scope-contained": true,
+        "knowledge-sources-declared": true,
+        "task-order-respects-dependencies": true,
+        "router-targets-declared": true,
+        "checkpoint-before-resume": true,
+        "guardrail-before-downstream-task": true,
+        "human-review-before-final-output": true,
+        "trace-covers-agent-task-flow": true,
+        "handoff-after-proof-gate": true
+      },
+      "handoff": "marlin-control-plane"
+    }
+  }
+}

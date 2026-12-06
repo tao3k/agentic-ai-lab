@@ -15,8 +15,6 @@
         (only-in :tao3k/yuanxu/module-system/schema/relations yuanxu-semantic-identity)
         :tao3k/yuanxu/module-system/authoring/roles
         (only-in :tao3k/agentic-ai-lab/modules/module-authoring/semantic-module UserConfigSourceRole. agentic-ai-lab-user-root-module-authoring-profile)
-        :tao3k/yuanxu/profile-composition/selection-syntax
-
         :tao3k/yuanxu/profile-composition/profile-bundle
         :tao3k/agentic-ai-lab/modules/funflow/bundle-v1
         :tao3k/yuanxu/module-system/feature/bundle-v1-lowering)
@@ -52,7 +50,7 @@
 (def writer-test-composition
   (.new Scenario name: 'writer-test-composition
         config: (compose profiles
-    (use-module WriterTestModule as writer source target)
+    (yuanxu-select-module-profiles WriterTestModule 'writer '(source target))
     WriterTestScenarioProfile)))
 
 (def feature-bundle-v1-composition-writer-test

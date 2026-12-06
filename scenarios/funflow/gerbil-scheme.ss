@@ -2,12 +2,11 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 ;;; Runtime default Profile construction, with no import of the publishing scope.
-(import :tao3k/yuanxu/profile-composition/selection-syntax
-        (only-in :clan/poo/object .o .get))
+(import (only-in :clan/poo/object .o .get))
 (export make-gerbil-scheme-ci-profile)
 
 (def (make-gerbil-scheme-ci-profile prototype-scope)
-  (use-module prototype-scope as ff
+  (let ((ff prototype-scope))
     (.o
       build:
       (.o (:: @ (.get ff prototypes check))

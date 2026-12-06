@@ -3,7 +3,6 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 (import :std/test
         (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
-        :tao3k/yuanxu/profile-composition/selection-syntax
         (only-in :tao3k/agentic-ai-lab/modules/services/opentofu/objects OpenTofuModule.)
         :tao3k/yuanxu/types/contracts :clan/poo/object)
 (export opentofu-provider-versions-test)
@@ -27,7 +26,7 @@
       (list (.o from_port: 443 to_port: 443 protocol: "tcp"
                 cidr_blocks: '("10.0.0.0/16")))))
   (def parent-result
-    (use-module Parent as tf
+    (let ((tf Parent))
       (.call (.get tf types resources aws_security_group) .admit Web #f)))
   (assert 'parent-admitted-before-child (accepted? parent-result))
   (def parent-contract (.get Parent types resources aws_security_group))
@@ -44,11 +43,11 @@
   (.def (Child @ Parent)
     config: =>.+ (.o provider-artifact: child-path))
   (assert 'child-provider-starts-unforced (not (.ref/cached Child 'provider)))
-  (assert 'child-alias-inert (use-module Child as tf (eq? tf Child)))
+  (assert 'child-alias-inert (let ((tf Child)) (eq? tf Child)))
   (assert 'child-alias-does-not-read-artifact (not (.ref/cached Child 'provider)))
   (assert 'unmodified-config-value-inherited (eq? (.get Child config purpose) 'deployment))
   (def child-result
-    (use-module Child as tf
+    (let ((tf Child))
       (.call (.get tf types resources aws_security_group) .admit Web #f)))
   (assert 'child-admitted (accepted? child-result))
   (def child-contract (.get Child types resources aws_security_group))
@@ -103,14 +102,14 @@
   (assert 'parent-config-unchanged (equal? (.get Parent config provider-artifact) parent-path))
   (assert 'child-config-changed (equal? (.get Child config provider-artifact) child-path))
   (assert 'parent-admits-after-child
-    (use-module Parent as tf
+    (let ((tf Parent))
       (accepted? (.call (.get tf types resources aws_security_group) .admit Web #f))))
   (def wrong (.cc Web 'ingress (list (.o from_port: "wrong" to_port: 443 protocol: "tcp"))))
   (assert 'parent-type-rejection-remains
-    (use-module Parent as tf
+    (let ((tf Parent))
       (not (accepted? (.call (.get tf types resources aws_security_group) .admit wrong #f)))))
   (assert 'child-type-rejection-remains
-    (use-module Child as tf
+    (let ((tf Child))
       (not (accepted? (.call (.get tf types resources aws_security_group) .admit wrong #f)))))
   (assert 'unselected-parent-contract-stays-lazy
     (not (.ref/cached parent-resources 'aws_iam_group_membership)))

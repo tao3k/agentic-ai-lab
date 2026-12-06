@@ -8,8 +8,6 @@
 
 (import (only-in :tao3k/agentic-ai-lab/modules/funflow/scenario Scenario)
         (only-in :clan/poo/mop .new)
-        :tao3k/yuanxu/profile-composition/selection-syntax
-
         :tao3k/yuanxu/profile-composition/profile-bundle
         (only-in :tao3k/agentic-ai-lab/modules/workflow/profiles/agentic-research
                  AgenticResearchModule
@@ -22,6 +20,6 @@
 (def browser-profile-composition
   (.new Scenario name: 'browser-profile-composition
         config: (compose profiles
-    (use-module AgenticResearchModule as research
-      researcher evidence-curator runtime)
+    (yuanxu-select-module-profiles AgenticResearchModule 'research
+      '(researcher evidence-curator runtime))
     BrowserResearchScenarioProfile)))

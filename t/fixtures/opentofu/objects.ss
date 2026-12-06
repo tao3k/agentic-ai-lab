@@ -3,38 +3,36 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 (import :clan/poo/object
         (rename-in (only-in :tao3k/yuanxu/ops/interface Ops) (Ops OpsScope))
-        (only-in :tao3k/yuanxu/profile-composition/selection-syntax use-module)
         (only-in :tao3k/yuanxu/module-system/interface yuanxu-load-modules)
         (only-in :tao3k/yuanxu/module-system/source/reader module-publication-reader)
         (only-in :tao3k/yuanxu/module-system/source/directory module-directory-context))
 (export Ops configured-opentofu-modules)
 ;; One admitted scope from the built-in Core library; no operation starts here.
 (def Ops
-  (use-module OpsScope as ops
-    (with-slots (Script) (.get ops prototypes)
-      (.o (:: @ ops)
-          tests:
-          (.o SelectedGraph:
-              (.o (:: @ Script)
-                command: '("/usr/bin/time" "-p" "just"
-                           "--justfile" "t/fixtures/nix/Justfile"
-                           "test" "t/yanxu/modules/services/opentofu/selected-graph-test.ss")
-                timeout: 145 check-status: #f)
-              FlakeSource:
-              (.o (:: @ Script)
-                command: '("/usr/bin/time" "-p" "just"
-                           "--justfile" "t/fixtures/nix/Justfile"
-                           "test" "t/yanxu/modules/nix/flake-source-test.ss")
-                timeout: 145 check-status: #f))
-          tools:
-          (.o PackageSet:
-              (.o (:: @ Script) command: '("nix-instantiate" "--find-file" "nixpkgs") timeout: 30)
-              NixVersion:
-              (.o (:: @ Script) command: '("nix" "--version") timeout: 5)
-              HostLoad:
-              (.o (:: @ Script) command: '("uptime") timeout: 5)
-              CPUCount:
-              (.o (:: @ Script) command: '("getconf" "_NPROCESSORS_ONLN") timeout: 5))))))
+  (with-slots (Script) (.get OpsScope prototypes)
+    (.o (:: @ OpsScope)
+        tests:
+        (.o SelectedGraph:
+            (.o (:: @ Script)
+              command: '("/usr/bin/time" "-p" "just"
+                         "--justfile" "t/fixtures/nix/Justfile"
+                         "test" "t/yanxu/modules/services/opentofu/selected-graph-test.ss")
+              timeout: 145 check-status: #f)
+            FlakeSource:
+            (.o (:: @ Script)
+              command: '("/usr/bin/time" "-p" "just"
+                         "--justfile" "t/fixtures/nix/Justfile"
+                         "test" "t/yanxu/modules/nix/flake-source-test.ss")
+              timeout: 145 check-status: #f))
+        tools:
+        (.o PackageSet:
+            (.o (:: @ Script) command: '("nix-instantiate" "--find-file" "nixpkgs") timeout: 30)
+            NixVersion:
+            (.o (:: @ Script) command: '("nix" "--version") timeout: 5)
+            HostLoad:
+            (.o (:: @ Script) command: '("uptime") timeout: 5)
+            CPUCount:
+            (.o (:: @ Script) command: '("getconf" "_NPROCESSORS_ONLN") timeout: 5)))))
 
 ;; Upstream package configuration is a runtime derivation of the one real
 ;; publication. The existing source-context hook retains its reader observations.

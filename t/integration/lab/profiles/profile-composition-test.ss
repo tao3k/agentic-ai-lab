@@ -12,8 +12,6 @@
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/graph execution-plan? execution-plan-nodes)
         (only-in :tao3k/yuanxu/module-system/schema/relations yuanxu-semantic-identity)
         (only-in :tao3k/yuanxu/module-system/authoring/roles yuanxu-semantic-module)
-        :tao3k/yuanxu/profile-composition/selection-syntax
-
         :tao3k/yuanxu/profile-composition/profile-bundle)
 
 (export profile-composition-test)
@@ -49,7 +47,7 @@
 (def runtime-composition
   (.new Scenario name: 'runtime-composition
         config: (compose profiles
-    (use-module RuntimeProfileModule bounded)
+    (yuanxu-select-module-profiles RuntimeProfileModule (.ref RuntimeProfileModule 'identity) '(bounded))
     ReviewedStageProfile
     DataStageProfile)))
 

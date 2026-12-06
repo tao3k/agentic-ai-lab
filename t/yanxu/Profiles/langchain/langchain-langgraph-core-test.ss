@@ -1,39 +1,27 @@
-(import (only-in :clan/poo/mop .new)
-        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports)
+(import (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports)
         (only-in :clan/poo/object .get))
 ;;; -*- Gerbil -*-
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;;
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
-;;; Scenario: user-interface LangChain and LangGraph composition instances.
+;;; Scenario: user-interface LangChain and LangGraph json-proto POO instances.
 
 (import (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
-         (only-in :clan/poo/object .all-slots .def .o .ref .slot?)
+        (only-in :clan/poo/object .all-slots/sort .def .o .ref .slot?)
         (only-in :std/test check-equal? test-suite)
         :tao3k/yuanxu/graph/types
         :tao3k/yuanxu/graph/algorithms
         :tao3k/yuanxu/graph/control-analysis
         :tao3k/agentic-ai-lab/modules/workflow/graph/runtime-executor
-        :tao3k/yuanxu/profile-composition/profile-bundle
-        (rename-in
-         (only-in :tao3k/yuanxu/profile-composition/selection-syntax
-                  use-module)
-         (use-module use-profile-module))
-
         (only-in :clan/poo/type element?)
-        (only-in :tao3k/agentic-ai-lab/modules/funflow/scenario Scenario)
+        (only-in :tao3k/agentic-ai-lab/modules/workflow/types ScenarioSpecContract))
 
+(.def (langchain-composition @ [(.get tao3k/agentic-ai-lab.init.exports scenarios langchain)])
+  profiles: (.get tao3k/agentic-ai-lab.init.exports Profiles langchain defaults))
 
-        :tao3k/agentic-ai-lab/user-interface/scenarios/langchain/scenario
-        :tao3k/agentic-ai-lab/user-interface/scenarios/langgraph/scenario)
-
-
-(def langchain-composition
-  langchain-scenario)
-
-(def langgraph-composition
-  langgraph-scenario)
+(.def (langgraph-composition @ [(.get tao3k/agentic-ai-lab.init.exports scenarios langgraph)])
+  profiles: (.get tao3k/agentic-ai-lab.init.exports Profiles langgraph defaults))
 
 (.def AuditedLangChainModelProfile
   (identity 'model)
@@ -41,13 +29,9 @@
   (contract 'single-turn-input-output)
   (policy 'audit-model-call-before-terminal))
 
-(def audited-langchain-composition
-  (.new Scenario name: 'audited-langchain-composition
-        config: (compose profiles
-    (use-profile-module LangChainModule as chain memory prompt)
-    AuditedLangChainModelProfile
-    (use-profile-module LangChainModule as chain parser no-tool)
-    LangChainProductionProfile)))
+(.def (audited-langchain-composition @ [langchain-composition])
+  profiles: (.o (:: @ (.get langchain-composition profiles))
+                model: AuditedLangChainModelProfile))
 
 (def langchain-linear-control-graph
   (yuanxu-graph
@@ -196,23 +180,21 @@
  (test-suite "langchain and langgraph user compositions"
   (yuanxu-test-case "langchain linear chain declares one production stage"
     (let* ((stage (single-stage langchain-composition))
-           (compose-payload
-            (.ref langchain-composition 'profiles))
+           (profiles-obj (.ref langchain-composition 'profiles))
            (loop-value (.ref stage 'loop)))
-      (check-equal? (element? Scenario langchain-composition) #t)
+      (check-equal? (element? ScenarioSpecContract langchain-composition) #t)
       (check-equal? (.ref langchain-composition 'name)
                     'langchain-scenario)
-      (check-equal? (length (.ref langchain-composition 'modules))
-                    1)
-      (check-equal? (length compose-payload) 6)
+      (check-equal? (.all-slots/sort profiles-obj)
+                    '(memory model no-tool parser prompt))
       (check-equal? (.ref stage 'graph) 'langchain-linear-chain)
       (check-equal? (.ref loop-value 'fuel) 1)
       (check-equal? (.ref loop-value 'exit) 'parsed-output)
-      (check-equal? (.all-slots (.ref stage 'proofs))
+      (check-equal? (.all-slots/sort (.ref stage 'proofs))
                     '(chain-order
-                      prompt-before-model
+                      no-implicit-tool-branch
                       parser-after-model
-                      no-implicit-tool-branch))))
+                      prompt-before-model))))
 
   (yuanxu-test-case "graph core proves the LangChain case is a total linear chain"
     (let* ((analysis (yuanxu-graph-control-analysis-receipt
@@ -231,38 +213,31 @@
       (check-equal? (alist-value metadata 'conditional-edge-pairs) '())
       (check-equal? (alist-value metadata 'dead-end-ids) '())))
 
-  (yuanxu-test-case "local composition preserves source module and selected profiles"
-    (let* ((stage (single-stage audited-langchain-composition))
-           (compose-payload
-            (.ref audited-langchain-composition 'profiles))
-           (module-binding
-            (car (.ref audited-langchain-composition 'modules)))
-           (module (.ref module-binding 'module)))
-      (check-equal? (length compose-payload) 6)
-      (check-equal? (map profile-identity compose-payload)
-                    '(memory prompt model parser no-tool
-                      langchain-production))
-      (check-equal? (.ref (.ref module 'identity) 'name) 'langchain)))
+  (yuanxu-test-case "local POO override replaces one profile while inheriting the rest"
+    (let* ((profiles-obj (.ref audited-langchain-composition 'profiles)))
+      (check-equal? (.all-slots/sort profiles-obj)
+                    '(memory model no-tool parser prompt))
+      (check-equal? (.ref (.ref profiles-obj 'model) 'name)
+                    'langchain-audited-chat-model)
+      (check-equal? (.ref (.ref profiles-obj 'memory) 'name)
+                    'langchain-stateless-memory)))
 
   (yuanxu-test-case "langgraph state graph declares bounded loop and handoff"
     (let* ((stage (single-stage langgraph-composition))
-           (compose-payload
-            (.ref langgraph-composition 'profiles))
+           (profiles-obj (.ref langgraph-composition 'profiles))
            (loop-value (.ref stage 'loop)))
-      (check-equal? (element? Scenario langgraph-composition) #t)
+      (check-equal? (element? ScenarioSpecContract langgraph-composition) #t)
       (check-equal? (.ref langgraph-composition 'name)
                     'langgraph-scenario)
-      (check-equal? (length (.ref langgraph-composition 'modules))
-                    1)
-      (check-equal? (length compose-payload) 8)
+      (check-equal? (length (.all-slots/sort profiles-obj)) 7)
       (check-equal? (.ref stage 'graph) 'langgraph-state-graph)
       (check-equal? (.ref loop-value 'fuel) 8)
       (check-equal? (.ref loop-value 'exit) 'terminal-edge)
-      (check-equal? (.all-slots (.ref stage 'proofs))
-                    '(declared-branch-targets
-                      typed-state-merge
-                      bounded-loop-progress
-                      explicit-runtime-handoff))
+      (check-equal? (.all-slots/sort (.ref stage 'proofs))
+                    '(bounded-loop-progress
+                      declared-branch-targets
+                      explicit-runtime-handoff
+                      typed-state-merge))
       (check-equal? (.ref stage 'handoff) 'marlin-control-plane)))
 
   (yuanxu-test-case "graph core accepts explicit LangGraph loop edges"

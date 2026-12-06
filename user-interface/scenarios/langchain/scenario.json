@@ -1,0 +1,16 @@
+{
+  "name": "langchain-scenario",
+  "identity": "langchain-production",
+  "stages": {
+    "production": {
+      "graph": "langchain-linear-chain",
+      "loop": { "fuel": 1, "exit": "parsed-output" },
+      "proofs": {
+        "chain-order": true,
+        "prompt-before-model": true,
+        "parser-after-model": true,
+        "no-implicit-tool-branch": true
+      }
+    }
+  }
+}

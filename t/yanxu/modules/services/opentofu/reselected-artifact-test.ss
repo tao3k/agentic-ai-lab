@@ -4,7 +4,6 @@
 (import :std/test
         (only-in :std/encoding/json write-json)
         (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
-        :tao3k/yuanxu/profile-composition/selection-syntax
         (only-in :tao3k/agentic-ai-lab/modules/services/opentofu/objects OpenTofuScope.) :tao3k/yuanxu/types/contracts :clan/poo/object)
 (export opentofu-reselected-artifact-test)
 (def (assert label value)
@@ -44,7 +43,7 @@
               config: =>.+ (.o artifact: rebuilt))
             (assert 'child-module-registry-initially-lazy (not (.ref/cached Updated 'modules)))
             (def result
-              (use-module Updated as tf
+              (let ((tf Updated))
                 (.call (.get tf types configuration) .admit Release #f)))
             (assert 'rebuilt-child-admitted (accepted? result))
             (assert 'both-resources-admitted (= (length (.get result classification children)) 2))

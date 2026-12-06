@@ -3,7 +3,6 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 (import :std/test
         (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
-        :tao3k/yuanxu/profile-composition/selection-syntax
         (only-in :tao3k/agentic-ai-lab/modules/services/opentofu/objects OpenTofuScope.)
         :tao3k/yuanxu/types/contracts :clan/poo/object)
 (export opentofu-provider-families-test)
@@ -41,9 +40,9 @@
         (and (not (.ref/cached AWS 'provider)) (not (.ref/cached AWSCC 'provider))
              (not (.ref/cached Null 'provider))))
       (assert 'bounded-aliases-are-original-modules
-        (and (use-module AWS as cloud (eq? cloud AWS))
-             (use-module AWSCC as cloud (eq? cloud AWSCC))
-             (use-module Null as cloud (eq? cloud Null))))
+        (and (let ((cloud AWS)) (eq? cloud AWS))
+             (let ((cloud AWSCC)) (eq? cloud AWSCC))
+             (let ((cloud Null)) (eq? cloud Null))))
       (assert 'binding-does-not-load-packages
         (and (not (.ref/cached AWS 'provider)) (not (.ref/cached AWSCC 'provider))
              (not (.ref/cached Null 'provider))))
@@ -52,7 +51,7 @@
           (list (.o from_port: 443 to_port: 443 protocol: "tcp"
                     cidr_blocks: '("10.0.0.0/16")))))
       (def aws-result
-        (use-module AWS as cloud
+        (let ((cloud AWS))
           (.call (.get cloud types resources aws_security_group) .admit AwsWeb #f)))
       (assert 'aws-resource-admitted (accepted? aws-result))
       (assert 'aws-demand-leaves-other-modules-unforced
@@ -66,7 +65,7 @@
           (list (.o ip_protocol: "tcp" from_port: 443 to_port: 443
                     cidr_ip: "10.0.0.0/16"))))
       (def awscc-result
-        (use-module AWSCC as cloud
+        (let ((cloud AWSCC))
           (.call (.get cloud types resources awscc_ec2_security_group) .admit AwsccWeb #f)))
       (assert 'awscc-resource-admitted (accepted? awscc-result))
       (assert 'awscc-demand-leaves-null-unforced (not (.ref/cached Null 'provider)))
@@ -74,39 +73,39 @@
         (not (.ref/cached (.get AWSCC types resources) 'awscc_s3_bucket)))
       ;; All three real exports have the same provider configuration node.
       ;; No resource or Schema field is renamed to manufacture a collision.
-      (def AwsConfig (use-module AWS as cloud (.get cloud types provider)))
-      (def AwsccConfig (use-module AWSCC as cloud (.get cloud types provider)))
-      (def NullConfig (use-module Null as cloud (.get cloud types provider)))
+      (def AwsConfig (let ((cloud AWS)) (.get cloud types provider)))
+      (def AwsccConfig (let ((cloud AWSCC)) (.get cloud types provider)))
+      (def NullConfig (let ((cloud Null)) (.get cloud types provider)))
       (assert 'same-name-provider-contract-objects-isolated (different? AwsConfig AwsccConfig NullConfig))
       (assert 'same-name-provider-contract-identities-isolated
         (different? (.get AwsConfig identity) (.get AwsccConfig identity) (.get NullConfig identity)))
       (assert 'null-config-demand-leaves-resource-catalog-unforced
         (not (.ref/cached (.get Null types) 'resources)))
       (assert 'aws-config-admitted
-        (use-module AWS as cloud
+        (let ((cloud AWS))
           (accepted? (.call (.get cloud types provider) .admit (.o region: "us-east-1") #f))))
       (assert 'awscc-config-admitted
-        (use-module AWSCC as cloud
+        (let ((cloud AWSCC))
           (accepted? (.call (.get cloud types provider) .admit (.o region: "us-east-1") #f))))
       (assert 'null-empty-config-admitted
-        (use-module Null as cloud
+        (let ((cloud Null))
           (accepted? (.call (.get cloud types provider) .admit (.o) #f))))
       (assert 'aws-specific-config-accepted-by-aws
-        (use-module AWS as cloud
+        (let ((cloud AWS))
           (accepted? (.call (.get cloud types provider) .admit (.o skip_credentials_validation: #t) #f))))
       (assert 'aws-specific-config-rejected-by-awscc
-        (use-module AWSCC as cloud
+        (let ((cloud AWSCC))
           (not (accepted? (.call (.get cloud types provider) .admit (.o skip_credentials_validation: #t) #f)))))
       (assert 'region-rejected-by-null
-        (use-module Null as cloud
+        (let ((cloud Null))
           (not (accepted? (.call (.get cloud types provider) .admit (.o region: "us-east-1") #f)))))
       (def NullCheck (.o triggers: (.o release: "smoke")))
       (def null-result
-        (use-module Null as cloud
+        (let ((cloud Null))
           (.call (.get cloud types resources null_resource) .admit NullCheck #f)))
       (assert 'null-resource-admitted (accepted? null-result))
       (assert 'null-config-rejects-resource-fields
-        (use-module Null as cloud
+        (let ((cloud Null))
           (not (accepted? (.call (.get cloud types provider) .admit NullCheck #f)))))
       (def AwsResource (.get AWS types resources aws_security_group))
       (def AwsccResource (.get AWSCC types resources awscc_ec2_security_group))
@@ -135,18 +134,18 @@
              (eq? AwsccConfig (.get AWSCC types provider))
              (eq? NullConfig (.get Null types provider))))
       (def wrong-aws
-        (use-module AWS as cloud
+        (let ((cloud AWS))
           (.call (.get cloud types resources aws_security_group) .admit
             (.cc AwsWeb 'ingress (list (.o from_port: "wrong"))) #f)))
       (assert 'aws-port-type-path (and (not (accepted? wrong-aws)) (path? wrong-aws '(ingress 0 from_port))))
       (def wrong-awscc
-        (use-module AWSCC as cloud
+        (let ((cloud AWSCC))
           (.call (.get cloud types resources awscc_ec2_security_group) .admit
             (.cc AwsccWeb 'security_group_ingress (list (.o from_port: "wrong"))) #f)))
       (assert 'awscc-port-type-path
         (and (not (accepted? wrong-awscc)) (path? wrong-awscc '(security_group_ingress 0 from_port))))
       (def wrong-null
-        (use-module Null as cloud
+        (let ((cloud Null))
           (.call (.get cloud types resources null_resource) .admit (.o triggers: (.o release: 42)) #f)))
       (assert 'null-trigger-type-path
         (and (not (accepted? wrong-null)) (path? wrong-null '(triggers release))))
@@ -158,7 +157,7 @@
       ;; awscc_ec2_security_group name in the unmodified real export.
       (def Lookup (.o id: "sg-1234"))
       (def lookup-result
-        (use-module AWSCC as cloud
+        (let ((cloud AWSCC))
           (.call (.get cloud types data awscc_ec2_security_group) .admit Lookup #f)))
       (def AwsccData (.get AWSCC types data awscc_ec2_security_group))
       (assert 'awscc-same-name-data-admitted (accepted? lookup-result))
@@ -166,10 +165,10 @@
       (assert 'same-name-resource-data-identities-isolated
         (not (eq? (.get AwsccResource identity) (.get AwsccData identity))))
       (assert 'data-rejects-resource-input
-        (use-module AWSCC as cloud
+        (let ((cloud AWSCC))
           (not (accepted? (.call (.get cloud types data awscc_ec2_security_group) .admit AwsccWeb #f)))))
       (assert 'resource-rejects-data-input
-        (use-module AWSCC as cloud
+        (let ((cloud AWSCC))
           (not (accepted? (.call (.get cloud types resources awscc_ec2_security_group) .admit Lookup #f)))))
       (assert 'data-contract-version-preserved (equal? (.get AwsccData version) "1.77.0"))
       (assert 'same-name-data-source-metadata

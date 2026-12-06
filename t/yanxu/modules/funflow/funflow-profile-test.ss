@@ -3,7 +3,6 @@
 
 (import (only-in :std/test test-suite test-case check-equal? check-exception)
         :tao3k/yuanxu/syntax/path-slots
-        :tao3k/yuanxu/profile-composition/selection-syntax
         (only-in :tao3k/yuanxu/module-system/source/objects make-yuanxu-module-local-source)
         (only-in :clan/poo/object .get .ref .ref/cached .slot?)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/config-adapter
@@ -59,7 +58,7 @@
         source: (make-yuanxu-module-local-source "test/funflow")
         profiles: (begin (set! profile-demands (+ profile-demands 1))
                          (error "unexpected Profile demand")))
-      (check-equal? (use-module Scope as ff (eq? (.get ff prototypes check) funflow-check)) #t)
+      (check-equal? (eq? (.get Scope prototypes check) funflow-check) #t)
       (check-equal? (eq? (.get Scope prototypes pipeline) funflow-pipeline) #t)
       (check-equal? profile-demands 0))
 
@@ -73,7 +72,7 @@
             pipeline: (begin (set! pipeline-demands (+ pipeline-demands 1)) funflow-pipeline)))
       (def catalog (.get Scope profiles))
       (check-equal? (.ref/cached catalog 'gerbil-scheme) #f)
-      (def selected (use-module Scope as ff (.get ff profiles gerbil-scheme)))
+      (def selected (.get Scope profiles gerbil-scheme))
       (check-equal? (list check-demands pipeline-demands) '(0 0))
       (check-equal? (eq? selected (profile Scope)) #t)
       (check-equal? (.get selected build check-name) 'build)
@@ -91,8 +90,8 @@
       (check-equal? (eq? (.get Scope source) handle) #t)
       (check-equal? (eq? (.get view source) handle) #t)
       (check-equal? (eq? (.get view prototypes) (.get Scope prototypes)) #t)
-      (check-equal? (use-module view as ff (eq? (.get ff prototypes check) funflow-check)) #t)
-      (.def Project funflow: (use-module Scope as ff (.o (:: @ ff))))
+      (check-equal? (eq? (.get view prototypes check) funflow-check) #t)
+      (.def Project funflow: (.o (:: @ Scope)))
       (check-equal? (eq? (.get Project funflow source) handle) #t)
       (check-exception (make-funflow-scope 'not-a-source-ref) true))
 
@@ -101,7 +100,7 @@
       (def view (.get Scope prototype-scope))
       (check-equal? (.slot? view 'profiles) #f)
       (check-exception
-        (use-module view as ff (.get ff profiles gerbil-scheme)) true)
+        (.get view profiles gerbil-scheme) true)
       (check-equal? (.ref/cached Scope 'profiles) #f)
       ;; Failed forbidden lookup neither publishes a partial Profile nor poisons it.
       (check-equal? (.get Scope profiles gerbil-scheme build check-name) 'build))
@@ -140,7 +139,7 @@
     (test-case "four path refinements read effective Checks after the parent is cached"
       (def handle (make-yuanxu-module-local-source "test/release"))
       (def Scope (make-funflow-scope handle))
-      (.def Project funflow: (use-module Scope as ff (.o (:: @ ff))))
+      (.def Project funflow: (.o (:: @ Scope)))
       (def parent-pipeline (.get Project funflow profiles gerbil-scheme pipeline))
       (def parent-checks (.get parent-pipeline checks))
       (.def (Release @ Project)
@@ -179,7 +178,7 @@
                     '((release-build-log) (release-test-receipt) (release-bundle))))
 
     (test-case "existing list adapter projects the effective child values"
-      (.def Project funflow: (use-module Funflow as ff (.o (:: @ ff))))
+      (.def Project funflow: (.o (:: @ Funflow)))
       (def parent-checks (.get Project funflow profiles gerbil-scheme pipeline checks))
       (.def (Release @ Project)
         funflow.profiles.gerbil-scheme.build: =>.+ {artifact-outputs: '(release-build-log)}
@@ -199,7 +198,7 @@
                     '((build-log) (test-receipt) (dependency-graph-receipt))))
 
     (test-case "published Profile remains independently reusable"
-      (def Base (use-module Funflow as ff (.get ff profiles gerbil-scheme)))
+      (def Base (.get Funflow profiles gerbil-scheme))
       (def parent-checks (.get Base pipeline checks))
       (.def (Custom @ Base) build: =>.+ {artifact-outputs: '(custom-build)})
       (check-equal? (artifacts (.get Custom pipeline checks))

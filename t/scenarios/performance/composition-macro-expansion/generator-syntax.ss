@@ -8,8 +8,6 @@
 (import (only-in :tao3k/agentic-ai-lab/modules/funflow/scenario Scenario)
         (only-in :clan/poo/mop .new)
         (only-in :clan/poo/object .def)
-        :tao3k/yuanxu/profile-composition/selection-syntax
-
         (only-in :tao3k/yuanxu/profile-composition/profile-bundle
                  compose profiles)
         (for-syntax

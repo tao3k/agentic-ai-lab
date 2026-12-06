@@ -4,7 +4,6 @@
 (import :std/test
         (only-in :std/io/tempfile call-with-temporary-directory)
         (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
-        :tao3k/yuanxu/profile-composition/selection-syntax
         (only-in :tao3k/agentic-ai-lab/modules/services/opentofu/objects OpenTofuScope.) :tao3k/yuanxu/types/contracts :clan/poo/object)
 (export opentofu-artifact-collection-test)
 (def (assert label value)
@@ -18,7 +17,7 @@
       (def Scope (.cc OpenTofuScope.))
       (assert 'default-root-inert (not (.ref/cached Scope 'modules)))
       (let (tf 'outside)
-        (assert 'one-bounded-binding (use-module Scope as tf (eq? tf Scope)))
+        (assert 'one-bounded-binding (let ((tf Scope)) (eq? tf Scope)))
         (assert 'alias-does-not-leak (eq? tf 'outside)))
       (def Contract (.get Scope types configuration))
       (assert 'contract-does-not-demand-collection (not (.ref/cached Scope 'modules)))
@@ -28,7 +27,7 @@
         (every (lambda (name) (not (.ref/cached Modules name))) '(aws awscc null)))
       (def AwsOnly (.o resource: (.o aws_security_group: (.o web: (.o name: "web")))))
       (def first
-        (use-module Scope as tf
+        (let ((tf Scope))
           (.call (.get tf types configuration) .admit AwsOnly #f)))
       (assert 'aws-resource-admitted (accepted? first))
       (assert 'other-package-leaves-unforced
@@ -47,7 +46,7 @@
                 awscc_ec2_security_group: (.o existing: (.o id: "sg-1234"))
                 null_data_source: (.o release: (.o inputs: (.o name: "smoke"))))))
       (def result
-        (use-module Scope as tf
+        (let ((tf Scope))
           (.call (.get tf types configuration) .admit Configuration #f)))
       (assert 'all-three-provider-configuration-admitted (accepted? result))
       (assert 'nine-original-child-admissions (= (length (.get result classification children)) 9))

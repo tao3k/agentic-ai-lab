@@ -4,7 +4,6 @@
 (import :std/test
         (only-in :std/list/list delete-duplicates/hash)
         (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
-        :tao3k/yuanxu/profile-composition/selection-syntax
         (only-in :tao3k/agentic-ai-lab/modules/services/opentofu/objects OpenTofuScope. agentic-ai-lab-opentofu-configuration-from-types)
         :tao3k/yuanxu/types/contracts :clan/poo/object)
 (export opentofu-configuration-families-test)
@@ -28,9 +27,9 @@
       (def AWSCC (.get Scope modules awscc))
       (def Null (.get Scope modules null))
       (def SelectedTypes
-        (use-module AWS as aws-scope
-          (use-module AWSCC as awscc-scope
-            (use-module Null as null-scope
+        (let ((aws-scope AWS))
+          (let ((awscc-scope AWSCC))
+            (let ((null-scope Null))
               (.o
                 provider: (.o aws: (.get aws-scope types provider)
                               awscc: (.get awscc-scope types provider)
