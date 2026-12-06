@@ -13,9 +13,14 @@
                  yuanxu-graph-nodes yuanxu-graph-node-payload)
         (only-in :gerbil-ascent/program/api
                  relational-fragment relational-compose relational-admit
-                 relational-solve relational-query)
+                 relational-solve relational-query
+                 relational-prepare-queries relational-open-session
+                 relational-session-prepare-replacements
+                 relational-session-prepare-transaction)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
                  org-scan-contract-and-import-signals)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-projection-scan
+                 org-scan-projection-document)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
                  org-source-element-graph)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
@@ -38,8 +43,14 @@
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-org-elements-gql
                  agentic-ai-lab-ai-agentic-context-org-element-graph)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-org-progressive-rules
+                 progressive-disclosure-fused-source-names
+                 progressive-disclosure-fused-export-names
+                 build-progressive-disclosure-inputs
+                 make-fused-progressive-disclosure-template-fragment
                  make-progressive-disclosure-bundle
+                 build-disclosure-graph-from-rows
                  extract-disclosure-graph-from-solution
+                 agentic-ai-lab-ai-agentic-context-parse-rule-overrides-from-bodies
                  agentic-ai-lab-ai-agentic-context-parse-rule-overrides
                  agentic-ai-lab-ai-agentic-context-render-progressive-bundle)
         "obligation-graph.ss"
@@ -63,6 +74,27 @@
         fused-ascent-reconcile-and-disclose)
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
+
+(def *dep-ancestors-session-mutex* (make-mutex 'dep-ancestors-session))
+(def *dep-ancestors-session-state* #f)
+
+(def (ensure-dep-ancestors-session!)
+  (or *dep-ancestors-session-state*
+      (let* ((frag
+              (relational-fragment
+               (import)
+               (source (dep_edge (child parent) '()))
+               (private (dep_trans (child anc)))
+               (export (dep_edge dep_edge) (dep_trans dep_trans))
+               (rule (dep_trans ?c ?p) (dep_edge ?c ?p))
+               (rule (dep_trans ?c ?a) (dep_edge ?c ?m) (dep_trans ?m ?a))))
+             (composed (relational-compose (list frag) 1024 4096 4096))
+             (sess (relational-open-session composed))
+             (prep-rep (relational-session-prepare-replacements sess frag))
+             (prep-q (relational-prepare-queries frag '(dep_trans)))
+             (state (vector prep-rep prep-q)))
+        (set! *dep-ancestors-session-state* state)
+        state)))
 
 ;;; Computes full transitive ancestor dependency map (`pid -> list of transitive
 ;;; ancestor pids`) over `:AFTER:` / `:DEPENDS_ON:` edges using native
@@ -100,17 +132,18 @@
     (when (pair? edge-rows-rev)
       (let* ((idx->id (list->vector (reverse idx->id-rev)))
              (edge-rows (delete-duplicates/hash (reverse edge-rows-rev)))
-             (frag
-              (relational-fragment
-               (import)
-               (source (dep_edge (child parent) edge-rows))
-               (private (dep_trans (child anc)))
-               (export (dep_trans dep_trans))
-               (rule (dep_trans ?c ?p) (dep_edge ?c ?p))
-               (rule (dep_trans ?c ?a) (dep_edge ?c ?m) (dep_trans ?m ?a))))
-             (sol (relational-solve
-                   (relational-admit (relational-compose (list frag) 1024 4096 4096))))
-             (rows (relational-query sol frag 'dep_trans)))
+             (rows
+              (begin
+                (mutex-lock! *dep-ancestors-session-mutex*)
+                (try
+                 (let* ((state (ensure-dep-ancestors-session!))
+                        (sol ((vector-ref state 0) (list (cons 'dep_edge edge-rows)))))
+                   (car ((vector-ref state 1) sol)))
+                 (catch (e)
+                   (set! *dep-ancestors-session-state* #f)
+                   (raise e))
+                 (finally
+                  (mutex-unlock! *dep-ancestors-session-mutex*))))))
         (for-each
          (lambda (r)
            (let ((cid (vector-ref idx->id (fx- (car r) 1)))
@@ -262,22 +295,29 @@
           (string->symbol (string-append "org-ctx/" graph-id))
           (.ref ig 'ordered-cuts) #t)
          ig))
-      ;; Standalone single Org text: strictly confirm catalog schema + inline contracts,
-      ;; and Fail-Closed if the document declares external imports without a resolver!
-      (let-values (((bytes prop-entries import-items has-inline-contract? has-contract-ref?)
-                    (org-scan-contract-and-import-signals org-input)))
-        (let* ((cut (context-org-source/scanned source-id generation org-input bytes prop-entries #t catalog))
-               (_ (when (or has-inline-contract? has-contract-ref? (pair? extra-contract-definitions))
-                    (confirm-inline-contracts! source-id org-input extra-contract-definitions)))
-               (refs (extract-org-import-refs-from-signals source-id import-items)))
-          (when (pair? refs)
-            (error "Org document declares file imports but no source-resolver was supplied"
-                   source-id (map (lambda (r) (.ref r 'target-path)) refs)))
-          (values
-           (agentic-ai-lab-ai-agentic-context-org-element-graph
-            (string->symbol (string-append "org-ctx/" graph-id))
-            (list cut) #t)
-           #f)))))
+      ;; Standalone single Org text: single-pass native projection+contract+import scan
+      ;; shared across `context-org-source/scanned` and `org-element-graph` (ZERO double-parse!).
+      ;; Fail-Closed if the document declares external imports without a resolver.
+      (let* ((scanned (org-scan-projection-document org-input))
+             (bytes (.ref scanned 'bytes))
+             (prop-entries (.ref scanned 'prop-entries))
+             (import-items (.ref scanned 'import-items))
+             (has-inline-contract? (.ref scanned 'has-inline-contract?))
+             (has-contract-ref? (.ref scanned 'has-contract-ref?))
+             (cut (context-org-source/scanned source-id generation org-input bytes prop-entries #t catalog))
+             (_ (when (or has-inline-contract? has-contract-ref? (pair? extra-contract-definitions))
+                  (confirm-inline-contracts! source-id org-input extra-contract-definitions)))
+             (refs (extract-org-import-refs-from-signals source-id import-items))
+             (prescanned (make-hash-table)))
+        (when (pair? refs)
+          (error "Org document declares file imports but no source-resolver was supplied"
+                 source-id (map (lambda (r) (.ref r 'target-path)) refs)))
+        (hash-put! prescanned source-id scanned)
+        (values
+         (agentic-ai-lab-ai-agentic-context-org-element-graph
+          (string->symbol (string-append "org-ctx/" graph-id))
+          (list cut) #t 0 prescanned)
+         #f))))
    (else
     (error "org-context->obligation-graph expects OrgImportGraph, OrgElementGraph, active OrgSource cuts, or Org text"
            org-input)))))
@@ -309,10 +349,13 @@
                                          catalog source-resolver
                                          extra-contract-definitions)))
     (let* ((rule-config
-            (foldl (lambda (pair cfg)
-                     (agentic-ai-lab-ai-agentic-context-parse-rule-overrides (cdr pair) cfg))
-                   base-rule-config
-                   (.ref elem-graph 'source-texts)))
+            (if (.slot? elem-graph 'progressive-rule-bodies)
+              (agentic-ai-lab-ai-agentic-context-parse-rule-overrides-from-bodies
+               (.ref elem-graph 'progressive-rule-bodies) base-rule-config)
+              (foldl (lambda (pair cfg)
+                       (agentic-ai-lab-ai-agentic-context-parse-rule-overrides (cdr pair) cfg))
+                     base-rule-config
+                     (.ref elem-graph 'source-texts))))
            (all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes (.ref elem-graph 'graph))))
            (headlines (filter (lambda (n) (eq? (.ref n 'label) 'OrgHeadline)) all-nodes))
            (canonical-entry (if (org-import-graph? import-graph)
@@ -601,6 +644,26 @@
             (delete-duplicates/hash (reverse bt-root-rev))
             (delete-duplicates/hash (reverse bt-cascade-rev)))))
 
+(def *fused-ascent-session-mutex* (make-mutex 'fused-ascent-session))
+(def *fused-ascent-session-state* #f)
+
+(def (ensure-fused-ascent-session!)
+  (or *fused-ascent-session-state*
+      (let* ((ob-frag (make-obligation-reconciler-template-fragment))
+             (pd-frag (make-fused-progressive-disclosure-template-fragment ob-frag))
+             (composed (relational-compose (list ob-frag pd-frag) 2048 8192 8192))
+             (sess (relational-open-session composed))
+             (tx-sources
+              (append
+               (map (lambda (s) (list ob-frag s)) obligation-reconciler-source-names)
+               (map (lambda (s) (list pd-frag s)) progressive-disclosure-fused-source-names)))
+             (prep-tx (relational-session-prepare-transaction sess tx-sources))
+             (prep-q-ob (relational-prepare-queries ob-frag obligation-reconciler-export-names))
+             (prep-q-pd (relational-prepare-queries pd-frag progressive-disclosure-fused-export-names))
+             (state (vector prep-tx prep-q-ob prep-q-pd)))
+        (set! *fused-ascent-session-state* state)
+        state)))
+
 ;;; Single-pass composed `gerbil-ascent` fixed-point solve combining
 ;;; `ascent-reconciler` (`ObligationGraph.`), `funs-org-progressive-rules`
 ;;; (`OrgElementGraph` L0..L3 progressive disclosure), and `temporal-causality`
@@ -630,37 +693,41 @@
          (bitemp-cones (opt-ref compiled 'bitemporal-cone-receipts '()))
          (contract-advisories (opt-ref compiled 'contract-advisories '()))
          (persisted-ids (opt-ref compiled 'persisted-discharged-ids '()))
-         (all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes (.ref elem-graph 'graph))))
-         (headlines (filter (lambda (n) (eq? (.ref n 'label) 'OrgHeadline)) all-nodes))
-         (ob-ids (map (lambda (o) (.ref o 'obligation-id)) (.ref og 'obligations)))
          (deferred-ids-rev '())
          (overdue-ids-rev '()))
     ;; Evaluate native Org `SCHEDULED` / `DEADLINE` via real `temporal-causality`
     (when (fixnum? query-valid-time)
-      (for-each
-       (lambda (h)
-         (let ((pid (string-trim (opt-ref h 'propertyId ""))))
-           (when (and (not (string-empty? pid)) (member pid ob-ids))
-             (let* ((sched-ep (let (v (opt-ref h 'scheduledEpoch -1)) (if (fixnum? v) v -1)))
-                    (deadl-ep (let (v (opt-ref h 'deadlineEpoch -1)) (if (fixnum? v) v -1)))
-                    (already-done? (and (member pid persisted-ids) #t))
-                    (status (assess-org-headline-temporal-schedule
-                             pid sched-ep deadl-ep query-valid-time already-done?)))
-               (cond
-                ((eq? status 'deferred)
-                 (set! deferred-ids-rev (cons pid deferred-ids-rev)))
-                ((eq? status 'overdue)
-                 (set! overdue-ids-rev (cons pid overdue-ids-rev))))))))
-       headlines))
+      (let ((ob-id-set (make-hash-table))
+            (persisted-set (make-hash-table)))
+        (for-each (lambda (o) (hash-put! ob-id-set (.ref o 'obligation-id) #t)) (.ref og 'obligations))
+        (for-each (lambda (p) (hash-put! persisted-set p #t)) persisted-ids)
+        (for-each
+         (lambda (gn)
+           (let ((h (yuanxu-graph-node-payload gn)))
+             (when (eq? (.ref h 'label) 'OrgHeadline)
+               (let ((pid (string-trim (opt-ref h 'propertyId ""))))
+                 (when (and (not (string-empty? pid)) (hash-get ob-id-set pid))
+                   (let* ((sched-ep (let (v (opt-ref h 'scheduledEpoch -1)) (if (fixnum? v) v -1)))
+                          (deadl-ep (let (v (opt-ref h 'deadlineEpoch -1)) (if (fixnum? v) v -1)))
+                          (already-done? (and (hash-get persisted-set pid) #t))
+                          (status (assess-org-headline-temporal-schedule
+                                   pid sched-ep deadl-ep query-valid-time already-done?)))
+                     (cond
+                      ((eq? status 'deferred)
+                       (set! deferred-ids-rev (cons pid deferred-ids-rev)))
+                      ((eq? status 'overdue)
+                       (set! overdue-ids-rev (cons pid overdue-ids-rev))))))))))
+         (yuanxu-graph-nodes (.ref elem-graph 'graph)))))
     (let* ((temporally-deferred-ids (delete-duplicates/hash (reverse deferred-ids-rev)))
            (temporally-overdue-ids (delete-duplicates/hash (reverse overdue-ids-rev)))
            ;; Root-Focused Progressive Disclosure (Lean 4 Slice 75):
            ;; ONLY directly hit roots + overdue deadlines escalate to L3;
            ;; cascade-only downstream nodes stay compact at L1 (NO L3 explosion!).
            (temporally-escalated-ids
-            (delete-duplicates/hash (append temporally-overdue-ids bitemp-root-inv-ids)))
-           (ob-bundle (make-obligation-reconciler-bundle og))
-           (pd-bundle (make-progressive-disclosure-bundle
+            (delete-duplicates/hash (append temporally-overdue-ids bitemp-root-inv-ids))))
+      (let-values (((ob-source-rows ob-meta) (build-obligation-reconciler-inputs og)))
+        (let-values (((pd-source-rows pd-meta)
+                      (build-progressive-disclosure-inputs
                        elem-graph
                        (.o (rule-config := cfg)
                            (focus-property-ids)
@@ -671,51 +738,59 @@
                            (temporally-deferred-ids)
                            (temporally-escalated-ids)
                            (bitemporal-cascade-ids := bitemp-cascade-inv-ids)
-                           (obligation-bundle := ob-bundle)
-                           (obligation->org-node := ob->org))))
-           (composed (relational-compose
-                      (list (.ref ob-bundle 'fragment)
-                            (.ref pd-bundle 'fragment))
-                      2048 8192 8192))
-           (solution (relational-solve (relational-admit composed)))
-           (frontier (extract-reconcile-frontier-from-solution ob-bundle solution))
-           (disclosure-graph (extract-disclosure-graph-from-solution pd-bundle solution))
-           (render-bundle (agentic-ai-lab-ai-agentic-context-render-progressive-bundle
-                           elem-graph disclosure-graph source-filter max-disclosed-bytes))
-           (rendered (.ref render-bundle 'rendered-progressive-org))
-           (disclosures (.ref disclosure-graph 'headlineDisclosures))
-           (max-h-depth (foldl (lambda (d acc) (max acc (.ref d 'depth))) 0 disclosures))
-           (has-blocker? (or (pair? (.ref frontier 'blocked-on-human-obligations))
-                             (pair? temporally-escalated-ids)
-                             (not (.ref frontier 'governance-healthy?))))
-           (max-depth (if has-blocker? 3 max-h-depth)))
-      (.o (:: @ FusedReconcileDisclosure.)
-          (obligation-graph := og)
-          (org-element-graph := elem-graph)
-          (frontier)
-          (disclosure-graph)
-          (render-bundle)
-          (rendered-progressive-org := rendered)
-          (zone1-prefix-text := (.ref render-bundle 'zone1-prefix-text))
-          (zone2-frontier-text := (.ref render-bundle 'zone2-frontier-text))
-          (viewer-actor-id)
-          (max-disclosed-bytes)
-          (budget-shed-count := (.ref render-bundle 'budget-shed-count))
-          (zone1-prefix-digest := (.ref render-bundle 'zone1-prefix-digest))
-          (omission-receipt := (.ref render-bundle 'omission-receipt))
-          (contract-advisories)
-          (bitemporal-invalidated-ids := bitemp-inv-ids)
-          (bitemporal-root-invalidated-ids := bitemp-root-inv-ids)
-          (bitemporal-cascade-invalidated-ids := bitemp-cascade-inv-ids)
-          (bitemporal-cone-receipts := bitemp-cones)
-          (temporally-deferred-ids)
-          (temporally-overdue-ids)
-          (query-valid-time)
-          (query-knowledge-time)
-          (raw-org-bytes := (.ref render-bundle 'raw-org-bytes))
-          (disclosed-slice-bytes := (.ref render-bundle 'disclosed-slice-bytes))
-          (total-rendered-bytes := (.ref render-bundle 'total-rendered-bytes))
-          (omitted-bytes := (.ref render-bundle 'omitted-bytes))
-          (compression-ratio-pct := (.ref render-bundle 'compression-ratio-pct))
-          (max-disclosure-depth := max-depth)))))
+                           (obligation-meta := ob-meta)
+                           (obligation->org-node := ob->org)))))
+          (let ((all-batches (append ob-source-rows pd-source-rows)))
+            (mutex-lock! *fused-ascent-session-mutex*)
+            (let-values (((ob-rows pd-rows)
+                          (try
+                           (let* ((state (ensure-fused-ascent-session!))
+                                  (sol ((vector-ref state 0) all-batches)))
+                             (values ((vector-ref state 1) sol)
+                                     ((vector-ref state 2) sol)))
+                           (catch (e)
+                             (set! *fused-ascent-session-state* #f)
+                             (raise e))
+                           (finally
+                            (mutex-unlock! *fused-ascent-session-mutex*)))))
+              (let* ((frontier (build-reconcile-frontier-from-rows ob-meta ob-rows))
+                     (disclosure-graph (build-disclosure-graph-from-rows pd-meta pd-rows))
+                     (render-bundle (agentic-ai-lab-ai-agentic-context-render-progressive-bundle
+                                     elem-graph disclosure-graph source-filter max-disclosed-bytes))
+                     (rendered (.ref render-bundle 'rendered-progressive-org))
+                     (disclosures (.ref disclosure-graph 'headlineDisclosures))
+                     (max-h-depth (foldl (lambda (d acc) (max acc (.ref d 'depth))) 0 disclosures))
+                     (has-blocker? (or (pair? (.ref frontier 'blocked-on-human-obligations))
+                                       (pair? temporally-escalated-ids)
+                                       (not (.ref frontier 'governance-healthy?))))
+                     (max-depth (if has-blocker? 3 max-h-depth)))
+                (.o (:: @ FusedReconcileDisclosure.)
+                    (obligation-graph := og)
+                    (org-element-graph := elem-graph)
+                    (frontier)
+                    (disclosure-graph)
+                    (render-bundle)
+                    (rendered-progressive-org := rendered)
+                    (zone1-prefix-text := (.ref render-bundle 'zone1-prefix-text))
+                    (zone2-frontier-text := (.ref render-bundle 'zone2-frontier-text))
+                    (viewer-actor-id)
+                    (max-disclosed-bytes)
+                    (budget-shed-count := (.ref render-bundle 'budget-shed-count))
+                    (zone1-prefix-digest := (.ref render-bundle 'zone1-prefix-digest))
+                    (omission-receipt := (.ref render-bundle 'omission-receipt))
+                    (contract-advisories)
+                    (bitemporal-invalidated-ids := bitemp-inv-ids)
+                    (bitemporal-root-invalidated-ids := bitemp-root-inv-ids)
+                    (bitemporal-cascade-invalidated-ids := bitemp-cascade-inv-ids)
+                    (bitemporal-cone-receipts := bitemp-cones)
+                    (temporally-deferred-ids)
+                    (temporally-overdue-ids)
+                    (query-valid-time)
+                    (query-knowledge-time)
+                    (raw-org-bytes := (.ref render-bundle 'raw-org-bytes))
+                    (disclosed-slice-bytes := (.ref render-bundle 'disclosed-slice-bytes))
+                    (total-rendered-bytes := (.ref render-bundle 'total-rendered-bytes))
+                    (omitted-bytes := (.ref render-bundle 'omitted-bytes))
+                    (compression-ratio-pct := (.ref render-bundle 'compression-ratio-pct))
+                    (max-disclosure-depth := max-depth))))))))))
 

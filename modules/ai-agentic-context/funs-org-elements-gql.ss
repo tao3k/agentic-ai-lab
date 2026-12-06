@@ -446,12 +446,11 @@
    ((string-empty? prio) 9)
    (else 5))))
 
-(def (slice-node-text source-map node)
-  (using ((source-map : :list) (node :~ object?))
-    (let (txt (cdr (or (assoc (.ref node 'sourceId) source-map) '(#f . #f))))
-    (if txt
-      (utf8-slice (string->utf8 txt) (.ref node 'byteStart) (.ref node 'byteEnd))
-      ""))))
+(def (slice-node-bytes source-bytes-tbl node)
+  (let ((bytes (hash-get source-bytes-tbl (.ref node 'sourceId))))
+    (if bytes
+      (utf8-slice bytes (.ref node 'byteStart) (.ref node 'byteEnd))
+      "")))
 
 (def (agentic-ai-lab-ai-agentic-context-ready-task-slices
       elem-graph (tier-filter #f))
@@ -468,10 +467,16 @@
            'context-ready-todo-headlines 256))
          (graph (.ref elem-graph 'graph))
          (source-map (.ref elem-graph 'source-texts))
+         (source-bytes-tbl (make-hash-table))
          (payloads (make-hash-table))
+         (deps-out-rev (make-hash-table))
+         (items-out-rev (make-hash-table))
+         (links-out-rev (make-hash-table))
          (deps-out (make-hash-table))
          (items-out (make-hash-table))
          (links-out (make-hash-table)))
+    (for-each (lambda (pr) (hash-put! source-bytes-tbl (car pr) (string->utf8 (cdr pr))))
+              source-map)
     (for-each (lambda (n) (hash-put! payloads (yuanxu-graph-node-id n) (yuanxu-graph-node-payload n)))
               (yuanxu-graph-nodes graph))
     (for-each
@@ -481,12 +486,15 @@
              (k (yuanxu-graph-edge-kind e)))
          (case k
            ((DEPENDS_ON)
-            (hash-put! deps-out from (append (or (hash-get deps-out from) '()) (list to))))
+            (hash-put! deps-out-rev from (cons to (or (hash-get deps-out-rev from) '()))))
            ((HAS_ITEM)
-            (hash-put! items-out from (append (or (hash-get items-out from) '()) (list to))))
+            (hash-put! items-out-rev from (cons to (or (hash-get items-out-rev from) '()))))
            ((HAS_LINK)
-            (hash-put! links-out from (append (or (hash-get links-out from) '()) (list to)))))))
+            (hash-put! links-out-rev from (cons to (or (hash-get links-out-rev from) '())))))))
      (yuanxu-graph-edges graph))
+    (hash-for-each (lambda (k v) (hash-put! deps-out k (reverse v))) deps-out-rev)
+    (hash-for-each (lambda (k v) (hash-put! items-out k (reverse v))) items-out-rev)
+    (hash-for-each (lambda (k v) (hash-put! links-out k (reverse v))) links-out-rev)
     (let* ((candidates (.ref todo-sel 'nodes))
            (ready-slices
             (filter-map
@@ -525,7 +533,7 @@
                                            (propertyId (.ref dn 'propertyId))
                                            (title (.ref dn 'title))
                                            (todoType (.ref dn 'todoType))
-                                           (orgSlice (slice-node-text source-map dn)))
+                                           (orgSlice (slice-node-bytes source-bytes-tbl dn)))
                                        (.o sourceId propertyId title todoType orgSlice)))
                                    dep-nodes))
                              (headlineIdentity hid)
@@ -538,7 +546,7 @@
                              (ownerAgentId (.ref h 'ownerAgentId))
                              (agentTier (.ref h 'agentTier))
                              (taskId (.ref h 'taskId))
-                             (taskOrgSlice (slice-node-text source-map h)))
+                             (taskOrgSlice (slice-node-bytes source-bytes-tbl h)))
                         (.o headlineIdentity sourceId propertyId title todoKeyword
                             priority scheduledEpoch ownerAgentId agentTier taskId
                             taskOrgSlice uncheckedItems dependencySlices attachments)))))

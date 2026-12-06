@@ -89,7 +89,7 @@
 | =topology-entries= | =(gov-graph component-id (bound 16))= | function |
 | =agent-affinities= | =(gov-graph agent-id expected-project expected-worktree (bound 32))= | function |
 | =governance-conflicts= | ~(gov-graph) => :list~ | function |
-| =org-element-graph= | =(identity sources (complete? #t) (tz-offset 0))= | function |
+| =org-element-graph= | =(identity sources (complete? #t) (tz-offset 0) (prescanned #f))= | function |
 | =org-element->gql-query= | =(elem-graph selector (query-id 'org-elements-gql) (bound 128))= | function |
 | =org-elements-select= | =(elem-graph selector (query-id 'org-elements-gql) (bound 128))= | function |
 | =ready-task-slices= | =(elem-graph (tier-filter #f))= | function |

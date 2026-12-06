@@ -7,11 +7,8 @@
         (only-in :std/list/list every find filter-map append-map delete-duplicates/hash)
         (only-in :std/string/misc string-trim string-prefix? string-contains)
         (only-in :tao3k/yuanxu/graph/types
-                 yuanxu-graph-edges yuanxu-graph-edge-from yuanxu-graph-edge-to
-                 yuanxu-graph-edge-kind yuanxu-graph-nodes yuanxu-graph-node-id
+                 yuanxu-graph-nodes
                  yuanxu-graph-node-payload)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
-                 org-scan-special-block-spans)
         (only-in "funs-scope.ss" agentic-ai-lab-ai-agentic-context-digest)
         "types.ss" "prototypes.ss")
 (export progressive-render-item
@@ -45,11 +42,6 @@
         (pid (if (string-empty? (.ref h 'propertyId)) "unanchored" (.ref h 'propertyId))))
     (string-append stars kw prio " " (.ref h 'title) tags
                    "  ;; [ID: " pid " | " (symbol->string depth-sym) "]\n"))))
-
-;;; Extracts official Orgize parser-owned `#+BEGIN_THINKING ... #+END_THINKING`
-;;; `special-block` UTF-8 byte spans `(start . end)` sorted by `start`.
-(def (extract-orgize-thinking-spans (org-text : :string)) => :list
-  (org-scan-special-block-spans org-text "THINKING"))
 
 ;;; Folds `#+BEGIN_THINKING` blocks strictly via Orgize AST byte spans (ZERO
 ;;; line-splitting / regex!). Returns `(values folded-text saved-bytes folded?)`.
@@ -131,50 +123,75 @@
   (let* ((graph (.ref elem-graph 'graph))
          (source-map (.ref elem-graph 'source-texts))
          (all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes graph)))
+         (items-by-h-rev (make-hash-table))
          (items-by-h (make-hash-table))
+         (headlines-by-src-rev (make-hash-table))
+         (headlines-by-src (make-hash-table))
+         (thinking-by-src-rev (make-hash-table))
+         (thinking-by-src (make-hash-table))
          (depth-by-qid (make-hash-table))
          (role-by-qid (make-hash-table))
          (owner-by-qid (make-hash-table))
          (guidance (opt-ref disclosure-graph 'flashGuidancePrompt ""))
+         (budget-active? (and (fixnum? max-disclosed-bytes) (fx> max-disclosed-bytes 0)))
          (raw-total-bytes 0)
          (disclosed-slice-bytes 0)
          (budget-shed-count 0)
          (doc-seq 0)
          (all-items-rev '())
-         (omission-entries-rev '()))
+         (omission-entries-rev '())
+         (internal-ledger-headline?
+          (lambda (h)
+            (equal? (string-trim (opt-ref h 'attestationLedger "")) "imported-gates"))))
     (for-each
      (lambda (d)
        (hash-put! depth-by-qid (.ref d 'identity) (.ref d 'depth))
        (hash-put! role-by-qid (.ref d 'identity) (opt-ref d 'frontierRole 'settled))
        (hash-put! owner-by-qid (.ref d 'identity) (opt-ref d 'ownerActor "")))
      (.ref disclosure-graph 'headlineDisclosures))
+    ;; Single O(N) pass to bucket OrgListItem, OrgHeadline, and OrgDrawer(THINKING special-block) nodes!
     (for-each
      (lambda (n)
-       (when (eq? (.ref n 'label) 'OrgListItem)
-         (let (hid (.ref n 'headlineId))
-           (unless (string-empty? hid)
-             (hash-put! items-by-h hid
-                        (append (or (hash-get items-by-h hid) '()) (list n)))))))
+       (case (.ref n 'label)
+         ((OrgListItem)
+          (let (hid (.ref n 'headlineId))
+            (unless (string-empty? hid)
+              (hash-put! items-by-h-rev hid
+                         (cons n (or (hash-get items-by-h-rev hid) '()))))))
+         ((OrgHeadline)
+          (unless (internal-ledger-headline? n)
+            (let (sid (.ref n 'sourceId))
+              (hash-put! headlines-by-src-rev sid
+                         (cons n (or (hash-get headlines-by-src-rev sid) '()))))))
+         ((OrgDrawer)
+          (when (and (equal? (.ref n 'drawerKind) "special-block")
+                     (equal? (.ref n 'drawerName) "THINKING"))
+            (let (sid (.ref n 'sourceId))
+              (hash-put! thinking-by-src-rev sid
+                         (cons (cons (.ref n 'byteStart) (.ref n 'byteEnd))
+                               (or (hash-get thinking-by-src-rev sid) '()))))))))
      all-nodes)
+    (hash-for-each (lambda (hid rev-its) (hash-put! items-by-h hid (reverse rev-its))) items-by-h-rev)
+    (hash-for-each
+     (lambda (sid rev-hs)
+       (hash-put! headlines-by-src sid
+                  (list-sort (lambda (a b) (fx< (.ref a 'byteStart) (.ref b 'byteStart))) rev-hs)))
+     headlines-by-src-rev)
+    (hash-for-each
+     (lambda (sid rev-ts)
+       (hash-put! thinking-by-src sid
+                  (list-sort (lambda (a b) (fx< (car a) (car b))) rev-ts)))
+     thinking-by-src-rev)
     (let* ((selected-sources
             (filter (lambda (pr) (or (not source-filter) (equal? (car pr) source-filter)))
                     source-map))
            ;; Zone 1: Frozen Immutable Document Topology Index (KV-Prefix Stable across
            ;; turns, viewers, attestation ledger commits, AND budget shedding — Slices 70–72!)
-           (internal-ledger-headline?
-            (lambda (h)
-              (equal? (string-trim (opt-ref h 'attestationLedger "")) "imported-gates")))
            (zone1-sections
             (map
              (lambda (pr)
                (let* ((sid (car pr))
-                      (src-headlines
-                       (list-sort (lambda (a b) (< (.ref a 'byteStart) (.ref b 'byteStart)))
-                                  (filter (lambda (n)
-                                            (and (eq? (.ref n 'label) 'OrgHeadline)
-                                                 (equal? (.ref n 'sourceId) sid)
-                                                 (not (internal-ledger-headline? n))))
-                                          all-nodes)))
+                      (src-headlines (or (hash-get headlines-by-src sid) '()))
                       (outline-lines
                        (map (lambda (h)
                               (let* ((pid (if (string-empty? (.ref h 'propertyId)) "unanchored" (.ref h 'propertyId)))
@@ -196,7 +213,7 @@
            (zone1-prefix-digest
             (agentic-ai-lab-ai-agentic-context-digest (list 'progressive-zone1.v1 zone1-prefix-text)))
            (budget-note-str
-            (if (and (fixnum? max-disclosed-bytes) (fx> max-disclosed-bytes 0))
+            (if budget-active?
               (string-append ";; BUDGET_SHED: max-disclosed-bytes="
                              (number->string max-disclosed-bytes)
                              "; request drill-down L3\n")
@@ -208,14 +225,8 @@
                (let* ((sid (car pr))
                       (txt (cdr pr))
                       (bytes (string->utf8 txt))
-                      (thinking-spans (extract-orgize-thinking-spans txt))
-                      (src-headlines
-                       (list-sort (lambda (a b) (< (.ref a 'byteStart) (.ref b 'byteStart)))
-                                  (filter (lambda (n)
-                                            (and (eq? (.ref n 'label) 'OrgHeadline)
-                                                 (equal? (.ref n 'sourceId) sid)
-                                                 (not (internal-ledger-headline? n))))
-                                          all-nodes))))
+                      (thinking-spans (or (hash-get thinking-by-src sid) '()))
+                      (src-headlines (or (hash-get headlines-by-src sid) '())))
                  (set! raw-total-bytes (fx+ raw-total-bytes (u8vector-length bytes)))
                  (let ((items
                         (let loop ((hs src-headlines) (acc '()))
@@ -223,9 +234,14 @@
                             (let* ((h (car hs))
                                    (hstart (.ref h 'byteStart))
                                    (hend (.ref h 'byteEnd))
+                                   (rest-hs (cdr hs))
+                                   ;; `src-headlines` is sorted by `byteStart`; any child headline starts immediately next
                                    (first-child
-                                    (find (lambda (c) (< hstart (.ref c 'byteStart) hend))
-                                          (cdr hs)))
+                                    (and (pair? rest-hs)
+                                         (let ((nxt (car rest-hs)))
+                                           (and (fx< hstart (.ref nxt 'byteStart))
+                                                (fx< (.ref nxt 'byteStart) hend)
+                                                nxt))))
                                    (own-end (if first-child (.ref first-child 'byteStart) hend))
                                    (own-raw-bytes (max 0 (fx- own-end hstart)))
                                    (qid (.ref h 'identity))
@@ -233,20 +249,31 @@
                                    (depth (or (hash-get depth-by-qid qid) 0))
                                    (frole (or (hash-get role-by-qid qid) 'settled))
                                    (owner-actor (or (hash-get owner-by-qid qid) ""))
-                                   (d1 (string-trim (opt-ref h 'dependsOnCsv "")))
-                                   (d2 (string-trim (opt-ref h 'afterCsv "")))
-                                   (deps-csv (cond
-                                              ((string-empty? d1) d2)
-                                              ((string-empty? d2) d1)
-                                              (else (string-append d1 "," d2))))
+                                   (need-l1? (or (fx= depth 1) (and budget-active? (fx= depth 2))))
+                                   (deps-csv
+                                    (if need-l1?
+                                      (let ((d1 (string-trim (opt-ref h 'dependsOnCsv "")))
+                                            (d2 (string-trim (opt-ref h 'afterCsv ""))))
+                                        (cond
+                                         ((string-empty? d1) d2)
+                                         ((string-empty? d2) d1)
+                                         (else (string-append d1 "," d2))))
+                                      ""))
                                    (unchecked-its
-                                    (filter (lambda (it)
-                                              (and (< (.ref it 'byteStart) own-end)
-                                                   (equal? (.ref it 'checkboxState) "unchecked")))
-                                            (or (hash-get items-by-h qid) '())))
+                                    (if need-l1?
+                                      (filter (lambda (it)
+                                                (and (fx< (.ref it 'byteStart) own-end)
+                                                     (equal? (.ref it 'checkboxState) "unchecked")))
+                                              (or (hash-get items-by-h qid) '()))
+                                      '()))
                                    (l1-fallback
-                                    (format-l1-stub h frole owner-actor deps-csv unchecked-its budget-note-str))
-                                   (l1-fallback-bytes (u8vector-length (string->utf8 l1-fallback))))
+                                    (if (and budget-active? (fx= depth 2))
+                                      (format-l1-stub h frole owner-actor deps-csv unchecked-its budget-note-str)
+                                      ""))
+                                   (l1-fallback-bytes
+                                    (if (and budget-active? (fx= depth 2))
+                                      (u8vector-length (string->utf8 l1-fallback))
+                                      0)))
                               (let-values (((chunk folded-thinking? saved-thinking)
                                             (case depth
                                               ((0) (values (format-l0-headline h 'L0) #f 0))

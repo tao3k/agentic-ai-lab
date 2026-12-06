@@ -117,7 +117,7 @@
 ;;; ---------------------------------------------------------------------------
 
 (def (agentic-ai-lab-ai-agentic-context-org-element-graph
-      identity sources (complete? #t) (tz-offset 0))
+      identity sources (complete? #t) (tz-offset 0) (prescanned #f))
   (unless (and (symbol? identity)
                (pair? sources) (list? sources) (<= (length sources) 64)
                (every org-source-cut? sources)
@@ -129,7 +129,8 @@
         (node-order '())
         (edge-order '())
         (deferred-links '())
-        (collected-texts '()))
+        (collected-texts '())
+        (collected-rule-bodies-rev '()))
     (def (add-node! id payload)
       (using (id :- :string)
         (unless (hash-get node-table id)
@@ -148,7 +149,8 @@
               (sdigest (string-copy (.ref src 'source-digest)))
               (cid (string-copy (.ref src 'contract-identity)))
               (text (.ref src 'source))
-              (scanned (org-scan-projection-document text))
+              (scanned (or (and (hash-table? prescanned) (hash-get prescanned sid))
+                           (org-scan-projection-document text)))
               (bytes (.ref scanned 'bytes))
               (byteSize (u8vector-length bytes))
               (lineCount (count-lines text))
@@ -170,6 +172,11 @@
               (special-blocks-by-drawer (make-hash-table-eqv))
               (src-node-id (string-append "source:" sid)))
          (set! collected-texts (cons (cons sid (string-copy text)) collected-texts))
+         (when (.slot? scanned 'progressive-rule-bodies)
+           (for-each
+            (lambda (body)
+              (set! collected-rule-bodies-rev (cons body collected-rule-bodies-rev)))
+            (.ref scanned 'progressive-rule-bodies)))
          ;; O(N) parent-bucket indexing for keywords, drawers, and nested special-blocks
          (for-each
           (lambda (kw)
@@ -646,6 +653,7 @@
            (ordered-edges (reverse edge-order))
            (source-digests (map (lambda (s) (string-copy (.ref s 'semantic-digest))) sources))
            (source-texts (reverse collected-texts))
+           (progressive-rule-bodies (reverse collected-rule-bodies-rev))
            (semantic-revision
             (digest (list 'context-org-element-graph.v1 identity source-digests
                           element-identities ordered-edges)))
@@ -657,4 +665,5 @@
                                 (map (cut hash-get edge-table <>) ordered-edges))))
       (.o (:: @ AiAgenticContextOrgElementGraph.)
           identity semantic-revision element-space graph
-          source-digests source-texts element-identities complete?))))
+          source-digests source-texts progressive-rule-bodies
+          element-identities complete?))))

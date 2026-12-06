@@ -19,7 +19,8 @@
                  org-scan-anchor-declaration
                  org-scan-descendant-tree)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-projection-scan
-                 org-scan-projection-document)
+                 org-scan-projection-document
+                 org-scan-headline-elements)
         (only-in :tao3k/agentic-ai-lab/modules/query/org-agenda
                  org-agenda-occurrences))
 
@@ -224,4 +225,37 @@
           (check-equal? (length imports) 1)
           (check-equal? (vector-ref (car imports) 2) 'include)
           (check-equal? (vector-ref (car imports) 3) #f)
-          (check-equal? (vector-ref (car imports) 4) "\"broken.org"))))))
+          (check-equal? (vector-ref (car imports) 4) "\"broken.org"))))
+
+    (yuanxu-test-case "org-scan-projection-document single-pass signals and org-scan-headline-elements match canonical contracts"
+      (let* ((doc-text
+              (string-append
+               "#+SEQ_TODO: WAIT | DONE\n"
+               ":PROPERTIES:\n:ID: root-w17\n:IMPORT_ORG: dep.org\n:CONTRACT_FILE: rules.org\n:END:\n"
+               "#+INCLUDE: \"inc/sub.org\"\n"
+               "#+BEGIN_SRC scheme :org-progressive-rules\n(default-focus-depth 3)\n#+END_SRC\n"
+               "* WAIT [#A] Alpha :t1:\n:PROPERTIES:\n:ID: h-1\n:CONTRACT_REF: cr-1\n:END:\n"
+               "Body line.\n"
+               "*************** WAIT Inline Task :tag:\nInline body.\n*************** END\n"
+               "* DONE Beta\n"))
+             (proj (org-scan-projection-document doc-text))
+             (hl-proj (org-scan-headline-elements doc-text))
+             (hl-elems (.ref hl-proj 'elements)))
+        ;; Single-pass projection signals match org-scan-contract-and-import-signals exactly
+        (let-values (((b2 p2 i2 ic2 cr2) (org-scan-contract-and-import-signals doc-text)))
+          (check-equal? (.ref proj 'bytes) b2)
+          (check-equal? (.ref proj 'prop-entries) p2)
+          (check-equal? (.ref proj 'import-items) i2)
+          (check-equal? (.ref proj 'has-inline-contract?) ic2)
+          (check-equal? (.ref proj 'has-contract-ref?) cr2)
+          (check-equal? (.ref proj 'progressive-rule-bodies) '("(default-focus-depth 3)\n")))
+        ;; org-scan-headline-elements matches org-source-headline-elements (OrgSection only, OrgHeadline span)
+        (check-equal? (.ref hl-proj 'complete?) #t)
+        (check-equal? (.ref hl-proj 'parser-identity)
+                      "orgize.org-v1.native-events+headline-properties.v1")
+        (check-equal? (length hl-elems) 2)
+        (check-equal? (.ref (car hl-elems) 'title) "WAIT [#A] Alpha :t1:")
+        (check-equal? (.ref (car hl-elems) 'todo-type) "todo")
+        (check-equal? (.ref (cadr hl-elems) 'title) "DONE Beta")
+        (check-equal? (.ref (cadr hl-elems) 'todo-type) "done")
+        (check-exception (org-scan-headline-elements 'not-a-string) true)))))

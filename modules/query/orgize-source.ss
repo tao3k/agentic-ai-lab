@@ -5,12 +5,10 @@
 ;;; One document-local, read-only Query over source-derived Orgize Elements.
 ;;; A host must supply and recheck current source bytes; this value does not
 ;;; grant file, WorkTree, Session, temporal, or effect authority.
-(import (only-in :clan/poo/object .o .ref .slot? object?)
+(import (only-in :clan/poo/object .o .ref .slot? object? object<-alist)
         (only-in :clan/poo/type validate)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
-                 org-source-headline-elements
-                 org-source-headline-elements?
-                 org-source-headline-parser-identity)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-projection-scan
+                 org-scan-headline-elements)
         (only-in "prototypes.ss"
                  AgenticAILabGqlQueryProgram.
                  GraphSyntaxPath. GraphSyntaxNode. GraphSyntaxEquals.
@@ -72,16 +70,20 @@
                           expression: (.o (:: @ GraphSyntaxProperty.)
                                           binding: 'h property: 'todoType))))))))
 
+(def org-source-headline-parser-identity
+  "orgize.org-v1.native-events+headline-properties.v1")
+
 (def (source-elements->query-nodes elements digest)
   (using ((elements : :list) (digest : :string))
     (map (lambda (element)
-         (.o label: 'OrgHeadline
-             identity: (.ref element 'identity)
-             byteStart: (.ref element 'byte-start)
-             byteEnd: (.ref element 'byte-end)
-             title: (.ref element 'title)
-             todoType: (.ref element 'todo-type)
-             sourceSha256: digest))
+         (object<-alist
+          (list (cons 'label 'OrgHeadline)
+                (cons 'identity (.ref element 'identity))
+                (cons 'byteStart (.ref element 'byte-start))
+                (cons 'byteEnd (.ref element 'byte-end))
+                (cons 'title (.ref element 'title))
+                (cons 'todoType (.ref element 'todo-type))
+                (cons 'sourceSha256 digest))))
        elements)))
 
 (def (query-row->result-row vals digest)
@@ -97,10 +99,12 @@
          (agentic-ai-lab-query-result-cell 'todo-type (car (cddddr vals)))))))
 
 (def (open-headlines source previous)
-  (let* ((projection (org-source-headline-elements source)))
-    (unless (and (org-source-headline-elements? projection)
+  (let* ((projection (org-scan-headline-elements source)))
+    (unless (and (object? projection)
+                 (.slot? projection 'parser-identity)
                  (equal? (.ref projection 'parser-identity)
                          org-source-headline-parser-identity)
+                 (.slot? projection 'complete?)
                  (.ref projection 'complete?))
       (error "Orgize source Element projection is incomplete"))
     (let* ((digest (.ref projection 'source-sha256))
