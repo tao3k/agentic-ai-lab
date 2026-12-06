@@ -75,6 +75,12 @@
 | =fused-reconcile-disclosure= | =POO (kind, action-authorized?)= | prototype |
 | _(+93 more in interface.ss)_ | - | - |
 
+** Opt-in Features
+
+| Feature | Requires | Implied Modules | Contract | Refines |
+|---------+----------+-----------------+----------+---------|
+| =+sqlite-turso= | =-= | =-= | =GraphEngineSqliteTursoContract= | =EnableGraphEngineSqliteTurso= |
+
 * Hygienic Macros
 
 None (100% POO + functional surface).

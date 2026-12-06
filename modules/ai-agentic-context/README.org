@@ -114,6 +114,17 @@
 | =subtree-issue-token= | =(gov-graph source-cut proposal policy-digest now-tick expiry-tick revocation-epoch)= | function |
 | _(+29 more in interface.ss)_ | - | - |
 
+** Opt-in Features
+
+| Feature | Requires | Implied Modules | Contract | Refines |
+|---------+----------+-----------------+----------+---------|
+| =+document= | =-= | =-= | =ContextDocumentFeatureContract= | =EnableContextDocument= |
+| =+durable= | =-= | =durable= | =ContextDurableFeatureContract= | =EnableContextDurable= |
+| =+memory= | =-= | =-= | =ContextMemoryScopeContract= | =EnableMemory= |
+| =+work= | =gitops/work, ai-agentic-context/worktree= | =-= | =-= | =EnableContextWork= |
+| =+worktree= | =gitops/worktree= | =-= | =-= | =EnableContextWorktree= |
+| =+worktrunk= | =gitops/worktrunk, ai-agentic-context/worktree= | =-= | =-= | =EnableContextWorkTrunk= |
+
 * Hygienic Macros
 
 | Macro | Syntax Form | Expands To | Source |

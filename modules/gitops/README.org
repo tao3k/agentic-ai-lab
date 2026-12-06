@@ -44,6 +44,14 @@
 | =refresh-working-copy-evidence= | =(policy state current)= | function |
 | =admit-working-copy-receipt= | =(policy state receipt current)= | function |
 
+** Opt-in Features
+
+| Feature | Requires | Implied Modules | Contract | Refines |
+|---------+----------+-----------------+----------+---------|
+| =+work= | =-= | =-= | =GitOpsWorkScope= | =EnableGitOpsWork= |
+| =+worktree= | =-= | =-= | =GitOpsWorktreeScope= | =EnableGitOpsWorktree= |
+| =+worktrunk= | =-= | =-= | =GitOpsWorkTrunkScope= | =EnableGitOpsWorkTrunk= |
+
 * Hygienic Macros
 
 None (100% POO + functional surface).

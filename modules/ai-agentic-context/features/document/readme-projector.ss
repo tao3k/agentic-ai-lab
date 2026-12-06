@@ -517,6 +517,38 @@
               (hash-put! seen k #t)
               (loop (cdr rest) (cons (car rest) acc)))))))))
 
+(def (extract-feature-descriptor (rel-owner : :string) (forms : :list))
+  (let* ((parts (string-split rel-owner #\/))
+         (fname (if (and (>= (length parts) 3) (string=? (car parts) "features")
+                         (string=? (caddr parts) "interface.ss"))
+                  (cadr parts)
+                  #f)))
+    (and fname
+         (let loop ((rest forms))
+           (cond
+             ((null? rest) #f)
+             ((and (pair? (car rest)) (eq? (caar rest) '.def)
+                   (pair? (cdar rest)) (eq? (cadar rest) 'Feature))
+              (let* ((slots (extract-oop-slots (cons '.o (cddar rest))))
+                     (get-list
+                      (lambda (k)
+                        (let ((e (assq k slots)))
+                          (if (and e (pair? (cdr e)) (eq? (cadr e) 'quote)
+                                   (pair? (cddr e)) (list? (caddr e)) (pair? (caddr e)))
+                            (string-join (map (lambda (x) (fmt-sexpr x 35)) (caddr e)) ", ")
+                            "-"))))
+                     (get-sym
+                      (lambda (k)
+                        (let ((e (assq k slots)))
+                          (if e (fmt-sexpr (cdr e) 45) "-")))))
+                (object<-alist
+                 (list (cons 'name (string-append "+" fname))
+                       (cons 'requires (get-list 'requires))
+                       (cons 'implied-modules (get-list 'implied-modules))
+                       (cons 'contract (get-sym 'contract))
+                       (cons 'refine (get-sym 'refine))))))
+             (else (loop (cdr rest))))))))
+
 (def (org-table (headers : :list) (rows : :list)) => :string
   (let ((sep (string-append "|" (string-join (map (lambda (h) (make-string (+ 2 (string-length h)) #\-)) headers) "+") "|"))
         (hdr (string-append "| " (string-join headers " | ") " |")))
@@ -541,17 +573,21 @@
          (desc (scheme-interface-descriptor iface-forms))
          (sym-table (make-hash-table-eq))
          (all-options '())
-         (exported-macros '()))
-    ;; Merge symbols, top-level/feature options, and exported public macros
+         (exported-macros '())
+         (feature-descs '()))
+    ;; Merge symbols, top-level/feature options, feature descriptors, and exported public macros
     (for-each
      (lambda (entry)
        (let* ((rel-owner (car entry))
               (forms (cdr entry))
+              (fdesc (extract-feature-descriptor rel-owner forms))
               (surf (scheme-forms-extract-surface forms rel-owner))
               (syms (.ref surf 'symbols))
               (exps (.ref surf 'exports))
               (opts (.ref surf 'options))
               (macs (.ref surf 'macros)))
+         (when fdesc
+           (set! feature-descs (append feature-descs (list fdesc))))
          (hash-for-each
           (lambda (k v)
             (let ((prev (hash-get sym-table k)))
@@ -667,17 +703,39 @@
                 "No configurable Record options; scope validated by =interface.ss=.")))
            (sec-exports
             (org-section "Public POO Interface and Functions"
-              (if (pair? shown-exps)
-                (org-table
-                 '("POO Slot" "Signature (Params -> Return)" "Kind")
-                 (append
-                  (map (lambda (e) (list (org-code (car e)) (org-code (cadr e)) (caddr e)))
-                       shown-exps)
-                  (if (> (length exports) 45)
-                    (list (list (string-append "_(+" (number->string (- (length exports) 45)) " more in interface.ss)_")
-                                "-" "-"))
-                    '())))
-                "See [[file:interface.ss][interface.ss]].")))
+              (string-append
+               (if (pair? shown-exps)
+                 (org-table
+                  '("POO Slot" "Signature (Params -> Return)" "Kind")
+                  (append
+                   (map (lambda (e) (list (org-code (car e)) (org-code (cadr e)) (caddr e)))
+                        shown-exps)
+                   (if (> (length exports) 45)
+                     (list (list (string-append "_(+" (number->string (- (length exports) 45)) " more in interface.ss)_")
+                                 "-" "-"))
+                     '())))
+                 "See [[file:interface.ss][interface.ss]].")
+               (if (pair? feature-descs)
+                 (string-append
+                  "\n\n"
+                  (string-trim
+                   (format-org-section
+                    (make-org-section-spec
+                     2 "Opt-in Features"
+                     body:
+                     (string-append
+                      "\n"
+                      (org-table
+                       '("Feature" "Requires" "Implied Modules" "Contract" "Refines")
+                       (map (lambda (fd)
+                              (list (org-code (.ref fd 'name))
+                                    (org-code (.ref fd 'requires))
+                                    (org-code (.ref fd 'implied-modules))
+                                    (org-code (.ref fd 'contract))
+                                    (org-code (.ref fd 'refine))))
+                            feature-descs))
+                      "\n")))))
+                 ""))))
            (sec-macros
             (org-section "Hygienic Macros"
               (if (pair? shown-macs)

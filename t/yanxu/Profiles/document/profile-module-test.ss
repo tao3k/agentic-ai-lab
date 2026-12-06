@@ -54,6 +54,7 @@
       (string-append
         "#+TITLE: Lab Guide\n#+PROPERTY: OWNER_REPO agentic-ai-lab\n#+PROPERTY: DOC_KIND design-spec\n\n"
         "* Ownership\nConsumes [[file:../core/docs/index.org][Core Index]].\n"))
+    (create-directory* (path-expand "user-interface" clean-dir))
     (write-source (path-expand "modules/demo/README.org" clean-dir)
       (string-append
         ":PROPERTIES:\n:OWNER_REPO: agentic-ai-lab\n:DOC_KIND: module-readme\n:STATUS: active\n:MODULE_IDENTITY: demo\n:END:\n"
@@ -71,7 +72,8 @@
     (write-source (path-expand "core/docs/leak.org" dirty-dir)
       (string-append
         ":PROPERTIES:\n:OWNER_REPO: gebril-yuanxu\n:DOC_KIND: design-spec\n:END:\n"
-        "#+TITLE: Leaked\n\n* Notes\nMentions poo-flow and [[file:../../docs/x.org][Lab]].\n"))
+        "#+TITLE: Leaked\n\n* Notes\nMentions agentic-ai-lab and [[file:../../docs/x.org][Lab]].\n"))
+    (create-directory* (path-expand "user-interface" dirty-dir))
     (create-directory* (path-expand "core/module-system/design" dirty-dir))
     (write-source (path-expand "docs/44-current-project-programming-style.org" dirty-dir)
       (string-append

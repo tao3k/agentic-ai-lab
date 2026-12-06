@@ -1,7 +1,12 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: reference
+:STATUS: active
+:END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
-#+title: User Configuration and Module Publication Contract
-#+language: en
+#+TITLE: User Configuration and Module Publication Contract
+#+LANGUAGE: en
 
 * One selection authority
 

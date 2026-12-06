@@ -62,7 +62,7 @@
   required-keywords: '("TITLE")
   required-root-properties: '("OWNER_REPO" "DOC_KIND")
   required-sections-by-kind: (.o design-spec: '("Scope") rfc: '("Motivation"))
-  forbidden-terms: '("agentic-ai-lab" "poo-flow" "marlin-agent-core")
+  forbidden-terms: '("agentic-ai-lab" "marlin-agent-core")
   exempt-doc-kinds: '("historical-archive"))
 
 (define-org-doc-contract (StrictLabContract. @ BaseOrgDocumentContract.)
@@ -116,7 +116,7 @@
           ":END:\n"
           "#+TITLE: Leaked Lab Doc\n\n"
           "* Notes\n"
-          "Mentions poo-flow and links [[file:../../docs/lab-only.org][Lab]].\n"))
+          "Mentions agentic-ai-lab and links [[file:../../docs/lab-only.org][Lab]].\n"))
       (def leaky-receipt
         (org-doc-evaluate-source core-profile "core/docs/99-leak.org" leaky-core-org))
       (check-equal? (.ref leaky-receipt 'passed?) #f)
@@ -136,7 +136,7 @@
           ":END:\n"
           "#+TITLE: Historical Audit\n\n"
           "* Archive\n"
-          "Historical mention of poo-flow stays exempt.\n"))
+          "Historical mention of agentic-ai-lab stays exempt.\n"))
       (def archived-receipt
         (org-doc-evaluate-source core-profile "core/docs/archive.org" archived-core-org))
       (check-equal? (.ref archived-receipt 'passed?) #t)

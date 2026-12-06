@@ -26,7 +26,6 @@
       },
       "forbidden-terms": [
         "agentic-ai-lab",
-        "poo-flow",
         "marlin-agent-core",
         "user-interface/profiles",
         "modules/sandbox",
@@ -41,7 +40,7 @@
     "agentic-ai-lab": {
       "owner-repo": "agentic-ai-lab",
       "repo-root": "",
-      "roots": ["docs"],
+      "roots": ["docs", "user-interface"],
       "mode": "enforce",
       "allow-link-escape?": false,
       "allowed-link-prefixes": [

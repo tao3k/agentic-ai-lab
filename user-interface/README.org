@@ -1,41 +1,41 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: index
+:STATUS: active
+:END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
-#+title: User Module, Profile and Scenario Library
-#+language: en
+#+TITLE: User Module, Profile and Scenario Library
+#+LANGUAGE: en
 
 The root [[file:../init.ss][init.ss]] selects these sources through =yuanxu!=.
-Profiles are ordinary modules mounted under =Profiles=; no independent Profile
-or Registry loading API remains. See [[file:CONTRACT.org][the source-role contract]].
+Profiles and Scenarios are ordinary Yuanxu modules whose =config.ss= decodes L1
+JSON layers through Yuanxu's built-in =config= =role-prelude= (=json-proto= +
+=.def=). See [[file:CONTRACT.org][the source-role contract]].
 
 * Profiles
 
-- [[file:profiles/langchain/interface.ss][LangChain]]: linear memory, prompt, model and parser policies.
-- [[file:profiles/langgraph/interface.ss][LangGraph]]: typed state, routing, bounded loops and explicit handoff.
-- [[file:profiles/crewai/interface.ss][CrewAI]]: agent/task/crew/flow relationships and guardrails.
-- [[file:profiles/tool-calling/interface.ss][Tool calling]]: permission, arguments, cooldown and receipt boundaries.
+- [[file:profiles/sandbox/interface.ss][Sandbox]]: L1 JSON agent sandbox profile catalog (=sandbox.json=).
+- [[file:profiles/document/interface.ss][Document]]: multi-repo Org Document Contract governance (=document.json=).
+- [[file:profiles/module-readme/interface.ss][Module README]]: Real-Case NixOS-style Org-Contract module README projector (=module-readme.json=).
+- [[file:profiles/langchain/interface.ss][LangChain]]: linear memory, prompt, model and parser policies (=langchain.json=).
+- [[file:profiles/langgraph/interface.ss][LangGraph]]: typed state, routing, bounded loops and explicit handoff (=langgraph.json=).
+- [[file:profiles/crewai/interface.ss][CrewAI]]: agent/task/crew/flow relationships and guardrails (=crewai.json=).
+- [[file:profiles/tool-calling/interface.ss][Tool calling]]: permission, arguments, cooldown and receipt boundaries (=tool-calling.json=).
 
-Each module has =types.ss=, ordinary defaults in =config.ss=, domain projections
-in =objects.ss= and one declarative =interface.ss=. =Profile.= reads final Config;
-=profile= is admitted by the existing SemanticModuleContract. Namespace leaves
-are the configured POO objects; there is no additional scope facade.
+Each Profile has =types.ss=, L1 JSON data decoded in =config.ss=, POO prototypes
+in =objects.ss=, and one thin declarative =interface.ss=.
 
 * Scenarios and ordinary configuration
 
-[[file:scenarios/developer/interface.ss][Developer]] publishes its ordinary configuration,
-inert domain preview and declaration diagnostics through the same module
-protocol. [[file:custom/my-module/interface.ss][The custom module]] has the same roles.
-The domain intent rows in Developer's Config are preview inputs, not another
-module-loading graph. The root alone selects modules.
-
-[[file:config.ss][The control-plane composition]] consumes published Profile values.
-The existing LangChain, LangGraph, CrewAI and tool-calling Scenario Case sources
-remain pure domain examples; acquiring a semantic value and composing its fields
-does not select or activate another module. Native POO assignment, inheritance
-and functional slot refinement own object changes.
+- [[file:scenarios/control-plane/interface.ss][Control Plane]], [[file:scenarios/langchain/interface.ss][LangChain]], [[file:scenarios/langgraph/interface.ss][LangGraph]], [[file:scenarios/crewai/interface.ss][CrewAI]], [[file:scenarios/tool-calling-agent-loop/interface.ss][Tool-Calling Agent Loop]]: native Yuanxu scenario modules (=scenario.json= validated by =ScenarioSpecContract= via =json-proto=).
+- [[file:scenarios/developer/interface.ss][Developer]] and [[file:custom/my-module/interface.ss][Custom Module]]: developer configuration and declaration-case fixtures.
+- [[file:config.ss][Control-plane root composition]]: pure POO composition over =tao3k/agentic-ai-lab.init.exports=.
 
 * Reproduce
 
-From the repository root, use =just test-file t/user-interface-root-config-test.ss=,
-=just test-file t/yanxu/Profiles/sandbox/profile-module-test.ss= and the domain Contract suites.
-Use =just test-root= for the official product test inventory. Build preparation
-and test execution are separate; namespace access does not run std/make or Ops.
+- =just test-file t/yanxu/Profiles/document/profile-module-test.ss=
+- =just test-file t/yanxu/Profiles/module-readme/profile-module-test.ss=
+- =just test-file t/yanxu/Profiles/sandbox/profile-module-test.ss=
+- =just test-file t/yanxu/scenarios/control-plane/scenario-test.ss=
+- =just org-context-audit-docs=

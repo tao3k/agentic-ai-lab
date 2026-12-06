@@ -103,7 +103,7 @@
       (check-predicate proof-mod-proto object?)
       (def query-mod-proto (.get Query core exports Module.))
       (check-predicate query-mod-proto object?)
-      (check-equal? ((.get Text core exports words) "hello POO flow") '("hello" "POO" "flow"))
+      (check-equal? ((.get Text core exports words) "hello scheme library") '("hello" "scheme" "library"))
       (check-predicate (.get Building core exports default-observability-policy) object?)
       (check-predicate (.get ModelCore core exports default-catalog) object?)
       (check-predicate (.get ToolCore core exports bundles) pair?)

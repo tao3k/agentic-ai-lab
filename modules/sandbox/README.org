@@ -46,6 +46,15 @@
 | =default-profiles= | =(agentic-ai-lab-sandbox-profiles ...)= | value |
 | =core-profile-object= | =(yuanxu-module-object ...)= | value |
 
+** Opt-in Features
+
+| Feature | Requires | Implied Modules | Contract | Refines |
+|---------+----------+-----------------+----------+---------|
+| =+cube= | =-= | =-= | =SandboxCubeFeatureContract= | =EnableSandboxCube= |
+| =+docker= | =-= | =-= | =SandboxDockerFeatureContract= | =EnableSandboxDocker= |
+| =+fanout= | =sandbox/nono= | =-= | =SandboxFanoutFeatureContract= | =EnableSandboxFanout= |
+| =+nono= | =-= | =-= | =SandboxNonoFeatureContract= | =EnableSandboxNono= |
+
 * Hygienic Macros
 
 | Macro | Syntax Form | Expands To | Source |
