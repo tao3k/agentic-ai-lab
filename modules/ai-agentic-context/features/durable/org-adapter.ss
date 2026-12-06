@@ -17,18 +17,12 @@
         (only-in :clan/poo/type Type. define-type)
         (only-in :std/list/list filter filter-map)
         (only-in :std/string/misc string-trim string-split)
-        (only-in :orgize/languages/org/modules/org-elements/query
-                 make-org-element-query-context org-element-property)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
+                 org-scan-headlines org-prop-ref utf8-slice-bytes)
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-projection-scan
+                 org-scan-projection-document)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
-                 org-source-element-graph/todo-profile
-                 org-source-slice
-                 org-graph-headlines
-                 org-headline-level
                  org-headline-property
-                 org-headline-has-tag?
-                 org-headline-todo-state
-                 org-headline-checklist-stats
-                 org-graph-checklist-stats
                  +org-edit-default-todo-keywords+
                  +org-edit-default-done-keywords+
                  make-org-section-spec
@@ -61,11 +55,56 @@
 ;;; Minimal Value Decoders (Domain Schema Only — Zero Org Syntax Parsing)
 ;;; ---------------------------------------------------------------------------
 
-(def (parse-org-workflow source-text)
+(def (scan-org-workflow source-text)
   (using (source-text : :string)
-    (org-source-element-graph/todo-profile source-text
-                                         +org-edit-default-todo-keywords+
-                                         +org-edit-default-done-keywords+)))
+    (org-scan-projection-document source-text
+                                  +org-edit-default-todo-keywords+
+                                  +org-edit-default-done-keywords+)))
+
+(def (scanned-headline-prop props key)
+  (let ((v (org-prop-ref props key)))
+    (and (string? v) (not (string-empty? v)) v)))
+
+(def (scanned-headline-todo-state h)
+  (let ((kw (.ref h 'todo-keyword)))
+    (if (not (string? kw))
+      'todo
+      (let ((up (string-upcase (string-trim kw))))
+        (cond
+         ((or (equal? up "IN_PROGRESS") (equal? up "NEXT") (equal? up "STARTED")) 'in-progress)
+         ((or (equal? up "BLOCKED") (equal? up "HOLD") (equal? up "WAITING")) 'blocked)
+         ((equal? up "REVIEW") 'review)
+         ((or (equal? up "DONE") (equal? up "COMPLETED") (equal? up "VERIFIED")) 'done)
+         ((or (equal? up "CANCELLED") (equal? up "CANCELED") (equal? up "ABORTED")) 'cancelled)
+         ((equal? up "FAILED") 'failed)
+         (else 'todo))))))
+
+(def (scanned-checkbox-checked? raw)
+  (and (string? raw)
+       (let ((c (string-trim raw)))
+         (or (equal? c "X") (equal? c "x") (equal? c "[X]") (equal? c "checked")))))
+
+(def (scanned-checkbox-present? raw)
+  (and (string? raw) (not (string-empty? raw))))
+
+(def (claims-from-headlines headlines)
+  (filter-map
+   (lambda (h)
+     (let* ((props (.ref h 'properties))
+            (hid (scanned-headline-prop props "ID"))
+            (owner (scanned-headline-prop props "OWNER_ACTOR"))
+            (cstate (scanned-headline-prop props "CLAIM_STATE"))
+            (epoch (parse-uint-or (scanned-headline-prop props "CLAIM_LEASE_EPOCH") 0))
+            (hb (parse-uint-or (scanned-headline-prop props "CLAIM_HEARTBEAT_AT") 0))
+            (ttl (parse-uint-or (scanned-headline-prop props "CLAIM_TTL_SEC") 120))
+            (wt (or (scanned-headline-prop props "CLAIM_WORKTREE") "main"))
+            (extends-id (scanned-headline-prop props "EXTENDS_ID")))
+       (and hid
+            (or owner cstate extends-id)
+            (make-checked-work-claim
+             hid owner (or cstate "unclaimed") epoch hb ttl wt extends-id
+             (cons (.ref h 'start) (.ref h 'end))))))
+   headlines))
 
 (def (split-ws-ids text)
   (if (and (string? text) (> (string-length (string-trim text)) 0))
@@ -111,30 +150,20 @@
 (def (org->claim-table (org-source-text : :string))
   (if (equal? (string-trim org-source-text) "")
     '()
-    (let* ((graph (parse-org-workflow org-source-text))
-           (ctx (make-org-element-query-context graph)))
-      (filter-map
-       (lambda (h)
-         (let ((hid (org-headline-property ctx h "ID"))
-               (owner (org-headline-property ctx h "OWNER_ACTOR"))
-               (cstate (org-headline-property ctx h "CLAIM_STATE"))
-               (epoch (parse-uint-or (org-headline-property ctx h "CLAIM_LEASE_EPOCH") 0))
-               (hb (parse-uint-or (org-headline-property ctx h "CLAIM_HEARTBEAT_AT") 0))
-               (ttl (parse-uint-or (org-headline-property ctx h "CLAIM_TTL_SEC") 120))
-               (wt (or (org-headline-property ctx h "CLAIM_WORKTREE") "main"))
-               (extends-id (org-headline-property ctx h "EXTENDS_ID")))
-           (and hid
-                (or owner cstate extends-id)
-                (make-checked-work-claim
-                 hid owner (or cstate "unclaimed") epoch hb ttl wt extends-id
-                 (cons (.ref h 'start) (.ref h 'end))))))
-       (org-graph-headlines graph)))))
+    (let-values (((headlines _all-props _root-props) (org-scan-headlines org-source-text)))
+      (claims-from-headlines headlines))))
 
 (def (org->work-snapshot task org-source-text rule-overrides: (rule-overrides #f))
-  (let* ((graph (parse-org-workflow org-source-text))
-         (ctx (make-org-element-query-context graph))
-         (bytes (string->utf8 org-source-text))
-         (headlines (org-graph-headlines graph))
+  (let* ((scanned (scan-org-workflow org-source-text))
+         (bytes (.ref scanned 'bytes))
+         (all-headlines (.ref scanned 'headlines))
+         (headlines (filter (lambda (h) (equal? (.ref h 'kind) "headline")) all-headlines))
+         (items (.ref scanned 'items))
+         (parent-by-id (make-hash-table-eqv))
+         (hl-chk-done (make-hash-table-eqv))
+         (hl-chk-total (make-hash-table-eqv))
+         (chk-done 0)
+         (chk-total 0)
          (source-cut (opt-ref task 'source-cut "cut-0"))
          (rules (work-effective-rules task rule-overrides))
          (policy-digest (canonical-sha256
@@ -142,99 +171,123 @@
                                (.ref rules 'focused-tab-archive)
                                (.ref rules 'default-focus-depth))))
          (root-h (and (pair? headlines) (car headlines)))
-         (sub-hs (if (and (pair? headlines) (pair? (cdr headlines))) (cdr headlines) headlines))
-         (dag-nodes
-          (map
-           (lambda (h)
-             (let*-values
-                 (((prop-id) (or (org-headline-property ctx h "ID")
-                                 (org-headline-property ctx h "CUSTOM_ID")
-                                 (string-append "h-" (number->string (.ref h 'start)))))
-                  ((deps) (split-ws-ids (org-headline-property ctx h "DEPENDS_ON")))
-                  ((fin-for) (org-headline-property ctx h "FINALIZER_FOR"))
-                  ((tier-str) (org-headline-property ctx h "MODEL_TIER"))
-                  ((tier) (if tier-str (string->symbol (string-downcase tier-str)) 'builder))
-                  ((eff-cls) (parse-effect-class (org-headline-property ctx h "EFFECT_CLASS")))
-                  ((code-dig) (or (org-headline-property ctx h "STEP_CODE_DIGEST") "sha256:code-default"))
-                  ((env-dig) (or (org-headline-property ctx h "ENV_DIGEST") "sha256:env-default"))
-                  ((prem-digs) (parse-premise-digests (org-headline-property ctx h "PREMISE_DIGESTS")))
-                  ((idem-key) (org-headline-property ctx h "IDEMPOTENCY_KEY"))
-                  ((h-start) (.ref h 'start))
-                  ((h-end) (.ref h 'end))
-                  ((h-text) (org-source-slice bytes h-start h-end))
-                  ((st) (org-headline-todo-state ctx h))
-                  ((_d _t chk-ok?) (org-headline-checklist-stats ctx graph h)))
-               (funflow-dag-node
-                prop-id
-                needs: deps
-                after-start: fin-for
-                effect-class: eff-cls
-                step-code-digest: code-dig
-                env-digest: env-dig
-                premise-digests: prem-digs
-                idempotency-key: idem-key
-                source-cut: source-cut
-                input-digest: (canonical-sha256 h-text)
-                contract-digest: (canonical-sha256 (list prop-id deps fin-for))
-                policy-digest: policy-digest
-                status: st
-                checklists-done?: chk-ok?
-                span: (cons h-start h-end)
-                scope: (.o bind-these: #f
-                           task-id: (opt-ref task 'task-id "task")
-                           worktree: (opt-ref task 'worktree "main")
-                           source-cut
-                           actor: (org-headline-property ctx h "AGENT_ID")
-                           reviewer-id: (org-headline-property ctx h "REVIEWER_AGENT_ID")
-                           restriction-envelope: (opt-ref task 'restriction-envelope #f)
-                           trust-tier: (opt-ref task 'trust-tier 'verified))
-                model-tier: tier)))
-           sub-hs))
-         (mainline-done 0) (mainline-total 0)
-         (open-blockers '()) (open-sq '()) (comp-detours '()) (unsat-inv '())
-         (max-depth 0) (return-anchor #f))
+         (sub-hs (if (and (pair? headlines) (pair? (cdr headlines))) (cdr headlines) headlines)))
+    ;; Single O(H + I) pass for document & nested-subtree checklist stats
     (for-each
      (lambda (h)
-       (let* ((hid (or (org-headline-property ctx h "ID") ""))
-              (role (or (org-headline-property ctx h "ROLE") "mainline"))
-              (dkind (or (org-headline-property ctx h "DETOUR_KIND") "side-quest"))
-              (anchor (org-headline-property ctx h "RETURN_ANCHOR"))
-              (defeat-raw (org-headline-property ctx h "DEFEAT_CONDITIONS"))
-              (has-defeat? (and (string? defeat-raw) (> (string-length (string-trim defeat-raw)) 0)))
-              (depth (parse-uint-or (org-headline-property ctx h "DETOUR_DEPTH")
-                                    (if (equal? role "detour") 1 0)))
-              (inv (org-headline-property ctx h "INVARIANT"))
-              (st (org-headline-todo-state ctx h))
-              (done? (or (eq? st 'done) (eq? st 'cancelled))))
-         (when (> depth max-depth) (set! max-depth depth))
-         ;; BUG-D5 fix: ONLY 'done satisfies an :INVARIANT: (never 'cancelled).
-         (when (and inv (not (eq? st 'done)))
-           (set! unsat-inv (cons (if (> (string-length hid) 0) hid inv) unsat-inv)))
-         (cond
-          ((equal? role "detour")
-           (when (and anchor (not return-anchor)) (set! return-anchor anchor))
+       (hash-put! parent-by-id (.ref h 'id) (.ref h 'parent-headline-id)))
+     all-headlines)
+    (for-each
+     (lambda (it)
+       (let ((cb (.ref it 'checkbox)))
+         (when (scanned-checkbox-present? cb)
+           (let ((done? (scanned-checkbox-checked? cb)))
+             (set! chk-total (fx+ chk-total 1))
+             (when done? (set! chk-done (fx+ chk-done 1)))
+             (let walk ((hid (.ref it 'headline-id)))
+               (when hid
+                 (hash-put! hl-chk-total hid (fx+ (or (hash-get hl-chk-total hid) 0) 1))
+                 (when done?
+                   (hash-put! hl-chk-done hid (fx+ (or (hash-get hl-chk-done hid) 0) 1)))
+                 (walk (hash-get parent-by-id hid))))))))
+     items)
+    (let* ((dag-nodes
+            (map
+             (lambda (h)
+               (let* ((props (.ref h 'properties))
+                      (hid (.ref h 'id))
+                      (prop-id (or (scanned-headline-prop props "ID")
+                                   (scanned-headline-prop props "CUSTOM_ID")
+                                   (string-append "h-" (number->string (.ref h 'start)))))
+                      (deps (split-ws-ids (scanned-headline-prop props "DEPENDS_ON")))
+                      (fin-for (scanned-headline-prop props "FINALIZER_FOR"))
+                      (tier-str (scanned-headline-prop props "MODEL_TIER"))
+                      (tier (if tier-str (string->symbol (string-downcase tier-str)) 'builder))
+                      (eff-cls (parse-effect-class (scanned-headline-prop props "EFFECT_CLASS")))
+                      (code-dig (or (scanned-headline-prop props "STEP_CODE_DIGEST") "sha256:code-default"))
+                      (env-dig (or (scanned-headline-prop props "ENV_DIGEST") "sha256:env-default"))
+                      (prem-digs (parse-premise-digests (scanned-headline-prop props "PREMISE_DIGESTS")))
+                      (idem-key (scanned-headline-prop props "IDEMPOTENCY_KEY"))
+                      (h-start (.ref h 'start))
+                      (h-end (.ref h 'end))
+                      (h-text (utf8-slice-bytes bytes h-start h-end))
+                      (st (scanned-headline-todo-state h))
+                      (chk-ok? (fx= (or (hash-get hl-chk-done hid) 0)
+                                    (or (hash-get hl-chk-total hid) 0))))
+                 (funflow-dag-node
+                  prop-id
+                  needs: deps
+                  after-start: fin-for
+                  effect-class: eff-cls
+                  step-code-digest: code-dig
+                  env-digest: env-dig
+                  premise-digests: prem-digs
+                  idempotency-key: idem-key
+                  source-cut: source-cut
+                  input-digest: (canonical-sha256 h-text)
+                  contract-digest: (canonical-sha256 (list prop-id deps fin-for))
+                  policy-digest: policy-digest
+                  status: st
+                  checklists-done?: chk-ok?
+                  span: (cons h-start h-end)
+                  scope: (.o bind-these: #f
+                             task-id: (opt-ref task 'task-id "task")
+                             worktree: (opt-ref task 'worktree "main")
+                             source-cut
+                             actor: (scanned-headline-prop props "AGENT_ID")
+                             reviewer-id: (scanned-headline-prop props "REVIEWER_AGENT_ID")
+                             restriction-envelope: (opt-ref task 'restriction-envelope #f)
+                             trust-tier: (opt-ref task 'trust-tier 'verified))
+                  model-tier: tier)))
+             sub-hs))
+           (mainline-done 0) (mainline-total 0)
+           (open-blockers '()) (open-sq '()) (comp-detours '()) (unsat-inv '())
+           (max-depth 0) (return-anchor #f))
+      (for-each
+       (lambda (h)
+         (let* ((props (.ref h 'properties))
+                (hid (or (scanned-headline-prop props "ID") ""))
+                (role (or (scanned-headline-prop props "ROLE") "mainline"))
+                (dkind (or (scanned-headline-prop props "DETOUR_KIND") "side-quest"))
+                (anchor (scanned-headline-prop props "RETURN_ANCHOR"))
+                (defeat-raw (scanned-headline-prop props "DEFEAT_CONDITIONS"))
+                (has-defeat? (and (string? defeat-raw) (> (string-length (string-trim defeat-raw)) 0)))
+                (depth (parse-uint-or (scanned-headline-prop props "DETOUR_DEPTH")
+                                      (if (equal? role "detour") 1 0)))
+                (inv (scanned-headline-prop props "INVARIANT"))
+                (st (scanned-headline-todo-state h))
+                (done? (or (eq? st 'done) (eq? st 'cancelled))))
+           (when (> depth max-depth) (set! max-depth depth))
+           ;; BUG-D5 fix: ONLY 'done satisfies an :INVARIANT: (never 'cancelled).
+           (when (and inv (not (eq? st 'done)))
+             (set! unsat-inv (cons (if (> (string-length hid) 0) hid inv) unsat-inv)))
            (cond
-            ((eq? st 'done) (set! comp-detours (cons hid comp-detours)))
-            ((and (eq? st 'cancelled) (or (not (equal? dkind "blocker")) has-defeat?))
-             (set! comp-detours (cons hid comp-detours)))
-            ((equal? dkind "blocker") (set! open-blockers (cons hid open-blockers)))
-            (else (set! open-sq (cons hid open-sq)))))
-          ((> (org-headline-level ctx h) 1)
-           (set! mainline-total (+ mainline-total 1))
-           (when done? (set! mainline-done (+ mainline-done 1)))))))
-     headlines)
-    (let-values (((chk-done chk-total _all?) (org-graph-checklist-stats ctx graph)))
+            ((equal? role "detour")
+             (when (and anchor (not return-anchor)) (set! return-anchor anchor))
+             (cond
+              ((eq? st 'done) (set! comp-detours (cons hid comp-detours)))
+              ((and (eq? st 'cancelled) (or (not (equal? dkind "blocker")) has-defeat?))
+               (set! comp-detours (cons hid comp-detours)))
+              ((equal? dkind "blocker") (set! open-blockers (cons hid open-blockers)))
+              (else (set! open-sq (cons hid open-sq)))))
+            ((> (.ref h 'level) 1)
+             (set! mainline-total (+ mainline-total 1))
+             (when done? (set! mainline-done (+ mainline-done 1)))))))
+       headlines)
       (make-checked-work-snapshot
        task-id: (opt-ref task 'task-id "task")
        root-id: (if root-h
-                  (or (org-headline-property ctx root-h "ID")
+                  (or (scanned-headline-prop (.ref root-h 'properties) "ID")
                       (opt-ref task 'scope-root-id (opt-ref task 'task-id "task-root")))
                   (opt-ref task 'scope-root-id (opt-ref task 'task-id "task-root")))
        root-title: (if root-h
-                     (or (org-element-property ctx root-h "title") (opt-ref task 'task-id "Task"))
+                     (let ((t (.ref root-h 'title)))
+                       (if (and (string? t) (not (string-empty? t)))
+                         t
+                         (opt-ref task 'task-id "Task")))
                      (opt-ref task 'task-id "Task"))
-       root-status: (if root-h (org-headline-todo-state ctx root-h) 'todo)
-       root-archived?: (and root-h (org-headline-has-tag? ctx root-h "ARCHIVE"))
+       root-status: (if root-h (scanned-headline-todo-state root-h) 'todo)
+       root-archived?: (and root-h (member "ARCHIVE" (.ref root-h 'tags)) #t)
        checklist-done: chk-done
        checklist-total: chk-total
        dag-nodes: dag-nodes
@@ -246,7 +299,7 @@
        unsatisfied-invariants: (reverse unsat-inv)
        max-detour-depth-observed: max-depth
        return-anchor-id: return-anchor
-       claims: (org->claim-table org-source-text)
+       claims: (claims-from-headlines headlines)
        rule-overrides: rule-overrides))))
 
 ;;; ---------------------------------------------------------------------------
@@ -301,9 +354,8 @@
                           mainline-core: mainline-core
                           max-detour-depth: max-detour-depth))
 
-(def (org-work-archive-transition task (org-source-text : :string) (index-source-text : :string) timestamp)
+(def (org-work-archive-transition/snap task snap (org-source-text : :string) (index-source-text : :string) timestamp)
   (let* ((paths (work-artifact-path task))
-         (snap (org->work-snapshot task org-source-text))
          (task-id (.ref paths 'task-id))
          (ts (if (and (string? timestamp) (> (string-length timestamp) 0))
                timestamp "2026-11-24 Tue 00:00"))
@@ -331,12 +383,16 @@
                      kind: 'agentic-ai-lab.durable.archive-receipt.v1
                      task-id timestamp: ts digest: receipt-digest))))
 
+(def (org-work-archive-transition task (org-source-text : :string) (index-source-text : :string) timestamp)
+  (org-work-archive-transition/snap
+   task (org->work-snapshot task org-source-text) org-source-text index-source-text timestamp))
+
 (def (org-work-commit-archive! journal task (org-source-text : :string) (index-source-text : :string) journal-state timestamp)
   (let* ((snap (org->work-snapshot task org-source-text))
          (res (durable-work-commit-archive! journal task snap journal-state timestamp)))
     (if (not (.ref res 'committed?))
       res
-      (let ((trans (org-work-archive-transition task org-source-text index-source-text timestamp)))
+      (let ((trans (org-work-archive-transition/snap task snap org-source-text index-source-text timestamp)))
         (.o bind-these: #f
             kind: 'agentic-ai-lab.durable.archive-commit-result.v1
             committed?: #t

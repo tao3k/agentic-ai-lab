@@ -77,7 +77,9 @@
 ;;; returns a POO projection document object with pre-order element collections
 ;;; for YuanxuGraph projection (`funs-org-elements-projection.ss`) and
 ;;; statistics-cookie recomputation (`funs-org-repair.ss`).
-(def (org-scan-projection-document (org-text : :string))
+(def (org-scan-projection-document (org-text : :string)
+                                    (default-todo-kws #f)
+                                    (default-done-kws #f))
   (let* ((bytes (string->utf8 org-text))
          (size (u8vector-length bytes))
          (events (parse-org-native-events org-text))
@@ -593,16 +595,28 @@
                             (fx< sa sb))))
                       import-items))
           (prog-rule-bodies-rev '()))
-      (if (null? todo-kw-raws-rev)
-        (begin
-          (hash-put! todo-tbl "TODO" #t)
-          (hash-put! done-tbl "DONE" #t))
-        (for-each
-         (lambda (raw)
-           (let-values (((tw dw) (parse-todo-keyword-value raw)))
-             (for-each (lambda (w) (hash-put! todo-tbl w #t)) tw)
-             (for-each (lambda (w) (hash-put! done-tbl w #t)) dw)))
-         (reverse todo-kw-raws-rev)))
+      (cond
+        ((or (pair? default-todo-kws) (pair? default-done-kws))
+         (when (pair? default-todo-kws)
+           (for-each (lambda (w) (hash-put! todo-tbl w #t)) default-todo-kws))
+         (when (pair? default-done-kws)
+           (for-each (lambda (w) (hash-put! done-tbl w #t)) default-done-kws))
+         (for-each
+          (lambda (raw)
+            (let-values (((tw dw) (parse-todo-keyword-value raw)))
+              (for-each (lambda (w) (hash-put! todo-tbl w #t)) tw)
+              (for-each (lambda (w) (hash-put! done-tbl w #t)) dw)))
+          (reverse todo-kw-raws-rev)))
+        ((null? todo-kw-raws-rev)
+         (hash-put! todo-tbl "TODO" #t)
+         (hash-put! done-tbl "DONE" #t))
+        (else
+         (for-each
+          (lambda (raw)
+            (let-values (((tw dw) (parse-todo-keyword-value raw)))
+              (for-each (lambda (w) (hash-put! todo-tbl w #t)) tw)
+              (for-each (lambda (w) (hash-put! done-tbl w #t)) dw)))
+          (reverse todo-kw-raws-rev))))
       (let ((src-block-objs
              (map (lambda (f)
                     (let* ((ex (vector-ref f 7))

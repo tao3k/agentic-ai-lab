@@ -11,8 +11,9 @@
 
 (import (only-in :clan/poo/object .o .ref .slot? object?)
         (only-in :gerbil-ascent/program/api
-                 relational-program relational-admit relational-solve
-                 relational-query-name)
+                 relational-fragment relational-compose
+                 relational-prepare-queries relational-open-session
+                 relational-session-prepare-replacements)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/runtime/durable-journal
                  journal-get)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/durable-dag
@@ -105,6 +106,73 @@
       (reverse acc)
       (loop (cdr rest) (+ i 1) (cons (list 1 i) acc))))))
 
+(def *work-rules-session-mutex* (make-mutex 'durable-work-rules-session))
+(def *work-rules-session-state* #f)
+
+(def (ensure-work-rules-session!)
+  (or *work-rules-session-state*
+      (let* ((frag
+              (relational-fragment
+               (import)
+               (source
+                (root_done (t) '())
+                (dag_valid (t) '())
+                (dag_complete (t) '())
+                (checklists_done (t) '())
+                (no_open_blockers (t) '())
+                (invariants_met (t) '())
+                (journal_quiescent (t) '())
+                (task_active (t) '())
+                (focused_keep (t) '())
+                (peeked (t) '())
+                (ready_node (t n) '())
+                (unclosed_attempt (t a) '()))
+               (private
+                (ready_to_schedule (t n))
+                (needs_recovery (t a))
+                (ready_to_auto_archive (t))
+                (tab_visible (t)))
+               (export
+                (root_done root_done)
+                (dag_valid dag_valid)
+                (dag_complete dag_complete)
+                (checklists_done checklists_done)
+                (no_open_blockers no_open_blockers)
+                (invariants_met invariants_met)
+                (journal_quiescent journal_quiescent)
+                (task_active task_active)
+                (focused_keep focused_keep)
+                (peeked peeked)
+                (ready_node ready_node)
+                (unclosed_attempt unclosed_attempt)
+                (ready_to_schedule ready_to_schedule)
+                (needs_recovery needs_recovery)
+                (ready_to_auto_archive ready_to_auto_archive)
+                (tab_visible tab_visible))
+               (rule (ready_to_schedule ?t ?n) (ready_node ?t ?n) (dag_valid ?t) (task_active ?t))
+               (rule (needs_recovery ?t ?a) (unclosed_attempt ?t ?a))
+               (rule (ready_to_auto_archive ?t)
+                     (root_done ?t)
+                     (dag_valid ?t)
+                     (dag_complete ?t)
+                     (checklists_done ?t)
+                     (no_open_blockers ?t)
+                     (invariants_met ?t)
+                     (journal_quiescent ?t)
+                     (task_active ?t))
+               (rule (tab_visible ?t) (task_active ?t))
+               (rule (tab_visible ?t) (focused_keep ?t))
+               (rule (tab_visible ?t) (peeked ?t))))
+             (composed (relational-compose (list frag) 1024 2048 2048))
+             (sess (relational-open-session composed))
+             (prep-rep (relational-session-prepare-replacements sess frag))
+             (prep-q (relational-prepare-queries
+                      frag
+                      '(ready_to_schedule needs_recovery ready_to_auto_archive tab_visible)))
+             (state (vector prep-rep prep-q)))
+        (set! *work-rules-session-state* state)
+        state)))
+
 (def (run-ascent-work-rules (task-id : :string) root-done? dag-valid? dag-complete?
                             all-checklists-done? no-open-blockers? no-open-invariants?
                             already-archived? (in-flight-ids : :list) (pending-effects : :list) (recovery-ids : :list)
@@ -112,64 +180,46 @@
   (let* ((ready-vec (list->vector ready-ids))
          (recov-vec (list->vector recovery-ids))
          (tid-rows '((1)))
-         (root-done-rows (if root-done? tid-rows '()))
-         (dag-valid-rows (if dag-valid? tid-rows '()))
-         (dag-complete-rows (if dag-complete? tid-rows '()))
-         (checklists-done-rows (if all-checklists-done? tid-rows '()))
-         (no-blockers-rows (if no-open-blockers? tid-rows '()))
-         (invariants-met-rows (if no-open-invariants? tid-rows '()))
-         (quiescent-rows (if (and (null? in-flight-ids)
-                                  (null? pending-effects)
-                                  (null? recovery-ids))
-                           tid-rows
-                           '()))
-         (active-rows (if (not already-archived?) tid-rows '()))
-         (focused-keep-rows (if focused-on-blur? tid-rows '()))
-         (peeked-rows (if peeked? tid-rows '()))
-         (ready-node-rows (index-list ready-ids))
-         (attempt-rows (index-list recovery-ids))
-         (program
-          (relational-program
-           (relation root_done (t) root-done-rows)
-           (relation dag_valid (t) dag-valid-rows)
-           (relation dag_complete (t) dag-complete-rows)
-           (relation checklists_done (t) checklists-done-rows)
-           (relation no_open_blockers (t) no-blockers-rows)
-           (relation invariants_met (t) invariants-met-rows)
-           (relation journal_quiescent (t) quiescent-rows)
-           (relation task_active (t) active-rows)
-           (relation focused_keep (t) focused-keep-rows)
-           (relation peeked (t) peeked-rows)
-           (relation ready_node (t n) ready-node-rows)
-           (relation unclosed_attempt (t a) attempt-rows)
-           (relation ready_to_schedule (t n))
-           (relation needs_recovery (t a))
-           (relation ready_to_auto_archive (t))
-           (relation tab_visible (t))
-           (rule (ready_to_schedule ?t ?n) (ready_node ?t ?n) (dag_valid ?t) (task_active ?t))
-           (rule (needs_recovery ?t ?a) (unclosed_attempt ?t ?a))
-           (rule (ready_to_auto_archive ?t)
-                 (root_done ?t)
-                 (dag_valid ?t)
-                 (dag_complete ?t)
-                 (checklists_done ?t)
-                 (no_open_blockers ?t)
-                 (invariants_met ?t)
-                 (journal_quiescent ?t)
-                 (task_active ?t))
-           (rule (tab_visible ?t) (task_active ?t))
-           (rule (tab_visible ?t) (focused_keep ?t))
-           (rule (tab_visible ?t) (peeked ?t))
-           (limits 1024 2048 2048)))
-         (solution (relational-solve (relational-admit program)))
-         (ready-indices (list-sort < (map cadr (relational-query-name solution 'ready_to_schedule))))
-         (recov-indices (list-sort < (map cadr (relational-query-name solution 'needs_recovery)))))
-    (.o bind-these: #f
-        kind: 'agentic-ai-lab.durable.ascent-work-facts.v1
-        ready-to-schedule: (map (lambda (i) (vector-ref ready-vec i)) ready-indices)
-        needs-recovery: (map (lambda (i) (vector-ref recov-vec i)) recov-indices)
-        ready-to-auto-archive?: (pair? (relational-query-name solution 'ready_to_auto_archive))
-        tab-visible?: (pair? (relational-query-name solution 'tab_visible)))))
+         (replacements
+          (list
+           (cons 'root_done (if root-done? tid-rows '()))
+           (cons 'dag_valid (if dag-valid? tid-rows '()))
+           (cons 'dag_complete (if dag-complete? tid-rows '()))
+           (cons 'checklists_done (if all-checklists-done? tid-rows '()))
+           (cons 'no_open_blockers (if no-open-blockers? tid-rows '()))
+           (cons 'invariants_met (if no-open-invariants? tid-rows '()))
+           (cons 'journal_quiescent
+                 (if (and (null? in-flight-ids)
+                          (null? pending-effects)
+                          (null? recovery-ids))
+                   tid-rows
+                   '()))
+           (cons 'task_active (if (not already-archived?) tid-rows '()))
+           (cons 'focused_keep (if focused-on-blur? tid-rows '()))
+           (cons 'peeked (if peeked? tid-rows '()))
+           (cons 'ready_node (index-list ready-ids))
+           (cons 'unclosed_attempt (index-list recovery-ids))))
+         (results
+          (begin
+            (mutex-lock! *work-rules-session-mutex*)
+            (try
+             (let* ((state (ensure-work-rules-session!))
+                    (sol ((vector-ref state 0) replacements)))
+               ((vector-ref state 1) sol))
+             (catch (e)
+               (set! *work-rules-session-state* #f)
+               (raise e))
+             (finally
+              (mutex-unlock! *work-rules-session-mutex*))))))
+    (with ([ready-rows recov-rows archive-rows visible-rows] results)
+      (let ((ready-indices (list-sort < (map cadr ready-rows)))
+            (recov-indices (list-sort < (map cadr recov-rows))))
+        (.o bind-these: #f
+            kind: 'agentic-ai-lab.durable.ascent-work-facts.v1
+            ready-to-schedule: (map (lambda (i) (vector-ref ready-vec i)) ready-indices)
+            needs-recovery: (map (lambda (i) (vector-ref recov-vec i)) recov-indices)
+            ready-to-auto-archive?: (pair? archive-rows)
+            tab-visible?: (pair? visible-rows))))))
 
 (def (default-work-orchestration-plan task (snapshot :~ object?) journal-state)
   (let* ((task-id (.ref snapshot 'task-id))

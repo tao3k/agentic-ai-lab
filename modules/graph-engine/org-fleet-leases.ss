@@ -10,7 +10,9 @@
         (only-in :std/list/list every filter filter-map find append-map delete-duplicates/hash)
         (only-in :std/string/misc string-trim)
         (only-in :gerbil-ascent/program/api
-                 relational-fragment relational-compose relational-admit relational-solve relational-query)
+                 relational-fragment relational-compose
+                 relational-prepare-queries relational-open-session
+                 relational-session-prepare-replacements)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
                  org-scan-headlines org-prop-ref)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
@@ -38,6 +40,7 @@
         compute-org-document-digest
         extract-org-anchor-hierarchy
         extract-org-active-leases
+        extract-org-anchor-hierarchy-and-leases
         resolve-edit-op-targets
         propagate-upstream-org-change
         can-archive-org-governed-actor?)
@@ -97,69 +100,81 @@
 ;;; 2. Native Orgize Anchor Hierarchy, Active Leases & Edit Target Resolution
 ;;; ---------------------------------------------------------------------------
 
+(def (anchor-hierarchy-from-headlines headlines)
+  (let ((sec->pid (make-hash-table-eqv))
+        (sec->parent (make-hash-table-eqv))
+        (anchored-rev '()))
+    (for-each
+     (lambda (h)
+       (let ((sid (.ref h 'id))
+             (parent-sid (.ref h 'parent-id))
+             (pid (string-trim (or (org-prop-ref (.ref h 'properties) "ID") ""))))
+         (when parent-sid
+           (hash-put! sec->parent sid parent-sid))
+         (unless (string-empty? pid)
+           (hash-put! sec->pid sid pid)
+           (set! anchored-rev (cons (cons sid pid) anchored-rev)))))
+     headlines)
+    (let* ((anchored (reverse anchored-rev))
+           (parent-edges
+            (filter-map
+             (lambda (entry)
+               (let ((cid (cdr entry)))
+                 (let walk ((p (hash-get sec->parent (car entry))))
+                   (and p
+                        (let ((ppid (hash-get sec->pid p)))
+                          (if (and ppid (not (equal? ppid cid)))
+                            (cons ppid cid)
+                            (walk (hash-get sec->parent p))))))))
+             anchored))
+           (anchor-ids (map cdr anchored)))
+      (.o (kind := 'agentic-ai-lab.graph-engine.org-anchor-hierarchy.v1)
+          (anchor-ids)
+          (parent-edges)
+          (first-anchor-id := (and (pair? anchor-ids) (car anchor-ids)))
+          (last-anchor-id := (and (pair? anchor-ids) (car (reverse anchor-ids))))))))
+
+(def (active-leases-from-headlines headlines (now : :fixnum)) => :list
+  (filter-map
+   (lambda (r)
+     (let* ((props (.ref r 'properties))
+            (pid (string-trim (or (org-prop-ref props "ID") "")))
+            (owner (string-trim (or (org-prop-ref props "OWNER_ACTOR") "")))
+            (state (string-downcase (string-trim (or (org-prop-ref props "CLAIM_STATE") ""))))
+            (hb (parse-nonneg-int-or (org-prop-ref props "CLAIM_HEARTBEAT_AT") 0))
+            (ttl (parse-nonneg-int-or (org-prop-ref props "CLAIM_TTL_SEC") 120))
+            (wt (string-trim (or (org-prop-ref props "CLAIM_WORKTREE") "main")))
+            (epoch (parse-nonneg-int-or (org-prop-ref props "CLAIM_LEASE_EPOCH") 0)))
+       (and (not (string-empty? pid))
+            (not (string-empty? owner))
+            (equal? state "claimed-active")
+            (< now (+ hb ttl))
+            (.o (anchor-id := pid)
+                (owner-actor := owner)
+                (owner-worktree := wt)
+                (lease-epoch := epoch)
+                (heartbeat := hb)
+                (ttl := ttl)))))
+   headlines))
+
 ;;; Extracts exact headline anchor list, `(parent-id . child-id)` containment
 ;;; edges from official Orgize native event nesting, and the ordered list of
 ;;; headline IDs in O(N) time.
 (def (extract-org-anchor-hierarchy (org-text : :string))
   (let-values (((headlines _all-props _root-props) (org-scan-headlines org-text)))
-    (let ((sec->pid (make-hash-table-eqv))
-          (sec->parent (make-hash-table-eqv))
-          (anchored-rev '()))
-      (for-each
-       (lambda (h)
-         (let ((sid (.ref h 'id))
-               (parent-sid (.ref h 'parent-id))
-               (pid (string-trim (or (org-prop-ref (.ref h 'properties) "ID") ""))))
-           (when parent-sid
-             (hash-put! sec->parent sid parent-sid))
-           (unless (string-empty? pid)
-             (hash-put! sec->pid sid pid)
-             (set! anchored-rev (cons (cons sid pid) anchored-rev)))))
-       headlines)
-      (let* ((anchored (reverse anchored-rev))
-             (parent-edges
-              (filter-map
-               (lambda (entry)
-                 (let ((cid (cdr entry)))
-                   (let walk ((p (hash-get sec->parent (car entry))))
-                     (and p
-                          (let ((ppid (hash-get sec->pid p)))
-                            (if (and ppid (not (equal? ppid cid)))
-                              (cons ppid cid)
-                              (walk (hash-get sec->parent p))))))))
-               anchored))
-             (anchor-ids (map cdr anchored)))
-        (.o (kind := 'agentic-ai-lab.graph-engine.org-anchor-hierarchy.v1)
-            (anchor-ids)
-            (parent-edges)
-            (first-anchor-id := (and (pair? anchor-ids) (car anchor-ids)))
-            (last-anchor-id := (and (pair? anchor-ids) (car (reverse anchor-ids)))))))))
+    (anchor-hierarchy-from-headlines headlines)))
 
 ;;; Extracts active `:OWNER_ACTOR:` / `:CLAIM_STATE:` leases natively from Orgize
 ;;; properties (active iff `CLAIM_STATE = "claimed-active"` and `now < heartbeat + ttl`).
 (def (extract-org-active-leases (org-text : :string) (now : :fixnum := 0)) => :list
   (let-values (((headlines _all-props _root-props) (org-scan-headlines org-text)))
-    (filter-map
-     (lambda (r)
-       (let* ((props (.ref r 'properties))
-              (pid (string-trim (or (org-prop-ref props "ID") "")))
-              (owner (string-trim (or (org-prop-ref props "OWNER_ACTOR") "")))
-              (state (string-downcase (string-trim (or (org-prop-ref props "CLAIM_STATE") ""))))
-              (hb (parse-nonneg-int-or (org-prop-ref props "CLAIM_HEARTBEAT_AT") 0))
-              (ttl (parse-nonneg-int-or (org-prop-ref props "CLAIM_TTL_SEC") 120))
-              (wt (string-trim (or (org-prop-ref props "CLAIM_WORKTREE") "main")))
-              (epoch (parse-nonneg-int-or (org-prop-ref props "CLAIM_LEASE_EPOCH") 0)))
-         (and (not (string-empty? pid))
-              (not (string-empty? owner))
-              (equal? state "claimed-active")
-              (< now (+ hb ttl))
-              (.o (anchor-id := pid)
-                  (owner-actor := owner)
-                  (owner-worktree := wt)
-                  (lease-epoch := epoch)
-                  (heartbeat := hb)
-                  (ttl := ttl)))))
-     headlines)))
+    (active-leases-from-headlines headlines now)))
+
+;;; Single-pass combined extraction of anchor hierarchy and active leases.
+(def (extract-org-anchor-hierarchy-and-leases (org-text : :string) (now : :fixnum := 0))
+  (let-values (((headlines _all-props _root-props) (org-scan-headlines org-text)))
+    (values (anchor-hierarchy-from-headlines headlines)
+            (active-leases-from-headlines headlines now))))
 
 (def (section-spec-property-id spec)
   (and (object? spec)
@@ -224,12 +239,60 @@
 ;;;   - Dependent actors are flagged stale with exact triggering upstream paths +
 ;;;     bitemporal `advance-cut` / `defeater-discovered` events.
 ;;;   - Independent actors are guaranteed untouched (`unaffected-actors`).
+(def *upstream-invalidation-session-mutex* (make-mutex 'upstream-invalidation-session))
+(def *upstream-invalidation-session-state* #f)
+
+(def (ensure-upstream-invalidation-session!)
+  (or *upstream-invalidation-session-state*
+      (let* ((frag
+              (relational-fragment
+               (import)
+               (source
+                (actor_node (a) '())
+                (actor_imports_file (a f) '())
+                (import_edge (from_f to_f) '())
+                (updated_file (f) '()))
+               (private
+                (affected_file (f))
+                (stale_import_actor (a f))
+                (invalidated_actor (a))
+                (unaffected_actor (a)))
+               (export
+                (actor_node actor_node)
+                (actor_imports_file actor_imports_file)
+                (import_edge import_edge)
+                (updated_file updated_file)
+                (affected_file affected_file)
+                (stale_import_actor stale_import_actor)
+                (invalidated_actor invalidated_actor)
+                (unaffected_actor unaffected_actor))
+               (rule (affected_file ?f) (updated_file ?f))
+               (rule (affected_file ?from) (import_edge ?from ?to) (affected_file ?to))
+               (rule (stale_import_actor ?a ?f)
+                     (actor_imports_file ?a ?f)
+                     (affected_file ?f))
+               (rule (invalidated_actor ?a) (stale_import_actor ?a ?_))
+               (rule (unaffected_actor ?a)
+                     (actor_node ?a)
+                     (not (invalidated_actor ?a)))))
+             (composed (relational-compose (list frag) 1024 4096 4096))
+             (sess (relational-open-session composed))
+             (prep-rep (relational-session-prepare-replacements sess frag))
+             (prep-q (relational-prepare-queries
+                      frag
+                      '(stale_import_actor invalidated_actor unaffected_actor)))
+             (state (vector prep-rep prep-q)))
+        (set! *upstream-invalidation-session-state* state)
+        state)))
+
 (def (propagate-upstream-org-change
       (actor-bindings : :list)
       (updated-org-paths : :list))
   (let* ((norm-updated
           (delete-duplicates/hash
            (map (lambda (p) (normalize-confined-org-path "" p)) updated-org-paths)))
+         (updated-set (make-hash-table))
+         (binding-by-actor (make-hash-table))
          (all-actor-ids (map (lambda (b) (.ref b 'actor-id)) actor-bindings))
          (all-files
           (append
@@ -243,6 +306,8 @@
                         (append-map (lambda (e) (list (car e) (cadr e)))
                                     (.ref ig 'import-edges)))))
             actor-bindings))))
+    (for-each (lambda (p) (hash-put! updated-set p #t)) norm-updated)
+    (for-each (lambda (b) (hash-put! binding-by-actor (.ref b 'actor-id) b)) actor-bindings)
     (let-values (((act->i i->act) (index-strings all-actor-ids))
                  ((file->i i->file) (index-strings all-files)))
       (let* ((actor-node-rows (map (lambda (a) (list (hash-get act->i a)))
@@ -271,49 +336,36 @@
                             (let ((fi (hash-get file->i p)))
                               (and fi (list fi))))
                           norm-updated))
-             (frag
-              (relational-fragment
-               (import)
-               (source
-                (actor_node (a) actor-node-rows)
-                (actor_imports_file (a f) actor-imports-rows)
-                (import_edge (from_f to_f) import-edge-rows)
-                (updated_file (f) updated-file-rows))
-               (private
-                (affected_file (f))
-                (stale_import_actor (a f))
-                (invalidated_actor (a))
-                (unaffected_actor (a)))
-               (export
-                (affected_file affected_file)
-                (stale_import_actor stale_import_actor)
-                (invalidated_actor invalidated_actor)
-                (unaffected_actor unaffected_actor))
-               (rule (affected_file ?f) (updated_file ?f))
-               (rule (affected_file ?from) (import_edge ?from ?to) (affected_file ?to))
-               (rule (stale_import_actor ?a ?f)
-                     (actor_imports_file ?a ?f)
-                     (affected_file ?f))
-               (rule (invalidated_actor ?a) (stale_import_actor ?a ?_))
-               (rule (unaffected_actor ?a)
-                     (actor_node ?a)
-                     (not (invalidated_actor ?a)))))
-             (sol (relational-solve (relational-admit (relational-compose (list frag) 1024 4096 4096))))
-             (stale-pairs (relational-query sol frag 'stale_import_actor))
-             (inv-ids (map (lambda (row) (vector-ref i->act (- (car row) 1)))
-                           (relational-query sol frag 'invalidated_actor)))
-             (unaff-ids (map (lambda (row) (vector-ref i->act (- (car row) 1)))
-                             (relational-query sol frag 'unaffected_actor)))
+             (replacements
+              (list (cons 'actor_node actor-node-rows)
+                    (cons 'actor_imports_file actor-imports-rows)
+                    (cons 'import_edge import-edge-rows)
+                    (cons 'updated_file updated-file-rows)))
+             (qres
+              (begin
+                (mutex-lock! *upstream-invalidation-session-mutex*)
+                (try
+                 (let* ((state (ensure-upstream-invalidation-session!))
+                        (sol ((vector-ref state 0) replacements)))
+                   ((vector-ref state 1) sol))
+                 (catch (e)
+                   (set! *upstream-invalidation-session-state* #f)
+                   (raise e))
+                 (finally
+                  (mutex-unlock! *upstream-invalidation-session-mutex*)))))
+             (stale-pairs (car qres))
+             (inv-ids (map (lambda (row) (vector-ref i->act (- (car row) 1))) (cadr qres)))
+             (unaff-ids (map (lambda (row) (vector-ref i->act (- (car row) 1))) (caddr qres)))
              (invalidated-entries
               (map (lambda (aid)
-                     (let* ((binding (find (lambda (b) (equal? (.ref b 'actor-id) aid)) actor-bindings))
+                     (let* ((binding (hash-get binding-by-actor aid))
                             (triggered
                              (delete-duplicates/hash
                               (filter-map (lambda (pair)
                                             (let ((pa (vector-ref i->act (- (car pair) 1)))
                                                   (pf (vector-ref i->file (- (cadr pair) 1))))
                                               (and (equal? pa aid)
-                                                   (member pf norm-updated)
+                                                   (hash-get updated-set pf)
                                                    pf)))
                                           stale-pairs))))
                        (.o (actor-id := aid)
@@ -326,8 +378,7 @@
                      (.o (event-kind := 'defeater-discovered)
                          (actor-id := (.ref entry 'actor-id))
                          (task-id := (.ref entry 'task-id))
-                         (obligation-id := (opt-ref (find (lambda (b) (equal? (.ref b 'actor-id) (.ref entry 'actor-id)))
-                                                          actor-bindings)
+                         (obligation-id := (opt-ref (hash-get binding-by-actor (.ref entry 'actor-id))
                                                     'apex-obligation-id
                                                     (.ref entry 'task-id)))
                          (defeater-id := (string-append "stale-upstream-org:"

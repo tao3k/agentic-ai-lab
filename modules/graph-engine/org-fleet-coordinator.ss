@@ -12,8 +12,9 @@
         (only-in :std/list/list every filter filter-map find foldl append-map delete-duplicates/hash)
         (only-in :std/string/misc string-trim)
         (only-in :gerbil-ascent/program/api
-                 relational-fragment relational-compose relational-admit
-                 relational-solve relational-query)
+                 relational-fragment relational-compose
+                 relational-prepare-queries relational-open-session
+                 relational-session-prepare-replacements)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
                  org-edit-op? org-edit-upsert-properties)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
@@ -174,6 +175,65 @@
 ;;; 3. Native `gerbil-ascent` Concurrent Conflict & Lease Analysis (Slice 64)
 ;;; ---------------------------------------------------------------------------
 
+(def *fleet-conflicts-session-mutex* (make-mutex 'fleet-conflicts-session))
+(def *fleet-conflicts-session-state* #f)
+
+(def (ensure-fleet-conflicts-session!)
+  (or *fleet-conflicts-session-state*
+      (let* ((frag
+              (relational-fragment
+               (import)
+               (source
+                (anchor_node (a) '())
+                (anchor_parent (p c) '())
+                (proposal_actor (p act) '())
+                (proposal_target (p a) '())
+                (active_lease (a owner) '()))
+               (private
+                (anchor_ancestor (p c))
+                (anchor_overlaps (a b))
+                (concurrent_conflict (p1 p2 t1 t2))
+                (lease_conflict (p act t la owner)))
+               (export
+                (anchor_node anchor_node)
+                (anchor_parent anchor_parent)
+                (proposal_actor proposal_actor)
+                (proposal_target proposal_target)
+                (active_lease active_lease)
+                (anchor_ancestor anchor_ancestor)
+                (anchor_overlaps anchor_overlaps)
+                (concurrent_conflict concurrent_conflict)
+                (lease_conflict lease_conflict))
+               (rule (anchor_ancestor ?p ?c) (anchor_parent ?p ?c))
+               (rule (anchor_ancestor ?p ?c) (anchor_parent ?p ?m) (anchor_ancestor ?m ?c))
+               (rule (anchor_overlaps ?a ?a) (anchor_node ?a))
+               (rule (anchor_overlaps ?a ?b) (anchor_ancestor ?a ?b))
+               (rule (anchor_overlaps ?a ?b) (anchor_ancestor ?b ?a))
+               (rule (concurrent_conflict ?p1 ?p2 ?t1 ?t2)
+                     (proposal_target ?p1 ?t1)
+                     (proposal_target ?p2 ?t2)
+                     (anchor_overlaps ?t1 ?t2)
+                     (where (< ?p1 ?p2)))
+               (rule (lease_conflict ?p ?act ?t ?la ?owner)
+                     (proposal_actor ?p ?act)
+                     (proposal_target ?p ?t)
+                     (active_lease ?la ?owner)
+                     (anchor_overlaps ?t ?la)
+                     (where (< ?act ?owner)))
+               (rule (lease_conflict ?p ?act ?t ?la ?owner)
+                     (proposal_actor ?p ?act)
+                     (proposal_target ?p ?t)
+                     (active_lease ?la ?owner)
+                     (anchor_overlaps ?t ?la)
+                     (where (< ?owner ?act)))))
+             (composed (relational-compose (list frag) 1024 4096 4096))
+             (sess (relational-open-session composed))
+             (prep-rep (relational-session-prepare-replacements sess frag))
+             (prep-q (relational-prepare-queries frag '(concurrent_conflict lease_conflict)))
+             (state (vector prep-rep prep-q)))
+        (set! *fleet-conflicts-session-state* state)
+        state)))
+
 ;;; Analyzes a batch of concurrent `OrgWorktreeWritebackProposal.`s targeting
 ;;; `source-path` / `before-org-text` against live `TaskActor.`s, `live-import-digest`,
 ;;; active Orgize leases, and transitive Orgize headline containment via `gerbil-ascent`.
@@ -185,11 +245,10 @@
       live-import-digest: (live-import-digest #f)
       now: (now 0)
       max-proposer-role: (max-proposer-role 'observed-fact))
-  (let* ((canonical-path (normalize-confined-org-path "" source-path))
-         (live-doc-digest (compute-org-document-digest canonical-path before-org-text))
-         (hierarchy (extract-org-anchor-hierarchy before-org-text))
-         (leases (extract-org-active-leases before-org-text now))
-         (actor-by-task (make-hash-table))
+  (let-values (((hierarchy leases) (extract-org-anchor-hierarchy-and-leases before-org-text now)))
+    (let* ((canonical-path (normalize-confined-org-path "" source-path))
+           (live-doc-digest (compute-org-document-digest canonical-path before-org-text))
+           (actor-by-task (make-hash-table))
          (claim-rejections '())
          (proposal-entries '())
          (extra-anchor-ids '())
@@ -305,50 +364,26 @@
                                     (oi (hash-get act->i (.ref l 'owner-actor))))
                                 (and li oi (list li oi))))
                             leases))
-               (frag
-                (relational-fragment
-                 (import)
-                 (source
-                  (anchor_node (a) anchor-node-rows)
-                  (anchor_parent (p c) anchor-parent-rows)
-                  (proposal_actor (p act) proposal-actor-rows)
-                  (proposal_target (p a) proposal-target-rows)
-                  (active_lease (a owner) lease-rows))
-                 (private
-                  (anchor_ancestor (p c))
-                  (anchor_overlaps (a b))
-                  (concurrent_conflict (p1 p2 t1 t2))
-                  (lease_conflict (p act t la owner)))
-                 (export
-                  (anchor_ancestor anchor_ancestor)
-                  (anchor_overlaps anchor_overlaps)
-                  (concurrent_conflict concurrent_conflict)
-                  (lease_conflict lease_conflict))
-                 (rule (anchor_ancestor ?p ?c) (anchor_parent ?p ?c))
-                 (rule (anchor_ancestor ?p ?c) (anchor_parent ?p ?m) (anchor_ancestor ?m ?c))
-                 (rule (anchor_overlaps ?a ?a) (anchor_node ?a))
-                 (rule (anchor_overlaps ?a ?b) (anchor_ancestor ?a ?b))
-                 (rule (anchor_overlaps ?a ?b) (anchor_ancestor ?b ?a))
-                 (rule (concurrent_conflict ?p1 ?p2 ?t1 ?t2)
-                       (proposal_target ?p1 ?t1)
-                       (proposal_target ?p2 ?t2)
-                       (anchor_overlaps ?t1 ?t2)
-                       (where (< ?p1 ?p2)))
-                 (rule (lease_conflict ?p ?act ?t ?la ?owner)
-                       (proposal_actor ?p ?act)
-                       (proposal_target ?p ?t)
-                       (active_lease ?la ?owner)
-                       (anchor_overlaps ?t ?la)
-                       (where (< ?act ?owner)))
-                 (rule (lease_conflict ?p ?act ?t ?la ?owner)
-                       (proposal_actor ?p ?act)
-                       (proposal_target ?p ?t)
-                       (active_lease ?la ?owner)
-                       (anchor_overlaps ?t ?la)
-                       (where (< ?owner ?act)))))
-               (sol (relational-solve (relational-admit (relational-compose (list frag) 1024 4096 4096))))
-               (raw-conflicts (relational-query sol frag 'concurrent_conflict))
-               (raw-lease-viols (relational-query sol frag 'lease_conflict))
+               (replacements
+                (list (cons 'anchor_node anchor-node-rows)
+                      (cons 'anchor_parent anchor-parent-rows)
+                      (cons 'proposal_actor proposal-actor-rows)
+                      (cons 'proposal_target proposal-target-rows)
+                      (cons 'active_lease lease-rows)))
+               (qres
+                (begin
+                  (mutex-lock! *fleet-conflicts-session-mutex*)
+                  (try
+                   (let* ((state (ensure-fleet-conflicts-session!))
+                          (sol ((vector-ref state 0) replacements)))
+                     ((vector-ref state 1) sol))
+                   (catch (e)
+                     (set! *fleet-conflicts-session-state* #f)
+                     (raise e))
+                   (finally
+                    (mutex-unlock! *fleet-conflicts-session-mutex*)))))
+               (raw-conflicts (car qres))
+               (raw-lease-viols (cadr qres))
                (concurrent-conflicts
                 (map (lambda (row)
                        (let ((ea (hash-get entry-by-idx (car row)))
@@ -385,7 +420,7 @@
               (concurrent-conflicts)
               (lease-conflicts)
               (actor-targets := (map (lambda (e) (cons (.ref e 'actor-id) (.ref e 'targets)))
-                                     ordered-entries))))))))
+                                     ordered-entries)))))))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 4. Fail-Closed Multi-Actor Disjoint-Anchor Rebase Engine
