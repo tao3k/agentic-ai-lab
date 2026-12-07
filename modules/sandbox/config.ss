@@ -9,13 +9,11 @@
 (import (only-in "func.ss"
                  agentic-ai-lab-sandbox-profile-names
                  agenticAiLabSandboxProfilesPresentation)
-        "syntax.ss"
         :tao3k/agentic-ai-lab/modules/sandbox/profile
         :tao3k/agentic-ai-lab/modules/sandbox/profile-contract
         :tao3k/agentic-ai-lab/modules/sandbox/config-form-support)
 
-(export (import: "syntax.ss")
-        agentic-ai-lab-sandbox-profile-kind
+(export agentic-ai-lab-sandbox-profile-kind
         AgenticAILabSandboxProfileContract
         agentic-ai-lab-sandbox-profile-contract-admitted?
         agentic-ai-lab-sandbox-profile-type-contract->alist
@@ -32,48 +30,51 @@
 ;; : PooSandboxProfileList
 ;; | PooSandboxProfileList = [PooSandboxProfile]
 (def agentic-ai-lab-default-sandbox-profiles
-  (agentic-ai-lab-sandbox-profiles
-   (agent/nono
-    (backend nono)
-    (network deny-by-default)
-    (capabilities process-run filesystem-read filesystem-write tmpdir)
-    (resources (filesystem
-                (scope . project-workspace)
-                (paths
-                 ((role . project-workspace)
-                  (source . ".")
-                  (project-marker . "gerbil.pkg")
-                  (mode . read-write)))
-                (access . read-write))
-               (cpu . 2)
-               (memory . "4Gi")
-               (timeout-ms . 300000))
-    (metadata (intent . coding-agent) (risk . high-demand)))
-   (agent/cube
-    (backend cube cube-local)
-    (network allowlisted "github.com" "crates.io")
-    (capabilities process-run filesystem-read cache-mount)
-    (resources (filesystem
-                (scope . snapshot)
-                (snapshot . clone)
-                (access . read-only))
-               (cpu . 4)
-               (memory . "8Gi")
-               (timeout-ms . 600000))
-    (metadata (intent . ci-agent) (risk . hermetic)))
-   (agent/docker
-    (backend docker docker-local)
-    (network allowlisted "ghcr.io" "docker.io")
-    (capabilities process-run filesystem-read filesystem-write tmpdir)
-    (resources (filesystem
-                (scope . volume)
-                (materialized-by . runtime)
-                (mounts . runtime)
-                (access . read-write))
-               (cpu . 2)
-               (memory . "4Gi")
-               (timeout-ms . 300000))
-    (metadata (intent . container-agent) (risk . image-runtime)))))
+  (list
+   (agentic-ai-lab-sandbox-profile-config
+    'agent/nono
+    '((backend nono)
+      (network deny-by-default)
+      (capabilities process-run filesystem-read filesystem-write tmpdir)
+      (resources (filesystem
+                  (scope . project-workspace)
+                  (paths
+                   ((role . project-workspace)
+                    (source . ".")
+                    (project-marker . "gerbil.pkg")
+                    (mode . read-write)))
+                  (access . read-write))
+                 (cpu . 2)
+                 (memory . "4Gi")
+                 (timeout-ms . 300000))
+      (metadata (intent . coding-agent) (risk . high-demand))))
+   (agentic-ai-lab-sandbox-profile-config
+    'agent/cube
+    '((backend cube cube-local)
+      (network allowlisted "github.com" "crates.io")
+      (capabilities process-run filesystem-read cache-mount)
+      (resources (filesystem
+                  (scope . snapshot)
+                  (snapshot . clone)
+                  (access . read-only))
+                 (cpu . 4)
+                 (memory . "8Gi")
+                 (timeout-ms . 600000))
+      (metadata (intent . ci-agent) (risk . hermetic))))
+   (agentic-ai-lab-sandbox-profile-config
+    'agent/docker
+    '((backend docker docker-local)
+      (network allowlisted "ghcr.io" "docker.io")
+      (capabilities process-run filesystem-read filesystem-write tmpdir)
+      (resources (filesystem
+                  (scope . volume)
+                  (materialized-by . runtime)
+                  (mounts . runtime)
+                  (access . read-write))
+                 (cpu . 2)
+                 (memory . "4Gi")
+                 (timeout-ms . 300000))
+      (metadata (intent . container-agent) (risk . image-runtime))))))
 
 (def agentic-ai-lab-default-sandbox-profile-names
   (agentic-ai-lab-sandbox-profile-names agentic-ai-lab-default-sandbox-profiles))

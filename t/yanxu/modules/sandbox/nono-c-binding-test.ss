@@ -22,7 +22,10 @@
         :tao3k/agentic-ai-lab/modules/sandbox/api
         :tao3k/agentic-ai-lab/modules/sandbox/features/nono/adapter
         :tao3k/agentic-ai-lab/modules/sandbox/features/cube/adapter
-        :tao3k/agentic-ai-lab/modules/sandbox/features/nono/c-binding)
+        :tao3k/agentic-ai-lab/modules/sandbox/features/nono/c-binding-build
+        :tao3k/agentic-ai-lab/modules/sandbox/features/nono/c-binding-descriptor
+        :tao3k/agentic-ai-lab/modules/sandbox/features/nono/c-binding-runtime
+        :tao3k/agentic-ai-lab/modules/sandbox/features/nono/ffi)
 
 (export nono-sandbox-c-binding-test)
 

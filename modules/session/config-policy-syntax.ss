@@ -8,7 +8,7 @@
 ;;; values only; runtime execution remains outside Scheme.
 
 (import :tao3k/agentic-ai-lab/modules/durable/policy
-        (only-in :tao3k/agentic-ai-lab/modules/session/config-session-syntax
+        (only-in :tao3k/agentic-ai-lab/modules/session/config-session-runtime
                  agentic-ai-lab-session-syntax-chunk)
         :tao3k/agentic-ai-lab/modules/session/policy
         :tao3k/agentic-ai-lab/modules/session/policy-validation

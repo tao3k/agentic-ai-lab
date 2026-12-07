@@ -20,7 +20,7 @@
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/api
         :tao3k/agentic-ai-lab/modules/sandbox/api
         :tao3k/agentic-ai-lab/modules/sandbox/features/nono/adapter
-        :tao3k/agentic-ai-lab/modules/sandbox/features/nono/c-binding)
+        :tao3k/agentic-ai-lab/modules/sandbox/features/nono/ffi)
 
 (export nono-sandbox-ffi-test)
 

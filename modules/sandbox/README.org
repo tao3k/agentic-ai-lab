@@ -43,7 +43,7 @@
 |----------+------------------------------+------|
 | =profile-prototype= | =POO (kind, name, backend-kind, backend-ref, network-policy, capabilities, ...)= | prototype |
 | =profiles-prototype= | =POO (profiles, preview)= | prototype |
-| =default-profiles= | =(agentic-ai-lab-sandbox-profiles ...)= | value |
+| =default-profiles= | =(list ...)= | value |
 | =core-profile-object= | =(yuanxu-module-object ...)= | value |
 
 ** Opt-in Features
@@ -59,8 +59,6 @@
 
 | Macro | Syntax Form | Expands To | Source |
 |-------+-------------+------------+--------|
-| =agentic-ai-lab-sandbox-profile= | =(agentic-ai-lab-sandbox-profile name form ...)= | =(agentic-ai-lab-sandbox-profile-config 'name '(form ...))= | =syntax.ss= |
-| =agentic-ai-lab-sandbox-profiles= | =(agentic-ai-lab-sandbox-profiles)= | ='()= | =syntax.ss= |
 | =defpoo-sandbox-backend-object-family= | =(defpoo-sandbox-backend-object-family sandbox-object backend-capability ...= | =(begin (def sandbox-object (yuanxu-module-object 'sandbox-identity (list...= | =backend-object-syntax.ss= |
 | =agentic-ai-lab-cubeSandbox-profile= | =(agentic-ai-lab-cubeSandbox-profile name form ...)= | =(agentic-ai-lab-cubeSandbox-profile-config 'name '(form ...))= | =features/cube/syntax.ss= |
 | =agentic-ai-lab-cubeSandbox-profile-derive= | =(agentic-ai-lab-cubeSandbox-profile-derive parent name (option ...) form...= | =(agentic-ai-lab-cubeSandbox-profile-derive-config parent 'name '(form .....= | =features/cube/syntax.ss= |

@@ -11,11 +11,12 @@
 (import (only-in :clan/poo/object object<-alist)
         "types.ss"
         "func.ss"
-        "workspace.ss"
+        "doc-governance-workspace.ss"
         "doc-governance-objects.ss"
         "readme-projector.ss"
         "readme-projector-objects.ss"
         "arch-audit.ss"
+        "arch-audit-workspace.ss"
         "arch-audit-objects.ss"
         "repo-contracts.ss"
         "repo-contracts-workspace.ss"

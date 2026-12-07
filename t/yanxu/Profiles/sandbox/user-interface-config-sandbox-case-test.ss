@@ -95,21 +95,21 @@
         (check-equal? (.ref presentation 'runtime-executed) #f)))
 (yuanxu-test-case "rejects absolute paths in public sandbox recipes"
   (let (profile
-        (agentic-ai-lab-sandbox-profile
-         (absolute-path-recipe
-              (backend nono)
-              (network deny-by-default)
-              (capabilities filesystem-read)
-              (resources
-               (filesystem
-                (scope . project-workspace)
-                (paths
-                 ((role . project-workspace)
-                  (source . ".")
-                  (project-marker . "gerbil.pkg")
-                  (target . "/workspace/project")
-                  (mode . read-only)))))
-              (metadata (intent . portability-regression)))))
+        (agentic-ai-lab-sandbox-profile-config
+         'absolute-path-recipe
+         '((backend nono)
+           (network deny-by-default)
+           (capabilities filesystem-read)
+           (resources
+            (filesystem
+             (scope . project-workspace)
+             (paths
+              ((role . project-workspace)
+               (source . ".")
+               (project-marker . "gerbil.pkg")
+               (target . "/workspace/project")
+               (mode . read-only)))))
+           (metadata (intent . portability-regression)))))
     (check-equal?
      (agentic-ai-lab-sandbox-profile-recipe-portable? profile)
      #f)
@@ -118,21 +118,21 @@
 
 (yuanxu-test-case "rejects relative runtime targets in public sandbox recipes"
   (let (profile
-        (agentic-ai-lab-sandbox-profile
-         (relative-target-recipe
-          (backend nono)
-          (network deny-by-default)
-          (capabilities filesystem-read)
-          (resources
-           (filesystem
-            (scope . project-workspace)
-            (paths
-             ((role . project-workspace)
-              (source . ".")
-              (project-marker . "gerbil.pkg")
-              (target . "runtime-owned")
-              (mode . read-only)))))
-          (metadata (intent . portability-regression)))))
+        (agentic-ai-lab-sandbox-profile-config
+         'relative-target-recipe
+         '((backend nono)
+           (network deny-by-default)
+           (capabilities filesystem-read)
+           (resources
+            (filesystem
+             (scope . project-workspace)
+             (paths
+              ((role . project-workspace)
+               (source . ".")
+               (project-marker . "gerbil.pkg")
+               (target . "runtime-owned")
+               (mode . read-only)))))
+           (metadata (intent . portability-regression)))))
     (check-equal?
      (agentic-ai-lab-sandbox-profile-recipe-portable? profile)
      #f)
@@ -141,20 +141,20 @@
 
 (yuanxu-test-case "rejects traversal sources outside the logical resource root"
   (let (profile
-        (agentic-ai-lab-sandbox-profile
-         (traversal-source-recipe
-          (backend nono)
-          (network deny-by-default)
-          (capabilities filesystem-read)
-          (resources
-           (filesystem
-            (scope . project-workspace)
-            (paths
-             ((role . project-workspace)
-              (source . "../outside")
-              (project-marker . "gerbil.pkg")
-              (mode . read-only)))))
-          (metadata (intent . portability-regression)))))
+        (agentic-ai-lab-sandbox-profile-config
+         'traversal-source-recipe
+         '((backend nono)
+           (network deny-by-default)
+           (capabilities filesystem-read)
+           (resources
+            (filesystem
+             (scope . project-workspace)
+             (paths
+              ((role . project-workspace)
+               (source . "../outside")
+               (project-marker . "gerbil.pkg")
+               (mode . read-only)))))
+           (metadata (intent . portability-regression)))))
     (check-equal?
      (agentic-ai-lab-sandbox-profile-recipe-portable? profile)
      #f)
@@ -163,50 +163,50 @@
 
 (yuanxu-test-case "rejects alternate absolute source syntaxes"
   (let ((windows-drive-profile
-         (agentic-ai-lab-sandbox-profile
-          (windows-drive-source-recipe
-           (backend nono)
-           (network deny-by-default)
-           (capabilities filesystem-read)
-           (resources
-            (filesystem
-             (scope . project-workspace)
-             (paths
-              ((role . project-workspace)
-               (source . "C:\\outside")
-               (project-marker . "gerbil.pkg")
-               (mode . read-only)))))
-           (metadata (intent . portability-regression)))))
+         (agentic-ai-lab-sandbox-profile-config
+          'windows-drive-source-recipe
+          '((backend nono)
+            (network deny-by-default)
+            (capabilities filesystem-read)
+            (resources
+             (filesystem
+              (scope . project-workspace)
+              (paths
+               ((role . project-workspace)
+                (source . "C:\\outside")
+                (project-marker . "gerbil.pkg")
+                (mode . read-only)))))
+            (metadata (intent . portability-regression)))))
         (windows-unc-profile
-         (agentic-ai-lab-sandbox-profile
-          (windows-unc-source-recipe
-           (backend nono)
-           (network deny-by-default)
-           (capabilities filesystem-read)
-           (resources
-            (filesystem
-             (scope . project-workspace)
-             (paths
-              ((role . project-workspace)
-               (source . "\\\\server\\share")
-               (project-marker . "gerbil.pkg")
-               (mode . read-only)))))
-           (metadata (intent . portability-regression)))))
+         (agentic-ai-lab-sandbox-profile-config
+          'windows-unc-source-recipe
+          '((backend nono)
+            (network deny-by-default)
+            (capabilities filesystem-read)
+            (resources
+             (filesystem
+              (scope . project-workspace)
+              (paths
+               ((role . project-workspace)
+                (source . "\\\\server\\share")
+                (project-marker . "gerbil.pkg")
+                (mode . read-only)))))
+            (metadata (intent . portability-regression)))))
         (file-uri-profile
-         (agentic-ai-lab-sandbox-profile
-          (file-uri-source-recipe
-           (backend nono)
-           (network deny-by-default)
-           (capabilities filesystem-read)
-           (resources
-            (filesystem
-             (scope . project-workspace)
-             (paths
-              ((role . project-workspace)
-               (source . "file:///outside")
-               (project-marker . "gerbil.pkg")
-               (mode . read-only)))))
-           (metadata (intent . portability-regression))))))
+         (agentic-ai-lab-sandbox-profile-config
+          'file-uri-source-recipe
+          '((backend nono)
+            (network deny-by-default)
+            (capabilities filesystem-read)
+            (resources
+             (filesystem
+              (scope . project-workspace)
+              (paths
+               ((role . project-workspace)
+                (source . "file:///outside")
+                (project-marker . "gerbil.pkg")
+                (mode . read-only)))))
+            (metadata (intent . portability-regression))))))
     (check-equal?
      (agentic-ai-lab-sandbox-profile-recipe-portable? windows-drive-profile)
      #f)
@@ -219,20 +219,20 @@
 
 (yuanxu-test-case "accepts canonical relative sources under a logical resource root"
   (let (profile
-        (agentic-ai-lab-sandbox-profile
-         canonical-relative-source-recipe
-         (backend nono)
-         (network deny-by-default)
-         (capabilities filesystem-read)
-         (resources
-          (filesystem
-           (scope . project-workspace)
-           (paths
-            ((role . project-workspace)
-             (source . "src/module")
-             (project-marker . "gerbil.pkg")
-             (mode . read-only)))))
-         (metadata (intent . portability-regression))))
+        (agentic-ai-lab-sandbox-profile-config
+         'canonical-relative-source-recipe
+         '((backend nono)
+           (network deny-by-default)
+           (capabilities filesystem-read)
+           (resources
+            (filesystem
+             (scope . project-workspace)
+             (paths
+              ((role . project-workspace)
+               (source . "src/module")
+               (project-marker . "gerbil.pkg")
+               (mode . read-only)))))
+           (metadata (intent . portability-regression)))))
     (check-equal?
      (agentic-ai-lab-sandbox-profile-recipe-portable? profile)
      #t)))

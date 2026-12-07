@@ -44,13 +44,13 @@
 
 (unless
  (sandbox-profile-contract-eval
-  '(let (profile (agentic-ai-lab-sandbox-profile
-                  agent/runtime
-                  (backend nono nono-sandbox)
-                  (network deny-by-default)
-                  (capabilities process-run filesystem-read)
-                  (resources (cpu . 2))
-                  (metadata (runtime-executed . #f))))
+  '(let (profile (agentic-ai-lab-sandbox-profile-config
+                  'agent/runtime
+                  '((backend nono nono-sandbox)
+                    (network deny-by-default)
+                    (capabilities process-run filesystem-read)
+                    (resources (cpu . 2))
+                    (metadata (runtime-executed . #f)))))
      (and (element? Type AgenticAILabSandboxProfileContract)
           (agentic-ai-lab-sandbox-profile? profile)
           (agentic-ai-lab-sandbox-profile-contract-admitted? profile)

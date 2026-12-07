@@ -8,7 +8,8 @@
 ;;; and receipt projection checks remain independently auditable.
 
 (import :tao3k/agentic-ai-lab/modules/session/policy-validation-support
-        :tao3k/agentic-ai-lab/modules/session/policy-validation-receipt)
+        :tao3k/agentic-ai-lab/modules/session/policy-validation-receipt-core
+        :tao3k/agentic-ai-lab/modules/session/policy-validation-receipt-projection)
 
 (export agentic-ai-lab-session-policy-tool-attempt
         agentic-ai-lab-session-policy-tool-attempt?

@@ -75,41 +75,43 @@
 
 ;; : (-> Unit [PooSandboxProfile])
 (def (funflow-config-downstream-sandbox-profiles)
-  (agentic-ai-lab-sandbox-profiles
-   (ci/build
-    (backend nono)
-    (network allowlisted "github.com" "crates.io")
-    (capabilities process-run filesystem-read filesystem-write tmpdir)
-    (resources (filesystem
-                (scope . project-workspace)
-                (paths
-                 ((role . project-workspace)
-                  (source . ".")
-                  (project-marker . "gerbil.pkg")
-                  (mode . read-write)))
-                (access . read-write))
-               (cpu . 4)
-               (memory . "8Gi")
-               (timeout-ms . 600000))
-    (metadata (intent . funflow-ci-build)
-              (scope . funflow-test)))
-   (ci/check
-    (backend nono)
-    (network deny-by-default)
-    (capabilities process-run filesystem-read tmpdir)
-    (resources (filesystem
-                (scope . project-workspace)
-                (paths
-                 ((role . project-workspace)
-                  (source . ".")
-                  (project-marker . "gerbil.pkg")
-                  (mode . read-only)))
-                (access . read-only))
-               (cpu . 1)
-               (memory . "1Gi")
-               (timeout-ms . 90000))
-    (metadata (intent . funflow-ci-check)
-              (scope . funflow-test)))))
+  (list
+   (agentic-ai-lab-sandbox-profile-config
+    'ci/build
+    '((backend nono)
+      (network allowlisted "github.com" "crates.io")
+      (capabilities process-run filesystem-read filesystem-write tmpdir)
+      (resources (filesystem
+                  (scope . project-workspace)
+                  (paths
+                   ((role . project-workspace)
+                    (source . ".")
+                    (project-marker . "gerbil.pkg")
+                    (mode . read-write)))
+                  (access . read-write))
+                 (cpu . 4)
+                 (memory . "8Gi")
+                 (timeout-ms . 600000))
+      (metadata (intent . funflow-ci-build)
+                (scope . funflow-test))))
+   (agentic-ai-lab-sandbox-profile-config
+    'ci/check
+    '((backend nono)
+      (network deny-by-default)
+      (capabilities process-run filesystem-read tmpdir)
+      (resources (filesystem
+                  (scope . project-workspace)
+                  (paths
+                   ((role . project-workspace)
+                    (source . ".")
+                    (project-marker . "gerbil.pkg")
+                    (mode . read-only)))
+                  (access . read-only))
+                 (cpu . 1)
+                 (memory . "1Gi")
+                 (timeout-ms . 90000))
+      (metadata (intent . funflow-ci-check)
+                (scope . funflow-test))))))
 
 ;; : (-> Unit Symbol)
 (def (run-funflow-config-pipeline-downstream-checks)

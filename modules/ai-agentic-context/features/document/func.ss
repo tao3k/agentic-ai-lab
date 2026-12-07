@@ -12,7 +12,9 @@
         (only-in :clan/poo/type validate)
         (only-in :std/list/list any every find filter filter-map delete-duplicates/hash)
         (only-in :std/string/misc string-trim string-prefix? string-contains)
-        "org-events-ast.ss"
+        (only-in "../../org-contract/doc-ast.ss"
+                 parse-org-native-events
+                 org-native-events->context-indices)
         "types.ss")
 
 (export ;; Graph & context helpers

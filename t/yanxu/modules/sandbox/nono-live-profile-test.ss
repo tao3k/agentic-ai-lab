@@ -20,7 +20,8 @@
         (only-in :clan/poo/object .o)
         :tao3k/agentic-ai-lab/modules/sandbox/api
         :tao3k/agentic-ai-lab/modules/sandbox/features/nono/adapter
-        :tao3k/agentic-ai-lab/modules/sandbox/features/nono/c-binding)
+        :tao3k/agentic-ai-lab/modules/sandbox/features/nono/c-binding-runtime
+        :tao3k/agentic-ai-lab/modules/sandbox/features/nono/ffi)
 
 (export nono-sandbox-live-profile-test
         make-custom-cicd-ci-check-profile

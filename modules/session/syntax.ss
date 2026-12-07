@@ -22,7 +22,12 @@
         :tao3k/agentic-ai-lab/modules/session/registry
         :tao3k/agentic-ai-lab/modules/session/selector
         :tao3k/agentic-ai-lab/modules/session/transform
-        :tao3k/agentic-ai-lab/modules/session/config-session-syntax
+        :tao3k/agentic-ai-lab/modules/session/config-session-runtime
+        :tao3k/agentic-ai-lab/modules/session/config-session-syntax-core
+        :tao3k/agentic-ai-lab/modules/session/config-session-syntax-communication
+        :tao3k/agentic-ai-lab/modules/session/config-session-syntax-selector
+        :tao3k/agentic-ai-lab/modules/session/config-session-syntax-materialization
+        :tao3k/agentic-ai-lab/modules/session/config-session-syntax-agent-node
         :tao3k/agentic-ai-lab/modules/session/config-policy-syntax)
 
 (export (import: "func.ss")
@@ -37,7 +42,12 @@
         (import: :tao3k/agentic-ai-lab/modules/session/registry)
         (import: :tao3k/agentic-ai-lab/modules/session/selector)
         (import: :tao3k/agentic-ai-lab/modules/session/transform)
-        (import: :tao3k/agentic-ai-lab/modules/session/config-session-syntax)
+        (import: :tao3k/agentic-ai-lab/modules/session/config-session-runtime)
+        (import: :tao3k/agentic-ai-lab/modules/session/config-session-syntax-core)
+        (import: :tao3k/agentic-ai-lab/modules/session/config-session-syntax-communication)
+        (import: :tao3k/agentic-ai-lab/modules/session/config-session-syntax-selector)
+        (import: :tao3k/agentic-ai-lab/modules/session/config-session-syntax-materialization)
+        (import: :tao3k/agentic-ai-lab/modules/session/config-session-syntax-agent-node)
         (import: :tao3k/agentic-ai-lab/modules/session/config-policy-syntax)
         agentic-ai-lab-session-cases)
 

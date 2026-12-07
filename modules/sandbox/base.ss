@@ -9,7 +9,6 @@
 (import "types.ss"
         "objects.ss"
         "func.ss"
-        "syntax.ss"
         "config.ss"
         "profile-validation.ss"
         "policy-support/projection-syntax.ss"
@@ -18,7 +17,6 @@
 (export (import: "types.ss")
         (import: "objects.ss")
         (import: "func.ss")
-        (import: "syntax.ss")
         (import: "config.ss")
         (import: "profile-validation.ss")
         (import: "policy-support/projection-syntax.ss")
