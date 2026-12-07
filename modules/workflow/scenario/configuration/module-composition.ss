@@ -2,7 +2,7 @@
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 ;;; Pure descriptor composition has no source resolution, diagnostics or runtime
-;;; acquisition dependency. The legacy activation owner delegates here.
+;;; acquisition dependency. Module activation composes descriptor contributions here.
 (import :tao3k/agentic-ai-lab/modules/funflow/control-plane/task
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/flow
         :tao3k/agentic-ai-lab/modules/module-authoring/module-descriptor

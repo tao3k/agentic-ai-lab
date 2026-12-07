@@ -11,7 +11,9 @@
 ;;; Runtime contract: remote snapshot lifecycle stays out of Scheme.
 ;;; Policy evidence: tests should import this module when they assert Cube defaults.
 
-(import :tao3k/agentic-ai-lab/modules/sandbox/profile
+(import (only-in :tao3k/agentic-ai-lab/modules/sandbox/profile-descriptor
+                 agent-sandbox-profile-descriptor->profile
+                 make-agent-sandbox-backend-profile-descriptor)
         :tao3k/agentic-ai-lab/modules/sandbox/projection-syntax
         :tao3k/agentic-ai-lab/modules/sandbox/features/cube/cube-interface)
 

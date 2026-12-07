@@ -16,7 +16,13 @@
                  agentic-ai-lab-sandbox-profile-network-policy
                  agentic-ai-lab-sandbox-profile-capabilities
                  agentic-ai-lab-sandbox-profile-resource-policy)
-        :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-backend-capability
+                 agentic-ai-lab-sandbox-backend-capability-ref)
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-profile-core
+                 agentic-ai-lab-sandbox-profile-policy/default)
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-profile-validation
+                 agentic-ai-lab-sandbox-profile-policy-validation
+                 agentic-ai-lab-sandbox-profile-policy-validation-valid?)
         :tao3k/agentic-ai-lab/modules/sandbox/profile-support/authoring
         :tao3k/agentic-ai-lab/modules/sandbox/profile-support/derivation)
 

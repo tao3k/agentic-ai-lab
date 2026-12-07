@@ -12,12 +12,14 @@
         (only-in :tao3k/agentic-ai-lab/modules/sandbox/types
                  agentic-ai-lab-sandbox-profile-kind)
         :tao3k/agentic-ai-lab/modules/sandbox/resource-contract
-        :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy)
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-backend-capability
+                 agentic-ai-lab-sandbox-backend-capability/sandbox)
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-profile-core
+                 agentic-ai-lab-sandbox-profile-policy/default))
 
 (export agentic-ai-lab-sandbox-core-profile-object
         agentic-ai-lab-sandbox-profile-prototype
         agentic-ai-lab-sandbox-profile-prototype-slot/default
-        agentic-ai-lab-sandbox-profile-prototype-slot/either
         agentic-ai-lab-sandbox-profile-prototype->profile
         agentic-ai-lab-sandbox-profile-prototypes)
 
@@ -76,7 +78,7 @@
 (.def agentic-ai-lab-sandbox-profile-prototype
   backend-kind: 'sandbox
   backend-ref: 'sandbox-profile
-  network-policy: '(deny-by-default)
+  network: '(deny-by-default)
   capabilities: '(process-run filesystem-read tmpdir)
   resources: agentic-ai-lab-runtime-volume-resources-prototype
   metadata: '((declared-by . agentic-ai-lab-poo-prototype)
@@ -90,17 +92,6 @@
     (.ref prototype slot)
     default))
 
-;;; Public user profiles use `network` and `resources`; older internal
-;;; projections may still carry `network-policy` and `resource-policy`.
-(def (agentic-ai-lab-sandbox-profile-prototype-slot/either (prototype :~ object?)
-                                                     (public-slot : :symbol)
-                                                     (internal-slot : :symbol)
-                                                     default)
-  (cond
-   ((.slot? prototype public-slot) (.ref prototype public-slot))
-   ((.slot? prototype internal-slot) (.ref prototype internal-slot))
-   (else default)))
-
 ;;; Boundary: sandbox profile prototype to profile is the policy-visible edge
 ;;; for sandbox, core behavior, keeping validation, lookup, or projection
 ;;; responsibilities centralized for callers.
@@ -111,10 +102,9 @@
            'backend-ref
            #f))
          (resources
-          (agentic-ai-lab-sandbox-profile-prototype-slot/either
+          (agentic-ai-lab-sandbox-profile-prototype-slot/default
            prototype
            'resources
-           'resource-policy
            '())))
     (.o kind: agentic-ai-lab-sandbox-profile-kind
         name: name-value
@@ -123,10 +113,9 @@
                        'backend-kind
                        'sandbox)
         backend-ref: (if backend-ref-value backend-ref-value name-value)
-        network-policy: (agentic-ai-lab-sandbox-profile-prototype-slot/either
+        network-policy: (agentic-ai-lab-sandbox-profile-prototype-slot/default
                          prototype
                          'network
-                         'network-policy
                          '(deny-by-default))
         capabilities: (agentic-ai-lab-sandbox-profile-prototype-slot/default
                        prototype

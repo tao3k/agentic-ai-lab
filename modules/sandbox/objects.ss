@@ -5,7 +5,10 @@
 
 ;;; Boundary: public inert sandbox profile, request, and resource objects.
 
-(import "profile.ss"
+(import "profile-data.ss"
+        "profile-validation.ss"
+        "profile-descriptor.ss"
+        "profile-projection.ss"
         "request-field.ss"
         "request-validation.ss"
         "request-builder.ss"
@@ -16,7 +19,10 @@
         (only-in "types.ss" agentic-ai-lab-sandbox-profile-kind SandboxProfilesScopeContract)
         (only-in "func.ss" normalize-sandbox-profile agenticAiLabSandboxProfilesPresentation)
         (only-in "config-projection.ss" sandbox-config-profile-list))
-(export (import: "profile.ss")
+(export (import: "profile-data.ss")
+        (import: "profile-validation.ss")
+        (import: "profile-descriptor.ss")
+        (import: "profile-projection.ss")
         (import: "request-field.ss")
         (import: "request-validation.ss")
         (import: "request-builder.ss")

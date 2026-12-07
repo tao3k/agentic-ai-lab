@@ -14,7 +14,15 @@
 
 (import :tao3k/agentic-ai-lab/modules/sandbox/alist
         :tao3k/agentic-ai-lab/modules/sandbox/projection-syntax
-        :tao3k/agentic-ai-lab/modules/sandbox/profile
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/profile-data
+                 agent-sandbox-profile-backend-kind
+                 agent-sandbox-profile-backend-ref
+                 agent-sandbox-profile-capabilities
+                 agent-sandbox-profile-metadata
+                 agent-sandbox-profile-network-policy
+                 agent-sandbox-profile-resource-policy)
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/profile-validation
+                 agent-sandbox-validate-profile)
         :tao3k/agentic-ai-lab/modules/sandbox/request-field
         :tao3k/agentic-ai-lab/modules/sandbox/request-validation)
 

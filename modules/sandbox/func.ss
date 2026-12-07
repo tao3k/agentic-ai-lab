@@ -8,10 +8,26 @@
 
 (import (only-in :clan/poo/object .o .ref object<-alist object?)
         (only-in :clan/poo/type element?)
-        :tao3k/agentic-ai-lab/modules/sandbox/profile
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/profile-data
+                 make-agent-sandbox-backend-profile)
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/profile-descriptor
+                 agent-sandbox-profile-descriptor->profile
+                 make-agent-sandbox-profile-descriptor)
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/profile-projection
+                 agent-sandbox-profile-handoff-summary
+                 agent-sandbox-profile-runtime-summary)
         :tao3k/agentic-ai-lab/modules/sandbox/profile-contract
         :tao3k/agentic-ai-lab/modules/sandbox/projection-syntax
-        :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-backend-capability
+                 agentic-ai-lab-sandbox-backend-capability-registry-ref
+                 agentic-ai-lab-sandbox-backend-capability-registry/default)
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-profile-core
+                 agentic-ai-lab-sandbox-profile-policy/default)
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-profile-validation
+                 agentic-ai-lab-sandbox-profile-policy-projection
+                 agentic-ai-lab-sandbox-profile-policy-projection-diagnostics
+                 agentic-ai-lab-sandbox-profile-policy-projection-valid?
+                 agentic-ai-lab-sandbox-profile-policy-validation)
         :tao3k/yuanxu/utilities/final-projection-syntax)
 
 (import :tao3k/agentic-ai-lab/modules/sandbox/config-form-support)

@@ -13,7 +13,10 @@
         (only-in :clan/poo/object .ref .slot? object?)
         (only-in :tao3k/agentic-ai-lab/modules/durable/policy
                  agentic-ai-lab-durable-policy)
-        :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy)
+        :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-core
+        :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-backend-capability
+        :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-profile-core
+        :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-profile-validation)
 
 (export sandbox-profile-policy-test)
 

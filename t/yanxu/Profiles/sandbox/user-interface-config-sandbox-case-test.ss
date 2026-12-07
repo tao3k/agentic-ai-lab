@@ -24,7 +24,7 @@
         
         :tao3k/agentic-ai-lab/modules/sandbox/config
         :tao3k/agentic-ai-lab/modules/sandbox/backend-capability-catalog
-        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-backend-capability
                  agentic-ai-lab-sandbox-backend-capability/backend-kind))
 
 (def (check-error thunk)

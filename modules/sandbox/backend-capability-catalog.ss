@@ -7,11 +7,12 @@
 ;;; Invariant: catalog helpers read user module selections but never probe runtimes.
 
 (import :tao3k/yuanxu/module-system/selection/objects
-        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-backend-capability
                  agentic-ai-lab-sandbox-backend-capability-registry/sandbox-core
                  agentic-ai-lab-sandbox-backend-capability-registry-merge
                  agentic-ai-lab-sandbox-backend-capability-registry-ref
-                 agentic-ai-lab-sandbox-backend-capability-registry?
+                 agentic-ai-lab-sandbox-backend-capability-registry?)
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-backend-validation
                  agentic-ai-lab-sandbox-backend-capability-registries-validation))
 
 (export agentic-ai-lab-user-module-selection-sandbox-backend-capability-registry

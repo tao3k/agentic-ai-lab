@@ -15,7 +15,8 @@
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/failure raise-control-plane-failure)
         :tao3k/yuanxu/object/role-syntax
         :tao3k/agentic-ai-lab/modules/sandbox/alist
-        :tao3k/agentic-ai-lab/modules/sandbox/profile)
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/profile-validation
+                 agent-sandbox-required-field-errors))
 
 (export +agent-sandbox-profile-candidate-schema+
         +agent-sandbox-profile-candidate-patch-schema+

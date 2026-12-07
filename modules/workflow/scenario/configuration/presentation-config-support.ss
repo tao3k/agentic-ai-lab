@@ -1,4 +1,4 @@
-(import (only-in :tao3k/agentic-ai-lab/modules/sandbox/func agentic-ai-lab-sandbox-profile? agentic-ai-lab-sandbox-profile-name agentic-ai-lab-sandbox-profile-backend-kind agentic-ai-lab-sandbox-profile-backend-ref agentic-ai-lab-sandbox-profile-metadata))
+;;; -*- Gerbil -*-
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;;
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
@@ -26,14 +26,16 @@
         agentic-ai-lab-user-config-presentation-loop-engine-slots
         +agentic-ai-lab-user-config-presentation-loop-engine-fields+)
 
-(import :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy
-        
+(import (only-in :tao3k/agentic-ai-lab/modules/sandbox/func
+                 agentic-ai-lab-sandbox-profile?
+                 agentic-ai-lab-sandbox-profile-name
+                 agentic-ai-lab-sandbox-profile-backend-kind
+                 agentic-ai-lab-sandbox-profile-backend-ref
+                 agentic-ai-lab-sandbox-profile-metadata)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/check-objects yuanxu-cicd-check-map-name)
         (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-config agentic-ai-lab-user-alist-ref)
         :tao3k/agentic-ai-lab/modules/module-authoring/module-interface
         :tao3k/yuanxu/module-system/selection/objects
-        (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime-command-config
-                 agentic-ai-lab-user-alist-ref)
         :tao3k/yuanxu/module-system/observability/presentation)
 
 (def (agentic-ai-lab-user-config-presentation-workflow-cicd-check-map-names/rev

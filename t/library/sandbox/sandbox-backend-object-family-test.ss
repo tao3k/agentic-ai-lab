@@ -13,7 +13,7 @@
                  test-suite)
         :tao3k/yuanxu/module-system/schema/interface
         :tao3k/agentic-ai-lab/modules/sandbox/core-objects
-        :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy
+        :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-backend-capability
         :tao3k/agentic-ai-lab/modules/sandbox/features/nono/objects
         :tao3k/agentic-ai-lab/modules/sandbox/features/cube/objects
         :tao3k/agentic-ai-lab/modules/sandbox/features/docker/objects)

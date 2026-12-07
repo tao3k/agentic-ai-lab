@@ -16,7 +16,11 @@
         "profile-validation.ss"
         "resource-contract.ss"
         "policy-support/projection-syntax.ss"
-        "policy-support/policy.ss"
+        "policy-support/policy-core.ss"
+        "policy-support/policy-backend-capability.ss"
+        "policy-support/policy-backend-validation.ss"
+        "policy-support/policy-profile-core.ss"
+        "policy-support/policy-profile-validation.ss"
         "profile-support/prototype.ss"
         "profile-support/authoring.ss"
         "profile-support/derivation.ss"
@@ -32,7 +36,11 @@
         (import: "profile-validation.ss")
         (import: "resource-contract.ss")
         (import: "policy-support/projection-syntax.ss")
-        (import: "policy-support/policy.ss")
+        (import: "policy-support/policy-core.ss")
+        (import: "policy-support/policy-backend-capability.ss")
+        (import: "policy-support/policy-backend-validation.ss")
+        (import: "policy-support/policy-profile-core.ss")
+        (import: "policy-support/policy-profile-validation.ss")
         (import: "profile-support/prototype.ss")
         (import: "profile-support/authoring.ss")
         (import: "profile-support/derivation.ss")

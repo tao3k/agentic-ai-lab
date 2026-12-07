@@ -9,7 +9,7 @@
         :tao3k/agentic-ai-lab/modules/sandbox/shared-object
         :tao3k/agentic-ai-lab/modules/sandbox/backend-object-syntax
         :tao3k/agentic-ai-lab/modules/sandbox/core-objects
-        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-backend-capability
                  agentic-ai-lab-sandbox-backend-capability/nono)
         :tao3k/agentic-ai-lab/modules/sandbox/resource-contract)
 

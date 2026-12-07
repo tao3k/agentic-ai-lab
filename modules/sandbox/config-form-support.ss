@@ -8,10 +8,8 @@
 
 (import (only-in :clan/poo/object .o .ref object<-alist)
         (only-in :clan/poo/type element?)
-        :tao3k/agentic-ai-lab/modules/sandbox/profile
         :tao3k/agentic-ai-lab/modules/sandbox/profile-contract
         :tao3k/agentic-ai-lab/modules/sandbox/projection-syntax
-        :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy
         :tao3k/yuanxu/utilities/final-projection-syntax)
 
 (export agentic-ai-lab-sandbox-profiles-presentation-kind

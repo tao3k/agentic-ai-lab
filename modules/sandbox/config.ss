@@ -9,7 +9,6 @@
 (import (only-in "func.ss"
                  agentic-ai-lab-sandbox-profile-names
                  agenticAiLabSandboxProfilesPresentation)
-        :tao3k/agentic-ai-lab/modules/sandbox/profile
         :tao3k/agentic-ai-lab/modules/sandbox/profile-contract
         :tao3k/agentic-ai-lab/modules/sandbox/config-form-support)
 

@@ -8,7 +8,7 @@
 
 (import :tao3k/yuanxu/module-system/schema/interface
         :tao3k/agentic-ai-lab/modules/sandbox/shared-object
-        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-backend-capability
                  agentic-ai-lab-sandbox-backend-capability-registry))
 
 (export defpoo-sandbox-backend-object-family)

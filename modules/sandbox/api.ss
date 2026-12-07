@@ -30,7 +30,10 @@
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/flow
                  default-flow-declaration-registry task-flow)
         :tao3k/agentic-ai-lab/modules/sandbox/alist
-        :tao3k/agentic-ai-lab/modules/sandbox/profile
+        :tao3k/agentic-ai-lab/modules/sandbox/profile-data
+        :tao3k/agentic-ai-lab/modules/sandbox/profile-validation
+        :tao3k/agentic-ai-lab/modules/sandbox/profile-descriptor
+        :tao3k/agentic-ai-lab/modules/sandbox/profile-projection
         :tao3k/agentic-ai-lab/modules/sandbox/profile-candidate
         :tao3k/agentic-ai-lab/modules/sandbox/request-field
         :tao3k/agentic-ai-lab/modules/sandbox/request-validation
@@ -41,7 +44,10 @@
         :tao3k/agentic-ai-lab/modules/sandbox/marlin-interface)
 
 (export (import: :tao3k/agentic-ai-lab/modules/sandbox/alist)
-        (import: :tao3k/agentic-ai-lab/modules/sandbox/profile)
+        (import: :tao3k/agentic-ai-lab/modules/sandbox/profile-data)
+        (import: :tao3k/agentic-ai-lab/modules/sandbox/profile-validation)
+        (import: :tao3k/agentic-ai-lab/modules/sandbox/profile-descriptor)
+        (import: :tao3k/agentic-ai-lab/modules/sandbox/profile-projection)
         (import: :tao3k/agentic-ai-lab/modules/sandbox/profile-candidate)
         (import: :tao3k/agentic-ai-lab/modules/sandbox/request-field)
         (import: :tao3k/agentic-ai-lab/modules/sandbox/request-validation)

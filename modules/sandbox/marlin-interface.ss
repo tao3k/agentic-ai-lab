@@ -12,7 +12,8 @@
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/runtime-protocol +runtime-request-schema+)
         :tao3k/agentic-ai-lab/modules/sandbox/alist
         :tao3k/agentic-ai-lab/modules/sandbox/projection-syntax
-        :tao3k/agentic-ai-lab/modules/sandbox/profile
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/profile-validation
+                 agent-sandbox-required-field-errors)
         :tao3k/agentic-ai-lab/modules/sandbox/bridge
         (only-in :tao3k/agentic-ai-lab/modules/sandbox/features/nono/c-binding-runtime
                  nono-c-binding-runtime-manifest->manifest)
