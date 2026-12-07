@@ -38,6 +38,10 @@
         append-journal-entry-handoff-redemption!
         load-journal-entry-ticket-revocations
         append-journal-entry-ticket-revocation!
+        load-journal-entry-audit-archive-seals
+        append-journal-entry-audit-archive-seal!
+        load-journal-entry-auditor-attestations
+        append-journal-entry-auditor-attestation!
         load-journal-causal-events
         open-org-workspace-session
         commit-org-workspace-session-writeback!
@@ -89,10 +93,13 @@
         investigation-audit-archive-bundle->json-table
         audit-archive-verification-report->json-table
         audit-archive-custody-diff->json-table
+        audit-seal-append-result->json-table
+        auditor-quorum-verdict->json-table
         decode-json-external-handoff-verdict
         decode-json-external-execution-receipt
         decode-json-ticket-revocation-request
         decode-json-claimed-audit-archive-surface
+        decode-json-independent-auditor-attestation
         workspace-build-handover-envelope-from-json
         workspace-evaluate-handover-approval-from-json
         workspace-redeem-handoff-receipt-from-json
@@ -101,6 +108,9 @@
         workspace-export-audit-archive-from-json
         workspace-verify-audit-archive-from-json
         workspace-diff-audit-archives-from-json
+        workspace-seal-audit-archive-from-json
+        workspace-record-auditor-attestation-from-json
+        workspace-evaluate-auditor-quorum-from-json
         dispatch-workspace-hypothesis-rpc-command
         org-workspace-host-command
         org-workspace-host-handle-json-request

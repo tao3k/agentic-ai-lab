@@ -67,6 +67,9 @@
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-audit-verifier
                  ClaimedAuditArchiveSurface.
                  claimed-audit-archive-surface?)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-audit-seal-quorum
+                 IndependentAuditorAttestation.
+                 make-independent-auditor-attestation)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-tree-cursor
                  +decision-tree-cursor-statuses+)
         (only-in "../../org-context-session.ss"
@@ -96,6 +99,7 @@
         ExternalExecutionReceiptWireContract
         TicketRevocationRequestWireContract
         ClaimedAuditArchiveSurfaceWireContract
+        IndependentAuditorAttestationWireContract
         decode-json-observation-proposer-role
         decode-json-discriminator-observation
         decode-json-evidence-reseal
@@ -111,6 +115,7 @@
         decode-json-external-execution-receipt
         decode-json-ticket-revocation-request
         decode-json-claimed-audit-archive-surface
+        decode-json-independent-auditor-attestation
         OrgWorkspaceReadOnlyRpcHandler.)
 
 ;;; ---------------------------------------------------------------------------
@@ -610,6 +615,64 @@
     (unless (claimed-audit-archive-surface? surface)
       (error "Invalid claimed audit archive surface" obj))
     surface))
+
+;;; Untrusted wire contract for Slice 88 independent auditor attestations.
+;;; Preserves authority flags so adversarial escalations decode cleanly and are
+;;; fail-closed rejected by `evaluate-auditor-quorum` and WAL admission, while
+;;; forged unknown wire keys fail closed in Core `json-proto`.
+(def IndependentAuditorAttestationWireContract
+  (Record
+   attestation-id: [NonEmptyString]
+   attestation-digest: [String optional: #t]
+   auditor-id: [NonEmptyString]
+   auditor-role: [ProposerRoleType optional: #t]
+   verified-seal-digest: [NonEmptyString]
+   verified-archive-digest: [NonEmptyString]
+   verified-envelope-digest: [NonEmptyString]
+   clock-domain: [NonEmptyString optional: #t]
+   signed-at: [NonNegInt optional: #t]
+   action-authorized?: [Bool optional: #t]
+   follow-up-auto-authorized?: [Bool optional: #t]
+   retroactive-hypothesis-authenticated?: [Bool optional: #t]
+   runtime-executed?: [Bool optional: #t]
+   wal-mutated?: [Bool optional: #t]
+   authenticates-evidence?: [Bool optional: #t]
+   establishes-attribution?: [Bool optional: #t]
+   grants-tool-execution?: [Bool optional: #t]
+   authorizes-effect?: [Bool optional: #t]
+   destructive-auto-authorized?: [Bool optional: #t]
+   scope: [Symbol optional: #t]))
+
+(def +auditor-attestation-strip-keys+
+  '("ok" "command" "kind"))
+
+(def (decode-json-independent-auditor-attestation obj)
+  (let ((rec (decode-json-proto-into
+              IndependentAuditorAttestationWireContract
+              (.o (:: @ IndependentAuditorAttestation.)
+                  clock-domain: +default-hypothesis-bitemporal-clock-domain+)
+              obj
+              source: "independent_auditor_attestation"
+              key-aliases: +claimed-archive-key-aliases+
+              strip-transport?: #f
+              strip-keys: +auditor-attestation-strip-keys+)))
+    (make-independent-auditor-attestation
+     (.ref rec 'attestation-id)
+     (.ref rec 'auditor-id)
+     (.ref rec 'verified-seal-digest)
+     (.ref rec 'verified-archive-digest)
+     (.ref rec 'verified-envelope-digest)
+     (.ref rec 'clock-domain)
+     (.ref rec 'signed-at)
+     auditor-role: (.ref rec 'auditor-role)
+     attestation-digest: (let ((d (.ref rec 'attestation-digest)))
+                           (if (> (string-length d) 0) d #f))
+     action-authorized?: (.ref rec 'action-authorized?)
+     follow-up-auto-authorized?: (.ref rec 'follow-up-auto-authorized?)
+     retroactive-hypothesis-authenticated?:
+     (.ref rec 'retroactive-hypothesis-authenticated?)
+     runtime-executed?: (.ref rec 'runtime-executed?)
+     wal-mutated?: (.ref rec 'wal-mutated?))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 4. Incremental POO Read-Only WAL RPC Handler Base Prototype

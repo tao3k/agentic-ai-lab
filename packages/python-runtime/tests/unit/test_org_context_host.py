@@ -4503,6 +4503,367 @@ def test_stage28_audit_archive_offline_verification_and_custody_diff(tmp_path: P
         assert "non-monotone-audit-timestamp" in d_rollback.divergence_reasons
 
 
+def test_stage29_chained_audit_seal_and_auditor_quorum(
+    tmp_path: Path,
+) -> None:
+    """Stage 29 / Lean 4 Slice 88 end-to-end Python GraphOrgWorkspace test:
+    1. Hash-chained append-only WAL audit archive sealing across genesis
+       (`awaiting-redemption`), idempotent replay, broken prev-seal link
+       rejection, authority-escalation rejection, monotone advance
+       (`verified-closed`), and regression reopen (`reopened-for-regression`).
+    2. Multi-auditor independent attestation quorum: rejects low-trust
+       `observed-fact` admissions, resists Sybil duplicate single-auditor
+       replay, reaches 2-of-2 quorum for distinct `signed-attestation`
+       auditors with zero authority (`action_authorized=False`,
+       `wal_mutated=False`), and fails closed on conflicting or
+       authority-escalated extra attestations.
+    """
+    from agentic_ai_lab_runtime.graph_engine import (
+        GraphEngineError,
+        OrgAuditArchiveSealEntry,
+        OrgAuditSealAppendResult,
+        OrgAuditorAttestationRecordResult,
+        OrgAuditorQuorumVerdict,
+        OrgBitemporalMutation,
+        OrgCompetingHypothesisSpec,
+        OrgDiscriminatorObservationSpec,
+        OrgEvidenceBitemporalSealSpec,
+        OrgEvidenceLineageNodeSpec,
+        OrgExternalExecutionReceiptSpec,
+        OrgHandoverApprovalAttestationSpec,
+        OrgHypothesisBranchSpec,
+        OrgIndependentAuditorAttestationSpec,
+        OrgWorkspaceClient,
+    )
+
+    ws = tmp_path / "ws-stage29"
+    ws.mkdir()
+    entry = "audit-seal-quorum.org"
+    (ws / entry).write_text(
+        ":PROPERTIES:\n"
+        ":ID: stage29-root\n"
+        ":CONTRACT_ID: context.governance.rules.v1\n"
+        ":CONTRACT_REVISION: 1\n"
+        ":PROJECT_ID: agentic-ai-lab\n"
+        ":END:\n"
+        "#+title: Stage 29 Chained Audit Seal and Auditor Quorum Case\n\n"
+        "* TODO Inspect incident evidence\n"
+        ":PROPERTIES:\n"
+        ":ID: ob-s29-1\n"
+        ":OBLIGATION_KIND: gate\n"
+        ":REQUIRED_EVIDENCE: ev-1\n"
+        ":MIN_TRUST_ROLE: observed-fact\n"
+        ":DISCLOSURE_FLOOR: 2\n"
+        ":END:\n"
+        "Stage 29 baseline.\n",
+        encoding="utf-8",
+    )
+    db_path = tmp_path / "stage29.sqlite"
+
+    ev_nodes = (
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-1", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-2", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-3", strong=True, fresh=True),
+    )
+    seals = (
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-1", subject_identity="ev-1",
+            sealed_valid_time=100, sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-2", subject_identity="ev-2",
+            sealed_valid_time=100, sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-3", subject_identity="ev-3",
+            sealed_valid_time=100, sealed_knowledge_time=100,
+        ),
+    )
+    hyps = (
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-1", claim="Spoofed proxy JWT",
+            supporting_evidence_ids=("ev-1",), open_questions=("Q-hop",),
+            missing_claim_count=1, model_fit_score=98,
+        ),
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-2", claim="Stale JWKS key rotation",
+            supporting_evidence_ids=("ev-2",), open_questions=("Q-jwks",),
+            missing_claim_count=6, model_fit_score=14,
+        ),
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-3", claim="Pool saturation",
+            supporting_evidence_ids=("ev-3",), open_questions=("Q-pool",),
+            missing_claim_count=2, model_fit_score=50,
+        ),
+    )
+    branches = (
+        OrgHypothesisBranchSpec(
+            branch_id="br-1-tls", question="Check TLS proxy hop",
+            branch_kind="read-discriminator", evidence_refs=("ev-1",),
+            predicted_observations={
+                "hyp-1": "hop-forged", "hyp-2": "hop-valid", "hyp-3": "hop-valid",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-2-jwks", question="Check JWKS kid mismatch",
+            branch_kind="read-discriminator", evidence_refs=("ev-2",),
+            predicted_observations={
+                "hyp-1": "kid-ok", "hyp-2": "kid-stale", "hyp-3": "kid-ok",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-rem-rotate", question="Rotate JWT secret",
+            branch_kind="destructive-remediation", evidence_refs=("ev-1",),
+            predicted_observations={"hyp-1": "r1", "hyp-2": "r2", "hyp-3": "r3"},
+            cell_impacts={
+                "hyp-1": "destructive-under-alternative",
+                "hyp-2": "benign-observation",
+                "hyp-3": "destructive-under-alternative",
+            },
+        ),
+    )
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        gw = client.for_workspace(ws, db_path).graph_workspace(entry)
+        plan = gw.plan_discriminator_tree(
+            ev_nodes, hyps, branches,
+            query_valid_time=110, query_knowledge_time=110,
+            evidence_seals=seals,
+        )
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id="obs-s29-1", branch_id="br-1-tls",
+                evidence_id="ev-obs-s29-1", observed_value="hop-valid",
+                proposer_role="observed-fact", requested_strong_witness=True,
+                observed_valid_time=120, observed_knowledge_time=121,
+            )
+        )
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id="obs-s29-2", branch_id="br-2-jwks",
+                evidence_id="ev-obs-s29-2", observed_value="kid-stale",
+                proposer_role="observed-fact", requested_strong_witness=True,
+                observed_valid_time=120, observed_knowledge_time=122,
+            )
+        )
+        env = gw.build_handover_envelope(
+            plan, ev_nodes, hyps, branches,
+            query_valid_time=150, query_knowledge_time=150,
+            evidence_seals=seals,
+        )
+        verdict = gw.evaluate_handover_approval(
+            env,
+            OrgHandoverApprovalAttestationSpec(
+                attestation_id="att-s29-1",
+                envelope_digest=env.envelope_digest,
+                target_branch_id="br-rem-rotate",
+                approver_id="sec-lead@example.org",
+                approver_role="signed-attestation",
+                cedar_decision="permit",
+                cedar_policy_digest="sha256:cedar-s29",
+                signature_ref="sig:kms-s29",
+                rationale="Approved converged remediation",
+            ),
+            ev_nodes,
+            query_valid_time=160, query_knowledge_time=160,
+            evidence_seals=seals,
+        )
+
+        # 1. Genesis seal + idempotent head replay + broken link rejection
+        s0 = gw.seal_audit_archive(
+            "seal-s29-0", verdict, ev_nodes, hyps, branches,
+            prev_seal_digest="", sealed_at=175,
+            approval_time=160, expires_at=500, verification_time=170, audit_time=170,
+            evidence_seals=seals,
+        )
+        assert isinstance(s0, OrgAuditSealAppendResult)
+        assert s0.status == "sealed-appended"
+        assert s0.custody_transition == "genesis"
+        assert s0.ledger_after_count == 1
+        assert s0.chain_valid is True
+        assert isinstance(s0.appended_entry, OrgAuditArchiveSealEntry)
+        assert s0.action_authorized is False
+
+        s0_replay = gw.seal_audit_archive(
+            "seal-s29-0-dup", verdict, ev_nodes, hyps, branches,
+            prev_seal_digest="", sealed_at=176,
+            approval_time=160, expires_at=500, verification_time=170, audit_time=170,
+            evidence_seals=seals,
+        )
+        assert s0_replay.status == "idempotent-replay"
+        assert s0_replay.ledger_after_count == 1
+        assert s0_replay.head_seal_digest == s0.head_seal_digest
+
+        s_broken = gw.seal_audit_archive(
+            "seal-s29-broken", verdict, ev_nodes, hyps, branches,
+            prev_seal_digest="sha256:forged-link", sealed_at=185,
+            approval_time=160, expires_at=500, verification_time=180, audit_time=180,
+            evidence_seals=seals,
+        )
+        assert s_broken.status == "rejected"
+        assert "broken-prev-seal-link" in s_broken.reject_reasons
+        assert s_broken.ledger_after_count == 1
+
+        # 2. Redeem -> seal #2 (verified-closed) -> late ev-2 mutation -> seal #3 (reopened-for-regression)
+        red = gw.redeem_handoff_receipt(
+            verdict,
+            OrgExternalExecutionReceiptSpec(
+                receipt_id="rcpt-s29-1",
+                ticket_digest=verdict.verdict_digest,
+                envelope_digest=verdict.bound_envelope_digest,
+                winning_hypothesis_id=verdict.bound_winning_hypothesis_id,
+                target_branch_id=verdict.bound_target_branch_id,
+                attestation_id=verdict.bound_attestation_id,
+                executor_id="marlin-runner-s29",
+                executor_role="signed-attestation",
+                cedar_decision="permit",
+                cedar_policy_digest="sha256:cedar-s29",
+                execution_time=200,
+                outcome="succeeded",
+            ),
+            approval_time=160, expires_at=500,
+        )
+        assert red.status == "redeemed"
+
+        s1 = gw.seal_audit_archive(
+            "seal-s29-1", verdict, ev_nodes, hyps, branches,
+            prev_seal_digest=s0.head_seal_digest, sealed_at=225,
+            approval_time=160, expires_at=500, verification_time=220, audit_time=220,
+            evidence_seals=seals,
+        )
+        assert s1.status == "sealed-appended"
+        assert s1.custody_transition == "monotone-lifecycle-advance"
+        assert s1.ledger_after_count == 2
+        assert s1.chain_valid is True
+
+        s2 = gw.seal_audit_archive(
+            "seal-s29-2", verdict, ev_nodes, hyps, branches,
+            prev_seal_digest=s1.head_seal_digest, sealed_at=265,
+            approval_time=160, expires_at=500, verification_time=260, audit_time=260,
+            evidence_seals=seals,
+            extra_mutations=(
+                OrgBitemporalMutation(
+                    id="mut-s29-late", subject="ev-2",
+                    valid_time=105, knowledge_time=250,
+                ),
+            ),
+        )
+        assert s2.status == "sealed-appended"
+        assert s2.custody_transition == "regression-reopened"
+        assert s2.ledger_after_count == 3
+        assert s2.chain_valid is True
+        assert s2.appended_entry is not None
+        target_seal = s2.head_seal_digest
+        target_arch = s2.appended_entry.archive_digest
+
+        # 3. Multi-Auditor Independent Attestation WAL Admission & Quorum Evaluation
+        low_res = gw.record_auditor_attestation(
+            OrgIndependentAuditorAttestationSpec(
+                attestation_id="att-s29-low",
+                auditor_id="agent-low",
+                auditor_role="observed-fact",
+                verified_seal_digest=target_seal,
+                verified_archive_digest=target_arch,
+                verified_envelope_digest=env.envelope_digest,
+                signed_at=270,
+            )
+        )
+        assert isinstance(low_res, OrgAuditorAttestationRecordResult)
+        assert low_res.status == "rejected"
+        assert "below-signed-attestation-floor" in low_res.reject_reasons
+
+        att1 = OrgIndependentAuditorAttestationSpec(
+            attestation_id="att-s29-alice",
+            auditor_id="auditor-alice@example.org",
+            auditor_role="signed-attestation",
+            verified_seal_digest=target_seal,
+            verified_archive_digest=target_arch,
+            verified_envelope_digest=env.envelope_digest,
+            signed_at=271,
+        )
+        r1 = gw.record_auditor_attestation(att1)
+        assert r1.status == "recorded"
+        assert r1.changed is True
+        r1_dup = gw.record_auditor_attestation(att1)
+        assert r1_dup.status == "idempotent-replay"
+        assert r1_dup.changed is False
+
+        # Sybil attack: Alice duplicated + low-trust agent => STILL quorum-pending with count=1!
+        q_sybil = gw.evaluate_auditor_quorum(
+            seal_digest=target_seal,
+            required_quorum=2,
+            extra_attestations=(
+                OrgIndependentAuditorAttestationSpec(
+                    attestation_id="att-s29-alice-sybil",
+                    auditor_id="auditor-alice@example.org",
+                    auditor_role="signed-attestation",
+                    verified_seal_digest=target_seal,
+                    verified_archive_digest=target_arch,
+                    verified_envelope_digest=env.envelope_digest,
+                    signed_at=272,
+                ),
+            ),
+        )
+        assert isinstance(q_sybil, OrgAuditorQuorumVerdict)
+        assert q_sybil.status == "quorum-pending"
+        assert q_sybil.distinct_valid_auditor_count == 1
+        assert q_sybil.wal_mutated is False
+
+        # Second independent signed auditor -> 2-of-2 quorum reached!
+        att2 = OrgIndependentAuditorAttestationSpec(
+            attestation_id="att-s29-bob",
+            auditor_id="auditor-bob@example.org",
+            auditor_role="signed-attestation",
+            verified_seal_digest=target_seal,
+            verified_archive_digest=target_arch,
+            verified_envelope_digest=env.envelope_digest,
+            signed_at=275,
+        )
+        r2 = gw.record_auditor_attestation(att2)
+        assert r2.status == "recorded"
+
+        q_ok = gw.evaluate_auditor_quorum(seal_digest=target_seal, required_quorum=2)
+        assert q_ok.status == "quorum-reached"
+        assert q_ok.distinct_valid_auditor_count == 2
+        assert q_ok.distinct_valid_auditors == (
+            "auditor-alice@example.org",
+            "auditor-bob@example.org",
+        )
+        assert q_ok.seal_chain_valid is True
+        assert q_ok.seal_chain_length == 3
+        assert q_ok.action_authorized is False
+        assert q_ok.runtime_executed is False
+        assert q_ok.wal_mutated is False
+
+        # Forged unknown key on auditor attestation rejected fail-closed by Core json-proto
+        bad_att_dict = att2.to_wire_dict()
+        bad_att_dict["forged_extra_field"] = True
+        with pytest.raises(GraphEngineError, match="org-context-auditor-attestation-rejected"):
+            gw.record_auditor_attestation(bad_att_dict)
+
+        # Authority escalation on extra attestation fails closed quorum-rejected
+        q_esc = gw.evaluate_auditor_quorum(
+            seal_digest=target_seal,
+            required_quorum=2,
+            extra_attestations=(
+                OrgIndependentAuditorAttestationSpec(
+                    attestation_id="att-s29-esc",
+                    auditor_id="auditor-eve@example.org",
+                    auditor_role="signed-attestation",
+                    verified_seal_digest=target_seal,
+                    verified_archive_digest=target_arch,
+                    verified_envelope_digest=env.envelope_digest,
+                    signed_at=280,
+                    action_authorized=True,
+                ),
+            ),
+        )
+        assert q_esc.status == "quorum-rejected"
+        assert "authority-escalation-detected" in q_esc.hard_reject_reasons
+        assert q_esc.action_authorized is False
+
+
+
 
 
 

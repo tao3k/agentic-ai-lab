@@ -24,8 +24,14 @@
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-audit-archive
                  build-investigation-audit-archive-bundle)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-audit-verifier
+                 project-archive-to-claimed-surface
                  verify-investigation-audit-archive
                  diff-investigation-audit-archives)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-audit-seal-quorum
+                 verify-audit-seal-chain
+                 evaluate-auditor-quorum)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-journal-projection
+                 +default-hypothesis-bitemporal-clock-domain+)
         "org-workspace-session-ops.ss"
         "org-workspace-journal.ss"
         "org-workspace-redemption-journal.ss"
@@ -38,6 +44,7 @@
         decode-json-external-execution-receipt
         decode-json-ticket-revocation-request
         decode-json-claimed-audit-archive-surface
+        decode-json-independent-auditor-attestation
         handover-envelope->json-table
         external-handoff-verdict->json-table
         ticket-redemption-result->json-table
@@ -46,6 +53,8 @@
         investigation-audit-archive-bundle->json-table
         audit-archive-verification-report->json-table
         audit-archive-custody-diff->json-table
+        audit-seal-append-result->json-table
+        auditor-quorum-verdict->json-table
         WorkspaceBuildHandoverRpc.
         WorkspaceEvaluateApprovalRpc.
         WorkspaceRedeemHandoffRpc.
@@ -54,6 +63,9 @@
         WorkspaceExportAuditArchiveRpc.
         WorkspaceVerifyAuditArchiveRpc.
         WorkspaceDiffAuditArchivesRpc.
+        WorkspaceSealAuditArchiveRpc.
+        WorkspaceRecordAuditorAttestationRpc.
+        WorkspaceEvaluateAuditorQuorumRpc.
         workspace-build-handover-envelope-from-json
         workspace-evaluate-handover-approval-from-json
         workspace-redeem-handoff-receipt-from-json
@@ -62,6 +74,9 @@
         workspace-export-audit-archive-from-json
         workspace-verify-audit-archive-from-json
         workspace-diff-audit-archives-from-json
+        workspace-seal-audit-archive-from-json
+        workspace-record-auditor-attestation-from-json
+        workspace-evaluate-auditor-quorum-from-json
         dispatch-workspace-handover-rpc)
 
 (def (handover-envelope->json-table env)
@@ -87,6 +102,12 @@
 
 (def (audit-archive-custody-diff->json-table diff)
   (object->json-table diff))
+
+(def (audit-seal-append-result->json-table res)
+  (object->json-table res))
+
+(def (auditor-quorum-verdict->json-table verdict)
+  (object->json-table verdict))
 
 (def WorkspaceBuildHandoverRpc.
   (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
@@ -364,6 +385,112 @@
                       ((.ref self 'handle) "" "" #f req session-cache)))
           jtbl))))
 
+(def WorkspaceSealAuditArchiveRpc.
+  (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
+      command-name: "workspace-seal-audit-archive"
+      handle:
+      (lambda (workspace-root entry-path journal req session-cache)
+        (unless (hash-table? req)
+          (error "workspace-seal-audit-archive request must be a JSON object" req))
+        (let* ((seal-id (json-opt-string-trim req "seal_id" ""))
+               (_ (when (string-empty? seal-id)
+                    (error "workspace-seal-audit-archive requires non-empty seal_id")))
+               (sealed-at (json-opt-nonneg-int req "sealed_at" 0))
+               (existing-seals (if journal
+                                 (load-journal-entry-audit-archive-seals journal entry-path)
+                                 '()))
+               (default-prev (if (null? existing-seals)
+                               ""
+                               (.ref (car (reverse existing-seals)) 'seal-digest)))
+               (claimed-prev (if (hash-key? req "prev_seal_digest")
+                               (let ((v (hash-ref req "prev_seal_digest")))
+                                 (unless (string? v)
+                                   (error "prev_seal_digest must be a JSON string" v))
+                                 v)
+                               default-prev)))
+          (let-values (((ctx expected-bundle)
+                        (%recompute-audit-archive-from-wal
+                         self workspace-root entry-path journal req session-cache)))
+            (let* ((claimed (if (and (hash-key? req "claimed_archive")
+                                     (hash-table? (hash-ref req "claimed_archive")))
+                              (decode-json-claimed-audit-archive-surface
+                               (hash-ref req "claimed_archive"))
+                              (project-archive-to-claimed-surface expected-bundle)))
+                   (report (verify-investigation-audit-archive expected-bundle claimed))
+                   (res (append-journal-entry-audit-archive-seal!
+                         journal entry-path seal-id claimed-prev report claimed sealed-at))
+                   (cver (verify-audit-seal-chain (.ref res 'ledger))))
+              ((.ref self 'frame-result)
+               res workspace-root entry-path journal ctx session-cache
+               (cons "verification_status" (symbol->string (.ref report 'status)))
+               (cons "chain_verification" (object->json-table cver)))))))))
+
+(def WorkspaceRecordAuditorAttestationRpc.
+  (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
+      command-name: "workspace-record-auditor-attestation"
+      handle:
+      (lambda (workspace-root entry-path journal req session-cache)
+        (unless (hash-table? req)
+          (error "workspace-record-auditor-attestation request must be a JSON object" req))
+        (let* ((att-raw (and (hash-key? req "attestation")
+                             (hash-ref req "attestation")))
+               (_ (unless (hash-table? att-raw)
+                    (error "workspace-record-auditor-attestation requires JSON object attestation")))
+               (att (decode-json-independent-auditor-attestation att-raw))
+               (target-clock (json-opt-string-trim
+                              req "target_clock_domain"
+                              (.ref att 'clock-domain)))
+               (res (append-journal-entry-auditor-attestation!
+                     journal entry-path target-clock att))
+               (jtbl (object->json-table res)))
+          (hash-put! jtbl "ok" #t)
+          (hash-put! jtbl "command" (.ref self 'command-name))
+          (hash-put! jtbl "target_clock_domain" target-clock)
+          (values res jtbl (encode-host-json jtbl))))))
+
+(def WorkspaceEvaluateAuditorQuorumRpc.
+  (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
+      command-name: "workspace-evaluate-auditor-quorum"
+      handle:
+      (lambda (workspace-root entry-path journal req session-cache)
+        (unless (hash-table? req)
+          (error "workspace-evaluate-auditor-quorum request must be a JSON object" req))
+        (let* ((seals (if journal
+                        (load-journal-entry-audit-archive-seals journal entry-path)
+                        '()))
+               (_ (when (null? seals)
+                    (error "workspace-evaluate-auditor-quorum: no sealed audit archives in WAL")))
+               (req-seal-dig (json-opt-string-trim req "seal_digest" ""))
+               (target-seal (if (string-empty? req-seal-dig)
+                              (car (reverse seals))
+                              (or (find (lambda (e)
+                                          (string=? (.ref e 'seal-digest) req-seal-dig))
+                                        seals)
+                                  (error "workspace-evaluate-auditor-quorum: seal_digest not found"
+                                         req-seal-dig))))
+               (required-quorum (json-opt-nonneg-int req "required_quorum" 2))
+               (target-clock (json-opt-string-trim
+                              req "target_clock_domain"
+                              +default-hypothesis-bitemporal-clock-domain+))
+               (j-atts (if journal
+                         (load-journal-entry-auditor-attestations journal entry-path)
+                         '()))
+               (extra-atts ((.ref self 'decode-array)
+                            req "extra_attestations"
+                            decode-json-independent-auditor-attestation))
+               (all-atts (append j-atts extra-atts))
+               (cver (verify-audit-seal-chain seals))
+               (verdict (evaluate-auditor-quorum
+                         target-seal target-clock required-quorum all-atts))
+               (jtbl (object->json-table verdict)))
+          (hash-put! jtbl "ok" #t)
+          (hash-put! jtbl "command" (.ref self 'command-name))
+          (hash-put! jtbl "persisted_attestation_count" (length j-atts))
+          (hash-put! jtbl "extra_attestation_count" (length extra-atts))
+          (hash-put! jtbl "seal_chain_valid" (.ref cver 'valid?))
+          (hash-put! jtbl "seal_chain_length" (.ref cver 'entry-count))
+          (values verdict jtbl (encode-host-json jtbl))))))
+
 (def (workspace-build-handover-envelope-from-json
       workspace-root entry-path journal req
       session-cache: (session-cache #f))
@@ -409,6 +536,24 @@
 (def (workspace-diff-audit-archives-from-json req)
   ((.ref WorkspaceDiffAuditArchivesRpc. 'handle) "" "" #f req #f))
 
+(def (workspace-seal-audit-archive-from-json
+      workspace-root entry-path journal req
+      session-cache: (session-cache #f))
+  ((.ref WorkspaceSealAuditArchiveRpc. 'handle)
+   workspace-root entry-path journal req session-cache))
+
+(def (workspace-record-auditor-attestation-from-json
+      workspace-root entry-path journal req
+      session-cache: (session-cache #f))
+  ((.ref WorkspaceRecordAuditorAttestationRpc. 'handle)
+   workspace-root entry-path journal req session-cache))
+
+(def (workspace-evaluate-auditor-quorum-from-json
+      workspace-root entry-path journal req
+      session-cache: (session-cache #f))
+  ((.ref WorkspaceEvaluateAuditorQuorumRpc. 'handle)
+   workspace-root entry-path journal req session-cache))
+
 (def (dispatch-workspace-handover-rpc
       cmd req
       session-cache: (session-cache #f))
@@ -429,4 +574,10 @@
     ((.ref WorkspaceVerifyAuditArchiveRpc. 'dispatch) req session-cache))
    ((equal? cmd "workspace-diff-audit-archives")
     ((.ref WorkspaceDiffAuditArchivesRpc. 'dispatch) req session-cache))
+   ((equal? cmd "workspace-seal-audit-archive")
+    ((.ref WorkspaceSealAuditArchiveRpc. 'dispatch) req session-cache))
+   ((equal? cmd "workspace-record-auditor-attestation")
+    ((.ref WorkspaceRecordAuditorAttestationRpc. 'dispatch) req session-cache))
+   ((equal? cmd "workspace-evaluate-auditor-quorum")
+    ((.ref WorkspaceEvaluateAuditorQuorumRpc. 'dispatch) req session-cache))
    (else (error "Unknown workspace handover RPC command" cmd))))

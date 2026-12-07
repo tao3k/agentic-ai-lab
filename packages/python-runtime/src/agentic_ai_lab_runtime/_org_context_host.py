@@ -2174,6 +2174,133 @@ class OrgAuditArchiveCustodyDiff:
     runtime_executed: Literal[False] = False
 
 
+@dataclass(frozen=True, slots=True)
+class OrgAuditArchiveSealEntry:
+    """Single immutable hash-chained cross-session audit archive seal entry (Slice 88)."""
+
+    seal_id: str
+    seq_index: int
+    prev_seal_digest: str
+    seal_digest: str
+    archive_digest: str
+    envelope_digest: str
+    custody_transition: str
+    sealed_at: int
+    lifecycle_state: str
+    zone1_prefix_digest: str
+
+
+@dataclass(frozen=True, slots=True)
+class OrgAuditSealAppendResult:
+    """Deterministic result of appending an audit archive to the chained WAL seal ledger (Slice 88)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    status: Literal["sealed-appended", "idempotent-replay", "rejected"]
+    reject_reasons: tuple[str, ...]
+    ledger_before_count: int
+    ledger_after_count: int
+    head_seal_digest: str
+    custody_transition: str
+    chain_valid: bool
+    chain_entry_count: int
+    verification_status: str
+    appended_entry: OrgAuditArchiveSealEntry | None
+    zone1_prefix_digest: str
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgIndependentAuditorAttestationSpec:
+    """Independent auditor attestation bound to a sealed audit archive entry (Slice 88)."""
+
+    attestation_id: str
+    auditor_id: str
+    verified_seal_digest: str
+    verified_archive_digest: str
+    verified_envelope_digest: str
+    clock_domain: str = "org.bitemporal.epoch-sec.v1"
+    signed_at: int = 0
+    auditor_role: str = "signed-attestation"
+    attestation_digest: str = ""
+    action_authorized: bool = False
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "attestation_id": self.attestation_id,
+            "auditor_id": self.auditor_id,
+            "auditor_role": self.auditor_role,
+            "verified_seal_digest": self.verified_seal_digest,
+            "verified_archive_digest": self.verified_archive_digest,
+            "verified_envelope_digest": self.verified_envelope_digest,
+            "clock_domain": self.clock_domain,
+            "signed_at": int(self.signed_at),
+            "action_authorized": bool(self.action_authorized),
+        }
+        if self.attestation_digest:
+            out["attestation_digest"] = self.attestation_digest
+        return out
+
+
+@dataclass(frozen=True, slots=True)
+class OrgAuditorAttestationRecordResult:
+    """Result of recording an independent auditor attestation into the durable WAL (Slice 88)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    status: Literal["recorded", "idempotent-replay", "rejected"]
+    changed: bool
+    reject_reasons: tuple[str, ...]
+    ledger_before_count: int
+    ledger_after_count: int
+    attestation_id: str
+    attestation_digest: str
+    auditor_id: str
+    verified_seal_digest: str
+    target_clock_domain: str
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgAuditorQuorumVerdict:
+    """Read-only multi-auditor independent attestation quorum verdict (Slice 88)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    status: Literal["quorum-reached", "quorum-pending", "quorum-rejected"]
+    required_quorum: int
+    distinct_valid_auditors: tuple[str, ...]
+    distinct_valid_auditor_count: int
+    hard_reject_reasons: tuple[str, ...]
+    excluded_reasons: tuple[str, ...]
+    target_seal_digest: str
+    target_archive_digest: str
+    target_envelope_digest: str
+    target_clock_domain: str
+    quorum_digest: str
+    persisted_attestation_count: int
+    extra_attestation_count: int
+    seal_chain_valid: bool
+    seal_chain_length: int
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
 def _validate_drill_downs(
     drill_downs: Mapping[str, int] | None,
 ) -> dict[str, int]:
@@ -5620,6 +5747,311 @@ class OrgWorkspaceClient:
             runtime_executed=False,
         )
 
+    def workspace_seal_audit_archive(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        seal_id: str,
+        verdict: OrgExternalHandoffVerdict | Mapping[str, Any],
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        prev_seal_digest: str | None = None,
+        sealed_at: int = 0,
+        claimed_archive: OrgInvestigationAuditArchiveBundle | Mapping[str, Any] | None = None,
+        envelope_digest: str = "",
+        approval_time: int = 0,
+        expires_at: int = 0,
+        verification_time: int = 0,
+        audit_time: int | None = None,
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        query_valid_time: int | None = None,
+        query_knowledge_time: int | None = None,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        unresolved_post_execution_conflict: bool = False,
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+    ) -> OrgAuditSealAppendResult:
+        """Append a verified audit archive surface to the chained WAL seal ledger (Slice 88)."""
+        verdict_wire = (
+            verdict.to_wire_dict()
+            if isinstance(verdict, OrgExternalHandoffVerdict)
+            else dict(verdict)
+        )
+        qvt = int(verification_time if query_valid_time is None else query_valid_time)
+        qkt = int(verification_time if query_knowledge_time is None else query_knowledge_time)
+        at = int(verification_time if audit_time is None else audit_time)
+        req: dict[str, Any] = {
+            "command": "workspace-seal-audit-archive",
+            "workspace_root": str(Path(workspace_root).resolve()),
+            "entry_path": entry_rel_path,
+            "journal_db": str(Path(journal_db).resolve()),
+            "seal_id": seal_id,
+            "sealed_at": int(sealed_at),
+            "verdict": verdict_wire,
+            "evidence_nodes": [n.to_wire_dict() for n in evidence_nodes],
+            "hypotheses": [h.to_wire_dict() for h in hypotheses],
+            "branches": [b.to_wire_dict() for b in branches],
+            "evidence_seals": [s.to_wire_dict() for s in evidence_seals],
+            "approval_time": int(approval_time),
+            "expires_at": int(expires_at),
+            "verification_time": int(verification_time),
+            "audit_time": at,
+            "query_valid_time": qvt,
+            "query_knowledge_time": qkt,
+            "query_clock_domain": query_clock_domain,
+            "unresolved_post_execution_conflict": bool(unresolved_post_execution_conflict),
+        }
+        if prev_seal_digest is not None:
+            req["prev_seal_digest"] = prev_seal_digest
+        if claimed_archive is not None:
+            req["claimed_archive"] = (
+                claimed_archive.to_claimed_wire_dict()
+                if isinstance(claimed_archive, OrgInvestigationAuditArchiveBundle)
+                else dict(claimed_archive)
+            )
+        if envelope_digest:
+            req["envelope_digest"] = envelope_digest
+        if observations:
+            req["observations"] = [o.to_wire_dict() for o in observations]
+        if evidence_reseals:
+            req["evidence_reseals"] = [r.to_wire_dict() for r in evidence_reseals]
+        if adjudications:
+            req["adjudications"] = [a.to_wire_dict() for a in adjudications]
+        if extra_mutations:
+            req["extra_mutations"] = [m.to_wire_dict() for m in extra_mutations]
+        if policy is not None:
+            req["policy"] = policy.to_wire_dict()
+
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-audit-seal-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-audit-seal-invalid-scope:{payload.get('scope')!r}"
+            )
+        for forbidden_flag in (
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-audit-seal-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in ("sealed-appended", "idempotent-replay", "rejected"):
+            raise GraphEngineError(f"wire-audit-seal-invalid-status:{status_str!r}")
+        raw_entry = payload.get("appended_entry")
+        parsed_entry: OrgAuditArchiveSealEntry | None = None
+        if isinstance(raw_entry, Mapping):
+            surf = raw_entry.get("surface") or {}
+            parsed_entry = OrgAuditArchiveSealEntry(
+                seal_id=str(raw_entry["seal_id"]),
+                seq_index=int(raw_entry["seq_index"]),
+                prev_seal_digest=str(raw_entry.get("prev_seal_digest", "")),
+                seal_digest=str(raw_entry["seal_digest"]),
+                archive_digest=str(surf.get("archive_digest", "")),
+                envelope_digest=str(surf.get("envelope_digest", "")),
+                custody_transition=str(raw_entry.get("custody_transition", "")),
+                sealed_at=int(raw_entry["sealed_at"]),
+                lifecycle_state=str(surf.get("lifecycle_state", "")),
+                zone1_prefix_digest=str(surf.get("zone1_prefix_digest", "")),
+            )
+        cver = payload.get("chain_verification") or {}
+        return OrgAuditSealAppendResult(
+            scope="hypothetical",
+            wal_mutated=False,
+            status=status_str,  # type: ignore[arg-type]
+            reject_reasons=tuple(str(x) for x in (payload.get("reject_reasons") or ())),
+            ledger_before_count=int(payload["ledger_before_count"]),
+            ledger_after_count=int(payload["ledger_after_count"]),
+            head_seal_digest=str(payload.get("head_seal_digest", "")),
+            custody_transition=str(payload.get("custody_transition", "")),
+            chain_valid=bool(cver.get("valid", payload.get("chain_valid", False))),
+            chain_entry_count=int(cver.get("entry_count", payload["ledger_after_count"])),
+            verification_status=str(payload.get("verification_status", "")),
+            appended_entry=parsed_entry,
+            zone1_prefix_digest=str(payload.get("zone1_prefix_digest", "")),
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_record_auditor_attestation(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        attestation: OrgIndependentAuditorAttestationSpec | Mapping[str, Any],
+        *,
+        target_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+    ) -> OrgAuditorAttestationRecordResult:
+        """Record an independent signed-attestation auditor verification in WAL (Slice 88)."""
+        att_wire = (
+            attestation.to_wire_dict()
+            if isinstance(attestation, OrgIndependentAuditorAttestationSpec)
+            else dict(attestation)
+        )
+        req: dict[str, Any] = {
+            "command": "workspace-record-auditor-attestation",
+            "workspace_root": str(Path(workspace_root).resolve()),
+            "entry_path": entry_rel_path,
+            "journal_db": str(Path(journal_db).resolve()),
+            "target_clock_domain": target_clock_domain,
+            "attestation": att_wire,
+        }
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-auditor-attestation-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-auditor-attestation-invalid-scope:{payload.get('scope')!r}"
+            )
+        for forbidden_flag in (
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-auditor-attestation-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in ("recorded", "idempotent-replay", "rejected"):
+            raise GraphEngineError(
+                f"wire-auditor-attestation-invalid-status:{status_str!r}"
+            )
+        return OrgAuditorAttestationRecordResult(
+            scope="hypothetical",
+            wal_mutated=False,
+            status=status_str,  # type: ignore[arg-type]
+            changed=bool(payload["changed"]),
+            reject_reasons=tuple(str(x) for x in (payload.get("reject_reasons") or ())),
+            ledger_before_count=int(payload["ledger_before_count"]),
+            ledger_after_count=int(payload["ledger_after_count"]),
+            attestation_id=str(payload["attestation_id"]),
+            attestation_digest=str(payload["attestation_digest"]),
+            auditor_id=str(payload["auditor_id"]),
+            verified_seal_digest=str(payload["verified_seal_digest"]),
+            target_clock_domain=str(payload.get("target_clock_domain", target_clock_domain)),
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_evaluate_auditor_quorum(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        *,
+        seal_digest: str = "",
+        required_quorum: int = 2,
+        target_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        extra_attestations: Sequence[OrgIndependentAuditorAttestationSpec | Mapping[str, Any]] = (),
+    ) -> OrgAuditorQuorumVerdict:
+        """Read-only evaluation of multi-auditor independent attestation quorum (Slice 88)."""
+        req: dict[str, Any] = {
+            "command": "workspace-evaluate-auditor-quorum",
+            "workspace_root": str(Path(workspace_root).resolve()),
+            "entry_path": entry_rel_path,
+            "journal_db": str(Path(journal_db).resolve()),
+            "required_quorum": int(required_quorum),
+            "target_clock_domain": target_clock_domain,
+            "extra_attestations": [
+                a.to_wire_dict()
+                if isinstance(a, OrgIndependentAuditorAttestationSpec)
+                else dict(a)
+                for a in extra_attestations
+            ],
+        }
+        if seal_digest:
+            req["seal_digest"] = seal_digest
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-auditor-quorum-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-auditor-quorum-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-auditor-quorum-wal-mutation-violation")
+        for forbidden_flag in (
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-auditor-quorum-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in ("quorum-reached", "quorum-pending", "quorum-rejected"):
+            raise GraphEngineError(f"wire-auditor-quorum-invalid-status:{status_str!r}")
+        return OrgAuditorQuorumVerdict(
+            scope="hypothetical",
+            wal_mutated=False,
+            status=status_str,  # type: ignore[arg-type]
+            required_quorum=int(payload["required_quorum"]),
+            distinct_valid_auditors=tuple(
+                str(x) for x in (payload.get("distinct_valid_auditors") or ())
+            ),
+            distinct_valid_auditor_count=int(payload["distinct_valid_auditor_count"]),
+            hard_reject_reasons=tuple(
+                str(x) for x in (payload.get("hard_reject_reasons") or ())
+            ),
+            excluded_reasons=tuple(
+                str(x) for x in (payload.get("excluded_reasons") or ())
+            ),
+            target_seal_digest=str(payload["target_seal_digest"]),
+            target_archive_digest=str(payload["target_archive_digest"]),
+            target_envelope_digest=str(payload["target_envelope_digest"]),
+            target_clock_domain=str(payload["target_clock_domain"]),
+            quorum_digest=str(payload["quorum_digest"]),
+            persisted_attestation_count=int(payload.get("persisted_attestation_count", 0)),
+            extra_attestation_count=int(payload.get("extra_attestation_count", 0)),
+            seal_chain_valid=bool(payload.get("seal_chain_valid", False)),
+            seal_chain_length=int(payload.get("seal_chain_length", 0)),
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
     def sweep_upstream_invalidation(
         self,
         workspace_root: str | Path,
@@ -6499,6 +6931,100 @@ class OrgBoundWorkspaceHandle:
         after_archive: OrgInvestigationAuditArchiveBundle | Mapping[str, Any],
     ) -> OrgAuditArchiveCustodyDiff:
         return self.client.workspace_diff_audit_archives(before_archive, after_archive)
+
+    def seal_audit_archive(
+        self,
+        entry_rel_path: str,
+        seal_id: str,
+        verdict: OrgExternalHandoffVerdict | Mapping[str, Any],
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        prev_seal_digest: str | None = None,
+        sealed_at: int = 0,
+        claimed_archive: OrgInvestigationAuditArchiveBundle | Mapping[str, Any] | None = None,
+        envelope_digest: str = "",
+        approval_time: int = 0,
+        expires_at: int = 0,
+        verification_time: int = 0,
+        audit_time: int | None = None,
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        query_valid_time: int | None = None,
+        query_knowledge_time: int | None = None,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        unresolved_post_execution_conflict: bool = False,
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        journal_db: str | Path | None = None,
+    ) -> OrgAuditSealAppendResult:
+        return self.client.workspace_seal_audit_archive(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            seal_id,
+            verdict,
+            evidence_nodes,
+            hypotheses,
+            branches,
+            prev_seal_digest=prev_seal_digest,
+            sealed_at=sealed_at,
+            claimed_archive=claimed_archive,
+            envelope_digest=envelope_digest,
+            approval_time=approval_time,
+            expires_at=expires_at,
+            verification_time=verification_time,
+            audit_time=audit_time,
+            evidence_seals=evidence_seals,
+            observations=observations,
+            evidence_reseals=evidence_reseals,
+            adjudications=adjudications,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            extra_mutations=extra_mutations,
+            unresolved_post_execution_conflict=unresolved_post_execution_conflict,
+            policy=policy,
+        )
+
+    def record_auditor_attestation(
+        self,
+        entry_rel_path: str,
+        attestation: OrgIndependentAuditorAttestationSpec | Mapping[str, Any],
+        *,
+        target_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        journal_db: str | Path | None = None,
+    ) -> OrgAuditorAttestationRecordResult:
+        return self.client.workspace_record_auditor_attestation(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            attestation,
+            target_clock_domain=target_clock_domain,
+        )
+
+    def evaluate_auditor_quorum(
+        self,
+        entry_rel_path: str,
+        *,
+        seal_digest: str = "",
+        required_quorum: int = 2,
+        target_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        extra_attestations: Sequence[OrgIndependentAuditorAttestationSpec | Mapping[str, Any]] = (),
+        journal_db: str | Path | None = None,
+    ) -> OrgAuditorQuorumVerdict:
+        return self.client.workspace_evaluate_auditor_quorum(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            seal_digest=seal_digest,
+            required_quorum=required_quorum,
+            target_clock_domain=target_clock_domain,
+            extra_attestations=extra_attestations,
+        )
 
     def verify_post_execution(
         self,
@@ -7609,6 +8135,97 @@ class GraphOrgWorkspace:
     ) -> OrgAuditArchiveCustodyDiff:
         """Pure offline cross-session multi-archive custody diff (Slice 87)."""
         return self._driver.handle.diff_audit_archives(before_archive, after_archive)
+
+    def seal_audit_archive(
+        self,
+        seal_id: str,
+        verdict: OrgExternalHandoffVerdict | Mapping[str, Any],
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        prev_seal_digest: str | None = None,
+        sealed_at: int = 0,
+        claimed_archive: OrgInvestigationAuditArchiveBundle | Mapping[str, Any] | None = None,
+        envelope_digest: str = "",
+        approval_time: int = 0,
+        expires_at: int = 0,
+        verification_time: int = 0,
+        audit_time: int | None = None,
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        query_valid_time: int | None = None,
+        query_knowledge_time: int | None = None,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        unresolved_post_execution_conflict: bool = False,
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        journal_db: str | Path | None = None,
+    ) -> OrgAuditSealAppendResult:
+        """Append a verified audit archive surface to the chained WAL seal ledger (Slice 88)."""
+        return self._driver.handle.seal_audit_archive(
+            self._driver.entry_rel_path,
+            seal_id,
+            verdict,
+            evidence_nodes,
+            hypotheses,
+            branches,
+            prev_seal_digest=prev_seal_digest,
+            sealed_at=sealed_at,
+            claimed_archive=claimed_archive,
+            envelope_digest=envelope_digest,
+            approval_time=approval_time,
+            expires_at=expires_at,
+            verification_time=verification_time,
+            audit_time=audit_time,
+            evidence_seals=evidence_seals,
+            observations=observations,
+            evidence_reseals=evidence_reseals,
+            adjudications=adjudications,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            extra_mutations=extra_mutations,
+            unresolved_post_execution_conflict=unresolved_post_execution_conflict,
+            policy=policy,
+            journal_db=journal_db,
+        )
+
+    def record_auditor_attestation(
+        self,
+        attestation: OrgIndependentAuditorAttestationSpec | Mapping[str, Any],
+        *,
+        target_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        journal_db: str | Path | None = None,
+    ) -> OrgAuditorAttestationRecordResult:
+        """Record an independent signed-attestation auditor verification in WAL (Slice 88)."""
+        return self._driver.handle.record_auditor_attestation(
+            self._driver.entry_rel_path,
+            attestation,
+            target_clock_domain=target_clock_domain,
+            journal_db=journal_db,
+        )
+
+    def evaluate_auditor_quorum(
+        self,
+        *,
+        seal_digest: str = "",
+        required_quorum: int = 2,
+        target_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        extra_attestations: Sequence[OrgIndependentAuditorAttestationSpec | Mapping[str, Any]] = (),
+        journal_db: str | Path | None = None,
+    ) -> OrgAuditorQuorumVerdict:
+        """Read-only evaluation of multi-auditor independent attestation quorum (Slice 88)."""
+        return self._driver.handle.evaluate_auditor_quorum(
+            self._driver.entry_rel_path,
+            seal_digest=seal_digest,
+            required_quorum=required_quorum,
+            target_clock_domain=target_clock_domain,
+            extra_attestations=extra_attestations,
+            journal_db=journal_db,
+        )
 
     def verify_post_execution(
         self,

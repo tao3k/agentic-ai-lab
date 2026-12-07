@@ -819,7 +819,10 @@
                          "workspace-revoke-handoff-ticket"
                          "workspace-export-audit-archive"
                          "workspace-verify-audit-archive"
-                         "workspace-diff-audit-archives"))
+                         "workspace-diff-audit-archives"
+                         "workspace-seal-audit-archive"
+                         "workspace-record-auditor-attestation"
+                         "workspace-evaluate-auditor-quorum"))
            (let ((jtbl (dispatch-workspace-handover-rpc
                         cmd req session-cache: session-cache)))
              (values #f (encode-rpc-frame req-id cmd 0 #t jtbl))))

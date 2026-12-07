@@ -99,9 +99,9 @@ durable hosts or mutable singletons into pure core modules:
   [[file:../../../../packages/python-runtime/src/agentic_ai_lab_runtime/_org_context_host.py][_org_context_host.py]],
   [[file:../../../../packages/python-runtime/src/agentic_ai_lab_runtime/graph_engine.py][graph_engine.py]].
 
-* Lean 4 formal proof slices (Slices 40–84)
+* Lean 4 formal proof slices (Slices 40–88)
 
-All 45 Lean 4 namespaces build together under
+All 49 Lean 4 namespaces build together under
 [[file:../../../../proofs/ContextGovernance/lakefile.lean][proofs/ContextGovernance/lakefile.lean]]
 and are checked axiom-clean by
 [[file:../../../../proofs/ContextGovernance/ContextGovernanceAxioms.lean][ContextGovernanceAxioms.lean]]:
@@ -127,7 +127,7 @@ and are checked axiom-clean by
   [[file:58-delegation-attenuation-and-cedar-toctou-fence.lean][58]],
   [[file:59-graph-engine-convergent-tree-and-apex-join.lean][59]],
   [[file:60-unified-cyclic-scc-and-durable-tree-recovery.lean][60]].
-- *Org-as-Context × GraphEngine × Frontier Progressive Disclosure (Slices 61–84)*:
+- *Org-as-Context × GraphEngine × Frontier Progressive Disclosure (Slices 61–88)*:
   [[file:61-org-context-obligation-fusion-and-authority-floor.lean][61: Obligation Fusion & Authority Floor]],
   [[file:62-org-import-dag-contract-closure-and-agent-mutation.lean][62: Import DAG & Contract Closure]],
   [[file:63-org-edit-writeback-and-discharge-backed-transitions.lean][63: Orgize Edit Writeback & Discharge Gating]],
@@ -154,14 +154,15 @@ and are checked axiom-clean by
   [[file:84-converged-handover-envelope-and-approval-boundary-soundness.lean][84: Converged Investigation Handover Envelope & External Signed-Attestation / Cedar Approval Boundary Soundness]],
   [[file:85-handoff-ticket-redemption-and-post-execution-verification-soundness.lean][85: Idempotent One-Shot External Handoff Ticket Redemption & Post-Execution Bitemporal Verification Closure Soundness]],
   [[file:86-ticket-revocation-expiry-and-audit-archive-closure-soundness.lean][86: Signed-Attestation Handoff Ticket Revocation, TTL Expiry Fence, & Immutable Cross-Session Audit Archive Closure Soundness]],
-  [[file:87-audit-archive-offline-verification-and-custody-diff-soundness.lean][87: Offline Deterministic Cross-Session Audit Archive Verification, Chain-of-Custody Replay Attestation, & Multi-Archive Compliance Diff Soundness]].
+  [[file:87-audit-archive-offline-verification-and-custody-diff-soundness.lean][87: Offline Deterministic Cross-Session Audit Archive Verification, Chain-of-Custody Replay Attestation, & Multi-Archive Compliance Diff Soundness]],
+  [[file:88-chained-audit-archive-seal-and-auditor-quorum-soundness.lean][88: Chained Cross-Session Audit Archive Seal Ledger & Multi-Auditor Independent Attestation Quorum Soundness]].
 - *Capstone closure*:
   [[file:47-end-to-end-context-governance-assurance-closure.lean][47: End-to-End Context Governance Closure]].
 
 * Authoritative verification commands
 
 #+begin_src sh
-# 1. Lean 4 proof build + full 48-namespace axiom audit (0 sorry, 0 extra axioms)
+# 1. Lean 4 proof build + full 49-namespace axiom audit (0 sorry, 0 extra axioms)
 just check-context-governance-lake
 
 # 2. Org & Scheme modularity, SPDX license, and namespace hygiene contracts
@@ -182,6 +183,7 @@ just test-file t/yanxu/modules/graph-engine/org-hypothesis-handover-rpc-test.ss
 just test-file t/yanxu/modules/graph-engine/org-hypothesis-redemption-rpc-test.ss
 just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-archive-rpc-test.ss
 just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-verifier-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-seal-quorum-rpc-test.ss
 just test-file t/library/evidence-assessment/evidence-chain-frontier-test.ss
 just test-file t/library/evidence-assessment/hypothesis-branch-matrix-test.ss
 just test-file t/library/evidence-assessment/hypothesis-journal-projection-test.ss
@@ -193,6 +195,7 @@ just test-file t/library/evidence-assessment/hypothesis-handover-envelope-test.s
 just test-file t/library/evidence-assessment/hypothesis-handoff-redemption-test.ss
 just test-file t/library/evidence-assessment/hypothesis-audit-archive-test.ss
 just test-file t/library/evidence-assessment/hypothesis-audit-verifier-test.ss
+just test-file t/library/evidence-assessment/hypothesis-audit-seal-quorum-test.ss
 
 # 4. Python zero-ctypes end-to-end warm/cold Org-Context host suite
 packages/python-runtime/.venv/bin/pytest -o addopts="" packages/python-runtime/tests/unit/test_org_context_host.py

@@ -15,8 +15,10 @@
 ;;;     `runtime_executed: false`.
 
 (import (only-in :clan/poo/object .o .ref)
+        (only-in :clan/poo/type Record Type. String Bool List)
         (only-in :std/list/list every)
-        (only-in :std/string/misc string-trim)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-governance-base
+                 NonEmptyString NonNegInt make-enum-type)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-branch-matrix
                  HypothesisBranchMatrixPolicy.
                  DefaultHypothesisBranchMatrixPolicy
@@ -61,145 +63,183 @@
         two-zone-hypothesis-turn-packet->json-string
         workspace-hypothesis-turn-packet-from-json)
 
-(def (req-nonempty-string tbl key) => :string
-  (using ((tbl :~ hash-table?) (key : :string))
-    (let ((v (hash-get tbl key)))
-      (unless (and (string? v) (not (string-empty? (string-trim v))))
-        (error "Missing or invalid required non-empty JSON string field" key v))
-      (using (v : :string) v))))
+;;; ---------------------------------------------------------------------------
+;;; 1. Declarative Core `json-proto` Wire Contracts (Zero Hand-Rolled Decoders)
+;;; ---------------------------------------------------------------------------
 
-(def (opt-string tbl key default) => :string
-  (using ((tbl :~ hash-table?) (key : :string) (default : :string))
-    (if (not (hash-key? tbl key))
-      default
-      (let ((v (hash-get tbl key)))
-        (cond
-         ((or (not v) (eq? v (void))) default)
-         ((string? v) (using (v : :string) v))
-         (else (error "Invalid optional JSON string field" key v)))))))
+(def PositiveInt
+  (.o (:: self NonNegInt)
+      .element?: (lambda (x) (and (exact-integer? x) (> x 0)))))
 
-(def (opt-bool tbl key default) => :boolean
-  (using ((tbl :~ hash-table?) (key : :string) (default : :boolean))
-    (if (not (hash-key? tbl key))
-      default
-      (let ((v (hash-get tbl key)))
-        (if (boolean? v)
-          v
-          (error "Invalid JSON boolean field" key v))))))
+(def BranchKindWireType
+  (make-enum-type '(read-discriminator destructive-remediation)))
 
-(def (opt-nonneg-fixnum tbl key default) => :fixnum
-  (using ((tbl :~ hash-table?) (key : :string) (default : :fixnum))
-    (if (not (hash-key? tbl key))
-      default
-      (let ((v (hash-get tbl key)))
-        (if (and (fixnum? v) (fx>= v 0))
-          (fx+ v 0)
-          (error "Invalid non-negative integer JSON field" key v))))))
+(def CellImpactWireType
+  (make-enum-type '(benign-observation destructive-under-alternative)))
 
-(def (opt-pos-fixnum tbl key default) => :fixnum
-  (using ((tbl :~ hash-table?) (key : :string) (default : :fixnum))
-    (if (not (hash-key? tbl key))
-      default
-      (let ((v (hash-get tbl key)))
-        (if (and (fixnum? v) (fx> v 0))
-          (fx+ v 0)
-          (error "Invalid positive integer JSON field" key v))))))
+(def (%decode-nonempty-string-map v)
+  (unless (hash-table? v)
+    (error "Expected JSON object string map" v))
+  (map (lambda (k)
+         (let ((val (hash-ref v k)))
+           (unless (and (string? k) (> (string-length k) 0)
+                        (string? val) (> (string-length val) 0))
+             (error "Invalid string map entry" k val))
+           (cons k val)))
+       (hash-keys v)))
 
-(def (opt-string-list tbl key) => :list
-  (using ((tbl :~ hash-table?) (key : :string))
-    (if (not (hash-key? tbl key))
-      '()
-      (let ((v (hash-get tbl key)))
-        (if (and (list? v) (every (lambda (s) (and (string? s) (> (string-length s) 0))) v))
-          v
-          (error "Invalid JSON non-empty string list field" key v))))))
+(def (%decode-cell-impact-map v)
+  (unless (hash-table? v)
+    (error "Expected JSON object impact map" v))
+  (map (lambda (k)
+         (let ((val (hash-ref v k)))
+           (unless (and (string? k) (> (string-length k) 0) (string? val))
+             (error "Invalid cell impact map entry" k val))
+           (cons k ((.ref CellImpactWireType '.<-json) val))))
+       (hash-keys v)))
 
-(def (decode-branch-kind raw)
-  (cond
-   ((equal? raw "read-discriminator") 'read-discriminator)
-   ((equal? raw "destructive-remediation") 'destructive-remediation)
-   (else (error "Unknown hypothesis branch_kind" raw))))
+(def NonEmptyStringMapType
+  (.o (:: self Type.)
+      .element?: (lambda (xs)
+                   (and (list? xs)
+                        (every (lambda (p)
+                                 (and (pair? p)
+                                      (string? (car p)) (> (string-length (car p)) 0)
+                                      (string? (cdr p)) (> (string-length (cdr p)) 0)))
+                               xs)))
+      .<-json: %decode-nonempty-string-map))
 
-(def (decode-cell-impact raw)
-  (cond
-   ((equal? raw "benign-observation") 'benign-observation)
-   ((equal? raw "destructive-under-alternative") 'destructive-under-alternative)
-   (else (error "Unknown hypothesis cell_impact" raw))))
+(def CellImpactMapType
+  (.o (:: self Type.)
+      .element?: (lambda (xs)
+                   (and (list? xs)
+                        (every (lambda (p)
+                                 (and (pair? p)
+                                      (string? (car p)) (> (string-length (car p)) 0)
+                                      ((.ref CellImpactWireType '.element?) (cdr p))))
+                               xs)))
+      .<-json: %decode-cell-impact-map))
 
-(def (decode-string-map tbl key) => :list
-  (using ((tbl :~ hash-table?) (key : :string))
-    (if (not (hash-key? tbl key))
-      '()
-      (let ((v (hash-get tbl key)))
-        (unless (hash-table? v)
-          (error "Expected JSON object map" key v))
-        (map (lambda (k)
-               (let ((val (hash-ref v k)))
-                 (unless (and (string? k) (> (string-length k) 0)
-                              (string? val) (> (string-length val) 0))
-                   (error "Invalid string map entry" key k val))
-                 (cons k val)))
-             (hash-keys v))))))
+(def EvidenceLineageNodeWireContract
+  (Record
+   evidence-id: [NonEmptyString]
+   premise-ids: [(List NonEmptyString) optional: #t]
+   retracted: [Bool optional: #t]
+   strong: [Bool optional: #t]
+   fresh: [Bool optional: #t]
+   digest: [String optional: #t]))
 
-(def (decode-impact-map tbl key) => :list
-  (using ((tbl :~ hash-table?) (key : :string))
-    (if (not (hash-key? tbl key))
-      '()
-      (let ((v (hash-get tbl key)))
-        (unless (hash-table? v)
-          (error "Expected JSON object impact map" key v))
-        (map (lambda (k)
-               (let ((val (hash-ref v k)))
-                 (unless (and (string? k) (> (string-length k) 0) (string? val))
-                   (error "Invalid cell impact map entry" key k val))
-                 (cons k (decode-cell-impact val))))
-             (hash-keys v))))))
+(def CompetingHypothesisWireContract
+  (Record
+   hypothesis-id: [NonEmptyString]
+   claim: [NonEmptyString]
+   supporting-evidence-ids: [(List NonEmptyString) optional: #t]
+   contradicting-evidence-ids: [(List NonEmptyString) optional: #t]
+   open-questions: [(List NonEmptyString) optional: #t]
+   missing-claim-count: [NonNegInt optional: #t]
+   model-fit-score: [NonNegInt optional: #t]))
+
+(def HypothesisBranchProposalWireContract
+  (Record
+   branch-id: [NonEmptyString]
+   question: [NonEmptyString]
+   proposer: [String optional: #t]
+   branch-kind: [BranchKindWireType optional: #t]
+   evidence-refs: [(List NonEmptyString) optional: #t]
+   predicted-observations: [NonEmptyStringMapType optional: #t]
+   cell-impacts: [CellImpactMapType optional: #t]))
+
+(def HypothesisMatrixPolicyWireContract
+  (Record
+   max-branches: [PositiveInt optional: #t]
+   claims-exhaustive: [Bool optional: #t]
+   omitted-hypothesis-ids: [(List NonEmptyString) optional: #t]))
+
+(def EvidenceBitemporalSealWireContractLocal
+  (Record
+   evidence-id: [NonEmptyString]
+   subject-identity: [String optional: #t]
+   sealed-valid-time: [NonNegInt optional: #t]
+   sealed-knowledge-time: [NonNegInt optional: #t]
+   clock-domain: [String optional: #t]))
+
+(def ExtraBitemporalMutationWireContract
+  (Record
+   id: [NonEmptyString]
+   subject: [NonEmptyString]
+   valid-time: [NonNegInt optional: #t]
+   knowledge-time: [NonNegInt optional: #t]
+   clock-domain: [String optional: #t]))
 
 (def (decode-json-evidence-lineage-node obj)
-  (unless (hash-table? obj)
-    (error "evidence_lineage_node must be a JSON object" obj))
-  (make-evidence-lineage-node
-   (req-nonempty-string obj "evidence_id")
-   premise-ids: (opt-string-list obj "premise_ids")
-   retracted?: (opt-bool obj "retracted" #f)
-   strong?: (opt-bool obj "strong" #t)
-   fresh?: (opt-bool obj "fresh" #t)
-   digest: (opt-string obj "digest" "")))
+  (let ((w (decode-json-proto-into
+            EvidenceLineageNodeWireContract
+            (.o premise-ids: '() retracted: #f strong: #t fresh: #t digest: "")
+            obj
+            source: "evidence_lineage_node")))
+    (make-evidence-lineage-node
+     (.ref w 'evidence-id)
+     premise-ids: (.ref w 'premise-ids)
+     retracted?: (.ref w 'retracted)
+     strong?: (.ref w 'strong)
+     fresh?: (.ref w 'fresh)
+     digest: (.ref w 'digest))))
 
 (def (decode-json-competing-hypothesis obj)
-  (unless (hash-table? obj)
-    (error "competing_hypothesis must be a JSON object" obj))
-  (make-competing-hypothesis-spec
-   (req-nonempty-string obj "hypothesis_id")
-   (req-nonempty-string obj "claim")
-   supporting-evidence-ids: (opt-string-list obj "supporting_evidence_ids")
-   contradicting-evidence-ids: (opt-string-list obj "contradicting_evidence_ids")
-   open-questions: (opt-string-list obj "open_questions")
-   missing-claim-count: (opt-nonneg-fixnum obj "missing_claim_count" 0)
-   model-fit-score: (opt-nonneg-fixnum obj "model_fit_score" 0)))
+  (let ((w (decode-json-proto-into
+            CompetingHypothesisWireContract
+            (.o supporting-evidence-ids: '()
+                contradicting-evidence-ids: '()
+                open-questions: '()
+                missing-claim-count: 0
+                model-fit-score: 0)
+            obj
+            source: "competing_hypothesis")))
+    (make-competing-hypothesis-spec
+     (.ref w 'hypothesis-id)
+     (.ref w 'claim)
+     supporting-evidence-ids: (.ref w 'supporting-evidence-ids)
+     contradicting-evidence-ids: (.ref w 'contradicting-evidence-ids)
+     open-questions: (.ref w 'open-questions)
+     missing-claim-count: (.ref w 'missing-claim-count)
+     model-fit-score: (.ref w 'model-fit-score))))
 
 (def (decode-json-hypothesis-branch-proposal obj)
-  (unless (hash-table? obj)
-    (error "hypothesis_branch_proposal must be a JSON object" obj))
-  (let ((kind-raw (opt-string obj "branch_kind" "read-discriminator")))
+  (let ((w (decode-json-proto-into
+            HypothesisBranchProposalWireContract
+            (.o proposer: "investigator"
+                branch-kind: 'read-discriminator
+                evidence-refs: '()
+                predicted-observations: '()
+                cell-impacts: '())
+            obj
+            source: "hypothesis_branch_proposal")))
     (make-hypothesis-branch-proposal-spec
-     (req-nonempty-string obj "branch_id")
-     (req-nonempty-string obj "question")
-     proposer: (opt-string obj "proposer" "investigator")
-     branch-kind: (decode-branch-kind kind-raw)
-     evidence-refs: (opt-string-list obj "evidence_refs")
-     predicted-observations: (decode-string-map obj "predicted_observations")
-     cell-impacts: (decode-impact-map obj "cell_impacts"))))
+     (.ref w 'branch-id)
+     (.ref w 'question)
+     proposer: (let ((p (.ref w 'proposer)))
+                 (if (> (string-length p) 0) p "investigator"))
+     branch-kind: (.ref w 'branch-kind)
+     evidence-refs: (.ref w 'evidence-refs)
+     predicted-observations: (.ref w 'predicted-observations)
+     cell-impacts: (.ref w 'cell-impacts))))
 
 (def (decode-json-hypothesis-matrix-policy raw)
   (cond
    ((or (not raw) (eq? raw (void)))
     DefaultHypothesisBranchMatrixPolicy)
    ((hash-table? raw)
-    (.o (:: @ HypothesisBranchMatrixPolicy.)
-        (max-branches := (opt-pos-fixnum raw "max_branches" 16))
-        (claims-exhaustive? := (opt-bool raw "claims_exhaustive" #f))
-        (omitted-hypothesis-ids := (opt-string-list raw "omitted_hypothesis_ids"))))
+    (let ((w (decode-json-proto-into
+              HypothesisMatrixPolicyWireContract
+              (.o max-branches: 16
+                  claims-exhaustive: #f
+                  omitted-hypothesis-ids: '())
+              raw
+              source: "hypothesis_matrix_policy")))
+      (.o (:: @ HypothesisBranchMatrixPolicy.)
+          (max-branches := (.ref w 'max-branches))
+          (claims-exhaustive? := (.ref w 'claims-exhaustive))
+          (omitted-hypothesis-ids := (.ref w 'omitted-hypothesis-ids)))))
    (else
     (error "hypothesis matrix policy must be a JSON object or null" raw))))
 
@@ -311,18 +351,26 @@
 ;;; ---------------------------------------------------------------------------
 
 (def (decode-json-evidence-bitemporal-seal obj)
-  (unless (hash-table? obj)
-    (error "evidence_bitemporal_seal must be a JSON object" obj))
-  (let* ((eid (req-nonempty-string obj "evidence_id"))
-         (subj (opt-string obj "subject_identity" eid))
-         (svt (opt-nonneg-fixnum obj "sealed_valid_time" 0))
-         (skt (opt-nonneg-fixnum obj "sealed_knowledge_time" 0))
-         (dom (opt-string obj "clock_domain" +default-hypothesis-bitemporal-clock-domain+)))
+  (let* ((w (decode-json-proto-into
+             EvidenceBitemporalSealWireContractLocal
+             (.o subject-identity: ""
+                 sealed-valid-time: 0
+                 sealed-knowledge-time: 0
+                 clock-domain: +default-hypothesis-bitemporal-clock-domain+)
+             obj
+             source: "evidence_bitemporal_seal"))
+         (eid (.ref w 'evidence-id))
+         (subj-raw (.ref w 'subject-identity))
+         (subj (if (> (string-length subj-raw) 0) subj-raw eid))
+         (dom-raw (.ref w 'clock-domain))
+         (dom (if (> (string-length dom-raw) 0)
+                dom-raw
+                +default-hypothesis-bitemporal-clock-domain+)))
     (make-evidence-bitemporal-seal
      eid
      subject-identity: subj
-     sealed-valid-time: svt
-     sealed-knowledge-time: skt
+     sealed-valid-time: (.ref w 'sealed-valid-time)
+     sealed-knowledge-time: (.ref w 'sealed-knowledge-time)
      clock-domain: dom)))
 
 (def (decode-json-branch-costs tbl key) => :list
@@ -348,16 +396,24 @@
         (unless (list? raw)
           (error "extra_mutations must be a JSON array" raw))
         (map (lambda (m)
-               (unless (hash-table? m)
-                 (error "extra_mutation entry must be a JSON object" m))
-               (let ((mid (if (hash-key? m "id")
-                            (req-nonempty-string m "id")
-                            (req-nonempty-string m "mutation_id")))
-                     (subj (req-nonempty-string m "subject"))
-                     (vt (opt-nonneg-fixnum m "valid_time" 0))
-                     (kt (opt-nonneg-fixnum m "knowledge_time" 0))
-                     (dom (opt-string m "clock_domain" +default-org-bitemporal-clock-domain+)))
-                 (make-org-bitemporal-mutation mid subj vt kt clock-domain: dom)))
+               (let* ((w (decode-json-proto-into
+                          ExtraBitemporalMutationWireContract
+                          (.o valid-time: 0
+                              knowledge-time: 0
+                              clock-domain: +default-org-bitemporal-clock-domain+)
+                          m
+                          source: "extra_mutation"
+                          key-aliases: '(("mutation_id" . "id"))))
+                      (dom-raw (.ref w 'clock-domain))
+                      (dom (if (> (string-length dom-raw) 0)
+                             dom-raw
+                             +default-org-bitemporal-clock-domain+)))
+                 (make-org-bitemporal-mutation
+                  (.ref w 'id)
+                  (.ref w 'subject)
+                  (.ref w 'valid-time)
+                  (.ref w 'knowledge-time)
+                  clock-domain: dom)))
              raw)))))
 
 (def (read-discriminator-candidate->json-table c)
@@ -435,9 +491,9 @@
          (seals (map decode-json-evidence-bitemporal-seal raw-seals))
          (pol (decode-json-hypothesis-matrix-policy (hash-get req "policy")))
          (costs (decode-json-branch-costs req "branch_costs"))
-         (qvt (opt-nonneg-fixnum req "query_valid_time" 0))
-         (qkt (opt-nonneg-fixnum req "query_knowledge_time" 0))
-         (qdom (opt-string req "query_clock_domain" +default-hypothesis-bitemporal-clock-domain+))
+         (qvt (json-opt-nonneg-int req "query_valid_time" 0))
+         (qkt (json-opt-nonneg-int req "query_knowledge_time" 0))
+         (qdom (json-opt-string-trim req "query_clock_domain" +default-hypothesis-bitemporal-clock-domain+))
          (journal-muts (if journal (load-journal-entry-mutations journal entry-path) '()))
          (extra-muts (decode-json-extra-bitemporal-mutations req "extra_mutations"))
          (all-muts (append journal-muts extra-muts))
@@ -585,11 +641,17 @@
          (else (error "drill_downs must be a JSON object" raw)))))))
 
 (def (decode-json-ledger-mode-opt tbl) => :symbol
-  (let ((raw (opt-string tbl "ledger_mode" "journal")))
+  (let ((raw (json-opt-string-trim tbl "ledger_mode" "journal")))
     (cond
      ((equal? raw "journal") 'journal)
      ((equal? raw "inline") 'inline)
      (else (error "Invalid ledger_mode (expected journal or inline)" raw)))))
+
+(def (%opt-pos-fixnum tbl key default) => :fixnum
+  (let ((v (json-opt-nonneg-int tbl key default)))
+    (unless (fx> v 0)
+      (error "Invalid positive integer JSON field" key v))
+    v))
 
 (def (workspace-hypothesis-turn-packet-from-json
       workspace-root entry-path journal req
@@ -597,24 +659,24 @@
   (unless (hash-table? req)
     (error "workspace-hypothesis-turn-packet request must be a JSON object" req))
   (let* ((lm (decode-json-ledger-mode-opt req))
-         (cut-v (opt-pos-fixnum req "cut" 1))
+         (cut-v (%opt-pos-fixnum req "cut" 1))
          (qvt (if (hash-key? req "query_valid_time")
-                (opt-nonneg-fixnum req "query_valid_time" 0)
+                (json-opt-nonneg-int req "query_valid_time" 0)
                 #f))
          (qkt (if (hash-key? req "query_knowledge_time")
-                (opt-nonneg-fixnum req "query_knowledge_time" 0)
+                (json-opt-nonneg-int req "query_knowledge_time" 0)
                 #f))
-         (viewer-raw (opt-string req "viewer_actor_id" ""))
+         (viewer-raw (json-opt-string-trim req "viewer_actor_id" ""))
          (viewer (if (string-empty? viewer-raw) #f viewer-raw))
          (max-b (if (and (hash-key? req "max_disclosed_bytes")
                          (hash-get req "max_disclosed_bytes")
                          (not (eq? (hash-get req "max_disclosed_bytes") (void))))
-                  (opt-pos-fixnum req "max_disclosed_bytes" 1)
+                  (%opt-pos-fixnum req "max_disclosed_bytes" 1)
                   #f))
          (org-drills (decode-json-opt-drill-downs-map req "drill_downs"))
-         (hyp-drills (opt-string-list req "drill_down_hypothesis_ids"))
-         (sigs (map string->symbol (opt-string-list req "case_signals")))
-         (focus (opt-string-list req "focus_property_ids"))
+         (hyp-drills (json-opt-string-list req "drill_down_hypothesis_ids"))
+         (sigs (map string->symbol (json-opt-string-list req "case_signals")))
+         (focus (json-opt-string-list req "focus_property_ids"))
          (j-atts (if journal (load-journal-entry-attestations journal entry-path) '()))
          (j-muts (if journal (load-journal-entry-mutations journal entry-path) '()))
          (extra-muts (decode-json-extra-bitemporal-mutations req "extra_mutations"))

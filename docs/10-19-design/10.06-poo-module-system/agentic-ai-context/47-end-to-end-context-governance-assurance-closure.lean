@@ -48,6 +48,7 @@ import «84-converged-handover-envelope-and-approval-boundary-soundness»
 import «85-handoff-ticket-redemption-and-post-execution-verification-soundness»
 import «86-ticket-revocation-expiry-and-audit-archive-closure-soundness»
 import «87-audit-archive-offline-verification-and-custody-diff-soundness»
+import «88-chained-audit-archive-seal-and-auditor-quorum-soundness»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -1344,6 +1345,140 @@ theorem slice87_audit_archive_offline_verification_and_custody_diff_closure
          hRepNA, hRepAct, hRepFol, hRepRet, hRepEx, hRepWal,
          hDiffK, hDiffR, hDiffZ1, hDiffMono, hRedD, hRevD,
          hDiffNA, hDiffAct, hDiffFol, hDiffRet, hDiffEx, hDiffWal,
+         assurance_carries_zero_authority⟩
+
+/-- Stage 29 / Slice 88 Capstone Closure:
+    Converges hash-chained cross-session audit archive sealing (genesis
+    completeness, inductive chain validity, idempotent head replay, fail-closed
+    tamper/fork/rollback rejection) and multi-auditor independent attestation
+    quorum (`.signedAttestation` floor, Sybil resistance, 2-of-2 completeness,
+    conflict & authority-escalation fail-closed rejection, unconditional zero
+    authority) into the end-to-end context governance assurance closure. -/
+theorem slice88_chained_audit_archive_seal_and_auditor_quorum_closure
+    {SId AttId AudId RevId RId AId BId HId EId QId Obs SId0 MId DId : Type}
+    [DecidableEq AudId] [DecidableEq BId] [DecidableEq EId] [DecidableEq HId]
+    [DecidableEq Obs] [DecidableEq SId0] [DecidableEq DId]
+    (digestOf :
+      TicketRevocationExpiryAndAuditArchiveClosure.InvestigationAuditArchiveBundle HId EId QId BId DId →
+      DId)
+    (sealDigestOf :
+      Option DId →
+      AuditArchiveOfflineVerificationAndCustodyDiff.ClaimedAuditArchiveSurface DId →
+      DId)
+    (basePacket : ConsumerLocalImportedAttestationAndTurnPacket.TwoZoneTurnPacket)
+    (renderZone2 :
+      List (TwoZoneHypothesisTurnPacketAndL3Escalation.Zone2HypothesisCard HId EId QId) →
+      List (JournalProjectedHypothesisClosureAndDiscriminator.ReadDiscriminatorCandidate BId) →
+      String)
+    (baseWalSnapshot : TransitiveBitemporalCascadeAndCounterfactualFork.WorkspaceTemporalSnapshot)
+    (forkName : String)
+    (envelopeDigest : DId)
+    (verdictStatus : ConvergedHandoverEnvelopeAndApprovalBoundary.ExternalHandoffStatus)
+    (ticketDigest : Option DId)
+    (approvalTime expiresAt auditTime : Nat)
+    (revocations :
+      List (TicketRevocationExpiryAndAuditArchiveClosure.TicketRevocationLedgerEntry RevId DId))
+    (redemptions :
+      List (HandoffTicketRedemptionAndPostExecutionVerification.RedemptionLedgerEntry RId AId HId BId DId))
+    (sealOf : EId → JournalProjectedHypothesisClosureAndDiscriminator.EvidenceSeal EId SId0)
+    (queryVerify : JournalProjectedHypothesisClosureAndDiscriminator.BitemporalCoord)
+    (mutsVerify :
+      List (JournalProjectedHypothesisClosureAndDiscriminator.JournalMutation SId0 MId))
+    (nodes : List (CompetingHypothesesBranchMatrixAndLineage.EvidenceNode EId))
+    (fuel : Nat)
+    (claimsExhaustive : Bool)
+    (costOf pairCountOf : BId → Nat)
+    (drillDownIdsVerify : List HId)
+    (branches : List (CompetingHypothesesBranchMatrixAndLineage.BoundedBranchProposal BId HId EId Obs))
+    (hypotheses : List (CompetingHypothesesBranchMatrixAndLineage.CompetingHypothesis HId EId QId))
+    (redemption :
+      HandoffTicketRedemptionAndPostExecutionVerification.TicketRedemptionResult RId AId HId BId DId)
+    (verificationTime : Nat)
+    (hasUnresolvedPostConflict : Bool)
+    (sealId : SId)
+    (sealedAt : Nat)
+    (targetClockDomain : String)
+    (attId1 attId2 : AttId)
+    (aud1 aud2 : AudId)
+    (signedAt1 signedAt2 : Nat)
+    (hDistinctAud : aud1 ≠ aud2) :
+    let archive := TicketRevocationExpiryAndAuditArchiveClosure.buildInvestigationAuditArchiveBundle
+      basePacket renderZone2 baseWalSnapshot forkName envelopeDigest verdictStatus ticketDigest
+      approvalTime expiresAt auditTime revocations redemptions sealOf queryVerify mutsVerify
+      nodes fuel claimsExhaustive costOf pairCountOf drillDownIdsVerify branches hypotheses
+      redemption verificationTime hasUnresolvedPostConflict
+    let surface := AuditArchiveOfflineVerificationAndCustodyDiff.projectArchiveToClaimedSurface
+      digestOf archive
+    let report := AuditArchiveOfflineVerificationAndCustodyDiff.verifyInvestigationAuditArchive
+      digestOf archive surface
+    let sealRes := ChainedAuditArchiveSealAndAuditorQuorum.appendAuditArchiveSeal
+      sealDigestOf
+      ([] : List (ChainedAuditArchiveSealAndAuditorQuorum.AuditArchiveSealEntry SId DId))
+      sealId none report surface sealedAt
+    let entry : ChainedAuditArchiveSealAndAuditorQuorum.AuditArchiveSealEntry SId DId :=
+      { sealId := sealId
+        seqIndex := 0
+        prevSealDigest := none
+        sealDigest := sealDigestOf none surface
+        surface := surface
+        custodyTransition := none
+        sealedAt := sealedAt
+        authority := CompetingHypothesesBranchMatrixAndLineage.zeroAuthorityReceipt }
+    let a1 : ChainedAuditArchiveSealAndAuditorQuorum.IndependentAuditorAttestation AttId AudId DId :=
+      { attestationId := attId1
+        auditorId := aud1
+        auditorRole := .signedAttestation
+        verifiedSealDigest := entry.sealDigest
+        verifiedArchiveDigest := surface.claimedArchiveDigest
+        verifiedEnvelopeDigest := surface.envelopeDigest
+        clockDomain := targetClockDomain
+        signedAt := signedAt1 }
+    let a2 : ChainedAuditArchiveSealAndAuditorQuorum.IndependentAuditorAttestation AttId AudId DId :=
+      { attestationId := attId2
+        auditorId := aud2
+        auditorRole := .signedAttestation
+        verifiedSealDigest := entry.sealDigest
+        verifiedArchiveDigest := surface.claimedArchiveDigest
+        verifiedEnvelopeDigest := surface.envelopeDigest
+        clockDomain := targetClockDomain
+        signedAt := signedAt2 }
+    let quorum := ChainedAuditArchiveSealAndAuditorQuorum.evaluateAuditorQuorum
+      entry targetClockDomain 2 [a1, a2]
+    let sybil := ChainedAuditArchiveSealAndAuditorQuorum.evaluateAuditorQuorum
+      entry targetClockDomain 2 [a1, a1]
+    sealRes.status = .sealedAppended ∧
+    sealRes.rejectReasons = [] ∧
+    sealRes.ledgerAfterCount = 1 ∧
+    ChainedAuditArchiveSealAndAuditorQuorum.verifyAuditSealChain sealDigestOf sealRes.ledger = true ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative sealRes.authority ∧
+    sealRes.actionAuthorized = false ∧
+    sealRes.followUpAutoAuthorized = false ∧
+    sealRes.retroactiveHypothesisAuthenticated = false ∧
+    sealRes.runtimeExecuted = false ∧
+    sealRes.walMutated = false ∧
+    quorum.status = .quorumReached ∧
+    quorum.distinctValidAuditorCount = 2 ∧
+    quorum.hardRejectReasons = [] ∧
+    sybil.status ≠ .quorumReached ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative quorum.authority ∧
+    quorum.actionAuthorized = false ∧
+    quorum.followUpAutoAuthorized = false ∧
+    quorum.retroactiveHypothesisAuthenticated = false ∧
+    quorum.runtimeExecuted = false ∧
+    quorum.walMutated = false ∧
+    (ContextGovernanceBoundary.GovernanceExecutionAuthority → False) := by
+  intro archive surface report sealRes entry a1 a2 quorum sybil
+  rcases ChainedAuditArchiveSealAndAuditorQuorum.chained_audit_archive_seal_and_auditor_quorum_soundness
+      digestOf sealDigestOf basePacket renderZone2 baseWalSnapshot forkName envelopeDigest
+      verdictStatus ticketDigest approvalTime expiresAt auditTime revocations redemptions
+      sealOf queryVerify mutsVerify nodes fuel claimsExhaustive costOf pairCountOf
+      drillDownIdsVerify branches hypotheses redemption verificationTime
+      hasUnresolvedPostConflict sealId sealedAt targetClockDomain attId1 attId2 aud1 aud2
+      signedAt1 signedAt2 hDistinctAud with
+    ⟨hSSt, hSReas, hSCnt, hSChain, hSNA, hSAct, hSFol, hSRet, hSEx, hSWal,
+     hQSt, hQCnt, hQReas, hSyb, hQNA, hQAct, hQFol, hQRet, hQEx, hQWal⟩
+  exact ⟨hSSt, hSReas, hSCnt, hSChain, hSNA, hSAct, hSFol, hSRet, hSEx, hSWal,
+         hQSt, hQCnt, hQReas, hSyb, hQNA, hQAct, hQFol, hQRet, hQEx, hQWal,
          assurance_carries_zero_authority⟩
 
 end EndToEndContextGovernanceClosure
