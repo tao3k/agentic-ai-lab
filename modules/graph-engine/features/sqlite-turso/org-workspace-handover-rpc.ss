@@ -30,6 +30,10 @@
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-audit-seal-quorum
                  verify-audit-seal-chain
                  evaluate-auditor-quorum)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-audit-certificate
+                 export-audit-quorum-certificate
+                 verify-audit-quorum-certificate-offline
+                 evaluate-federated-audit-portfolio)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-journal-projection
                  +default-hypothesis-bitemporal-clock-domain+)
         "org-workspace-session-ops.ss"
@@ -45,6 +49,8 @@
         decode-json-ticket-revocation-request
         decode-json-claimed-audit-archive-surface
         decode-json-independent-auditor-attestation
+        decode-json-audit-archive-seal-entry
+        decode-json-audit-quorum-certificate
         handover-envelope->json-table
         external-handoff-verdict->json-table
         ticket-redemption-result->json-table
@@ -55,6 +61,9 @@
         audit-archive-custody-diff->json-table
         audit-seal-append-result->json-table
         auditor-quorum-verdict->json-table
+        audit-quorum-certificate->json-table
+        audit-certificate-verification-report->json-table
+        federated-audit-portfolio-report->json-table
         WorkspaceBuildHandoverRpc.
         WorkspaceEvaluateApprovalRpc.
         WorkspaceRedeemHandoffRpc.
@@ -66,6 +75,10 @@
         WorkspaceSealAuditArchiveRpc.
         WorkspaceRecordAuditorAttestationRpc.
         WorkspaceEvaluateAuditorQuorumRpc.
+        WorkspaceExportAuditCertificateRpc.
+        WorkspaceVerifyAuditCertificateRpc.
+        WorkspaceEvaluateFederatedAuditPortfolioRpc.
+        +workspace-handover-rpc-commands+
         workspace-build-handover-envelope-from-json
         workspace-evaluate-handover-approval-from-json
         workspace-redeem-handoff-receipt-from-json
@@ -77,6 +90,9 @@
         workspace-seal-audit-archive-from-json
         workspace-record-auditor-attestation-from-json
         workspace-evaluate-auditor-quorum-from-json
+        workspace-export-audit-certificate-from-json
+        workspace-verify-audit-certificate-from-json
+        workspace-evaluate-federated-audit-portfolio-from-json
         dispatch-workspace-handover-rpc)
 
 (def (handover-envelope->json-table env)
@@ -108,6 +124,15 @@
 
 (def (auditor-quorum-verdict->json-table verdict)
   (object->json-table verdict))
+
+(def (audit-quorum-certificate->json-table cert)
+  (object->json-table cert))
+
+(def (audit-certificate-verification-report->json-table report)
+  (object->json-table report))
+
+(def (federated-audit-portfolio-report->json-table report)
+  (object->json-table report))
 
 (def WorkspaceBuildHandoverRpc.
   (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
@@ -491,6 +516,107 @@
           (hash-put! jtbl "seal_chain_length" (.ref cver 'entry-count))
           (values verdict jtbl (encode-host-json jtbl))))))
 
+;;; Strictly READ-ONLY WAL export of a portable content-addressed audit quorum
+;;; certificate bundle (Slice 89, zero WAL writes).
+(def WorkspaceExportAuditCertificateRpc.
+  (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
+      command-name: "workspace-export-audit-certificate"
+      handle:
+      (lambda (_workspace-root entry-path journal req _session-cache)
+        (unless (hash-table? req)
+          (error "workspace-export-audit-certificate request must be a JSON object" req))
+        (let* ((cert-id (json-opt-string-trim req "certificate_id" ""))
+               (ws-id (json-opt-string-trim req "workspace_id" ""))
+               (target-seal-dig (json-opt-string-trim req "target_seal_digest" ""))
+               (target-clock (json-opt-string-trim
+                              req "target_clock_domain"
+                              +default-hypothesis-bitemporal-clock-domain+))
+               (required-quorum (json-opt-nonneg-int req "required_quorum" 2))
+               (exported-at (json-opt-nonneg-int req "exported_at" 0))
+               (seals (if journal
+                        (load-journal-entry-audit-archive-seals journal entry-path)
+                        '()))
+               (resolved-target-dig
+                (cond
+                 ((non-empty-text? target-seal-dig) target-seal-dig)
+                 ((pair? seals) (.ref (car (reverse seals)) 'seal-digest))
+                 (else
+                  (error "workspace-export-audit-certificate requires sealed archive entry"))))
+               (j-atts (if journal
+                         (load-journal-entry-auditor-attestations journal entry-path)
+                         '()))
+               (extra-atts ((.ref self 'decode-array)
+                            req "extra_attestations"
+                            decode-json-independent-auditor-attestation))
+               (all-atts (append j-atts extra-atts))
+               (cert (export-audit-quorum-certificate
+                      (if (non-empty-text? cert-id) cert-id "cert-default")
+                      (if (non-empty-text? ws-id) ws-id entry-path)
+                      resolved-target-dig
+                      target-clock
+                      required-quorum
+                      seals
+                      all-atts
+                      exported-at))
+               (jtbl (object->json-table cert)))
+          (hash-put! jtbl "ok" #t)
+          (hash-put! jtbl "command" (.ref self 'command-name))
+          (hash-put! jtbl "seal_chain_length" (length seals))
+          (hash-put! jtbl "persisted_attestation_count" (length j-atts))
+          (values cert jtbl (encode-host-json jtbl))))))
+
+;;; 100% ZERO-WAL OFFLINE portable audit quorum certificate verifier (Slice 89).
+;;; Never opens any SQLite WAL handle; recomputes digest, seal chain, target
+;;; membership, and independent auditor quorum strictly from the wire bundle.
+(def WorkspaceVerifyAuditCertificateRpc.
+  (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
+      command-name: "workspace-verify-audit-certificate"
+      handle:
+      (lambda (_workspace-root _entry-path _journal req _session-cache)
+        (unless (hash-table? req)
+          (error "workspace-verify-audit-certificate request must be a JSON object" req))
+        (unless (hash-key? req "certificate")
+          (error "workspace-verify-audit-certificate requires JSON object field: certificate"))
+        (let* ((cert (decode-json-audit-quorum-certificate (hash-ref req "certificate")))
+               (rep (verify-audit-quorum-certificate-offline cert))
+               (jtbl (object->json-table rep)))
+          (hash-put! jtbl "ok" #t)
+          (hash-put! jtbl "command" (.ref self 'command-name))
+          (hash-put! jtbl "offline_zero_wal" #t)
+          (values rep jtbl (encode-host-json jtbl))))
+      dispatch:
+      (lambda (req _session-cache)
+        (let-values (((_res jtbl _jstr)
+                      ((.ref self 'handle) "" "" #f req #f)))
+          jtbl))))
+
+;;; 100% ZERO-WAL OFFLINE federated cross-workspace audit certificate portfolio
+;;; aggregator (Slice 89). Never opens any SQLite WAL handle.
+(def WorkspaceEvaluateFederatedAuditPortfolioRpc.
+  (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
+      command-name: "workspace-evaluate-federated-audit-portfolio"
+      handle:
+      (lambda (_workspace-root _entry-path _journal req _session-cache)
+        (unless (hash-table? req)
+          (error "workspace-evaluate-federated-audit-portfolio request must be a JSON object" req))
+        (let* ((expected-clock (json-opt-string-trim
+                                req "expected_clock_domain"
+                                +default-hypothesis-bitemporal-clock-domain+))
+               (certs ((.ref self 'decode-array)
+                       req "certificates"
+                       decode-json-audit-quorum-certificate))
+               (port (evaluate-federated-audit-portfolio expected-clock certs))
+               (jtbl (object->json-table port)))
+          (hash-put! jtbl "ok" #t)
+          (hash-put! jtbl "command" (.ref self 'command-name))
+          (hash-put! jtbl "offline_zero_wal" #t)
+          (values port jtbl (encode-host-json jtbl))))
+      dispatch:
+      (lambda (req _session-cache)
+        (let-values (((_res jtbl _jstr)
+                      ((.ref self 'handle) "" "" #f req #f)))
+          jtbl))))
+
 (def (workspace-build-handover-envelope-from-json
       workspace-root entry-path journal req
       session-cache: (session-cache #f))
@@ -554,30 +680,42 @@
   ((.ref WorkspaceEvaluateAuditorQuorumRpc. 'handle)
    workspace-root entry-path journal req session-cache))
 
+(def (workspace-export-audit-certificate-from-json
+      workspace-root entry-path journal req
+      session-cache: (session-cache #f))
+  ((.ref WorkspaceExportAuditCertificateRpc. 'handle)
+   workspace-root entry-path journal req session-cache))
+
+(def (workspace-verify-audit-certificate-from-json req)
+  ((.ref WorkspaceVerifyAuditCertificateRpc. 'handle) "" "" #f req #f))
+
+(def (workspace-evaluate-federated-audit-portfolio-from-json req)
+  ((.ref WorkspaceEvaluateFederatedAuditPortfolioRpc. 'handle) "" "" #f req #f))
+
+(def +workspace-handover-rpc-handlers+
+  (list (cons "workspace-build-handover-envelope" WorkspaceBuildHandoverRpc.)
+        (cons "workspace-evaluate-handover-approval" WorkspaceEvaluateApprovalRpc.)
+        (cons "workspace-redeem-handoff-receipt" WorkspaceRedeemHandoffRpc.)
+        (cons "workspace-verify-post-execution" WorkspaceVerifyPostExecutionRpc.)
+        (cons "workspace-revoke-handoff-ticket" WorkspaceRevokeHandoffRpc.)
+        (cons "workspace-export-audit-archive" WorkspaceExportAuditArchiveRpc.)
+        (cons "workspace-verify-audit-archive" WorkspaceVerifyAuditArchiveRpc.)
+        (cons "workspace-diff-audit-archives" WorkspaceDiffAuditArchivesRpc.)
+        (cons "workspace-seal-audit-archive" WorkspaceSealAuditArchiveRpc.)
+        (cons "workspace-record-auditor-attestation" WorkspaceRecordAuditorAttestationRpc.)
+        (cons "workspace-evaluate-auditor-quorum" WorkspaceEvaluateAuditorQuorumRpc.)
+        (cons "workspace-export-audit-certificate" WorkspaceExportAuditCertificateRpc.)
+        (cons "workspace-verify-audit-certificate" WorkspaceVerifyAuditCertificateRpc.)
+        (cons "workspace-evaluate-federated-audit-portfolio"
+              WorkspaceEvaluateFederatedAuditPortfolioRpc.)))
+
+(def +workspace-handover-rpc-commands+
+  (map car +workspace-handover-rpc-handlers+))
+
 (def (dispatch-workspace-handover-rpc
       cmd req
       session-cache: (session-cache #f))
-  (cond
-   ((equal? cmd "workspace-build-handover-envelope")
-    ((.ref WorkspaceBuildHandoverRpc. 'dispatch) req session-cache))
-   ((equal? cmd "workspace-evaluate-handover-approval")
-    ((.ref WorkspaceEvaluateApprovalRpc. 'dispatch) req session-cache))
-   ((equal? cmd "workspace-redeem-handoff-receipt")
-    ((.ref WorkspaceRedeemHandoffRpc. 'dispatch) req session-cache))
-   ((equal? cmd "workspace-verify-post-execution")
-    ((.ref WorkspaceVerifyPostExecutionRpc. 'dispatch) req session-cache))
-   ((equal? cmd "workspace-revoke-handoff-ticket")
-    ((.ref WorkspaceRevokeHandoffRpc. 'dispatch) req session-cache))
-   ((equal? cmd "workspace-export-audit-archive")
-    ((.ref WorkspaceExportAuditArchiveRpc. 'dispatch) req session-cache))
-   ((equal? cmd "workspace-verify-audit-archive")
-    ((.ref WorkspaceVerifyAuditArchiveRpc. 'dispatch) req session-cache))
-   ((equal? cmd "workspace-diff-audit-archives")
-    ((.ref WorkspaceDiffAuditArchivesRpc. 'dispatch) req session-cache))
-   ((equal? cmd "workspace-seal-audit-archive")
-    ((.ref WorkspaceSealAuditArchiveRpc. 'dispatch) req session-cache))
-   ((equal? cmd "workspace-record-auditor-attestation")
-    ((.ref WorkspaceRecordAuditorAttestationRpc. 'dispatch) req session-cache))
-   ((equal? cmd "workspace-evaluate-auditor-quorum")
-    ((.ref WorkspaceEvaluateAuditorQuorumRpc. 'dispatch) req session-cache))
-   (else (error "Unknown workspace handover RPC command" cmd))))
+  (let ((entry (assoc cmd +workspace-handover-rpc-handlers+)))
+    (if entry
+      ((.ref (cdr entry) 'dispatch) req session-cache)
+      (error "Unknown workspace handover RPC command" cmd))))

@@ -49,6 +49,7 @@ import «85-handoff-ticket-redemption-and-post-execution-verification-soundness�
 import «86-ticket-revocation-expiry-and-audit-archive-closure-soundness»
 import «87-audit-archive-offline-verification-and-custody-diff-soundness»
 import «88-chained-audit-archive-seal-and-auditor-quorum-soundness»
+import «89-portable-audit-quorum-certificate-and-federated-verification-soundness»
 import «47-end-to-end-context-governance-assurance-closure»
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -107,6 +108,7 @@ run_cmd do
     `TicketRevocationExpiryAndAuditArchiveClosure,
     `AuditArchiveOfflineVerificationAndCustodyDiff,
     `ChainedAuditArchiveSealAndAuditorQuorum,
+    `PortableAuditQuorumCertificateAndFederatedVerification,
     `EndToEndContextGovernanceClosure
   ]
   let mut declCount : Nat := 0

@@ -6,6 +6,7 @@
 ;;; & CLI Main (`org-workspace-rpc.ss`, Lean 4 Slices 67–74).
 
 (import (only-in :clan/poo/object .o .ref .slot? object?)
+        (only-in :clan/poo/type define-type Type. Record String Bool List)
         (only-in :std/encoding/json
                  string->json
                  make-JSONReadOptions
@@ -15,6 +16,8 @@
         (only-in :std/misc/ports read-file-string)
         (only-in :std/string/misc string-trim)
         (only-in :tao3k/yuanxu/ops/progress current-execution-progress-check)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-governance-base
+                 NonEmptyString NonNegInt JsonValue make-enum-type)
         (only-in :orgize/languages/org/modules/org-edit/func
                  make-org-section-spec
                  org-edit-set-todo
@@ -90,13 +93,59 @@
      ((fixnum? v) (fx+ v 0))
      (else (error "Invalid optional JSON integer field" key v))))))
 
-(def (json-opt-string-list tbl key)
-  (using ((tbl :~ hash-table?) (key : :string))
-    (let ((v (hash-get tbl key)))
-    (cond
-     ((not v) '())
-     ((and (list? v) (every string? v)) v)
-     (else (error "Invalid JSON string list field" key v))))))
+(define-type (WireFixnum @ Type.)
+  .element?: (lambda (x) (and (exact-integer? x) (fixnum? x)))
+  .<-json: (lambda (x)
+             (unless (and (exact-integer? x) (fixnum? x))
+               (error "Expected integer value" x))
+             (fx+ x 0)))
+
+(define-type (WirePosFixnum @ WireFixnum)
+  .element?: (lambda (x) (and (exact-integer? x) (fixnum? x) (fx>= x 1))))
+
+(def TrustRoleWireType
+  (make-enum-type '(model-proposal observed-fact user-intent)))
+
+(def NonEmptyStringListWireType
+  (.o (:: self (List NonEmptyString))
+      .element?: (lambda (xs) (and (list? xs) (pair? xs) (every (lambda (s) (and (string? s) (> (string-length (string-trim s)) 0))) xs)))))
+
+(def EvidenceFactWireContract
+  (Record
+   evidence-id: [NonEmptyString]
+   payload: [String optional: #t]
+   origin-tier: [TrustRoleWireType]
+   endorsed: [Bool optional: #t]
+   retracted: [Bool optional: #t]))
+
+(def BitemporalMutationWireContract
+  (Record
+   id: [NonEmptyString]
+   subject: [NonEmptyString]
+   valid-time: [WireFixnum]
+   knowledge-time: [WireFixnum]
+   clock-domain: [String optional: #t]))
+
+(def SetTodoEditOpWireContract
+  (Record op: [NonEmptyString] target-id: [NonEmptyString] keyword: [NonEmptyString]))
+
+(def UpsertPropertiesEditOpWireContract
+  (Record op: [NonEmptyString] target-id: [NonEmptyString] properties: [JsonValue]))
+
+(def DeletePropertiesEditOpWireContract
+  (Record op: [NonEmptyString] target-id: [NonEmptyString] keys: [NonEmptyStringListWireType]))
+
+(def SetCheckboxEditOpWireContract
+  (Record op: [NonEmptyString] target-id: [NonEmptyString] item-index: [NonNegInt] checked: [Bool]))
+
+(def AppendSectionEditOpWireContract
+  (Record
+   op: [NonEmptyString]
+   level: [WirePosFixnum]
+   title: [NonEmptyString]
+   todo: [JsonValue optional: #t]
+   properties: [JsonValue optional: #t]
+   body: [String optional: #t]))
 
 ;;; Strict Fail-Closed trust-role decoder (Lean 4 Slice 67 Section 1).
 ;;; Unknown roles NEVER silently default to any authority tier!
@@ -108,23 +157,17 @@
    (else (error "Unknown trust role in Org-Context JSON request" raw))))
 
 (def (decode-json-evidence-fact obj)
-  (unless (hash-table? obj)
-    (error "Evidence entry must be a JSON object" obj))
-  (let* ((eid (json-req-string obj "evidence_id"))
-         (payload (json-opt-string obj "payload" "verified-evidence"))
-         (tier (decode-json-trust-role (hash-get obj "origin_tier")))
-         (end-raw (hash-get obj "endorsed"))
-         (endorsed? (cond ((not (hash-key? obj "endorsed")) #t)
-                          ((boolean? end-raw) end-raw)
-                          (else (error "Evidence endorsed field must be boolean" end-raw))))
-         (ret-raw (hash-get obj "retracted"))
-         (retracted? (cond ((not (hash-key? obj "retracted")) #f)
-                           ((boolean? ret-raw) ret-raw)
-                           (else (error "Evidence retracted field must be boolean" ret-raw)))))
-    (make-evidence-fact eid payload
-                        origin-tier: tier
-                        endorsed?: endorsed?
-                        retracted?: retracted?)))
+  (let ((rec (decode-json-proto-into
+              EvidenceFactWireContract
+              (.o payload: "verified-evidence" endorsed: #t retracted: #f)
+              obj
+              source: "evidence_fact"
+              strip-transport?: #f)))
+    (make-evidence-fact (.ref rec 'evidence-id)
+                        (.ref rec 'payload)
+                        origin-tier: (.ref rec 'origin-tier)
+                        endorsed?: (.ref rec 'endorsed)
+                        retracted?: (.ref rec 'retracted))))
 
 (def (decode-json-properties-alist obj) => :list
   (unless (hash-table? obj)
@@ -138,44 +181,45 @@
      obj)
     (list-sort (lambda (a b) (string<? (car a) (car b))) pairs)))
 
-;;; Strict Fail-Closed Orgize `org-edit-op?` decoder (Lean 4 Slice 67 Section 1).
+;;; Strict Fail-Closed Orgize `org-edit-op?` decoder via Core `json-proto` (Slice 67).
 (def (decode-json-org-edit-op obj)
   (unless (hash-table? obj)
     (error "Org edit op must be a JSON object" obj))
   (let ((op (json-req-string obj "op")))
     (cond
      ((equal? op "set-todo")
-      (org-edit-set-todo (json-req-string obj "target_id")
-                         (json-req-string obj "keyword")))
+      (let ((rec (decode-json-proto-into SetTodoEditOpWireContract (.o) obj
+                                         source: "org_edit_op.set_todo" strip-transport?: #f)))
+        (org-edit-set-todo (.ref rec 'target-id) (.ref rec 'keyword))))
      ((equal? op "upsert-properties")
-      (org-edit-upsert-properties (json-req-string obj "target_id")
-                                  (decode-json-properties-alist (hash-get obj "properties"))
-                                  #f))
+      (let ((rec (decode-json-proto-into UpsertPropertiesEditOpWireContract (.o) obj
+                                         source: "org_edit_op.upsert_properties" strip-transport?: #f)))
+        (org-edit-upsert-properties (.ref rec 'target-id)
+                                    (decode-json-properties-alist (.ref rec 'properties))
+                                    #f)))
      ((equal? op "delete-properties")
-      (let ((ks (json-opt-string-list obj "keys")))
-        (unless (pair? ks)
-          (error "delete-properties requires non-empty keys string list"))
-        (org-edit-delete-properties (json-req-string obj "target_id") ks)))
+      (let ((rec (decode-json-proto-into DeletePropertiesEditOpWireContract (.o) obj
+                                         source: "org_edit_op.delete_properties" strip-transport?: #f)))
+        (org-edit-delete-properties (.ref rec 'target-id) (.ref rec 'keys))))
      ((equal? op "set-checkbox")
-      (let ((idx (hash-get obj "item_index"))
-            (chk (hash-get obj "checked")))
-        (unless (and (fixnum? idx) (>= idx 0) (boolean? chk))
-          (error "set-checkbox requires non-negative integer item_index and boolean checked" idx chk))
-        (org-edit-set-checkbox (json-req-string obj "target_id") idx chk)))
+      (let ((rec (decode-json-proto-into SetCheckboxEditOpWireContract (.o) obj
+                                         source: "org_edit_op.set_checkbox" strip-transport?: #f)))
+        (org-edit-set-checkbox (.ref rec 'target-id) (.ref rec 'item-index) (.ref rec 'checked))))
      ((equal? op "append-section")
-      (let* ((lvl (hash-get obj "level"))
-             (title (json-req-string obj "title"))
-             (todo-v (hash-get obj "todo"))
+      (let* ((rec (decode-json-proto-into
+                   AppendSectionEditOpWireContract
+                   (.o todo: #f properties: #f body: "")
+                   obj
+                   source: "org_edit_op.append_section" strip-transport?: #f))
+             (todo-v (.ref rec 'todo))
              (todo (cond ((not todo-v) #f)
                          ((string? todo-v) todo-v)
                          (else (error "append-section todo must be string or null" todo-v))))
-             (props-v (hash-get obj "properties"))
-             (props (if props-v (decode-json-properties-alist props-v) '()))
-             (body (json-opt-string obj "body" "")))
-        (unless (and (fixnum? lvl) (>= lvl 1))
-          (error "append-section level must be positive integer" lvl))
+             (props-v (.ref rec 'properties))
+             (props (if props-v (decode-json-properties-alist props-v) '())))
         (org-edit-append-section
-         (make-org-section-spec lvl title todo: todo properties: props body: body))))
+         (make-org-section-spec (.ref rec 'level) (.ref rec 'title)
+                                todo: todo properties: props body: (.ref rec 'body)))))
      (else
       (error "Unknown org-edit JSON op rejected fail-closed" op)))))
 
@@ -262,16 +306,16 @@
      ((not raw) '())
      ((list? raw)
       (map (lambda (obj)
-             (unless (hash-table? obj)
-               (error "bitemporal_mutations entry must be a JSON object" obj))
-             (let* ((mid (json-req-string obj "id"))
-                    (subj (json-req-string obj "subject"))
-                    (vt (hash-get obj "valid_time"))
-                    (kt (hash-get obj "knowledge_time"))
-                    (dom (json-opt-string obj "clock_domain" +default-org-bitemporal-clock-domain+)))
-               (unless (and (fixnum? vt) (fixnum? kt))
-                 (error "bitemporal_mutations entry requires integer valid_time and knowledge_time" mid vt kt))
-               (make-org-bitemporal-mutation mid subj (fx+ vt 0) (fx+ kt 0) clock-domain: dom)))
+             (let ((rec (decode-json-proto-into
+                         BitemporalMutationWireContract
+                         (.o clock-domain: +default-org-bitemporal-clock-domain+)
+                         obj
+                         source: "bitemporal_mutation"
+                         strip-transport?: #f)))
+               (make-org-bitemporal-mutation
+                (.ref rec 'id) (.ref rec 'subject)
+                (.ref rec 'valid-time) (.ref rec 'knowledge-time)
+                clock-domain: (.ref rec 'clock-domain))))
            raw))
      (else (error "JSON bitemporal_mutations field must be a list" raw))))))
 
@@ -320,124 +364,92 @@
       (error "Org-Context JSON payload must be a JSON object"))
     parsed)))
 
+(def (with-cli-journal-actor db-path task-id wt epoch entry thunk)
+  (let ((actor (make-cli-host-actor task-id wt epoch))
+        (j (durable-trunk-open db-path)))
+    (let-values (((cedar nono) (make-cli-cedar-and-nono task-id entry)))
+      (try
+       (let ((res (thunk j actor cedar nono)))
+         (values (if (.ref res 'ok?) 0 2) (.ref res 'json-output)))
+       (finally (durable-trunk-close! j))))))
+
 (def (dispatch-json-mutation-request
-      cmd
-      ws
-      entry
-      db-path
-      req
+      cmd ws entry db-path req
       session-cache: (session-cache #f))
   (cond
    ((equal? cmd "project-and-commit")
-    (let* ((task-id (json-opt-string req "task_id" "cli-project-actor"))
-           (wt (json-opt-string req "worktree" "wt/cli"))
-           (epoch (json-opt-fixnum req "fencing_epoch" 1))
-           (cut-v (json-opt-fixnum req "cut" 1))
-           (role (decode-json-trust-role (json-opt-string req "proposer_role" "observed-fact")))
-           (ev (decode-json-evidence-list req))
-           (sigs (map string->symbol (json-opt-string-list req "case_signals")))
-           (focus (json-opt-string-list req "focus_property_ids"))
-           (lmode (decode-json-ledger-mode req))
-           (qvt (decode-json-opt-fixnum req "valid_time"))
-           (qkt (decode-json-opt-fixnum req "knowledge_time"))
-           (bt-muts (decode-json-bitemporal-mutations req))
-           (actor (make-cli-host-actor task-id wt epoch))
-           (j (durable-trunk-open db-path)))
-      (let-values (((cedar nono) (make-cli-cedar-and-nono task-id entry)))
-        (try
-         (let ((res (org-workspace-host-command
-                     'project-and-commit ws entry
-                     journal: j actor: actor
-                     cedar-handoff: cedar sandbox-admission: nono
-                     evidence: ev case-signals: sigs focus-property-ids: focus
-                     proposer-role: role cut: cut-v
-                     ledger-mode: lmode
-                     query-valid-time: qvt
-                     query-knowledge-time: qkt
-                     bitemporal-mutations: bt-muts
-                     session-cache: session-cache)))
-           (values (if (.ref res 'ok?) 0 2) (.ref res 'json-output)))
-         (finally
-          (durable-trunk-close! j))))))
+    (with-cli-journal-actor
+     db-path
+     (json-opt-string req "task_id" "cli-project-actor")
+     (json-opt-string req "worktree" "wt/cli")
+     (json-opt-fixnum req "fencing_epoch" 1)
+     entry
+     (lambda (j actor cedar nono)
+       (org-workspace-host-command
+        'project-and-commit ws entry
+        journal: j actor: actor cedar-handoff: cedar sandbox-admission: nono
+        evidence: (decode-json-evidence-list req)
+        case-signals: (map string->symbol (json-opt-string-list req "case_signals"))
+        focus-property-ids: (json-opt-string-list req "focus_property_ids")
+        proposer-role: (decode-json-trust-role (json-opt-string req "proposer_role" "observed-fact"))
+        cut: (json-opt-fixnum req "cut" 1)
+        ledger-mode: (decode-json-ledger-mode req)
+        query-valid-time: (decode-json-opt-fixnum req "valid_time")
+        query-knowledge-time: (decode-json-opt-fixnum req "knowledge_time")
+        bitemporal-mutations: (decode-json-bitemporal-mutations req)
+        session-cache: session-cache))))
    ((equal? cmd "apply-edits")
-    (let* ((task-id (json-opt-string req "task_id" "cli-edit-actor"))
-           (wt (json-opt-string req "worktree" "wt/cli"))
-           (epoch (json-opt-fixnum req "fencing_epoch" 1))
-           (cut-v (json-opt-fixnum req "cut" 1))
-           (role (decode-json-trust-role (json-opt-string req "proposer_role" "model-proposal")))
-           (ev (decode-json-evidence-list req))
-           (ops (decode-json-edit-ops-list req))
-           (sigs (map string->symbol (json-opt-string-list req "case_signals")))
-           (focus (json-opt-string-list req "focus_property_ids"))
-           (actor (make-cli-host-actor task-id wt epoch))
-           (j (durable-trunk-open db-path)))
-      (let-values (((cedar nono) (make-cli-cedar-and-nono task-id entry)))
-        (try
-         (let ((res (org-workspace-host-command
-                     'apply-edits ws entry
-                     journal: j actor: actor
-                     cedar-handoff: cedar sandbox-admission: nono
-                     evidence: ev case-signals: sigs focus-property-ids: focus
-                     proposer-role: role cut: cut-v edit-ops: ops
-                     session-cache: session-cache)))
-           (values (if (.ref res 'ok?) 0 2) (.ref res 'json-output)))
-         (finally
-          (durable-trunk-close! j))))))
+    (with-cli-journal-actor
+     db-path
+     (json-opt-string req "task_id" "cli-edit-actor")
+     (json-opt-string req "worktree" "wt/cli")
+     (json-opt-fixnum req "fencing_epoch" 1)
+     entry
+     (lambda (j actor cedar nono)
+       (org-workspace-host-command
+        'apply-edits ws entry
+        journal: j actor: actor cedar-handoff: cedar sandbox-admission: nono
+        evidence: (decode-json-evidence-list req)
+        case-signals: (map string->symbol (json-opt-string-list req "case_signals"))
+        focus-property-ids: (json-opt-string-list req "focus_property_ids")
+        proposer-role: (decode-json-trust-role (json-opt-string req "proposer_role" "model-proposal"))
+        cut: (json-opt-fixnum req "cut" 1)
+        edit-ops: (decode-json-edit-ops-list req)
+        session-cache: session-cache))))
    ((equal? cmd "claim")
-    (let* ((node-id (json-req-string req "node_id"))
-           (actor-id (json-req-string req "actor_id"))
-           (task-id (json-opt-string req "task_id" actor-id))
-           (wt (json-opt-string req "worktree" "wt/cli"))
-           (lease-epoch (json-opt-fixnum req "lease_epoch" 1))
-           (now-v (json-opt-fixnum req "now" 0))
-           (ttl-v (json-opt-fixnum req "ttl" 120))
-           (role (decode-json-trust-role (json-opt-string req "proposer_role" "observed-fact")))
-           (actor (make-cli-host-actor task-id wt 1))
-           (j (durable-trunk-open db-path)))
-      (let-values (((cedar nono) (make-cli-cedar-and-nono task-id entry)))
-        (try
-         (let ((res (org-workspace-host-command
-                     'claim ws entry
-                     journal: j actor: actor
-                     node-id: node-id actor-id: actor-id worktree: wt
-                     lease-epoch: lease-epoch now: now-v ttl: ttl-v
-                     proposer-role: role
-                     cedar-handoff: cedar sandbox-admission: nono
-                     session-cache: session-cache)))
-           (values (if (.ref res 'ok?) 0 2) (.ref res 'json-output)))
-         (finally
-          (durable-trunk-close! j))))))
+    (let* ((actor-id (json-req-string req "actor_id"))
+           (wt (json-opt-string req "worktree" "wt/cli")))
+      (with-cli-journal-actor
+       db-path (json-opt-string req "task_id" actor-id) wt 1 entry
+       (lambda (j actor cedar nono)
+         (org-workspace-host-command
+          'claim ws entry
+          journal: j actor: actor
+          node-id: (json-req-string req "node_id") actor-id: actor-id worktree: wt
+          lease-epoch: (json-opt-fixnum req "lease_epoch" 1)
+          now: (json-opt-fixnum req "now" 0) ttl: (json-opt-fixnum req "ttl" 120)
+          proposer-role: (decode-json-trust-role (json-opt-string req "proposer_role" "observed-fact"))
+          cedar-handoff: cedar sandbox-admission: nono
+          session-cache: session-cache)))))
    ((equal? cmd "handover")
-    (let* ((node-id (json-req-string req "node_id"))
-           (from-id (json-req-string req "from_actor_id"))
-           (next-id (json-req-string req "next_actor_id"))
-           (task-id (json-opt-string req "task_id" from-id))
-           (wt (json-opt-string req "worktree" "wt/cli"))
-           (lease-epoch (json-opt-fixnum req "lease_epoch" 2))
-           (custody (json-opt-string req "custody_oid" "custody:transfer"))
-           (now-v (json-opt-fixnum req "now" 0))
-           (ttl-v (json-opt-fixnum req "ttl" 120))
-           (role (decode-json-trust-role (json-opt-string req "proposer_role" "observed-fact")))
-           (actor (make-cli-host-actor task-id wt 1))
-           (j (durable-trunk-open db-path)))
-      (let-values (((cedar nono) (make-cli-cedar-and-nono task-id entry)))
-        (try
-         (let ((res (org-workspace-host-command
-                     'handover ws entry
-                     journal: j actor: actor
-                     node-id: node-id from-actor-id: from-id next-actor-id: next-id
-                     worktree: wt lease-epoch: lease-epoch custody-oid: custody
-                     now: now-v ttl: ttl-v proposer-role: role
-                     cedar-handoff: cedar sandbox-admission: nono
-                     session-cache: session-cache)))
-           (values (if (.ref res 'ok?) 0 2) (.ref res 'json-output)))
-         (finally
-          (durable-trunk-close! j))))))
+    (let* ((from-id (json-req-string req "from_actor_id"))
+           (wt (json-opt-string req "worktree" "wt/cli")))
+      (with-cli-journal-actor
+       db-path (json-opt-string req "task_id" from-id) wt 1 entry
+       (lambda (j actor cedar nono)
+         (org-workspace-host-command
+          'handover ws entry
+          journal: j actor: actor
+          node-id: (json-req-string req "node_id")
+          from-actor-id: from-id next-actor-id: (json-req-string req "next_actor_id")
+          worktree: wt lease-epoch: (json-opt-fixnum req "lease_epoch" 2)
+          custody-oid: (json-opt-string req "custody_oid" "custody:transfer")
+          now: (json-opt-fixnum req "now" 0) ttl: (json-opt-fixnum req "ttl" 120)
+          proposer-role: (decode-json-trust-role (json-opt-string req "proposer_role" "observed-fact"))
+          cedar-handoff: cedar sandbox-admission: nono
+          session-cache: session-cache)))))
    ((equal? cmd "fleet-rebase")
     (let* ((coord-id (json-opt-string req "coordinator_id" "cli-fleet-coord"))
-           (now-v (json-opt-fixnum req "now" 0))
-           (max-role (decode-json-trust-role (json-opt-string req "max_proposer_role" "observed-fact")))
-           (ev (decode-json-evidence-list req))
            (raw-props (hash-get req "proposals"))
            (_ (unless (list? raw-props)
                 (error "fleet-rebase requires JSON proposals array" raw-props)))
@@ -445,37 +457,30 @@
             (map (lambda (pobj)
                    (unless (hash-table? pobj)
                      (error "Fleet proposal must be a JSON object" pobj))
-                   (let* ((aid (json-req-string pobj "actor_id"))
-                          (tid (json-req-string pobj "task_id"))
+                   (let* ((tid (json-req-string pobj "task_id"))
                           (wt (json-opt-string pobj "worktree" "wt/worker"))
                           (ep (json-opt-fixnum pobj "fencing_epoch" 1))
-                          (bdig (json-req-string pobj "base_doc_digest"))
-                          (blayer (hash-get pobj "base_layer_digest"))
-                          (prole (decode-json-trust-role (json-opt-string pobj "proposer_role" "observed-fact")))
-                          (ops (decode-json-edit-ops-list pobj))
-                          (prop (make-org-worktree-writeback-proposal
-                                 aid tid wt ep entry bdig ops
-                                 proposer-role: prole
-                                 base-layer-digest: (and (string? blayer) blayer)))
-                          (live-a (make-cli-host-actor tid wt ep)))
-                     (cons prop live-a)))
-                 raw-props))
-           (props (map car decoded-pairs))
-           (live-actors (map cdr decoded-pairs))
-           (coord (make-cli-host-actor coord-id "wt/coord" 1))
-           (j (durable-trunk-open db-path)))
-      (let-values (((cedar nono) (make-cli-cedar-and-nono coord-id entry)))
-        (try
-         (let ((res (org-workspace-host-command
-                     'fleet-rebase-and-commit ws entry
-                     journal: j actor: coord
-                     proposals: props live-actors: live-actors
-                     evidence: ev now: now-v proposer-role: max-role
-                     cedar-handoff: cedar sandbox-admission: nono
-                     session-cache: session-cache)))
-           (values (if (.ref res 'ok?) 0 2) (.ref res 'json-output)))
-         (finally
-          (durable-trunk-close! j))))))
+                          (blayer (hash-get pobj "base_layer_digest")))
+                     (cons (make-org-worktree-writeback-proposal
+                            (json-req-string pobj "actor_id") tid wt ep entry
+                            (json-req-string pobj "base_doc_digest")
+                            (decode-json-edit-ops-list pobj)
+                            proposer-role: (decode-json-trust-role (json-opt-string pobj "proposer_role" "observed-fact"))
+                            base-layer-digest: (and (string? blayer) blayer))
+                           (make-cli-host-actor tid wt ep))))
+                 raw-props)))
+      (with-cli-journal-actor
+       db-path coord-id "wt/coord" 1 entry
+       (lambda (j coord cedar nono)
+         (org-workspace-host-command
+          'fleet-rebase-and-commit ws entry
+          journal: j actor: coord
+          proposals: (map car decoded-pairs) live-actors: (map cdr decoded-pairs)
+          evidence: (decode-json-evidence-list req)
+          now: (json-opt-fixnum req "now" 0)
+          proposer-role: (decode-json-trust-role (json-opt-string req "max_proposer_role" "observed-fact"))
+          cedar-handoff: cedar sandbox-admission: nono
+          session-cache: session-cache)))))
    (else
     (error "Unsupported JSON mutation command" cmd))))
 
@@ -812,17 +817,7 @@
            (let ((jtbl (dispatch-workspace-decision-tree-cursor-rpc
                         req session-cache: session-cache)))
              (values #f (encode-rpc-frame req-id cmd 0 #t jtbl))))
-          ((member cmd '("workspace-build-handover-envelope"
-                         "workspace-evaluate-handover-approval"
-                         "workspace-redeem-handoff-receipt"
-                         "workspace-verify-post-execution"
-                         "workspace-revoke-handoff-ticket"
-                         "workspace-export-audit-archive"
-                         "workspace-verify-audit-archive"
-                         "workspace-diff-audit-archives"
-                         "workspace-seal-audit-archive"
-                         "workspace-record-auditor-attestation"
-                         "workspace-evaluate-auditor-quorum"))
+          ((member cmd +workspace-handover-rpc-commands+)
            (let ((jtbl (dispatch-workspace-handover-rpc
                         cmd req session-cache: session-cache)))
              (values #f (encode-rpc-frame req-id cmd 0 #t jtbl))))

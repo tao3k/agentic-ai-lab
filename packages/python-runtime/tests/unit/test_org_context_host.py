@@ -4863,6 +4863,222 @@ def test_stage29_chained_audit_seal_and_auditor_quorum(
         assert q_esc.action_authorized is False
 
 
+def test_stage30_portable_audit_certificate_and_federated_verification(
+    tmp_path: Path,
+) -> None:
+    """Stage 30 / Lean 4 Slice 89 end-to-end Python API test:
+    read-only WAL certificate export -> 100% zero-WAL offline certificate verification
+    -> adversarial tamper/forgery/escalation rejections -> 2-workspace federated portfolio."""
+    from agentic_ai_lab_runtime.graph_engine import (
+        OrgAuditCertificateVerificationReport,
+        OrgAuditQuorumCertificate,
+        OrgFederatedAuditPortfolioReport,
+        OrgIndependentAuditorAttestationSpec,
+    )
+
+    ev_nodes = (
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-1", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-2", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-3", strong=True, fresh=True),
+    )
+    seals = (
+        OrgEvidenceBitemporalSealSpec("ev-1", "ev-1", 100, 100),
+        OrgEvidenceBitemporalSealSpec("ev-2", "ev-2", 100, 100),
+        OrgEvidenceBitemporalSealSpec("ev-3", "ev-3", 100, 100),
+    )
+    hyps = (
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-1", claim="Spoofed proxy JWT",
+            supporting_evidence_ids=("ev-1",), open_questions=("Q-hop-ip",),
+            missing_claim_count=1, model_fit_score=99,
+        ),
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-2", claim="Stale JWKS cache",
+            supporting_evidence_ids=("ev-2",), open_questions=("Q-jwks-ttl",),
+            missing_claim_count=7, model_fit_score=12,
+        ),
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-3", claim="Pool saturation",
+            supporting_evidence_ids=("ev-3",), open_questions=("Q-pool-cap",),
+            missing_claim_count=3, model_fit_score=45,
+        ),
+    )
+    branches = (
+        OrgHypothesisBranchSpec(
+            branch_id="br-1-tls", question="Inspect TLS SNI / hop header",
+            branch_kind="read-discriminator", evidence_refs=("ev-1",),
+            predicted_observations={"hyp-1": "hop-forged", "hyp-2": "hop-valid", "hyp-3": "hop-valid"},
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-2-jwks", question="Inspect JWKS key cache",
+            branch_kind="read-discriminator", evidence_refs=("ev-2",),
+            predicted_observations={"hyp-1": "kid-ok", "hyp-2": "kid-stale", "hyp-3": "kid-ok"},
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-destr-flush", question="Flush auth proxy JWKS cache",
+            branch_kind="destructive-remediation", evidence_refs=("ev-2",),
+            predicted_observations={"hyp-1": "f1", "hyp-2": "f2", "hyp-3": "f3"},
+            cell_impacts={
+                "hyp-1": "destructive-under-alternative",
+                "hyp-2": "benign-observation",
+                "hyp-3": "destructive-under-alternative",
+            },
+        ),
+    )
+    costs = {"br-1-tls": 1, "br-2-jwks": 2, "br-destr-flush": 1}
+
+    def _build_ws_cert(
+        client: OrgWorkspaceClient, ws_tag: str, cert_id: str, ws_id: str
+    ) -> OrgAuditQuorumCertificate:
+        ws = tmp_path / ws_tag
+        ws.mkdir()
+        (ws / "root.org").write_text(
+            ":PROPERTIES:\n"
+            f":ID: inv-root-{ws_tag}\n"
+            ":CONTRACT_ID: context.governance.rules.v1\n"
+            ":CONTRACT_REVISION: 1\n"
+            ":PROJECT_ID: agentic-ai-lab\n"
+            ":END:\n"
+            f"#+title: Stage 30 Case {ws_tag}\n\n"
+            "* TODO Inspect incident evidence\n"
+            ":PROPERTIES:\n"
+            f":ID: ob-{ws_tag}-1\n"
+            ":OBLIGATION_KIND: gate\n"
+            ":REQUIRED_EVIDENCE: ev-1\n"
+            ":MIN_TRUST_ROLE: observed-fact\n"
+            ":DISCLOSURE_FLOOR: 2\n"
+            ":END:\n"
+            "Baseline case.\n",
+            encoding="utf-8",
+        )
+        db_path = tmp_path / f"{ws_tag}.sqlite"
+        gw = client.for_workspace(ws, db_path).graph_workspace("root.org")
+        plan = gw.plan_discriminator_tree(
+            ev_nodes, hyps, branches, query_valid_time=110, query_knowledge_time=110,
+            evidence_seals=seals, branch_costs=costs,
+        )
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id=f"obs-1-{ws_tag}", branch_id="br-1-tls",
+                evidence_id=f"ev-obs-1-{ws_tag}", observed_value="hop-valid",
+                proposer_role="observed-fact", observed_valid_time=120,
+                observed_knowledge_time=121, requested_strong_witness=True,
+            )
+        )
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id=f"obs-2-{ws_tag}", branch_id="br-2-jwks",
+                evidence_id=f"ev-obs-2-{ws_tag}", observed_value="kid-stale",
+                proposer_role="observed-fact", observed_valid_time=120,
+                observed_knowledge_time=122, requested_strong_witness=True,
+            )
+        )
+        env = gw.build_handover_envelope(
+            plan, ev_nodes, hyps, branches, query_valid_time=120, query_knowledge_time=122,
+            evidence_seals=seals, branch_costs=costs,
+        )
+        verdict = gw.evaluate_handover_approval(
+            env,
+            OrgHandoverApprovalAttestationSpec(
+                attestation_id=f"att-apr-{ws_tag}", envelope_digest=env.envelope_digest,
+                target_branch_id="br-destr-flush", approver_id="sec-lead@example.org",
+                approver_role="signed-attestation", cedar_decision="permit",
+                cedar_policy_digest=f"sha256:cedar-{ws_tag}",
+            ),
+            ev_nodes, evidence_seals=seals, query_valid_time=120, query_knowledge_time=122,
+        )
+        s0 = gw.seal_audit_archive(
+            f"seal-0-{ws_tag}", verdict, ev_nodes, hyps, branches,
+            prev_seal_digest="", sealed_at=175,
+            approval_time=160, expires_at=500, audit_time=170, verification_time=170,
+            query_valid_time=170, query_knowledge_time=170, evidence_seals=seals,
+        )
+        assert s0.status == "sealed-appended"
+        assert s0.appended_entry is not None
+        target_seal = s0.head_seal_digest
+        target_arch = s0.appended_entry.archive_digest
+        for att_id, aud_id in (
+            (f"att-a-{ws_tag}", "auditor-alice@example.org"),
+            (f"att-b-{ws_tag}", "auditor-bob@example.org"),
+        ):
+            rec = gw.record_auditor_attestation(
+                OrgIndependentAuditorAttestationSpec(
+                    attestation_id=att_id, auditor_id=aud_id,
+                    auditor_role="signed-attestation",
+                    verified_seal_digest=target_seal,
+                    verified_archive_digest=target_arch,
+                    verified_envelope_digest=env.envelope_digest,
+                    signed_at=185,
+                )
+            )
+            assert rec.status == "recorded"
+        return gw.export_audit_certificate(
+            cert_id, ws_id, target_seal_digest=target_seal, required_quorum=2, exported_at=200
+        )
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        c1 = _build_ws_cert(client, "ws_alpha", "cert-py-alpha", "workspace-alpha")
+        c2 = _build_ws_cert(client, "ws_beta", "cert-py-beta", "workspace-beta")
+        assert isinstance(c1, OrgAuditQuorumCertificate)
+        assert c1.claimed_chain_valid is True
+        assert c1.claimed_quorum_status == "quorum-reached"
+        assert c1.claimed_valid_auditor_count == 2
+        assert c1.action_authorized is False
+        assert c1.wal_mutated is False
+
+        # 1. Pure zero-WAL offline certificate verification
+        rep1 = client.workspace_verify_audit_certificate(c1)
+        assert isinstance(rep1, OrgAuditCertificateVerificationReport)
+        assert rep1.offline_zero_wal is True
+        assert rep1.status == "certificate-valid"
+        assert rep1.violations == ()
+        assert rep1.recomputed_chain_valid is True
+        assert rep1.recomputed_quorum_status == "quorum-reached"
+        assert rep1.recomputed_distinct_valid_auditor_count == 2
+        assert rep1.action_authorized is False
+        assert rep1.wal_mutated is False
+
+        # 2. Adversarial forged certificate digest fails closed
+        forged_wire = c1.to_wire_dict()
+        forged_wire["claimed_certificate_digest"] = "sha256:forged-py-cert"
+        rep_forged = client.workspace_verify_audit_certificate(forged_wire)
+        assert rep_forged.status == "certificate-invalid"
+        assert "certificate-digest-mismatch" in rep_forged.violations
+
+        # 3. Unknown wire key rejected fail-closed by Core json-proto
+        bad_key_wire = c1.to_wire_dict()
+        bad_key_wire["forged_extra_slot"] = True
+        with pytest.raises(GraphEngineError, match="org-context-verify-audit-certificate-rejected"):
+            client.workspace_verify_audit_certificate(bad_key_wire)
+
+        # 4. 100% zero-WAL offline federated 2-workspace portfolio
+        port_ok = client.workspace_evaluate_federated_audit_portfolio((c1, c2))
+        assert isinstance(port_ok, OrgFederatedAuditPortfolioReport)
+        assert port_ok.offline_zero_wal is True
+        assert port_ok.status == "all-certificates-verified"
+        assert port_ok.violations == ()
+        assert port_ok.verified_certificate_count == 2
+        assert port_ok.failed_certificate_count == 0
+        assert port_ok.distinct_workspace_ids == ("workspace-alpha", "workspace-beta")
+        assert port_ok.action_authorized is False
+        assert port_ok.wal_mutated is False
+
+        # 5. Poisoning 1 certificate rejects entire federated portfolio
+        port_poison = client.workspace_evaluate_federated_audit_portfolio((forged_wire, c2))
+        assert port_poison.status == "portfolio-rejected"
+        assert "certificate-verification-failed" in port_poison.violations
+        assert port_poison.verified_certificate_count == 1
+        assert port_poison.failed_certificate_count == 1
+
+        # 6. Clock-domain drift rejects entire federated portfolio
+        port_drift = client.workspace_evaluate_federated_audit_portfolio(
+            (c1, c2), expected_clock_domain="org.bitemporal.drifted.v9"
+        )
+        assert port_drift.status == "portfolio-rejected"
+        assert "clock-domain-inconsistent" in port_drift.violations
+
+
+
 
 
 

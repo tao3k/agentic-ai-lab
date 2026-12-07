@@ -95,11 +95,16 @@
         audit-archive-custody-diff->json-table
         audit-seal-append-result->json-table
         auditor-quorum-verdict->json-table
+        audit-quorum-certificate->json-table
+        audit-certificate-verification-report->json-table
+        federated-audit-portfolio-report->json-table
         decode-json-external-handoff-verdict
         decode-json-external-execution-receipt
         decode-json-ticket-revocation-request
         decode-json-claimed-audit-archive-surface
         decode-json-independent-auditor-attestation
+        decode-json-audit-archive-seal-entry
+        decode-json-audit-quorum-certificate
         workspace-build-handover-envelope-from-json
         workspace-evaluate-handover-approval-from-json
         workspace-redeem-handoff-receipt-from-json
@@ -111,6 +116,9 @@
         workspace-seal-audit-archive-from-json
         workspace-record-auditor-attestation-from-json
         workspace-evaluate-auditor-quorum-from-json
+        workspace-export-audit-certificate-from-json
+        workspace-verify-audit-certificate-from-json
+        workspace-evaluate-federated-audit-portfolio-from-json
         dispatch-workspace-hypothesis-rpc-command
         org-workspace-host-command
         org-workspace-host-handle-json-request

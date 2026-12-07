@@ -101,7 +101,7 @@ durable hosts or mutable singletons into pure core modules:
 
 * Lean 4 formal proof slices (Slices 40–88)
 
-All 49 Lean 4 namespaces build together under
+All 50 Lean 4 namespaces build together under
 [[file:../../../../proofs/ContextGovernance/lakefile.lean][proofs/ContextGovernance/lakefile.lean]]
 and are checked axiom-clean by
 [[file:../../../../proofs/ContextGovernance/ContextGovernanceAxioms.lean][ContextGovernanceAxioms.lean]]:
@@ -155,14 +155,15 @@ and are checked axiom-clean by
   [[file:85-handoff-ticket-redemption-and-post-execution-verification-soundness.lean][85: Idempotent One-Shot External Handoff Ticket Redemption & Post-Execution Bitemporal Verification Closure Soundness]],
   [[file:86-ticket-revocation-expiry-and-audit-archive-closure-soundness.lean][86: Signed-Attestation Handoff Ticket Revocation, TTL Expiry Fence, & Immutable Cross-Session Audit Archive Closure Soundness]],
   [[file:87-audit-archive-offline-verification-and-custody-diff-soundness.lean][87: Offline Deterministic Cross-Session Audit Archive Verification, Chain-of-Custody Replay Attestation, & Multi-Archive Compliance Diff Soundness]],
-  [[file:88-chained-audit-archive-seal-and-auditor-quorum-soundness.lean][88: Chained Cross-Session Audit Archive Seal Ledger & Multi-Auditor Independent Attestation Quorum Soundness]].
+  [[file:88-chained-audit-archive-seal-and-auditor-quorum-soundness.lean][88: Chained Cross-Session Audit Archive Seal Ledger & Multi-Auditor Independent Attestation Quorum Soundness]],
+  [[file:89-portable-audit-quorum-certificate-and-federated-verification-soundness.lean][89: Portable Cross-Workspace Audit Quorum Certificate Bundle, Zero-WAL Offline Verifier & Federated Multi-Workspace Portfolio Soundness]].
 - *Capstone closure*:
   [[file:47-end-to-end-context-governance-assurance-closure.lean][47: End-to-End Context Governance Closure]].
 
 * Authoritative verification commands
 
 #+begin_src sh
-# 1. Lean 4 proof build + full 49-namespace axiom audit (0 sorry, 0 extra axioms)
+# 1. Lean 4 proof build + full 50-namespace axiom audit (0 sorry, 0 extra axioms)
 just check-context-governance-lake
 
 # 2. Org & Scheme modularity, SPDX license, and namespace hygiene contracts
@@ -184,6 +185,7 @@ just test-file t/yanxu/modules/graph-engine/org-hypothesis-redemption-rpc-test.s
 just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-archive-rpc-test.ss
 just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-verifier-rpc-test.ss
 just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-seal-quorum-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-certificate-rpc-test.ss
 just test-file t/library/evidence-assessment/evidence-chain-frontier-test.ss
 just test-file t/library/evidence-assessment/hypothesis-branch-matrix-test.ss
 just test-file t/library/evidence-assessment/hypothesis-journal-projection-test.ss
@@ -196,6 +198,7 @@ just test-file t/library/evidence-assessment/hypothesis-handoff-redemption-test.
 just test-file t/library/evidence-assessment/hypothesis-audit-archive-test.ss
 just test-file t/library/evidence-assessment/hypothesis-audit-verifier-test.ss
 just test-file t/library/evidence-assessment/hypothesis-audit-seal-quorum-test.ss
+just test-file t/library/evidence-assessment/hypothesis-audit-certificate-test.ss
 
 # 4. Python zero-ctypes end-to-end warm/cold Org-Context host suite
 packages/python-runtime/.venv/bin/pytest -o addopts="" packages/python-runtime/tests/unit/test_org_context_host.py

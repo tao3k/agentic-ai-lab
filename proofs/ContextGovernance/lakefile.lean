@@ -60,5 +60,6 @@ lean_lib ContextGovernanceChain where
     `«86-ticket-revocation-expiry-and-audit-archive-closure-soundness»,
     `«87-audit-archive-offline-verification-and-custody-diff-soundness»,
     `«88-chained-audit-archive-seal-and-auditor-quorum-soundness»,
+    `«89-portable-audit-quorum-certificate-and-federated-verification-soundness»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]

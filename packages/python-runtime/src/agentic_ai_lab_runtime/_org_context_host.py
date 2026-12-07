@@ -2301,6 +2301,90 @@ class OrgAuditorQuorumVerdict:
     runtime_executed: Literal[False] = False
 
 
+@dataclass(frozen=True, slots=True)
+class OrgAuditQuorumCertificate:
+    """Self-contained portable cross-workspace audit quorum certificate bundle (Slice 89)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    certificate_id: str
+    workspace_id: str
+    target_seal_digest: str
+    target_clock_domain: str
+    required_quorum: int
+    seal_chain: tuple[dict[str, Any], ...]
+    attestations: tuple[dict[str, Any], ...]
+    claimed_chain_valid: bool
+    claimed_quorum_status: Literal["quorum-reached", "quorum-pending", "quorum-rejected"]
+    claimed_valid_auditor_count: int
+    claimed_certificate_digest: str
+    exported_at: int
+    seal_chain_length: int
+    persisted_attestation_count: int
+    raw_wire_certificate: dict[str, Any]
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return dict(self.raw_wire_certificate)
+
+
+@dataclass(frozen=True, slots=True)
+class OrgAuditCertificateVerificationReport:
+    """Zero-WAL offline verification report for a portable audit quorum certificate (Slice 89)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    offline_zero_wal: Literal[True]
+    status: Literal["certificate-valid", "certificate-invalid"]
+    violations: tuple[str, ...]
+    certificate_id: str
+    workspace_id: str
+    target_seal_digest: str
+    target_clock_domain: str
+    recomputed_chain_valid: bool
+    recomputed_quorum_status: Literal["quorum-reached", "quorum-pending", "quorum-rejected"]
+    recomputed_distinct_valid_auditors: tuple[str, ...]
+    recomputed_distinct_valid_auditor_count: int
+    recomputed_certificate_digest: str
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgFederatedAuditPortfolioReport:
+    """Zero-WAL offline federated multi-workspace audit certificate portfolio report (Slice 89)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    offline_zero_wal: Literal[True]
+    status: Literal["all-certificates-verified", "portfolio-rejected"]
+    violations: tuple[str, ...]
+    expected_clock_domain: str
+    certificate_count: int
+    verified_certificate_count: int
+    failed_certificate_count: int
+    distinct_workspace_ids: tuple[str, ...]
+    certificate_reports: tuple[OrgAuditCertificateVerificationReport, ...]
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
 def _validate_drill_downs(
     drill_downs: Mapping[str, int] | None,
 ) -> dict[str, int]:
@@ -6052,6 +6136,260 @@ class OrgWorkspaceClient:
             runtime_executed=False,
         )
 
+    def _decode_audit_certificate_verification_report(
+        self, payload: Mapping[str, Any]
+    ) -> OrgAuditCertificateVerificationReport:
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-audit-certificate-verify-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-audit-certificate-verify-wal-mutation-violation")
+        for forbidden_flag in (
+            "favored_path_collapsed",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "destructive_auto_authorized",
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-audit-certificate-verify-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in ("certificate-valid", "certificate-invalid"):
+            raise GraphEngineError(
+                f"wire-audit-certificate-verify-invalid-status:{status_str!r}"
+            )
+        q_status = str(payload["recomputed_quorum_status"])
+        if q_status not in ("quorum-reached", "quorum-pending", "quorum-rejected"):
+            raise GraphEngineError(
+                f"wire-audit-certificate-verify-invalid-quorum-status:{q_status!r}"
+            )
+        return OrgAuditCertificateVerificationReport(
+            scope="hypothetical",
+            wal_mutated=False,
+            offline_zero_wal=True,
+            status=status_str,  # type: ignore[arg-type]
+            violations=tuple(str(x) for x in (payload.get("violations") or ())),
+            certificate_id=str(payload["certificate_id"]),
+            workspace_id=str(payload["workspace_id"]),
+            target_seal_digest=str(payload["target_seal_digest"]),
+            target_clock_domain=str(payload["target_clock_domain"]),
+            recomputed_chain_valid=bool(payload["recomputed_chain_valid"]),
+            recomputed_quorum_status=q_status,  # type: ignore[arg-type]
+            recomputed_distinct_valid_auditors=tuple(
+                str(x) for x in (payload.get("recomputed_distinct_valid_auditors") or ())
+            ),
+            recomputed_distinct_valid_auditor_count=int(
+                payload["recomputed_distinct_valid_auditor_count"]
+            ),
+            recomputed_certificate_digest=str(payload["recomputed_certificate_digest"]),
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_export_audit_certificate(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        certificate_id: str,
+        workspace_id: str,
+        *,
+        target_seal_digest: str = "",
+        target_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        required_quorum: int = 2,
+        exported_at: int = 0,
+        extra_attestations: Sequence[OrgIndependentAuditorAttestationSpec | Mapping[str, Any]] = (),
+    ) -> OrgAuditQuorumCertificate:
+        """Read-only WAL export of a portable audit quorum certificate bundle (Slice 89)."""
+        req: dict[str, Any] = {
+            "command": "workspace-export-audit-certificate",
+            "workspace_root": str(Path(workspace_root).resolve()),
+            "entry_path": entry_rel_path,
+            "journal_db": str(Path(journal_db).resolve()),
+            "certificate_id": certificate_id,
+            "workspace_id": workspace_id,
+            "target_clock_domain": target_clock_domain,
+            "required_quorum": int(required_quorum),
+            "exported_at": int(exported_at),
+        }
+        if target_seal_digest:
+            req["target_seal_digest"] = target_seal_digest
+        if extra_attestations:
+            req["extra_attestations"] = [
+                a.to_wire_dict() if isinstance(a, OrgIndependentAuditorAttestationSpec) else dict(a)
+                for a in extra_attestations
+            ]
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-export-audit-certificate-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-audit-certificate-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-audit-certificate-wal-mutation-violation")
+        for forbidden_flag in (
+            "favored_path_collapsed",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "destructive_auto_authorized",
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-audit-certificate-invariant-violation:{forbidden_flag}"
+                )
+        q_status = str(payload["claimed_quorum_status"])
+        if q_status not in ("quorum-reached", "quorum-pending", "quorum-rejected"):
+            raise GraphEngineError(
+                f"wire-audit-certificate-invalid-quorum-status:{q_status!r}"
+            )
+        return OrgAuditQuorumCertificate(
+            scope="hypothetical",
+            wal_mutated=False,
+            certificate_id=str(payload["certificate_id"]),
+            workspace_id=str(payload["workspace_id"]),
+            target_seal_digest=str(payload["target_seal_digest"]),
+            target_clock_domain=str(payload["target_clock_domain"]),
+            required_quorum=int(payload["required_quorum"]),
+            seal_chain=tuple(dict(x) for x in (payload.get("seal_chain") or ())),
+            attestations=tuple(dict(x) for x in (payload.get("attestations") or ())),
+            claimed_chain_valid=bool(payload["claimed_chain_valid"]),
+            claimed_quorum_status=q_status,  # type: ignore[arg-type]
+            claimed_valid_auditor_count=int(payload["claimed_valid_auditor_count"]),
+            claimed_certificate_digest=str(payload["claimed_certificate_digest"]),
+            exported_at=int(payload["exported_at"]),
+            seal_chain_length=int(payload.get("seal_chain_length", 0)),
+            persisted_attestation_count=int(payload.get("persisted_attestation_count", 0)),
+            raw_wire_certificate=dict(payload),
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_verify_audit_certificate(
+        self,
+        certificate: OrgAuditQuorumCertificate | Mapping[str, Any],
+    ) -> OrgAuditCertificateVerificationReport:
+        """100% zero-WAL offline verification of a portable audit quorum certificate (Slice 89)."""
+        cert_wire = (
+            certificate.to_wire_dict()
+            if isinstance(certificate, OrgAuditQuorumCertificate)
+            else dict(certificate)
+        )
+        req: dict[str, Any] = {
+            "command": "workspace-verify-audit-certificate",
+            "certificate": cert_wire,
+        }
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-verify-audit-certificate-rejected:{payload.get('error', 'unknown')}"
+            )
+        if not bool(payload.get("offline_zero_wal", False)):
+            raise GraphEngineError("wire-audit-certificate-verify-not-zero-wal")
+        return self._decode_audit_certificate_verification_report(payload)
+
+    def workspace_evaluate_federated_audit_portfolio(
+        self,
+        certificates: Sequence[OrgAuditQuorumCertificate | Mapping[str, Any]],
+        *,
+        expected_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+    ) -> OrgFederatedAuditPortfolioReport:
+        """100% zero-WAL offline federated multi-workspace audit certificate verifier (Slice 89)."""
+        req: dict[str, Any] = {
+            "command": "workspace-evaluate-federated-audit-portfolio",
+            "expected_clock_domain": expected_clock_domain,
+            "certificates": [
+                c.to_wire_dict() if isinstance(c, OrgAuditQuorumCertificate) else dict(c)
+                for c in certificates
+            ],
+        }
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-federated-audit-portfolio-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-federated-portfolio-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-federated-portfolio-wal-mutation-violation")
+        if not bool(payload.get("offline_zero_wal", False)):
+            raise GraphEngineError("wire-federated-portfolio-not-zero-wal")
+        for forbidden_flag in (
+            "favored_path_collapsed",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "destructive_auto_authorized",
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-federated-portfolio-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in ("all-certificates-verified", "portfolio-rejected"):
+            raise GraphEngineError(
+                f"wire-federated-portfolio-invalid-status:{status_str!r}"
+            )
+        reports = tuple(
+            self._decode_audit_certificate_verification_report(r)
+            for r in (payload.get("certificate_reports") or ())
+        )
+        return OrgFederatedAuditPortfolioReport(
+            scope="hypothetical",
+            wal_mutated=False,
+            offline_zero_wal=True,
+            status=status_str,  # type: ignore[arg-type]
+            violations=tuple(str(x) for x in (payload.get("violations") or ())),
+            expected_clock_domain=str(payload["expected_clock_domain"]),
+            certificate_count=int(payload["certificate_count"]),
+            verified_certificate_count=int(payload["verified_certificate_count"]),
+            failed_certificate_count=int(payload["failed_certificate_count"]),
+            distinct_workspace_ids=tuple(
+                str(x) for x in (payload.get("distinct_workspace_ids") or ())
+            ),
+            certificate_reports=reports,
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
     def sweep_upstream_invalidation(
         self,
         workspace_root: str | Path,
@@ -7024,6 +7362,49 @@ class OrgBoundWorkspaceHandle:
             required_quorum=required_quorum,
             target_clock_domain=target_clock_domain,
             extra_attestations=extra_attestations,
+        )
+
+    def export_audit_certificate(
+        self,
+        entry_rel_path: str,
+        certificate_id: str,
+        workspace_id: str,
+        *,
+        target_seal_digest: str = "",
+        target_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        required_quorum: int = 2,
+        exported_at: int = 0,
+        extra_attestations: Sequence[OrgIndependentAuditorAttestationSpec | Mapping[str, Any]] = (),
+        journal_db: str | Path | None = None,
+    ) -> OrgAuditQuorumCertificate:
+        return self.client.workspace_export_audit_certificate(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            certificate_id,
+            workspace_id,
+            target_seal_digest=target_seal_digest,
+            target_clock_domain=target_clock_domain,
+            required_quorum=required_quorum,
+            exported_at=exported_at,
+            extra_attestations=extra_attestations,
+        )
+
+    def verify_audit_certificate(
+        self,
+        certificate: OrgAuditQuorumCertificate | Mapping[str, Any],
+    ) -> OrgAuditCertificateVerificationReport:
+        return self.client.workspace_verify_audit_certificate(certificate)
+
+    def evaluate_federated_audit_portfolio(
+        self,
+        certificates: Sequence[OrgAuditQuorumCertificate | Mapping[str, Any]],
+        *,
+        expected_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+    ) -> OrgFederatedAuditPortfolioReport:
+        return self.client.workspace_evaluate_federated_audit_portfolio(
+            certificates,
+            expected_clock_domain=expected_clock_domain,
         )
 
     def verify_post_execution(
@@ -8225,6 +8606,50 @@ class GraphOrgWorkspace:
             target_clock_domain=target_clock_domain,
             extra_attestations=extra_attestations,
             journal_db=journal_db,
+        )
+
+    def export_audit_certificate(
+        self,
+        certificate_id: str,
+        workspace_id: str,
+        *,
+        target_seal_digest: str = "",
+        target_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        required_quorum: int = 2,
+        exported_at: int = 0,
+        extra_attestations: Sequence[OrgIndependentAuditorAttestationSpec | Mapping[str, Any]] = (),
+        journal_db: str | Path | None = None,
+    ) -> OrgAuditQuorumCertificate:
+        """Read-only WAL export of a portable audit quorum certificate bundle (Slice 89)."""
+        return self._driver.handle.export_audit_certificate(
+            self._driver.entry_rel_path,
+            certificate_id,
+            workspace_id,
+            target_seal_digest=target_seal_digest,
+            target_clock_domain=target_clock_domain,
+            required_quorum=required_quorum,
+            exported_at=exported_at,
+            extra_attestations=extra_attestations,
+            journal_db=journal_db,
+        )
+
+    def verify_audit_certificate(
+        self,
+        certificate: OrgAuditQuorumCertificate | Mapping[str, Any],
+    ) -> OrgAuditCertificateVerificationReport:
+        """100% zero-WAL offline verification of a portable audit quorum certificate (Slice 89)."""
+        return self._driver.handle.verify_audit_certificate(certificate)
+
+    def evaluate_federated_audit_portfolio(
+        self,
+        certificates: Sequence[OrgAuditQuorumCertificate | Mapping[str, Any]],
+        *,
+        expected_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+    ) -> OrgFederatedAuditPortfolioReport:
+        """100% zero-WAL offline federated multi-workspace audit certificate verifier (Slice 89)."""
+        return self._driver.handle.evaluate_federated_audit_portfolio(
+            certificates,
+            expected_clock_domain=expected_clock_domain,
         )
 
     def verify_post_execution(

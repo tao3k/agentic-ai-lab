@@ -65,11 +65,18 @@
                  +audit-archive-lifecycle-states+
                  make-ticket-revocation-request)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-audit-verifier
+                 +audit-archive-custody-diff-kinds+
                  ClaimedAuditArchiveSurface.
                  claimed-audit-archive-surface?)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-audit-seal-quorum
+                 +auditor-quorum-statuses+
+                 AuditArchiveSealEntry.
+                 make-audit-archive-seal-entry
                  IndependentAuditorAttestation.
                  make-independent-auditor-attestation)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-audit-certificate
+                 AuditQuorumCertificate.
+                 make-audit-quorum-certificate)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-tree-cursor
                  +decision-tree-cursor-statuses+)
         (only-in "../../org-context-session.ss"
@@ -100,6 +107,8 @@
         TicketRevocationRequestWireContract
         ClaimedAuditArchiveSurfaceWireContract
         IndependentAuditorAttestationWireContract
+        AuditArchiveSealEntryWireContract
+        AuditQuorumCertificateWireContract
         decode-json-observation-proposer-role
         decode-json-discriminator-observation
         decode-json-evidence-reseal
@@ -116,6 +125,8 @@
         decode-json-ticket-revocation-request
         decode-json-claimed-audit-archive-surface
         decode-json-independent-auditor-attestation
+        decode-json-audit-archive-seal-entry
+        decode-json-audit-quorum-certificate
         OrgWorkspaceReadOnlyRpcHandler.)
 
 ;;; ---------------------------------------------------------------------------
@@ -631,6 +642,7 @@
    verified-envelope-digest: [NonEmptyString]
    clock-domain: [NonEmptyString optional: #t]
    signed-at: [NonNegInt optional: #t]
+   favored-path-collapsed?: [Bool optional: #t]
    action-authorized?: [Bool optional: #t]
    follow-up-auto-authorized?: [Bool optional: #t]
    retroactive-hypothesis-authenticated?: [Bool optional: #t]
@@ -667,6 +679,129 @@
      auditor-role: (.ref rec 'auditor-role)
      attestation-digest: (let ((d (.ref rec 'attestation-digest)))
                            (if (> (string-length d) 0) d #f))
+     action-authorized?: (.ref rec 'action-authorized?)
+     follow-up-auto-authorized?: (.ref rec 'follow-up-auto-authorized?)
+     retroactive-hypothesis-authenticated?:
+     (.ref rec 'retroactive-hypothesis-authenticated?)
+     runtime-executed?: (.ref rec 'runtime-executed?)
+     wal-mutated?: (.ref rec 'wal-mutated?))))
+
+;;; Untrusted wire contract for Slice 88/89 hash-chained audit archive seal entries.
+(def AuditSealCustodyTransitionType
+  (make-enum-type (cons 'genesis +audit-archive-custody-diff-kinds+)))
+
+(def AuditorQuorumStatusType
+  (make-enum-type +auditor-quorum-statuses+))
+
+(def AuditArchiveSealEntryWireContract
+  (Record
+   seal-id: [NonEmptyString]
+   seq-index: [NonNegInt]
+   prev-seal-digest: [String optional: #t]
+   seal-digest: [NonEmptyString]
+   surface: [JsonValue]
+   custody-transition: [AuditSealCustodyTransitionType optional: #t]
+   sealed-at: [NonNegInt optional: #t]
+   favored-path-collapsed?: [Bool optional: #t]
+   action-authorized?: [Bool optional: #t]
+   follow-up-auto-authorized?: [Bool optional: #t]
+   retroactive-hypothesis-authenticated?: [Bool optional: #t]
+   runtime-executed?: [Bool optional: #t]
+   wal-mutated?: [Bool optional: #t]
+   authenticates-evidence?: [Bool optional: #t]
+   establishes-attribution?: [Bool optional: #t]
+   grants-tool-execution?: [Bool optional: #t]
+   authorizes-effect?: [Bool optional: #t]
+   destructive-auto-authorized?: [Bool optional: #t]
+   scope: [Symbol optional: #t]))
+
+(def (decode-json-audit-archive-seal-entry obj)
+  (let* ((rec (decode-json-proto-into
+               AuditArchiveSealEntryWireContract
+               (.o (:: @ AuditArchiveSealEntry.)
+                   prev-seal-digest: ""
+                   custody-transition: 'genesis)
+               obj
+               source: "audit_archive_seal_entry"
+               key-aliases: +claimed-archive-key-aliases+
+               strip-transport?: #f
+               strip-keys: +auditor-attestation-strip-keys+))
+         (surface (decode-json-claimed-audit-archive-surface (.ref rec 'surface))))
+    (make-audit-archive-seal-entry
+     (.ref rec 'seal-id)
+     (.ref rec 'seq-index)
+     (.ref rec 'prev-seal-digest)
+     surface
+     (.ref rec 'custody-transition)
+     (.ref rec 'sealed-at)
+     seal-digest: (.ref rec 'seal-digest))))
+
+;;; Untrusted wire contract for Slice 89 portable audit quorum certificates.
+;;; Preserves authority flags so adversarial escalations decode cleanly and are
+;;; fail-closed diagnosed by `verify-audit-quorum-certificate-offline`, while
+;;; unknown wire keys fail closed in Core `json-proto`.
+(def AuditQuorumCertificateWireContract
+  (Record
+   certificate-id: [NonEmptyString]
+   workspace-id: [NonEmptyString]
+   target-seal-digest: [NonEmptyString]
+   target-clock-domain: [NonEmptyString]
+   required-quorum: [NonNegInt]
+   seal-chain: [JsonValue]
+   attestations: [JsonValue]
+   claimed-chain-valid?: [Bool]
+   claimed-quorum-status: [AuditorQuorumStatusType]
+   claimed-valid-auditor-count: [NonNegInt]
+   claimed-certificate-digest: [NonEmptyString]
+   exported-at: [NonNegInt optional: #t]
+   favored-path-collapsed?: [Bool optional: #t]
+   action-authorized?: [Bool optional: #t]
+   follow-up-auto-authorized?: [Bool optional: #t]
+   retroactive-hypothesis-authenticated?: [Bool optional: #t]
+   runtime-executed?: [Bool optional: #t]
+   wal-mutated?: [Bool optional: #t]
+   authenticates-evidence?: [Bool optional: #t]
+   establishes-attribution?: [Bool optional: #t]
+   grants-tool-execution?: [Bool optional: #t]
+   authorizes-effect?: [Bool optional: #t]
+   destructive-auto-authorized?: [Bool optional: #t]
+   scope: [Symbol optional: #t]))
+
+(def +audit-certificate-key-aliases+
+  (cons '("claimed_chain_valid" . "claimed-chain-valid?")
+        +claimed-archive-key-aliases+))
+
+(def +audit-certificate-strip-keys+
+  '("ok" "command" "kind" "seal_chain_length" "persisted_attestation_count"))
+
+(def (decode-json-audit-quorum-certificate obj)
+  (let* ((rec (decode-json-proto-into
+               AuditQuorumCertificateWireContract
+               AuditQuorumCertificate.
+               obj
+               source: "audit_quorum_certificate"
+               key-aliases: +audit-certificate-key-aliases+
+               strip-transport?: #f
+               strip-keys: +audit-certificate-strip-keys+))
+         (raw-chain (.ref rec 'seal-chain))
+         (raw-atts (.ref rec 'attestations)))
+    (unless (list? raw-chain)
+      (error "audit_quorum_certificate seal_chain must be a JSON array" raw-chain))
+    (unless (list? raw-atts)
+      (error "audit_quorum_certificate attestations must be a JSON array" raw-atts))
+    (make-audit-quorum-certificate
+     (.ref rec 'certificate-id)
+     (.ref rec 'workspace-id)
+     (.ref rec 'target-seal-digest)
+     (.ref rec 'target-clock-domain)
+     (.ref rec 'required-quorum)
+     (map decode-json-audit-archive-seal-entry raw-chain)
+     (map decode-json-independent-auditor-attestation raw-atts)
+     (.ref rec 'claimed-chain-valid?)
+     (.ref rec 'claimed-quorum-status)
+     (.ref rec 'claimed-valid-auditor-count)
+     (.ref rec 'exported-at)
+     claimed-certificate-digest: (.ref rec 'claimed-certificate-digest)
      action-authorized?: (.ref rec 'action-authorized?)
      follow-up-auto-authorized?: (.ref rec 'follow-up-auto-authorized?)
      retroactive-hypothesis-authenticated?:

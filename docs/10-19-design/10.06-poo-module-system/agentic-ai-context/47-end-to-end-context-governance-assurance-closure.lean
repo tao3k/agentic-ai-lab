@@ -49,6 +49,7 @@ import «85-handoff-ticket-redemption-and-post-execution-verification-soundness�
 import «86-ticket-revocation-expiry-and-audit-archive-closure-soundness»
 import «87-audit-archive-offline-verification-and-custody-diff-soundness»
 import «88-chained-audit-archive-seal-and-auditor-quorum-soundness»
+import «89-portable-audit-quorum-certificate-and-federated-verification-soundness»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -1479,6 +1480,204 @@ theorem slice88_chained_audit_archive_seal_and_auditor_quorum_closure
      hQSt, hQCnt, hQReas, hSyb, hQNA, hQAct, hQFol, hQRet, hQEx, hQWal⟩
   exact ⟨hSSt, hSReas, hSCnt, hSChain, hSNA, hSAct, hSFol, hSRet, hSEx, hSWal,
          hQSt, hQCnt, hQReas, hSyb, hQNA, hQAct, hQFol, hQRet, hQEx, hQWal,
+         assurance_carries_zero_authority⟩
+
+/-- Stage 30 / Slice 89 Capstone Closure:
+    Converges portable cross-workspace audit quorum certificate export, zero-WAL
+    offline certificate verification (digest, chain, target membership,
+    recomputed quorum, tamper & forgery fail-closed rejection), and federated
+    multi-workspace portfolio verification (poisoned certificate, clock-domain
+    drift, duplicate workspace conflict fail-closed rejection, unconditional
+    zero authority) into the end-to-end context governance assurance closure. -/
+theorem slice89_portable_audit_quorum_certificate_and_federated_verification_closure
+    {CId WId SId AttId AudId RevId RId AId BId HId EId QId Obs SId0 MId DId : Type}
+    [DecidableEq WId] [DecidableEq AudId] [DecidableEq BId] [DecidableEq EId]
+    [DecidableEq HId] [DecidableEq Obs] [DecidableEq SId0] [DecidableEq DId]
+    (digestOf :
+      TicketRevocationExpiryAndAuditArchiveClosure.InvestigationAuditArchiveBundle HId EId QId BId DId →
+      DId)
+    (sealDigestOf :
+      Option DId →
+      AuditArchiveOfflineVerificationAndCustodyDiff.ClaimedAuditArchiveSurface DId →
+      DId)
+    (certDigestOf :
+      WId → DId → String → Nat →
+      List (ChainedAuditArchiveSealAndAuditorQuorum.AuditArchiveSealEntry SId DId) →
+      List (ChainedAuditArchiveSealAndAuditorQuorum.IndependentAuditorAttestation AttId AudId DId) →
+      DId)
+    (basePacket : ConsumerLocalImportedAttestationAndTurnPacket.TwoZoneTurnPacket)
+    (renderZone2 :
+      List (TwoZoneHypothesisTurnPacketAndL3Escalation.Zone2HypothesisCard HId EId QId) →
+      List (JournalProjectedHypothesisClosureAndDiscriminator.ReadDiscriminatorCandidate BId) →
+      String)
+    (baseWalSnapshot : TransitiveBitemporalCascadeAndCounterfactualFork.WorkspaceTemporalSnapshot)
+    (forkName : String)
+    (envelopeDigest : DId)
+    (verdictStatus : ConvergedHandoverEnvelopeAndApprovalBoundary.ExternalHandoffStatus)
+    (ticketDigest : Option DId)
+    (approvalTime expiresAt auditTime : Nat)
+    (revocations :
+      List (TicketRevocationExpiryAndAuditArchiveClosure.TicketRevocationLedgerEntry RevId DId))
+    (redemptions :
+      List (HandoffTicketRedemptionAndPostExecutionVerification.RedemptionLedgerEntry RId AId HId BId DId))
+    (sealOf : EId → JournalProjectedHypothesisClosureAndDiscriminator.EvidenceSeal EId SId0)
+    (queryVerify : JournalProjectedHypothesisClosureAndDiscriminator.BitemporalCoord)
+    (mutsVerify :
+      List (JournalProjectedHypothesisClosureAndDiscriminator.JournalMutation SId0 MId))
+    (nodes : List (CompetingHypothesesBranchMatrixAndLineage.EvidenceNode EId))
+    (fuel : Nat)
+    (claimsExhaustive : Bool)
+    (costOf pairCountOf : BId → Nat)
+    (drillDownIdsVerify : List HId)
+    (branches : List (CompetingHypothesesBranchMatrixAndLineage.BoundedBranchProposal BId HId EId Obs))
+    (hypotheses : List (CompetingHypothesesBranchMatrixAndLineage.CompetingHypothesis HId EId QId))
+    (redemption :
+      HandoffTicketRedemptionAndPostExecutionVerification.TicketRedemptionResult RId AId HId BId DId)
+    (verificationTime : Nat)
+    (hasUnresolvedPostConflict : Bool)
+    (sealId : SId)
+    (sealedAt : Nat)
+    (targetClockDomain : String)
+    (attId1 attId2 : AttId)
+    (aud1 aud2 : AudId)
+    (signedAt1 signedAt2 : Nat)
+    (certId1 certId2 : CId)
+    (ws1 ws2 : WId)
+    (exportedAt : Nat)
+    (forgedDigest : DId)
+    (hDistinctAud : aud1 ≠ aud2)
+    (hDistinctWs : ws1 ≠ ws2)
+    (hForgedNe :
+      let archive := TicketRevocationExpiryAndAuditArchiveClosure.buildInvestigationAuditArchiveBundle
+        basePacket renderZone2 baseWalSnapshot forkName envelopeDigest verdictStatus ticketDigest
+        approvalTime expiresAt auditTime revocations redemptions sealOf queryVerify mutsVerify
+        nodes fuel claimsExhaustive costOf pairCountOf drillDownIdsVerify branches hypotheses
+        redemption verificationTime hasUnresolvedPostConflict
+      let surface := AuditArchiveOfflineVerificationAndCustodyDiff.projectArchiveToClaimedSurface
+        digestOf archive
+      let entry : ChainedAuditArchiveSealAndAuditorQuorum.AuditArchiveSealEntry SId DId :=
+        { sealId := sealId
+          seqIndex := 0
+          prevSealDigest := none
+          sealDigest := sealDigestOf none surface
+          surface := surface
+          custodyTransition := none
+          sealedAt := sealedAt
+          authority := CompetingHypothesesBranchMatrixAndLineage.zeroAuthorityReceipt }
+      let a1 : ChainedAuditArchiveSealAndAuditorQuorum.IndependentAuditorAttestation AttId AudId DId :=
+        { attestationId := attId1
+          auditorId := aud1
+          auditorRole := .signedAttestation
+          verifiedSealDigest := entry.sealDigest
+          verifiedArchiveDigest := surface.claimedArchiveDigest
+          verifiedEnvelopeDigest := surface.envelopeDigest
+          clockDomain := targetClockDomain
+          signedAt := signedAt1 }
+      let a2 : ChainedAuditArchiveSealAndAuditorQuorum.IndependentAuditorAttestation AttId AudId DId :=
+        { attestationId := attId2
+          auditorId := aud2
+          auditorRole := .signedAttestation
+          verifiedSealDigest := entry.sealDigest
+          verifiedArchiveDigest := surface.claimedArchiveDigest
+          verifiedEnvelopeDigest := surface.envelopeDigest
+          clockDomain := targetClockDomain
+          signedAt := signedAt2 }
+      forgedDigest ≠
+        certDigestOf ws1 entry.sealDigest targetClockDomain 2 [entry] [a1, a2]) :
+    let archive := TicketRevocationExpiryAndAuditArchiveClosure.buildInvestigationAuditArchiveBundle
+      basePacket renderZone2 baseWalSnapshot forkName envelopeDigest verdictStatus ticketDigest
+      approvalTime expiresAt auditTime revocations redemptions sealOf queryVerify mutsVerify
+      nodes fuel claimsExhaustive costOf pairCountOf drillDownIdsVerify branches hypotheses
+      redemption verificationTime hasUnresolvedPostConflict
+    let surface := AuditArchiveOfflineVerificationAndCustodyDiff.projectArchiveToClaimedSurface
+      digestOf archive
+    let entry : ChainedAuditArchiveSealAndAuditorQuorum.AuditArchiveSealEntry SId DId :=
+      { sealId := sealId
+        seqIndex := 0
+        prevSealDigest := none
+        sealDigest := sealDigestOf none surface
+        surface := surface
+        custodyTransition := none
+        sealedAt := sealedAt
+        authority := CompetingHypothesesBranchMatrixAndLineage.zeroAuthorityReceipt }
+    let a1 : ChainedAuditArchiveSealAndAuditorQuorum.IndependentAuditorAttestation AttId AudId DId :=
+      { attestationId := attId1
+        auditorId := aud1
+        auditorRole := .signedAttestation
+        verifiedSealDigest := entry.sealDigest
+        verifiedArchiveDigest := surface.claimedArchiveDigest
+        verifiedEnvelopeDigest := surface.envelopeDigest
+        clockDomain := targetClockDomain
+        signedAt := signedAt1 }
+    let a2 : ChainedAuditArchiveSealAndAuditorQuorum.IndependentAuditorAttestation AttId AudId DId :=
+      { attestationId := attId2
+        auditorId := aud2
+        auditorRole := .signedAttestation
+        verifiedSealDigest := entry.sealDigest
+        verifiedArchiveDigest := surface.claimedArchiveDigest
+        verifiedEnvelopeDigest := surface.envelopeDigest
+        clockDomain := targetClockDomain
+        signedAt := signedAt2 }
+    let cert1 :=
+      PortableAuditQuorumCertificateAndFederatedVerification.exportAuditQuorumCertificate
+        sealDigestOf certDigestOf certId1 ws1 entry.sealDigest targetClockDomain 2
+        [entry] [a1, a2] exportedAt
+    let cert2 :=
+      PortableAuditQuorumCertificateAndFederatedVerification.exportAuditQuorumCertificate
+        sealDigestOf certDigestOf certId2 ws2 entry.sealDigest targetClockDomain 2
+        [entry] [a1, a2] exportedAt
+    let rep1 :=
+      PortableAuditQuorumCertificateAndFederatedVerification.verifyAuditQuorumCertificateOffline
+        sealDigestOf certDigestOf cert1
+    let forgedCert := { cert1 with claimedCertificateDigest := forgedDigest }
+    let forgedRep :=
+      PortableAuditQuorumCertificateAndFederatedVerification.verifyAuditQuorumCertificateOffline
+        sealDigestOf certDigestOf forgedCert
+    let portOk :=
+      PortableAuditQuorumCertificateAndFederatedVerification.evaluateFederatedAuditPortfolio
+        sealDigestOf certDigestOf targetClockDomain [cert1, cert2]
+    let portBad :=
+      PortableAuditQuorumCertificateAndFederatedVerification.evaluateFederatedAuditPortfolio
+        sealDigestOf certDigestOf targetClockDomain [forgedCert, cert2]
+    rep1.status = .certificateValid ∧
+    rep1.violations = [] ∧
+    rep1.recomputedChainValid = true ∧
+    rep1.recomputedQuorumStatus = .quorumReached ∧
+    forgedRep.status = .certificateInvalid ∧
+    PortableAuditQuorumCertificateAndFederatedVerification.AuditCertificateViolationReason.certificateDigestMismatch ∈ forgedRep.violations ∧
+    portOk.status = .allCertificatesVerified ∧
+    portOk.verifiedCertificateCount = 2 ∧
+    portOk.failedCertificateCount = 0 ∧
+    portBad.status = .portfolioRejected ∧
+    PortableAuditQuorumCertificateAndFederatedVerification.FederatedPortfolioViolation.certificateVerificationFailed ∈ portBad.violations ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative rep1.authority ∧
+    rep1.actionAuthorized = false ∧
+    rep1.followUpAutoAuthorized = false ∧
+    rep1.retroactiveHypothesisAuthenticated = false ∧
+    rep1.runtimeExecuted = false ∧
+    rep1.walMutated = false ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative portOk.authority ∧
+    portOk.actionAuthorized = false ∧
+    portOk.followUpAutoAuthorized = false ∧
+    portOk.retroactiveHypothesisAuthenticated = false ∧
+    portOk.runtimeExecuted = false ∧
+    portOk.walMutated = false ∧
+    (ContextGovernanceBoundary.GovernanceExecutionAuthority → False) := by
+  intro archive surface entry a1 a2 cert1 cert2 rep1 forgedCert forgedRep portOk portBad
+  rcases PortableAuditQuorumCertificateAndFederatedVerification.portable_audit_quorum_certificate_and_federated_verification_soundness
+      digestOf sealDigestOf certDigestOf basePacket renderZone2 baseWalSnapshot forkName
+      envelopeDigest verdictStatus ticketDigest approvalTime expiresAt auditTime revocations
+      redemptions sealOf queryVerify mutsVerify nodes fuel claimsExhaustive costOf pairCountOf
+      drillDownIdsVerify branches hypotheses redemption verificationTime
+      hasUnresolvedPostConflict sealId sealedAt targetClockDomain attId1 attId2 aud1 aud2
+      signedAt1 signedAt2 certId1 certId2 ws1 ws2 exportedAt forgedDigest
+      hDistinctAud hDistinctWs hForgedNe with
+    ⟨hRSt, hRV, hRC, hRQ, hFSt, hFV, hPSt, hPV, hPF, hPBSt, hPBV,
+     hRNA, hRAct, hRFol, hRRet, hREx, hRWal,
+     hPNA, hPAct, hPFol, hPRet, hPEx, hPWal⟩
+  exact ⟨hRSt, hRV, hRC, hRQ, hFSt, hFV, hPSt, hPV, hPF, hPBSt, hPBV,
+         hRNA, hRAct, hRFol, hRRet, hREx, hRWal,
+         hPNA, hPAct, hPFol, hPRet, hPEx, hPWal,
          assurance_carries_zero_authority⟩
 
 end EndToEndContextGovernanceClosure
