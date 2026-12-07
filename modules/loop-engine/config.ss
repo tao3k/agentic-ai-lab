@@ -10,11 +10,29 @@
 (import "syntax.ss"
         "core.ss"
         "policy-extension.ss"
-        "runtime.ss"
-        "runtime-projection.ss")
+        "proof-abi.ss"
+        "runtime-base.ss"
+        "runtime-capability.ss"
+        "runtime-agent.ss"
+        "runtime-intent-receipts.ss"
+        "runtime-intent-snapshot.ss"
+        "runtime-intent-request.ss"
+        "runtime-intent-manifest.ss"
+        "runtime-intent-handoff.ss"
+        "runtime-projection.ss"
+        "result-contract.ss")
 
 (export (import: "syntax.ss")
         (import: "core.ss")
         (import: "policy-extension.ss")
-        (import: "runtime.ss")
-        (import: "runtime-projection.ss"))
+        (import: "proof-abi.ss")
+        (import: "runtime-base.ss")
+        (import: "runtime-capability.ss")
+        (import: "runtime-agent.ss")
+        (import: "runtime-intent-receipts.ss")
+        (import: "runtime-intent-snapshot.ss")
+        (import: "runtime-intent-request.ss")
+        (import: "runtime-intent-manifest.ss")
+        (import: "runtime-intent-handoff.ss")
+        (import: "runtime-projection.ss")
+        (import: "result-contract.ss"))

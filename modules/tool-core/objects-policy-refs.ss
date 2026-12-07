@@ -9,7 +9,10 @@
         (only-in :std/list/list filter map)
         (only-in :clan/poo/object .ref .slot?)
         :tao3k/agentic-ai-lab/modules/session/objects
-        :tao3k/agentic-ai-lab/modules/session/policy)
+        (only-in :tao3k/agentic-ai-lab/modules/session/policy-core
+                 agentic-ai-lab-session-policy-fast-policy?)
+        (only-in :tao3k/agentic-ai-lab/modules/session/policy-tool-grant
+                 agentic-ai-lab-session-tool-grant-tool-ref))
 
 (export agentic-ai-lab-tool-policy-grant-tool-refs
         agentic-ai-lab-tool-policy-grants

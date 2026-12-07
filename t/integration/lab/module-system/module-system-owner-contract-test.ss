@@ -81,7 +81,7 @@
        #f)
       (check-equal?
        (source-datum-has-module-prefix?
-        '(import :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime)
+        '(import :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime-support/checks)
         ":tao3k/agentic-ai-lab/modules/" ":tao3k/yuanxu/")
        #t))
     (yuanxu-test-case "builds Marlin-style interface config descriptors"

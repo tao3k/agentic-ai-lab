@@ -17,7 +17,7 @@
         :tao3k/agentic-ai-lab/modules/workflow/funflow-config
         :tao3k/agentic-ai-lab/modules/sandbox/config
         (only-in :tao3k/agentic-ai-lab/modules/funflow/check-objects yuanxu-cicd-check-map-name)
-        (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime agentic-ai-lab-cicd-check-map->runtime-manifest-readiness))
+        (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime-support/checks agentic-ai-lab-cicd-check-map->runtime-manifest-readiness))
 
 (export funflow-config-pipeline-downstream-test)
 

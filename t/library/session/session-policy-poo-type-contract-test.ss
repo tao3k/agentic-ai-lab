@@ -28,7 +28,9 @@
 (def session-policy-poo-type-contract-test
   (test-suite "session-policy-poo-type-contract-test"
     (yuanxu-test-case "validates the runtime contract"
-      (eval '(import "./modules/session/policy.ss"))
+      (eval '(import "./modules/session/policy-core.ss"))
+      (eval '(import "./modules/session/policy-tool-grant.ss"))
+      (eval '(import "./modules/session/policy-families.ss"))
       (eval '(import :clan/poo/mop :clan/poo/object :clan/poo/type))
       (eval
        '(def (alist-ref/default entries key default-value)

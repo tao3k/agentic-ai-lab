@@ -6,7 +6,9 @@
 ;;; Boundary: tool, memory, and diagnostic catalog checks for session policy validation.
 
 (import (only-in :std/list/list fold)
-        :tao3k/agentic-ai-lab/modules/session/policy
+        (only-in :tao3k/agentic-ai-lab/modules/session/policy-permissions
+                 agentic-ai-lab-session-hook-tool-permission-policy-allows?
+                 agentic-ai-lab-session-tool-permission-policy-allows?)
         :tao3k/agentic-ai-lab/modules/session/policy-validation-support
         :tao3k/agentic-ai-lab/modules/session/policy-validation-communication)
 

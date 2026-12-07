@@ -17,7 +17,11 @@
         :tao3k/agentic-ai-lab/modules/sandbox/config
         (only-in :tao3k/agentic-ai-lab/modules/funflow/check-types +yuanxu-cicd-runtime-manifest-readiness-schema+ +yuanxu-cicd-marlin-runtime-handoff-abi-schema+)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/check-objects yuanxu-cicd-check yuanxu-cicd-check-map)
-        (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime agentic-ai-lab-cicd-check-map->runtime-manifest-readiness agentic-ai-lab-cicd-check-map->runtime-command-manifests agentic-ai-lab-cicd-check-map->marlin-runtime-handoff-abi))
+        (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime-support/checks
+                 agentic-ai-lab-cicd-check-map->runtime-manifest-readiness
+                 agentic-ai-lab-cicd-check-map->runtime-command-manifests)
+        (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime-support/marlin-abi
+                 agentic-ai-lab-cicd-check-map->marlin-runtime-handoff-abi))
 
 (export workflow-cicd-runtime-handoff-test)
 

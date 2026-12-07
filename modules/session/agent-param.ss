@@ -10,7 +10,7 @@
 (import (only-in :clan/poo/object .ref object? object<-alist)
         :tao3k/agentic-ai-lab/modules/session/agent
         :tao3k/agentic-ai-lab/modules/session/objects
-        :tao3k/agentic-ai-lab/modules/session/policy-validation
+        :tao3k/agentic-ai-lab/modules/session/policy-validation-receipt-core
         :tao3k/agentic-ai-lab/modules/session/receipt-syntax
         :tao3k/agentic-ai-lab/modules/session/receipt-projection)
 

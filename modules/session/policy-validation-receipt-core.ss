@@ -6,7 +6,8 @@
 ;;; Owns the validation receipt record and pure admission construction.
 ;;; ABI/report projection is isolated in policy-validation-receipt-projection.ss.
 (import :tao3k/agentic-ai-lab/modules/session/objects
-        :tao3k/agentic-ai-lab/modules/session/policy
+        (only-in :tao3k/agentic-ai-lab/modules/session/policy-core
+                 agentic-ai-lab-session-policy?)
         :tao3k/agentic-ai-lab/modules/session/policy-validation-support
         :tao3k/agentic-ai-lab/modules/session/policy-validation-communication
         :tao3k/agentic-ai-lab/modules/session/policy-validation-catalog)

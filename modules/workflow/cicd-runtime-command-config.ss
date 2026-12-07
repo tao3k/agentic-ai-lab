@@ -13,8 +13,9 @@
         :tao3k/agentic-ai-lab/modules/funflow/check-types
         :tao3k/agentic-ai-lab/modules/funflow/check-objects
         (only-in :tao3k/agentic-ai-lab/modules/funflow/check-objects yuanxu-cicd-check-map?)
-        (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime agentic-ai-lab-cicd-check-map->runtime-manifest-readiness agentic-ai-lab-cicd-check-map->runtime-command-manifests)
-        )
+        (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime-support/checks
+                 agentic-ai-lab-cicd-check-map->runtime-manifest-readiness
+                 agentic-ai-lab-cicd-check-map->runtime-command-manifests))
 
 (export agentic-ai-lab-user-cicd-payload?
         agentic-ai-lab-user-cicd-payload-section

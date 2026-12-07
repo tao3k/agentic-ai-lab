@@ -9,7 +9,9 @@
 (import :tao3k/yuanxu/module-system/selection/objects
         :tao3k/agentic-ai-lab/modules/sandbox/profile-catalog
         :tao3k/agentic-ai-lab/modules/workflow/cicd-config
-        (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime agentic-ai-lab-cicd-check-map->pipeline-run agentic-ai-lab-cicd-check-map->pipeline-result))
+        (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime-support/pipeline
+                 agentic-ai-lab-cicd-check-map->pipeline-run
+                 agentic-ai-lab-cicd-check-map->pipeline-result))
 
 (export agentic-ai-lab-user-workflow-cicd-pipeline-runs/add
         agentic-ai-lab-user-config-workflow-cicd-pipeline-runs

@@ -8,7 +8,9 @@
 (import (only-in :clan/poo/object .o .ref object?)
         :tao3k/yuanxu/utilities/final-projection-syntax
         :tao3k/agentic-ai-lab/modules/session/objects
-        :tao3k/agentic-ai-lab/modules/session/policy
+        (only-in :tao3k/agentic-ai-lab/modules/session/policy-core
+                 agentic-ai-lab-session-policy-name
+                 agentic-ai-lab-session-policy?)
         :tao3k/agentic-ai-lab/modules/tool-core/objects-catalog
         :tao3k/agentic-ai-lab/modules/tool-core/objects-policy-refs
         :tao3k/agentic-ai-lab/modules/tool-core/objects-support

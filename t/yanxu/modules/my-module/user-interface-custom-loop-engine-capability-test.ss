@@ -18,7 +18,7 @@
         (only-in :clan/poo/object .ref .slot? object? .def)
         :tao3k/yuanxu/module-system/selection/objects
         :tao3k/agentic-ai-lab/modules/workflow/scenario/configuration/presentation-config
-        (only-in :tao3k/agentic-ai-lab/modules/loop-engine/runtime
+        (only-in :tao3k/agentic-ai-lab/modules/loop-engine/runtime-capability
                  loop-engine-capability-receipt?
                  agentic-ai-lab-user-loop-engine-capability-receipt-ref)
         :tao3k/agentic-ai-lab/modules/loop-engine/config

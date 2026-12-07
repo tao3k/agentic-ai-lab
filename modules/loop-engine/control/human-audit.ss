@@ -12,11 +12,12 @@
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/failure
         :tao3k/yuanxu/object/role-syntax
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/agent-harness
-        (only-in "./governor.ss"
+        (only-in "./governor-core.ss"
                  loop-governor?
-                 loop-governor->contract/validated
                  loop-governor-human-node-role
-                 loop-governor-node->contract
+                 loop-governor-node->contract)
+        (only-in "./governor-policy.ss"
+                 loop-governor->contract/validated
                  loop-governor-validation-errors)
         (only-in :tao3k/yuanxu/module-system/schema/slot-contracts
                  yuanxu-contract-check-slot!

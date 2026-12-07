@@ -17,8 +17,13 @@
         :tao3k/agentic-ai-lab/modules/session/communication
         :tao3k/agentic-ai-lab/modules/session/materialization
         :tao3k/agentic-ai-lab/modules/session/objects
-        :tao3k/agentic-ai-lab/modules/session/policy
-        :tao3k/agentic-ai-lab/modules/session/policy-validation
+        :tao3k/agentic-ai-lab/modules/session/policy-core
+        :tao3k/agentic-ai-lab/modules/session/policy-tool-grant
+        :tao3k/agentic-ai-lab/modules/session/policy-families
+        :tao3k/agentic-ai-lab/modules/session/policy-permissions
+        :tao3k/agentic-ai-lab/modules/session/policy-validation-support
+        :tao3k/agentic-ai-lab/modules/session/policy-validation-receipt-core
+        :tao3k/agentic-ai-lab/modules/session/policy-validation-receipt-projection
         :tao3k/agentic-ai-lab/modules/session/registry
         :tao3k/agentic-ai-lab/modules/session/selector
         :tao3k/agentic-ai-lab/modules/session/transform
@@ -37,8 +42,13 @@
         (import: :tao3k/agentic-ai-lab/modules/session/communication)
         (import: :tao3k/agentic-ai-lab/modules/session/materialization)
         (import: :tao3k/agentic-ai-lab/modules/session/objects)
-        (import: :tao3k/agentic-ai-lab/modules/session/policy)
-        (import: :tao3k/agentic-ai-lab/modules/session/policy-validation)
+        (import: :tao3k/agentic-ai-lab/modules/session/policy-core)
+        (import: :tao3k/agentic-ai-lab/modules/session/policy-tool-grant)
+        (import: :tao3k/agentic-ai-lab/modules/session/policy-families)
+        (import: :tao3k/agentic-ai-lab/modules/session/policy-permissions)
+        (import: :tao3k/agentic-ai-lab/modules/session/policy-validation-support)
+        (import: :tao3k/agentic-ai-lab/modules/session/policy-validation-receipt-core)
+        (import: :tao3k/agentic-ai-lab/modules/session/policy-validation-receipt-projection)
         (import: :tao3k/agentic-ai-lab/modules/session/registry)
         (import: :tao3k/agentic-ai-lab/modules/session/selector)
         (import: :tao3k/agentic-ai-lab/modules/session/transform)

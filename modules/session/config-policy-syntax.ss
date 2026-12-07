@@ -10,8 +10,12 @@
 (import :tao3k/agentic-ai-lab/modules/durable/policy
         (only-in :tao3k/agentic-ai-lab/modules/session/config-session-runtime
                  agentic-ai-lab-session-syntax-chunk)
-        :tao3k/agentic-ai-lab/modules/session/policy
-        :tao3k/agentic-ai-lab/modules/session/policy-validation
+        :tao3k/agentic-ai-lab/modules/session/policy-core
+        :tao3k/agentic-ai-lab/modules/session/policy-tool-grant
+        :tao3k/agentic-ai-lab/modules/session/policy-families
+        :tao3k/agentic-ai-lab/modules/session/policy-validation-support
+        :tao3k/agentic-ai-lab/modules/session/policy-validation-receipt-core
+        :tao3k/agentic-ai-lab/modules/session/policy-validation-receipt-projection
         :tao3k/agentic-ai-lab/modules/session/transform)
 
 (export session-tool-grant

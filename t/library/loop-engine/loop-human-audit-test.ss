@@ -20,7 +20,8 @@
         :tao3k/agentic-ai-lab/modules/funflow/control-plane/api
         :tao3k/agentic-ai-lab/modules/loop-engine/control/descriptor
         :tao3k/agentic-ai-lab/modules/loop-engine/control/strategy
-        :tao3k/agentic-ai-lab/modules/loop-engine/control/governor
+        :tao3k/agentic-ai-lab/modules/loop-engine/control/governor-core
+        :tao3k/agentic-ai-lab/modules/loop-engine/control/governor-policy
         :tao3k/agentic-ai-lab/modules/loop-engine/control/human-audit)
 
 (export loop-human-audit-test)

@@ -19,10 +19,11 @@
         (only-in :tao3k/yuanxu/types/facts
                  yuanxu-object-contract->type-facts
                  yuanxu-object-contract->lean-fact-contracts)
-        (only-in :tao3k/agentic-ai-lab/modules/session/policy
+        (only-in :tao3k/agentic-ai-lab/modules/session/policy-core
                  AgenticAILabSessionPolicyContract
+                 agentic-ai-lab-session-policy-require-slots!)
+        (only-in :tao3k/agentic-ai-lab/modules/session/policy-tool-grant
                  AgenticAILabSessionToolGrantContract
-                 agentic-ai-lab-session-policy-require-slots!
                  agentic-ai-lab-session-tool-grant-require-slots!))
 
 (export type-contract-performance-slot-name

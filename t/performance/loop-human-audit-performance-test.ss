@@ -21,7 +21,7 @@
                  make-loop-strategy-plan)
         (only-in :tao3k/agentic-ai-lab/modules/loop-engine/control/governor-core
                  make-loop-governor)
-        (only-in :tao3k/agentic-ai-lab/modules/loop-engine/control/governor
+        (only-in :tao3k/agentic-ai-lab/modules/loop-engine/control/governor-policy
                  loop-governor->contract)
         :tao3k/agentic-ai-lab/modules/loop-engine/control/human-audit)
 

@@ -8,7 +8,7 @@
 ;;; Responsibility: publish Marlin request envelopes for =govern-loop=.
 ;;; Responsibility: publish L1 report receipts with no write effects.
 ;;; Responsibility: publish runtime discovery manifests for Marlin.
-;;; Import boundary: this module may depend on =:tao3k/agentic-ai-lab/modules/loop-engine/control/governor=.
+;;; Import boundary: this module may depend on =:tao3k/agentic-ai-lab/modules/loop-engine/control/governor-core= and =governor-policy=.
 ;;; Import boundary: this module may depend on =:tao3k/agentic-ai-lab/modules/funflow/control-plane/failure=.
 ;;; Import boundary: the core governor must not import Marlin wrappers.
 ;;; Export boundary: =:tao3k/agentic-ai-lab/modules/loop-engine/control/agent= re-exports this owner for callers.
@@ -28,7 +28,8 @@
                  +agentic-ai-lab-user-loop-engine-runtime-command-name+
                  +agentic-ai-lab-user-loop-engine-runtime-object-families+
                  +agentic-ai-lab-user-loop-engine-runtime-packet-contracts+)
-        :tao3k/agentic-ai-lab/modules/loop-engine/control/governor)
+        (only-in "./governor-core.ss" +loop-governor-schema+)
+        (only-in "./governor-policy.ss" loop-governor->contract))
 
 (export +loop-governor-marlin-request-schema+
         +loop-governor-marlin-abi-schema+

@@ -23,7 +23,7 @@
                  yuanxuUserConfig)
         (only-in :tao3k/agentic-ai-lab/modules/workflow/scenario/configuration/presentation-config
                  agenticAiLabUserConfigPresentation)
-        (only-in :tao3k/agentic-ai-lab/modules/loop-engine/runtime
+        (only-in :tao3k/agentic-ai-lab/modules/loop-engine/runtime-capability
                  loop-engine-capability-receipt?)
         (only-in "../../user-interface/custom/my-module/cases/loop-engine-owner"
                  agentic-ai-lab-custom-my-module-loop-engine-case))

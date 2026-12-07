@@ -18,7 +18,12 @@
         (only-in :tao3k/agentic-ai-lab/modules/funflow/check-objects
                  yuanxu-cicd-check-map?
                  yuanxu-cicd-check-map-name)
-        (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime agentic-ai-lab-cicd-check-map->receipts agentic-ai-lab-cicd-check-map->runtime-manifest-readiness agentic-ai-lab-cicd-check-map->runtime-command-manifests agentic-ai-lab-cicd-runtime-command-manifest-map->marlin-runtime-handoff-abi))
+        (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime-support/checks
+                 agentic-ai-lab-cicd-check-map->receipts
+                 agentic-ai-lab-cicd-check-map->runtime-manifest-readiness
+                 agentic-ai-lab-cicd-check-map->runtime-command-manifests)
+        (only-in :tao3k/agentic-ai-lab/modules/workflow/cicd-runtime-support/marlin-abi
+                 agentic-ai-lab-cicd-runtime-command-manifest-map->marlin-runtime-handoff-abi))
 
 (export agentic-ai-lab-user-cicd-payload?
         agentic-ai-lab-user-cicd-payload-section

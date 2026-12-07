@@ -6,7 +6,10 @@
 ;;; Boundary: pure catalog and policy validation.
 
 (import :tao3k/agentic-ai-lab/modules/session/objects
-        :tao3k/agentic-ai-lab/modules/session/policy
+        (only-in :tao3k/agentic-ai-lab/modules/session/policy-tool-grant
+                 agentic-ai-lab-session-tool-grant-actions
+                 agentic-ai-lab-session-tool-grant-id
+                 agentic-ai-lab-session-tool-grant-tool-ref)
         :tao3k/agentic-ai-lab/modules/tool-core/objects-catalog
         :tao3k/agentic-ai-lab/modules/tool-core/objects-policy-refs
         :tao3k/agentic-ai-lab/modules/tool-core/objects-spec
