@@ -7,7 +7,7 @@
 ;;; Invariant: concrete cases stay under user-interface; this file only runs them.
 
 (import (only-in :gerbil/core getenv)
-        (only-in :clan/poo/object make-object)
+        (only-in :clan/poo/object make-object .all-slots .ref)
         (only-in :std/test test-suite test-case check-equal?)
         (only-in :std/misc/process run-process)
         "./module-system-live-case-object"
@@ -28,8 +28,9 @@
                  agentic-ai-lab-sandbox-profile->profile)
         (only-in :tao3k/agentic-ai-lab/modules/sandbox/features/nono/c-binding-runtime
                  +nono-c-binding-live-test-receipt-schema+
+                 NonoLiveProbe.
                  nono-c-binding-dry-run
-                 nono-c-binding-live-test))
+                 nono-c-binding-run-probe))
 
 (export (import: "./module-system-live-case-object")
         agentic-ai-lab-module-system-live-case-profile
@@ -573,10 +574,13 @@
                  (agentic-ai-lab-module-system-live-case-runtime-manifest
                   live-case
                   workspace)))
-            (agentic-ai-lab-module-system-live-case-receipt-with-isolation
-             live-case
-             (nono-c-binding-live-test manifest command-value)
-             workspace))
+            (let (receipt
+                  (nono-c-binding-run-probe NonoLiveProbe. manifest command-value))
+              (agentic-ai-lab-module-system-live-case-receipt-with-isolation
+               live-case
+               (map (lambda (slot) (cons slot (.ref receipt slot)))
+                    (.all-slots receipt))
+               workspace)))
           (agentic-ai-lab-module-system-live-case-skip-receipt
            live-case
            runtime-manifest

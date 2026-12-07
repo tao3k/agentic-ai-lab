@@ -10,6 +10,7 @@
 ;;; Runtime nono dynamic-library selection and live-test receipts.
 ;;; - Keep FFI handles isolated while the Scheme layer reports bounded sandbox receipts.
 (import :gerbil/core
+        (only-in :clan/poo/object .all-slots .get .ref)
         :tao3k/agentic-ai-lab/modules/sandbox/alist
         :tao3k/agentic-ai-lab/modules/sandbox/features/nono/c-binding-runtime
         :tao3k/yuanxu/module-system/selection/objects
@@ -163,15 +164,15 @@
               maybe-options)))
      ((eq? binding 'cli)
       (let (receipt
-            (apply nono-c-binding-live-test runtime-manifest maybe-options))
+            (apply nono-c-binding-run-probe NonoLiveProbe. runtime-manifest maybe-options))
         (nono-c-binding-ffi-rows/tail
          (nono-c-binding-selection-receipt-prefix selection binding)
          (nono-c-binding-ffi-rows/tail
           (nono-c-binding-ffi-field-rows
-           (cli-executed
-            (agent-sandbox-alist-ref receipt 'live-executed #f))
+           (cli-executed (.get receipt live-executed))
            (runtime-executed #f))
-          receipt))))
+          (map (lambda (slot) (cons slot (.ref receipt slot)))
+               (.all-slots receipt))))))
      (else
       (nono-c-binding-selection-unsupported-receipt
        selection

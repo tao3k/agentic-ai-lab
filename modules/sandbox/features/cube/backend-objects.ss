@@ -9,6 +9,8 @@
         :tao3k/agentic-ai-lab/modules/sandbox/shared-object
         :tao3k/agentic-ai-lab/modules/sandbox/backend-object-syntax
         :tao3k/agentic-ai-lab/modules/sandbox/core-objects
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy
+                 agentic-ai-lab-sandbox-backend-capability/cube)
         :tao3k/agentic-ai-lab/modules/sandbox/resource-contract)
 
 (export agentic-ai-lab-cubeSandbox-object

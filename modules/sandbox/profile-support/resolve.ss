@@ -1,4 +1,3 @@
-(import (only-in :tao3k/agentic-ai-lab/modules/sandbox/base agentic-ai-lab-sandbox-profile? agentic-ai-lab-sandbox-profile-backend-kind agentic-ai-lab-sandbox-profile-network-policy agentic-ai-lab-sandbox-profile-capabilities agentic-ai-lab-sandbox-profile-resource-policy))
 ;;; -*- Gerbil -*-
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;;
@@ -9,13 +8,14 @@
 (import :gerbil/core
         (only-in :clan/poo/object .o .ref .slot? .extend $constant-slot-spec object?)
         :tao3k/yuanxu/module-system/schema/interface
-        :tao3k/agentic-ai-lab/modules/sandbox/shared-object
-        :tao3k/agentic-ai-lab/modules/sandbox/base
-        (only-in :tao3k/agentic-ai-lab/modules/sandbox/base
-                 agent-sandbox-profile-resource-policy-filesystem-entry?
-                 agent-sandbox-profile-resource-policy-filesystem-diagnostics)
-        :tao3k/agentic-ai-lab/modules/sandbox/resource-contract
-        :tao3k/agentic-ai-lab/modules/sandbox/profile-support/prototype
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/types
+                 agentic-ai-lab-sandbox-profile-kind)
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/func
+                 agentic-ai-lab-sandbox-profile?
+                 agentic-ai-lab-sandbox-profile-backend-kind
+                 agentic-ai-lab-sandbox-profile-network-policy
+                 agentic-ai-lab-sandbox-profile-capabilities
+                 agentic-ai-lab-sandbox-profile-resource-policy)
         :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy
         :tao3k/agentic-ai-lab/modules/sandbox/profile-support/authoring
         :tao3k/agentic-ai-lab/modules/sandbox/profile-support/derivation)

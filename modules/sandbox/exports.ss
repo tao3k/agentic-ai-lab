@@ -8,7 +8,8 @@
 (import (only-in :clan/poo/object .o)
         "objects.ss"
         "config.ss"
-        "profile-core.ss")
+        (only-in "profile-support/prototype.ss"
+                 agentic-ai-lab-sandbox-core-profile-object))
 
 (export SandboxExports.)
 

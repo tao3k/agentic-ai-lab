@@ -14,7 +14,8 @@
         :tao3k/agentic-ai-lab/modules/sandbox/config
         :tao3k/agentic-ai-lab/modules/sandbox/features/nono/config
         :tao3k/agentic-ai-lab/modules/sandbox/features/nono/objects
-        :tao3k/agentic-ai-lab/modules/sandbox/profile-core)
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/profile-support/resolve
+                 agentic-ai-lab-sandbox-profile-object-derive))
 
 ;;; Fixture alist reads stay local to the derivation receipt assertions so the
 ;;; test does not depend on profile projection internals for metadata lookup.

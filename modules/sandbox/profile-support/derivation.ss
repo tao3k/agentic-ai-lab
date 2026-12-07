@@ -1,4 +1,3 @@
-(import (only-in :tao3k/agentic-ai-lab/modules/sandbox/base agentic-ai-lab-sandbox-profile-name agentic-ai-lab-sandbox-profile-metadata))
 ;;; -*- Gerbil -*-
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;;
@@ -8,16 +7,14 @@
 
 (import (only-in :std/list/list any fold)
         :gerbil/core
-        (only-in :clan/poo/object .def .o .ref .slot? object?)
-        :tao3k/yuanxu/graph/interface
+        (only-in :clan/poo/object object?)
         :tao3k/yuanxu/module-system/schema/interface
-        :tao3k/agentic-ai-lab/modules/sandbox/shared-object
-        :tao3k/agentic-ai-lab/modules/sandbox/base
-        (only-in :tao3k/agentic-ai-lab/modules/sandbox/base
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/func
+                 agentic-ai-lab-sandbox-profile-name
+                 agentic-ai-lab-sandbox-profile-metadata)
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/profile-validation
                  agent-sandbox-profile-resource-policy-filesystem-entry?
                  agent-sandbox-profile-resource-policy-filesystem-diagnostics)
-        :tao3k/agentic-ai-lab/modules/sandbox/resource-contract
-        :tao3k/agentic-ai-lab/modules/sandbox/profile-support/prototype
         :tao3k/agentic-ai-lab/modules/sandbox/policy-support/projection-syntax
         :tao3k/agentic-ai-lab/modules/sandbox/profile-support/authoring)
 

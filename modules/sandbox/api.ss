@@ -32,16 +32,22 @@
         :tao3k/agentic-ai-lab/modules/sandbox/alist
         :tao3k/agentic-ai-lab/modules/sandbox/profile
         :tao3k/agentic-ai-lab/modules/sandbox/profile-candidate
-        :tao3k/agentic-ai-lab/modules/sandbox/request
+        :tao3k/agentic-ai-lab/modules/sandbox/request-field
+        :tao3k/agentic-ai-lab/modules/sandbox/request-validation
+        :tao3k/agentic-ai-lab/modules/sandbox/request-builder
         :tao3k/agentic-ai-lab/modules/sandbox/request-macro
+        :tao3k/agentic-ai-lab/modules/sandbox/request-accessor
         :tao3k/agentic-ai-lab/modules/sandbox/bridge
         :tao3k/agentic-ai-lab/modules/sandbox/marlin-interface)
 
 (export (import: :tao3k/agentic-ai-lab/modules/sandbox/alist)
         (import: :tao3k/agentic-ai-lab/modules/sandbox/profile)
         (import: :tao3k/agentic-ai-lab/modules/sandbox/profile-candidate)
-        (import: :tao3k/agentic-ai-lab/modules/sandbox/request)
+        (import: :tao3k/agentic-ai-lab/modules/sandbox/request-field)
+        (import: :tao3k/agentic-ai-lab/modules/sandbox/request-validation)
+        (import: :tao3k/agentic-ai-lab/modules/sandbox/request-builder)
         (import: :tao3k/agentic-ai-lab/modules/sandbox/request-macro)
+        (import: :tao3k/agentic-ai-lab/modules/sandbox/request-accessor)
         (import: :tao3k/agentic-ai-lab/modules/sandbox/bridge)
         (import: :tao3k/agentic-ai-lab/modules/sandbox/marlin-interface)
         agent-sandbox-task-family-descriptor

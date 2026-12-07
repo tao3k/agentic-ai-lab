@@ -5,13 +5,23 @@
 
 ;;; Boundary: public inert sandbox profile, request, and resource objects.
 
-(import "profile.ss" "request.ss" "resource.ss"
+(import "profile.ss"
+        "request-field.ss"
+        "request-validation.ss"
+        "request-builder.ss"
+        "request-macro.ss"
+        "request-accessor.ss"
+        "resource.ss"
         (only-in :clan/poo/object .def .get .ref)
         (only-in "types.ss" agentic-ai-lab-sandbox-profile-kind SandboxProfilesScopeContract)
         (only-in "func.ss" normalize-sandbox-profile agenticAiLabSandboxProfilesPresentation)
         (only-in "config-projection.ss" sandbox-config-profile-list))
 (export (import: "profile.ss")
-        (import: "request.ss")
+        (import: "request-field.ss")
+        (import: "request-validation.ss")
+        (import: "request-builder.ss")
+        (import: "request-macro.ss")
+        (import: "request-accessor.ss")
         (import: "resource.ss"))
 ;; Reusable business defaults. A Profile's Config overrides these ordinary
 ;; slots; it never selects another parser or module loading mechanism.

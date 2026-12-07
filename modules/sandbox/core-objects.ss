@@ -6,9 +6,10 @@
 ;;; Boundary: sandbox-core object aggregate.
 ;;; Invariant: sandbox-core is a developer-owned object namespace, not a module row.
 
-(import :tao3k/agentic-ai-lab/modules/sandbox/profile-core)
+(import (only-in :tao3k/agentic-ai-lab/modules/sandbox/profile-support/prototype
+                 agentic-ai-lab-sandbox-core-profile-object))
 
-(export (import: :tao3k/agentic-ai-lab/modules/sandbox/profile-core)
+(export agentic-ai-lab-sandbox-core-profile-object
         agentic-ai-lab-sandbox-core-module-objects)
 
 ;; : [PooModuleObject]

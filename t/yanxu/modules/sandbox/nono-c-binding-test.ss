@@ -216,15 +216,18 @@
              (dry-run
               (nono-c-binding-dry-run runtime-manifest))
              (smoke
-              (nono-c-binding-smoke-test
+              (nono-c-binding-run-probe
+               NonoSmokeProbe.
                runtime-manifest
                '("sh" "-c" "printf nono-smoke")))
              (live-failure
-              (nono-c-binding-live-test
+              (nono-c-binding-run-probe
+               NonoLiveProbe.
                runtime-manifest
                '("sh" "-c" "printf 'nono-error\\n' >&2; exit 7")))
              (live-missing
-              (nono-c-binding-live-test
+              (nono-c-binding-run-probe
+               NonoLiveProbe.
                runtime-manifest
                '("/dev/null/nono")))
              (live-skip
@@ -242,21 +245,21 @@
                       'nono_sandbox_apply)
         (check-equal? (> (test-ref dry-run 'capability-plan-count) 0)
                       #t)
-        (check-equal? (test-ref smoke 'schema)
+        (check-equal? (.get smoke schema)
                       +nono-c-binding-smoke-test-receipt-schema+)
-        (check-equal? (test-ref smoke 'ok?) #t)
-        (check-equal? (test-ref smoke 'status) 0)
-        (check-equal? (test-ref smoke 'output) "nono-smoke")
-        (check-equal? (test-ref smoke 'runtime-executed) #f)
-        (check-equal? (test-ref (test-ref smoke 'dry-run) 'would-apply?)
+        (check-equal? (.get smoke ok?) #t)
+        (check-equal? (.get smoke status) 0)
+        (check-equal? (.get smoke output) "nono-smoke")
+        (check-equal? (.get smoke runtime-executed) #f)
+        (check-equal? (test-ref (.get smoke dry-run) 'would-apply?)
                       #f)
-        (check-equal? (test-ref live-failure 'ok?) #f)
-        (check-equal? (test-ref live-failure 'live-executed) #t)
-        (check-equal? (test-ref live-failure 'status) (arithmetic-shift 7 8))
-        (check-equal? (test-ref live-failure 'output) "nono-error\n")
-        (check-equal? (test-ref live-missing 'skipped?) #t)
-        (check-equal? (test-ref live-missing 'skip-reason) 'nono-not-found-on-path)
-        (check-equal? (test-ref live-missing 'live-executed) #f)
+        (check-equal? (.get live-failure ok?) #f)
+        (check-equal? (.get live-failure live-executed) #t)
+        (check-equal? (.get live-failure status) (arithmetic-shift 7 8))
+        (check-equal? (.get live-failure output) "nono-error\n")
+        (check-equal? (.get live-missing skipped?) #t)
+        (check-equal? (.get live-missing skip-reason) 'nono-not-found-on-path)
+        (check-equal? (.get live-missing live-executed) #f)
         (.def (CustomProbe @ NonoSmokeProbe.)
           manifest: runtime-manifest
           script: =>.+ (.o command: '("sh" "-c" "printf custom-probe") timeout: 5))

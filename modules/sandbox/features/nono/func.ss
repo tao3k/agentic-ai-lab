@@ -7,7 +7,9 @@
 ;;; Invariant: runtime FFI execution stays in ffi.ss; these helpers emit inert POO data.
 
 (import :tao3k/agentic-ai-lab/modules/sandbox/features/nono/backend-objects
-        :tao3k/agentic-ai-lab/modules/sandbox/core-objects
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/profile-support/resolve
+                 agentic-ai-lab-sandbox-profile-object-config
+                 agentic-ai-lab-sandbox-profile-object-derive)
         :tao3k/yuanxu/utilities/final-projection-syntax)
 
 (export agentic-ai-lab-nono-sandbox-binding-config

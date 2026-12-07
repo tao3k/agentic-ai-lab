@@ -6,7 +6,9 @@
 ;;; Boundary: pure Docker sandbox profile-config and derivation functions.
 
 (import :tao3k/agentic-ai-lab/modules/sandbox/features/docker/backend-objects
-        :tao3k/agentic-ai-lab/modules/sandbox/core-objects
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/profile-support/resolve
+                 agentic-ai-lab-sandbox-profile-object-config
+                 agentic-ai-lab-sandbox-profile-object-derive)
         :tao3k/yuanxu/utilities/final-projection-syntax)
 
 (export agentic-ai-lab-docker-sandbox-config-flags

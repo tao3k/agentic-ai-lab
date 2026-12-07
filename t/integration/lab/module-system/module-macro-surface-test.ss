@@ -21,63 +21,74 @@
         :tao3k/agentic-ai-lab/modules/sandbox/features/cube/config
         :tao3k/agentic-ai-lab/modules/sandbox/features/docker/config
         :tao3k/agentic-ai-lab/modules/sandbox/features/nono/config
-        (only-in :tao3k/agentic-ai-lab/modules/sandbox/profile-core
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/profile-support/resolve
+                 agentic-ai-lab-sandbox-profile-object-profiles)
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/func
                  agentic-ai-lab-sandbox-profile-backend-kind
                  agentic-ai-lab-sandbox-profile-name))
 
 (export module-macro-surface-test)
 
-;;; Each backend macro is called directly so its public shorthand is covered,
+;;; Each backend profile helper is called through its functional constructor,
 ;;; while the collection forms exercise the shared ordered build recursion.
 (def cube-direct-profile
-  (agentic-ai-lab-cubeSandbox-profile cube/direct
-    (metadata (declared-by . macro-surface-test))))
+  (agentic-ai-lab-cubeSandbox-profile-config
+   'cube/direct
+   '((metadata (declared-by . macro-surface-test)))))
 
 (def cube-derived-profile
-  (agentic-ai-lab-cubeSandbox-profile-derive
+  (agentic-ai-lab-cubeSandbox-profile-derive-config
    cube-direct-profile
-   cube/derived
-   ((scope . session))
-   (metadata (derived-by . macro-surface-test))))
+   'cube/derived
+   '((metadata (derived-by . macro-surface-test)))
+   '((scope . session))))
 
 (def cube-profile-list
-  (agentic-ai-lab-cubeSandbox-profiles
+  (agentic-ai-lab-sandbox-profile-object-profiles
+   agentic-ai-lab-cubeSandbox-profile-config
+   agentic-ai-lab-cubeSandbox-profile-derive-config
    (cube/list (metadata (declared-by . collection)))
    (cube/list-derived
     (:derive cube/list (scope . task))
     (metadata (derived-by . collection)))))
 
 (def docker-direct-profile
-  (agentic-ai-lab-docker-sandbox-profile docker/direct
-    (metadata (declared-by . macro-surface-test))))
+  (agentic-ai-lab-docker-sandbox-profile-config
+   'docker/direct
+   '((metadata (declared-by . macro-surface-test)))))
 
 (def docker-derived-profile
-  (agentic-ai-lab-docker-sandbox-profile-derive
+  (agentic-ai-lab-docker-sandbox-profile-derive-config
    docker-direct-profile
-   docker/derived
-   ((scope . session))
-   (metadata (derived-by . macro-surface-test))))
+   'docker/derived
+   '((metadata (derived-by . macro-surface-test)))
+   '((scope . session))))
 
 (def docker-profile-list
-  (agentic-ai-lab-docker-sandbox-profiles
+  (agentic-ai-lab-sandbox-profile-object-profiles
+   agentic-ai-lab-docker-sandbox-profile-config
+   agentic-ai-lab-docker-sandbox-profile-derive-config
    (docker/list (metadata (declared-by . collection)))
    (docker/list-derived
     (:derive docker/list (scope . task))
     (metadata (derived-by . collection)))))
 
 (def nono-direct-profile
-  (agentic-ai-lab-nono-sandbox-profile nono/direct
-    (metadata (declared-by . macro-surface-test))))
+  (agentic-ai-lab-nono-sandbox-profile-config
+   'nono/direct
+   '((metadata (declared-by . macro-surface-test)))))
 
 (def nono-derived-profile
-  (agentic-ai-lab-nono-sandbox-profile-derive
+  (agentic-ai-lab-nono-sandbox-profile-derive-config
    nono-direct-profile
-   nono/derived
-   ((scope . session))
-   (metadata (derived-by . macro-surface-test))))
+   'nono/derived
+   '((metadata (derived-by . macro-surface-test)))
+   '((scope . session))))
 
 (def nono-profile-list
-  (agentic-ai-lab-nono-sandbox-profiles
+  (agentic-ai-lab-sandbox-profile-object-profiles
+   agentic-ai-lab-nono-sandbox-profile-config
+   agentic-ai-lab-nono-sandbox-profile-derive-config
    (nono/list (metadata (declared-by . collection)))
    (nono/list-derived
     (:derive nono/list (scope . task))

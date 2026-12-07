@@ -7,7 +7,8 @@
 ;;; Invariant: standalone module; it declares extension data only.
 
 (import :clan/poo/object
-        :tao3k/agentic-ai-lab/modules/sandbox/profile-core
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/profile-support/prototype
+                 agentic-ai-lab-sandbox-profile-prototypes)
         :tao3k/agentic-ai-lab/modules/sandbox/profile-interface
         :tao3k/agentic-ai-lab/modules/sandbox/features/nono/config
         :tao3k/agentic-ai-lab/modules/sandbox/features/nono/profile-interface

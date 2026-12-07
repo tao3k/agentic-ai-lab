@@ -7,13 +7,10 @@
 
 (import :gerbil/core
         (only-in :clan/poo/object .def .o .ref .slot? object?)
-        :tao3k/yuanxu/graph/interface
         :tao3k/yuanxu/module-system/schema/interface
         :tao3k/agentic-ai-lab/modules/sandbox/shared-object
-        :tao3k/agentic-ai-lab/modules/sandbox/base
-        (only-in :tao3k/agentic-ai-lab/modules/sandbox/base
-                 agent-sandbox-profile-resource-policy-filesystem-entry?
-                 agent-sandbox-profile-resource-policy-filesystem-diagnostics)
+        (only-in :tao3k/agentic-ai-lab/modules/sandbox/types
+                 agentic-ai-lab-sandbox-profile-kind)
         :tao3k/agentic-ai-lab/modules/sandbox/resource-contract
         :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy)
 

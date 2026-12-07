@@ -60,15 +60,6 @@
 | Macro | Syntax Form | Expands To | Source |
 |-------+-------------+------------+--------|
 | =defpoo-sandbox-backend-object-family= | =(defpoo-sandbox-backend-object-family sandbox-object backend-capability ...= | =(begin (def sandbox-object (yuanxu-module-object 'sandbox-identity (list...= | =backend-object-syntax.ss= |
-| =agentic-ai-lab-cubeSandbox-profile= | =(agentic-ai-lab-cubeSandbox-profile name form ...)= | =(agentic-ai-lab-cubeSandbox-profile-config 'name '(form ...))= | =features/cube/syntax.ss= |
-| =agentic-ai-lab-cubeSandbox-profile-derive= | =(agentic-ai-lab-cubeSandbox-profile-derive parent name (option ...) form...= | =(agentic-ai-lab-cubeSandbox-profile-derive-config parent 'name '(form .....= | =features/cube/syntax.ss= |
-| =agentic-ai-lab-cubeSandbox-profiles= | =(agentic-ai-lab-cubeSandbox-profiles)= | ='()= | =features/cube/syntax.ss= |
-| =agentic-ai-lab-docker-sandbox-profile= | =(agentic-ai-lab-docker-sandbox-profile name form ...)= | =(agentic-ai-lab-docker-sandbox-profile-config 'name '(form ...))= | =features/docker/syntax.ss= |
-| =agentic-ai-lab-docker-sandbox-profile-derive= | =(agentic-ai-lab-docker-sandbox-profile-derive parent name (option ...) f...= | =(agentic-ai-lab-docker-sandbox-profile-derive-config parent 'name '(form...= | =features/docker/syntax.ss= |
-| =agentic-ai-lab-docker-sandbox-profiles= | =(agentic-ai-lab-docker-sandbox-profiles)= | ='()= | =features/docker/syntax.ss= |
-| =agentic-ai-lab-nono-sandbox-profile= | =(agentic-ai-lab-nono-sandbox-profile name form ...)= | =(agentic-ai-lab-nono-sandbox-profile-config 'name '(form ...))= | =features/nono/syntax.ss= |
-| =agentic-ai-lab-nono-sandbox-profile-derive= | =(agentic-ai-lab-nono-sandbox-profile-derive parent name (option ...) for...= | =(agentic-ai-lab-nono-sandbox-profile-derive-config parent 'name '(form ....= | =features/nono/syntax.ss= |
-| =agentic-ai-lab-nono-sandbox-profiles= | =(agentic-ai-lab-nono-sandbox-profiles)= | ='()= | =features/nono/syntax.ss= |
 | =defagent-sandbox-profile-candidate-contract= | =(defagent-sandbox-profile-candidate-contract name (field predicate) ...)= | =(def name (list (cons 'field predicate) ...))= | =profile-candidate.ss= |
 | =agent-sandbox-profile-candidate= | =(agent-sandbox-profile-candidate backend-kind source choices (field valu...= | =(make-agent-sandbox-profile-candidate backend-kind source choices (list ...= | =profile-candidate.ss= |
 | =agent-sandbox-profile-candidate-choice= | =(agent-sandbox-profile-candidate-choice action (field value) ...)= | =(make-agent-sandbox-profile-candidate-choice 'action (list (cons 'field ...= | =profile-candidate.ss= |

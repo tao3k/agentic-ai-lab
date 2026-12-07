@@ -11,7 +11,7 @@
 
 ;;; Runtime nono C binding runtime manifest projection.
 ;;; - Keep sandbox manifests validated before runtime dry-run, smoke, or live receipts are emitted.
-(import (only-in :clan/poo/object .def .o .+ .cc .call .get .ref .slot?)
+(import (only-in :clan/poo/object .def .o .+ .cc .call .get)
         (only-in :tao3k/yuanxu/ops/process-script ProcessScript.)
         (only-in :tao3k/agentic-ai-lab/modules/funflow/control-plane/failure raise-control-plane-failure)
         :tao3k/agentic-ai-lab/modules/sandbox/alist
@@ -28,8 +28,7 @@
         nono-c-binding-runtime-manifest-validation-errors
         nono-c-binding-validate-runtime-manifest
         nono-c-binding-dry-run
-        nono-c-binding-smoke-test
-        nono-c-binding-live-test
+        nono-c-binding-run-probe
         nono-c-binding-runtime-manifest->manifest
         agent-sandbox-request->nono-c-binding-manifest
         agent-sandbox-execution-request->nono-c-binding-manifest)
@@ -452,26 +451,17 @@
       (.o enabled?: #f skipped?: #t skip-reason: 'nono-not-found-on-path
           live-executed: #f))))
 
-;; Keep the existing alist entry points at the compatibility boundary.
-(def (probe-alist prototype manifest commands fields)
-  (using ((commands : :list) (fields : :list))
-    (def probe
-    (.cc prototype manifest: manifest
-         script: (if (null? commands)
-                   (.get prototype script)
-                   (.cc (.get prototype script) command: (car commands)))))
-  (def receipt (.call probe .run))
-  (map (lambda (name) (cons name (.ref receipt name)))
-       (filter (lambda (name) (.slot? receipt name)) fields))))
-
-(def (nono-c-binding-smoke-test runtime-manifest . maybe-command)
-  (probe-alist NonoSmokeProbe. runtime-manifest maybe-command
-    '(schema ok? status output command runtime-executed would-apply? dry-run)))
-
-(def (nono-c-binding-live-test runtime-manifest . maybe-command)
-  (probe-alist NonoLiveProbe. runtime-manifest maybe-command
-    '(schema ok? enabled? skipped? skip-reason status output command
-      live-executed runtime-executed would-apply? dry-run)))
+;; Execute a POO probe prototype (NonoSmokeProbe. or NonoLiveProbe.) and return
+;; its POO receipt object directly without alist compatibility wrapping.
+;; : (-> POOObject AgentSandboxRuntimeManifest [Command] POOObject)
+(def (nono-c-binding-run-probe prototype runtime-manifest . maybe-command)
+  (using (maybe-command : :list)
+    (let (probe
+          (.cc prototype manifest: runtime-manifest
+               script: (if (null? maybe-command)
+                         (.get prototype script)
+                         (.cc (.get prototype script) command: (car maybe-command)))))
+      (.call probe .run))))
 
 ;;; Final projection packages the verified ABI contract, request policy, and
 ;;; query/apply/state entry points into one backend-owned manifest. Consumers

@@ -4,17 +4,15 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 ;;; Boundary: nono sandbox kernel module selection configuration values.
-;;; Invariant: functions live in func.ss; quotation macros live in syntax.ss.
+;;; Invariant: pure profile-config functions live in func.ss.
 
 (import :tao3k/agentic-ai-lab/modules/sandbox/features/nono/objects
         :tao3k/yuanxu/module-system/selection/objects
-        "func.ss"
-        "syntax.ss")
+        "func.ss")
 
 (export agentic-ai-lab-nono-sandbox-module-bundles
         +agentic-ai-lab-nono-sandbox-default-binding+
-        (import: "func.ss")
-        (import: "syntax.ss"))
+        (import: "func.ss"))
 
 (def agentic-ai-lab-nono-sandbox-module-bundles
   (list

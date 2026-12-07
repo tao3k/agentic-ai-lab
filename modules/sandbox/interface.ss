@@ -9,14 +9,34 @@
 ;;; declarative fan-out (+fanout) compose as Yuanxu Features under ./features/.
 
 (import (only-in :clan/poo/object .def .o)
-        "base.ss"
-        "profile-core.ss"
+        "types.ss"
+        "objects.ss"
+        "func.ss"
+        "config.ss"
+        "profile-validation.ss"
+        "resource-contract.ss"
+        "policy-support/projection-syntax.ss"
+        "policy-support/policy.ss"
+        "profile-support/prototype.ss"
+        "profile-support/authoring.ss"
+        "profile-support/derivation.ss"
+        "profile-support/resolve.ss"
         "core-objects.ss"
         "exports.ss")
 
 (export Sandbox
-        (import: "base.ss")
-        (import: "profile-core.ss")
+        (import: "types.ss")
+        (import: "objects.ss")
+        (import: "func.ss")
+        (import: "config.ss")
+        (import: "profile-validation.ss")
+        (import: "resource-contract.ss")
+        (import: "policy-support/projection-syntax.ss")
+        (import: "policy-support/policy.ss")
+        (import: "profile-support/prototype.ss")
+        (import: "profile-support/authoring.ss")
+        (import: "profile-support/derivation.ss")
+        (import: "profile-support/resolve.ss")
         (import: "core-objects.ss")
         (import: "exports.ss"))
 

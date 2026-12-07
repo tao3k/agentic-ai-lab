@@ -9,7 +9,8 @@
          (only-in :std/test
                  check-equal?
                  test-suite)
-        :tao3k/agentic-ai-lab/modules/sandbox/core-objects)
+        :tao3k/agentic-ai-lab/modules/sandbox/profile-support/prototype
+        :tao3k/agentic-ai-lab/modules/sandbox/profile-support/authoring)
 
 (export sandbox-core-profile-authoring-diagnostics-test)
 

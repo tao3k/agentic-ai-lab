@@ -22,7 +22,8 @@
                  runtime-command-call)
         :tao3k/agentic-ai-lab/modules/sandbox/alist
         :tao3k/agentic-ai-lab/modules/sandbox/projection-syntax
-        :tao3k/agentic-ai-lab/modules/sandbox/request)
+        :tao3k/agentic-ai-lab/modules/sandbox/request-validation
+        :tao3k/agentic-ai-lab/modules/sandbox/request-accessor)
 
 (export +agent-sandbox-bridge-schema+
         +agent-sandbox-runtime-manifest-schema+
