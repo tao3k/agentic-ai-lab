@@ -31,10 +31,14 @@
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/evidence-chain-frontier
                  DefaultEvidenceChainFrontierPolicy
                  reconcile-evidence-chain-frontier)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-branch-matrix
+                 DefaultHypothesisBranchMatrixPolicy
+                 evaluate-competing-hypothesis-matrix)
         "org-workspace-cache.ss"
         "org-workspace-journal.ss"
         "org-workspace-session-ops.ss"
-        "org-workspace-evidence-rpc.ss")
+        "org-workspace-evidence-rpc.ss"
+        "org-workspace-hypothesis-rpc.ss")
 
 (export org-workspace-host-command)
 
@@ -101,6 +105,10 @@
       candidate-subjects: (candidate-subjects '())
       requested-subjects: (requested-subjects '())
       frontier-policy: (frontier-policy DefaultEvidenceChainFrontierPolicy)
+      evidence-nodes: (evidence-nodes '())
+      competing-hypotheses: (competing-hypotheses '())
+      branch-proposals: (branch-proposals '())
+      hypothesis-matrix-policy: (hypothesis-matrix-policy DefaultHypothesisBranchMatrixPolicy)
       session-cache: (session-cache #f))
   (case command
     ((inspect reconcile)
@@ -596,6 +604,16 @@
            (command)
            (ok? := #t)
            (frontier-result := res)
+           (json-output := jout))))
+    ((evaluate-hypothesis-branches)
+     (let* ((res (evaluate-competing-hypothesis-matrix
+                  evidence-nodes competing-hypotheses branch-proposals
+                  policy: hypothesis-matrix-policy))
+            (jout (hypothesis-branch-matrix-result->json-string res)))
+       (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
+           (command)
+           (ok? := #t)
+           (hypothesis-matrix-result := res)
            (json-output := jout))))
     (else
      (error "Unsupported org-workspace-host-command" command))))

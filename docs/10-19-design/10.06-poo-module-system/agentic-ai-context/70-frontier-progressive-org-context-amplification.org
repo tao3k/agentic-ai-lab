@@ -217,7 +217,7 @@ Defined in [[file:73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean
     (=temporally_deferred=), while overdue =DEADLINE:= commitments escalate
     unconditionally to =L3= (=temporally_overdue=).
 
-** End-to-end Stages 1–17 proof & implementation atlas
+** End-to-end Stages 1–18 proof & implementation atlas
 
 | Stage | Lean 4 Slice | Authoritative Gerbil v0.19 / Python Modules | Verified Guarantee |
 |-------+--------------+---------------------------------------------+--------------------|
@@ -237,6 +237,7 @@ Defined in [[file:73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean
 | Stage 15 | [[file:74-durable-bitemporal-log-temporal-lens-replay-and-reseal-soundness.lean][Slice 74]] | =org-temporal-gql-context.ss=, =org-context-attestation.ss=, =org-workspace-{journal,commands,rpc}.ss=, =_org_context_host.py=, =graph_engine.py=, =org-temporal-gql-journal-test.ss= | Durable SQLite WAL bitemporal mutation log (=record-mutation=) surviving cold restarts, auto-recovery re-sealing at superseding =(vt', kt')= with zero =.org= pollution, output-sensitive =structural-impact= closure + witness trajectories, real =:gerbil-ascent/temporal/lens= =temporal-replay=, clean 6-verb Python =GraphOrgWorkspace= facade, and repo-wide =<= 1000=-line Scheme modularity |
 | Stage 16 | [[file:75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness.lean][Slice 75]] | =org-context-{attestation,compiler-core,session}.ss=, =funs-org-progressive-{rules,render}.ss=, =org-temporal-gql-context.ss=, =org-workspace-{session-ops,commands,rpc}.ss=, =_org_context_host.py= | Native =gerbil-ascent= N-hop transitive bitemporal cascade invalidation + root-focused progressive disclosure (root =L3= vs cascade-stale =L1= =CASCADE_STALE_FROM= stubs), real =:gerbil-ascent/temporal/lens= counterfactual =temporal-fork= (=what_if_fork=) & verified generation =temporal-compare= (=compare_generations=), and automated =<= 1000=-line CI gate |
 | Stage 17 | [[file:76-poo-layer-dag-and-evidence-chain-frontier-soundness.lean][Slice 76]] | =org-contract/{doc-ast,inline-rules,layers,workspace-runtime}.ss=, =evidence-chain-frontier.ss=, =org-workspace-evidence-rpc.ss=, =org-workspace-{commands,rpc,host}.ss=, =_org_context_host.py=, =graph_engine.py= | Formalized zero-=eval= POO + L1 JSON Layer DAG monotonicity & cycle rejection, Prepared-Session ASCENT Evidence-Chain monotonic no-backtracking + strong refutation witness + finite exit-gate frontier wired end-to-end across persistent JSONL RPC and typed zero-=ctypes= Python =GraphOrgWorkspace.reconcile_evidence_frontier= |
+| Stage 18 | [[file:77-competing-hypotheses-branch-matrix-and-lineage-soundness.lean][Slice 77]] | =hypothesis-branch-matrix.ss=, =org-workspace-hypothesis-rpc.ss=, =org-workspace-{commands,rpc,host}.ss=, =_org_context_host.py=, =graph_engine.py= | Competing-Hypotheses multi-branch security inference matrix (total =|B| x |H|= evaluation, heuristic invariance against missing-claim/model-fit shortcuts, N-hop Prepared ASCENT transitive evidence-lineage invalidation with closed-subgraph isolation, strong contradiction witnesses, omitted-alternatives destructive blocking, bounded branch cap, and unconditional 5-flag non-authority) across JSONL RPC & typed Python =GraphOrgWorkspace.evaluate_hypothesis_branches= |
 
 * Typed Gerbil v0.19 engineering standard
 
@@ -281,7 +282,7 @@ history.
 Every claim in this specification is verified Fail-Closed by automated checks:
 
 1. *Lean 4 Proof & Axiom Audit*: =just check-context-governance-lake=
-   (must report 0 =sorry= and 0 custom axioms across all 37 namespaces).
+   (must report 0 =sorry= and 0 custom axioms across all 38 namespaces).
 2. *Org & Scheme Modularity + Contract Hygiene*:
    =just ci-contracts=, =just check-module-architecture=, and
    =just org-context-audit-docs=.

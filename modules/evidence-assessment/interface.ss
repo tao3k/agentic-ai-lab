@@ -3,13 +3,15 @@
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 (import (only-in :clan/poo/object .def .o)
-        "types.ss" "objects.ss" "func.ss" "config.ss" "evidence-chain-frontier.ss")
+        "types.ss" "objects.ss" "func.ss" "config.ss"
+        "evidence-chain-frontier.ss" "hypothesis-branch-matrix.ss")
 (export EvidenceAssessment
         (import: "types.ss")
         (import: "objects.ss")
         (import: "func.ss")
         (import: "config.ss")
-        (import: "evidence-chain-frontier.ss"))
+        (import: "evidence-chain-frontier.ss")
+        (import: "hypothesis-branch-matrix.ss"))
 
 (.def EvidenceAssessment
   identity: 'evidence-assessment

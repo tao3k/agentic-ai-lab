@@ -37,6 +37,7 @@ import «73-clean-org-journal-ledger-and-bitemporal-cone-reopening»
 import «74-durable-bitemporal-log-temporal-lens-replay-and-reseal-soundness»
 import «75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness»
 import «76-poo-layer-dag-and-evidence-chain-frontier-soundness»
+import «77-competing-hypotheses-branch-matrix-and-lineage-soundness»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -566,6 +567,37 @@ theorem slice76_layer_dag_and_evidence_frontier_closure
   ⟨PooLayerDagAndEvidenceChainFrontier.layer_extension_cannot_weaken_upstream_hard_admission
       ast upstream downstream hAdm,
    PooLayerDagAndEvidenceChainFrontier.covered_and_stale_strictly_disjoint pol e obs hCov,
+   assurance_carries_zero_authority⟩
+
+/-- Stage 18 / Slice 77 Capstone Closure:
+    Converges total all-branch × all-hypothesis evaluation, heuristic
+    invariance against missing-claim/model-fit shortcuts, and unconditional
+    zero execution authority into the end-to-end governance closure. -/
+theorem slice77_competing_hypotheses_branch_matrix_closure
+    {BId HId EId QId Obs : Type} [DecidableEq HId] [DecidableEq Obs]
+    (lineageInvalid strongLive : EId → Bool)
+    (claimsExhaustive : Bool)
+    (newMissing newFit : HId → Nat)
+    (branches : List (CompetingHypothesesBranchMatrixAndLineage.BoundedBranchProposal BId HId EId Obs))
+    (hypotheses : List (CompetingHypothesesBranchMatrixAndLineage.CompetingHypothesis HId EId QId))
+    (b : CompetingHypothesesBranchMatrixAndLineage.BoundedBranchProposal BId HId EId Obs) :
+    (CompetingHypothesesBranchMatrixAndLineage.evaluateMatrix lineageInvalid strongLive branches hypotheses).length =
+      branches.length * hypotheses.length ∧
+    CompetingHypothesesBranchMatrixAndLineage.evaluateBranchVerdict
+      lineageInvalid strongLive claimsExhaustive b
+      (hypotheses.map (CompetingHypothesesBranchMatrixAndLineage.perturbHeuristics newMissing newFit)) =
+      CompetingHypothesesBranchMatrixAndLineage.evaluateBranchVerdict
+        lineageInvalid strongLive claimsExhaustive b hypotheses ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative
+      (CompetingHypothesesBranchMatrixAndLineage.evaluateBranchVerdict
+        lineageInvalid strongLive claimsExhaustive b hypotheses).authority ∧
+    (ContextGovernanceBoundary.GovernanceExecutionAuthority → False) :=
+  ⟨CompetingHypothesesBranchMatrixAndLineage.evaluateMatrix_length
+      lineageInvalid strongLive branches hypotheses,
+   CompetingHypothesesBranchMatrixAndLineage.missing_claim_and_model_fit_invariance_verdict
+      lineageInvalid strongLive claimsExhaustive newMissing newFit b hypotheses,
+   CompetingHypothesesBranchMatrixAndLineage.every_branch_verdict_non_authoritative
+      lineageInvalid strongLive claimsExhaustive b hypotheses,
    assurance_carries_zero_authority⟩
 
 end EndToEndContextGovernanceClosure

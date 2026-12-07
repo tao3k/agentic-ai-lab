@@ -757,6 +757,238 @@ class OrgEvidenceFrontierResult:
     runtime_executed: bool = False
 
 
+HypothesisBranchKind = Literal["read-discriminator", "destructive-remediation"]
+HypothesisCellImpact = Literal["benign-observation", "destructive-under-alternative"]
+VALID_HYPOTHESIS_BRANCH_KINDS: frozenset[str] = frozenset(
+    {"read-discriminator", "destructive-remediation"}
+)
+VALID_HYPOTHESIS_CELL_IMPACTS: frozenset[str] = frozenset(
+    {"benign-observation", "destructive-under-alternative"}
+)
+
+
+@dataclass(frozen=True, slots=True)
+class OrgEvidenceLineageNodeSpec:
+    """Evidence node with upstream premise lineage edges (Slice 77)."""
+
+    evidence_id: str
+    premise_ids: tuple[str, ...] = ()
+    retracted: bool = False
+    strong: bool = True
+    fresh: bool = True
+    digest: str = ""
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.evidence_id, str) or not self.evidence_id.strip():
+            raise GraphEngineError(f"invalid-lineage-evidence-id:{self.evidence_id!r}")
+        for pid in self.premise_ids:
+            if not isinstance(pid, str) or not pid.strip():
+                raise GraphEngineError(f"invalid-lineage-premise-id:{pid!r}")
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "evidence_id": self.evidence_id,
+            "premise_ids": list(self.premise_ids),
+            "retracted": bool(self.retracted),
+            "strong": bool(self.strong),
+            "fresh": bool(self.fresh),
+            "digest": self.digest,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgCompetingHypothesisSpec:
+    """Competing security hypothesis preserving lineage, contradictions, and open questions (Slice 77)."""
+
+    hypothesis_id: str
+    claim: str
+    supporting_evidence_ids: tuple[str, ...] = ()
+    contradicting_evidence_ids: tuple[str, ...] = ()
+    open_questions: tuple[str, ...] = ()
+    missing_claim_count: int = 0
+    model_fit_score: int = 0
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.hypothesis_id, str) or not self.hypothesis_id.strip():
+            raise GraphEngineError(f"invalid-hypothesis-id:{self.hypothesis_id!r}")
+        if not isinstance(self.claim, str) or not self.claim.strip():
+            raise GraphEngineError(f"invalid-hypothesis-claim:{self.claim!r}")
+        if (
+            isinstance(self.missing_claim_count, bool)
+            or not isinstance(self.missing_claim_count, int)
+            or self.missing_claim_count < 0
+        ):
+            raise GraphEngineError(
+                f"invalid-missing-claim-count:{self.missing_claim_count!r}"
+            )
+        if (
+            isinstance(self.model_fit_score, bool)
+            or not isinstance(self.model_fit_score, int)
+            or self.model_fit_score < 0
+        ):
+            raise GraphEngineError(f"invalid-model-fit-score:{self.model_fit_score!r}")
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "hypothesis_id": self.hypothesis_id,
+            "claim": self.claim,
+            "supporting_evidence_ids": list(self.supporting_evidence_ids),
+            "contradicting_evidence_ids": list(self.contradicting_evidence_ids),
+            "open_questions": list(self.open_questions),
+            "missing_claim_count": self.missing_claim_count,
+            "model_fit_score": self.model_fit_score,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgHypothesisBranchSpec:
+    """Bounded POO branch proposal evaluated across every competing hypothesis (Slice 77)."""
+
+    branch_id: str
+    question: str
+    proposer: str = "investigator"
+    branch_kind: HypothesisBranchKind = "read-discriminator"
+    evidence_refs: tuple[str, ...] = ()
+    predicted_observations: Mapping[str, str] = field(default_factory=dict)
+    cell_impacts: Mapping[str, HypothesisCellImpact] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.branch_id, str) or not self.branch_id.strip():
+            raise GraphEngineError(f"invalid-hypothesis-branch-id:{self.branch_id!r}")
+        if not isinstance(self.question, str) or not self.question.strip():
+            raise GraphEngineError(f"invalid-hypothesis-branch-question:{self.question!r}")
+        if not isinstance(self.proposer, str) or not self.proposer.strip():
+            raise GraphEngineError(f"invalid-hypothesis-branch-proposer:{self.proposer!r}")
+        if self.branch_kind not in VALID_HYPOTHESIS_BRANCH_KINDS:
+            raise GraphEngineError(f"unknown-hypothesis-branch-kind:{self.branch_kind!r}")
+        for hid, imp in self.cell_impacts.items():
+            if imp not in VALID_HYPOTHESIS_CELL_IMPACTS:
+                raise GraphEngineError(f"unknown-hypothesis-cell-impact:{hid}={imp!r}")
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "branch_id": self.branch_id,
+            "question": self.question,
+            "proposer": self.proposer,
+            "branch_kind": self.branch_kind,
+            "evidence_refs": list(self.evidence_refs),
+            "predicted_observations": {
+                str(k): str(v) for k, v in self.predicted_observations.items()
+            },
+            "cell_impacts": {
+                str(k): str(v) for k, v in self.cell_impacts.items()
+            },
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgHypothesisMatrixPolicySpec:
+    """Bounded admission and exhaustiveness policy for competing-hypothesis evaluation (Slice 77)."""
+
+    max_branches: int = 16
+    claims_exhaustive: bool = False
+    omitted_hypothesis_ids: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if (
+            isinstance(self.max_branches, bool)
+            or not isinstance(self.max_branches, int)
+            or self.max_branches <= 0
+        ):
+            raise GraphEngineError(f"invalid-max-branches:{self.max_branches!r}")
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "max_branches": self.max_branches,
+            "claims_exhaustive": bool(self.claims_exhaustive),
+            "omitted_hypothesis_ids": list(self.omitted_hypothesis_ids),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgHypothesisStatusView:
+    """Evaluated status, strong contradiction witnesses, and lineage staleness per hypothesis."""
+
+    hypothesis_id: str
+    claim: str
+    status: str
+    supporting_evidence_ids: tuple[str, ...]
+    contradicting_evidence_ids: tuple[str, ...]
+    strong_contradiction_witnesses: tuple[str, ...]
+    stale_lineage_refs: tuple[str, ...]
+    open_questions: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class OrgHypothesisMatrixCell:
+    """Single non-authoritative (Branch x Hypothesis) matrix cell (Slice 77)."""
+
+    branch_id: str
+    hypothesis_id: str
+    hypothesis_status: str
+    predicted_observation: str
+    cell_impact: str
+    evidence_lineage: tuple[str, ...]
+    stale_lineage_refs: tuple[str, ...]
+    lineage_stale: bool
+    strong_contradiction_witnesses: tuple[str, ...]
+    open_questions: tuple[str, ...]
+    evidence_authenticated: bool = False
+    attribution_established: bool = False
+    tool_execution_granted: bool = False
+    action_authorized: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgHypothesisBranchVerdict:
+    """Per-branch discrimination, universal safety, and non-authority verdict (Slice 77)."""
+
+    branch_id: str
+    question: str
+    proposer: str
+    branch_kind: str
+    evaluated_hypothesis_count: int
+    matrix_complete: bool
+    discriminating_pairs: tuple[str, ...]
+    discriminates_surviving_pair: bool
+    unsafe_surviving_hypotheses: tuple[str, ...]
+    safe_for_all_surviving: bool
+    stale_lineage_refs: tuple[str, ...]
+    lineage_blocked: bool
+    omission_blocked: bool
+    destructive_admissible: bool
+    evidence_authenticated: bool = False
+    attribution_established: bool = False
+    tool_execution_granted: bool = False
+    action_authorized: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgHypothesisBranchMatrixResult:
+    """Read-only ASCENT Competing-Hypotheses Branch Matrix receipt (Slice 77)."""
+
+    semantic_digest: str
+    hypothesis_count: int
+    branch_count: int
+    cell_count: int
+    hypotheses: tuple[OrgHypothesisStatusView, ...]
+    cells: tuple[OrgHypothesisMatrixCell, ...]
+    branch_verdicts: tuple[OrgHypothesisBranchVerdict, ...]
+    surviving_hypothesis_ids: tuple[str, ...]
+    contradicted_hypothesis_ids: tuple[str, ...]
+    lineage_invalidated_hypothesis_ids: tuple[str, ...]
+    invalidated_evidence_ids: tuple[str, ...]
+    claims_exhaustive: bool
+    omitted_hypothesis_ids: tuple[str, ...]
+    favored_path_collapsed: bool = False
+    missing_claim_likelihood_inferred: bool = False
+    evidence_authenticated: bool = False
+    attribution_established: bool = False
+    tool_execution_granted: bool = False
+    action_authorized: bool = False
+    runtime_executed: bool = False
+
+
 def _validate_drill_downs(
     drill_downs: Mapping[str, int] | None,
 ) -> dict[str, int]:
@@ -1850,6 +2082,135 @@ class OrgWorkspaceClient:
             runtime_executed=False,
         )
 
+    def evaluate_hypothesis_branches(
+        self,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+    ) -> OrgHypothesisBranchMatrixResult:
+        """Runs Scheme Prepared-Session ASCENT competing-hypotheses branch matrix (Slice 77)."""
+        req: dict[str, Any] = {
+            "command": "evaluate-hypothesis-branches",
+            "evidence_nodes": [n.to_wire_dict() for n in evidence_nodes],
+            "hypotheses": [h.to_wire_dict() for h in hypotheses],
+            "branches": [b.to_wire_dict() for b in branches],
+        }
+        if policy is not None:
+            req["policy"] = policy.to_wire_dict()
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-hypothesis-matrix-rejected:{payload.get('error', 'unknown')}"
+            )
+        for forbidden_flag in (
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-hypothesis-authority-escalation-blocked:{forbidden_flag}"
+                )
+
+        def _str_tuple(raw: Any) -> tuple[str, ...]:
+            return tuple(str(x) for x in raw) if isinstance(raw, list) else ()
+
+        hyp_views = tuple(
+            OrgHypothesisStatusView(
+                hypothesis_id=str(item["hypothesis_id"]),
+                claim=str(item["claim"]),
+                status=str(item["status"]),
+                supporting_evidence_ids=_str_tuple(item.get("supporting_evidence_ids")),
+                contradicting_evidence_ids=_str_tuple(item.get("contradicting_evidence_ids")),
+                strong_contradiction_witnesses=_str_tuple(
+                    item.get("strong_contradiction_witnesses")
+                ),
+                stale_lineage_refs=_str_tuple(item.get("stale_lineage_refs")),
+                open_questions=_str_tuple(item.get("open_questions")),
+            )
+            for item in payload.get("hypotheses", ())
+            if isinstance(item, Mapping)
+        )
+        cells = tuple(
+            OrgHypothesisMatrixCell(
+                branch_id=str(item["branch_id"]),
+                hypothesis_id=str(item["hypothesis_id"]),
+                hypothesis_status=str(item["hypothesis_status"]),
+                predicted_observation=str(item.get("predicted_observation", "")),
+                cell_impact=str(item["cell_impact"]),
+                evidence_lineage=_str_tuple(item.get("evidence_lineage")),
+                stale_lineage_refs=_str_tuple(item.get("stale_lineage_refs")),
+                lineage_stale=bool(item["lineage_stale"]),
+                strong_contradiction_witnesses=_str_tuple(
+                    item.get("strong_contradiction_witnesses")
+                ),
+                open_questions=_str_tuple(item.get("open_questions")),
+                evidence_authenticated=False,
+                attribution_established=False,
+                tool_execution_granted=False,
+                action_authorized=False,
+            )
+            for item in payload.get("cells", ())
+            if isinstance(item, Mapping)
+        )
+        verdicts = tuple(
+            OrgHypothesisBranchVerdict(
+                branch_id=str(item["branch_id"]),
+                question=str(item["question"]),
+                proposer=str(item["proposer"]),
+                branch_kind=str(item["branch_kind"]),
+                evaluated_hypothesis_count=int(item["evaluated_hypothesis_count"]),
+                matrix_complete=bool(item["matrix_complete"]),
+                discriminating_pairs=_str_tuple(item.get("discriminating_pairs")),
+                discriminates_surviving_pair=bool(item["discriminates_surviving_pair"]),
+                unsafe_surviving_hypotheses=_str_tuple(
+                    item.get("unsafe_surviving_hypotheses")
+                ),
+                safe_for_all_surviving=bool(item["safe_for_all_surviving"]),
+                stale_lineage_refs=_str_tuple(item.get("stale_lineage_refs")),
+                lineage_blocked=bool(item["lineage_blocked"]),
+                omission_blocked=bool(item["omission_blocked"]),
+                destructive_admissible=bool(item["destructive_admissible"]),
+                evidence_authenticated=False,
+                attribution_established=False,
+                tool_execution_granted=False,
+                action_authorized=False,
+            )
+            for item in payload.get("branch_verdicts", ())
+            if isinstance(item, Mapping)
+        )
+        return OrgHypothesisBranchMatrixResult(
+            semantic_digest=str(payload["semantic_digest"]),
+            hypothesis_count=int(payload["hypothesis_count"]),
+            branch_count=int(payload["branch_count"]),
+            cell_count=int(payload["cell_count"]),
+            hypotheses=hyp_views,
+            cells=cells,
+            branch_verdicts=verdicts,
+            surviving_hypothesis_ids=_str_tuple(payload.get("surviving_hypothesis_ids")),
+            contradicted_hypothesis_ids=_str_tuple(
+                payload.get("contradicted_hypothesis_ids")
+            ),
+            lineage_invalidated_hypothesis_ids=_str_tuple(
+                payload.get("lineage_invalidated_hypothesis_ids")
+            ),
+            invalidated_evidence_ids=_str_tuple(payload.get("invalidated_evidence_ids")),
+            claims_exhaustive=bool(payload["claims_exhaustive"]),
+            omitted_hypothesis_ids=_str_tuple(payload.get("omitted_hypothesis_ids")),
+            favored_path_collapsed=False,
+            missing_claim_likelihood_inferred=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
     def sweep_upstream_invalidation(
         self,
         workspace_root: str | Path,
@@ -2805,4 +3166,19 @@ class GraphOrgWorkspace:
             requested_subjects=requested_subjects,
             policy=policy,
             cut=cut,
+        )
+
+    def evaluate_hypothesis_branches(
+        self,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+    ) -> OrgHypothesisBranchMatrixResult:
+        return self._driver.handle.client.evaluate_hypothesis_branches(
+            evidence_nodes,
+            hypotheses,
+            branches,
+            policy=policy,
         )

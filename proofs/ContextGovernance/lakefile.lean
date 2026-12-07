@@ -48,5 +48,6 @@ lean_lib ContextGovernanceChain where
     `«74-durable-bitemporal-log-temporal-lens-replay-and-reseal-soundness»,
     `«75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness»,
     `«76-poo-layer-dag-and-evidence-chain-frontier-soundness»,
+    `«77-competing-hypotheses-branch-matrix-and-lineage-soundness»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]

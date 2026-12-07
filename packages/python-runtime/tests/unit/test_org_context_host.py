@@ -15,12 +15,16 @@ from agentic_ai_lab_runtime.graph_engine import (
     GraphEngineError,
     OrgBoundWorkspaceHandle,
     OrgCacheStats,
+    OrgCompetingHypothesisSpec,
     OrgEditOpSpec,
     OrgEvidenceChainEntrySpec,
     OrgEvidenceFrontierPolicySpec,
+    OrgEvidenceLineageNodeSpec,
     OrgEvidenceSpec,
     OrgEvidenceSubjectStateSpec,
     OrgFleetProposalSpec,
+    OrgHypothesisBranchSpec,
+    OrgHypothesisMatrixPolicySpec,
     OrgWorkspaceClient,
     validate_host_wire_response,
     validate_rpc_frame,
@@ -1472,6 +1476,162 @@ def test_stage17_evidence_chain_frontier_no_backtracking_and_exit_gate(
         assert res2.progress_review.loc_coverage_pct == 100
         assert res2.progress_review.exit_gate_reached is True
         assert res2.progress_review.review_phase_decision == "exit-gate-reached"
+
+
+def test_stage18_competing_hypotheses_branch_matrix_and_lineage_invalidation(
+    tmp_path: Path,
+) -> None:
+    """Stage 18 / Slice 77: zero-ctypes Python -> Scheme Prepared ASCENT
+    Competing-Hypotheses Branch Matrix, N-hop transitive lineage invalidation,
+    heuristic invariance, and unconditional non-authority."""
+    ws = tmp_path / "ws"
+    _seed_workspace(ws)
+    db = tmp_path / "journal.db"
+
+    def _nodes(*, retract_root: bool = False) -> list[OrgEvidenceLineageNodeSpec]:
+        return [
+            OrgEvidenceLineageNodeSpec("ev-root", retracted=retract_root),
+            OrgEvidenceLineageNodeSpec("ev-mid", premise_ids=("ev-root",)),
+            OrgEvidenceLineageNodeSpec("ev-leaf", premise_ids=("ev-mid",)),
+            OrgEvidenceLineageNodeSpec("ev-indep"),
+            OrgEvidenceLineageNodeSpec("ev-weak-contra", strong=False),
+            OrgEvidenceLineageNodeSpec("ev-strong-contra", strong=True),
+        ]
+
+    def _hyps(missing_a: int = 0, fit_a: int = 10) -> list[OrgCompetingHypothesisSpec]:
+        return [
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="H1-key-leak",
+                claim="CI signing key exfiltrated",
+                supporting_evidence_ids=("ev-leaf",),
+                contradicting_evidence_ids=("ev-weak-contra",),
+                open_questions=("Check KMS audit rotation",),
+                missing_claim_count=missing_a,
+                model_fit_score=fit_a,
+            ),
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="H2-policy-drift",
+                claim="Release IAM policy drifted",
+                supporting_evidence_ids=("ev-indep",),
+                open_questions=("Inspect Terraform diff",),
+                missing_claim_count=1,
+                model_fit_score=20,
+            ),
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="H3-refuted-console",
+                claim="Manual console override",
+                supporting_evidence_ids=("ev-indep",),
+                contradicting_evidence_ids=("ev-strong-contra",),
+                open_questions=("Confirm MFA log",),
+                missing_claim_count=0,
+                model_fit_score=99,
+            ),
+        ]
+
+    branches = [
+        OrgHypothesisBranchSpec(
+            branch_id="B1-probe-kms",
+            question="Inspect KMS caller IP log",
+            proposer="investigator-alice",
+            branch_kind="read-discriminator",
+            evidence_refs=("ev-indep",),
+            predicted_observations={
+                "H1-key-leak": "external-ip",
+                "H2-policy-drift": "ci-ip",
+                "H3-refuted-console": "console-ip",
+            },
+            cell_impacts={
+                "H1-key-leak": "benign-observation",
+                "H2-policy-drift": "benign-observation",
+                "H3-refuted-console": "benign-observation",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="B2-quarantine-replica",
+            question="Isolate staging shadow replica",
+            proposer="agent-responder",
+            branch_kind="destructive-remediation",
+            evidence_refs=("ev-indep",),
+            predicted_observations={
+                "H1-key-leak": "isolated",
+                "H2-policy-drift": "isolated",
+                "H3-refuted-console": "isolated",
+            },
+            cell_impacts={
+                "H1-key-leak": "benign-observation",
+                "H2-policy-drift": "benign-observation",
+                "H3-refuted-console": "destructive-under-alternative",
+            },
+        ),
+    ]
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        gw = client.for_workspace(ws, db).graph_workspace("delivery.org")
+
+        # 1. Exhaustive clean evaluation + heuristic perturbation invariance
+        res1 = gw.evaluate_hypothesis_branches(
+            _nodes(retract_root=False),
+            _hyps(missing_a=0, fit_a=10),
+            branches,
+            policy=OrgHypothesisMatrixPolicySpec(max_branches=8, claims_exhaustive=True),
+        )
+        res2 = gw.evaluate_hypothesis_branches(
+            _nodes(retract_root=False),
+            _hyps(missing_a=55, fit_a=999),
+            branches,
+            policy=OrgHypothesisMatrixPolicySpec(max_branches=8, claims_exhaustive=True),
+        )
+        assert res1.cell_count == 6
+        assert res1.surviving_hypothesis_ids == ("H1-key-leak", "H2-policy-drift")
+        assert res1.contradicted_hypothesis_ids == ("H3-refuted-console",)
+        assert res1.semantic_digest == res2.semantic_digest
+        assert res1.favored_path_collapsed is False
+        assert res1.missing_claim_likelihood_inferred is False
+        assert res1.evidence_authenticated is False
+        assert res1.attribution_established is False
+        assert res1.tool_execution_granted is False
+        assert res1.action_authorized is False
+        assert res1.runtime_executed is False
+
+        verdicts1 = {v.branch_id: v for v in res1.branch_verdicts}
+        assert verdicts1["B1-probe-kms"].discriminates_surviving_pair is True
+        assert verdicts1["B2-quarantine-replica"].destructive_admissible is True
+        assert verdicts1["B2-quarantine-replica"].action_authorized is False
+
+        # 2. Non-exhaustive policy blocks destructive remediation fail-closed
+        res_non_exh = gw.evaluate_hypothesis_branches(
+            _nodes(retract_root=False),
+            _hyps(),
+            branches,
+            policy=OrgHypothesisMatrixPolicySpec(max_branches=8, claims_exhaustive=False),
+        )
+        v_non_exh = {v.branch_id: v for v in res_non_exh.branch_verdicts}
+        assert v_non_exh["B2-quarantine-replica"].omission_blocked is True
+        assert v_non_exh["B2-quarantine-replica"].destructive_admissible is False
+
+        # 3. Retracting ev-root transitively invalidates ev-mid -> ev-leaf -> H1,
+        #    preserving independent H2 while blocking destructive remediation
+        res_stale = gw.evaluate_hypothesis_branches(
+            _nodes(retract_root=True),
+            _hyps(),
+            branches,
+            policy=OrgHypothesisMatrixPolicySpec(max_branches=8, claims_exhaustive=True),
+        )
+        assert res_stale.invalidated_evidence_ids == ("ev-leaf", "ev-mid", "ev-root")
+        assert res_stale.lineage_invalidated_hypothesis_ids == ("H1-key-leak",)
+        assert res_stale.surviving_hypothesis_ids == ("H2-policy-drift",)
+        v_stale = {v.branch_id: v for v in res_stale.branch_verdicts}
+        assert v_stale["B2-quarantine-replica"].lineage_blocked is True
+        assert v_stale["B2-quarantine-replica"].destructive_admissible is False
+
+        # 4. Bounded branch cap fails closed
+        with pytest.raises(GraphEngineError, match="org-context-hypothesis-matrix-rejected"):
+            gw.evaluate_hypothesis_branches(
+                _nodes(retract_root=False),
+                _hyps(),
+                branches,
+                policy=OrgHypothesisMatrixPolicySpec(max_branches=1, claims_exhaustive=True),
+            )
 
 
 

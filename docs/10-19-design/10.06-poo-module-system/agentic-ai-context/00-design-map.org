@@ -66,8 +66,9 @@ durable hosts or mutable singletons into pure core modules:
   [[file:../../../../modules/ai-agentic-context/org-contract/inline-rules.ss][org-contract/inline-rules.ss]],
   [[file:../../../../modules/ai-agentic-context/org-contract/layers.ss][org-contract/layers.ss]],
   [[file:../../../../modules/ai-agentic-context/org-contract/workspace-runtime.ss][org-contract/workspace-runtime.ss]].
-- *Pure Evidence-Chain Frontier*:
-  [[file:../../../../modules/evidence-assessment/evidence-chain-frontier.ss][evidence-chain-frontier.ss]].
+- *Pure Evidence-Chain Frontier & Competing-Hypotheses Matrix*:
+  [[file:../../../../modules/evidence-assessment/evidence-chain-frontier.ss][evidence-chain-frontier.ss]],
+  [[file:../../../../modules/evidence-assessment/hypothesis-branch-matrix.ss][hypothesis-branch-matrix.ss]].
 - *Pure GraphEngine & Org-Context Pipeline*:
   [[file:../../../../modules/graph-engine/ascent-reconciler.ss][ascent-reconciler.ss]],
   [[file:../../../../modules/graph-engine/org-temporal-gql-context.ss][org-temporal-gql-context.ss]],
@@ -78,15 +79,16 @@ durable hosts or mutable singletons into pure core modules:
 - *Optional =+sqlite-turso= Durable Workspace Host*:
   [[file:../../../../modules/graph-engine/features/sqlite-turso/adapter.ss][adapter.ss]],
   [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-evidence-rpc.ss][org-workspace-evidence-rpc.ss]],
+  [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-hypothesis-rpc.ss][org-workspace-hypothesis-rpc.ss]],
   [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-host.ss][org-workspace-host.ss]],
   [[file:../../../../dev/durable/org-context-host.ss][dev/durable/org-context-host.ss]].
 - *Zero-=ctypes= Typed Python Client*:
   [[file:../../../../packages/python-runtime/src/agentic_ai_lab_runtime/_org_context_host.py][_org_context_host.py]],
   [[file:../../../../packages/python-runtime/src/agentic_ai_lab_runtime/graph_engine.py][graph_engine.py]].
 
-* Lean 4 formal proof slices (Slices 40–76)
+* Lean 4 formal proof slices (Slices 40–77)
 
-All 37 Lean 4 namespaces build together under
+All 38 Lean 4 namespaces build together under
 [[file:../../../../proofs/ContextGovernance/lakefile.lean][proofs/ContextGovernance/lakefile.lean]]
 and are checked axiom-clean by
 [[file:../../../../proofs/ContextGovernance/ContextGovernanceAxioms.lean][ContextGovernanceAxioms.lean]]:
@@ -112,7 +114,7 @@ and are checked axiom-clean by
   [[file:58-delegation-attenuation-and-cedar-toctou-fence.lean][58]],
   [[file:59-graph-engine-convergent-tree-and-apex-join.lean][59]],
   [[file:60-unified-cyclic-scc-and-durable-tree-recovery.lean][60]].
-- *Org-as-Context × GraphEngine × Frontier Progressive Disclosure (Slices 61–76)*:
+- *Org-as-Context × GraphEngine × Frontier Progressive Disclosure (Slices 61–77)*:
   [[file:61-org-context-obligation-fusion-and-authority-floor.lean][61: Obligation Fusion & Authority Floor]],
   [[file:62-org-import-dag-contract-closure-and-agent-mutation.lean][62: Import DAG & Contract Closure]],
   [[file:63-org-edit-writeback-and-discharge-backed-transitions.lean][63: Orgize Edit Writeback & Discharge Gating]],
@@ -128,14 +130,15 @@ and are checked axiom-clean by
   [[file:73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean][73: Clean Org, External Journal Ledger, Soft/Hard Contracts & Bitemporal Cone]],
   [[file:74-durable-bitemporal-log-temporal-lens-replay-and-reseal-soundness.lean][74: Durable Bitemporal Log, Auto-Recovery Re-Sealing & Temporal Lens Replay]],
   [[file:75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness.lean][75: Transitive Bitemporal Cascade, Root-Focused L3/L1 Disclosure & Counterfactual Fork]],
-  [[file:76-poo-layer-dag-and-evidence-chain-frontier-soundness.lean][76: Converged POO + L1 JSON Layer DAG & ASCENT Evidence-Chain Frontier]].
+  [[file:76-poo-layer-dag-and-evidence-chain-frontier-soundness.lean][76: Converged POO + L1 JSON Layer DAG & ASCENT Evidence-Chain Frontier]],
+  [[file:77-competing-hypotheses-branch-matrix-and-lineage-soundness.lean][77: Competing-Hypotheses Branch Matrix & Transitive Evidence-Lineage Soundness]].
 - *Capstone closure*:
   [[file:47-end-to-end-context-governance-assurance-closure.lean][47: End-to-End Context Governance Closure]].
 
 * Authoritative verification commands
 
 #+begin_src sh
-# 1. Lean 4 proof build + full 37-namespace axiom audit (0 sorry, 0 extra axioms)
+# 1. Lean 4 proof build + full 38-namespace axiom audit (0 sorry, 0 extra axioms)
 just check-context-governance-lake
 
 # 2. Org & Scheme modularity, SPDX license, and namespace hygiene contracts
@@ -149,7 +152,9 @@ just test-file t/yanxu/modules/graph-engine/org-context-fusion-test.ss
 just test-file t/yanxu/modules/graph-engine/org-json-wire-mutation-cli-test.ss
 just test-file t/yanxu/modules/graph-engine/org-temporal-gql-journal-test.ss
 just test-file t/yanxu/modules/graph-engine/org-evidence-frontier-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-branch-rpc-test.ss
 just test-file t/library/evidence-assessment/evidence-chain-frontier-test.ss
+just test-file t/library/evidence-assessment/hypothesis-branch-matrix-test.ss
 
 # 4. Python zero-ctypes end-to-end warm/cold Org-Context host suite
 packages/python-runtime/.venv/bin/pytest -o addopts="" packages/python-runtime/tests/unit/test_org_context_host.py
