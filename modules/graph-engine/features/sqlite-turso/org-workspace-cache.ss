@@ -78,10 +78,10 @@
 
 (def (session-ordered-file-digests sess)
   (using (sess :~ org-context-session?)
-    (let (ig (.ref sess 'import-graph))
-      (if (and (org-context-layer-graph? ig)
-               (pair? (.ref ig 'ordered-file-digests)))
-        (.ref ig 'ordered-file-digests)
+    (let (lg (.ref sess 'layer-graph))
+      (if (and (org-context-layer-graph? lg)
+               (pair? (.ref lg 'ordered-file-digests)))
+        (.ref lg 'ordered-file-digests)
         (list (cons (.ref sess 'entry-path) (.ref sess 'entry-doc-digest)))))))
 
 (def (workspace-root-real-dir-or-false (ws : :string))
@@ -240,7 +240,7 @@
                            (ordered-file-digests := ordered-digs)
                            (entry-org-text := (.ref sess 'entry-org-text))
                            (entry-doc-digest := (.ref sess 'entry-doc-digest))
-                           (import-graph := (.ref sess 'import-graph))
+                           (layer-graph := (.ref sess 'layer-graph))
                            (compiled-context-graph := (.ref sess 'compiled-context-graph))))
             (when store-tier1?
               (when (fx>= (hash-length t1) +workspace-session-cache-limit+)

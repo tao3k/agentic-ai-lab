@@ -71,7 +71,7 @@
   (if (and (object? v)
            (every (lambda (k) (.slot? v k))
                   '(kind entry-path entry-org-text entry-doc-digest
-                    import-graph compiled-context-graph fused-disclosure
+                    layer-graph compiled-context-graph fused-disclosure
                     source-resolver catalog extra-contract-definitions
                     evidence case-signals focus-property-ids
                     defeater-property-ids drill-downs cut generation
@@ -137,11 +137,11 @@
                        (cons "cone_dirty" (.ref cone-receipt 'cone-dirty?))))))))
     (using (res :- :list) res))))
 
-(def (resolve-entry-text-from-import-graph ig)
-  (using (ig :~ org-context-layer-graph?)
-    (let* ((entry (.ref ig 'entry-path))
+(def (resolve-entry-text-from-layer-graph lg)
+  (using (lg :~ org-context-layer-graph?)
+    (let* ((entry (.ref lg 'entry-path))
          (cut (find (lambda (c) (equal? (.ref c 'identity) entry))
-                    (.ref ig 'ordered-cuts))))
+                    (.ref lg 'ordered-cuts))))
     (unless cut
       (error "OrgContextLayerGraph missing entry cut" entry))
     (.ref cut 'source))))
@@ -151,7 +151,6 @@
 (def (open-org-context-session
       entry-path
       entry-org-text: (entry-org-text #f)
-      import-graph: (import-graph #f)
       layer-graph: (layer-graph #f)
       context-layer: (context-layer #f)
       source-resolver: (source-resolver #f)
@@ -175,10 +174,9 @@
       cedar-grant-live?: (cedar-grant-live? #t)
       mcp-manifest-healthy?: (mcp-manifest-healthy? #t))
   (let* ((canonical-entry (normalize-confined-org-path "" entry-path))
-         (supplied-lg (or layer-graph import-graph))
          (input-source
           (cond
-           ((org-context-layer-graph? supplied-lg) supplied-lg)
+           ((org-context-layer-graph? layer-graph) layer-graph)
            (context-layer context-layer)
            ((string? entry-org-text) entry-org-text)
            ((procedure? source-resolver) (source-resolver canonical-entry))
@@ -201,12 +199,12 @@
            query-valid-time: query-valid-time
            query-knowledge-time: query-knowledge-time
            bitemporal-mutations: bitemporal-mutations))
-         (ig (or (and (org-context-layer-graph? supplied-lg) supplied-lg)
-                 (.ref compiled 'import-graph)))
+         (lg (or (and (org-context-layer-graph? layer-graph) layer-graph)
+                 (.ref compiled 'layer-graph)))
          (effective-entry-text
           (cond
            ((string? entry-org-text) entry-org-text)
-           ((org-context-layer-graph? ig) (resolve-entry-text-from-import-graph ig))
+           ((org-context-layer-graph? lg) (resolve-entry-text-from-layer-graph lg))
            ((string? input-source) input-source)
            (else (error "Unable to resolve entry Org text for session" canonical-entry))))
          (entry-dig (compute-org-document-digest canonical-entry effective-entry-text))
@@ -231,8 +229,7 @@
         (entry-path := canonical-entry)
         (entry-org-text := effective-entry-text)
         (entry-doc-digest := entry-dig)
-        (import-graph := ig)
-        (layer-graph := ig)
+        (layer-graph := lg)
         (context-layer)
         (compiled-context-graph := compiled)
         (fused-disclosure := fused)
@@ -374,7 +371,7 @@
     (let* ((next-txt (.ref wb 'next-org-text))
            (next-gen (+ (.ref session 'generation) 1))
            (adm (.ref wb 'admission-receipt))
-           (next-ig (and (object? adm) (opt-ref adm 'import-graph #f)))
+           (next-lg (and (object? adm) (opt-ref adm 'layer-graph #f)))
            (next-ccg (and (object? adm) (opt-ref adm 'compiled-context-graph #f)))
            (adm-fused (and (object? adm) (opt-ref adm 'fused-disclosure #f)))
            (default-focus? (and (null? (.ref session 'focus-property-ids))
@@ -411,8 +408,7 @@
       (.o (:: @ session)
           (entry-org-text := next-txt)
           (entry-doc-digest := (.ref wb 'after-digest))
-          (import-graph := (or next-ig (.ref session 'import-graph)))
-          (layer-graph := (or next-ig (opt-ref session 'layer-graph (.ref session 'import-graph))))
+          (layer-graph := (or next-lg (.ref session 'layer-graph)))
           (context-layer := (opt-ref session 'context-layer #f))
           (compiled-context-graph := (or next-ccg (.ref session 'compiled-context-graph)))
           (fused-disclosure := next-fused)
@@ -555,7 +551,7 @@
 
 ;;; Flat, POO-free wire alist projection for CLI, IDE, and Marlin C-ABI consumers.
 (def (org-context-session->wire-alist (session :~ org-context-session?)) => :list
-  (let* ((ig (.ref session 'import-graph))
+  (let* ((lg (.ref session 'layer-graph))
          (fused (.ref session 'fused-disclosure))
          (frontier (.ref fused 'frontier))
          (dg (.ref fused 'disclosure-graph))
@@ -644,17 +640,17 @@
          (deferred-ids (opt-ref fused 'temporally-deferred-ids '()))
          (overdue-ids (opt-ref fused 'temporally-overdue-ids '()))
          (ledger-mode-str (symbol->string (opt-ref session 'ledger-mode 'inline)))
-         (ordered-paths (if (org-context-layer-graph? ig)
-                          (.ref ig 'ordered-paths)
+         (ordered-paths (if (org-context-layer-graph? lg)
+                          (.ref lg 'ordered-paths)
                           (list (.ref session 'entry-path))))
-         (imp-dig (if (org-context-layer-graph? ig)
-                    (.ref ig 'layer-digest)
-                    (.ref session 'entry-doc-digest))))
+         (layer-dig (if (org-context-layer-graph? lg)
+                      (.ref lg 'layer-digest)
+                      (.ref session 'entry-doc-digest))))
     (list
      (cons 'schema 'agentic-ai-lab.graph-engine.org-context-session-wire.v1)
      (cons 'entry-path (.ref session 'entry-path))
      (cons 'entry-doc-digest (.ref session 'entry-doc-digest))
-     (cons 'import-digest imp-dig)
+     (cons 'layer-digest layer-dig)
      (cons 'ordered-paths ordered-paths)
      (cons 'cut (.ref session 'cut))
      (cons 'generation (.ref session 'generation))

@@ -21,7 +21,8 @@
                  find-stack-tag
                  join-body-spans))
 
-(export org-scan-projection-document
+(export org-source-headline-parser-identity
+        org-scan-projection-document
         org-scan-headline-elements)
 
 (def (projection-container-tag? tag) => :boolean
@@ -87,7 +88,6 @@
          (root-count 0)
          (ordinal 0)
          (completed-props '())
-         (import-items '())
          (has-inline-contract? #f)
          (has-contract-ref? #f)
          (root-props-rev '())
@@ -103,15 +103,15 @@
          (stack '()))
     ;; Frame: #(tag id parent-id parent-kind headline-id start end extra)
     ;; Indices: 0   1  2         3           4           5     6   7
-    ;; OrgFile extra: #(cstart owned-props-rev imp-org cf-val)
+    ;; OrgFile extra: #(cstart owned-props-rev)
     ;; OrgSection / OrgInlinetask extra:
     ;;   #(kind level raw-title source-title tags props-rev planning cookie
-    ;;     cstart owned-props-rev imp-org cf-val)
+    ;;     cstart owned-props-rev)
     ;; OrgPropertyDrawer extra: #(drawer-props-rev)
     ;; OrgHeadline extra:
     ;;   #(level stars-end raw-title tags-rev)
     ;; OrgNodeProperty extra: #(key val kspan vspan)
-    ;; OrgKeyword extra: #(key val kspan include-path-span include-unclosed-span cstart)
+    ;; OrgKeyword extra: #(key val)
     ;; OrgPlanning extra: #(keys-rev vals-rev timestamps-rev)
     ;; OrgTimestamp* extra: #(years-rev months-rev days-rev hours-rev minutes-rev
     ;;                        has-range? has-time-range?)
@@ -145,14 +145,14 @@
               (case tag
                 ((OrgFile)
                  (set! stack (cons (vector 'OrgFile 0 #f #f #f #f #f
-                                           (vector offset '() #f #f))
+                                           (vector offset '()))
                                    stack)))
                 ((OrgSection OrgInlinetask)
                  (let* ((rid next-id)
                         (kstr (if (eq? tag 'OrgSection) "headline" "inlinetask"))
                         (frame (vector tag rid pid pkind hid #f #f
                                        (vector kstr 1 "" "" '() '() #f #f
-                                               offset '() #f #f))))
+                                               offset '()))))
                    (set! next-id (fx+ rid 1))
                    (set! headlines-pre-rev (cons frame headlines-pre-rev))
                    (set! stack (cons frame stack))))
@@ -171,7 +171,7 @@
                 ((OrgKeyword)
                  (let* ((rid next-id)
                         (frame (vector 'OrgKeyword rid pid pkind hid #f #f
-                                       (vector "" "" #f #f #f offset))))
+                                       (vector "" ""))))
                    (set! next-id (fx+ rid 1))
                    (set! keywords-pre-rev (cons frame keywords-pre-rev))
                    (set! stack (cons frame stack))))
@@ -281,17 +281,8 @@
                   ((KeywordKey)
                    (let ((kw (find-stack-tag stack 'OrgKeyword)))
                      (when kw
-                       (let ((ex (vector-ref kw 7)))
-                         (vector-set! ex 0 (string-trim (utf8-slice-bytes bytes s e)))
-                         (vector-set! ex 2 (cons s e))))))
-                  ((IncludePathValue)
-                   (let ((kw (find-stack-tag stack 'OrgKeyword)))
-                     (when kw
-                       (vector-set! (vector-ref kw 7) 3 (cons s e)))))
-                  ((IncludePathUnclosed)
-                   (let ((kw (find-stack-tag stack 'OrgKeyword)))
-                     (when kw
-                       (vector-set! (vector-ref kw 7) 4 (cons s e)))))
+                       (vector-set! (vector-ref kw 7) 0
+                                    (string-trim (utf8-slice-bytes bytes s e))))))
                   ((PlanningKey)
                    (let ((pl (find-stack-tag stack 'OrgPlanning)))
                      (when pl
@@ -432,22 +423,12 @@
                                 (string-trim (utf8-slice-bytes bytes fs fe)))))
                 ((OrgKeyword)
                  (let ((k (vector-ref ex 0))
-                       (v (vector-ref ex 1))
-                       (kspan (vector-ref ex 2)))
+                       (v (vector-ref ex 1)))
                    (when (and (string? k)
                               (or (string-ci=? k "TODO")
                                   (string-ci=? k "SEQ_TODO")
                                   (string-ci=? k "TYP_TODO")))
-                     (set! todo-kw-raws-rev (cons v todo-kw-raws-rev)))
-                   (when (and kspan (fx= (fx- (cdr kspan) (car kspan)) 7)
-                              (string-ci=? (utf8-slice-bytes bytes (car kspan) (cdr kspan)) "INCLUDE"))
-                     (let ((pspan (vector-ref ex 3))
-                           (uspan (vector-ref ex 4)))
-                       (set! import-items
-                         (cons (vector (vector-ref ex 5) 2 'include
-                                       (and pspan (utf8-slice-bytes bytes (car pspan) (cdr pspan)))
-                                       (and uspan (utf8-slice-bytes bytes (car uspan) (cdr uspan))))
-                               import-items))))))
+                     (set! todo-kw-raws-rev (cons v todo-kw-raws-rev)))))
                 ((OrgNodeProperty)
                  (let ((k (vector-ref ex 0))
                        (v (vector-ref ex 1))
@@ -462,9 +443,7 @@
                             (otag (vector-ref owner 0))
                             (kv (cons k v)))
                        (when (or (eq? otag 'OrgSection) (eq? otag 'OrgFile))
-                         (let ((oex (vector-ref owner 7))
-                               (imp-idx (if (eq? otag 'OrgFile) 2 10))
-                               (cf-idx (if (eq? otag 'OrgFile) 3 11)))
+                         (let ((oex (vector-ref owner 7)))
                            (if (eq? otag 'OrgSection)
                              (vector-set! oex 5 (cons kv (vector-ref oex 5)))
                              (set! root-props-rev (cons kv root-props-rev)))
@@ -474,21 +453,12 @@
                                (vector-set! drw-ex 0
                                             (cons (vector ordinal ks vs) (vector-ref drw-ex 0)))
                                (set! ordinal (fx+ ordinal 1))
-                               (when (and vs (fx< (car vs) (cdr vs)))
-                                 (cond
-                                   ((and (fx= klen 10)
-                                         (not (vector-ref oex imp-idx))
-                                         (string-ci=? (utf8-slice-bytes bytes (car ks) (cdr ks)) "IMPORT_ORG"))
-                                    (vector-set! oex imp-idx (utf8-slice-bytes bytes (car vs) (cdr vs))))
-                                   ((and (fx= klen 13)
-                                         (not (vector-ref oex cf-idx))
-                                         (string-ci=? (utf8-slice-bytes bytes (car ks) (cdr ks)) "CONTRACT_FILE"))
-                                    (vector-set! oex cf-idx (utf8-slice-bytes bytes (car vs) (cdr vs))))
-                                   ((and (not has-contract-ref?)
-                                         (fx= klen 12)
-                                         (string-ci=? (utf8-slice-bytes bytes (car ks) (cdr ks)) "CONTRACT_REF"))
-                                    (unless (string-empty? v)
-                                      (set! has-contract-ref? #t)))))))))))))
+                               (when (and (not has-contract-ref?)
+                                          vs (fx< (car vs) (cdr vs))
+                                          (fx= klen 12)
+                                          (string-ci=? (utf8-slice-bytes bytes (car ks) (cdr ks)) "CONTRACT_REF")
+                                          (not (string-empty? v)))
+                                 (set! has-contract-ref? #t))))))))))
                 ((OrgPropertyDrawer)
                  (let ((dprops (vector-ref ex 0)))
                    (when (and (pair? dprops) (pair? rest))
@@ -506,9 +476,7 @@
                 ((OrgFile OrgSection)
                  (let* ((is-file? (eq? tag 'OrgFile))
                         (cstart (vector-ref ex (if is-file? 0 8)))
-                        (owned (vector-ref ex (if is-file? 1 9)))
-                        (imp-org (vector-ref ex (if is-file? 2 10)))
-                        (cf-val (vector-ref ex (if is-file? 3 11))))
+                        (owned (vector-ref ex (if is-file? 1 9))))
                    (when (pair? owned)
                      (for-each
                       (lambda (it)
@@ -523,11 +491,7 @@
                                           (if valid-v? (car vs) #f)
                                           (if valid-v? (cdr vs) #f))
                                   completed-props))))
-                      owned))
-                   (when imp-org
-                     (set! import-items (cons (vector cstart 0 'import-org imp-org #f) import-items)))
-                   (when cf-val
-                     (set! import-items (cons (vector cstart 1 'contract-file cf-val #f) import-items)))))
+                      owned))))
                 ((OrgPlanningValue)
                  (let ((pl (find-stack-tag rest 'OrgPlanning)))
                    (when (and pl fs fe)
@@ -586,14 +550,6 @@
           (sorted-props
            (list-sort (lambda (a b) (fx< (vector-ref a 0) (vector-ref b 0)))
                       completed-props))
-          (sorted-imports
-           (list-sort (lambda (a b)
-                        (let ((sa (vector-ref a 0))
-                              (sb (vector-ref b 0)))
-                          (if (fx= sa sb)
-                            (fx< (vector-ref a 1) (vector-ref b 1))
-                            (fx< sa sb))))
-                      import-items))
           (prog-rule-bodies-rev '()))
       (cond
         ((or (pair? default-todo-kws) (pair? default-done-kws))
@@ -641,7 +597,6 @@
          (list
           (cons 'bytes bytes)
           (cons 'prop-entries sorted-props)
-          (cons 'import-items sorted-imports)
           (cons 'has-inline-contract? has-inline-contract?)
           (cons 'has-contract-ref? has-contract-ref?)
           (cons 'progressive-rule-bodies (reverse prog-rule-bodies-rev))
@@ -730,9 +685,9 @@
                                 (cons 'end (or (vector-ref f 6) 0))))))
                      (reverse links-pre-rev)))))))))
 
-;;; Single-pass strictly-validated `org-source-headline-elements`-compatible scanner
-;;; built directly over Orgize's parser-owned `parse-org-native-events`.
-(def org-headline-elements-parser-identity
+;;; Canonical parser-identity constant and single-pass strictly-validated
+;;; `org-scan-headline-elements` scanner built directly over Orgize's native events.
+(def org-source-headline-parser-identity
   "orgize.org-v1.native-events+headline-properties.v1")
 
 (def (org-scan-headline-elements source)
@@ -845,7 +800,7 @@
       (object<-alist
        (list
         (cons 'kind 'orgize.source-headline-elements)
-        (cons 'parser-identity org-headline-elements-parser-identity)
+        (cons 'parser-identity org-source-headline-parser-identity)
         (cons 'source-sha256 digest)
         (cons 'source-size size)
         (cons 'elements

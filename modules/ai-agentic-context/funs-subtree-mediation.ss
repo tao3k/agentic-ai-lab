@@ -16,7 +16,7 @@
                  agentic-ai-lab-strict-mediation-result-state
                  agentic-ai-lab-strict-mediation-result-receipt)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
-                 org-scan-contract-and-import-signals)
+                 org-scan-contract-signals)
         "types.ss" "prototypes.ss" "funs-scope.ss" "funs-org-properties.ss"
         "funs-governance-graph.ss" "org-contract/elements.ss" "org-contract/inline-rules.ss")
 (export agentic-ai-lab-ai-agentic-context-org-subtree-digest
@@ -234,8 +234,8 @@
                                                         (u8vector-length raw-bytes))))
                      (committed-generation (+ live-gen 1))
                      (next-source-text (string-append prefix safe-body suffix)))
-                (let-values (((next-bytes next-prop-entries _imports has-inline-contract? _has-cr)
-                              (org-scan-contract-and-import-signals next-source-text)))
+                (let-values (((next-bytes next-prop-entries has-inline-contract? _has-cr)
+                              (org-scan-contract-signals next-source-text)))
                   (let* ((next-source-cut (context-org-source/scanned source-id committed-generation
                                                                       next-source-text next-bytes next-prop-entries #t))
                          (inline-passed?

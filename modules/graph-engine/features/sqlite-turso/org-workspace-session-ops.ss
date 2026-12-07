@@ -73,7 +73,7 @@
       ledger-mode: (ledger-mode 'inline))
   (let* ((reader (make-confined-org-file-reader workspace-root))
          (canonical-entry (.ref t2-entry 'entry-path))
-         (ig (.ref t2-entry 'import-graph))
+         (lg (.ref t2-entry 'layer-graph))
          (cached-ccg (.ref t2-entry 'compiled-context-graph))
          (cached-og (.ref cached-ccg 'obligation-graph)))
     (let-values (((eff-ev persisted-ids bt-inv-ids bt-cones bt-root-ids bt-cascade-ids)
@@ -117,12 +117,11 @@
             (entry-path := canonical-entry)
             (entry-org-text := (.ref t2-entry 'entry-org-text))
             (entry-doc-digest := (.ref t2-entry 'entry-doc-digest))
-            (import-graph := ig)
-            (layer-graph := ig)
-            (context-layer := (and (object? ig)
-                                   (.slot? ig 'ordered-layers)
-                                   (pair? (.ref ig 'ordered-layers))
-                                   (car (reverse (.ref ig 'ordered-layers)))))
+            (layer-graph := lg)
+            (context-layer := (and (object? lg)
+                                   (.slot? lg 'ordered-layers)
+                                   (pair? (.ref lg 'ordered-layers))
+                                   (car (reverse (.ref lg 'ordered-layers)))))
             (compiled-context-graph := next-ccg)
             (fused-disclosure := fused)
             (source-resolver := reader)
@@ -329,8 +328,8 @@
             (session)
             (marlin-receipt := #f)
             (dispatch-errors := (.ref disp 'errors)))
-        (let* ((ig (.ref session 'import-graph))
-               (exp-imp (and (object? ig) (.slot? ig 'layer-digest) (.ref ig 'layer-digest)))
+        (let* ((lg (.ref session 'layer-graph))
+               (exp-layer (and (object? lg) (.slot? lg 'layer-digest) (.ref lg 'layer-digest)))
                (ctx-layer (opt-ref session 'context-layer #f))
                (persisted-n (if (and (eq? l-mode 'journal) (pair? j-atts))
                               (save-journal-entry-attestations! journal (.ref session 'entry-path) j-atts)
@@ -339,7 +338,7 @@
                       journal
                       (.ref disp 'envelope)
                       workspace-root: workspace-root
-                      expected-layer-digest: exp-imp
+                      expected-layer-digest: exp-layer
                       context-layer: ctx-layer
                       simulate-crash-before-disk-rename?: simulate-crash-before-disk-rename?))
                (rec (reconcile-marlin-execution-receipt actor rcpt))
@@ -414,8 +413,8 @@
 ;;; All-or-nothing multi-worktree concurrent Org fleet rebase & atomic SQLite WAL
 ;;; commit (Lean 4 Slice 64 + Slice 65 + Slice 66 Section 3):
 ;;;   - Runs `reconcile-concurrent-org-writebacks` (native `gerbil-ascent`
-;;;     transitive byte-span anchor overlap + active lease exclusivity + import-digest CAS)
-;;;   - On ANY conflict, lease violation, stale import digest, or contract failure:
+;;;     transitive byte-span anchor overlap + active lease exclusivity + layer-digest CAS)
+;;;   - On ANY conflict, lease violation, stale layer digest, or contract failure:
 ;;;     ZERO WAL writes and ZERO workspace disk mutations!
 ;;;   - On full admission: atomically commits merged result via `commit-org-workspace-session-writeback!`.
 (def (commit-org-workspace-fleet-proposals!
@@ -430,8 +429,8 @@
       now: (now 0)
       max-proposer-role: (max-proposer-role 'observed-fact)
       simulate-crash-before-disk-rename?: (simulate-crash-before-disk-rename? #f))
-  (let* ((ig (.ref session 'import-graph))
-         (live-imp (and (object? ig) (.slot? ig 'layer-digest) (.ref ig 'layer-digest)))
+  (let* ((lg (.ref session 'layer-graph))
+         (live-layer (and (object? lg) (.slot? lg 'layer-digest) (.ref lg 'layer-digest)))
          (rebase (reconcile-concurrent-org-writebacks
                   (.ref session 'entry-path)
                   (.ref session 'entry-org-text)
@@ -445,7 +444,7 @@
                   evidence: (.ref session 'evidence)
                   case-signals: (.ref session 'case-signals)
                   extra-contract-definitions: (.ref session 'extra-contract-definitions)
-                  live-import-digest: live-imp
+                  live-layer-digest: live-layer
                   now: now
                   max-proposer-role: max-proposer-role
                   before-compiled-graph: (.ref session 'compiled-context-graph)))
@@ -659,15 +658,14 @@
       extra-contract-definitions: (extra-contract-definitions '()))
   (let* ((bindings
           (map (lambda (ep)
-                 (let ((ig (resolve-org-context-layers-from-workspace
+                 (let ((lg (resolve-org-context-layers-from-workspace
                             workspace-root ep
                             catalog: catalog
                             extra-rules: extra-contract-definitions)))
-                   (.o (actor-id := (.ref ig 'entry-path))
-                       (task-id := (.ref ig 'entry-path))
-                       (layer-graph := ig)
-                       (import-graph := ig)
-                       (apex-obligation-id := (.ref ig 'entry-path)))))
+                   (.o (actor-id := (.ref lg 'entry-path))
+                       (task-id := (.ref lg 'entry-path))
+                       (layer-graph := lg)
+                       (apex-obligation-id := (.ref lg 'entry-path)))))
                entry-rel-paths))
          (rep (propagate-upstream-org-change bindings updated-org-paths))
          (inv-wire
@@ -675,7 +673,7 @@
                  (list->hash-table
                   (list (cons "entry_path" (.ref e 'actor-id))
                         (cons "triggered_upstream_paths" (.ref e 'triggered-upstream-paths))
-                        (cons "stale_import_digest" (.ref e 'stale-import-digest)))))
+                        (cons "stale_layer_digest" (.ref e 'stale-layer-digest)))))
                (.ref rep 'invalidated-actors)))
          (ev-wire
           (map (lambda (ev)

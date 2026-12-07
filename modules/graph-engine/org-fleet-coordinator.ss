@@ -81,7 +81,7 @@
   (if (and (object? v)
            (every (lambda (k) (.slot? v k))
                   '(kind actor-id task-id worktree fencing-epoch source-path
-                    base-doc-digest base-import-digest proposer-role edit-ops
+                    base-doc-digest base-layer-digest proposer-role edit-ops
                     handoff-required? runtime-executed? action-authorized?))
            (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.org-worktree-writeback-proposal.v1)
            (string? (.ref v 'actor-id))
@@ -90,7 +90,7 @@
            (exact-integer? (.ref v 'fencing-epoch))
            (string? (.ref v 'source-path))
            (string? (.ref v 'base-doc-digest))
-           (or (string? (.ref v 'base-import-digest)) (not (.ref v 'base-import-digest)))
+           (or (string? (.ref v 'base-layer-digest)) (not (.ref v 'base-layer-digest)))
            (agentic-ai-lab-ai-agentic-context-trust-role? (.ref v 'proposer-role))
            (list? (.ref v 'edit-ops))
            (eq? (.ref v 'handoff-required?) #t)
@@ -156,7 +156,7 @@
       source-path
       base-doc-digest
       edit-ops
-      base-import-digest: (base-import-digest #f)
+      base-layer-digest: (base-layer-digest #f)
       proposer-role: (proposer-role 'model-proposal))
   (.o (:: @ OrgWorktreeWritebackProposal.)
       (actor-id)
@@ -165,7 +165,7 @@
       (fencing-epoch)
       (source-path := (normalize-confined-org-path "" source-path))
       (base-doc-digest)
-      (base-import-digest)
+      (base-layer-digest)
       (proposer-role)
       (edit-ops)))
 
@@ -234,14 +234,14 @@
         state)))
 
 ;;; Analyzes a batch of concurrent `OrgWorktreeWritebackProposal.`s targeting
-;;; `source-path` / `before-org-text` against live `TaskActor.`s, `live-import-digest`,
+;;; `source-path` / `before-org-text` against live `TaskActor.`s, `live-layer-digest`,
 ;;; active Orgize leases, and transitive Orgize headline containment via `gerbil-ascent`.
 (def (analyze-concurrent-org-writebacks
       source-path
       before-org-text
       proposals
       live-actors: (live-actors '())
-      live-import-digest: (live-import-digest #f)
+      live-layer-digest: (live-layer-digest #f)
       now: (now 0)
       max-proposer-role: (max-proposer-role 'observed-fact))
   (let-values (((hierarchy leases) (extract-org-anchor-hierarchy-and-leases before-org-text now)))
@@ -272,7 +272,7 @@
                 (ep (.ref prop 'fencing-epoch))
                 (p-path (.ref prop 'source-path))
                 (p-doc-dig (.ref prop 'base-doc-digest))
-                (p-imp-dig (.ref prop 'base-import-digest))
+                (p-layer-dig (.ref prop 'base-layer-digest))
                 (p-role (.ref prop 'proposer-role))
                 (ops (.ref prop 'edit-ops))
                 (live-actor (hash-get actor-by-task tid)))
@@ -299,9 +299,9 @@
              (reject-claim! 'worktree-mismatch))
             ((not (equal? p-doc-dig live-doc-digest))
              (reject-claim! 'stale-base-document-digest))
-            ((and (string? live-import-digest)
-                  (not (equal? p-imp-dig live-import-digest)))
-             (reject-claim! 'stale-import-graph-digest))
+            ((and (string? live-layer-digest)
+                  (not (equal? p-layer-dig live-layer-digest)))
+             (reject-claim! 'stale-layer-graph-digest))
             ((null? ops)
              (reject-claim! 'empty-org-edit-ops))
             (else
@@ -413,7 +413,7 @@
               (admissible?)
               (source-path := canonical-path)
               (live-doc-digest)
-              (live-import-digest)
+              (live-layer-digest)
               (proposal-count := (length proposals))
               (claim-rejections := rev-rejections)
               (concurrent-conflicts)
@@ -433,7 +433,7 @@
       source-resolver: (source-resolver #f)
       context-layer: (context-layer #f)
       catalog: (catalog DefaultOrgContractCatalog)
-      live-import-digest: (live-import-digest #f)
+      live-layer-digest: (live-layer-digest #f)
       now: (now 0)
       generation: (generation 1)
       cut: (cut 1)
@@ -447,7 +447,7 @@
          (report (analyze-concurrent-org-writebacks
                   canonical-path before-org-text proposals
                   live-actors: live-actors
-                  live-import-digest: live-import-digest
+                  live-layer-digest: live-layer-digest
                   now: now
                   max-proposer-role: max-proposer-role)))
     (cond

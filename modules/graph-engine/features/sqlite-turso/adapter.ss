@@ -111,7 +111,6 @@
       branch-outcomes: (branch-outcomes '())
       executed-wave-ids: (executed-wave-ids '())
       workspace-root: (workspace-root #f)
-      expected-import-digest: (expected-import-digest #f)
       expected-layer-digest: (expected-layer-digest #f)
       context-layer: (context-layer #f)
       simulate-crash-before-disk-rename?: (simulate-crash-before-disk-rename? #f))
@@ -134,7 +133,7 @@
                  ;; 1. Fail-Closed CAS + symlink + layer-digest check BEFORE touching SQLite!
                  (pre (verify-workspace-org-cas-preconditions
                        workspace-root wb-handoff
-                       expected-layer-digest: (or expected-layer-digest expected-import-digest)
+                       expected-layer-digest: expected-layer-digest
                        entry-spec: context-layer))
                  (canonical-rel (.ref pre 'canonical-rel))
                  (before-dig (.ref pre 'before-digest))

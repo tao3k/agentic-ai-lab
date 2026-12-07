@@ -12,8 +12,7 @@
         (only-in :tao3k/yuanxu/graph/types
                  yuanxu-graph-nodes yuanxu-graph-node-payload)
         (only-in :gerbil-ascent/program/api
-                 relational-fragment relational-compose relational-admit
-                 relational-solve relational-query
+                 relational-fragment relational-compose
                  relational-prepare-queries relational-open-session
                  relational-session-prepare-replacements
                  relational-session-prepare-transaction)
@@ -42,9 +41,7 @@
                  progressive-disclosure-fused-export-names
                  build-progressive-disclosure-inputs
                  make-fused-progressive-disclosure-template-fragment
-                 make-progressive-disclosure-bundle
                  build-disclosure-graph-from-rows
-                 extract-disclosure-graph-from-solution
                  agentic-ai-lab-ai-agentic-context-parse-rule-overrides-from-bodies
                  agentic-ai-lab-ai-agentic-context-parse-rule-overrides
                  agentic-ai-lab-ai-agentic-context-render-progressive-bundle)
@@ -205,7 +202,7 @@
   (if (and (object? v)
            (every (lambda (k) (.slot? v k))
                   '(kind accepted? reason source-path proposer-role violations
-                    import-graph compiled-context-graph fused-disclosure
+                    layer-graph compiled-context-graph fused-disclosure
                     diagnostics action-authorized?))
            (eq? (.ref v 'kind) 'agentic-ai-lab.graph-engine.agent-org-admission-receipt.v1)
            (boolean? (.ref v 'accepted?))
@@ -326,7 +323,7 @@
       query-valid-time: (query-valid-time #f)
       query-knowledge-time: (query-knowledge-time #f)
       bitemporal-mutations: (bitemporal-mutations '()))
-  (let-values (((elem-graph import-graph)
+  (let-values (((elem-graph layer-graph)
                 (admit-org-element-graph org-input graph-id source-id generation
                                          catalog source-resolver
                                          extra-contract-definitions)))
@@ -340,11 +337,11 @@
                      (.ref elem-graph 'source-texts))))
            (all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes (.ref elem-graph 'graph))))
            (headlines (filter (lambda (n) (eq? (.ref n 'label) 'OrgHeadline)) all-nodes))
-           (canonical-entry (if (org-context-layer-graph? import-graph)
-                              (.ref import-graph 'entry-path)
+           (canonical-entry (if (org-context-layer-graph? layer-graph)
+                              (.ref layer-graph 'entry-path)
                               (normalize-confined-org-path "" source-id)))
-           (contract-advisories (if (org-context-layer-graph? import-graph)
-                                  (opt-ref import-graph 'contract-advisories '())
+           (contract-advisories (if (org-context-layer-graph? layer-graph)
+                                  (opt-ref layer-graph 'contract-advisories '())
                                   '()))
            (imported-attestations (extract-entry-imported-attestations headlines canonical-entry))
            (known-anchors (make-hash-table))
@@ -511,7 +508,7 @@
             (entry-path := canonical-entry)
             (obligation-graph := og)
             (org-element-graph := elem-graph)
-            (import-graph)
+            (layer-graph)
             (rule-config)
             (obligation->org-node := ob->org-node)
             (contract-advisories)
@@ -540,11 +537,11 @@
   (let* ((elem-graph (.ref compiled 'org-element-graph))
          (all-nodes (map yuanxu-graph-node-payload (yuanxu-graph-nodes (.ref elem-graph 'graph))))
          (headlines (filter (lambda (n) (eq? (.ref n 'label) 'OrgHeadline)) all-nodes))
-         (ig (opt-ref compiled 'import-graph #f))
+         (lg (opt-ref compiled 'layer-graph #f))
          (canonical-entry
           (cond
            ((string? (opt-ref compiled 'entry-path #f)) (.ref compiled 'entry-path))
-           ((org-context-layer-graph? ig) (.ref ig 'entry-path))
+           ((org-context-layer-graph? lg) (.ref lg 'entry-path))
            (else "")))
          (imported-attestations (extract-entry-imported-attestations headlines canonical-entry))
          (known-anchors (make-hash-table))

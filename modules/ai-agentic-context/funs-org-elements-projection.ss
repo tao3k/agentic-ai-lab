@@ -226,9 +226,7 @@
                                             "")))
                 (worktreeId (string-copy (or (org-prop-ref root-props "GITOPS_WORKTREE")
                                              (org-prop-ref root-props "WORKTREE_ID")
-                                             "")))
-                (importOrgCsv (string-copy (or (org-prop-ref root-props "IMPORT_ORG") "")))
-                (contractFileCsv (string-copy (or (org-prop-ref root-props "CONTRACT_FILE") ""))))
+                                             ""))))
            (add-node! src-node-id
              (object<-alist
               (list (cons 'identity src-node-id)
@@ -240,8 +238,6 @@
                     (cons 'projectId projectId)
                     (cons 'worktreeId worktreeId)
                     (cons 'rootAnchorId rootAnchorId)
-                    (cons 'importOrgCsv importOrgCsv)
-                    (cons 'contractFileCsv contractFileCsv)
                     (cons 'lineCount lineCount)
                     (cons 'byteSize byteSize))))
            ;; 1. Project Headline / Inlinetask elements
@@ -306,8 +302,6 @@
                      (ruleFacet (prop-str prop-tbl "RULE_FACET"))
                      (ruleSignalsCsv (prop-str prop-tbl "RULE_SIGNALS"))
                      (ruleImpliesCsv (prop-str prop-tbl "RULE_IMPLIES"))
-                     (importOrgCsv (prop-str prop-tbl "IMPORT_ORG"))
-                     (contractFileCsv (prop-str prop-tbl "CONTRACT_FILE"))
                      (contractRef (prop-str prop-tbl "CONTRACT_REF"))
                      (originModule (prop-str prop-tbl "CONTEXT_ORIGIN_MODULE"))
                      (originSource (prop-str prop-tbl "CONTEXT_ORIGIN_SOURCE"))
@@ -374,8 +368,6 @@
                            (cons 'ruleFacet ruleFacet)
                            (cons 'ruleSignalsCsv ruleSignalsCsv)
                            (cons 'ruleImpliesCsv ruleImpliesCsv)
-                           (cons 'importOrgCsv importOrgCsv)
-                           (cons 'contractFileCsv contractFileCsv)
                            (cons 'contractRef contractRef)
                            (cons 'originModule originModule)
                            (cons 'originSource originSource)

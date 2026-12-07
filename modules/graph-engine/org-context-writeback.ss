@@ -142,7 +142,7 @@
                     (source-path := canonical-path)
                     (proposer-role)
                     (violations := '())
-                    (import-graph := (opt-ref before-compiled-graph 'import-graph #f))
+                    (layer-graph := (opt-ref before-compiled-graph 'layer-graph #f))
                     (compiled-context-graph := before-compiled-graph)
                     (fused-disclosure := #f)
                     (diagnostics := #f))

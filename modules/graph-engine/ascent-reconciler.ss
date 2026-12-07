@@ -29,7 +29,6 @@
         (only-in :std/list/list filter filter-map append-map every delete-duplicates/hash)
         (only-in :gerbil-ascent/program/api
                  relational-fragment relational-compose relational-export
-                 relational-admit relational-solve relational-query
                  relational-prepare-queries relational-open-session
                  relational-session-prepare-replacements)
         "obligation-graph.ss")

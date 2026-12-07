@@ -233,7 +233,7 @@
 ;;; 5. Native `gerbil-ascent` Selective Upstream Policy Invalidation & Archive Gate
 ;;; ---------------------------------------------------------------------------
 
-;;; Given a list of actor bindings `((.o (actor-id := ...) (task-id := ...) (import-graph := ig)) ...)`
+;;; Given a list of actor bindings `((.o (actor-id := ...) (task-id := ...) (layer-graph := lg)) ...)`
 ;;; and a list of updated workspace-relative `.org` paths, computes exact transitive
 ;;; import-DAG invalidation using `gerbil-ascent` (Slice 64 Section 3):
 ;;;   - Dependent actors are flagged stale with exact triggering upstream paths +
@@ -299,12 +299,12 @@
            norm-updated
            (append-map
             (lambda (b)
-              (let ((ig (or (opt-ref b 'layer-graph #f) (opt-ref b 'import-graph #f))))
-                (unless (org-context-layer-graph? ig)
+              (let ((lg (opt-ref b 'layer-graph #f)))
+                (unless (org-context-layer-graph? lg)
                   (error "propagate-upstream-org-change requires OrgContextLayerGraph." (.ref b 'actor-id)))
-                (append (.ref ig 'ordered-paths)
+                (append (.ref lg 'ordered-paths)
                         (append-map (lambda (e) (list (car e) (cadr e)))
-                                    (.ref ig 'layer-edges)))))
+                                    (.ref lg 'layer-edges)))))
             actor-bindings))))
     (for-each (lambda (p) (hash-put! updated-set p #t)) norm-updated)
     (for-each (lambda (b) (hash-put! binding-by-actor (.ref b 'actor-id) b)) actor-bindings)
@@ -316,21 +316,21 @@
               (append-map
                (lambda (b)
                  (let ((ai (hash-get act->i (.ref b 'actor-id)))
-                       (ig (or (opt-ref b 'layer-graph #f) (opt-ref b 'import-graph #f))))
+                       (lg (opt-ref b 'layer-graph #f)))
                    (filter-map (lambda (p)
                                  (let ((fi (hash-get file->i p)))
                                    (and ai fi (list ai fi))))
-                               (.ref ig 'ordered-paths))))
+                               (.ref lg 'ordered-paths))))
                actor-bindings))
              (import-edge-rows
               (append-map
                (lambda (b)
-                 (let ((ig (or (opt-ref b 'layer-graph #f) (opt-ref b 'import-graph #f))))
+                 (let ((lg (opt-ref b 'layer-graph #f)))
                    (filter-map (lambda (e)
                                  (let ((fi (hash-get file->i (car e)))
                                        (ti (hash-get file->i (cadr e))))
                                    (and fi ti (list fi ti))))
-                               (.ref ig 'layer-edges))))
+                               (.ref lg 'layer-edges))))
                actor-bindings))
              (updated-file-rows
               (filter-map (lambda (p)
@@ -369,12 +369,11 @@
                                                    (hash-get updated-set pf)
                                                    pf)))
                                           stale-pairs))))
-                       (let ((ig (or (opt-ref binding 'layer-graph #f) (opt-ref binding 'import-graph #f))))
+                       (let ((lg (opt-ref binding 'layer-graph #f)))
                          (.o (actor-id := aid)
                              (task-id := (opt-ref binding 'task-id aid))
                              (triggered-upstream-paths := triggered)
-                             (stale-layer-digest := (.ref ig 'layer-digest))
-                             (stale-import-digest := (.ref ig 'layer-digest))))))
+                             (stale-layer-digest := (.ref lg 'layer-digest))))))
                    inv-ids))
              (events
               (map (lambda (entry)
@@ -396,13 +395,13 @@
 ;;; Fail-Closed Fleet Archive Gate (Slice 64 Section 3):
 ;;; Blocks archiving an Org-governed actor whenever ANY pending Org writeback
 ;;; conflict, active ObligationGraph defeater, `blocker-active` detour, or stale
-;;; `OrgImportGraph.` digest exists.
+;;; `OrgContextLayerGraph.` digest exists.
 (def (can-archive-org-governed-actor?
       actor
       obligation-graph
       pending-org-conflicts: (pending-org-conflicts '())
-      actor-import-digest: (actor-import-digest #f)
-      live-import-digest: (live-import-digest #f))
+      actor-layer-digest: (actor-layer-digest #f)
+      live-layer-digest: (live-layer-digest #f))
   (let ((reasons '()))
     (when (pair? pending-org-conflicts)
       (set! reasons (cons 'unresolved-org-writeback-conflicts reasons)))
@@ -411,9 +410,9 @@
       (set! reasons (cons 'active-obligation-defeaters reasons)))
     (when (eq? (opt-ref actor 'detour-mode 'mainline) 'blocker-active)
       (set! reasons (cons 'blocker-detour-active reasons)))
-    (when (and (string? live-import-digest)
-               (not (equal? actor-import-digest live-import-digest)))
-      (set! reasons (cons 'stale-import-graph-digest reasons)))
+    (when (and (string? live-layer-digest)
+               (not (equal? actor-layer-digest live-layer-digest)))
+      (set! reasons (cons 'stale-layer-graph-digest reasons)))
     (let ((rev-reasons (reverse reasons)))
       (.o (kind := 'agentic-ai-lab.graph-engine.org-actor-archive-gate.v1)
           (task-id := (.ref actor 'task-id))

@@ -10,7 +10,7 @@
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
                  org-validate-parse!
                  org-scan-has-inline-contract?
-                 org-scan-contract-and-import-signals)
+                 org-scan-contract-signals)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-projection-scan
                  org-scan-projection-document)
         "types.ss" "prototypes.ss" "funs-org-properties.ss"
@@ -328,8 +328,8 @@
          (.o kind accepted? stage repairedOrg appliedFixes
              sourceCut flashRepairRequest action-authorized?)))
      (lambda ()
-       (let-values (((bytes prop-entries _imports has-inline-contract? _has-cr)
-                     (org-scan-contract-and-import-signals repairedOrg)))
+       (let-values (((bytes prop-entries has-inline-contract? _has-cr)
+                     (org-scan-contract-signals repairedOrg)))
          (let ((cut (context-org-source/scanned source-id generation repairedOrg bytes prop-entries #t catalog))
                (inline-failures (if has-inline-contract?
                                   (evaluate-inline-org-contracts repairedOrg source-id)

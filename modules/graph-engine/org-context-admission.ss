@@ -100,7 +100,7 @@
            (source-path)
            (proposer-role)
            (violations := (list (list 'admission-error diag)))
-           (import-graph := #f)
+           (layer-graph := #f)
            (compiled-context-graph := #f)
            (fused-disclosure := #f)
            (diagnostics := diag))))
@@ -112,7 +112,7 @@
                candidate-org-text))
             (overlay (make-overlay-source-resolver canonical-path effective-text source-resolver))
             (entry-layer (overlay-context-layer-text context-layer canonical-path effective-text))
-            (import-graph
+            (layer-graph
              (resolve-org-context-layers
               entry-layer overlay
               catalog: catalog
@@ -120,7 +120,7 @@
               extra-rules: extra-contract-definitions))
             (compiled
              (org-context->obligation-graph
-              import-graph
+              layer-graph
               graph-id: (string-append "agent-org:" canonical-path)
               source-id: canonical-path
               generation: generation
@@ -144,7 +144,7 @@
            (source-path := canonical-path)
            (proposer-role)
            (violations := '())
-           (import-graph)
+           (layer-graph)
            (compiled-context-graph := compiled)
            (fused-disclosure := fused)
            (diagnostics := #f)
@@ -298,7 +298,7 @@
            (eq? (.ref adm 'accepted?) #t)
            (null? extra-contract-definitions)
            (equal? (.ref adm 'source-path) canonical-path)
-           (org-context-layer-graph? (.ref adm 'import-graph))
+           (org-context-layer-graph? (.ref adm 'layer-graph))
            (fused-reconcile-disclosure? (.ref adm 'fused-disclosure))
            (let ((ccg (.ref adm 'compiled-context-graph)))
              (and (compiled-graph-matches-entry-text? ccg canonical-path after-org-text)
@@ -342,7 +342,7 @@
                 (source-path := canonical-path)
                 (proposer-role)
                 (violations := '())
-                (import-graph := (opt-ref before-compiled-graph 'import-graph #f))
+                (layer-graph := (opt-ref before-compiled-graph 'layer-graph #f))
                 (compiled-context-graph := before-compiled-graph)
                 (fused-disclosure := #f)
                 (diagnostics := #f)
@@ -370,7 +370,7 @@
           (source-path)
           (proposer-role)
           (violations := (.ref before-res 'violations))
-          (import-graph := #f)
+          (layer-graph := #f)
           (compiled-context-graph := #f)
           (fused-disclosure := #f)
           (diagnostics := (.ref before-res 'diagnostics)))
@@ -406,8 +406,8 @@
                  bitemporal-mutations: bitemporal-mutations))))
         (if (not (.ref after-res 'accepted?))
           after-res
-          (let* ((before-ig (.ref before-res 'import-graph))
-                 (after-ig (.ref after-res 'import-graph))
+          (let* ((before-lg (.ref before-res 'layer-graph))
+                 (after-lg (.ref after-res 'layer-graph))
                  (before-ccg (.ref before-res 'compiled-context-graph))
                  (after-ccg (.ref after-res 'compiled-context-graph))
                  (before-og (.ref before-ccg 'obligation-graph))
@@ -415,7 +415,7 @@
                  (after-frontier (.ref (.ref after-res 'fused-disclosure) 'frontier))
                  (violations (audit-agent-org-mutation-downgrades
                               proposer-role canonical-path
-                              before-ig after-ig before-og after-og
+                              before-lg after-lg before-og after-og
                               (.ref before-ccg 'org-element-graph)
                               (.ref after-ccg 'org-element-graph)
                               after-frontier))
@@ -431,7 +431,7 @@
                   (source-path := (.ref after-res 'source-path))
                   (proposer-role)
                   (violations)
-                  (import-graph := #f)
+                  (layer-graph := #f)
                   (compiled-context-graph := #f)
                   (fused-disclosure := #f)
                   (diagnostics := "Agent Org mutation violated monotonic anti-downgrade governance invariants")
@@ -443,7 +443,7 @@
                   (source-path := (.ref after-res 'source-path))
                   (proposer-role)
                   (violations := '())
-                  (import-graph := after-ig)
+                  (layer-graph := after-lg)
                   (compiled-context-graph := (.ref after-res 'compiled-context-graph))
                   (fused-disclosure := (.ref after-res 'fused-disclosure))
                   (diagnostics := #f)

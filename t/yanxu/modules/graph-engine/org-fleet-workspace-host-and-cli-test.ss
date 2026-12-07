@@ -156,7 +156,7 @@
             (lambda ()
               (let* ((sess0 (open-org-workspace-session root "work/phased-stage-delivery.org"))
                      (doc-dig0 (.ref sess0 'entry-doc-digest))
-                     (imp-dig0 (.ref (.ref sess0 'import-graph) 'layer-digest))
+                     (imp-dig0 (.ref (.ref sess0 'layer-graph) 'layer-digest))
                      (prop-arch (make-org-worktree-writeback-proposal
                                  "agent/arch" "task-arch" "wt/arch" 1
                                  "work/phased-stage-delivery.org" doc-dig0
@@ -165,7 +165,7 @@
                                         '(("ARCH_REVIEWER" . "reviewer-a"))
                                         #f))
                                  proposer-role: 'observed-fact
-                                 base-import-digest: imp-dig0))
+                                 base-layer-digest: imp-dig0))
                      (prop-impl (make-org-worktree-writeback-proposal
                                  "agent/impl" "task-impl" "wt/impl" 1
                                  "work/phased-stage-delivery.org" doc-dig0
@@ -174,7 +174,7 @@
                                         '(("IMPL_VERIFIER" . "verifier-b"))
                                         #f))
                                  proposer-role: 'observed-fact
-                                 base-import-digest: imp-dig0))
+                                 base-layer-digest: imp-dig0))
                      (res-ok (org-workspace-host-command
                               'fleet-rebase-and-commit root "work/phased-stage-delivery.org"
                               journal: journal
@@ -191,7 +191,7 @@
                      ;; Now submit an OVERLAPPING concurrent batch on the SAME anchor!
                      (sess1 (.ref res-ok 'session))
                      (doc-dig1 (.ref sess1 'entry-doc-digest))
-                     (imp-dig1 (.ref (.ref sess1 'import-graph) 'layer-digest))
+                     (imp-dig1 (.ref (.ref sess1 'layer-graph) 'layer-digest))
                      (prop-c1 (make-org-worktree-writeback-proposal
                                "agent/arch" "task-arch" "wt/arch" 1
                                "work/phased-stage-delivery.org" doc-dig1
@@ -200,7 +200,7 @@
                                       '(("CONFLICT_TAG" . "from-arch"))
                                       #f))
                                proposer-role: 'observed-fact
-                               base-import-digest: imp-dig1))
+                               base-layer-digest: imp-dig1))
                      (prop-c2 (make-org-worktree-writeback-proposal
                                "agent/impl" "task-impl" "wt/impl" 1
                                "work/phased-stage-delivery.org" doc-dig1
@@ -209,7 +209,7 @@
                                       '(("CONFLICT_TAG" . "from-impl"))
                                       #f))
                                proposer-role: 'observed-fact
-                               base-import-digest: imp-dig1))
+                               base-layer-digest: imp-dig1))
                      (res-bad (org-workspace-host-command
                                'fleet-rebase-and-commit root "work/phased-stage-delivery.org"
                                journal: journal

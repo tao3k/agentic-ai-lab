@@ -444,13 +444,13 @@
                           (wt (json-opt-string pobj "worktree" "wt/worker"))
                           (ep (json-opt-fixnum pobj "fencing_epoch" 1))
                           (bdig (json-req-string pobj "base_doc_digest"))
-                          (bimp (hash-get pobj "base_import_digest"))
+                          (blayer (hash-get pobj "base_layer_digest"))
                           (prole (decode-json-trust-role (json-opt-string pobj "proposer_role" "observed-fact")))
                           (ops (decode-json-edit-ops-list pobj))
                           (prop (make-org-worktree-writeback-proposal
                                  aid tid wt ep entry bdig ops
                                  proposer-role: prole
-                                 base-import-digest: (and (string? bimp) bimp)))
+                                 base-layer-digest: (and (string? blayer) blayer)))
                           (live-a (make-cli-host-actor tid wt ep)))
                      (cons prop live-a)))
                  raw-props))

@@ -8,6 +8,7 @@
 (import (only-in :clan/poo/object .o .ref .slot? object? object<-alist)
         (only-in :clan/poo/type validate)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-projection-scan
+                 org-source-headline-parser-identity
                  org-scan-headline-elements)
         (only-in "prototypes.ss"
                  AgenticAILabGqlQueryProgram.
@@ -69,9 +70,6 @@
                       (.o (:: @ GraphSyntaxProjection.)
                           expression: (.o (:: @ GraphSyntaxProperty.)
                                           binding: 'h property: 'todoType))))))))
-
-(def org-source-headline-parser-identity
-  "orgize.org-v1.native-events+headline-properties.v1")
 
 (def (source-elements->query-nodes elements digest)
   (using ((elements : :list) (digest : :string))

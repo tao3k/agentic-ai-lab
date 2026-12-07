@@ -13,7 +13,7 @@
                  yuanxu-graph-node-payload)
         (only-in :gerbil-ascent/program/api
                  relational-fragment relational-compose relational-export
-                 relational-admit relational-solve relational-query
+                 relational-admit relational-solve
                  relational-prepare-queries relational-open-session
                  relational-session-prepare-replacements)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan

@@ -191,17 +191,17 @@
                  (prop-be (make-org-worktree-writeback-proposal
                            "agent/be" "task-be" "wt/backend" 1 "work/mission.org" doc-dig
                            (list (org-edit-set-checkbox "sec-backend-db" 0 #t))
-                           base-import-digest: imp-dig))
+                           base-layer-digest: imp-dig))
                  (prop-fe (make-org-worktree-writeback-proposal
                            "agent/fe" "task-fe" "wt/frontend" 1 "work/mission.org" doc-dig
                            (list (org-edit-set-checkbox "sec-frontend" 0 #t))
-                           base-import-digest: imp-dig))
+                           base-layer-digest: imp-dig))
                  (rebase (reconcile-concurrent-org-writebacks
                           "work/mission.org" s5-mission-org (list prop-be prop-fe)
                           live-actors: (list actor-be actor-fe)
                           source-resolver: reader
                           context-layer: s5-mission-layer
-                          live-import-digest: imp-dig))
+                          live-layer-digest: imp-dig))
                  (cedar (make-graph-cedar-handoff "pol/s5" "permit(principal, action, resource);" "trunk-task-be"))
                  (sbx (admit-graph-nono-sandbox has-untrusted-input?: #f has-private-data?: #f))
                  (disp (make-graph-marlin-dispatch
@@ -254,13 +254,13 @@
                  (prop (make-org-worktree-writeback-proposal
                         "agent/be" "task-be" "wt/backend" 1 "work/mission.org" doc-dig
                         (list (org-edit-set-checkbox "sec-backend" 0 #t))
-                        base-import-digest: imp-dig))
+                        base-layer-digest: imp-dig))
                  (rebase (reconcile-concurrent-org-writebacks
                           "work/mission.org" s5-mission-org (list prop)
                           live-actors: (list actor-be)
                           source-resolver: reader
                           context-layer: s5-mission-layer
-                          live-import-digest: imp-dig))
+                          live-layer-digest: imp-dig))
                  (disp (make-graph-marlin-dispatch
                         actor-be
                         operation: 'commit-org-writeback
@@ -310,13 +310,13 @@
                  (prop (make-org-worktree-writeback-proposal
                         "agent/be" "task-be" "wt/backend" 1 "work/mission.org" doc-dig
                         (list (org-edit-set-checkbox "sec-backend" 0 #t))
-                        base-import-digest: imp-dig))
+                        base-layer-digest: imp-dig))
                  (rebase (reconcile-concurrent-org-writebacks
                           "work/mission.org" s5-mission-org (list prop)
                           live-actors: (list actor-be)
                           source-resolver: reader
                           context-layer: s5-mission-layer
-                          live-import-digest: imp-dig))
+                          live-layer-digest: imp-dig))
                  (disp (make-graph-marlin-dispatch
                         actor-be
                         operation: 'commit-org-writeback
@@ -359,13 +359,13 @@
                  (prop (make-org-worktree-writeback-proposal
                         "agent/be" "task-be" "wt/backend" 1 "work/mission.org" doc-dig
                         (list (org-edit-set-checkbox "sec-backend" 0 #t))
-                        base-import-digest: imp-dig))
+                        base-layer-digest: imp-dig))
                  (rebase (reconcile-concurrent-org-writebacks
                           "work/mission.org" s5-mission-org (list prop)
                           live-actors: (list actor-be)
                           source-resolver: reader
                           context-layer: s5-mission-layer
-                          live-import-digest: imp-dig))
+                          live-layer-digest: imp-dig))
                  (handoff (.ref rebase 'marlin-handoff))
                  (tampered-handoff
                   (.o (kind := 'agentic-ai-lab.graph-engine.org-writeback-marlin-handoff.v1)
@@ -378,7 +378,7 @@
                                       (cons 'next-org-text (.ref rebase 'next-org-text)))))))
             ;; 4a. Tampered after-digest rejected
             (check (rejected? (lambda () (commit-governed-org-writeback-to-workspace! root tampered-handoff))) => #t)
-            ;; 4b. Upstream policy drift rejected when expected-import-digest checked!
+            ;; 4b. Upstream policy drift rejected when expected-layer-digest checked!
             (write-text-file! (path-expand "policies/s5-contract.org" root)
                               (string-append s5-contract-org "\n# Policy v2 comment\n"))
             (check (rejected? (lambda ()

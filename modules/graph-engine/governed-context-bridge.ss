@@ -313,8 +313,8 @@
            (og1 (foldl (lambda (ev g) (obligation-graph-apply-event g ev)) og0 events))
            (raw-org-text
             (let* ((texts (.ref (.ref compiled 'org-element-graph) 'source-texts))
-                   (ig (opt-ref compiled 'import-graph #f))
-                   (entry-hit (and ig (assoc (.ref ig 'entry-path) texts))))
+                   (lg (opt-ref compiled 'layer-graph #f))
+                   (entry-hit (and lg (assoc (.ref lg 'entry-path) texts))))
               (cond
                (entry-hit (cdr entry-hit))
                ((pair? texts) (cdr (car (reverse texts))))

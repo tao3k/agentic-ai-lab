@@ -275,7 +275,7 @@
             (let-values (((rc-i ji) (run-cli "inspect" root "work/phased-stage-delivery.org")))
               (check rc-i => 0)
               (let ((doc-dig (hash-ref ji "entry-doc-digest"))
-                    (imp-dig (hash-ref ji "import-digest")))
+                    (imp-dig (hash-ref ji "layer-digest")))
                 (write-json-file!
                  req-fleet-ok
                  (list->hash-table
@@ -286,7 +286,7 @@
                                            (cons "task_id" "t-arch")
                                            (cons "worktree" "wt/beta")
                                            (cons "base_doc_digest" doc-dig)
-                                           (cons "base_import_digest" imp-dig)
+                                           (cons "base_layer_digest" imp-dig)
                                            (cons "edit_ops"
                                                  (list (list->hash-table
                                                         (list (cons "op" "upsert-properties")
@@ -297,7 +297,7 @@
                                            (cons "task_id" "t-impl")
                                            (cons "worktree" "wt/gamma")
                                            (cons "base_doc_digest" doc-dig)
-                                           (cons "base_import_digest" imp-dig)
+                                           (cons "base_layer_digest" imp-dig)
                                            (cons "edit_ops"
                                                  (list (list->hash-table
                                                         (list (cons "op" "upsert-properties")
@@ -324,7 +324,7 @@
                                                  (cons "task_id" "t-c1")
                                                  (cons "worktree" "wt/g1")
                                                  (cons "base_doc_digest" (hash-ref ji2 "entry-doc-digest"))
-                                                 (cons "base_import_digest" (hash-ref ji2 "import-digest"))
+                                                 (cons "base_layer_digest" (hash-ref ji2 "layer-digest"))
                                                  (cons "edit_ops"
                                                        (list (list->hash-table
                                                               (list (cons "op" "upsert-properties")
@@ -335,7 +335,7 @@
                                                  (cons "task_id" "t-c2")
                                                  (cons "worktree" "wt/d2")
                                                  (cons "base_doc_digest" (hash-ref ji2 "entry-doc-digest"))
-                                                 (cons "base_import_digest" (hash-ref ji2 "import-digest"))
+                                                 (cons "base_layer_digest" (hash-ref ji2 "layer-digest"))
                                                  (cons "edit_ops"
                                                        (list (list->hash-table
                                                               (list (cons "op" "upsert-properties")

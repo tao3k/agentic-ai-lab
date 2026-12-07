@@ -10,13 +10,6 @@
                  yuanxu-graph-edges yuanxu-graph-edge-from yuanxu-graph-edge-to
                  yuanxu-graph-edge-kind yuanxu-graph-nodes yuanxu-graph-node-id
                  yuanxu-graph-node-payload)
-        (only-in :orgize/languages/org/modules/org-elements/value-types
-                 org-element-query?)
-        (only-in :orgize/languages/org/modules/org-elements/values
-                 org-element-query-node-kind org-element-query-groups
-                 org-element-query-relation org-element-query-target
-                 org-element-clause-name org-element-clause-value
-                 org-element-clause-match)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
                  org-validate-parse!)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
@@ -176,8 +169,6 @@
      ((or (equal? f "property:RULE_FACET") (equal? f "rule-facet") (equal? f "ruleFacet")) 'ruleFacet)
      ((or (equal? f "property:RULE_SIGNALS") (equal? f "rule-signals") (equal? f "ruleSignalsCsv")) 'ruleSignalsCsv)
      ((or (equal? f "property:RULE_IMPLIES") (equal? f "rule-implies") (equal? f "ruleImpliesCsv")) 'ruleImpliesCsv)
-     ((or (equal? f "property:IMPORT_ORG") (equal? f "import-org") (equal? f "importOrgCsv")) 'importOrgCsv)
-     ((or (equal? f "property:CONTRACT_FILE") (equal? f "contract-file") (equal? f "contractFileCsv")) 'contractFileCsv)
      ((or (equal? f "property:CONTRACT_REF") (equal? f "contract-ref") (equal? f "contractRef")) 'contractRef)
      ((or (equal? f "property:CONTEXT_ORIGIN_MODULE") (equal? f "origin-module") (equal? f "originModule")) 'originModule)
      ((or (equal? f "property:CONTEXT_ORIGIN_SOURCE") (equal? f "origin-source") (equal? f "originSource")) 'originSource)
@@ -231,22 +222,27 @@
      (append-map (cut parse-sexp-predicate-groups <> label) subs))
     (_ (error "Invalid Org Element S-expression clause" expr)))))
 
+(def (poo-element-query? v) => :boolean
+  (if (and (object? v) (.slot? v 'node-kind) (.slot? v 'groups))
+    #t
+    #f))
+
 (def (normalize-selector selector)
   (cond
-   ((org-element-query? selector)
+   ((poo-element-query? selector)
     (let-values (((binding label default-proj)
-                  (org-element-kind->gql-spec (org-element-query-node-kind selector))))
-      (let* ((rel (org-element-query-relation selector))
-             (target (org-element-query-target selector))
+                  (org-element-kind->gql-spec (.ref selector 'node-kind))))
+      (let* ((rel (and (.slot? selector 'relation) (.ref selector 'relation)))
+             (target (and (.slot? selector 'target) (.ref selector 'target)))
              (groups
               (map (lambda (grp)
                      (map (lambda (cl)
-                            (let ((prop (org-element-field->gql-property label (org-element-clause-name cl)))
-                                  (m (org-element-clause-match cl))
-                                  (v (org-element-clause-value cl)))
+                            (let ((prop (org-element-field->gql-property label (.ref cl 'name)))
+                                  (m (.ref cl 'match))
+                                  (v (.ref cl 'value)))
                               (list prop m (normalize-clause-value prop v))))
                           grp))
-                   (org-element-query-groups selector))))
+                   (.ref selector 'groups))))
         (if (and (memq rel '(child-of descendant-of)) (equal? target "headline"))
           (let (edge (case label
                        ((OrgListItem) 'HAS_ITEM)
