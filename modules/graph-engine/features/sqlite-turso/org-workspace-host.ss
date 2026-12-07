@@ -17,6 +17,7 @@
         "org-workspace-json-codec.ss"
         "org-workspace-fork-rpc.ss"
         "org-workspace-cursor-rpc.ss"
+        "org-workspace-crl-rpc.ss"
         "org-workspace-handover-rpc.ss"
         "org-workspace-rpc.ss")
 
@@ -98,6 +99,8 @@
         audit-quorum-certificate->json-table
         audit-certificate-verification-report->json-table
         federated-audit-portfolio-report->json-table
+        revocation-aware-certificate-report->json-table
+        revocation-aware-federated-portfolio-report->json-table
         decode-json-external-handoff-verdict
         decode-json-external-execution-receipt
         decode-json-ticket-revocation-request
@@ -105,6 +108,9 @@
         decode-json-independent-auditor-attestation
         decode-json-audit-archive-seal-entry
         decode-json-audit-quorum-certificate
+        decode-json-auditor-key-epoch-entry
+        decode-json-certificate-revocation-entry
+        decode-json-audit-revocation-policy
         workspace-build-handover-envelope-from-json
         workspace-evaluate-handover-approval-from-json
         workspace-redeem-handoff-receipt-from-json
@@ -119,6 +125,8 @@
         workspace-export-audit-certificate-from-json
         workspace-verify-audit-certificate-from-json
         workspace-evaluate-federated-audit-portfolio-from-json
+        workspace-verify-audit-certificate-crl-from-json
+        workspace-evaluate-federated-portfolio-crl-from-json
         dispatch-workspace-hypothesis-rpc-command
         org-workspace-host-command
         org-workspace-host-handle-json-request

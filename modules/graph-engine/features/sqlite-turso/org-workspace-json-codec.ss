@@ -91,6 +91,7 @@
         json-opt-nonneg-int
         json-opt-bool
         json-opt-string-list
+        +claimed-archive-key-aliases+
         decode-json-proto-into
         DiscriminatorObservationWireContract
         EvidenceResealWireContract

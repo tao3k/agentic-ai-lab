@@ -14,7 +14,8 @@
         "hypothesis-audit-archive.ss"
         "hypothesis-audit-verifier.ss"
         "hypothesis-audit-seal-quorum.ss"
-        "hypothesis-audit-certificate.ss")
+        "hypothesis-audit-certificate.ss"
+        "hypothesis-audit-crl.ss")
 (export EvidenceAssessment
         (import: "types.ss")
         (import: "objects.ss")
@@ -33,7 +34,8 @@
         (import: "hypothesis-audit-archive.ss")
         (import: "hypothesis-audit-verifier.ss")
         (import: "hypothesis-audit-seal-quorum.ss")
-        (import: "hypothesis-audit-certificate.ss"))
+        (import: "hypothesis-audit-certificate.ss")
+        (import: "hypothesis-audit-crl.ss"))
 
 (.def EvidenceAssessment
   identity: 'evidence-assessment

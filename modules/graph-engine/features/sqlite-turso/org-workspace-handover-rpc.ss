@@ -40,7 +40,8 @@
         "org-workspace-journal.ss"
         "org-workspace-redemption-journal.ss"
         "org-workspace-json-codec.ss"
-        "org-workspace-cursor-rpc.ss")
+        "org-workspace-cursor-rpc.ss"
+        "org-workspace-crl-rpc.ss")
 
 (export decode-json-handover-approval-attestation
         decode-json-handover-envelope
@@ -707,7 +708,11 @@
         (cons "workspace-export-audit-certificate" WorkspaceExportAuditCertificateRpc.)
         (cons "workspace-verify-audit-certificate" WorkspaceVerifyAuditCertificateRpc.)
         (cons "workspace-evaluate-federated-audit-portfolio"
-              WorkspaceEvaluateFederatedAuditPortfolioRpc.)))
+              WorkspaceEvaluateFederatedAuditPortfolioRpc.)
+        (cons "workspace-verify-audit-certificate-crl"
+              WorkspaceVerifyAuditCertificateCrlRpc.)
+        (cons "workspace-evaluate-federated-portfolio-crl"
+              WorkspaceEvaluateFederatedPortfolioCrlRpc.)))
 
 (def +workspace-handover-rpc-commands+
   (map car +workspace-handover-rpc-handlers+))

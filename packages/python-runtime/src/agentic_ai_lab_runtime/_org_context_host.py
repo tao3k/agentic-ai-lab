@@ -2385,6 +2385,130 @@ class OrgFederatedAuditPortfolioReport:
     runtime_executed: Literal[False] = False
 
 
+@dataclass(frozen=True, slots=True)
+class OrgAuditorKeyEpochSpec:
+    """Auditor signing key-rotation epoch entry for offline CRL verification (Slice 90)."""
+
+    auditor_id: str
+    status: Literal["active", "rotated-out", "compromised-revoked"]
+    valid_from: int
+    valid_until: int
+    key_epoch: int = 1
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "auditor_id": self.auditor_id,
+            "key_epoch": self.key_epoch,
+            "status": self.status,
+            "valid_from": self.valid_from,
+            "valid_until": self.valid_until,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgCertificateRevocationSpec:
+    """Certificate revocation entry for offline CRL verification (Slice 90)."""
+
+    revocation_id: str
+    revoker_role: Literal["model-proposal", "operator-draft", "observed-fact", "signed-attestation"]
+    target_certificate_id: str
+    target_certificate_digest: str
+    revoked_at: int = 0
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "revocation_id": self.revocation_id,
+            "revoker_role": self.revoker_role,
+            "target_certificate_id": self.target_certificate_id,
+            "target_certificate_digest": self.target_certificate_digest,
+            "revoked_at": self.revoked_at,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgAuditRevocationPolicySpec:
+    """Offline-portable CRL & key-rotation epoch policy bundle (Slice 90)."""
+
+    policy_id: str
+    policy_clock_domain: str = "org.bitemporal.epoch-sec.v1"
+    evaluation_time: int = 0
+    key_epochs: tuple[OrgAuditorKeyEpochSpec | Mapping[str, Any], ...] = ()
+    revocations: tuple[OrgCertificateRevocationSpec | Mapping[str, Any], ...] = ()
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "policy_id": self.policy_id,
+            "policy_clock_domain": self.policy_clock_domain,
+            "evaluation_time": self.evaluation_time,
+            "key_epochs": [
+                k.to_wire_dict() if isinstance(k, OrgAuditorKeyEpochSpec) else dict(k)
+                for k in self.key_epochs
+            ],
+            "revocations": [
+                r.to_wire_dict() if isinstance(r, OrgCertificateRevocationSpec) else dict(r)
+                for r in self.revocations
+            ],
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgRevocationAwareCertificateReport:
+    """Zero-WAL offline CRL + key-epoch verification report for one certificate (Slice 90)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    offline_zero_wal: Literal[True]
+    status: Literal["valid-unrevoked", "revoked-or-invalid"]
+    violations: tuple[str, ...]
+    certificate_id: str
+    workspace_id: str
+    policy_id: str
+    policy_clock_domain: str
+    base_status: Literal["certificate-valid", "certificate-invalid"]
+    explicitly_revoked: bool
+    matched_revocation_ids: tuple[str, ...]
+    ignored_untrusted_revocation_count: int
+    compromised_auditor_ids: tuple[str, ...]
+    excluded_by_crl_attestation_count: int
+    post_crl_quorum_status: Literal["quorum-reached", "quorum-pending", "quorum-rejected"]
+    post_crl_distinct_valid_auditors: tuple[str, ...]
+    post_crl_distinct_valid_auditor_count: int
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgRevocationAwareFederatedPortfolioReport:
+    """Zero-WAL offline CRL-aware federated multi-workspace portfolio report (Slice 90)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    offline_zero_wal: Literal[True]
+    status: Literal["all-certificates-valid-unrevoked", "portfolio-rejected-by-crl"]
+    violations: tuple[str, ...]
+    policy_id: str
+    expected_clock_domain: str
+    base_portfolio_status: Literal["all-certificates-verified", "portfolio-rejected"]
+    total_certificate_count: int
+    verified_unrevoked_count: int
+    revoked_or_invalid_count: int
+    verified_workspace_ids: tuple[str, ...]
+    failed_workspace_ids: tuple[str, ...]
+    certificate_crl_reports: tuple[OrgRevocationAwareCertificateReport, ...]
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
 def _validate_drill_downs(
     drill_downs: Mapping[str, int] | None,
 ) -> dict[str, int]:
@@ -6390,6 +6514,200 @@ class OrgWorkspaceClient:
             runtime_executed=False,
         )
 
+    @staticmethod
+    def _decode_revocation_aware_certificate_report(
+        payload: Mapping[str, Any],
+    ) -> OrgRevocationAwareCertificateReport:
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-crl-certificate-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-crl-certificate-wal-mutation-violation")
+        for forbidden_flag in (
+            "favored_path_collapsed",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "destructive_auto_authorized",
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-crl-certificate-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in ("valid-unrevoked", "revoked-or-invalid"):
+            raise GraphEngineError(f"wire-crl-certificate-invalid-status:{status_str!r}")
+        base_str = str(payload["base_status"])
+        if base_str not in ("certificate-valid", "certificate-invalid"):
+            raise GraphEngineError(f"wire-crl-certificate-invalid-base-status:{base_str!r}")
+        quorum_str = str(payload["post_crl_quorum_status"])
+        if quorum_str not in ("quorum-reached", "quorum-pending", "quorum-rejected"):
+            raise GraphEngineError(f"wire-crl-certificate-invalid-quorum:{quorum_str!r}")
+        return OrgRevocationAwareCertificateReport(
+            scope="hypothetical",
+            wal_mutated=False,
+            offline_zero_wal=True,
+            status=status_str,  # type: ignore[arg-type]
+            violations=tuple(str(x) for x in (payload.get("violations") or ())),
+            certificate_id=str(payload["certificate_id"]),
+            workspace_id=str(payload["workspace_id"]),
+            policy_id=str(payload["policy_id"]),
+            policy_clock_domain=str(payload["policy_clock_domain"]),
+            base_status=base_str,  # type: ignore[arg-type]
+            explicitly_revoked=bool(payload["explicitly_revoked"]),
+            matched_revocation_ids=tuple(
+                str(x) for x in (payload.get("matched_revocation_ids") or ())
+            ),
+            ignored_untrusted_revocation_count=int(payload["ignored_untrusted_revocation_count"]),
+            compromised_auditor_ids=tuple(
+                str(x) for x in (payload.get("compromised_auditor_ids") or ())
+            ),
+            excluded_by_crl_attestation_count=int(payload["excluded_by_crl_attestation_count"]),
+            post_crl_quorum_status=quorum_str,  # type: ignore[arg-type]
+            post_crl_distinct_valid_auditors=tuple(
+                str(x) for x in (payload.get("post_crl_distinct_valid_auditors") or ())
+            ),
+            post_crl_distinct_valid_auditor_count=int(
+                payload["post_crl_distinct_valid_auditor_count"]
+            ),
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_verify_audit_certificate_crl(
+        self,
+        revocation_policy: OrgAuditRevocationPolicySpec | Mapping[str, Any],
+        certificate: OrgAuditQuorumCertificate | Mapping[str, Any],
+    ) -> OrgRevocationAwareCertificateReport:
+        """100% zero-WAL offline CRL + key-epoch verification of one certificate (Slice 90)."""
+        pol_wire = (
+            revocation_policy.to_wire_dict()
+            if isinstance(revocation_policy, OrgAuditRevocationPolicySpec)
+            else dict(revocation_policy)
+        )
+        cert_wire = (
+            certificate.to_wire_dict()
+            if isinstance(certificate, OrgAuditQuorumCertificate)
+            else dict(certificate)
+        )
+        req: dict[str, Any] = {
+            "command": "workspace-verify-audit-certificate-crl",
+            "revocation_policy": pol_wire,
+            "certificate": cert_wire,
+        }
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-verify-audit-certificate-crl-rejected:{payload.get('error', 'unknown')}"
+            )
+        if not bool(payload.get("offline_zero_wal", False)):
+            raise GraphEngineError("wire-crl-certificate-verify-not-zero-wal")
+        return self._decode_revocation_aware_certificate_report(payload)
+
+    def workspace_evaluate_federated_portfolio_crl(
+        self,
+        revocation_policy: OrgAuditRevocationPolicySpec | Mapping[str, Any],
+        certificates: Sequence[OrgAuditQuorumCertificate | Mapping[str, Any]],
+        *,
+        expected_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+    ) -> OrgRevocationAwareFederatedPortfolioReport:
+        """100% zero-WAL offline CRL-aware federated multi-workspace verifier (Slice 90)."""
+        pol_wire = (
+            revocation_policy.to_wire_dict()
+            if isinstance(revocation_policy, OrgAuditRevocationPolicySpec)
+            else dict(revocation_policy)
+        )
+        req: dict[str, Any] = {
+            "command": "workspace-evaluate-federated-portfolio-crl",
+            "expected_clock_domain": expected_clock_domain,
+            "revocation_policy": pol_wire,
+            "certificates": [
+                c.to_wire_dict() if isinstance(c, OrgAuditQuorumCertificate) else dict(c)
+                for c in certificates
+            ],
+        }
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-federated-portfolio-crl-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-crl-federated-portfolio-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-crl-federated-portfolio-wal-mutation-violation")
+        if not bool(payload.get("offline_zero_wal", False)):
+            raise GraphEngineError("wire-crl-federated-portfolio-not-zero-wal")
+        for forbidden_flag in (
+            "favored_path_collapsed",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "destructive_auto_authorized",
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-crl-federated-portfolio-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in ("all-certificates-valid-unrevoked", "portfolio-rejected-by-crl"):
+            raise GraphEngineError(
+                f"wire-crl-federated-portfolio-invalid-status:{status_str!r}"
+            )
+        base_str = str(payload["base_portfolio_status"])
+        if base_str not in ("all-certificates-verified", "portfolio-rejected"):
+            raise GraphEngineError(
+                f"wire-crl-federated-portfolio-invalid-base-status:{base_str!r}"
+            )
+        reports = tuple(
+            self._decode_revocation_aware_certificate_report(r)
+            for r in (payload.get("certificate_crl_reports") or ())
+        )
+        return OrgRevocationAwareFederatedPortfolioReport(
+            scope="hypothetical",
+            wal_mutated=False,
+            offline_zero_wal=True,
+            status=status_str,  # type: ignore[arg-type]
+            violations=tuple(str(x) for x in (payload.get("violations") or ())),
+            policy_id=str(payload["policy_id"]),
+            expected_clock_domain=str(payload["expected_clock_domain"]),
+            base_portfolio_status=base_str,  # type: ignore[arg-type]
+            total_certificate_count=int(payload["total_certificate_count"]),
+            verified_unrevoked_count=int(payload["verified_unrevoked_count"]),
+            revoked_or_invalid_count=int(payload["revoked_or_invalid_count"]),
+            verified_workspace_ids=tuple(
+                str(x) for x in (payload.get("verified_workspace_ids") or ())
+            ),
+            failed_workspace_ids=tuple(
+                str(x) for x in (payload.get("failed_workspace_ids") or ())
+            ),
+            certificate_crl_reports=reports,
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
     def sweep_upstream_invalidation(
         self,
         workspace_root: str | Path,
@@ -7403,6 +7721,28 @@ class OrgBoundWorkspaceHandle:
         expected_clock_domain: str = "org.bitemporal.epoch-sec.v1",
     ) -> OrgFederatedAuditPortfolioReport:
         return self.client.workspace_evaluate_federated_audit_portfolio(
+            certificates,
+            expected_clock_domain=expected_clock_domain,
+        )
+
+    def verify_audit_certificate_crl(
+        self,
+        revocation_policy: OrgAuditRevocationPolicySpec | Mapping[str, Any],
+        certificate: OrgAuditQuorumCertificate | Mapping[str, Any],
+    ) -> OrgRevocationAwareCertificateReport:
+        return self.client.workspace_verify_audit_certificate_crl(
+            revocation_policy, certificate
+        )
+
+    def evaluate_federated_portfolio_crl(
+        self,
+        revocation_policy: OrgAuditRevocationPolicySpec | Mapping[str, Any],
+        certificates: Sequence[OrgAuditQuorumCertificate | Mapping[str, Any]],
+        *,
+        expected_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+    ) -> OrgRevocationAwareFederatedPortfolioReport:
+        return self.client.workspace_evaluate_federated_portfolio_crl(
+            revocation_policy,
             certificates,
             expected_clock_domain=expected_clock_domain,
         )
@@ -8648,6 +8988,30 @@ class GraphOrgWorkspace:
     ) -> OrgFederatedAuditPortfolioReport:
         """100% zero-WAL offline federated multi-workspace audit certificate verifier (Slice 89)."""
         return self._driver.handle.evaluate_federated_audit_portfolio(
+            certificates,
+            expected_clock_domain=expected_clock_domain,
+        )
+
+    def verify_audit_certificate_crl(
+        self,
+        revocation_policy: OrgAuditRevocationPolicySpec | Mapping[str, Any],
+        certificate: OrgAuditQuorumCertificate | Mapping[str, Any],
+    ) -> OrgRevocationAwareCertificateReport:
+        """100% zero-WAL offline CRL + key-epoch verification of one certificate (Slice 90)."""
+        return self._driver.handle.verify_audit_certificate_crl(
+            revocation_policy, certificate
+        )
+
+    def evaluate_federated_portfolio_crl(
+        self,
+        revocation_policy: OrgAuditRevocationPolicySpec | Mapping[str, Any],
+        certificates: Sequence[OrgAuditQuorumCertificate | Mapping[str, Any]],
+        *,
+        expected_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+    ) -> OrgRevocationAwareFederatedPortfolioReport:
+        """100% zero-WAL offline CRL-aware federated multi-workspace verifier (Slice 90)."""
+        return self._driver.handle.evaluate_federated_portfolio_crl(
+            revocation_policy,
             certificates,
             expected_clock_domain=expected_clock_domain,
         )
