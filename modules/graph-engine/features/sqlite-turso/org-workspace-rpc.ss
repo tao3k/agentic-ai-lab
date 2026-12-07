@@ -15,7 +15,7 @@
         (only-in :std/misc/ports read-file-string)
         (only-in :std/string/misc string-trim)
         (only-in :tao3k/yuanxu/ops/progress current-execution-progress-check)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
+        (only-in :orgize/languages/org/modules/org-edit/func
                  make-org-section-spec
                  org-edit-set-todo
                  org-edit-upsert-properties

@@ -238,7 +238,6 @@ path = [
   "modules/evidence-assessment/policies/catalog-rules.scm",
   "modules/evidence-assessment/policies/history-rules.scm",
   "modules/evidence-assessment/policies/review-rules.scm",
-  "modules/evidence-assessment/relational-runtime.ss",
   "modules/evidence-assessment/research/anchored-evidence-slices.org",
   "modules/evidence-assessment/research/clue-exchange.org",
   "modules/evidence-assessment/research/evidence-checkpoint.org",

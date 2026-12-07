@@ -13,7 +13,7 @@
         (only-in :std/misc/ports read-file-string)
         (only-in :clan/poo/object .o .ref)
         (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
+        (only-in :orgize/languages/org/modules/org-edit/func
                  org-edit-set-checkbox)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/layers
                  make-org-context-layer

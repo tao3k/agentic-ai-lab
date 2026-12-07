@@ -15,7 +15,7 @@
                  relational-fragment relational-compose
                  relational-prepare-queries relational-open-session
                  relational-session-prepare-replacements)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
+        (only-in :orgize/languages/org/modules/org-edit/func
                  org-edit-op? org-edit-upsert-properties)
         (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/types
                  agentic-ai-lab-ai-agentic-context-trust-role?)

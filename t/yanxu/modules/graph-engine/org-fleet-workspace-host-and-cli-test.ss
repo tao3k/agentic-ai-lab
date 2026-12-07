@@ -21,7 +21,7 @@
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/runtime/durable-journal
                  journal-epoch
                  journal-verify!)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
+        (only-in :orgize/languages/org/modules/org-edit/func
                  org-edit-upsert-properties)
         (only-in :tao3k/agentic-ai-lab/modules/graph-engine/obligation-graph
                  make-obligation

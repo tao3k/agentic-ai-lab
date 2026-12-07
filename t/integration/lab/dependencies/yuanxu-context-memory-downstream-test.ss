@@ -48,6 +48,7 @@
     "tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-epistemic-consolidation"
     "tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-features"
     "tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-governance-graph"
+    "tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-org-elements-edit"
     "tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-org-elements-gql"
     "tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-org-elements-projection"
     "tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-org-progressive-render"
@@ -121,7 +122,6 @@
            "session-selection" "syntax"))
     '("tao3k/agentic-ai-lab/modules/durable/policy"
       "tao3k/agentic-ai-lab/modules/module-authoring/module-config-syntax"
-      "tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface"
       "tao3k/agentic-ai-lab/modules/session/objects-core"
       "tao3k/agentic-ai-lab/modules/session/transform-support/memory-intent")))
 

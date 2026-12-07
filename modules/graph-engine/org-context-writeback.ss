@@ -28,7 +28,7 @@
                  current-execution-progress-check)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
                  org-scan-headlines org-prop-ref)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
+        (only-in :orgize/languages/org/modules/org-edit/func
                  org-edit-op?
                  org-apply-edits
                  make-org-section-spec

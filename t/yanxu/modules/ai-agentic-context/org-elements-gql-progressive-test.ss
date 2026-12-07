@@ -12,6 +12,7 @@
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/objects
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/elements
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-org-elements-gql
+        :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-org-elements-edit
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-org-progressive-rules)
 (export org-elements-gql-progressive-test)
 

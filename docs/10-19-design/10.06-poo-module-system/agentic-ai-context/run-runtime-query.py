@@ -37,7 +37,6 @@ MODULES = (
     'modules/query/objects', 'modules/query/types', 'modules/query/funs',
     'modules/query/gql', 'modules/query/contracts', 'modules/query/scheme-select',
     'modules/query/results/funs', 'modules/query/results/objects',
-    'modules/query/semantic/orgize-source-interface',
     'modules/temporal-causality/evaluator/positive-proof',
     'modules/temporal-causality/evaluator/proof-host',
     'modules/temporal-causality/runtime/change-feed',

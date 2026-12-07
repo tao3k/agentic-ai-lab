@@ -10,7 +10,11 @@
         "runtime-base.ss"
         "runtime-capability.ss"
         "runtime-agent.ss"
-        "runtime-intent.ss"
+        "runtime-intent-receipts.ss"
+        "runtime-intent-snapshot.ss"
+        "runtime-intent-request.ss"
+        "runtime-intent-manifest.ss"
+        "runtime-intent-handoff.ss"
         "runtime-projection.ss"
         "result-contract.ss")
 

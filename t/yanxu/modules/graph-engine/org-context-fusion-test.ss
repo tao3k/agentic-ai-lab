@@ -33,7 +33,7 @@
                  ascent-reconcile-frontier)
         (only-in :tao3k/agentic-ai-lab/modules/graph-engine/delegation-fence
                  make-capability-envelope)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
+        (only-in :orgize/languages/org/modules/org-edit/func
                  org-apply-edits org-edit-set-todo org-edit-upsert-properties)
         (only-in :tao3k/agentic-ai-lab/modules/graph-engine/org-context-compiler
                  org-compiled-context-graph?

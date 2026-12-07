@@ -21,8 +21,9 @@
                  org-scan-headlines org-prop-ref utf8-slice-bytes)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-projection-scan
                  org-scan-projection-document)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
-                 org-headline-property
+        (only-in :orgize/languages/org/modules/org-elements/view-helpers
+                 org-headline-property)
+        (only-in :orgize/languages/org/modules/org-edit/func
                  +org-edit-default-todo-keywords+
                  +org-edit-default-done-keywords+
                  make-org-section-spec

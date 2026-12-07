@@ -18,7 +18,7 @@
         (only-in :std/string/misc string-contains)
         (only-in :clan/poo/object .ref object?)
         (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
+        (only-in :orgize/languages/org/modules/org-edit/func
                  make-org-section-spec
                  org-edit-set-todo
                  org-edit-delete-properties

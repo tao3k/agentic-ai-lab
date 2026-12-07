@@ -15,6 +15,7 @@
         "funs-org-properties.ss"
         "funs-governance-graph.ss"
         "funs-org-elements-gql.ss"
+        "funs-org-elements-edit.ss"
         "funs-org-progressive-rules.ss"
         "funs-subtree-mediation.ss"
         "funs-trust-lattice.ss"
