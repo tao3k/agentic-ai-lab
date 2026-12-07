@@ -1378,6 +1378,150 @@ class OrgWorkspaceCounterfactualForkResult:
     runtime_executed: Literal[False] = False
 
 
+@dataclass(frozen=True, slots=True)
+class OrgConflictAdjudicationSpec:
+    """Trust-floor gated multi-investigator conflict adjudication request (Slice 82)."""
+
+    adjudication_id: str
+    conflict_digest: str
+    adjudicator_role: TrustRole = "signed-attestation"
+    decision: Literal["select-observation", "mark-inconclusive"] = "mark-inconclusive"
+    winning_observation_id: str = ""
+    clock_domain: str = "org.bitemporal.epoch-sec.v1"
+    adjudicated_valid_time: int = 0
+    adjudicated_knowledge_time: int = 0
+    rationale: str = ""
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "adjudication_id": self.adjudication_id,
+            "conflict_digest": self.conflict_digest,
+            "adjudicator_role": self.adjudicator_role,
+            "decision": self.decision,
+            "winning_observation_id": self.winning_observation_id,
+            "clock_domain": self.clock_domain,
+            "adjudicated_valid_time": int(self.adjudicated_valid_time),
+            "adjudicated_knowledge_time": int(self.adjudicated_knowledge_time),
+            "rationale": self.rationale,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgAdjudicatedReconciliationReport:
+    """Append-only conflict reconciliation report after applying adjudications (Slice 82)."""
+
+    conflict_free: bool
+    raw_history_preserved: Literal[True]
+    raw_observation_ids: tuple[str, ...]
+    admitted_observation_ids: tuple[str, ...]
+    superseded_observation_ids: tuple[str, ...]
+    quarantined_observation_ids: tuple[str, ...]
+    raw_observation_conflicts: tuple[OrgConcurrentObservationConflict, ...]
+    unresolved_observation_conflicts: tuple[OrgConcurrentObservationConflict, ...]
+    resolved_conflict_digests: tuple[str, ...]
+    inconclusive_conflict_digests: tuple[str, ...]
+    applied_adjudication_ids: tuple[str, ...]
+    merged_reseal_ids: tuple[str, ...]
+    quarantined_reseal_ids: tuple[str, ...]
+    reseal_conflicts: tuple[OrgConcurrentResealConflict, ...]
+    semantic_digest: str
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgConflictAdjudicationReceipt:
+    """Durable SQLite WAL receipt for a signed-attestation conflict adjudication (Slice 82)."""
+
+    recorded: bool
+    changed: bool
+    adjudication_id: str
+    conflict_digest: str
+    adjudicator_role: str
+    decision: str
+    winning_observation_id: str
+    clock_domain: str
+    adjudicated_valid_time: int
+    adjudicated_knowledge_time: int
+    rationale: str
+    branch_id: str
+    total_adjudications: int
+    raw_observation_count: int
+    raw_history_preserved: Literal[True]
+    causal_event_id: str
+    digest: str
+    zone1_prefix_digest: str
+    adjudicated_reconciliation: OrgAdjudicatedReconciliationReport
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgDecisionTreeChild:
+    """One predicted-outcome branch edge in a bounded read-discriminator tree (Slice 82)."""
+
+    predicted_outcome: str
+    subtree: OrgDecisionTreeNode
+
+
+@dataclass(frozen=True, slots=True)
+class OrgDecisionTreeNode:
+    """Node in a bounded-horizon read-discriminator decision tree (Slice 82)."""
+
+    node_kind: Literal["leaf", "branch"]
+    branch_id: str
+    branch_kind: Literal["read-discriminator"]
+    step_cost: int
+    cumulative_cost: int
+    depth: int
+    remaining_surviving_count: int
+    surviving_hypothesis_ids: tuple[str, ...]
+    worst_case_remaining_surviving: int
+    best_case_remaining_surviving: int
+    worst_case_total_cost: int
+    children: tuple[OrgDecisionTreeChild, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class OrgBoundedDecisionTreePlanResult:
+    """Read-only SQLite WAL bounded-horizon sequential decision tree plan (Slice 82)."""
+
+    replay_scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    query_valid_time: int
+    query_knowledge_time: int
+    query_clock_domain: str
+    zone1_prefix_digest: str
+    requested_max_depth: int
+    effective_max_depth: int
+    initial_surviving_hypothesis_ids: tuple[str, ...]
+    initial_surviving_count: int
+    recommended_first_branch_id: str
+    tree_depth: int
+    worst_case_remaining_surviving: int
+    best_case_remaining_surviving: int
+    guaranteed_eliminated_count: int
+    worst_case_total_cost: int
+    all_nodes_read_discriminators: Literal[True]
+    excluded_destructive_branch_ids: tuple[str, ...]
+    root_node: OrgDecisionTreeNode
+    adjudicated_reconciliation: OrgAdjudicatedReconciliationReport
+    favored_path_collapsed: Literal[False] = False
+    missing_claim_likelihood_inferred: Literal[False] = False
+    semantic_digest: str = ""
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
 def _validate_drill_downs(
     drill_downs: Mapping[str, int] | None,
 ) -> dict[str, int]:
@@ -3275,6 +3419,299 @@ class OrgWorkspaceClient:
             runtime_executed=False,
         )
 
+    @staticmethod
+    def _decode_adjudicated_reconciliation(
+        raw_rep: Mapping[str, Any],
+    ) -> OrgAdjudicatedReconciliationReport:
+        if not bool(raw_rep.get("raw_history_preserved", False)):
+            raise GraphEngineError("wire-adjudicated-reconciliation-raw-history-violation")
+        for forbidden_flag in (
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "runtime_executed",
+        ):
+            if bool(raw_rep.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-adjudicated-reconciliation-authority-violation:{forbidden_flag}"
+                )
+
+        def _str_tuple(raw: Any) -> tuple[str, ...]:
+            return tuple(str(x) for x in (raw or ()))
+
+        def _obs_conflicts(raw: Any) -> tuple[OrgConcurrentObservationConflict, ...]:
+            return tuple(
+                OrgConcurrentObservationConflict(
+                    branch_id=str(c["branch_id"]),
+                    clock_domain=str(c["clock_domain"]),
+                    observed_valid_time=int(c["observed_valid_time"]),
+                    observation_id_a=str(c["observation_id_a"]),
+                    observed_value_a=str(c["observed_value_a"]),
+                    observation_id_b=str(c["observation_id_b"]),
+                    observed_value_b=str(c["observed_value_b"]),
+                    reason=str(c["reason"]),
+                    quarantined=bool(c["quarantined"]),
+                    digest=str(c["digest"]),
+                )
+                for c in (raw or ())
+            )
+
+        return OrgAdjudicatedReconciliationReport(
+            conflict_free=bool(raw_rep["conflict_free"]),
+            raw_history_preserved=True,
+            raw_observation_ids=_str_tuple(raw_rep.get("raw_observation_ids")),
+            admitted_observation_ids=_str_tuple(raw_rep.get("admitted_observation_ids")),
+            superseded_observation_ids=_str_tuple(raw_rep.get("superseded_observation_ids")),
+            quarantined_observation_ids=_str_tuple(raw_rep.get("quarantined_observation_ids")),
+            raw_observation_conflicts=_obs_conflicts(raw_rep.get("raw_observation_conflicts")),
+            unresolved_observation_conflicts=_obs_conflicts(
+                raw_rep.get("unresolved_observation_conflicts")
+            ),
+            resolved_conflict_digests=_str_tuple(raw_rep.get("resolved_conflict_digests")),
+            inconclusive_conflict_digests=_str_tuple(
+                raw_rep.get("inconclusive_conflict_digests")
+            ),
+            applied_adjudication_ids=_str_tuple(raw_rep.get("applied_adjudication_ids")),
+            merged_reseal_ids=_str_tuple(raw_rep.get("merged_reseal_ids")),
+            quarantined_reseal_ids=_str_tuple(raw_rep.get("quarantined_reseal_ids")),
+            reseal_conflicts=tuple(
+                OrgConcurrentResealConflict(
+                    evidence_id=str(c["evidence_id"]),
+                    reseal_id_a=str(c["reseal_id_a"]),
+                    reseal_id_b=str(c["reseal_id_b"]),
+                    subject_a=str(c["subject_a"]),
+                    subject_b=str(c["subject_b"]),
+                    clock_domain_a=str(c["clock_domain_a"]),
+                    clock_domain_b=str(c["clock_domain_b"]),
+                    reason=str(c["reason"]),
+                    quarantined=bool(c["quarantined"]),
+                    digest=str(c["digest"]),
+                )
+                for c in (raw_rep.get("reseal_conflicts") or ())
+            ),
+            semantic_digest=str(raw_rep["semantic_digest"]),
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    @classmethod
+    def _decode_decision_tree_node(
+        cls,
+        raw_node: Mapping[str, Any],
+    ) -> OrgDecisionTreeNode:
+        node_kind = str(raw_node["node_kind"])
+        if node_kind not in ("leaf", "branch"):
+            raise GraphEngineError(f"wire-decision-tree-invalid-node-kind:{node_kind!r}")
+        branch_kind = str(raw_node.get("branch_kind", "read-discriminator"))
+        if branch_kind != "read-discriminator":
+            raise GraphEngineError(f"wire-decision-tree-non-read-branch:{branch_kind!r}")
+        children = tuple(
+            OrgDecisionTreeChild(
+                predicted_outcome=str(ch["predicted_outcome"]),
+                subtree=cls._decode_decision_tree_node(ch["subtree"]),
+            )
+            for ch in (raw_node.get("children") or ())
+        )
+        return OrgDecisionTreeNode(
+            node_kind="leaf" if node_kind == "leaf" else "branch",
+            branch_id=str(raw_node.get("branch_id", "")),
+            branch_kind="read-discriminator",
+            step_cost=int(raw_node["step_cost"]),
+            cumulative_cost=int(raw_node["cumulative_cost"]),
+            depth=int(raw_node["depth"]),
+            remaining_surviving_count=int(raw_node["remaining_surviving_count"]),
+            surviving_hypothesis_ids=tuple(
+                str(x) for x in (raw_node.get("surviving_hypothesis_ids") or ())
+            ),
+            worst_case_remaining_surviving=int(raw_node["worst_case_remaining_surviving"]),
+            best_case_remaining_surviving=int(raw_node["best_case_remaining_surviving"]),
+            worst_case_total_cost=int(raw_node["worst_case_total_cost"]),
+            children=children,
+        )
+
+    def workspace_adjudicate_observation_conflict(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        adjudication: OrgConflictAdjudicationSpec,
+    ) -> OrgConflictAdjudicationReceipt:
+        """Trust-floor gated durable SQLite WAL conflict adjudication ceremony (Slice 82)."""
+        req: dict[str, Any] = {
+            "command": "workspace-adjudicate-observation-conflict",
+            "workspace_root": str(Path(workspace_root).resolve()),
+            "entry_path": entry_rel_path,
+            "journal_db": str(Path(journal_db).resolve()),
+            **adjudication.to_wire_dict(),
+        }
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-conflict-adjudication-rejected:{payload.get('error', 'unknown')}"
+            )
+        if not bool(payload.get("raw_history_preserved", False)):
+            raise GraphEngineError("wire-conflict-adjudication-raw-history-violation")
+        for forbidden_flag in (
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-conflict-adjudication-authority-violation:{forbidden_flag}"
+                )
+        adj_rep = self._decode_adjudicated_reconciliation(
+            payload["adjudicated_reconciliation"]
+        )
+        return OrgConflictAdjudicationReceipt(
+            recorded=bool(payload["recorded"]),
+            changed=bool(payload["changed"]),
+            adjudication_id=str(payload["adjudication_id"]),
+            conflict_digest=str(payload["conflict_digest"]),
+            adjudicator_role=str(payload["adjudicator_role"]),
+            decision=str(payload["decision"]),
+            winning_observation_id=str(payload.get("winning_observation_id", "")),
+            clock_domain=str(payload["clock_domain"]),
+            adjudicated_valid_time=int(payload["adjudicated_valid_time"]),
+            adjudicated_knowledge_time=int(payload["adjudicated_knowledge_time"]),
+            rationale=str(payload.get("rationale", "")),
+            branch_id=str(payload["branch_id"]),
+            total_adjudications=int(payload["total_adjudications"]),
+            raw_observation_count=int(payload["raw_observation_count"]),
+            raw_history_preserved=True,
+            causal_event_id=str(payload.get("causal_event_id", "")),
+            digest=str(payload["digest"]),
+            zone1_prefix_digest=str(payload.get("zone1_prefix_digest", "")),
+            adjudicated_reconciliation=adj_rep,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_plan_discriminator_tree(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        max_depth: int = 2,
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+    ) -> OrgBoundedDecisionTreePlanResult:
+        """Read-only SQLite WAL bounded-horizon sequential read-discriminator decision tree (Slice 82)."""
+        req: dict[str, Any] = {
+            "command": "workspace-plan-discriminator-tree",
+            "workspace_root": str(Path(workspace_root).resolve()),
+            "entry_path": entry_rel_path,
+            "journal_db": str(Path(journal_db).resolve()),
+            "evidence_nodes": [n.to_wire_dict() for n in evidence_nodes],
+            "hypotheses": [h.to_wire_dict() for h in hypotheses],
+            "branches": [b.to_wire_dict() for b in branches],
+            "evidence_seals": [s.to_wire_dict() for s in evidence_seals],
+            "query_valid_time": int(query_valid_time),
+            "query_knowledge_time": int(query_knowledge_time),
+            "query_clock_domain": query_clock_domain,
+            "max_depth": int(max_depth),
+        }
+        if observations:
+            req["observations"] = [o.to_wire_dict() for o in observations]
+        if evidence_reseals:
+            req["evidence_reseals"] = [r.to_wire_dict() for r in evidence_reseals]
+        if adjudications:
+            req["adjudications"] = [a.to_wire_dict() for a in adjudications]
+        if policy is not None:
+            req["policy"] = policy.to_wire_dict()
+        if branch_costs:
+            req["branch_costs"] = {str(k): int(v) for k, v in branch_costs.items()}
+        if extra_mutations:
+            req["extra_mutations"] = [m.to_wire_dict() for m in extra_mutations]
+
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-decision-tree-plan-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("replay_scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-decision-tree-invalid-scope:{payload.get('replay_scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-decision-tree-wal-mutation-violation")
+        if not bool(payload.get("all_nodes_read_discriminators", False)):
+            raise GraphEngineError("wire-decision-tree-destructive-branch-leak")
+        for forbidden_flag in (
+            "favored_path_collapsed",
+            "missing_claim_likelihood_inferred",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-decision-tree-invariant-violation:{forbidden_flag}"
+                )
+        root_node = self._decode_decision_tree_node(payload["root_node"])
+        adj_rep = self._decode_adjudicated_reconciliation(
+            payload["adjudicated_reconciliation"]
+        )
+        return OrgBoundedDecisionTreePlanResult(
+            replay_scope="hypothetical",
+            wal_mutated=False,
+            query_valid_time=int(payload["query_valid_time"]),
+            query_knowledge_time=int(payload["query_knowledge_time"]),
+            query_clock_domain=str(payload["query_clock_domain"]),
+            zone1_prefix_digest=str(payload.get("zone1_prefix_digest", "")),
+            requested_max_depth=int(payload["requested_max_depth"]),
+            effective_max_depth=int(payload["effective_max_depth"]),
+            initial_surviving_hypothesis_ids=tuple(
+                str(x) for x in (payload.get("initial_surviving_hypothesis_ids") or ())
+            ),
+            initial_surviving_count=int(payload["initial_surviving_count"]),
+            recommended_first_branch_id=str(payload.get("recommended_first_branch_id", "")),
+            tree_depth=int(payload["tree_depth"]),
+            worst_case_remaining_surviving=int(payload["worst_case_remaining_surviving"]),
+            best_case_remaining_surviving=int(payload["best_case_remaining_surviving"]),
+            guaranteed_eliminated_count=int(payload["guaranteed_eliminated_count"]),
+            worst_case_total_cost=int(payload["worst_case_total_cost"]),
+            all_nodes_read_discriminators=True,
+            excluded_destructive_branch_ids=tuple(
+                str(x) for x in (payload.get("excluded_destructive_branch_ids") or ())
+            ),
+            root_node=root_node,
+            adjudicated_reconciliation=adj_rep,
+            favored_path_collapsed=False,
+            missing_claim_likelihood_inferred=False,
+            semantic_digest=str(payload["semantic_digest"]),
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
     def sweep_upstream_invalidation(
         self,
         workspace_root: str | Path,
@@ -3809,6 +4246,60 @@ class OrgBoundWorkspaceHandle:
             candidate_outcomes=candidate_outcomes,
             observations=observations,
             evidence_reseals=evidence_reseals,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            evidence_seals=evidence_seals,
+            policy=policy,
+            branch_costs=branch_costs,
+            extra_mutations=extra_mutations,
+        )
+
+    def adjudicate_observation_conflict(
+        self,
+        entry_rel_path: str,
+        adjudication: OrgConflictAdjudicationSpec,
+        *,
+        journal_db: str | Path | None = None,
+    ) -> OrgConflictAdjudicationReceipt:
+        return self.client.workspace_adjudicate_observation_conflict(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            adjudication,
+        )
+
+    def plan_discriminator_tree(
+        self,
+        entry_rel_path: str,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        max_depth: int = 2,
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        journal_db: str | Path | None = None,
+    ) -> OrgBoundedDecisionTreePlanResult:
+        return self.client.workspace_plan_discriminator_tree(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            evidence_nodes,
+            hypotheses,
+            branches,
+            max_depth=max_depth,
+            observations=observations,
+            evidence_reseals=evidence_reseals,
+            adjudications=adjudications,
             query_valid_time=query_valid_time,
             query_knowledge_time=query_knowledge_time,
             query_clock_domain=query_clock_domain,
@@ -4545,6 +5036,58 @@ class GraphOrgWorkspace:
             candidate_outcomes=candidate_outcomes,
             observations=observations,
             evidence_reseals=evidence_reseals,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            evidence_seals=evidence_seals,
+            policy=policy,
+            branch_costs=branch_costs,
+            extra_mutations=extra_mutations,
+            journal_db=journal_db,
+        )
+
+    def adjudicate_observation_conflict(
+        self,
+        adjudication: OrgConflictAdjudicationSpec,
+        *,
+        journal_db: str | Path | None = None,
+    ) -> OrgConflictAdjudicationReceipt:
+        """Trust-floor gated durable SQLite WAL conflict adjudication ceremony (Slice 82)."""
+        return self._driver.handle.adjudicate_observation_conflict(
+            self._driver.entry_rel_path,
+            adjudication,
+            journal_db=journal_db,
+        )
+
+    def plan_discriminator_tree(
+        self,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        max_depth: int = 2,
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        journal_db: str | Path | None = None,
+    ) -> OrgBoundedDecisionTreePlanResult:
+        """Read-only SQLite WAL bounded-horizon sequential read-discriminator decision tree (Slice 82)."""
+        return self._driver.handle.plan_discriminator_tree(
+            self._driver.entry_rel_path,
+            evidence_nodes,
+            hypotheses,
+            branches,
+            max_depth=max_depth,
+            observations=observations,
+            evidence_reseals=evidence_reseals,
+            adjudications=adjudications,
             query_valid_time=query_valid_time,
             query_knowledge_time=query_knowledge_time,
             query_clock_domain=query_clock_domain,

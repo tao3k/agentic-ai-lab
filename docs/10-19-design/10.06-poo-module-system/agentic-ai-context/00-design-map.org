@@ -71,7 +71,8 @@ durable hosts or mutable singletons into pure core modules:
   [[file:../../../../modules/evidence-assessment/hypothesis-branch-matrix.ss][hypothesis-branch-matrix.ss]],
   [[file:../../../../modules/evidence-assessment/hypothesis-journal-projection.ss][hypothesis-journal-projection.ss]],
   [[file:../../../../modules/evidence-assessment/hypothesis-observation-reseal.ss][hypothesis-observation-reseal.ss]],
-  [[file:../../../../modules/evidence-assessment/hypothesis-counterfactual-fork.ss][hypothesis-counterfactual-fork.ss]].
+  [[file:../../../../modules/evidence-assessment/hypothesis-counterfactual-fork.ss][hypothesis-counterfactual-fork.ss]],
+  [[file:../../../../modules/evidence-assessment/hypothesis-decision-tree.ss][hypothesis-decision-tree.ss]].
 - *Pure GraphEngine & Org-Context Pipeline*:
   [[file:../../../../modules/graph-engine/ascent-reconciler.ss][ascent-reconciler.ss]],
   [[file:../../../../modules/graph-engine/org-temporal-gql-context.ss][org-temporal-gql-context.ss]],
@@ -120,7 +121,7 @@ and are checked axiom-clean by
   [[file:58-delegation-attenuation-and-cedar-toctou-fence.lean][58]],
   [[file:59-graph-engine-convergent-tree-and-apex-join.lean][59]],
   [[file:60-unified-cyclic-scc-and-durable-tree-recovery.lean][60]].
-- *Org-as-Context × GraphEngine × Frontier Progressive Disclosure (Slices 61–81)*:
+- *Org-as-Context × GraphEngine × Frontier Progressive Disclosure (Slices 61–82)*:
   [[file:61-org-context-obligation-fusion-and-authority-floor.lean][61: Obligation Fusion & Authority Floor]],
   [[file:62-org-import-dag-contract-closure-and-agent-mutation.lean][62: Import DAG & Contract Closure]],
   [[file:63-org-edit-writeback-and-discharge-backed-transitions.lean][63: Orgize Edit Writeback & Discharge Gating]],
@@ -141,14 +142,15 @@ and are checked axiom-clean by
   [[file:78-journal-projected-hypothesis-closure-and-discriminator-soundness.lean][78: Journal-Projected Workspace Competing-Hypotheses Closure & Read-Only Discriminator Ranking]],
   [[file:79-two-zone-hypothesis-turn-packet-and-l3-escalation-soundness.lean][79: Two-Zone KV-Prefix-Stable Hypothesis Turn Packet & Selective Zone-2 L3 Escalation]],
   [[file:80-discriminator-observation-ingestion-reseal-and-convergence-soundness.lean][80: Read-Discriminator Observation Ingestion, Monotone Bitemporal Evidence Re-Seal & Convergence]],
-  [[file:81-counterfactual-discriminator-fork-and-concurrent-observation-conflict-soundness.lean][81: Counterfactual Read-Discriminator What-If Fork Simulation & Multi-Investigator Concurrent Observation/Re-Seal Conflict Governance]].
+  [[file:81-counterfactual-discriminator-fork-and-concurrent-observation-conflict-soundness.lean][81: Counterfactual Read-Discriminator What-If Fork Simulation & Multi-Investigator Concurrent Observation/Re-Seal Conflict Governance]],
+  [[file:82-bounded-decision-tree-and-conflict-adjudication-soundness.lean][82: Bounded-Horizon Sequential Read-Discriminator Decision Tree & Trust-Floor Gated Multi-Investigator Conflict Adjudication Ceremony]].
 - *Capstone closure*:
   [[file:47-end-to-end-context-governance-assurance-closure.lean][47: End-to-End Context Governance Closure]].
 
 * Authoritative verification commands
 
 #+begin_src sh
-# 1. Lean 4 proof build + full 42-namespace axiom audit (0 sorry, 0 extra axioms)
+# 1. Lean 4 proof build + full 43-namespace axiom audit (0 sorry, 0 extra axioms)
 just check-context-governance-lake
 
 # 2. Org & Scheme modularity, SPDX license, and namespace hygiene contracts
@@ -169,6 +171,7 @@ just test-file t/library/evidence-assessment/hypothesis-branch-matrix-test.ss
 just test-file t/library/evidence-assessment/hypothesis-journal-projection-test.ss
 just test-file t/library/evidence-assessment/hypothesis-observation-reseal-test.ss
 just test-file t/library/evidence-assessment/hypothesis-counterfactual-fork-test.ss
+just test-file t/library/evidence-assessment/hypothesis-decision-tree-test.ss
 
 # 4. Python zero-ctypes end-to-end warm/cold Org-Context host suite
 packages/python-runtime/.venv/bin/pytest -o addopts="" packages/python-runtime/tests/unit/test_org_context_host.py

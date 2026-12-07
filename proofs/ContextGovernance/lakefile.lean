@@ -53,5 +53,6 @@ lean_lib ContextGovernanceChain where
     `«79-two-zone-hypothesis-turn-packet-and-l3-escalation-soundness»,
     `«80-discriminator-observation-ingestion-reseal-and-convergence-soundness»,
     `«81-counterfactual-discriminator-fork-and-concurrent-observation-conflict-soundness»,
+    `«82-bounded-decision-tree-and-conflict-adjudication-soundness»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]

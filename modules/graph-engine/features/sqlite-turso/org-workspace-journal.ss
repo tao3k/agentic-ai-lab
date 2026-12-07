@@ -30,7 +30,13 @@
                  make-discriminator-observation
                  make-evidence-reseal
                  validate-discriminator-observation
-                 validate-and-apply-evidence-reseals))
+                 validate-and-apply-evidence-reseals)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-counterfactual-fork
+                 audit-and-reconcile-concurrent-observations-and-reseals)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-decision-tree
+                 make-conflict-adjudication
+                 validate-conflict-adjudication
+                 reconcile-observations-with-adjudications))
 
 (export load-journal-entry-attestations
         save-journal-entry-attestations!
@@ -40,6 +46,8 @@
         append-journal-entry-observation!
         load-journal-entry-evidence-reseals
         append-journal-entry-evidence-reseal!
+        load-journal-entry-conflict-adjudications
+        append-journal-entry-conflict-adjudication!
         load-journal-causal-events)
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
@@ -70,6 +78,10 @@
 (def (journal-evidence-reseals-state-key canonical-entry)
   (using (canonical-entry : :string)
     (string-append "org-evidence-reseals:" canonical-entry)))
+
+(def (journal-conflict-adjudications-state-key canonical-entry)
+  (using (canonical-entry : :string)
+    (string-append "org-conflict-adjudications:" canonical-entry)))
 
 (def (load-journal-entry-attestations journal (entry-path : :string)) => :list
   (if (not journal)
@@ -588,6 +600,169 @@
             (proposer-role)
             (observation-ref)
             (total-reseals := (length next-recs))
+            (causal-event-id := causal-eid)
+            (digest := (.ref spec 'digest))
+            (authenticates-evidence? := #f)
+            (establishes-attribution? := #f)
+            (grants-tool-execution? := #f)
+            (action-authorized? := #f)
+            (runtime-executed? := #f)))))))
+
+;;; ---------------------------------------------------------------------------
+;;; Durable Append-Only Conflict Adjudication Log (Lean 4 Slice 82 / Stage 23)
+;;; Requires `'signed-attestation` trust floor (rank >= 3) and exact match
+;;; against an active observation conflict in WAL. NEVER deletes raw WAL
+;;; observations.
+;;; ---------------------------------------------------------------------------
+
+(def (load-journal-entry-conflict-adjudication-records journal entry-path)
+  (using (entry-path : :string)
+    (if (not journal)
+      '()
+      (let ((canonical-entry (normalize-confined-org-path "" entry-path)))
+        (journal-verify! journal)
+        (let ((raw (journal-get journal (journal-conflict-adjudications-state-key canonical-entry))))
+          (if (list? raw) raw '()))))))
+
+(def (load-journal-entry-conflict-adjudications journal (entry-path : :string)) => :list
+  (map (lambda (rec)
+         (make-conflict-adjudication
+          adjudication-id: (.ref rec 'adjudication-id)
+          conflict-digest: (.ref rec 'conflict-digest)
+          adjudicator-role: (.ref rec 'adjudicator-role)
+          decision: (.ref rec 'decision)
+          winning-observation-id: (.ref rec 'winning-observation-id)
+          clock-domain: (.ref rec 'clock-domain)
+          adjudicated-valid-time: (.ref rec 'adjudicated-valid-time)
+          adjudicated-knowledge-time: (.ref rec 'adjudicated-knowledge-time)
+          rationale: (.ref rec 'rationale)))
+       (load-journal-entry-conflict-adjudication-records journal entry-path)))
+
+(def (append-journal-entry-conflict-adjudication!
+      journal
+      entry-path
+      adjudication-id
+      conflict-digest
+      adjudicator-role: (adjudicator-role 'signed-attestation)
+      decision: (decision 'mark-inconclusive)
+      winning-observation-id: (winning-observation-id "")
+      clock-domain: (clock-domain +default-hypothesis-bitemporal-clock-domain+)
+      adjudicated-valid-time: (adjudicated-valid-time 0)
+      adjudicated-knowledge-time: (adjudicated-knowledge-time 0)
+      rationale: (rationale ""))
+  (let* ((spec (make-conflict-adjudication
+                adjudication-id: adjudication-id
+                conflict-digest: conflict-digest
+                adjudicator-role: adjudicator-role
+                decision: decision
+                winning-observation-id: winning-observation-id
+                clock-domain: clock-domain
+                adjudicated-valid-time: adjudicated-valid-time
+                adjudicated-knowledge-time: adjudicated-knowledge-time
+                rationale: rationale))
+         (canonical-entry (normalize-confined-org-path "" entry-path))
+         (adj-key (journal-conflict-adjudications-state-key canonical-entry))
+         (causal-key (journal-causal-events-state-key canonical-entry))
+         (raw-obs (load-journal-entry-observations journal canonical-entry))
+         (raw-reseals (load-journal-entry-evidence-reseals journal canonical-entry))
+         (base-report (audit-and-reconcile-concurrent-observations-and-reseals
+                       raw-obs raw-reseals query-clock-domain: clock-domain))
+         (raw-conflicts (.ref base-report 'observation-conflicts))
+         ;; Fail-closed validation: trust floor >= signed-attestation, exact
+         ;; conflict-digest, clock-domain, and winning-observation-id membership.
+         (matched-conflict (validate-conflict-adjudication spec raw-conflicts))
+         (existing-recs (load-journal-entry-conflict-adjudication-records journal canonical-entry))
+         (existing-specs (load-journal-entry-conflict-adjudications journal canonical-entry))
+         (existing-events (load-journal-causal-events journal canonical-entry))
+         (new-rec (.o (kind := 'agentic-ai-lab.graph-engine.journal-conflict-adjudication.v1)
+                      (entry-path := canonical-entry)
+                      (adjudication-id)
+                      (conflict-digest)
+                      (adjudicator-role)
+                      (decision)
+                      (winning-observation-id)
+                      (clock-domain)
+                      (adjudicated-valid-time)
+                      (adjudicated-knowledge-time)
+                      (rationale)
+                      (branch-id := (.ref matched-conflict 'branch-id))
+                      (digest := (.ref spec 'digest))))
+         (prior (let loop ((rest existing-recs))
+                  (cond
+                   ((null? rest) #f)
+                   ((equal? (.ref (car rest) 'adjudication-id) adjudication-id) (car rest))
+                   (else (loop (cdr rest)))))))
+    (cond
+     ((and prior
+           (equal? (digest (list 'jadj.v1 prior)) (digest (list 'jadj.v1 new-rec))))
+      (reconcile-observations-with-adjudications
+       raw-obs raw-reseals existing-specs query-clock-domain: clock-domain)
+      (.o (recorded? := #t)
+          (changed? := #f)
+          (adjudication-id)
+          (conflict-digest)
+          (adjudicator-role)
+          (decision)
+          (winning-observation-id)
+          (clock-domain)
+          (adjudicated-valid-time)
+          (adjudicated-knowledge-time)
+          (rationale)
+          (branch-id := (.ref matched-conflict 'branch-id))
+          (total-adjudications := (length existing-recs))
+          (raw-observation-count := (length raw-obs))
+          (raw-history-preserved? := #t)
+          (causal-event-id := (or (latest-causal-event-id-for-subject existing-events conflict-digest) ""))
+          (digest := (.ref spec 'digest))
+          (authenticates-evidence? := #f)
+          (establishes-attribution? := #f)
+          (grants-tool-execution? := #f)
+          (action-authorized? := #f)
+          (runtime-executed? := #f)))
+     (prior
+      (error "Conflicting adjudication identity already recorded in Journal" adjudication-id))
+     (else
+      ;; Validate full consistency across all prior adjudications BEFORE WAL commit!
+      (reconcile-observations-with-adjudications
+       raw-obs raw-reseals (append existing-specs (list spec))
+       query-clock-domain: clock-domain)
+      (let* ((next-recs (append existing-recs (list new-rec)))
+             (next-pos (length existing-events))
+             (parent-eids (causal-parent-ids-for-subject-at-vt
+                           existing-events conflict-digest adjudicated-valid-time))
+             (causal-eid (string-append "ev:adj:" adjudication-id ":seq" (number->string next-pos)))
+             (ev-rec (.o (kind := 'agentic-ai-lab.graph-engine.org-causal-event.v1)
+                         (event-id := causal-eid)
+                         (obligation-id := conflict-digest)
+                         (event-kind := 'conflict-adjudication)
+                         (logical-position := next-pos)
+                         (parent-ids := parent-eids)
+                         (valid-time := adjudicated-valid-time)
+                         (knowledge-time := adjudicated-knowledge-time)
+                         (payload-id := (.ref spec 'digest))))
+             (next-events (append existing-events (list ev-rec)))
+             (wal-id (string-append "adj:" canonical-entry ":" adjudication-id ":" (.ref spec 'digest))))
+        (journal-evidence! journal (string-append "adj:" canonical-entry ":" adjudication-id) new-rec)
+        (journal-receive! journal wal-id new-rec)
+        (journal-begin! journal wal-id)
+        (journal-put! journal adj-key next-recs)
+        (journal-put! journal causal-key next-events)
+        (journal-commit! journal)
+        (.o (recorded? := #t)
+            (changed? := #t)
+            (adjudication-id)
+            (conflict-digest)
+            (adjudicator-role)
+            (decision)
+            (winning-observation-id)
+            (clock-domain)
+            (adjudicated-valid-time)
+            (adjudicated-knowledge-time)
+            (rationale)
+            (branch-id := (.ref matched-conflict 'branch-id))
+            (total-adjudications := (length next-recs))
+            (raw-observation-count := (length raw-obs))
+            (raw-history-preserved? := #t)
             (causal-event-id := causal-eid)
             (digest := (.ref spec 'digest))
             (authenticates-evidence? := #f)

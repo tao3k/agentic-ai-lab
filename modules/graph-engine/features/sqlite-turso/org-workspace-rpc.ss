@@ -800,7 +800,9 @@
                          "workspace-record-observation"
                          "workspace-reseal-evidence"
                          "workspace-hypothesis-turn-packet"
-                         "workspace-counterfactual-discriminator-fork"))
+                         "workspace-counterfactual-discriminator-fork"
+                         "workspace-plan-discriminator-tree"
+                         "workspace-adjudicate-observation-conflict"))
            (let ((jtbl (dispatch-workspace-hypothesis-rpc-command
                         cmd req session-cache: session-cache)))
              (values #f (encode-rpc-frame req-id cmd 0 #t jtbl))))

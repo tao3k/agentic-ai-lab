@@ -32,6 +32,8 @@
                  evaluate-journal-projected-hypothesis-closure)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-observation-reseal
                  reconcile-observations-and-reseals)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-decision-tree
+                 reconcile-observations-with-adjudications)
         (only-in "../../org-temporal-gql-context.ss"
                  +default-org-bitemporal-clock-domain+
                  make-org-bitemporal-mutation)
@@ -448,10 +450,15 @@
          (raw-extra-reseals (if (hash-key? req "evidence_reseals") (hash-ref req "evidence_reseals") '()))
          (_ (unless (list? raw-extra-reseals)
               (error "evidence_reseals must be a JSON array" raw-extra-reseals)))
-         (all-reseals (append journal-reseals (map decode-json-evidence-reseal raw-extra-reseals))))
+         (all-reseals (append journal-reseals (map decode-json-evidence-reseal raw-extra-reseals)))
+         (journal-adjs (if journal (load-journal-entry-conflict-adjudications journal entry-path) '()))
+         (adj-report (reconcile-observations-with-adjudications
+                      all-obs all-reseals journal-adjs query-clock-domain: qdom))
+         (effective-obs (.ref adj-report 'admitted-observations))
+         (effective-reseals (.ref adj-report 'merged-reseals)))
     (let-values (((eff-nodes eff-seals eff-hyps applied-obs-ids applied-reseal-ids)
                   (reconcile-observations-and-reseals
-                   nodes seals hyps branches all-obs all-reseals
+                   nodes seals hyps branches effective-obs effective-reseals
                    query-clock-domain: qdom)))
       (let* ((res (evaluate-journal-projected-hypothesis-closure
                    eff-nodes all-muts eff-hyps branches
@@ -464,6 +471,9 @@
              (jtbl (journal-projected-hypothesis-result->json-table res)))
         (hash-put! jtbl "applied_observation_ids" applied-obs-ids)
         (hash-put! jtbl "applied_reseal_ids" applied-reseal-ids)
+        (hash-put! jtbl "resolved_conflict_digests" (.ref adj-report 'resolved-conflict-digests))
+        (hash-put! jtbl "superseded_observation_ids" (.ref adj-report 'superseded-observation-ids))
+        (hash-put! jtbl "quarantined_observation_ids" (.ref adj-report 'quarantined-observation-ids))
         (values res jtbl (encode-host-json jtbl))))))
 
 ;;; ---------------------------------------------------------------------------

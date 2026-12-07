@@ -17,6 +17,8 @@ from agentic_ai_lab_runtime.graph_engine import (
     OrgBoundWorkspaceHandle,
     OrgCacheStats,
     OrgCompetingHypothesisSpec,
+    OrgConflictAdjudicationSpec,
+    OrgDiscriminatorObservationSpec,
     OrgEditOpSpec,
     OrgEvidenceBitemporalSealSpec,
     OrgEvidenceChainEntrySpec,
@@ -2758,6 +2760,315 @@ def test_stage22_counterfactual_discriminator_fork_and_concurrent_conflicts(
         assert cf_conc_1.wal_mutated is False
         assert cf_conc_1.action_authorized is False
         assert cf_conc_1.zone1_prefix_digest == z1_live
+
+
+def test_stage23_bounded_decision_tree_and_conflict_adjudication(
+    tmp_path: Path,
+) -> None:
+    """Stage 23 / Lean 4 Slice 82 end-to-end Python -> Scheme -> SQLite WAL:
+    bounded-horizon read-discriminator decision tree (depth 1 vs 2 vs cap 3),
+    destructive exclusion, heuristic invariance, Zone-1 zero-drift, and
+    signed-attestation-gated append-only conflict adjudication ceremony.
+    """
+    ws = tmp_path / "stage23_ws"
+    ws.mkdir(parents=True)
+    (ws / "root.org").write_text(INDEPENDENT_NOTE_ORG, encoding="utf-8")
+    db_path = tmp_path / "stage23_journal.sqlite"
+
+    ev_nodes = (
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-1", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-2", strong=True, fresh=True),
+    )
+    seals = (
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-1",
+            subject_identity="subj:1",
+            sealed_valid_time=10,
+            sealed_knowledge_time=10,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-2",
+            subject_identity="subj:2",
+            sealed_valid_time=10,
+            sealed_knowledge_time=10,
+        ),
+    )
+
+    def _hyps(m1: int = 0, f1: int = 99, m4: int = 99, f4: int = 1) -> tuple[OrgCompetingHypothesisSpec, ...]:
+        return (
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="H1",
+                claim="East odd lateral movement",
+                supporting_evidence_ids=("ev-1",),
+                open_questions=("Q1",),
+                missing_claim_count=m1,
+                model_fit_score=f1,
+            ),
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="H2",
+                claim="East even token replay",
+                supporting_evidence_ids=("ev-1",),
+                open_questions=("Q2",),
+                missing_claim_count=10,
+                model_fit_score=50,
+            ),
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="H3",
+                claim="West odd kernel hook",
+                supporting_evidence_ids=("ev-2",),
+                open_questions=("Q3",),
+                missing_claim_count=20,
+                model_fit_score=30,
+            ),
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="H4",
+                claim="West even supply-chain artifact",
+                supporting_evidence_ids=("ev-2",),
+                open_questions=("Q4",),
+                missing_claim_count=m4,
+                model_fit_score=f4,
+            ),
+        )
+
+    branches = (
+        OrgHypothesisBranchSpec(
+            branch_id="B-coarse",
+            question="Inspect east/west ingress telemetry",
+            proposer="investigator",
+            branch_kind="read-discriminator",
+            evidence_refs=("ev-1",),
+            predicted_observations={"H1": "east", "H2": "east", "H3": "west", "H4": "west"},
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="B-fine",
+            question="Inspect odd/even process audit ring",
+            proposer="investigator",
+            branch_kind="read-discriminator",
+            evidence_refs=("ev-2",),
+            predicted_observations={"H1": "odd", "H2": "even", "H3": "odd", "H4": "even"},
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="B-nuke",
+            question="Destructive host memory wipe",
+            proposer="agent",
+            branch_kind="destructive-remediation",
+            evidence_refs=("ev-1",),
+            predicted_observations={"H1": "s1", "H2": "s2", "H3": "s3", "H4": "s4"},
+            cell_impacts={
+                "H1": "destructive-under-alternative",
+                "H2": "destructive-under-alternative",
+                "H3": "destructive-under-alternative",
+                "H4": "destructive-under-alternative",
+            },
+        ),
+    )
+    pol = OrgHypothesisMatrixPolicySpec(max_branches=8)
+    costs = {"B-coarse": 2, "B-fine": 3, "B-nuke": 1}
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        gw = client.for_workspace(ws, db_path).graph_workspace("root.org")
+
+        # 1. Baseline live TurnPacket gives canonical Zone-1 digest
+        pkt_live = gw.hypothesis_turn_packet(
+            ev_nodes,
+            _hyps(),
+            branches,
+            query_valid_time=10,
+            query_knowledge_time=10,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        z1_live = pkt_live.zone1_prefix_digest
+
+        # 2. Depth 1 vs Depth 2 vs Depth 99 (capped at 3) bounded decision tree
+        plan_d1 = gw.plan_discriminator_tree(
+            ev_nodes,
+            _hyps(),
+            branches,
+            max_depth=1,
+            query_valid_time=10,
+            query_knowledge_time=10,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        plan_d2 = gw.plan_discriminator_tree(
+            ev_nodes,
+            _hyps(),
+            branches,
+            max_depth=2,
+            query_valid_time=10,
+            query_knowledge_time=10,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        plan_d99 = gw.plan_discriminator_tree(
+            ev_nodes,
+            _hyps(m1=9999, f1=1, m4=0, f4=99999),
+            branches,
+            max_depth=99,
+            query_valid_time=10,
+            query_knowledge_time=10,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+
+        assert plan_d1.replay_scope == "hypothetical"
+        assert plan_d1.wal_mutated is False
+        assert plan_d1.all_nodes_read_discriminators is True
+        assert plan_d1.excluded_destructive_branch_ids == ("B-nuke",)
+        assert plan_d1.recommended_first_branch_id == "B-coarse"
+        assert plan_d1.tree_depth == 1
+        assert plan_d1.worst_case_remaining_surviving == 2
+        assert plan_d1.guaranteed_eliminated_count == 2
+        assert plan_d1.worst_case_total_cost == 2
+        assert plan_d1.zone1_prefix_digest == z1_live
+        assert plan_d1.action_authorized is False
+
+        # Monotone improvement at depth 2: 4 -> 1 worst-case remaining!
+        assert plan_d2.tree_depth == 2
+        assert plan_d2.worst_case_remaining_surviving == 1
+        assert plan_d2.guaranteed_eliminated_count == 3
+        assert plan_d2.worst_case_total_cost == 5
+        assert plan_d2.zone1_prefix_digest == z1_live
+        assert plan_d2.all_nodes_read_discriminators is True
+        assert plan_d2.root_node.node_kind == "branch"
+        assert len(plan_d2.root_node.children) == 2
+
+        # Depth cap + bit-for-bit heuristic invariance against missing_claim_count/model_fit_score
+        assert plan_d99.effective_max_depth == 3
+        assert plan_d99.tree_depth <= 3
+        assert plan_d99.worst_case_remaining_surviving == 1
+        assert plan_d99.zone1_prefix_digest == z1_live
+        plan_d2_perturbed = gw.plan_discriminator_tree(
+            ev_nodes,
+            _hyps(m1=9999, f1=1, m4=0, f4=99999),
+            branches,
+            max_depth=2,
+            query_valid_time=10,
+            query_knowledge_time=10,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert plan_d2_perturbed.semantic_digest == plan_d2.semantic_digest
+
+        # 3. Record two conflicting peer observed-fact WAL observations
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id="obs-east",
+                branch_id="B-coarse",
+                evidence_id="ev-obs-east",
+                observed_value="east",
+                proposer_role="observed-fact",
+                observed_valid_time=15,
+                observed_knowledge_time=15,
+                requested_strong_witness=True,
+            )
+        )
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id="obs-west",
+                branch_id="B-coarse",
+                evidence_id="ev-obs-west",
+                observed_value="west",
+                proposer_role="observed-fact",
+                observed_valid_time=15,
+                observed_knowledge_time=15,
+                requested_strong_witness=True,
+            )
+        )
+
+        # Pre-adjudication: both quarantined, all 4 hypotheses still surviving
+        plan_conf = gw.plan_discriminator_tree(
+            ev_nodes,
+            _hyps(),
+            branches,
+            max_depth=1,
+            query_valid_time=15,
+            query_knowledge_time=15,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert plan_conf.initial_surviving_count == 4
+        assert plan_conf.adjudicated_reconciliation.conflict_free is False
+        assert len(plan_conf.adjudicated_reconciliation.unresolved_observation_conflicts) == 1
+        conflict_digest = plan_conf.adjudicated_reconciliation.unresolved_observation_conflicts[0].digest
+
+        # 4. Fail-closed rejection: peer observed-fact (rank 2 < 3) cannot adjudicate!
+        with pytest.raises(GraphEngineError, match="org-context-conflict-adjudication-rejected"):
+            gw.adjudicate_observation_conflict(
+                OrgConflictAdjudicationSpec(
+                    adjudication_id="adj-peer-fail",
+                    conflict_digest=conflict_digest,
+                    adjudicator_role="observed-fact",
+                    decision="select-observation",
+                    winning_observation_id="obs-east",
+                    adjudicated_valid_time=16,
+                    adjudicated_knowledge_time=16,
+                )
+            )
+
+        # 5. Signed-attestation (rank 3) adjudicates cleanly, preserves raw WAL append-only,
+        #    and converges both decision tree and live TurnPacket with Zone-1 zero-drift!
+        receipt = gw.adjudicate_observation_conflict(
+            OrgConflictAdjudicationSpec(
+                adjudication_id="adj-signed-east",
+                conflict_digest=conflict_digest,
+                adjudicator_role="signed-attestation",
+                decision="select-observation",
+                winning_observation_id="obs-east",
+                adjudicated_valid_time=16,
+                adjudicated_knowledge_time=16,
+                rationale="Hardware TPM quote verifies obs-east",
+            )
+        )
+        assert receipt.recorded is True
+        assert receipt.raw_history_preserved is True
+        assert receipt.raw_observation_count == 2
+        assert receipt.zone1_prefix_digest == z1_live
+        assert receipt.action_authorized is False
+        assert receipt.adjudicated_reconciliation.conflict_free is True
+        assert receipt.adjudicated_reconciliation.admitted_observation_ids == ("obs-east",)
+        assert receipt.adjudicated_reconciliation.superseded_observation_ids == ("obs-west",)
+
+        # Post-adjudication: H3 & H4 eliminated -> surviving=("H1", "H2"), B-fine isolates to 1!
+        plan_post = gw.plan_discriminator_tree(
+            ev_nodes,
+            _hyps(),
+            branches,
+            max_depth=1,
+            query_valid_time=16,
+            query_knowledge_time=16,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert plan_post.initial_surviving_hypothesis_ids == ("H1", "H2")
+        assert plan_post.recommended_first_branch_id == "B-fine"
+        assert plan_post.worst_case_remaining_surviving == 1
+        assert plan_post.zone1_prefix_digest == z1_live
+        assert plan_post.wal_mutated is False
+        assert plan_post.action_authorized is False
+
+        pkt_post = gw.hypothesis_turn_packet(
+            ev_nodes,
+            _hyps(),
+            branches,
+            query_valid_time=16,
+            query_knowledge_time=16,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert pkt_post.zone1_prefix_digest == z1_live
+        assert pkt_post.journal_hypothesis_result.matrix.surviving_hypothesis_ids == ("H1", "H2")
+        assert pkt_post.action_authorized is False
+
 
 
 

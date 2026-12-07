@@ -42,6 +42,7 @@ import «78-journal-projected-hypothesis-closure-and-discriminator-soundness»
 import «79-two-zone-hypothesis-turn-packet-and-l3-escalation-soundness»
 import «80-discriminator-observation-ingestion-reseal-and-convergence-soundness»
 import «81-counterfactual-discriminator-fork-and-concurrent-observation-conflict-soundness»
+import «82-bounded-decision-tree-and-conflict-adjudication-soundness»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -807,5 +808,76 @@ theorem slice81_counterfactual_discriminator_fork_closure
       branches hypotheses targetBranch hypObsId hypEvidenceId outcome with
     ⟨hWal, hSnap, hScope, hZ1, hLen, hNoCol, hHeur, hNonAuth, hNoAct⟩
   exact ⟨hWal, hSnap, hScope, hZ1, hLen, hNoCol, hHeur, hNonAuth, hNoAct, assurance_carries_zero_authority⟩
+
+/-- Stage 23 / Slice 82 Capstone Closure:
+    Converges bounded-horizon (`maxDepth ≤ 3`) read-only sequential
+    read-discriminator decision trees, destructive-branch exclusion at every
+    depth, zero WAL mutation, Zone-1 KV-prefix zero-drift, 1-to-1 competing
+    hypothesis preservation, heuristic invariance, `.signedAttestation`-gated
+    append-only multi-investigator conflict adjudication, and unconditional zero
+    execution authority into the end-to-end governance closure. -/
+theorem slice82_bounded_decision_tree_and_conflict_adjudication_closure
+    {AId OId BId HId EId QId Obs SId MId DId : Type}
+    [DecidableEq OId] [DecidableEq BId] [DecidableEq EId] [DecidableEq HId]
+    [DecidableEq Obs] [DecidableEq SId] [DecidableEq DId]
+    (basePacket : ConsumerLocalImportedAttestationAndTurnPacket.TwoZoneTurnPacket)
+    (renderZone2 :
+      List (TwoZoneHypothesisTurnPacketAndL3Escalation.Zone2HypothesisCard HId EId QId) →
+      List (JournalProjectedHypothesisClosureAndDiscriminator.ReadDiscriminatorCandidate BId) →
+      String)
+    (baseWalSnapshot : TransitiveBitemporalCascadeAndCounterfactualFork.WorkspaceTemporalSnapshot)
+    (forkName : String)
+    (sealOf : EId → JournalProjectedHypothesisClosureAndDiscriminator.EvidenceSeal EId SId)
+    (query : JournalProjectedHypothesisClosureAndDiscriminator.BitemporalCoord)
+    (mutsBefore mutsPlan : List (JournalProjectedHypothesisClosureAndDiscriminator.JournalMutation SId MId))
+    (nodes : List (CompetingHypothesesBranchMatrixAndLineage.EvidenceNode EId))
+    (fuel : Nat)
+    (claimsExhaustive : Bool)
+    (costOf pairCountOf : BId → Nat)
+    (drillDownIdsBefore drillDownIdsPlan : List HId)
+    (requestedDepth : Nat)
+    (newMissing newFit : HId → Nat)
+    (branches : List (CompetingHypothesesBranchMatrixAndLineage.BoundedBranchProposal BId HId EId Obs))
+    (hypotheses : List (CompetingHypothesesBranchMatrixAndLineage.CompetingHypothesis HId EId QId))
+    (batch : List (DiscriminatorObservationIngestionResealAndConvergence.DiscriminatorObservation OId BId EId Obs))
+    (conflict : BoundedDecisionTreeAndConflictAdjudication.ObservationConflictEntry OId BId DId)
+    (adj : BoundedDecisionTreeAndConflictAdjudication.ConflictAdjudicationRecord AId OId DId) :
+    let pktLive := TwoZoneHypothesisTurnPacketAndL3Escalation.buildTwoZoneHypothesisTurnPacket
+      basePacket renderZone2 sealOf query mutsBefore nodes fuel claimsExhaustive
+      costOf pairCountOf drillDownIdsBefore branches hypotheses
+    let plan := BoundedDecisionTreeAndConflictAdjudication.buildBoundedDecisionTreePlan
+      basePacket renderZone2 baseWalSnapshot forkName sealOf query mutsPlan nodes fuel
+      claimsExhaustive costOf pairCountOf drillDownIdsPlan requestedDepth branches hypotheses
+    let adjRes := BoundedDecisionTreeAndConflictAdjudication.applyConflictAdjudication
+      batch conflict adj
+    BoundedDecisionTreeAndConflictAdjudication.treeAllReadDiscriminatorsB plan.tree = true ∧
+    BoundedDecisionTreeAndConflictAdjudication.treeDepth plan.tree ≤ requestedDepth ∧
+    BoundedDecisionTreeAndConflictAdjudication.treeDepth plan.tree ≤
+      BoundedDecisionTreeAndConflictAdjudication.maxDecisionTreeDepth ∧
+    plan.walMutated = false ∧
+    plan.baseWalSnapshot = baseWalSnapshot ∧
+    plan.scope = TransitiveBitemporalCascadeAndCounterfactualFork.ReplayScope.hypothetical forkName ∧
+    pktLive.zone1PrefixText = plan.previewPacket.zone1PrefixText ∧
+    plan.previewPacket.hypothesisCards.length = hypotheses.length ∧
+    plan.previewPacket.favoredPathCollapsed = false ∧
+    BoundedDecisionTreeAndConflictAdjudication.buildBoundedDecisionTreePlan
+      basePacket renderZone2 baseWalSnapshot forkName sealOf query mutsPlan nodes fuel
+      claimsExhaustive costOf pairCountOf drillDownIdsPlan requestedDepth branches
+      (hypotheses.map (CompetingHypothesesBranchMatrixAndLineage.perturbHeuristics newMissing newFit)) = plan ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative plan.authority ∧
+    plan.actionAuthorized = false ∧
+    adjRes.rawObservations = batch ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative adjRes.authority ∧
+    adjRes.actionAuthorized = false ∧
+    (ContextGovernanceBoundary.GovernanceExecutionAuthority → False) := by
+  intro pktLive plan adjRes
+  rcases BoundedDecisionTreeAndConflictAdjudication.bounded_decision_tree_and_conflict_adjudication_soundness
+      basePacket renderZone2 baseWalSnapshot forkName sealOf query mutsBefore mutsPlan nodes fuel
+      claimsExhaustive costOf pairCountOf drillDownIdsBefore drillDownIdsPlan requestedDepth
+      newMissing newFit branches hypotheses batch conflict adj with
+    ⟨hAllRead, hDepthReq, hDepthCap, hWal, hSnap, hScope, hZ1, hLen, hNoCol, hHeur,
+     hPlanNonAuth, hPlanNoAct, hRaw, hAdjNonAuth, hAdjNoAct⟩
+  exact ⟨hAllRead, hDepthReq, hDepthCap, hWal, hSnap, hScope, hZ1, hLen, hNoCol, hHeur,
+         hPlanNonAuth, hPlanNoAct, hRaw, hAdjNonAuth, hAdjNoAct, assurance_carries_zero_authority⟩
 
 end EndToEndContextGovernanceClosure

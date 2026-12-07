@@ -19,6 +19,7 @@
                  load-journal-causal-events
                  load-journal-entry-observations
                  load-journal-entry-evidence-reseals
+                 load-journal-entry-conflict-adjudications
                  org-workspace-host-handle-json-request))
 
 (export org-hypothesis-branch-rpc-test)
@@ -637,6 +638,231 @@
                          (check (hash-ref s0 "wal_mutated") => #f)
                          (check (hash-ref s0 "action_authorized") => #f))))
                    ;; 3. Exact SQLite WAL row counts unchanged before vs after counterfactual fork!
-                   (check (snapshot-wal-counts) => before-counts))))))
+                   (check (snapshot-wal-counts) => before-counts)
+                   ;; ---------------------------------------------------------
+                   ;; Stage 23 / Lean 4 Slice 82: Bounded Decision Tree &
+                   ;; Signed-Attestation Conflict Adjudication WAL Ceremony
+                   ;; ---------------------------------------------------------
+                   (let* ((db2-path (string-append tmp-dir "/stage23-journal.sqlite"))
+                          (jstr (lambda (alist) (json->string (list->hash-table alist))))
+                          (snapshot-wal-counts-with-adj
+                           (lambda ()
+                             (let ((j (durable-trunk-open db2-path)))
+                               (try
+                                (list (length (load-journal-causal-events j entry-path))
+                                      (length (load-journal-entry-observations j entry-path))
+                                      (length (load-journal-entry-evidence-reseals j entry-path))
+                                      (length (load-journal-entry-conflict-adjudications j entry-path)))
+                                (finally (durable-trunk-close! j))))))
+                          (pre-tree-counts (snapshot-wal-counts-with-adj))
+                          (tree-req-base
+                           (lambda (max-d)
+                             (list (cons "id" "stage23-tree")
+                                   (cons "command" "workspace-plan-discriminator-tree")
+                                   (cons "workspace_root" tmp-dir)
+                                   (cons "entry_path" entry-path)
+                                   (cons "journal_db" db2-path)
+                                   (cons "query_valid_time" 12)
+                                   (cons "query_knowledge_time" 12)
+                                   (cons "max_depth" max-d)
+                                   (cons "evidence_nodes"
+                                         (list (list->hash-table '(("evidence_id" . "ev-1") ("strong" . #t) ("fresh" . #t)))
+                                               (list->hash-table '(("evidence_id" . "ev-2") ("strong" . #t) ("fresh" . #t)))))
+                                   (cons "evidence_seals"
+                                         (list (list->hash-table '(("evidence_id" . "ev-1") ("subject_identity" . "subj-1") ("sealed_valid_time" . 10) ("sealed_knowledge_time" . 10)))
+                                               (list->hash-table '(("evidence_id" . "ev-2") ("subject_identity" . "subj-2") ("sealed_valid_time" . 10) ("sealed_knowledge_time" . 10)))))
+                                   (cons "hypotheses"
+                                         (list (list->hash-table '(("hypothesis_id" . "H1") ("claim" . "C1") ("supporting_evidence_ids" . ("ev-1"))))
+                                               (list->hash-table '(("hypothesis_id" . "H2") ("claim" . "C2") ("supporting_evidence_ids" . ("ev-2"))))))
+                                   (cons "branches"
+                                         (list (list->hash-table
+                                                (list (cons "branch_id" "B1-probe")
+                                                      (cons "question" "Read probe")
+                                                      (cons "proposer" "investigator")
+                                                      (cons "branch_kind" "read-discriminator")
+                                                      (cons "predicted_observations"
+                                                            (list->hash-table '(("H1" . "sig-a") ("H2" . "sig-b"))))))
+                                               (list->hash-table
+                                                (list (cons "branch_id" "B2-remediate")
+                                                      (cons "question" "Destructive reset")
+                                                      (cons "proposer" "agent")
+                                                      (cons "branch_kind" "destructive-remediation")
+                                                      (cons "predicted_observations"
+                                                            (list->hash-table '(("H1" . "x") ("H2" . "y"))))))))
+                                   (cons "observations"
+                                         (list (list->hash-table
+                                                '(("observation_id" . "obs:conc-1")
+                                                  ("branch_id" . "B1-probe")
+                                                  ("branch_kind" . "read-discriminator")
+                                                  ("evidence_id" . "ev:conc-1")
+                                                  ("observed_value" . "sig-a")
+                                                  ("proposer_role" . "observed-fact")
+                                                  ("observed_valid_time" . 12)
+                                                  ("observed_knowledge_time" . 12)
+                                                  ("requested_strong_witness" . #t)))
+                                               (list->hash-table
+                                                '(("observation_id" . "obs:conc-2")
+                                                  ("branch_id" . "B1-probe")
+                                                  ("branch_kind" . "read-discriminator")
+                                                  ("evidence_id" . "ev:conc-2")
+                                                  ("observed_value" . "sig-b")
+                                                  ("proposer_role" . "observed-fact")
+                                                  ("observed_valid_time" . 12)
+                                                  ("observed_knowledge_time" . 12)
+                                                  ("requested_strong_witness" . #t)))))))))
+                     (let-values (((_q resp-tree)
+                                   (org-workspace-host-handle-json-request
+                                    (jstr (tree-req-base 99))
+                                    session-cache: cache)))
+                       (let* ((f-tr (parse-json-obj resp-tree))
+                              (res-tr (hash-ref f-tr "result"))
+                              (adj-rec (hash-ref res-tr "adjudicated_reconciliation")))
+                         (check (hash-ref f-tr "ok") => #t)
+                         (check (hash-ref res-tr "replay_scope") => "hypothetical")
+                         (check (hash-ref res-tr "wal_mutated") => #f)
+                         (check (hash-ref res-tr "effective_max_depth") => 3)
+                         (check (hash-ref res-tr "all_nodes_read_discriminators") => #t)
+                         (check (hash-ref res-tr "excluded_destructive_branch_ids") => '("B2-remediate"))
+                         (check (hash-ref res-tr "recommended_first_branch_id") => "B1-probe")
+                         (check (hash-ref res-tr "worst_case_remaining_surviving") => 1)
+                         (check (hash-ref res-tr "zone1_prefix_digest") => z1-clean)
+                         (check (hash-ref res-tr "action_authorized") => #f)
+                         (check (hash-ref adj-rec "conflict_free") => #f)))
+                     ;; Read-only tree planning MUST NOT mutate WAL!
+                     (check (snapshot-wal-counts-with-adj) => pre-tree-counts)
+                     ;; Record two conflicting peer observed-fact observations into WAL
+                     (let-values (((_q1 r1)
+                                   (org-workspace-host-handle-json-request
+                                    (jstr
+                                     (list (cons "id" "s23-obs-a")
+                                           (cons "command" "workspace-record-observation")
+                                           (cons "entry_path" entry-path)
+                                           (cons "journal_db" db2-path)
+                                           (cons "observation_id" "obs:wal-conf-a")
+                                           (cons "branch_id" "B1-probe")
+                                           (cons "branch_kind" "read-discriminator")
+                                           (cons "evidence_id" "ev:wal-conf-a")
+                                           (cons "observed_value" "sig-a")
+                                           (cons "proposer_role" "observed-fact")
+                                           (cons "observed_valid_time" 15)
+                                           (cons "observed_knowledge_time" 15)
+                                           (cons "requested_strong_witness" #t)))))
+                                  ((_q2 r2)
+                                   (org-workspace-host-handle-json-request
+                                    (jstr
+                                     (list (cons "id" "s23-obs-b")
+                                           (cons "command" "workspace-record-observation")
+                                           (cons "entry_path" entry-path)
+                                           (cons "journal_db" db2-path)
+                                           (cons "observation_id" "obs:wal-conf-b")
+                                           (cons "branch_id" "B1-probe")
+                                           (cons "branch_kind" "read-discriminator")
+                                           (cons "evidence_id" "ev:wal-conf-b")
+                                           (cons "observed_value" "sig-b")
+                                           (cons "proposer_role" "observed-fact")
+                                           (cons "observed_valid_time" 15)
+                                           (cons "observed_knowledge_time" 15)
+                                           (cons "requested_strong_witness" #t))))))
+                       (check (hash-ref (parse-json-obj r1) "ok") => #t)
+                       (check (hash-ref (parse-json-obj r2) "ok") => #t))
+                     ;; Inspect WAL conflict digest via read-only plan-discriminator-tree
+                     (let* ((wal-tree-req
+                             (list (cons "id" "s23-wal-tree-pre")
+                                   (cons "command" "workspace-plan-discriminator-tree")
+                                   (cons "workspace_root" tmp-dir)
+                                   (cons "entry_path" entry-path)
+                                   (cons "journal_db" db2-path)
+                                   (cons "query_valid_time" 15)
+                                   (cons "query_knowledge_time" 15)
+                                   (cons "max_depth" 2)
+                                   (cons "evidence_nodes"
+                                         (list (list->hash-table '(("evidence_id" . "ev-1") ("strong" . #t) ("fresh" . #t)))
+                                               (list->hash-table '(("evidence_id" . "ev-2") ("strong" . #t) ("fresh" . #t)))))
+                                   (cons "evidence_seals"
+                                         (list (list->hash-table '(("evidence_id" . "ev-1") ("subject_identity" . "subj-1") ("sealed_valid_time" . 10) ("sealed_knowledge_time" . 10)))
+                                               (list->hash-table '(("evidence_id" . "ev-2") ("subject_identity" . "subj-2") ("sealed_valid_time" . 10) ("sealed_knowledge_time" . 10)))))
+                                   (cons "hypotheses"
+                                         (list (list->hash-table '(("hypothesis_id" . "H1") ("claim" . "C1") ("supporting_evidence_ids" . ("ev-1"))))
+                                               (list->hash-table '(("hypothesis_id" . "H2") ("claim" . "C2") ("supporting_evidence_ids" . ("ev-2"))))))
+                                   (cons "branches"
+                                         (list (list->hash-table
+                                                (list (cons "branch_id" "B1-probe")
+                                                      (cons "question" "Read probe")
+                                                      (cons "proposer" "investigator")
+                                                      (cons "branch_kind" "read-discriminator")
+                                                      (cons "predicted_observations"
+                                                            (list->hash-table '(("H1" . "sig-a") ("H2" . "sig-b"))))))))))
+                            (conflict-digest
+                             (let-values (((_q resp-pre)
+                                           (org-workspace-host-handle-json-request
+                                            (jstr wal-tree-req)
+                                            session-cache: cache)))
+                               (let* ((res-pre (hash-ref (parse-json-obj resp-pre) "result"))
+                                      (rec-pre (hash-ref res-pre "adjudicated_reconciliation"))
+                                      (unres (hash-ref rec-pre "unresolved_observation_conflicts")))
+                                 (check (hash-ref res-pre "initial_surviving_count") => 2)
+                                 (check (length unres) => 1)
+                                 (hash-ref (car unres) "digest")))))
+                       ;; Peer observed-fact (rank 2 < 3) MUST be rejected fail-closed!
+                       (let-values (((_q resp-bad-adj)
+                                     (org-workspace-host-handle-json-request
+                                      (jstr
+                                       (list (cons "id" "s23-adj-low")
+                                             (cons "command" "workspace-adjudicate-observation-conflict")
+                                             (cons "workspace_root" tmp-dir)
+                                             (cons "entry_path" entry-path)
+                                             (cons "journal_db" db2-path)
+                                             (cons "adjudication_id" "adj-peer-fail")
+                                             (cons "conflict_digest" conflict-digest)
+                                             (cons "adjudicator_role" "observed-fact")
+                                             (cons "decision" "select-observation")
+                                             (cons "winning_observation_id" "obs:wal-conf-a")
+                                             (cons "adjudicated_valid_time" 16)
+                                             (cons "adjudicated_knowledge_time" 16)))
+                                      session-cache: cache)))
+                         (check (hash-ref (parse-json-obj resp-bad-adj) "ok") => #f))
+                       ;; Signed-attestation (rank 3) succeeds append-only, preserves BOTH raw WAL observations,
+                       ;; and converges subsequent decision-tree with Zone-1 zero-drift!
+                       (let-values (((_q resp-ok-adj)
+                                     (org-workspace-host-handle-json-request
+                                      (jstr
+                                       (list (cons "id" "s23-adj-ok")
+                                             (cons "command" "workspace-adjudicate-observation-conflict")
+                                             (cons "workspace_root" tmp-dir)
+                                             (cons "entry_path" entry-path)
+                                             (cons "journal_db" db2-path)
+                                             (cons "adjudication_id" "adj-signed-a")
+                                             (cons "conflict_digest" conflict-digest)
+                                             (cons "adjudicator_role" "signed-attestation")
+                                             (cons "decision" "select-observation")
+                                             (cons "winning_observation_id" "obs:wal-conf-a")
+                                             (cons "adjudicated_valid_time" 16)
+                                             (cons "adjudicated_knowledge_time" 16)
+                                             (cons "rationale" "Signed TPM quote verifies obs:wal-conf-a")))
+                                      session-cache: cache)))
+                         (let* ((f-adj (parse-json-obj resp-ok-adj))
+                                (r-adj (hash-ref f-adj "result"))
+                                (rec-adj (hash-ref r-adj "adjudicated_reconciliation")))
+                           (check (hash-ref f-adj "ok") => #t)
+                           (check (hash-ref r-adj "recorded") => #t)
+                           (check (hash-ref r-adj "raw_history_preserved") => #t)
+                           (check (hash-ref r-adj "raw_observation_count") => 2)
+                           (check (hash-ref r-adj "zone1_prefix_digest") => z1-clean)
+                           (check (hash-ref r-adj "action_authorized") => #f)
+                           (check (hash-ref rec-adj "conflict_free") => #t)
+                           (check (hash-ref rec-adj "admitted_observation_ids") => '("obs:wal-conf-a"))
+                           (check (hash-ref rec-adj "superseded_observation_ids") => '("obs:wal-conf-b"))))
+                       ;; Re-run decision tree: H2 is now contradicted by adjudicated obs:wal-conf-a -> only H1 survives!
+                       (let-values (((_q resp-post)
+                                     (org-workspace-host-handle-json-request
+                                      (jstr wal-tree-req)
+                                      session-cache: cache)))
+                         (let ((res-post (hash-ref (parse-json-obj resp-post) "result")))
+                           (check (hash-ref res-post "initial_surviving_hypothesis_ids") => '("H1"))
+                           (check (hash-ref res-post "initial_surviving_count") => 1)
+                           (check (hash-ref res-post "tree_depth") => 0)
+                           (check (hash-ref res-post "zone1_prefix_digest") => z1-clean)
+                           (check (hash-ref res-post "wal_mutated") => #f)
+                           (check (hash-ref res-post "action_authorized") => #f))))))))))
          (finally
           (delete-tree! tmp-dir)))))))

@@ -28,6 +28,8 @@
         append-journal-entry-observation!
         load-journal-entry-evidence-reseals
         append-journal-entry-evidence-reseal!
+        load-journal-entry-conflict-adjudications
+        append-journal-entry-conflict-adjudication!
         load-journal-causal-events
         open-org-workspace-session
         commit-org-workspace-session-writeback!
@@ -63,6 +65,10 @@
         concurrent-reconciliation-report->json-table
         counterfactual-discriminator-fork->json-table
         workspace-counterfactual-discriminator-fork-from-json
+        adjudicated-reconciliation-report->json-table
+        bounded-decision-tree-plan->json-table
+        workspace-adjudicate-observation-conflict-from-json
+        workspace-plan-discriminator-tree-from-json
         dispatch-workspace-hypothesis-rpc-command
         org-workspace-host-command
         org-workspace-host-handle-json-request
