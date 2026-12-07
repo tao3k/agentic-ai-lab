@@ -115,14 +115,13 @@
 (def (runtime-command-manifest-ref (manifest : :list) (key : :symbol) default)
   (runtime-alist-ref manifest key default))
 
-;;; Manifest argv is the concrete Rust/process command line. If older manifests
-;;; omit =argv=, it is reconstructed from executable and arguments.
+;;; Manifest argv is the concrete Rust/process command line and must be present
+;;; as a non-empty list of strings.
 (def (runtime-command-manifest-argv (manifest : :list))
-  (runtime-command-manifest-ref
-   manifest
-   'argv
-   (cons (runtime-command-manifest-ref manifest 'executable #f)
-         (runtime-command-manifest-ref manifest 'arguments '()))))
+  (let (entry (assoc 'argv manifest))
+    (unless (and entry (pair? (cdr entry)) (andmap string? (cdr entry)))
+      (error "runtime-command-manifest missing required argv" manifest))
+    (cdr entry)))
 
 ;;; A manifest is request-bound, so its envelope is reconstructed from the
 ;;; durable request fields captured when descriptor code exported the manifest.

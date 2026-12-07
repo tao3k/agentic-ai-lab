@@ -79,13 +79,10 @@
 
 (def (provider-timeout-program provider)
   (and provider (.slot? provider 'source)
-    (let (directory (path-expand "watchdog" (.get provider source value)))
-      ;; Older admitted products use the ordinary Ops PATH lookup.
-      (and (file-exists? directory)
-           (let (program (path-expand "timeout" directory))
-             (unless (file-exists? program)
-               (error "build-required: selected Provider artifact has no timeout program" program))
-             program)))))
+    (let (program (path-expand "watchdog/timeout" (.get provider source value)))
+      (unless (file-exists? program)
+        (error "build-required: selected Provider artifact has no timeout program" program))
+      program)))
 
 ;; Recheck package identity and source metadata at every forward-effect boundary.
 ;; Cleanup bypasses this guard and retains this execution's admitted command.

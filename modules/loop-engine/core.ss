@@ -296,9 +296,9 @@
    (else
     (error "loop-engine POO config prototypes must be a list" prototypes))))
 
-;;; The flag packet is the compatibility bridge from POO user config to
-;;; the older module-selection surface. It preserves the authored profile for
-;;; diagnostics and stores normalized intent rows for projection.
+;;; The flag packet lowers POO user config into the module-selection surface.
+;;; It preserves the authored profile for diagnostics and stores normalized
+;;; intent rows for projection.
 (def (agentic-ai-lab-user-loop-engine-poo-config-flags prototypes user-config) => :list
   (let (profiles (agentic-ai-lab-user-loop-engine-poo-config-profiles prototypes))
     (agentic-ai-lab-user-loop-engine-require

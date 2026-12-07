@@ -3,7 +3,7 @@
 ;;;
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
-;;; Public loop-engine module interface (legacy control facade; the unified
+;;; Public loop-engine control-plane module interface (the unified
 ;;; Graph/DAG/Tree/ASCENT runtime lives in `modules/graph-engine/interface.ss`).
 
 (import (only-in :clan/poo/object .def .o)

@@ -116,11 +116,13 @@
   (null? (agentic-ai-lab-user-loop-engine-result-contract-diagnostics contract)))
 
 ;;; Result contracts are user-authored expectations for structured reviewer
-;;; output. The projection is total so older loop-engine declarations keep the
-;;; default governor node contract.
+;;; output. Missing intent `result` slots fail closed; omitted per-role
+;;; subsections inherit the default governor node contract.
 (def (agentic-ai-lab-user-loop-engine-intent-result-contract (intent : :list))
-  (let ((result-rows
-         (agentic-ai-lab-user-loop-engine-intent-ref intent 'result '())))
+  (let* ((entry (assoc 'result intent))
+         (_ (unless entry
+              (error "loop-engine intent missing required result slot" intent)))
+         (result-rows (cdr entry)))
     (let* ((contract
             (yuanxu-product-field-rows
              (kind 'loop-engine-result-contract)

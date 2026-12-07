@@ -210,9 +210,10 @@
       (check-equal? (andmap (lambda (entry)
                              (or (eq? (car entry) 'options) ($constant-slot-spec? (cdr entry))))
                            (object-slots parent)) #t)
-      (def rows '((duplicate . 1) (duplicate . 2)))
-      (def legacy (make-empty-agentic-ai-lab-module-descriptor 'legacy '() rows))
-      (check-equal? (eq? (agentic-ai-lab-module-options legacy) rows) #t))
+      (def sparse (make-empty-agentic-ai-lab-module-descriptor 'sparse '() '((endpoint . "sparse.internal"))))
+      (def sparse-options (agentic-ai-lab-module-options sparse))
+      (check-equal? (cdr (assoc 'endpoint sparse-options)) "sparse.internal")
+      (check-equal? (eq? (agentic-ai-lab-module-options sparse) sparse-options) #t))
     (yuanxu-test-case "final declaration detects missing fields and replaces the parent schema index"
       (def interface (yuanxu-module-interface "Network" (Record endpoint: [String]) '()))
       (def parent (agentic-ai-lab-modules interface (.o id: 'network config: (.o endpoint: "localhost"))))

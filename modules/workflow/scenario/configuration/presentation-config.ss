@@ -62,7 +62,7 @@
     #f)))
 
 ;; Engineering note: mixed-module presentation remains in the facade because it
-;; is the public compatibility shape joining sandbox, session, workflow, and loop
+;; is the unified presentation shape joining sandbox, session, workflow, and loop
 ;; projections.
 (def (agenticAiLabUserConfigPresentation config . maybe-setting-keys)
   ;; Engineering note: branch order preserves the loop-only fast path first, then

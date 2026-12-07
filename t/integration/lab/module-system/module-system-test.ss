@@ -220,18 +220,22 @@
                                           (list task-a task-b))
                (make-flow-declaration-registry 'foundation-flows
                                                (list flow-a flow-b))
-               (list (cons 'source 'first)
-                     (cons 'source 'second))))
+               (list (cons 'source 'first))))
+             (overlay
+              (make-empty-agentic-ai-lab-module-descriptor
+               'overlay
+               '(foundation)
+               (list (cons 'source 'second))))
              (empty (make-empty-agentic-ai-lab-module-descriptor
                      'empty
                      '(foundation)
                      '()))
-             (report (agentic-ai-lab-module-doctor (list foundation empty)))
+             (report (agentic-ai-lab-module-doctor (list foundation overlay empty)))
              (shape (agentic-ai-lab-module-doctor-report->alist report)))
         (check-equal? (yuanxu-module-doctor-ok? report) #f)
         (check-equal? (yuanxu-module-doctor-report-status report) 'warning)
         (check-equal? (length (yuanxu-module-doctor-report-diagnostics report)) 4)
-        (check-equal? (cdr (assoc 'modules shape)) '(foundation empty))
+        (check-equal? (cdr (assoc 'modules shape)) '(foundation overlay empty))
         (check-equal? (yuanxu-module-diagnostic-code
                        (car (yuanxu-module-doctor-report-diagnostics report)))
                       'duplicate-task-family)))

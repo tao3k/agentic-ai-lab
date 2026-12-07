@@ -6,9 +6,7 @@
 ;;; Boundary: loop-engine runtime base facts and policy envelopes.
 ;;; Invariant: base helpers are pure report rows and never realize runtime work.
 
-(import (only-in :tao3k/agentic-ai-lab/modules/funflow/graph-projection
-                 yuanxu-funflow-workflow-agreement)
-        "core.ss"
+(import "core.ss"
         "result-contract.ss")
 
 (export agentic-ai-lab-user-loop-engine-primary-agent
@@ -136,40 +134,21 @@
      intent
      'governor)))
 
-;;; Workflow agreement is Funflow-owned data cached on the intent. The fallback
-;;; keeps older loop-engine rows presentable while still using Funflow's rules.
+;;; Workflow agreement is Funflow-owned data materialized on every enriched
+;;; loop-engine intent; missing agreement slots fail closed.
 (def (agentic-ai-lab-user-loop-engine-intent-workflow-agreement (intent : :list))
-  (agentic-ai-lab-user-loop-engine-intent-ref
-   intent
-   'workflow-agreement
-    (yuanxu-funflow-workflow-agreement
-     (agentic-ai-lab-user-loop-engine-intent-workflow-ref intent)
-     '())))
+  (let (entry (assoc 'workflow-agreement intent))
+    (unless entry
+      (error "loop-engine intent missing required workflow-agreement" intent))
+    (cdr entry)))
 
-;;; Runtime consumers may receive older intent rows without the agreement slot;
-;;; this accessor makes sandbox readiness total and keeps snapshot/handoff code
-;;; from re-encoding agreement shape in multiple places.
+;;; Sandbox handoff agreement is materialized on every enriched loop-engine
+;;; intent; missing agreement slots fail closed.
 (def (agentic-ai-lab-user-loop-engine-intent-sandbox-handoff-agreement (intent : :list))
-  (agentic-ai-lab-user-loop-engine-intent-ref
-   intent
-   'sandbox-handoff-agreement
-   (agentic-ai-lab-user-loop-engine-sandbox-handoff-agreement
-    (agentic-ai-lab-user-loop-engine-intent-ref
-     intent
-     'sandbox-profile-refs
-     '())
-    (agentic-ai-lab-user-loop-engine-intent-ref
-     intent
-     'sandbox-runtime-summaries
-     '())
-    (agentic-ai-lab-user-loop-engine-intent-ref
-     intent
-     'sandbox-handoff-summaries
-     '())
-    (agentic-ai-lab-user-loop-engine-intent-ref
-     intent
-     'sandbox-unresolved-profile-refs
-     '()))))
+  (let (entry (assoc 'sandbox-handoff-agreement intent))
+    (unless entry
+      (error "loop-engine intent missing required sandbox-handoff-agreement" intent))
+    (cdr entry)))
 
 ;;; Runtime intent is the compact policy pointer embedded in profiles,
 ;;; harnesses, receipts, and operations before a backend materializes them.

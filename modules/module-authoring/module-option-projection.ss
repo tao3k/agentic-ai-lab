@@ -11,10 +11,10 @@
 
 (import (only-in :clan/poo/mop .new/checked)
         (only-in :clan/poo/object object? .o .all-slots .ref .slot?)
-        :tao3k/agentic-ai-lab/modules/module-authoring/module-interface
         :tao3k/agentic-ai-lab/modules/module-authoring/module-descriptor
         :tao3k/yuanxu/module-system/projection/option-objects
-        :tao3k/yuanxu/module-system/projection/option-validation)
+        (only-in :tao3k/yuanxu/module-system/projection/option-validation
+                 yuanxu-module-config-validation-receipts))
 
 (export agentic-ai-lab-module-option-configs
         agentic-ai-lab-module-option-schemas
@@ -45,46 +45,32 @@
                source-module: owner
                metadata: '()))
          (.all-slots config))
-    ;; Keep legacy row order/duplicates; do not coerce rows through a new object.
-    (map (lambda (entry)
-           (.o id: (agentic-ai-lab-module-option-id (car entry))
-               value: (cdr entry)
-               source-module: owner
-               metadata: '()))
-         (agentic-ai-lab-module-options module))))
+    '()))
 
 (def (agentic-ai-lab-module-option-schemas (module :~ object?)) => :list
   (def declaration (agentic-ai-lab-module-schemas module))
-  ;; A legacy descriptor without an Interface has no declaration, not an
-  ;; implicit String contract. Actual declarations must be runtime Records.
-  (if (object? declaration)
-    (let ((owner (agentic-ai-lab-module-name module))
-          (slots (.ref declaration 'effective-slots)))
-      (map (lambda (name)
-             (agentic-ai-lab-module-schema-from-spec
-               owner (agentic-ai-lab-module-option-id name) (.ref slots name)))
-           (.all-slots slots)))
-    '()))
+  (unless (object? declaration)
+    (error "module descriptor schemas must be a POO Record object" declaration))
+  (let ((owner (agentic-ai-lab-module-name module))
+        (slots (.ref declaration 'effective-slots)))
+    (map (lambda (name)
+           (agentic-ai-lab-module-schema-from-spec
+             owner (agentic-ai-lab-module-option-id name) (.ref slots name)))
+         (.all-slots slots))))
 
 (def (agentic-ai-lab-module-option-validation-receipts (module :~ object?))
   (def declaration (agentic-ai-lab-module-schemas module))
+  (unless (object? declaration)
+    (error "module descriptor schemas must be a POO Record object" declaration))
   (def config (agentic-ai-lab-module-config module))
   (def owner (agentic-ai-lab-module-name module))
-  (def fields (and (object? declaration) (.ref declaration 'effective-slots)))
+  (def fields (.ref declaration 'effective-slots))
   (def (field-ref id)
-    (and fields (string? id)
+    (and (string? id)
       (let (name (string->symbol id))
         (and (.slot? fields name) (.ref fields name)))))
-  ;; Core owns validation and diagnostic attribution for either input shape.
-  (if (and (object? declaration)
-           (or (object? config)
-               (yuanxu-module-interface? (agentic-ai-lab-module-interface-object module))))
-    (yuanxu-module-config-validation-receipts declaration field-ref config owner)
-    (yuanxu-module-options-validate
-      (lambda (id)
-        (alet (field (field-ref id))
-          (agentic-ai-lab-module-schema-from-spec owner id field)))
-      (agentic-ai-lab-module-option-configs module))))
+  ;; Core owns POO Record validation and diagnostic attribution.
+  (yuanxu-module-config-validation-receipts declaration field-ref config owner))
 
 ;;; Boundary: module validation stays recursive over inline import profiles.
 (def (agentic-ai-lab-module-validation-receipts (module :~ object?)) => :list

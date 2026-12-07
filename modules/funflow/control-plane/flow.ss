@@ -382,7 +382,7 @@
 ;;; - Runner behavior stays behind the selected descriptor's planner policy.
 ;;; Extension contract:
 ;;; - New flow kinds register descriptors instead of changing this dispatch shape.
-;;; - Structural predicates keep legacy task/branch/sequential flows stable.
+;;; - Structural predicates keep core task/branch/sequential flows stable.
 (def (flow-declaration-descriptor-in (registry :~ flow-declaration-registry?) (flow :~ flow?))
   (cond
    ((flow-empty? flow) (flow-declaration-for-kind-in registry 'empty))

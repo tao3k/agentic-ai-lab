@@ -10,7 +10,7 @@
   ;; Supplied upstream as a runtime Nix Source, never a per-provider registry.
   source: #f
   ;; A maintained final-package flake names its demand input here. Without one,
-  ;; legacy expressions/functions retain their existing argument boundary.
+  ;; direct argument passing retains its existing boundary.
   selection-input: #f
   ;; Declared but inactive recipes do not demand packages. Build derives its
   ;; demand from this tree rather than maintaining a second configuration.

@@ -27,7 +27,6 @@
 (export agentic-ai-lab-module-role
         agentic-ai-lab-module-descriptor-prototype
         make-agentic-ai-lab-module-descriptor/full
-        make-agentic-ai-lab-module-descriptor/extended
         make-agentic-ai-lab-module-descriptor
         make-empty-agentic-ai-lab-module-descriptor
         agentic-ai-lab-module
@@ -124,7 +123,6 @@
       (module-imports : :list)
       task-registry
       flow-registry
-      (option-values : :list)
       interface
       schemas
       config
@@ -139,76 +137,45 @@
       (phase-files : :list)
       (hooks : :list))
   ;; Shorthand captures constructor values before lexical slot bindings. Only
-  ;; options is computed: Interface-backed descriptors have one config authority.
+  ;; options is computed: POO config is the sole option authority.
   (let ((name module-name)
         (module-kind agentic-ai-lab-modules-kind)
         (imports module-imports)
         (responsibility (list 'agentic-ai-lab-module module-name)))
     (.o inherit: (list agentic-ai-lab-module-descriptor-prototype)
-        bind: (config interface) bind-these: #f
+        bind: (config) bind-these: #f
         (name) (module-kind) (group) (interface) (imports)
         (extensions) (scripts) (flags) (features) (depth)
         (phase-files) (hooks) (task-registry) (flow-registry)
-        (options (if (object? interface)
-                   (yuanxu-module-object->alist config)
-                   option-values))
+        (options (yuanxu-module-object->alist config))
         (config) (schemas) (metadata) (source-ref) (responsibility))))
 
-;;; Boundary: extended constructor keeps Marlin migration call sites stable.
-(def (make-agentic-ai-lab-module-descriptor/extended
+;;; Sparse constructor lowers optional alist/POO option rows into the unified
+;;; POO config slot so every descriptor shares one config authority.
+(def (make-agentic-ai-lab-module-descriptor
       module-name
       (module-imports : :list)
       task-registry
       flow-registry
-      (options : :list)
-      interface
-      schemas
-      config
-      (extensions : :list)
-      (scripts : :list)
-      (metadata : :list)
-      source-ref)
+      options)
   (make-agentic-ai-lab-module-descriptor/full
    module-name
    module-imports
    task-registry
    flow-registry
-   options
-   interface
-   schemas
-   config
-   extensions
-   scripts
-   metadata
-   source-ref
+   #f
+   (Record)
+   (if (object? options) options (object<-alist options))
+   '()
+   '()
+   '()
+   #f
    agentic-ai-lab-brand-group
    '()
    '()
    (cons 0 0)
    '()
    '()))
-
-;;; Sparse constructors keep older tests and module rows from repeating the
-;;; empty interface/schema/script defaults owned by the extended constructor.
-(def (make-agentic-ai-lab-module-descriptor
-      module-name
-      (module-imports : :list)
-      task-registry
-      flow-registry
-      (options : :list))
-  (make-agentic-ai-lab-module-descriptor/extended
-   module-name
-   module-imports
-   task-registry
-   flow-registry
-   options
-   #f
-   (Record)
-   (.o)
-   '()
-   '()
-   '()
-   #f))
 
 (def (make-empty-agentic-ai-lab-module-descriptor
       module-name
@@ -274,7 +241,6 @@
      module-imports
      (make-task-family-registry module-id-value '())
      (make-flow-declaration-registry module-id-value '())
-     '() ;; options is a demand-driven projection of the final config
      interface
      (yuanxu-module-interface-schemas interface)
      config-values
@@ -295,13 +261,11 @@
 (def (agentic-ai-lab-module-config? value) => :boolean
   (agentic-ai-lab-module-descriptor? value))
 
-;; Interface-backed config is authoritative. Inventory never materializes its
-;; values; malformed config is diagnosed separately. Legacy rows keep duplicates.
+;; POO config is authoritative. Inventory never materializes its values;
+;; malformed non-object config is diagnosed separately by validation receipts.
 (def (agentic-ai-lab-module-option-names module)
-  (if (object? (agentic-ai-lab-module-interface-object module))
-    (let (config (agentic-ai-lab-module-config module))
-      (if (object? config) (.all-slots config) '()))
-    (map car (agentic-ai-lab-module-options module))))
+  (let (config (agentic-ai-lab-module-config module))
+    (if (object? config) (.all-slots config) '())))
 
 ;;; Boundary:
 ;;; - defagentic-ai-lab-module is constructor sugar around POO descriptor values.
