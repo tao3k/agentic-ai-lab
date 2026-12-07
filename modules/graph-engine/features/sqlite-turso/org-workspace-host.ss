@@ -14,6 +14,7 @@
         "org-workspace-observation-rpc.ss"
         "org-workspace-hypothesis-rpc.ss"
         "org-workspace-fork-rpc.ss"
+        "org-workspace-cursor-rpc.ss"
         "org-workspace-rpc.ss")
 
 (export make-org-workspace-session-cache
@@ -69,6 +70,8 @@
         bounded-decision-tree-plan->json-table
         workspace-adjudicate-observation-conflict-from-json
         workspace-plan-discriminator-tree-from-json
+        decision-tree-cursor-result->json-table
+        workspace-advance-discriminator-tree-from-json
         dispatch-workspace-hypothesis-rpc-command
         org-workspace-host-command
         org-workspace-host-handle-json-request

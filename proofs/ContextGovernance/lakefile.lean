@@ -54,5 +54,6 @@ lean_lib ContextGovernanceChain where
     `«80-discriminator-observation-ingestion-reseal-and-convergence-soundness»,
     `«81-counterfactual-discriminator-fork-and-concurrent-observation-conflict-soundness»,
     `«82-bounded-decision-tree-and-conflict-adjudication-soundness»,
+    `«83-decision-tree-cursor-advancement-and-bitemporal-replan-soundness»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]

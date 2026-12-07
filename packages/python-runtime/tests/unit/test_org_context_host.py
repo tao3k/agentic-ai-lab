@@ -3070,6 +3070,326 @@ def test_stage23_bounded_decision_tree_and_conflict_adjudication(
         assert pkt_post.action_authorized is False
 
 
+def test_stage24_decision_tree_cursor_and_bitemporal_replan(
+    tmp_path: Path,
+) -> None:
+    """Stage 24 / Lean 4 Slice 83 end-to-end Python -> Scheme -> SQLite WAL:
+    O(depth) fast-path cursor advancement (on-track -> converged with zero
+    execution authority), fail-closed re-planning on bitemporal lineage drift /
+    unexpected outcome / stale plan digest / unresolved conflict, tampered
+    destructive node rejection, zero WAL mutation, and Zone-1 zero-drift.
+    """
+    ws = tmp_path / "stage24_ws"
+    ws.mkdir(parents=True)
+    (ws / "root.org").write_text(INDEPENDENT_NOTE_ORG, encoding="utf-8")
+    db_path = tmp_path / "stage24_journal.sqlite"
+
+    ev_nodes = (
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-1", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-2", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-3", strong=True, fresh=True),
+    )
+    seals = (
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-1",
+            subject_identity="ev-1",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-2",
+            subject_identity="ev-2",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-3",
+            subject_identity="ev-3",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+    )
+    hyps = (
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-1",
+            claim="Spoofed proxy JWT",
+            supporting_evidence_ids=("ev-1",),
+            missing_claim_count=1,
+            model_fit_score=99,
+        ),
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-2",
+            claim="Stale JWKS key rotation",
+            supporting_evidence_ids=("ev-2",),
+            missing_claim_count=7,
+            model_fit_score=12,
+        ),
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-3",
+            claim="Connection pool saturation",
+            supporting_evidence_ids=("ev-3",),
+            missing_claim_count=3,
+            model_fit_score=45,
+        ),
+    )
+    branches = (
+        OrgHypothesisBranchSpec(
+            branch_id="br-1-tls",
+            question="Check TLS SNI / proxy hop header",
+            proposer="investigator",
+            branch_kind="read-discriminator",
+            evidence_refs=("ev-1",),
+            predicted_observations={
+                "hyp-1": "proxy-hop",
+                "hyp-2": "proxy-hop",
+                "hyp-3": "direct-db",
+            },
+            cell_impacts={
+                "hyp-1": "benign-observation",
+                "hyp-2": "benign-observation",
+                "hyp-3": "benign-observation",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-2-jwks",
+            question="Verify JWKS kid cache digest",
+            proposer="investigator",
+            branch_kind="read-discriminator",
+            evidence_refs=("ev-2",),
+            predicted_observations={
+                "hyp-1": "kid-forged",
+                "hyp-2": "kid-rotated",
+                "hyp-3": "kid-rotated",
+            },
+            cell_impacts={
+                "hyp-1": "benign-observation",
+                "hyp-2": "benign-observation",
+                "hyp-3": "benign-observation",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-destr-flush",
+            question="Force flush auth keys",
+            proposer="agent",
+            branch_kind="destructive-remediation",
+            evidence_refs=("ev-1",),
+            predicted_observations={
+                "hyp-1": "s1",
+                "hyp-2": "s2",
+                "hyp-3": "s3",
+            },
+            cell_impacts={
+                "hyp-1": "destructive-under-alternative",
+                "hyp-2": "destructive-under-alternative",
+                "hyp-3": "destructive-under-alternative",
+            },
+        ),
+    )
+    costs = {"br-1-tls": 1, "br-2-jwks": 2, "br-destr-flush": 1}
+    pol = OrgHypothesisMatrixPolicySpec(max_branches=8, claims_exhaustive=True)
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        gw = client.for_workspace(ws, db_path).graph_workspace("root.org")
+        # Turn 0: initial depth-2 read-discriminator decision tree plan
+        plan = gw.plan_discriminator_tree(
+            ev_nodes,
+            hyps,
+            branches,
+            max_depth=2,
+            query_valid_time=120,
+            query_knowledge_time=120,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        z1_live = plan.zone1_prefix_digest
+        assert z1_live.startswith("sha256:")
+        assert plan.tree_depth == 2
+        assert plan.recommended_first_branch_id == "br-1-tls"
+        assert plan.invalidated_evidence_ids == ()
+        assert plan.excluded_destructive_branch_ids == ("br-destr-flush",)
+        assert plan.wal_mutated is False
+
+        # Turn 1: record br-1-tls = proxy-hop -> fast-path on-track, depth 2 -> 1
+        rec1 = gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id="obs-py-1",
+                branch_id="br-1-tls",
+                evidence_id="ev-obs-py-1",
+                observed_value="proxy-hop",
+                proposer_role="observed-fact",
+                observed_valid_time=121,
+                observed_knowledge_time=121,
+                requested_strong_witness=True,
+            )
+        )
+        assert rec1.recorded is True
+
+        cur1 = gw.advance_discriminator_tree(
+            plan,
+            ev_nodes,
+            hyps,
+            branches,
+            query_valid_time=125,
+            query_knowledge_time=125,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert cur1.status == "on-track"
+        assert cur1.fast_path_hit is True
+        assert cur1.replan_executed is False
+        assert cur1.walked_step_count == 1
+        assert cur1.remaining_depth == 1
+        assert cur1.remaining_depth < cur1.prior_tree_depth
+        assert cur1.recommended_next_branch_id == "br-2-jwks"
+        assert cur1.remaining_surviving_hypothesis_ids == ("hyp-1", "hyp-2")
+        assert cur1.zone1_prefix_digest == z1_live
+        assert cur1.wal_mutated is False
+        assert cur1.action_authorized is False
+        assert cur1.destructive_auto_authorized is False
+        assert cur1.all_nodes_read_discriminators is True
+
+        # Fail-closed replan A: bitemporal lineage drift reopening ev-1
+        cur_drift = gw.advance_discriminator_tree(
+            plan,
+            ev_nodes,
+            hyps,
+            branches,
+            extra_mutations=(
+                OrgBitemporalMutation(
+                    id="mut-py-reopen-ev1",
+                    subject="ev-1",
+                    valid_time=95,
+                    knowledge_time=115,
+                ),
+            ),
+            query_valid_time=125,
+            query_knowledge_time=125,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert cur_drift.status == "replan-required"
+        assert "bitemporal-lineage-drift" in cur_drift.replan_reasons
+        assert cur_drift.fast_path_hit is False
+        assert cur_drift.replan_executed is True
+        assert cur_drift.live_invalidated_evidence_ids == ("ev-1",)
+        assert cur_drift.replanned_plan is not None
+        assert cur_drift.replanned_plan.all_nodes_read_discriminators is True
+        assert cur_drift.zone1_prefix_digest == z1_live
+        assert cur_drift.wal_mutated is False
+
+        # Fail-closed replan B: unexpected inline outcome on br-2-jwks
+        cur_unexp = gw.advance_discriminator_tree(
+            plan,
+            ev_nodes,
+            hyps,
+            branches,
+            observations=(
+                OrgDiscriminatorObservationSpec(
+                    observation_id="obs-py-unexp",
+                    branch_id="br-2-jwks",
+                    evidence_id="ev-obs-py-unexp",
+                    observed_value="unmodeled-anomaly",
+                    proposer_role="observed-fact",
+                    observed_valid_time=122,
+                    observed_knowledge_time=122,
+                    requested_strong_witness=True,
+                ),
+            ),
+            query_valid_time=125,
+            query_knowledge_time=125,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert cur_unexp.status == "replan-required"
+        assert "unexpected-outcome" in cur_unexp.replan_reasons
+        assert cur_unexp.replan_executed is True
+
+        # Fail-closed replan C: stale plan digest
+        cur_stale = gw.advance_discriminator_tree(
+            plan,
+            ev_nodes,
+            hyps,
+            branches,
+            expected_prior_plan_digest="sha256:stale-plan-digest",
+            query_valid_time=125,
+            query_knowledge_time=125,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert cur_stale.status == "replan-required"
+        assert "stale-plan-digest" in cur_stale.replan_reasons
+        assert cur_stale.replan_executed is True
+
+        # Fail-closed rejection D: tampered destructive node inside prior_plan
+        with pytest.raises(GraphEngineError, match="org-context-decision-tree-cursor-rejected"):
+            gw.advance_discriminator_tree(
+                {
+                    "root_node": {
+                        "node_kind": "branch",
+                        "branch_id": "br-destr-flush",
+                        "branch_kind": "destructive-remediation",
+                        "depth": 1,
+                        "children": [],
+                    },
+                    "semantic_digest": "sha256:tampered",
+                },
+                ev_nodes,
+                hyps,
+                branches,
+                query_valid_time=125,
+                query_knowledge_time=125,
+                evidence_seals=seals,
+                policy=pol,
+                branch_costs=costs,
+            )
+
+        # Turn 2: record br-2-jwks = kid-forged -> fast-path converged to unique hyp-1 (STILL non-authoritative!)
+        rec2 = gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id="obs-py-2",
+                branch_id="br-2-jwks",
+                evidence_id="ev-obs-py-2",
+                observed_value="kid-forged",
+                proposer_role="observed-fact",
+                observed_valid_time=122,
+                observed_knowledge_time=122,
+                requested_strong_witness=True,
+            )
+        )
+        assert rec2.recorded is True
+
+        cur2 = gw.advance_discriminator_tree(
+            plan,
+            ev_nodes,
+            hyps,
+            branches,
+            query_valid_time=125,
+            query_knowledge_time=125,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert cur2.status == "converged"
+        assert cur2.fast_path_hit is True
+        assert cur2.replan_executed is False
+        assert cur2.walked_step_count == 2
+        assert cur2.remaining_depth == 0
+        assert cur2.recommended_next_branch_id == ""
+        assert cur2.remaining_surviving_hypothesis_ids == ("hyp-1",)
+        assert cur2.remaining_surviving_count == 1
+        assert cur2.zone1_prefix_digest == z1_live
+        assert cur2.wal_mutated is False
+        assert cur2.action_authorized is False
+        assert cur2.destructive_auto_authorized is False
+        assert cur2.tool_execution_granted is False
+
+
+
 
 
 

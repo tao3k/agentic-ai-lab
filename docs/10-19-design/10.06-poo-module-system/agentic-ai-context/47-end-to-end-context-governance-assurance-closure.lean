@@ -43,6 +43,7 @@ import «79-two-zone-hypothesis-turn-packet-and-l3-escalation-soundness»
 import «80-discriminator-observation-ingestion-reseal-and-convergence-soundness»
 import «81-counterfactual-discriminator-fork-and-concurrent-observation-conflict-soundness»
 import «82-bounded-decision-tree-and-conflict-adjudication-soundness»
+import «83-decision-tree-cursor-advancement-and-bitemporal-replan-soundness»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -879,5 +880,78 @@ theorem slice82_bounded_decision_tree_and_conflict_adjudication_closure
      hPlanNonAuth, hPlanNoAct, hRaw, hAdjNonAuth, hAdjNoAct⟩
   exact ⟨hAllRead, hDepthReq, hDepthCap, hWal, hSnap, hScope, hZ1, hLen, hNoCol, hHeur,
          hPlanNonAuth, hPlanNoAct, hRaw, hAdjNonAuth, hAdjNoAct, assurance_carries_zero_authority⟩
+
+/-- Stage 24 / Slice 83 Capstone Closure:
+    Converges adaptive bounded-horizon read-discriminator decision-tree cursor
+    advancement (`O(depth)` fast-path subtree walk with strict depth decrease),
+    fail-closed re-planning on unexpected outcome / unresolved conflict /
+    bitemporal lineage drift / stale plan digest, zero WAL mutation, Zone-1
+    KV-prefix zero-drift, 1-to-1 competing hypothesis preservation, heuristic
+    invariance, and unconditional zero execution authority (even when converged
+    to a single surviving hypothesis) into the end-to-end governance closure. -/
+theorem slice83_decision_tree_cursor_and_bitemporal_replan_closure
+    {BId HId EId QId Obs SId MId : Type}
+    [DecidableEq BId] [DecidableEq EId] [DecidableEq HId] [DecidableEq Obs] [DecidableEq SId]
+    (basePacket : ConsumerLocalImportedAttestationAndTurnPacket.TwoZoneTurnPacket)
+    (renderZone2 :
+      List (TwoZoneHypothesisTurnPacketAndL3Escalation.Zone2HypothesisCard HId EId QId) →
+      List (JournalProjectedHypothesisClosureAndDiscriminator.ReadDiscriminatorCandidate BId) →
+      String)
+    (baseWalSnapshot : TransitiveBitemporalCascadeAndCounterfactualFork.WorkspaceTemporalSnapshot)
+    (forkName : String)
+    (sealOf : EId → JournalProjectedHypothesisClosureAndDiscriminator.EvidenceSeal EId SId)
+    (query : JournalProjectedHypothesisClosureAndDiscriminator.BitemporalCoord)
+    (mutsBefore mutsPrior mutsLive :
+      List (JournalProjectedHypothesisClosureAndDiscriminator.JournalMutation SId MId))
+    (nodes : List (CompetingHypothesesBranchMatrixAndLineage.EvidenceNode EId))
+    (fuel : Nat)
+    (claimsExhaustive : Bool)
+    (costOf pairCountOf : BId → Nat)
+    (drillDownIdsBefore drillDownIdsLive : List HId)
+    (requestedDepth : Nat)
+    (newMissing newFit : HId → Nat)
+    (branches : List (CompetingHypothesesBranchMatrixAndLineage.BoundedBranchProposal BId HId EId Obs))
+    (hypotheses : List (CompetingHypothesesBranchMatrixAndLineage.CompetingHypothesis HId EId QId))
+    (admittedSteps : List (BId × Obs))
+    (hasUnresolvedConflict stalePlanDigest : Bool) :
+    let pktBefore := TwoZoneHypothesisTurnPacketAndL3Escalation.buildTwoZoneHypothesisTurnPacket
+      basePacket renderZone2 sealOf query mutsBefore nodes fuel claimsExhaustive
+      costOf pairCountOf drillDownIdsBefore branches hypotheses
+    let cur := DecisionTreeCursorAdvancementAndBitemporalReplan.buildAdaptiveDecisionTreeCursor
+      basePacket renderZone2 baseWalSnapshot forkName sealOf query mutsPrior mutsLive nodes fuel
+      claimsExhaustive costOf pairCountOf drillDownIdsLive requestedDepth branches hypotheses
+      admittedSteps hasUnresolvedConflict stalePlanDigest
+    BoundedDecisionTreeAndConflictAdjudication.treeAllReadDiscriminatorsB cur.activeTree = true ∧
+    BoundedDecisionTreeAndConflictAdjudication.treeDepth cur.activeTree ≤ requestedDepth ∧
+    BoundedDecisionTreeAndConflictAdjudication.treeDepth cur.activeTree ≤
+      BoundedDecisionTreeAndConflictAdjudication.maxDecisionTreeDepth ∧
+    (cur.fastPathHit = true → 0 < cur.walkedStepCount →
+      BoundedDecisionTreeAndConflictAdjudication.treeDepth cur.activeTree <
+      BoundedDecisionTreeAndConflictAdjudication.treeDepth cur.priorTree) ∧
+    cur.walMutated = false ∧
+    cur.baseWalSnapshot = baseWalSnapshot ∧
+    cur.scope = TransitiveBitemporalCascadeAndCounterfactualFork.ReplayScope.hypothetical forkName ∧
+    pktBefore.zone1PrefixText = cur.previewPacket.zone1PrefixText ∧
+    cur.previewPacket.hypothesisCards.length = hypotheses.length ∧
+    cur.previewPacket.favoredPathCollapsed = false ∧
+    DecisionTreeCursorAdvancementAndBitemporalReplan.buildAdaptiveDecisionTreeCursor
+      basePacket renderZone2 baseWalSnapshot forkName sealOf query mutsPrior mutsLive nodes fuel
+      claimsExhaustive costOf pairCountOf drillDownIdsLive requestedDepth branches
+      (hypotheses.map (CompetingHypothesesBranchMatrixAndLineage.perturbHeuristics newMissing newFit))
+      admittedSteps hasUnresolvedConflict stalePlanDigest = cur ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative cur.authority ∧
+    cur.actionAuthorized = false ∧
+    cur.destructiveAutoAuthorized = false ∧
+    (ContextGovernanceBoundary.GovernanceExecutionAuthority → False) := by
+  intro pktBefore cur
+  rcases DecisionTreeCursorAdvancementAndBitemporalReplan.decision_tree_cursor_and_bitemporal_replan_soundness
+      basePacket renderZone2 baseWalSnapshot forkName sealOf query mutsBefore mutsPrior mutsLive
+      nodes fuel claimsExhaustive costOf pairCountOf drillDownIdsBefore drillDownIdsLive
+      requestedDepth newMissing newFit branches hypotheses admittedSteps
+      hasUnresolvedConflict stalePlanDigest with
+    ⟨hAllRead, hDepthReq, hDepthCap, hStrict, hWal, hSnap, hScope, hZ1, hLen, hNoCol,
+     hHeur, hNonAuth, hNoAct, hNoDestr⟩
+  exact ⟨hAllRead, hDepthReq, hDepthCap, hStrict, hWal, hSnap, hScope, hZ1, hLen, hNoCol,
+         hHeur, hNonAuth, hNoAct, hNoDestr, assurance_carries_zero_authority⟩
 
 end EndToEndContextGovernanceClosure

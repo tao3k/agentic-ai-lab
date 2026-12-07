@@ -6,7 +6,8 @@
         "types.ss" "objects.ss" "func.ss" "config.ss"
         "evidence-chain-frontier.ss" "hypothesis-branch-matrix.ss"
         "hypothesis-journal-projection.ss" "hypothesis-observation-reseal.ss"
-        "hypothesis-counterfactual-fork.ss" "hypothesis-decision-tree.ss")
+        "hypothesis-counterfactual-fork.ss" "hypothesis-decision-tree.ss"
+        "hypothesis-tree-cursor.ss")
 (export EvidenceAssessment
         (import: "types.ss")
         (import: "objects.ss")
@@ -17,7 +18,8 @@
         (import: "hypothesis-journal-projection.ss")
         (import: "hypothesis-observation-reseal.ss")
         (import: "hypothesis-counterfactual-fork.ss")
-        (import: "hypothesis-decision-tree.ss"))
+        (import: "hypothesis-decision-tree.ss")
+        (import: "hypothesis-tree-cursor.ss"))
 
 (.def EvidenceAssessment
   identity: 'evidence-assessment

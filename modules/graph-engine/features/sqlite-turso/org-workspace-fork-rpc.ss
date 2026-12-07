@@ -29,6 +29,8 @@
                  make-conflict-adjudication
                  reconcile-observations-with-adjudications
                  plan-bounded-read-discriminator-tree)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-tree-cursor
+                 compute-evidence-lineage-invalidated-ids)
         (only-in "../../org-context-session.ss"
                  org-context-session->turn-packet)
         "adapter.ss"
@@ -40,7 +42,9 @@
 (export concurrent-reconciliation-report->json-table
         counterfactual-discriminator-fork->json-table
         workspace-counterfactual-discriminator-fork-from-json
+        decode-json-conflict-adjudication
         adjudicated-reconciliation-report->json-table
+        decision-tree-node->json-table
         bounded-decision-tree-plan->json-table
         workspace-adjudicate-observation-conflict-from-json
         workspace-plan-discriminator-tree-from-json
@@ -556,13 +560,24 @@
               (.ref bpkt 'zone1-prefix-digest))
             ""))
          (ptbl (bounded-decision-tree-plan->json-table plan)))
-    (hash-put! ptbl "ok" #t)
-    (hash-put! ptbl "command" "workspace-plan-discriminator-tree")
-    (hash-put! ptbl "query_valid_time" qvt)
-    (hash-put! ptbl "query_knowledge_time" qkt)
-    (hash-put! ptbl "query_clock_domain" qdom)
-    (hash-put! ptbl "zone1_prefix_digest" zone1-digest)
-    (values plan ptbl (encode-host-json ptbl))))
+    (let-values (((inv-ids inv-sig)
+                  (compute-evidence-lineage-invalidated-ids
+                   nodes
+                   all-muts
+                   qvt
+                   qkt
+                   evidence-seals: seals
+                   reseals: (.ref (.ref plan 'adjudicated-reconciliation-report) 'merged-reseals)
+                   query-clock-domain: qdom)))
+      (hash-put! ptbl "ok" #t)
+      (hash-put! ptbl "command" "workspace-plan-discriminator-tree")
+      (hash-put! ptbl "query_valid_time" qvt)
+      (hash-put! ptbl "query_knowledge_time" qkt)
+      (hash-put! ptbl "query_clock_domain" qdom)
+      (hash-put! ptbl "invalidated_evidence_ids" inv-ids)
+      (hash-put! ptbl "lineage_signature_digest" inv-sig)
+      (hash-put! ptbl "zone1_prefix_digest" zone1-digest)
+      (values plan ptbl (encode-host-json ptbl)))))
 
 ;;; Unified hypothesis / observation / counterfactual-fork / decision-tree /
 ;;; conflict-adjudication RPC dispatcher invoked from `org-workspace-rpc.ss`

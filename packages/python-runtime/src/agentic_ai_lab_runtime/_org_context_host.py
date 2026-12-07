@@ -1469,6 +1469,12 @@ class OrgDecisionTreeChild:
     predicted_outcome: str
     subtree: OrgDecisionTreeNode
 
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "predicted_outcome": self.predicted_outcome,
+            "subtree": self.subtree.to_wire_dict(),
+        }
+
 
 @dataclass(frozen=True, slots=True)
 class OrgDecisionTreeNode:
@@ -1486,6 +1492,22 @@ class OrgDecisionTreeNode:
     best_case_remaining_surviving: int
     worst_case_total_cost: int
     children: tuple[OrgDecisionTreeChild, ...]
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "node_kind": self.node_kind,
+            "branch_id": self.branch_id,
+            "branch_kind": self.branch_kind,
+            "step_cost": self.step_cost,
+            "cumulative_cost": self.cumulative_cost,
+            "depth": self.depth,
+            "remaining_surviving_count": self.remaining_surviving_count,
+            "surviving_hypothesis_ids": list(self.surviving_hypothesis_ids),
+            "worst_case_remaining_surviving": self.worst_case_remaining_surviving,
+            "best_case_remaining_surviving": self.best_case_remaining_surviving,
+            "worst_case_total_cost": self.worst_case_total_cost,
+            "children": [c.to_wire_dict() for c in self.children],
+        }
 
 
 @dataclass(frozen=True, slots=True)
@@ -1515,10 +1537,96 @@ class OrgBoundedDecisionTreePlanResult:
     favored_path_collapsed: Literal[False] = False
     missing_claim_likelihood_inferred: Literal[False] = False
     semantic_digest: str = ""
+    invalidated_evidence_ids: tuple[str, ...] = ()
+    lineage_signature_digest: str = ""
     evidence_authenticated: Literal[False] = False
     attribution_established: Literal[False] = False
     tool_execution_granted: Literal[False] = False
     action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "replay_scope": self.replay_scope,
+            "wal_mutated": False,
+            "requested_max_depth": self.requested_max_depth,
+            "effective_max_depth": self.effective_max_depth,
+            "initial_surviving_hypothesis_ids": list(self.initial_surviving_hypothesis_ids),
+            "initial_surviving_count": self.initial_surviving_count,
+            "recommended_first_branch_id": self.recommended_first_branch_id,
+            "tree_depth": self.tree_depth,
+            "worst_case_remaining_surviving": self.worst_case_remaining_surviving,
+            "best_case_remaining_surviving": self.best_case_remaining_surviving,
+            "guaranteed_eliminated_count": self.guaranteed_eliminated_count,
+            "worst_case_total_cost": self.worst_case_total_cost,
+            "all_nodes_read_discriminators": True,
+            "excluded_destructive_branch_ids": list(self.excluded_destructive_branch_ids),
+            "root_node": self.root_node.to_wire_dict(),
+            "adjudicated_reconciliation": {
+                "admitted_observation_ids": list(
+                    self.adjudicated_reconciliation.admitted_observation_ids
+                ),
+            },
+            "invalidated_evidence_ids": list(self.invalidated_evidence_ids),
+            "lineage_signature_digest": self.lineage_signature_digest,
+            "semantic_digest": self.semantic_digest,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgDecisionTreeCursorStep:
+    """One fast-path edge walked down a cached read-discriminator decision tree (Slice 83)."""
+
+    step_index: int
+    branch_id: str
+    observation_id: str
+    observed_value: str
+    matched_outcome: str
+    remaining_depth_after: int
+    remaining_surviving_count_after: int
+
+
+@dataclass(frozen=True, slots=True)
+class OrgDecisionTreeCursorResult:
+    """Read-only adaptive decision-tree cursor advancement & fail-closed replan result (Slice 83)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    query_valid_time: int
+    query_knowledge_time: int
+    query_clock_domain: str
+    zone1_prefix_digest: str
+    status: Literal["on-track", "converged", "replan-required"]
+    replan_reasons: tuple[str, ...]
+    fast_path_hit: bool
+    replan_executed: bool
+    prior_plan_digest: str
+    prior_lineage_signature_digest: str
+    live_lineage_signature_digest: str
+    prior_invalidated_evidence_ids: tuple[str, ...]
+    live_invalidated_evidence_ids: tuple[str, ...]
+    walked_steps: tuple[OrgDecisionTreeCursorStep, ...]
+    walked_step_count: int
+    prior_tree_depth: int
+    active_node: OrgDecisionTreeNode
+    remaining_depth: int
+    recommended_next_branch_id: str
+    remaining_surviving_hypothesis_ids: tuple[str, ...]
+    remaining_surviving_count: int
+    worst_case_remaining_surviving: int
+    best_case_remaining_surviving: int
+    worst_case_total_cost: int
+    all_nodes_read_discriminators: Literal[True]
+    excluded_destructive_branch_ids: tuple[str, ...]
+    replanned_plan: OrgBoundedDecisionTreePlanResult | None
+    adjudicated_reconciliation: OrgAdjudicatedReconciliationReport
+    favored_path_collapsed: Literal[False] = False
+    semantic_digest: str = ""
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    destructive_auto_authorized: Literal[False] = False
     runtime_executed: Literal[False] = False
 
 
@@ -3705,10 +3813,249 @@ class OrgWorkspaceClient:
             favored_path_collapsed=False,
             missing_claim_likelihood_inferred=False,
             semantic_digest=str(payload["semantic_digest"]),
+            invalidated_evidence_ids=tuple(
+                str(x) for x in (payload.get("invalidated_evidence_ids") or ())
+            ),
+            lineage_signature_digest=str(payload.get("lineage_signature_digest", "")),
             evidence_authenticated=False,
             attribution_established=False,
             tool_execution_granted=False,
             action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def _decode_embedded_decision_tree_plan(
+        self,
+        raw: Mapping[str, Any],
+        *,
+        query_valid_time: int,
+        query_knowledge_time: int,
+        query_clock_domain: str,
+        zone1_prefix_digest: str,
+    ) -> OrgBoundedDecisionTreePlanResult:
+        if raw.get("replay_scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-replanned-tree-invalid-scope:{raw.get('replay_scope')!r}"
+            )
+        if bool(raw.get("wal_mutated", True)):
+            raise GraphEngineError("wire-replanned-tree-wal-mutation-violation")
+        if not bool(raw.get("all_nodes_read_discriminators", False)):
+            raise GraphEngineError("wire-replanned-tree-destructive-branch-leak")
+        return OrgBoundedDecisionTreePlanResult(
+            replay_scope="hypothetical",
+            wal_mutated=False,
+            query_valid_time=int(raw.get("query_valid_time", query_valid_time)),
+            query_knowledge_time=int(raw.get("query_knowledge_time", query_knowledge_time)),
+            query_clock_domain=str(raw.get("query_clock_domain", query_clock_domain)),
+            zone1_prefix_digest=str(raw.get("zone1_prefix_digest", zone1_prefix_digest)),
+            requested_max_depth=int(raw["requested_max_depth"]),
+            effective_max_depth=int(raw["effective_max_depth"]),
+            initial_surviving_hypothesis_ids=tuple(
+                str(x) for x in (raw.get("initial_surviving_hypothesis_ids") or ())
+            ),
+            initial_surviving_count=int(raw["initial_surviving_count"]),
+            recommended_first_branch_id=str(raw.get("recommended_first_branch_id", "")),
+            tree_depth=int(raw["tree_depth"]),
+            worst_case_remaining_surviving=int(raw["worst_case_remaining_surviving"]),
+            best_case_remaining_surviving=int(raw["best_case_remaining_surviving"]),
+            guaranteed_eliminated_count=int(raw["guaranteed_eliminated_count"]),
+            worst_case_total_cost=int(raw["worst_case_total_cost"]),
+            all_nodes_read_discriminators=True,
+            excluded_destructive_branch_ids=tuple(
+                str(x) for x in (raw.get("excluded_destructive_branch_ids") or ())
+            ),
+            root_node=self._decode_decision_tree_node(raw["root_node"]),
+            adjudicated_reconciliation=self._decode_adjudicated_reconciliation(
+                raw["adjudicated_reconciliation"]
+            ),
+            favored_path_collapsed=False,
+            missing_claim_likelihood_inferred=False,
+            semantic_digest=str(raw["semantic_digest"]),
+            invalidated_evidence_ids=tuple(
+                str(x) for x in (raw.get("invalidated_evidence_ids") or ())
+            ),
+            lineage_signature_digest=str(raw.get("lineage_signature_digest", "")),
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_advance_discriminator_tree(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        prior_plan: OrgBoundedDecisionTreePlanResult | Mapping[str, Any],
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        baseline_observation_ids: Sequence[str] | None = None,
+        prior_invalidated_evidence_ids: Sequence[str] | None = None,
+        expected_prior_plan_digest: str | None = None,
+        max_depth: int | None = None,
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+    ) -> OrgDecisionTreeCursorResult:
+        """Read-only SQLite WAL adaptive decision-tree cursor advancement & fail-closed replanning (Slice 83)."""
+        prior_wire = (
+            prior_plan.to_wire_dict()
+            if isinstance(prior_plan, OrgBoundedDecisionTreePlanResult)
+            else dict(prior_plan)
+        )
+        req: dict[str, Any] = {
+            "command": "workspace-advance-discriminator-tree",
+            "workspace_root": str(Path(workspace_root).resolve()),
+            "entry_path": entry_rel_path,
+            "journal_db": str(Path(journal_db).resolve()),
+            "prior_plan": prior_wire,
+            "evidence_nodes": [n.to_wire_dict() for n in evidence_nodes],
+            "hypotheses": [h.to_wire_dict() for h in hypotheses],
+            "branches": [b.to_wire_dict() for b in branches],
+            "evidence_seals": [s.to_wire_dict() for s in evidence_seals],
+            "query_valid_time": int(query_valid_time),
+            "query_knowledge_time": int(query_knowledge_time),
+            "query_clock_domain": query_clock_domain,
+        }
+        if observations:
+            req["observations"] = [o.to_wire_dict() for o in observations]
+        if evidence_reseals:
+            req["evidence_reseals"] = [r.to_wire_dict() for r in evidence_reseals]
+        if adjudications:
+            req["adjudications"] = [a.to_wire_dict() for a in adjudications]
+        if baseline_observation_ids is not None:
+            req["baseline_observation_ids"] = [str(x) for x in baseline_observation_ids]
+        if prior_invalidated_evidence_ids is not None:
+            req["prior_invalidated_evidence_ids"] = [str(x) for x in prior_invalidated_evidence_ids]
+        if expected_prior_plan_digest is not None:
+            req["expected_prior_plan_digest"] = str(expected_prior_plan_digest)
+        if max_depth is not None:
+            req["max_depth"] = int(max_depth)
+        if policy is not None:
+            req["policy"] = policy.to_wire_dict()
+        if branch_costs:
+            req["branch_costs"] = {str(k): int(v) for k, v in branch_costs.items()}
+        if extra_mutations:
+            req["extra_mutations"] = [m.to_wire_dict() for m in extra_mutations]
+
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-decision-tree-cursor-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-decision-tree-cursor-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-decision-tree-cursor-wal-mutation-violation")
+        if not bool(payload.get("all_nodes_read_discriminators", False)):
+            raise GraphEngineError("wire-decision-tree-cursor-destructive-branch-leak")
+        for forbidden_flag in (
+            "favored_path_collapsed",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "destructive_auto_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-decision-tree-cursor-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in ("on-track", "converged", "replan-required"):
+            raise GraphEngineError(f"wire-decision-tree-cursor-invalid-status:{status_str!r}")
+        qvt = int(payload["query_valid_time"])
+        qkt = int(payload["query_knowledge_time"])
+        qdom = str(payload["query_clock_domain"])
+        z1 = str(payload.get("zone1_prefix_digest", ""))
+        active_node = self._decode_decision_tree_node(payload["active_node"])
+        adj_rep = self._decode_adjudicated_reconciliation(
+            payload["adjudicated_reconciliation"]
+        )
+        raw_replanned = payload.get("replanned_plan")
+        replanned_plan = (
+            self._decode_embedded_decision_tree_plan(
+                raw_replanned,
+                query_valid_time=qvt,
+                query_knowledge_time=qkt,
+                query_clock_domain=qdom,
+                zone1_prefix_digest=z1,
+            )
+            if isinstance(raw_replanned, Mapping)
+            else None
+        )
+        steps = tuple(
+            OrgDecisionTreeCursorStep(
+                step_index=int(st["step_index"]),
+                branch_id=str(st["branch_id"]),
+                observation_id=str(st["observation_id"]),
+                observed_value=str(st["observed_value"]),
+                matched_outcome=str(st["matched_outcome"]),
+                remaining_depth_after=int(st["remaining_depth_after"]),
+                remaining_surviving_count_after=int(st["remaining_surviving_count_after"]),
+            )
+            for st in (payload.get("walked_steps") or ())
+        )
+        return OrgDecisionTreeCursorResult(
+            scope="hypothetical",
+            wal_mutated=False,
+            query_valid_time=qvt,
+            query_knowledge_time=qkt,
+            query_clock_domain=qdom,
+            zone1_prefix_digest=z1,
+            status=status_str,  # type: ignore[arg-type]
+            replan_reasons=tuple(str(x) for x in (payload.get("replan_reasons") or ())),
+            fast_path_hit=bool(payload["fast_path_hit"]),
+            replan_executed=bool(payload["replan_executed"]),
+            prior_plan_digest=str(payload["prior_plan_digest"]),
+            prior_lineage_signature_digest=str(payload["prior_lineage_signature_digest"]),
+            live_lineage_signature_digest=str(payload["live_lineage_signature_digest"]),
+            prior_invalidated_evidence_ids=tuple(
+                str(x) for x in (payload.get("prior_invalidated_evidence_ids") or ())
+            ),
+            live_invalidated_evidence_ids=tuple(
+                str(x) for x in (payload.get("live_invalidated_evidence_ids") or ())
+            ),
+            walked_steps=steps,
+            walked_step_count=int(payload["walked_step_count"]),
+            prior_tree_depth=int(payload["prior_tree_depth"]),
+            active_node=active_node,
+            remaining_depth=int(payload["remaining_depth"]),
+            recommended_next_branch_id=str(payload.get("recommended_next_branch_id", "")),
+            remaining_surviving_hypothesis_ids=tuple(
+                str(x) for x in (payload.get("remaining_surviving_hypothesis_ids") or ())
+            ),
+            remaining_surviving_count=int(payload["remaining_surviving_count"]),
+            worst_case_remaining_surviving=int(payload["worst_case_remaining_surviving"]),
+            best_case_remaining_surviving=int(payload["best_case_remaining_surviving"]),
+            worst_case_total_cost=int(payload["worst_case_total_cost"]),
+            all_nodes_read_discriminators=True,
+            excluded_destructive_branch_ids=tuple(
+                str(x) for x in (payload.get("excluded_destructive_branch_ids") or ())
+            ),
+            replanned_plan=replanned_plan,
+            adjudicated_reconciliation=adj_rep,
+            favored_path_collapsed=False,
+            semantic_digest=str(payload["semantic_digest"]),
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            destructive_auto_authorized=False,
             runtime_executed=False,
         )
 
@@ -4300,6 +4647,54 @@ class OrgBoundWorkspaceHandle:
             observations=observations,
             evidence_reseals=evidence_reseals,
             adjudications=adjudications,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            evidence_seals=evidence_seals,
+            policy=policy,
+            branch_costs=branch_costs,
+            extra_mutations=extra_mutations,
+        )
+
+    def advance_discriminator_tree(
+        self,
+        entry_rel_path: str,
+        prior_plan: OrgBoundedDecisionTreePlanResult | Mapping[str, Any],
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        baseline_observation_ids: Sequence[str] | None = None,
+        prior_invalidated_evidence_ids: Sequence[str] | None = None,
+        expected_prior_plan_digest: str | None = None,
+        max_depth: int | None = None,
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        journal_db: str | Path | None = None,
+    ) -> OrgDecisionTreeCursorResult:
+        return self.client.workspace_advance_discriminator_tree(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            prior_plan,
+            evidence_nodes,
+            hypotheses,
+            branches,
+            observations=observations,
+            evidence_reseals=evidence_reseals,
+            adjudications=adjudications,
+            baseline_observation_ids=baseline_observation_ids,
+            prior_invalidated_evidence_ids=prior_invalidated_evidence_ids,
+            expected_prior_plan_digest=expected_prior_plan_digest,
+            max_depth=max_depth,
             query_valid_time=query_valid_time,
             query_knowledge_time=query_knowledge_time,
             query_clock_domain=query_clock_domain,
@@ -5046,6 +5441,53 @@ class GraphOrgWorkspace:
             journal_db=journal_db,
         )
 
+    def advance_discriminator_tree(
+        self,
+        prior_plan: OrgBoundedDecisionTreePlanResult | Mapping[str, Any],
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        baseline_observation_ids: Sequence[str] | None = None,
+        prior_invalidated_evidence_ids: Sequence[str] | None = None,
+        expected_prior_plan_digest: str | None = None,
+        max_depth: int | None = None,
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        journal_db: str | Path | None = None,
+    ) -> OrgDecisionTreeCursorResult:
+        """Read-only SQLite WAL adaptive decision-tree cursor advancement & fail-closed replanning (Slice 83)."""
+        return self._driver.handle.advance_discriminator_tree(
+            self._driver.entry_rel_path,
+            prior_plan,
+            evidence_nodes,
+            hypotheses,
+            branches,
+            observations=observations,
+            evidence_reseals=evidence_reseals,
+            adjudications=adjudications,
+            baseline_observation_ids=baseline_observation_ids,
+            prior_invalidated_evidence_ids=prior_invalidated_evidence_ids,
+            expected_prior_plan_digest=expected_prior_plan_digest,
+            max_depth=max_depth,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            evidence_seals=evidence_seals,
+            policy=policy,
+            branch_costs=branch_costs,
+            extra_mutations=extra_mutations,
+            journal_db=journal_db,
+        )
+
     def adjudicate_observation_conflict(
         self,
         adjudication: OrgConflictAdjudicationSpec,
@@ -5088,6 +5530,53 @@ class GraphOrgWorkspace:
             observations=observations,
             evidence_reseals=evidence_reseals,
             adjudications=adjudications,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            evidence_seals=evidence_seals,
+            policy=policy,
+            branch_costs=branch_costs,
+            extra_mutations=extra_mutations,
+            journal_db=journal_db,
+        )
+
+    def advance_discriminator_tree(
+        self,
+        prior_plan: OrgBoundedDecisionTreePlanResult | Mapping[str, Any],
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        baseline_observation_ids: Sequence[str] | None = None,
+        prior_invalidated_evidence_ids: Sequence[str] | None = None,
+        expected_prior_plan_digest: str | None = None,
+        max_depth: int | None = None,
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        journal_db: str | Path | None = None,
+    ) -> OrgDecisionTreeCursorResult:
+        """Read-only SQLite WAL adaptive decision-tree cursor advancement & fail-closed replanning (Slice 83)."""
+        return self._driver.handle.advance_discriminator_tree(
+            self._driver.entry_rel_path,
+            prior_plan,
+            evidence_nodes,
+            hypotheses,
+            branches,
+            observations=observations,
+            evidence_reseals=evidence_reseals,
+            adjudications=adjudications,
+            baseline_observation_ids=baseline_observation_ids,
+            prior_invalidated_evidence_ids=prior_invalidated_evidence_ids,
+            expected_prior_plan_digest=expected_prior_plan_digest,
+            max_depth=max_depth,
             query_valid_time=query_valid_time,
             query_knowledge_time=query_knowledge_time,
             query_clock_domain=query_clock_domain,
