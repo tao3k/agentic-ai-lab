@@ -21,7 +21,10 @@
                  evaluate-handover-approval-gate)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-handoff-redemption
                  build-post-execution-verification-closure)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-audit-archive
+                 build-investigation-audit-archive-bundle)
         "org-workspace-journal.ss"
+        "org-workspace-redemption-journal.ss"
         "org-workspace-json-codec.ss"
         "org-workspace-cursor-rpc.ss")
 
@@ -29,18 +32,25 @@
         decode-json-handover-envelope
         decode-json-external-handoff-verdict
         decode-json-external-execution-receipt
+        decode-json-ticket-revocation-request
         handover-envelope->json-table
         external-handoff-verdict->json-table
         ticket-redemption-result->json-table
         post-execution-verification-closure->json-table
+        ticket-revocation-result->json-table
+        investigation-audit-archive-bundle->json-table
         WorkspaceBuildHandoverRpc.
         WorkspaceEvaluateApprovalRpc.
         WorkspaceRedeemHandoffRpc.
         WorkspaceVerifyPostExecutionRpc.
+        WorkspaceRevokeHandoffRpc.
+        WorkspaceExportAuditArchiveRpc.
         workspace-build-handover-envelope-from-json
         workspace-evaluate-handover-approval-from-json
         workspace-redeem-handoff-receipt-from-json
         workspace-verify-post-execution-from-json
+        workspace-revoke-handoff-ticket-from-json
+        workspace-export-audit-archive-from-json
         dispatch-workspace-handover-rpc)
 
 (def (handover-envelope->json-table env)
@@ -54,6 +64,12 @@
 
 (def (post-execution-verification-closure->json-table closure)
   (object->json-table closure))
+
+(def (ticket-revocation-result->json-table res)
+  (object->json-table res))
+
+(def (investigation-audit-archive-bundle->json-table bundle)
+  (object->json-table bundle))
 
 (def WorkspaceBuildHandoverRpc.
   (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
@@ -133,13 +149,20 @@
                (verdict (decode-json-external-handoff-verdict verdict-raw))
                (receipt (decode-json-external-execution-receipt receipt-raw))
                (approval-time (json-opt-nonneg-int req "approval_time" 0))
+               (expires-at
+                (if (and (hash-key? req "expires_at")
+                         (not (eq? (hash-ref req "expires_at") (void)))
+                         (not (eq? (hash-ref req "expires_at") #f)))
+                  (json-opt-nonneg-int req "expires_at" 0)
+                  #f))
                (sealed-clock-raw (json-opt-string-trim req "sealed_clock_domain" ""))
                (sealed-clock (if (non-empty-text? sealed-clock-raw) sealed-clock-raw #f))
                (ctx ((.ref self 'load-wal-context) entry-path journal req))
                (res (append-journal-entry-handoff-redemption!
                      journal entry-path verdict receipt
                      sealed-clock-domain: sealed-clock
-                     approval-time: approval-time)))
+                     approval-time: approval-time
+                     expires-at: expires-at)))
           ((.ref self 'frame-result)
            res workspace-root entry-path journal ctx session-cache)))))
 
@@ -186,6 +209,90 @@
           ((.ref self 'frame-result)
            closure workspace-root entry-path journal ctx session-cache)))))
 
+(def WorkspaceRevokeHandoffRpc.
+  (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
+      command-name: "workspace-revoke-handoff-ticket"
+      handle:
+      (lambda (workspace-root entry-path journal req session-cache)
+        (unless (hash-table? req)
+          (error "workspace-revoke-handoff-ticket request must be a JSON object" req))
+        (let* ((verdict-raw (and (hash-key? req "verdict") (hash-ref req "verdict")))
+               (rev-raw (and (hash-key? req "revocation") (hash-ref req "revocation")))
+               (_ (unless (hash-table? verdict-raw)
+                    (error "workspace-revoke-handoff-ticket requires JSON object verdict")))
+               (_ (unless (hash-table? rev-raw)
+                    (error "workspace-revoke-handoff-ticket requires JSON object revocation")))
+               (verdict (decode-json-external-handoff-verdict verdict-raw))
+               (rev-req (decode-json-ticket-revocation-request rev-raw))
+               (approval-time (json-opt-nonneg-int req "approval_time" 0))
+               (sealed-clock-raw (json-opt-string-trim req "sealed_clock_domain" ""))
+               (sealed-clock (if (non-empty-text? sealed-clock-raw) sealed-clock-raw #f))
+               (ctx ((.ref self 'load-wal-context) entry-path journal req))
+               (res (append-journal-entry-ticket-revocation!
+                     journal entry-path verdict rev-req
+                     sealed-clock-domain: sealed-clock
+                     approval-time: approval-time)))
+          ((.ref self 'frame-result)
+           res workspace-root entry-path journal ctx session-cache)))))
+
+(def WorkspaceExportAuditArchiveRpc.
+  (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
+      command-name: "workspace-export-audit-archive"
+      handle:
+      (lambda (workspace-root entry-path journal req session-cache)
+        (unless (hash-table? req)
+          (error "workspace-export-audit-archive request must be a JSON object" req))
+        (let* ((verdict-raw (and (hash-key? req "verdict") (hash-ref req "verdict")))
+               (_ (unless (hash-table? verdict-raw)
+                    (error "workspace-export-audit-archive requires JSON object verdict")))
+               (verdict (decode-json-external-handoff-verdict verdict-raw))
+               (env-digest-raw (json-opt-string-trim req "envelope_digest" ""))
+               (env-digest (if (non-empty-text? env-digest-raw)
+                             env-digest-raw
+                             (.ref verdict 'bound-envelope-digest)))
+               (_ (unless (non-empty-text? env-digest)
+                    (error "workspace-export-audit-archive requires non-empty envelope_digest")))
+               (ctx ((.ref self 'load-wal-context) entry-path journal req))
+               (approval-time (json-opt-nonneg-int req "approval_time" 0))
+               (expires-at (json-opt-nonneg-int req "expires_at" approval-time))
+               (vtime (json-opt-nonneg-int req "verification_time" (.ref ctx 'qvt)))
+               (audit-time (json-opt-nonneg-int req "audit_time" vtime))
+               (explicit-conflict? (json-opt-bool req "unresolved_post_execution_conflict" #f))
+               (adj-rep (reconcile-observations-with-adjudications
+                         (.ref ctx 'all-obs) (.ref ctx 'all-reseals) (.ref ctx 'all-adjs)
+                         query-clock-domain: (.ref ctx 'qdom)))
+               (wal-conflict?
+                (or (not (null? (.ref adj-rep 'unresolved-observation-conflicts)))
+                    (not (null? (.ref adj-rep 'reseal-conflicts)))))
+               (redemptions (if journal (load-journal-entry-handoff-redemptions journal entry-path) '()))
+               (revocations (if journal (load-journal-entry-ticket-revocations journal entry-path) '()))
+               (ticket-digest (.ref verdict 'verdict-digest))
+               (matched-entry
+                (cond
+                 ((non-empty-text? ticket-digest)
+                  (find (lambda (e) (string=? (.ref e 'ticket-digest) ticket-digest)) redemptions))
+                 (else
+                  (find (lambda (e) (string=? (.ref e 'envelope-digest) env-digest)) redemptions))))
+               (z1 ((.ref self 'compute-zone1-digest)
+                    workspace-root entry-path journal ctx session-cache))
+               (bundle (build-investigation-audit-archive-bundle
+                        env-digest verdict (.ref ctx 'nodes) (.ref ctx 'hyps)
+                        (.ref ctx 'branches) (.ref ctx 'all-muts)
+                        revocations redemptions matched-entry
+                        approval-time: approval-time
+                        expires-at: expires-at
+                        audit-time: audit-time
+                        evidence-seals: (.ref ctx 'seals)
+                        observations: (.ref adj-rep 'admitted-observations)
+                        reseals: (.ref adj-rep 'merged-reseals)
+                        verification-time: vtime
+                        clock-domain: (.ref ctx 'qdom)
+                        zone1-digest: z1
+                        has-unresolved-post-conflict?: (or explicit-conflict? wal-conflict?)
+                        policy: (.ref ctx 'policy))))
+          ((.ref self 'frame-result)
+           bundle workspace-root entry-path journal ctx session-cache)))))
+
 (def (workspace-build-handover-envelope-from-json
       workspace-root entry-path journal req
       session-cache: (session-cache #f))
@@ -210,6 +317,18 @@
   ((.ref WorkspaceVerifyPostExecutionRpc. 'handle)
    workspace-root entry-path journal req session-cache))
 
+(def (workspace-revoke-handoff-ticket-from-json
+      workspace-root entry-path journal req
+      session-cache: (session-cache #f))
+  ((.ref WorkspaceRevokeHandoffRpc. 'handle)
+   workspace-root entry-path journal req session-cache))
+
+(def (workspace-export-audit-archive-from-json
+      workspace-root entry-path journal req
+      session-cache: (session-cache #f))
+  ((.ref WorkspaceExportAuditArchiveRpc. 'handle)
+   workspace-root entry-path journal req session-cache))
+
 (def (dispatch-workspace-handover-rpc
       cmd req
       session-cache: (session-cache #f))
@@ -222,4 +341,8 @@
     ((.ref WorkspaceRedeemHandoffRpc. 'dispatch) req session-cache))
    ((equal? cmd "workspace-verify-post-execution")
     ((.ref WorkspaceVerifyPostExecutionRpc. 'dispatch) req session-cache))
+   ((equal? cmd "workspace-revoke-handoff-ticket")
+    ((.ref WorkspaceRevokeHandoffRpc. 'dispatch) req session-cache))
+   ((equal? cmd "workspace-export-audit-archive")
+    ((.ref WorkspaceExportAuditArchiveRpc. 'dispatch) req session-cache))
    (else (error "Unknown workspace handover RPC command" cmd))))

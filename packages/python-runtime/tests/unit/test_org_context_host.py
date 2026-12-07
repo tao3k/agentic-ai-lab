@@ -33,6 +33,7 @@ from agentic_ai_lab_runtime.graph_engine import (
     OrgHypothesisMatrixPolicySpec,
     OrgJournalProjectedHypothesisResult,
     OrgReadDiscriminatorCandidate,
+    OrgTicketRevocationSpec,
     OrgWorkspaceClient,
     validate_host_wire_response,
     validate_rpc_frame,
@@ -4057,6 +4058,238 @@ def test_stage26_handoff_ticket_redemption_and_post_execution_verification(
         assert closure_reg.zone1_prefix_digest == z1_env
         assert closure_reg.wal_mutated is False
         assert closure_reg.follow_up_auto_authorized is False
+
+
+def test_stage27_ticket_revocation_expiry_and_audit_archive(tmp_path: Path) -> None:
+    """End-to-end Python -> Scheme WAL test for Slice 86 ticket revocation, TTL expiry & audit archive."""
+    ws = tmp_path / "ws_stage27"
+    ws.mkdir()
+    (ws / "root.org").write_text(INDEPENDENT_NOTE_ORG, encoding="utf-8")
+    db_path = tmp_path / "stage27.wal.sqlite"
+
+    ev_nodes = (
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-1", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-2", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-3", strong=True, fresh=True),
+    )
+    seals = (
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-1", subject_identity="ev-1", sealed_valid_time=100, sealed_knowledge_time=100
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-2", subject_identity="ev-2", sealed_valid_time=100, sealed_knowledge_time=100
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-3", subject_identity="ev-3", sealed_valid_time=100, sealed_knowledge_time=100
+        ),
+    )
+    hyps = (
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-1",
+            claim="Spoofed ingress proxy hop",
+            supporting_evidence_ids=("ev-1",),
+            open_questions=("Q-hop-ip",),
+            missing_claim_count=1,
+            model_fit_score=99,
+        ),
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-2",
+            claim="Stale JWKS key cache",
+            supporting_evidence_ids=("ev-2",),
+            open_questions=("Q-jwks-ttl",),
+            missing_claim_count=7,
+            model_fit_score=12,
+        ),
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-3",
+            claim="Pool saturation",
+            supporting_evidence_ids=("ev-3",),
+            open_questions=("Q-pool-cap",),
+            missing_claim_count=3,
+            model_fit_score=45,
+        ),
+    )
+    branches = (
+        OrgHypothesisBranchSpec(
+            branch_id="br-1-tls",
+            question="Inspect TLS SNI / hop header",
+            branch_kind="read-discriminator",
+            evidence_refs=("ev-1",),
+            predicted_observations={"hyp-1": "hop-forged", "hyp-2": "hop-valid", "hyp-3": "hop-valid"},
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-2-jwks",
+            question="Inspect JWKS key cache",
+            branch_kind="read-discriminator",
+            evidence_refs=("ev-2",),
+            predicted_observations={"hyp-1": "kid-ok", "hyp-2": "kid-stale", "hyp-3": "kid-ok"},
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-destr-flush",
+            question="Flush auth proxy JWKS cache",
+            branch_kind="destructive-remediation",
+            evidence_refs=("ev-2",),
+            predicted_observations={"hyp-1": "f1", "hyp-2": "f2", "hyp-3": "f3"},
+            cell_impacts={
+                "hyp-1": "destructive-under-alternative",
+                "hyp-2": "benign-observation",
+                "hyp-3": "destructive-under-alternative",
+            },
+        ),
+    )
+    costs = {"br-1-tls": 1, "br-2-jwks": 2, "br-destr-flush": 1}
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        gw = client.for_workspace(ws, db_path).graph_workspace("root.org")
+        plan = gw.plan_discriminator_tree(
+            ev_nodes, hyps, branches, query_valid_time=110, query_knowledge_time=110,
+            evidence_seals=seals, branch_costs=costs,
+        )
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id="obs-1", branch_id="br-1-tls", evidence_id="ev-obs-1",
+                observed_value="hop-valid", proposer_role="observed-fact",
+                observed_valid_time=120, observed_knowledge_time=121, requested_strong_witness=True,
+            )
+        )
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id="obs-2", branch_id="br-2-jwks", evidence_id="ev-obs-2",
+                observed_value="kid-stale", proposer_role="observed-fact",
+                observed_valid_time=120, observed_knowledge_time=122, requested_strong_witness=True,
+            )
+        )
+        env = gw.build_handover_envelope(
+            plan, ev_nodes, hyps, branches, query_valid_time=120, query_knowledge_time=122,
+            evidence_seals=seals, branch_costs=costs,
+        )
+        verdict = gw.evaluate_handover_approval(
+            env,
+            OrgHandoverApprovalAttestationSpec(
+                attestation_id="att-py-27", envelope_digest=env.envelope_digest,
+                target_branch_id="br-destr-flush", approver_id="sec-lead@example.org",
+                approver_role="signed-attestation", cedar_decision="permit",
+                cedar_policy_digest="sha256:cedar-py-27",
+            ),
+            ev_nodes, evidence_seals=seals, query_valid_time=120, query_knowledge_time=122,
+        )
+        assert verdict.status == "handoff-ready"
+        z1_env = env.zone1_prefix_digest
+
+        # 1. TTL expiry fence rejects execution_time > expires_at & archive classifies expired-unredeemed
+        red_expired = gw.redeem_handoff_receipt(
+            verdict,
+            OrgExternalExecutionReceiptSpec(
+                receipt_id="rec-py-expired",
+                ticket_digest=verdict.verdict_digest,
+                envelope_digest=verdict.bound_envelope_digest,
+                winning_hypothesis_id=verdict.bound_winning_hypothesis_id,
+                target_branch_id=verdict.bound_target_branch_id,
+                attestation_id=verdict.bound_attestation_id,
+                executor_id="marlin-executor-01",
+                executor_role="signed-attestation",
+                cedar_decision="permit",
+                execution_time=301,
+                outcome="succeeded",
+            ),
+            approval_time=200,
+            expires_at=300,
+        )
+        assert red_expired.status == "rejected"
+        assert "ticket-expired" in red_expired.rejection_reasons
+        assert red_expired.changed is False
+
+        arch_exp = gw.export_audit_archive(
+            verdict, ev_nodes, hyps, branches,
+            approval_time=200, expires_at=300, verification_time=301, audit_time=301,
+            evidence_seals=seals,
+        )
+        assert arch_exp.lifecycle_state == "expired-unredeemed"
+        assert arch_exp.zone1_prefix_digest == z1_env
+        assert arch_exp.wal_mutated is False
+
+        # 2. Peer observed-fact revocation rejected fail-closed; forged key rejected by Core json-proto
+        peer_rev = gw.revoke_handoff_ticket(
+            verdict,
+            OrgTicketRevocationSpec(
+                revocation_id="rev-py-peer",
+                ticket_digest=verdict.verdict_digest,
+                envelope_digest=verdict.bound_envelope_digest,
+                revoker_id="peer-worker",
+                revoker_role="observed-fact",
+                revoked_at=220,
+                reason_code="peer-attempt",
+            ),
+            approval_time=200,
+        )
+        assert peer_rev.status == "rejected"
+        assert "below-signed-attestation-floor" in peer_rev.rejection_reasons
+        assert peer_rev.changed is False
+
+        rev_spec = OrgTicketRevocationSpec(
+            revocation_id="rev-py-01",
+            ticket_digest=verdict.verdict_digest,
+            envelope_digest=verdict.bound_envelope_digest,
+            revoker_id="sec-lead@example.org",
+            revoker_role="signed-attestation",
+            revoked_at=220,
+            reason_code="emergency-change-freeze",
+            signature_ref="sig:ed25519:rev-py-01",
+        )
+        forged_rev = rev_spec.to_wire_dict()
+        forged_rev["forged_privilege"] = True
+        with pytest.raises(GraphEngineError, match="org-context-handoff-revocation-rejected"):
+            gw.revoke_handoff_ticket(verdict, forged_rev, approval_time=200)
+
+        # 3. Signed-attestation revocation commits append-only, replays idempotently, & fences redemption
+        rev_ok = gw.revoke_handoff_ticket(verdict, rev_spec, approval_time=200)
+        assert rev_ok.status == "revoked"
+        assert rev_ok.changed is True
+        assert rev_ok.revocation_ledger_after_count == 1
+        assert rev_ok.prior_redemption_erased is False
+
+        rev_replay = gw.revoke_handoff_ticket(verdict, rev_spec, approval_time=200)
+        assert rev_replay.status == "idempotent-replay"
+        assert rev_replay.changed is False
+
+        red_fenced = gw.redeem_handoff_receipt(
+            verdict,
+            OrgExternalExecutionReceiptSpec(
+                receipt_id="rec-py-after-rev",
+                ticket_digest=verdict.verdict_digest,
+                envelope_digest=verdict.bound_envelope_digest,
+                winning_hypothesis_id=verdict.bound_winning_hypothesis_id,
+                target_branch_id=verdict.bound_target_branch_id,
+                attestation_id=verdict.bound_attestation_id,
+                executor_id="marlin-executor-01",
+                executor_role="signed-attestation",
+                cedar_decision="permit",
+                execution_time=250,
+                outcome="succeeded",
+            ),
+            approval_time=200,
+            expires_at=300,
+        )
+        assert red_fenced.status == "rejected"
+        assert "ticket-revoked" in red_fenced.rejection_reasons
+        assert red_fenced.changed is False
+
+        # 4. Cross-session audit archive bundle seals revoked-before-redemption with Zone-1 zero-drift
+        arch_rev = gw.export_audit_archive(
+            verdict, ev_nodes, hyps, branches,
+            approval_time=200, expires_at=300, verification_time=260, audit_time=260,
+            evidence_seals=seals,
+        )
+        assert arch_rev.lifecycle_state == "revoked-before-redemption"
+        assert arch_rev.revocation_count == 1
+        assert arch_rev.redemption_count == 0
+        assert arch_rev.competing_hypothesis_count == 3
+        assert arch_rev.zone1_prefix_digest == z1_env
+        assert arch_rev.wal_mutated is False
+        assert arch_rev.action_authorized is False
+        assert arch_rev.follow_up_auto_authorized is False
+        assert arch_rev.archive_digest.startswith("sha256:")
+
 
 
 

@@ -2,47 +2,63 @@
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
-;;; Fail-Closed JSON Wire Decoders & Durable SQLite WAL RPC Handlers for
-;;; Read-Discriminator Observation Ingestion & Monotone Bitemporal Evidence
+;;; Canonical Core `json-proto` Wire Bridge & Durable SQLite WAL RPC Handlers
+;;; for Read-Discriminator Observation Ingestion & Monotone Bitemporal Evidence
 ;;; Re-Sealing (`org-workspace-observation-rpc.ss`, Lean 4 Slice 80).
+;;;
+;;; Single canonical owner of `decode-json-proto-into` (snake_case -> kebab-case
+;;; POO incremental composition onto Core `json-proto-datum`) and shared
+;;; fail-closed `json-opt-*` extractors, reused by `org-workspace-json-codec.ss`
+;;; with zero duplication and strict acyclic layering.
 
-(import (only-in :clan/poo/object .ref)
+(import (only-in :clan/poo/object .o .+ .ref)
+        (only-in :clan/poo/type Record String Bool validate)
         (only-in :std/string/misc string-trim)
+        (only-in :tao3k/yuanxu/modules/json-schema/json-proto json-proto-datum)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-governance-base
+                 FalseOnly NonEmptyString NonNegInt make-enum-type)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-journal-projection
                  +default-hypothesis-bitemporal-clock-domain+
                  make-evidence-bitemporal-seal)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-observation-reseal
+                 +observation-proposer-roles+
                  make-discriminator-observation
                  make-evidence-reseal)
         "org-workspace-journal.ss"
         "org-workspace-session-ops.ss")
 
-(export decode-json-observation-proposer-role
+(export json-opt-string-trim
+        json-opt-nonneg-int
+        json-opt-bool
+        json-opt-string-list
+        decode-json-proto-into
+        DiscriminatorObservationWireContract
+        EvidenceResealWireContract
+        EvidenceBitemporalSealWireContract
+        decode-json-observation-proposer-role
         decode-json-discriminator-observation
         decode-json-evidence-reseal
+        decode-json-seal-entry
         observation-record-receipt->json-table
         evidence-reseal-receipt->json-table
         workspace-record-observation-from-json
         workspace-reseal-evidence-from-json)
 
-(def (req-nonempty-string tbl key) => :string
-  (using ((tbl :~ hash-table?) (key : :string))
-    (let ((v (hash-get tbl key)))
-      (unless (and (string? v) (not (string-empty? (string-trim v))))
-        (error (string-append "Missing or empty string field: " key) v))
-      (string-trim v))))
+;;; ---------------------------------------------------------------------------
+;;; 1. Shared Fail-Closed JSON Field Extractors & Core `json-proto` Wire Bridge
+;;; ---------------------------------------------------------------------------
 
-(def (opt-string tbl key default) => :string
+(def (json-opt-string-trim tbl key default) => :string
   (using ((tbl :~ hash-table?) (key : :string) (default : :string))
     (if (not (hash-key? tbl key))
       default
       (let ((v (hash-get tbl key)))
         (cond
          ((or (not v) (eq? v (void))) default)
-         ((string? v) v)
+         ((string? v) (string-trim v))
          (else (error (string-append "Expected string field: " key) v)))))))
 
-(def (opt-nonneg-fixnum tbl key default) => :fixnum
+(def (json-opt-nonneg-int tbl key default) => :fixnum
   (using ((tbl :~ hash-table?) (key : :string) (default : :fixnum))
     (if (not (hash-key? tbl key))
       default
@@ -52,91 +68,192 @@
          ((and (exact-integer? v) (fixnum? v) (fx>= v 0)) (fx+ v 0))
          (else (error (string-append "Expected non-negative integer field: " key) v)))))))
 
-(def (opt-bool tbl key default) => :boolean
+(def (json-opt-bool tbl key default) => :boolean
   (using ((tbl :~ hash-table?) (key : :string) (default : :boolean))
     (if (not (hash-key? tbl key))
       default
       (let ((v (hash-get tbl key)))
         (cond
-         ((boolean? v) v)
          ((eq? v (void)) default)
+         ((boolean? v) v)
          (else (error (string-append "Expected boolean field: " key) v)))))))
 
-(def (decode-json-branch-kind-strict raw) => :symbol
-  (cond
-   ((equal? raw "read-discriminator") 'read-discriminator)
-   ((equal? raw "destructive-remediation") 'destructive-remediation)
-   (else (error "Unknown branch_kind" raw))))
+(def (json-opt-string-list tbl key) => :list
+  (using ((tbl :~ hash-table?) (key : :string))
+    (if (not (hash-key? tbl key))
+      '()
+      (let ((v (hash-get tbl key)))
+        (cond
+         ((or (not v) (eq? v (void))) '())
+         ((list? v)
+          (map (lambda (x)
+                 (unless (and (string? x) (not (string-empty? (string-trim x))))
+                   (error (string-append "Expected non-empty string element in " key) x))
+                 (string-trim x))
+               v))
+         (else (error (string-append "Expected JSON string array field: " key) v)))))))
+
+(def +transport-wrapper-keys+
+  '("ok" "command" "query_valid_time" "query_knowledge_time"
+    "query_clock_domain" "zone1_prefix_digest"))
+
+(def (%snake->kebab (s : :string)) => :string
+  (let* ((n (string-length s))
+         (out (make-string n)))
+    (let loop ((i 0))
+      (if (fx< i n)
+        (let ((ch (string-ref s i)))
+          (string-set! out i (if (char=? ch #\_) #\- ch))
+          (loop (fx+ i 1)))
+        out))))
+
+(def (%normalize-wire-hash tbl (key-aliases : :list) (strip-transport? : :boolean)
+                           (strip-keys : :list))
+  (unless (hash-table? tbl)
+    (error "Expected JSON object hash-table for json-proto decoding" tbl))
+  (let ((out (make-hash-table)))
+    (hash-for-each
+     (lambda (k v)
+       (unless (or (and strip-transport? (member k +transport-wrapper-keys+))
+                   (member k strip-keys))
+         (let* ((alias (assoc k key-aliases))
+                (target (if alias (cdr alias) (%snake->kebab k))))
+           (when (not (eq? v (void)))
+             (hash-put! out target (if (string? v) (string-trim v) v))))))
+     tbl)
+    out))
+
+(def (decode-json-proto-into
+      contract base-proto raw-tbl
+      source: (source "<wire-json>")
+      key-aliases: (key-aliases '())
+      strip-transport?: (strip-transport? #f)
+      strip-keys: (strip-keys '()))
+  (let* ((norm (%normalize-wire-hash raw-tbl key-aliases strip-transport? strip-keys))
+         (layer (json-proto-datum contract norm source: source)))
+    (validate contract (.+ base-proto layer))))
+
+;;; ---------------------------------------------------------------------------
+;;; 2. Core `json-proto` Contracts for Observation, Evidence Re-Seal & Seal
+;;; ---------------------------------------------------------------------------
+
+(def ObsProposerRoleType (make-enum-type +observation-proposer-roles+))
+(def ObsBranchKindType (make-enum-type '(read-discriminator destructive-remediation)))
 
 (def (decode-json-observation-proposer-role raw) => :symbol
-  (cond
-   ((equal? raw "model-proposal") 'model-proposal)
-   ((equal? raw "operator-draft") 'operator-draft)
-   ((equal? raw "observed-fact") 'observed-fact)
-   ((equal? raw "signed-attestation") 'signed-attestation)
-   (else (error "Unknown observation proposer_role" raw))))
+  (let ((sym (and (string? raw) (string->symbol raw))))
+    (unless (and sym (memq sym +observation-proposer-roles+))
+      (error "Unknown observation proposer_role" raw))
+    sym))
 
-(def (decode-json-discriminator-observation tbl)
-  (unless (hash-table? tbl)
-    (error "Discriminator observation entry must be a JSON object" tbl))
-  (let* ((oid (req-nonempty-string tbl "observation_id"))
-         (bid (req-nonempty-string tbl "branch_id"))
-         (eid (req-nonempty-string tbl "evidence_id"))
-         (oval (req-nonempty-string tbl "observed_value"))
-         (bkind (decode-json-branch-kind-strict
-                 (opt-string tbl "branch_kind" "read-discriminator")))
-         (role (decode-json-observation-proposer-role
-                (opt-string tbl "proposer_role" "observed-fact")))
-         (vt (opt-nonneg-fixnum tbl "observed_valid_time" 0))
-         (kt (opt-nonneg-fixnum tbl "observed_knowledge_time" 0))
-         (dom (opt-string tbl "clock_domain" +default-hypothesis-bitemporal-clock-domain+))
-         (strong? (opt-bool tbl "requested_strong_witness" #t)))
+(def DiscriminatorObservationWireContract
+  (Record observation-id: (list NonEmptyString)
+          branch-id: (list NonEmptyString)
+          evidence-id: (list NonEmptyString)
+          observed-value: (list NonEmptyString)
+          branch-kind: (list ObsBranchKindType optional: #t default: 'read-discriminator)
+          proposer-role: (list ObsProposerRoleType optional: #t default: 'observed-fact)
+          observed-valid-time: (list NonNegInt optional: #t default: 0)
+          observed-knowledge-time: (list NonNegInt optional: #t default: 0)
+          clock-domain: (list NonEmptyString optional: #t
+                              default: +default-hypothesis-bitemporal-clock-domain+)
+          requested-strong-witness: (list Bool optional: #t default: #t)
+          evidence-authenticated: (list FalseOnly optional: #t default: #f)
+          attribution-established: (list FalseOnly optional: #t default: #f)
+          tool-execution-granted: (list FalseOnly optional: #t default: #f)
+          action-authorized: (list FalseOnly optional: #t default: #f)))
+
+(def (decode-json-discriminator-observation tbl strip-keys: (strip-keys '()))
+  (let ((rec (decode-json-proto-into
+              DiscriminatorObservationWireContract
+              (.o branch-kind: 'read-discriminator
+                  proposer-role: 'observed-fact
+                  observed-valid-time: 0
+                  observed-knowledge-time: 0
+                  clock-domain: +default-hypothesis-bitemporal-clock-domain+
+                  requested-strong-witness: #t)
+              tbl source: "discriminator-observation" strip-keys: strip-keys)))
     (make-discriminator-observation
-     oid bid eid oval
-     branch-kind: bkind
-     proposer-role: role
-     observed-valid-time: vt
-     observed-knowledge-time: kt
-     clock-domain: dom
-     requested-strong-witness?: strong?)))
+     (.ref rec 'observation-id)
+     (.ref rec 'branch-id)
+     (.ref rec 'evidence-id)
+     (.ref rec 'observed-value)
+     branch-kind: (.ref rec 'branch-kind)
+     proposer-role: (.ref rec 'proposer-role)
+     observed-valid-time: (.ref rec 'observed-valid-time)
+     observed-knowledge-time: (.ref rec 'observed-knowledge-time)
+     clock-domain: (.ref rec 'clock-domain)
+     requested-strong-witness?: (.ref rec 'requested-strong-witness))))
 
-(def (decode-json-evidence-reseal tbl)
-  (unless (hash-table? tbl)
-    (error "Evidence re-seal entry must be a JSON object" tbl))
-  (let* ((rid (req-nonempty-string tbl "reseal_id"))
-         (eid (req-nonempty-string tbl "evidence_id"))
-         (subj-raw (opt-string tbl "subject_identity" ""))
-         (subj (if (string-empty? (string-trim subj-raw)) eid (string-trim subj-raw)))
-         (vt (opt-nonneg-fixnum tbl "resealed_valid_time" 0))
-         (kt (opt-nonneg-fixnum tbl "resealed_knowledge_time" 0))
-         (dom (opt-string tbl "clock_domain" +default-hypothesis-bitemporal-clock-domain+))
-         (role (decode-json-observation-proposer-role
-                (opt-string tbl "proposer_role" "observed-fact")))
-         (obs-ref (opt-string tbl "observation_ref" "")))
+(def EvidenceResealWireContract
+  (Record reseal-id: (list NonEmptyString)
+          evidence-id: (list NonEmptyString)
+          subject-identity: (list String optional: #t default: "")
+          resealed-valid-time: (list NonNegInt optional: #t default: 0)
+          resealed-knowledge-time: (list NonNegInt optional: #t default: 0)
+          clock-domain: (list NonEmptyString optional: #t
+                              default: +default-hypothesis-bitemporal-clock-domain+)
+          proposer-role: (list ObsProposerRoleType optional: #t default: 'observed-fact)
+          observation-ref: (list String optional: #t default: "")
+          evidence-authenticated: (list FalseOnly optional: #t default: #f)
+          action-authorized: (list FalseOnly optional: #t default: #f)))
+
+(def (decode-json-evidence-reseal tbl strip-keys: (strip-keys '()))
+  (let* ((rec (decode-json-proto-into
+               EvidenceResealWireContract
+               (.o subject-identity: ""
+                   resealed-valid-time: 0
+                   resealed-knowledge-time: 0
+                   clock-domain: +default-hypothesis-bitemporal-clock-domain+
+                   proposer-role: 'observed-fact
+                   observation-ref: "")
+               tbl source: "evidence-reseal" strip-keys: strip-keys))
+         (eid (.ref rec 'evidence-id))
+         (subj (.ref rec 'subject-identity)))
     (make-evidence-reseal
-     rid eid
-     subject-identity: subj
-     resealed-valid-time: vt
-     resealed-knowledge-time: kt
-     clock-domain: dom
-     proposer-role: role
-     observation-ref: obs-ref)))
+     (.ref rec 'reseal-id)
+     eid
+     subject-identity: (if (string-empty? subj) eid subj)
+     resealed-valid-time: (.ref rec 'resealed-valid-time)
+     resealed-knowledge-time: (.ref rec 'resealed-knowledge-time)
+     clock-domain: (.ref rec 'clock-domain)
+     proposer-role: (.ref rec 'proposer-role)
+     observation-ref: (.ref rec 'observation-ref))))
+
+(def EvidenceBitemporalSealWireContract
+  (Record evidence-id: (list NonEmptyString)
+          subject-identity: (list String optional: #t default: "")
+          sealed-valid-time: (list NonNegInt optional: #t default: 0)
+          sealed-knowledge-time: (list NonNegInt optional: #t default: 0)
+          clock-domain: (list NonEmptyString optional: #t
+                              default: +default-hypothesis-bitemporal-clock-domain+)))
 
 (def (decode-json-seal-entry tbl)
-  (unless (hash-table? tbl)
-    (error "base_evidence_seals entry must be a JSON object" tbl))
-  (let* ((eid (req-nonempty-string tbl "evidence_id"))
-         (subj-raw (opt-string tbl "subject_identity" ""))
-         (subj (if (string-empty? (string-trim subj-raw)) eid (string-trim subj-raw)))
-         (vt (opt-nonneg-fixnum tbl "sealed_valid_time" 0))
-         (kt (opt-nonneg-fixnum tbl "sealed_knowledge_time" 0))
-         (dom (opt-string tbl "clock_domain" +default-hypothesis-bitemporal-clock-domain+)))
+  (let* ((rec (decode-json-proto-into
+               EvidenceBitemporalSealWireContract
+               (.o subject-identity: ""
+                   sealed-valid-time: 0
+                   sealed-knowledge-time: 0
+                   clock-domain: +default-hypothesis-bitemporal-clock-domain+)
+               tbl source: "base-evidence-seal"))
+         (eid (.ref rec 'evidence-id))
+         (subj (.ref rec 'subject-identity)))
     (make-evidence-bitemporal-seal
      eid
-     subject-identity: subj
-     sealed-valid-time: vt
-     sealed-knowledge-time: kt
-     clock-domain: dom)))
+     subject-identity: (if (string-empty? subj) eid subj)
+     sealed-valid-time: (.ref rec 'sealed-valid-time)
+     sealed-knowledge-time: (.ref rec 'sealed-knowledge-time)
+     clock-domain: (.ref rec 'clock-domain))))
+
+;;; ---------------------------------------------------------------------------
+;;; 3. Durable SQLite WAL RPC Handlers (Fail-Closed Unknown-Key Validation)
+;;; ---------------------------------------------------------------------------
+
+(def +observation-rpc-envelope-keys+
+  '("id" "command" "workspace_root" "entry_path" "journal_db" "query_clock_domain"))
+
+(def +reseal-rpc-envelope-keys+
+  '("id" "command" "workspace_root" "entry_path" "journal_db" "base_evidence_seals"))
 
 (def (observation-record-receipt->json-table rec)
   (list->hash-table
@@ -188,9 +305,10 @@
 (def (workspace-record-observation-from-json journal entry-path req)
   (unless (hash-table? req)
     (error "workspace-record-observation request must be a JSON object" req))
-  (let* ((obs (decode-json-discriminator-observation req))
-         (qdom-raw (opt-string req "query_clock_domain" ""))
-         (qdom (if (string-empty? (string-trim qdom-raw)) #f (string-trim qdom-raw)))
+  (let* ((obs (decode-json-discriminator-observation
+               req strip-keys: +observation-rpc-envelope-keys+))
+         (qdom-raw (json-opt-string-trim req "query_clock_domain" ""))
+         (qdom (if (string-empty? qdom-raw) #f qdom-raw))
          (rec (append-journal-entry-observation!
                journal entry-path
                (.ref obs 'observation-id)
@@ -211,7 +329,8 @@
 (def (workspace-reseal-evidence-from-json journal entry-path req)
   (unless (hash-table? req)
     (error "workspace-reseal-evidence request must be a JSON object" req))
-  (let* ((rs (decode-json-evidence-reseal req))
+  (let* ((rs (decode-json-evidence-reseal
+              req strip-keys: +reseal-rpc-envelope-keys+))
          (raw-base (if (hash-key? req "base_evidence_seals")
                      (hash-ref req "base_evidence_seals")
                      '()))

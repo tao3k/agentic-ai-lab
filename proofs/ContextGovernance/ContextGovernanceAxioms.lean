@@ -46,6 +46,7 @@ import «82-bounded-decision-tree-and-conflict-adjudication-soundness»
 import «83-decision-tree-cursor-advancement-and-bitemporal-replan-soundness»
 import «84-converged-handover-envelope-and-approval-boundary-soundness»
 import «85-handoff-ticket-redemption-and-post-execution-verification-soundness»
+import «86-ticket-revocation-expiry-and-audit-archive-closure-soundness»
 import «47-end-to-end-context-governance-assurance-closure»
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -101,6 +102,7 @@ run_cmd do
     `DecisionTreeCursorAdvancementAndBitemporalReplan,
     `ConvergedHandoverEnvelopeAndApprovalBoundary,
     `HandoffTicketRedemptionAndPostExecutionVerification,
+    `TicketRevocationExpiryAndAuditArchiveClosure,
     `EndToEndContextGovernanceClosure
   ]
   let mut declCount : Nat := 0

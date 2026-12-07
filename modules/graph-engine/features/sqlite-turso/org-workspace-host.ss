@@ -8,6 +8,7 @@
 
 (import "org-workspace-cache.ss"
         "org-workspace-journal.ss"
+        "org-workspace-redemption-journal.ss"
         "org-workspace-session-ops.ss"
         "org-workspace-commands.ss"
         "org-workspace-evidence-rpc.ss"
@@ -35,6 +36,8 @@
         append-journal-entry-conflict-adjudication!
         load-journal-entry-handoff-redemptions
         append-journal-entry-handoff-redemption!
+        load-journal-entry-ticket-revocations
+        append-journal-entry-ticket-revocation!
         load-journal-causal-events
         open-org-workspace-session
         commit-org-workspace-session-writeback!
@@ -82,12 +85,17 @@
         external-handoff-verdict->json-table
         ticket-redemption-result->json-table
         post-execution-verification-closure->json-table
+        ticket-revocation-result->json-table
+        investigation-audit-archive-bundle->json-table
         decode-json-external-handoff-verdict
         decode-json-external-execution-receipt
+        decode-json-ticket-revocation-request
         workspace-build-handover-envelope-from-json
         workspace-evaluate-handover-approval-from-json
         workspace-redeem-handoff-receipt-from-json
         workspace-verify-post-execution-from-json
+        workspace-revoke-handoff-ticket-from-json
+        workspace-export-audit-archive-from-json
         dispatch-workspace-hypothesis-rpc-command
         org-workspace-host-command
         org-workspace-host-handle-json-request

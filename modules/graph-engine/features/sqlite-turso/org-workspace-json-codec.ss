@@ -59,6 +59,8 @@
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-handoff-redemption
                  +external-execution-outcomes+
                  make-external-execution-receipt)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-audit-archive
+                 make-ticket-revocation-request)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-tree-cursor
                  +decision-tree-cursor-statuses+)
         (only-in "../../org-context-session.ss"
@@ -74,6 +76,9 @@
         json-opt-bool
         json-opt-string-list
         decode-json-proto-into
+        DiscriminatorObservationWireContract
+        EvidenceResealWireContract
+        EvidenceBitemporalSealWireContract
         ConflictAdjudicationWireContract
         DecisionTreeNodeWireContract
         DecisionTreePlanWireContract
@@ -83,6 +88,11 @@
         HandoverApprovalAttestationWireContract
         ExternalHandoffVerdictWireContract
         ExternalExecutionReceiptWireContract
+        TicketRevocationRequestWireContract
+        decode-json-observation-proposer-role
+        decode-json-discriminator-observation
+        decode-json-evidence-reseal
+        decode-json-seal-entry
         decode-json-conflict-adjudication
         decode-json-bounded-decision-tree-node
         decode-json-bounded-decision-tree-plan
@@ -92,103 +102,13 @@
         decode-json-handover-approval-attestation
         decode-json-external-handoff-verdict
         decode-json-external-execution-receipt
+        decode-json-ticket-revocation-request
         OrgWorkspaceReadOnlyRpcHandler.)
 
 ;;; ---------------------------------------------------------------------------
-;;; 1. Shared Fail-Closed JSON Field Extractors (Single Canonical Owner)
-;;; ---------------------------------------------------------------------------
-
-(def (json-opt-string-trim tbl key default) => :string
-  (using ((tbl :~ hash-table?) (key : :string) (default : :string))
-    (if (not (hash-key? tbl key))
-      default
-      (let ((v (hash-get tbl key)))
-        (cond
-         ((or (not v) (eq? v (void))) default)
-         ((string? v) (string-trim v))
-         (else (error (string-append "Expected string field: " key) v)))))))
-
-(def (json-opt-nonneg-int tbl key default) => :fixnum
-  (using ((tbl :~ hash-table?) (key : :string) (default : :fixnum))
-    (if (not (hash-key? tbl key))
-      default
-      (let ((v (hash-get tbl key)))
-        (cond
-         ((or (not v) (eq? v (void))) default)
-         ((and (exact-integer? v) (fixnum? v) (fx>= v 0)) (fx+ v 0))
-         (else (error (string-append "Expected non-negative integer field: " key) v)))))))
-
-(def (json-opt-bool tbl key default) => :boolean
-  (using ((tbl :~ hash-table?) (key : :string) (default : :boolean))
-    (if (not (hash-key? tbl key))
-      default
-      (let ((v (hash-get tbl key)))
-        (cond
-         ((eq? v (void)) default)
-         ((boolean? v) v)
-         (else (error (string-append "Expected boolean field: " key) v)))))))
-
-(def (json-opt-string-list tbl key) => :list
-  (using ((tbl :~ hash-table?) (key : :string))
-    (if (not (hash-key? tbl key))
-      '()
-      (let ((v (hash-get tbl key)))
-        (cond
-         ((or (not v) (eq? v (void))) '())
-         ((list? v)
-          (map (lambda (x)
-                 (unless (and (string? x) (not (string-empty? (string-trim x))))
-                   (error (string-append "Expected non-empty string element in " key) x))
-                 (string-trim x))
-               v))
-         (else (error (string-append "Expected JSON string array field: " key) v)))))))
-
-;;; ---------------------------------------------------------------------------
-;;; 2. Canonical Core `json-proto` Wire Bridge (snake_case -> kebab-case POO)
-;;; ---------------------------------------------------------------------------
-
-(def +transport-wrapper-keys+
-  '("ok" "command" "query_valid_time" "query_knowledge_time"
-    "query_clock_domain" "zone1_prefix_digest"))
-
-(def (%snake->kebab (s : :string)) => :string
-  (let* ((n (string-length s))
-         (out (make-string n)))
-    (let loop ((i 0))
-      (if (fx< i n)
-        (let ((ch (string-ref s i)))
-          (string-set! out i (if (char=? ch #\_) #\- ch))
-          (loop (fx+ i 1)))
-        out))))
-
-(def (%normalize-wire-hash tbl (key-aliases : :list) (strip-transport? : :boolean))
-  (unless (hash-table? tbl)
-    (error "Expected JSON object hash-table for json-proto decoding" tbl))
-  (let ((out (make-hash-table)))
-    (hash-for-each
-     (lambda (k v)
-       (unless (and strip-transport? (member k +transport-wrapper-keys+))
-         (let* ((alias (assoc k key-aliases))
-                (target (if alias (cdr alias) (%snake->kebab k))))
-           (when (not (eq? v (void)))
-             (hash-put! out target (if (string? v) (string-trim v) v))))))
-     tbl)
-    out))
-
-;;; Decodes a wire JSON hash-table through canonical Core `json-proto-datum`,
-;;; composes the resulting partial POO prototype incrementally onto `base-proto`
-;;; via `(.+ base-proto layer)`, and validates once against `contract`.
-(def (decode-json-proto-into
-      contract base-proto raw-tbl
-      source: (source "<wire-json>")
-      key-aliases: (key-aliases '())
-      strip-transport?: (strip-transport? #f))
-  (let* ((norm (%normalize-wire-hash raw-tbl key-aliases strip-transport?))
-         (layer (json-proto-datum contract norm source: source)))
-    (validate contract (.+ base-proto layer))))
-
-;;; ---------------------------------------------------------------------------
-;;; 3. Three-in-One Declarative `json-proto` Wire Contracts
+;;; 1. Unified Declarative Core `json-proto` Wire Contracts
+;;;    (Reuses `json-opt-*` & `decode-json-proto-into` from
+;;;     `org-workspace-observation-rpc.ss` with zero duplication.)
 ;;; ---------------------------------------------------------------------------
 
 (def ProposerRoleType (make-enum-type +observation-proposer-roles+))
@@ -509,7 +429,8 @@
   (let* ((base (decode-json-proto-into
                 ExternalHandoffVerdictWireContract
                 ExternalHandoffVerdict.
-                tbl source: "external-handoff-verdict"))
+                tbl source: "external-handoff-verdict"
+                strip-transport?: #t))
          (verdict (.+ base
                       (.o (kind := 'agentic-ai-lab.evidence-assessment.external-handoff-verdict.v1)
                           (toctou-lineage-match? := (.ref base 'toctou-lineage-match))))))
@@ -571,6 +492,52 @@
      summary: (.ref rec 'summary)
      receipt-digest: (let ((d (.ref rec 'receipt-digest)))
                        (if (> (string-length d) 0) d #f)))))
+
+;;; --- Family 4: Signed-Attestation Ticket Revocation Request ---
+
+(def TicketRevocationRequestWireContract
+  (Record kind: (list String optional: #t default: "")
+          revocation-id: (list NonEmptyString)
+          revocation-digest: (list String optional: #t default: "")
+          ticket-digest: (list NonEmptyString)
+          envelope-digest: (list NonEmptyString)
+          revoker-id: (list NonEmptyString)
+          revoker-role: (list ProposerRoleType optional: #t default: 'signed-attestation)
+          clock-domain: (list NonEmptyString optional: #t
+                              default: +default-hypothesis-bitemporal-clock-domain+)
+          revoked-at: (list NonNegInt optional: #t default: 0)
+          reason-code: (list NonEmptyString optional: #t default: "operator-revoked")
+          signature-ref: (list String optional: #t default: "")
+          summary: (list String optional: #t default: "")
+          evidence-authenticated: (list FalseOnly optional: #t default: #f)
+          attribution-established: (list FalseOnly optional: #t default: #f)
+          tool-execution-granted: (list FalseOnly optional: #t default: #f)
+          action-authorized: (list FalseOnly optional: #t default: #f)))
+
+(def (decode-json-ticket-revocation-request tbl)
+  (let ((rec (decode-json-proto-into
+              TicketRevocationRequestWireContract
+              (.o revocation-digest: ""
+                  revoker-role: 'signed-attestation
+                  clock-domain: +default-hypothesis-bitemporal-clock-domain+
+                  revoked-at: 0
+                  reason-code: "operator-revoked"
+                  signature-ref: ""
+                  summary: "")
+              tbl source: "ticket-revocation-request")))
+    (make-ticket-revocation-request
+     (.ref rec 'revocation-id)
+     (.ref rec 'ticket-digest)
+     (.ref rec 'envelope-digest)
+     (.ref rec 'revoker-id)
+     revoker-role: (.ref rec 'revoker-role)
+     clock-domain: (.ref rec 'clock-domain)
+     revoked-at: (.ref rec 'revoked-at)
+     reason-code: (.ref rec 'reason-code)
+     signature-ref: (.ref rec 'signature-ref)
+     summary: (.ref rec 'summary)
+     revocation-digest: (let ((d (.ref rec 'revocation-digest)))
+                          (if (> (string-length d) 0) d #f)))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 4. Incremental POO Read-Only WAL RPC Handler Base Prototype
