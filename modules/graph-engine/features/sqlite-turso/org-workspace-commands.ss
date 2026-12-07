@@ -39,6 +39,8 @@
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-journal-projection
                  +default-hypothesis-bitemporal-clock-domain+
                  evaluate-journal-projected-hypothesis-closure)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-observation-reseal
+                 reconcile-observations-and-reseals)
         "org-workspace-cache.ss"
         "org-workspace-journal.ss"
         "org-workspace-session-ops.ss"
@@ -627,25 +629,33 @@
     ((workspace-evaluate-hypotheses)
      (let* ((j-muts (if journal (load-journal-entry-mutations journal entry-rel-path) '()))
             (all-muts (append j-muts bitemporal-mutations))
+            (j-obs (if journal (load-journal-entry-observations journal entry-rel-path) '()))
+            (j-reseals (if journal (load-journal-entry-evidence-reseals journal entry-rel-path) '()))
             (qvt (if (fixnum? query-valid-time) query-valid-time 0))
-            (qkt (if (fixnum? query-knowledge-time) query-knowledge-time 0))
-            (res (evaluate-journal-projected-hypothesis-closure
-                  evidence-nodes all-muts competing-hypotheses branch-proposals
-                  query-valid-time: qvt
-                  query-knowledge-time: qkt
-                  evidence-seals: evidence-seals
-                  query-clock-domain: query-clock-domain
-                  policy: hypothesis-matrix-policy
-                  branch-costs: branch-costs))
-            (jout (journal-projected-hypothesis-result->json-string res)))
-       (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
-           (command)
-           (ok? := #t)
-           (journal-hypothesis-result := res)
-           (json-output := jout))))
+            (qkt (if (fixnum? query-knowledge-time) query-knowledge-time 0)))
+       (let-values (((eff-nodes eff-seals eff-hyps _aobs _ars)
+                     (reconcile-observations-and-reseals
+                      evidence-nodes evidence-seals competing-hypotheses branch-proposals
+                      j-obs j-reseals query-clock-domain: query-clock-domain)))
+         (let* ((res (evaluate-journal-projected-hypothesis-closure
+                      eff-nodes all-muts eff-hyps branch-proposals
+                      query-valid-time: qvt
+                      query-knowledge-time: qkt
+                      evidence-seals: eff-seals
+                      query-clock-domain: query-clock-domain
+                      policy: hypothesis-matrix-policy
+                      branch-costs: branch-costs))
+                (jout (journal-projected-hypothesis-result->json-string res)))
+           (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
+               (command)
+               (ok? := #t)
+               (journal-hypothesis-result := res)
+               (json-output := jout))))))
     ((workspace-hypothesis-turn-packet)
      (let* ((j-atts (if journal (load-journal-entry-attestations journal entry-rel-path) '()))
             (j-muts (if journal (load-journal-entry-mutations journal entry-rel-path) '()))
+            (j-obs (if journal (load-journal-entry-observations journal entry-rel-path) '()))
+            (j-reseals (if journal (load-journal-entry-evidence-reseals journal entry-rel-path) '()))
             (eff-atts (append j-atts external-attestations))
             (all-muts (append j-muts bitemporal-mutations))
             (qvt (if (fixnum? query-valid-time) query-valid-time 0))
@@ -665,26 +675,30 @@
                    bitemporal-mutations: all-muts
                    ledger-mode: ledger-mode
                    cut: cut
-                   session-cache: session-cache))
-            (jres (evaluate-journal-projected-hypothesis-closure
-                   evidence-nodes all-muts competing-hypotheses branch-proposals
-                   query-valid-time: qvt
-                   query-knowledge-time: qkt
-                   evidence-seals: evidence-seals
-                   query-clock-domain: query-clock-domain
-                   policy: hypothesis-matrix-policy
-                   branch-costs: branch-costs))
-            (pkt (build-two-zone-hypothesis-turn-packet
-                  sess jres
-                  drill-down-hypothesis-ids: drill-down-hypothesis-ids))
-            (jout (two-zone-hypothesis-turn-packet->json-string pkt)))
-       (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
-           (command)
-           (ok? := #t)
-           (session := sess)
-           (journal-hypothesis-result := jres)
-           (hypothesis-turn-packet := pkt)
-           (json-output := jout))))
+                   session-cache: session-cache)))
+       (let-values (((eff-nodes eff-seals eff-hyps _aobs _ars)
+                     (reconcile-observations-and-reseals
+                      evidence-nodes evidence-seals competing-hypotheses branch-proposals
+                      j-obs j-reseals query-clock-domain: query-clock-domain)))
+         (let* ((jres (evaluate-journal-projected-hypothesis-closure
+                       eff-nodes all-muts eff-hyps branch-proposals
+                       query-valid-time: qvt
+                       query-knowledge-time: qkt
+                       evidence-seals: eff-seals
+                       query-clock-domain: query-clock-domain
+                       policy: hypothesis-matrix-policy
+                       branch-costs: branch-costs))
+                (pkt (build-two-zone-hypothesis-turn-packet
+                      sess jres
+                      drill-down-hypothesis-ids: drill-down-hypothesis-ids))
+                (jout (two-zone-hypothesis-turn-packet->json-string pkt)))
+           (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
+               (command)
+               (ok? := #t)
+               (session := sess)
+               (journal-hypothesis-result := jres)
+               (hypothesis-turn-packet := pkt)
+               (json-output := jout))))))
     (else
      (error "Unsupported org-workspace-host-command" command))))
 

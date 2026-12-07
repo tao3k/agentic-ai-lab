@@ -40,6 +40,7 @@ import «76-poo-layer-dag-and-evidence-chain-frontier-soundness»
 import «77-competing-hypotheses-branch-matrix-and-lineage-soundness»
 import «78-journal-projected-hypothesis-closure-and-discriminator-soundness»
 import «79-two-zone-hypothesis-turn-packet-and-l3-escalation-soundness»
+import «80-discriminator-observation-ingestion-reseal-and-convergence-soundness»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -689,6 +690,59 @@ theorem slice79_two_zone_hypothesis_turn_packet_closure
   rcases TwoZoneHypothesisTurnPacketAndL3Escalation.two_zone_hypothesis_turn_packet_soundness
       basePacket renderZone2 sealOf query muts1 muts2 nodes fuel claimsExhaustive
       costOf pairCountOf drillDownIds newMissing newFit branches hypotheses with
+    ⟨hZ1, hLen, hNoCol, hHeur, hNonAuth, hNoAct⟩
+  exact ⟨hZ1, hLen, hNoCol, hHeur, hNonAuth, hNoAct, assurance_carries_zero_authority⟩
+
+/-- Stage 21 / Slice 80 Capstone Closure:
+    Converges trust-floor gated read-discriminator observation ingestion,
+    monotone bitemporal evidence re-sealing, closed-loop Zone-1 KV-prefix
+    zero-drift invariance, 1-to-1 competing-hypothesis preservation without
+    single-path collapse, heuristic invariance, and unconditional zero
+    execution authority into the end-to-end governance closure. -/
+theorem slice80_discriminator_observation_reseal_convergence_closure
+    {BId HId EId QId OId Obs SId MId : Type}
+    [DecidableEq BId] [DecidableEq EId] [DecidableEq HId] [DecidableEq Obs] [DecidableEq SId]
+    (basePacket : ConsumerLocalImportedAttestationAndTurnPacket.TwoZoneTurnPacket)
+    (renderZone2 :
+      List (TwoZoneHypothesisTurnPacketAndL3Escalation.Zone2HypothesisCard HId EId QId) →
+      List (JournalProjectedHypothesisClosureAndDiscriminator.ReadDiscriminatorCandidate BId) →
+      String)
+    (sealOf : EId → JournalProjectedHypothesisClosureAndDiscriminator.EvidenceSeal EId SId)
+    (reseal : DiscriminatorObservationIngestionResealAndConvergence.EvidenceReseal EId SId)
+    (obsBranch : CompetingHypothesesBranchMatrixAndLineage.BoundedBranchProposal BId HId EId Obs)
+    (obs : DiscriminatorObservationIngestionResealAndConvergence.DiscriminatorObservation OId BId EId Obs)
+    (query : JournalProjectedHypothesisClosureAndDiscriminator.BitemporalCoord)
+    (mutsBefore mutsAfter : List (JournalProjectedHypothesisClosureAndDiscriminator.JournalMutation SId MId))
+    (nodes : List (CompetingHypothesesBranchMatrixAndLineage.EvidenceNode EId))
+    (fuel : Nat)
+    (claimsExhaustive : Bool)
+    (costOf pairCountOf : BId → Nat)
+    (drillDownIdsBefore drillDownIdsAfter : List HId)
+    (newMissing newFit : HId → Nat)
+    (branches : List (CompetingHypothesesBranchMatrixAndLineage.BoundedBranchProposal BId HId EId Obs))
+    (hypotheses : List (CompetingHypothesesBranchMatrixAndLineage.CompetingHypothesis HId EId QId)) :
+    let pktBefore := TwoZoneHypothesisTurnPacketAndL3Escalation.buildTwoZoneHypothesisTurnPacket
+      basePacket renderZone2 sealOf query mutsBefore nodes fuel claimsExhaustive
+      costOf pairCountOf drillDownIdsBefore branches hypotheses
+    let pktAfter := DiscriminatorObservationIngestionResealAndConvergence.buildConvergedObservationTurnPacket
+      basePacket renderZone2 sealOf reseal obsBranch obs query mutsAfter nodes fuel
+      claimsExhaustive costOf pairCountOf drillDownIdsAfter branches hypotheses
+    pktBefore.zone1PrefixText = pktAfter.zone1PrefixText ∧
+    pktAfter.hypothesisCards.length = hypotheses.length ∧
+    pktAfter.favoredPathCollapsed = false ∧
+    DiscriminatorObservationIngestionResealAndConvergence.buildConvergedObservationTurnPacket
+      basePacket renderZone2 sealOf reseal obsBranch obs query mutsAfter nodes fuel
+      claimsExhaustive costOf pairCountOf drillDownIdsAfter branches
+      (hypotheses.map (CompetingHypothesesBranchMatrixAndLineage.perturbHeuristics newMissing newFit)) =
+      pktAfter ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative pktAfter.authority ∧
+    pktAfter.actionAuthorized = false ∧
+    (ContextGovernanceBoundary.GovernanceExecutionAuthority → False) := by
+  intro pktBefore pktAfter
+  rcases DiscriminatorObservationIngestionResealAndConvergence.discriminator_observation_reseal_convergence_soundness
+      basePacket renderZone2 sealOf reseal obsBranch obs query mutsBefore mutsAfter nodes fuel
+      claimsExhaustive costOf pairCountOf drillDownIdsBefore drillDownIdsAfter newMissing newFit
+      branches hypotheses with
     ⟨hZ1, hLen, hNoCol, hHeur, hNonAuth, hNoAct⟩
   exact ⟨hZ1, hLen, hNoCol, hHeur, hNonAuth, hNoAct, assurance_carries_zero_authority⟩
 

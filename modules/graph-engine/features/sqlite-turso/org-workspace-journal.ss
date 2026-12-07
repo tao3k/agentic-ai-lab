@@ -22,12 +22,24 @@
                  normalize-confined-org-path)
         (only-in "../../org-temporal-gql-context.ss"
                  +default-org-bitemporal-clock-domain+
-                 make-org-bitemporal-mutation))
+                 make-org-bitemporal-mutation)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-journal-projection
+                 +default-hypothesis-bitemporal-clock-domain+)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-observation-reseal
+                 observation-strong-witness-eligible?
+                 make-discriminator-observation
+                 make-evidence-reseal
+                 validate-discriminator-observation
+                 validate-and-apply-evidence-reseals))
 
 (export load-journal-entry-attestations
         save-journal-entry-attestations!
         load-journal-entry-mutations
         append-journal-entry-mutation!
+        load-journal-entry-observations
+        append-journal-entry-observation!
+        load-journal-entry-evidence-reseals
+        append-journal-entry-evidence-reseal!
         load-journal-causal-events)
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
@@ -50,6 +62,14 @@
 (def (journal-causal-events-state-key canonical-entry)
   (using (canonical-entry : :string)
     (string-append "org-causal-events:" canonical-entry)))
+
+(def (journal-observations-state-key canonical-entry)
+  (using (canonical-entry : :string)
+    (string-append "org-discriminator-observations:" canonical-entry)))
+
+(def (journal-evidence-reseals-state-key canonical-entry)
+  (using (canonical-entry : :string)
+    (string-append "org-evidence-reseals:" canonical-entry)))
 
 (def (load-journal-entry-attestations journal (entry-path : :string)) => :list
   (if (not journal)
@@ -296,4 +316,283 @@
             (total-mutations := (length next-muts))
             (causal-event-id := causal-eid)
             (action-authorized? := #f)))))))
+
+;;; ---------------------------------------------------------------------------
+;;; Durable SQLite WAL Read-Discriminator Observation & Evidence Re-Seal Logs
+;;; (Lean 4 Slice 80: trust-floor gated observations + monotone bitemporal
+;;;  evidence reseals surviving cold restarts with ZERO in-memory replay).
+;;; ---------------------------------------------------------------------------
+
+(def (load-journal-entry-observation-records journal entry-path)
+  (using (entry-path : :string)
+    (if (not journal)
+      '()
+      (let ((canonical-entry (normalize-confined-org-path "" entry-path)))
+        (journal-verify! journal)
+        (let ((raw (journal-get journal (journal-observations-state-key canonical-entry))))
+          (if (list? raw) raw '()))))))
+
+(def (load-journal-entry-observations journal (entry-path : :string)) => :list
+  (map (lambda (rec)
+         (make-discriminator-observation
+          (.ref rec 'observation-id)
+          (.ref rec 'branch-id)
+          (.ref rec 'evidence-id)
+          (.ref rec 'observed-value)
+          branch-kind: (.ref rec 'branch-kind)
+          proposer-role: (.ref rec 'proposer-role)
+          observed-valid-time: (.ref rec 'observed-valid-time)
+          observed-knowledge-time: (.ref rec 'observed-knowledge-time)
+          clock-domain: (.ref rec 'clock-domain)
+          requested-strong-witness?: (.ref rec 'requested-strong-witness?)))
+       (load-journal-entry-observation-records journal entry-path)))
+
+(def (append-journal-entry-observation!
+      journal
+      entry-path
+      observation-id
+      branch-id
+      evidence-id
+      observed-value
+      branch-kind: (branch-kind 'read-discriminator)
+      proposer-role: (proposer-role 'observed-fact)
+      observed-valid-time: (observed-valid-time 0)
+      observed-knowledge-time: (observed-knowledge-time 0)
+      clock-domain: (clock-domain +default-hypothesis-bitemporal-clock-domain+)
+      requested-strong-witness?: (requested-strong-witness? #t)
+      query-clock-domain: (query-clock-domain #f))
+  ;; Validate strictly fail-closed via Slice 80 rules BEFORE touching SQLite WAL.
+  (let ((spec (make-discriminator-observation
+               observation-id branch-id evidence-id observed-value
+               branch-kind: branch-kind
+               proposer-role: proposer-role
+               observed-valid-time: observed-valid-time
+               observed-knowledge-time: observed-knowledge-time
+               clock-domain: clock-domain
+               requested-strong-witness?: requested-strong-witness?)))
+    (validate-discriminator-observation spec query-clock-domain: query-clock-domain)
+    (let* ((canonical-entry (normalize-confined-org-path "" entry-path))
+           (obs-key (journal-observations-state-key canonical-entry))
+           (causal-key (journal-causal-events-state-key canonical-entry))
+           (existing (load-journal-entry-observation-records journal canonical-entry))
+           (existing-events (load-journal-causal-events journal canonical-entry))
+           (strong? (and requested-strong-witness?
+                         (observation-strong-witness-eligible? proposer-role)))
+           (new-rec (.o (kind := 'agentic-ai-lab.graph-engine.journal-discriminator-observation.v1)
+                        (entry-path := canonical-entry)
+                        (observation-id)
+                        (branch-id)
+                        (branch-kind)
+                        (evidence-id)
+                        (observed-value)
+                        (proposer-role)
+                        (observed-valid-time)
+                        (observed-knowledge-time)
+                        (clock-domain)
+                        (requested-strong-witness?)
+                        (digest := (.ref spec 'digest))))
+           (prior (let loop ((rest existing))
+                    (cond
+                     ((null? rest) #f)
+                     ((equal? (.ref (car rest) 'observation-id) observation-id) (car rest))
+                     (else (loop (cdr rest)))))))
+      (cond
+       ((and prior
+             (equal? (digest (list 'jobs.v1 prior)) (digest (list 'jobs.v1 new-rec))))
+        (.o (recorded? := #t)
+            (changed? := #f)
+            (observation-id)
+            (branch-id)
+            (evidence-id)
+            (observed-value)
+            (proposer-role)
+            (strong-witness? := strong?)
+            (observed-valid-time)
+            (observed-knowledge-time)
+            (clock-domain)
+            (total-observations := (length existing))
+            (causal-event-id := (or (latest-causal-event-id-for-subject existing-events evidence-id) ""))
+            (digest := (.ref spec 'digest))
+            (authenticates-evidence? := #f)
+            (establishes-attribution? := #f)
+            (grants-tool-execution? := #f)
+            (action-authorized? := #f)
+            (runtime-executed? := #f)))
+       (prior
+        (error "Conflicting discriminator observation identity already recorded in Journal"
+               observation-id))
+       (else
+        (let* ((next-obs (append existing (list new-rec)))
+               (next-pos (length existing-events))
+               (parent-eids (causal-parent-ids-for-subject-at-vt existing-events evidence-id observed-valid-time))
+               (causal-eid (string-append "ev:observation:" observation-id ":seq" (number->string next-pos)))
+               (ev-rec (.o (kind := 'agentic-ai-lab.graph-engine.org-causal-event.v1)
+                           (event-id := causal-eid)
+                           (obligation-id := evidence-id)
+                           (event-kind := 'observation)
+                           (logical-position := next-pos)
+                           (parent-ids := parent-eids)
+                           (valid-time := observed-valid-time)
+                           (knowledge-time := observed-knowledge-time)
+                           (payload-id := (.ref spec 'digest))))
+               (next-events (append existing-events (list ev-rec)))
+               (wal-id (string-append "obs:" canonical-entry ":" observation-id ":" (.ref spec 'digest))))
+          (journal-evidence! journal (string-append "obs:" canonical-entry ":" observation-id) new-rec)
+          (journal-receive! journal wal-id new-rec)
+          (journal-begin! journal wal-id)
+          (journal-put! journal obs-key next-obs)
+          (journal-put! journal causal-key next-events)
+          (journal-commit! journal)
+          (.o (recorded? := #t)
+              (changed? := #t)
+              (observation-id)
+              (branch-id)
+              (evidence-id)
+              (observed-value)
+              (proposer-role)
+              (strong-witness? := strong?)
+              (observed-valid-time)
+              (observed-knowledge-time)
+              (clock-domain)
+              (total-observations := (length next-obs))
+              (causal-event-id := causal-eid)
+              (digest := (.ref spec 'digest))
+              (authenticates-evidence? := #f)
+              (establishes-attribution? := #f)
+              (grants-tool-execution? := #f)
+              (action-authorized? := #f)
+              (runtime-executed? := #f))))))))
+
+(def (load-journal-entry-evidence-reseal-records journal entry-path)
+  (using (entry-path : :string)
+    (if (not journal)
+      '()
+      (let ((canonical-entry (normalize-confined-org-path "" entry-path)))
+        (journal-verify! journal)
+        (let ((raw (journal-get journal (journal-evidence-reseals-state-key canonical-entry))))
+          (if (list? raw) raw '()))))))
+
+(def (load-journal-entry-evidence-reseals journal (entry-path : :string)) => :list
+  (map (lambda (rec)
+         (make-evidence-reseal
+          (.ref rec 'reseal-id)
+          (.ref rec 'evidence-id)
+          subject-identity: (.ref rec 'subject-identity)
+          resealed-valid-time: (.ref rec 'resealed-valid-time)
+          resealed-knowledge-time: (.ref rec 'resealed-knowledge-time)
+          clock-domain: (.ref rec 'clock-domain)
+          proposer-role: (.ref rec 'proposer-role)
+          observation-ref: (.ref rec 'observation-ref)))
+       (load-journal-entry-evidence-reseal-records journal entry-path)))
+
+(def (append-journal-entry-evidence-reseal!
+      journal
+      entry-path
+      reseal-id
+      evidence-id
+      subject-identity: (subject-identity #f)
+      resealed-valid-time: (resealed-valid-time 0)
+      resealed-knowledge-time: (resealed-knowledge-time 0)
+      clock-domain: (clock-domain +default-hypothesis-bitemporal-clock-domain+)
+      proposer-role: (proposer-role 'observed-fact)
+      observation-ref: (observation-ref "")
+      base-evidence-seals: (base-evidence-seals '()))
+  (let* ((spec (make-evidence-reseal
+                reseal-id evidence-id
+                subject-identity: subject-identity
+                resealed-valid-time: resealed-valid-time
+                resealed-knowledge-time: resealed-knowledge-time
+                clock-domain: clock-domain
+                proposer-role: proposer-role
+                observation-ref: observation-ref))
+         (subj (.ref spec 'subject-identity))
+         (canonical-entry (normalize-confined-org-path "" entry-path))
+         (rs-key (journal-evidence-reseals-state-key canonical-entry))
+         (causal-key (journal-causal-events-state-key canonical-entry))
+         (existing-recs (load-journal-entry-evidence-reseal-records journal canonical-entry))
+         (existing-specs (load-journal-entry-evidence-reseals journal canonical-entry))
+         (existing-events (load-journal-causal-events journal canonical-entry))
+         (new-rec (.o (kind := 'agentic-ai-lab.graph-engine.journal-evidence-reseal.v1)
+                      (entry-path := canonical-entry)
+                      (reseal-id)
+                      (evidence-id)
+                      (subject-identity := subj)
+                      (resealed-valid-time)
+                      (resealed-knowledge-time)
+                      (clock-domain)
+                      (proposer-role)
+                      (observation-ref)
+                      (digest := (.ref spec 'digest))))
+         (prior (let loop ((rest existing-recs))
+                  (cond
+                   ((null? rest) #f)
+                   ((equal? (.ref (car rest) 'reseal-id) reseal-id) (car rest))
+                   (else (loop (cdr rest)))))))
+    (cond
+     ((and prior
+           (equal? (digest (list 'jrs.v1 prior)) (digest (list 'jrs.v1 new-rec))))
+      ;; Still validate monotonicity/trust-floor fail-closed on idempotent replay.
+      (validate-and-apply-evidence-reseals base-evidence-seals existing-specs)
+      (.o (recorded? := #t)
+          (changed? := #f)
+          (reseal-id)
+          (evidence-id)
+          (subject-identity := subj)
+          (resealed-valid-time)
+          (resealed-knowledge-time)
+          (clock-domain)
+          (proposer-role)
+          (observation-ref)
+          (total-reseals := (length existing-recs))
+          (causal-event-id := (or (latest-causal-event-id-for-subject existing-events subj) ""))
+          (digest := (.ref spec 'digest))
+          (authenticates-evidence? := #f)
+          (establishes-attribution? := #f)
+          (grants-tool-execution? := #f)
+          (action-authorized? := #f)
+          (runtime-executed? := #f)))
+     (prior
+      (error "Conflicting evidence re-seal identity already recorded in Journal" reseal-id))
+     (else
+      ;; Validate monotonicity + trust floor against base seals AND all prior WAL reseals!
+      (validate-and-apply-evidence-reseals base-evidence-seals (append existing-specs (list spec)))
+      (let* ((next-recs (append existing-recs (list new-rec)))
+             (next-pos (length existing-events))
+             (parent-eids (causal-parent-ids-for-subject-at-vt existing-events subj resealed-valid-time))
+             (causal-eid (string-append "ev:reseal:" reseal-id ":seq" (number->string next-pos)))
+             (ev-rec (.o (kind := 'agentic-ai-lab.graph-engine.org-causal-event.v1)
+                         (event-id := causal-eid)
+                         (obligation-id := subj)
+                         (event-kind := 'evidence-reseal)
+                         (logical-position := next-pos)
+                         (parent-ids := parent-eids)
+                         (valid-time := resealed-valid-time)
+                         (knowledge-time := resealed-knowledge-time)
+                         (payload-id := (.ref spec 'digest))))
+             (next-events (append existing-events (list ev-rec)))
+             (wal-id (string-append "rs:" canonical-entry ":" reseal-id ":" (.ref spec 'digest))))
+        (journal-evidence! journal (string-append "rs:" canonical-entry ":" reseal-id) new-rec)
+        (journal-receive! journal wal-id new-rec)
+        (journal-begin! journal wal-id)
+        (journal-put! journal rs-key next-recs)
+        (journal-put! journal causal-key next-events)
+        (journal-commit! journal)
+        (.o (recorded? := #t)
+            (changed? := #t)
+            (reseal-id)
+            (evidence-id)
+            (subject-identity := subj)
+            (resealed-valid-time)
+            (resealed-knowledge-time)
+            (clock-domain)
+            (proposer-role)
+            (observation-ref)
+            (total-reseals := (length next-recs))
+            (causal-event-id := causal-eid)
+            (digest := (.ref spec 'digest))
+            (authenticates-evidence? := #f)
+            (establishes-attribution? := #f)
+            (grants-tool-execution? := #f)
+            (action-authorized? := #f)
+            (runtime-executed? := #f)))))))
 

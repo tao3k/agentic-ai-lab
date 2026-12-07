@@ -11,6 +11,7 @@
         "org-workspace-session-ops.ss"
         "org-workspace-commands.ss"
         "org-workspace-evidence-rpc.ss"
+        "org-workspace-observation-rpc.ss"
         "org-workspace-hypothesis-rpc.ss"
         "org-workspace-rpc.ss")
 
@@ -22,6 +23,10 @@
         save-journal-entry-attestations!
         load-journal-entry-mutations
         append-journal-entry-mutation!
+        load-journal-entry-observations
+        append-journal-entry-observation!
+        load-journal-entry-evidence-reseals
+        append-journal-entry-evidence-reseal!
         load-journal-causal-events
         open-org-workspace-session
         commit-org-workspace-session-writeback!
@@ -49,6 +54,11 @@
         two-zone-hypothesis-turn-packet->json-table
         two-zone-hypothesis-turn-packet->json-string
         workspace-hypothesis-turn-packet-from-json
+        decode-json-observation-proposer-role
+        decode-json-discriminator-observation
+        decode-json-evidence-reseal
+        workspace-record-observation-from-json
+        workspace-reseal-evidence-from-json
         org-workspace-host-command
         org-workspace-host-handle-json-request
         org-workspace-host-serve-stdio!

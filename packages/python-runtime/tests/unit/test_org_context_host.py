@@ -2135,6 +2135,325 @@ def test_stage20_two_zone_hypothesis_turn_packet_kv_prefix_and_l3_escalation(
             )
 
 
+def test_stage21_observation_ingestion_reseal_and_zero_drift_convergence(
+    tmp_path: Path,
+) -> None:
+    """Stage 21 / Slice 80: End-to-end closed-loop observation ingestion, monotone reseal & Zone-1 zero-drift."""
+    from agentic_ai_lab_runtime.graph_engine import (
+        OrgBitemporalMutation,
+        OrgCompetingHypothesisSpec,
+        OrgDiscriminatorObservationSpec,
+        OrgEvidenceBitemporalSealSpec,
+        OrgEvidenceLineageNodeSpec,
+        OrgEvidenceResealSpec,
+        OrgHypothesisBranchSpec,
+        OrgHypothesisMatrixPolicySpec,
+    )
+
+    ws = tmp_path / "ws-stage21"
+    ws.mkdir()
+    (ws / "incident.org").write_text(
+        ":PROPERTIES:\n"
+        ":ID: doc-stage21\n"
+        ":CONTRACT_ID: context.governance.rules.v1\n"
+        ":CONTRACT_REVISION: 1\n"
+        ":PROJECT_ID: agentic-ai-lab\n"
+        ":END:\n"
+        "#+title: Stage 21 Closed-Loop Investigation\n\n"
+        "* TODO Verify identity federation audit log\n"
+        ":PROPERTIES:\n"
+        ":ID: ob-fed-log\n"
+        ":OBLIGATION_KIND: gate\n"
+        ":REQUIRED_EVIDENCE: ev-fed\n"
+        ":MIN_TRUST_ROLE: observed-fact\n"
+        ":DISCLOSURE_FLOOR: 2\n"
+        ":END:\n"
+        "Re-verify federation token lineage before taking action.\n",
+        encoding="utf-8",
+    )
+    db_path = tmp_path / "journal-stage21.sqlite"
+
+    nodes = [
+        OrgEvidenceLineageNodeSpec("ev-leaf-a"),
+        OrgEvidenceLineageNodeSpec("ev-mid-a", premise_ids=("ev-leaf-a",)),
+        OrgEvidenceLineageNodeSpec("ev-leaf-b"),
+        OrgEvidenceLineageNodeSpec("ev-leaf-c"),
+    ]
+    seals = [
+        OrgEvidenceBitemporalSealSpec(
+            "ev-leaf-a",
+            subject_identity="subj:auth-log",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            "ev-mid-a",
+            subject_identity="subj:mid-a",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            "ev-leaf-b",
+            subject_identity="subj:tls-log",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            "ev-leaf-c",
+            subject_identity="subj:iam-log",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+    ]
+    hyps = [
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="H1",
+            claim="Federated token replay via auth-log",
+            supporting_evidence_ids=("ev-mid-a",),
+            open_questions=("q:auth-signing-key",),
+            missing_claim_count=1,
+            model_fit_score=90,
+        ),
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="H2",
+            claim="TLS reverse-proxy header injection",
+            supporting_evidence_ids=("ev-leaf-b",),
+            open_questions=("q:tls-sni-mismatch",),
+            missing_claim_count=4,
+            model_fit_score=20,
+        ),
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="H3",
+            claim="Rotated IAM service-account key reuse",
+            supporting_evidence_ids=("ev-leaf-c",),
+            open_questions=("q:iam-key-rotation",),
+            missing_claim_count=2,
+            model_fit_score=60,
+        ),
+    ]
+    branches = [
+        OrgHypothesisBranchSpec(
+            branch_id="B-read-sig",
+            question="Inspect read-only token signature digest",
+            proposer="investigator-agent",
+            branch_kind="read-discriminator",
+            predicted_observations={
+                "H1": "sig-match",
+                "H2": "sig-absent",
+                "H3": "sig-match",
+            },
+            cell_impacts={
+                "H1": "benign-observation",
+                "H2": "benign-observation",
+                "H3": "benign-observation",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="B-read-iam",
+            question="Inspect read-only IAM rotation metadata",
+            proposer="investigator-agent",
+            branch_kind="read-discriminator",
+            predicted_observations={
+                "H1": "iam-unchanged",
+                "H2": "iam-unchanged",
+                "H3": "iam-rotated",
+            },
+            cell_impacts={
+                "H1": "benign-observation",
+                "H2": "benign-observation",
+                "H3": "benign-observation",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="B-revoke",
+            question="Revoke federation trust immediately",
+            proposer="remediation-agent",
+            branch_kind="destructive-remediation",
+            predicted_observations={
+                "H1": "stopped",
+                "H2": "outage",
+                "H3": "stopped",
+            },
+            cell_impacts={
+                "H1": "benign-observation",
+                "H2": "destructive-under-alternative",
+                "H3": "benign-observation",
+            },
+        ),
+    ]
+    pol = OrgHypothesisMatrixPolicySpec(max_branches=8, claims_exhaustive=False)
+    costs = {"B-read-sig": 1, "B-read-iam": 2, "B-revoke": 0}
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        gw = client.for_workspace(ws, db_path).graph_workspace("incident.org")
+
+        # Turn 1: Clean baseline -> all 3 hypotheses folded at L1, both read discriminators ranked
+        pkt1 = gw.hypothesis_turn_packet(
+            nodes,
+            hyps,
+            branches,
+            query_valid_time=200,
+            query_knowledge_time=200,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        z1_baseline = pkt1.zone1_prefix_digest
+        assert pkt1.escalated_l3_hypothesis_ids == ()
+        assert pkt1.folded_l1_hypothesis_ids == ("H1", "H2", "H3")
+        assert [d.branch_id for d in pkt1.read_discriminators] == [
+            "B-read-sig",
+            "B-read-iam",
+        ]
+        assert pkt1.destructive_ranked is False
+        assert pkt1.action_authorized is False
+
+        # Turn 2: WAL mutation invalidates ev-leaf-a -> ONLY H1 escalates to L3; Zone-1 zero-drift
+        gw.record_mutation(
+            OrgBitemporalMutation(
+                id="mut-auth-1",
+                subject="subj:auth-log",
+                valid_time=120,
+                knowledge_time=125,
+            )
+        )
+        pkt2 = gw.hypothesis_turn_packet(
+            nodes,
+            hyps,
+            branches,
+            query_valid_time=200,
+            query_knowledge_time=200,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert pkt2.zone1_prefix_digest == z1_baseline
+        assert gw.kv_prefix_stable is True
+        assert pkt2.escalated_l3_hypothesis_ids == ("H1",)
+        assert pkt2.folded_l1_hypothesis_ids == ("H2", "H3")
+        assert pkt2.reopened_evidence_ids == ("ev-leaf-a",)
+
+        # Fail-closed adversarial checks before recording valid evidence
+        with pytest.raises(
+            GraphEngineError, match="org-context-record-observation-rejected"
+        ):
+            gw.record_observation(
+                OrgDiscriminatorObservationSpec(
+                    observation_id="obs-bad-trust",
+                    branch_id="B-read-sig",
+                    evidence_id="ev-obs-bad",
+                    observed_value="sig-match",
+                    proposer_role="model-proposal",
+                    requested_strong_witness=True,
+                    observed_valid_time=140,
+                    observed_knowledge_time=140,
+                )
+            )
+        with pytest.raises(
+            GraphEngineError, match="org-context-record-observation-rejected"
+        ):
+            gw.record_observation(
+                OrgDiscriminatorObservationSpec(
+                    observation_id="obs-bad-dest",
+                    branch_id="B-revoke",
+                    branch_kind="destructive-remediation",
+                    evidence_id="ev-obs-dest",
+                    observed_value="stopped",
+                    proposer_role="signed-attestation",
+                    requested_strong_witness=True,
+                    observed_valid_time=140,
+                    observed_knowledge_time=140,
+                )
+            )
+        with pytest.raises(
+            GraphEngineError, match="org-context-reseal-evidence-rejected"
+        ):
+            gw.reseal_evidence(
+                OrgEvidenceResealSpec(
+                    reseal_id="rs-backward",
+                    evidence_id="ev-leaf-a",
+                    subject_identity="subj:auth-log",
+                    resealed_valid_time=90,
+                    resealed_knowledge_time=140,
+                    proposer_role="observed-fact",
+                ),
+                base_evidence_seals=seals,
+            )
+
+        # Turn 3: Record valid monotone re-seal (140 >= 125) & observed-fact discriminator observation
+        rs_receipt = gw.reseal_evidence(
+            OrgEvidenceResealSpec(
+                reseal_id="rs-auth-1",
+                evidence_id="ev-leaf-a",
+                subject_identity="subj:auth-log",
+                resealed_valid_time=140,
+                resealed_knowledge_time=140,
+                proposer_role="observed-fact",
+                observation_ref="obs-sig-1",
+            ),
+            base_evidence_seals=seals,
+        )
+        assert rs_receipt.recorded is True
+        assert rs_receipt.changed is True
+        assert rs_receipt.action_authorized is False
+
+        obs_receipt = gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id="obs-sig-1",
+                branch_id="B-read-sig",
+                evidence_id="ev-obs-sig-1",
+                observed_value="sig-match",
+                proposer_role="observed-fact",
+                requested_strong_witness=True,
+                observed_valid_time=145,
+                observed_knowledge_time=145,
+            )
+        )
+        assert obs_receipt.recorded is True
+        assert obs_receipt.changed is True
+        assert obs_receipt.strong_witness is True
+        assert obs_receipt.action_authorized is False
+
+        # Turn 4: Converged TurnPacket auto-loads durable WAL observation & reseal!
+        pkt3 = gw.hypothesis_turn_packet(
+            nodes,
+            hyps,
+            branches,
+            query_valid_time=200,
+            query_knowledge_time=200,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert pkt3.zone1_prefix_digest == z1_baseline
+        assert gw.kv_prefix_stable is True
+        assert pkt3.reopened_evidence_ids == ()
+        assert pkt3.escalated_l3_hypothesis_ids == ()
+        assert pkt3.applied_observation_ids == ("obs-sig-1",)
+        assert pkt3.applied_reseal_ids == ("rs-auth-1",)
+
+        status_by_id = {c.hypothesis_id: c.status for c in pkt3.hypothesis_cards}
+        # H1 healed cleanly; H2 contradicted by observed-fact strong witness;
+        # BOTH H1 and H3 survive (anti-collapse: NEVER collapses to single path!)
+        assert status_by_id == {
+            "H1": "surviving",
+            "H2": "contradicted-with-witness",
+            "H3": "surviving",
+        }
+        assert len(pkt3.hypothesis_cards) == 3
+        # Next read-only discriminator cleanly converges to B-read-iam (discriminates H1 vs H3!)
+        assert [d.branch_id for d in pkt3.read_discriminators] == ["B-read-iam"]
+        assert pkt3.favored_path_collapsed is False
+        assert pkt3.missing_claim_likelihood_inferred is False
+        assert pkt3.destructive_ranked is False
+        assert pkt3.evidence_authenticated is False
+        assert pkt3.attribution_established is False
+        assert pkt3.tool_execution_granted is False
+        assert pkt3.action_authorized is False
+        assert pkt3.runtime_executed is False
+
+
+
 
 
 

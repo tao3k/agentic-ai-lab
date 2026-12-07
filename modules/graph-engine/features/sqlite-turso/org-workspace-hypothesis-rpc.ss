@@ -30,6 +30,8 @@
                  make-evidence-bitemporal-seal
                  journal-projected-hypothesis-result?
                  evaluate-journal-projected-hypothesis-closure)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-observation-reseal
+                 reconcile-observations-and-reseals)
         (only-in "../../org-temporal-gql-context.ss"
                  +default-org-bitemporal-clock-domain+
                  make-org-bitemporal-mutation)
@@ -37,6 +39,7 @@
                  two-zone-hypothesis-turn-packet?
                  build-two-zone-hypothesis-turn-packet)
         "org-workspace-journal.ss"
+        "org-workspace-observation-rpc.ss"
         "org-workspace-session-ops.ss")
 
 (export decode-json-evidence-lineage-node
@@ -434,17 +437,32 @@
          (journal-muts (if journal (load-journal-entry-mutations journal entry-path) '()))
          (extra-muts (decode-json-extra-bitemporal-mutations req "extra_mutations"))
          (all-muts (append journal-muts extra-muts))
-         (res (evaluate-journal-projected-hypothesis-closure
-               nodes all-muts hyps branches
-               query-valid-time: qvt
-               query-knowledge-time: qkt
-               evidence-seals: seals
-               query-clock-domain: qdom
-               policy: pol
-               branch-costs: costs))
-         (jtbl (journal-projected-hypothesis-result->json-table res))
-         (jstr (encode-host-json jtbl)))
-    (values res jtbl jstr)))
+         (journal-obs (if journal (load-journal-entry-observations journal entry-path) '()))
+         (raw-extra-obs (if (hash-key? req "observations") (hash-ref req "observations") '()))
+         (_ (unless (list? raw-extra-obs)
+              (error "observations must be a JSON array" raw-extra-obs)))
+         (all-obs (append journal-obs (map decode-json-discriminator-observation raw-extra-obs)))
+         (journal-reseals (if journal (load-journal-entry-evidence-reseals journal entry-path) '()))
+         (raw-extra-reseals (if (hash-key? req "evidence_reseals") (hash-ref req "evidence_reseals") '()))
+         (_ (unless (list? raw-extra-reseals)
+              (error "evidence_reseals must be a JSON array" raw-extra-reseals)))
+         (all-reseals (append journal-reseals (map decode-json-evidence-reseal raw-extra-reseals))))
+    (let-values (((eff-nodes eff-seals eff-hyps applied-obs-ids applied-reseal-ids)
+                  (reconcile-observations-and-reseals
+                   nodes seals hyps branches all-obs all-reseals
+                   query-clock-domain: qdom)))
+      (let* ((res (evaluate-journal-projected-hypothesis-closure
+                   eff-nodes all-muts eff-hyps branches
+                   query-valid-time: qvt
+                   query-knowledge-time: qkt
+                   evidence-seals: eff-seals
+                   query-clock-domain: qdom
+                   policy: pol
+                   branch-costs: costs))
+             (jtbl (journal-projected-hypothesis-result->json-table res)))
+        (hash-put! jtbl "applied_observation_ids" applied-obs-ids)
+        (hash-put! jtbl "applied_reseal_ids" applied-reseal-ids)
+        (values res jtbl (encode-host-json jtbl))))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Stage 20 / Lean 4 Slice 79: Two-Zone KV-Prefix-Stable Hypothesis Turn Packet
@@ -603,11 +621,22 @@
                 ledger-mode: lm
                 cut: cut-v
                 session-cache: session-cache)))
-    (let-values (((jres _jtbl _jstr)
+    (let-values (((jres jtbl _jstr)
                   (workspace-evaluate-hypotheses-from-json journal entry-path req)))
       (let* ((pkt (build-two-zone-hypothesis-turn-packet
                    sess jres
                    drill-down-hypothesis-ids: hyp-drills))
              (ptbl (two-zone-hypothesis-turn-packet->json-table pkt))
-             (pstr (encode-host-json ptbl)))
-        (values pkt ptbl pstr)))))
+             (applied-obs (if (hash-key? jtbl "applied_observation_ids")
+                            (hash-ref jtbl "applied_observation_ids")
+                            '()))
+             (applied-rs (if (hash-key? jtbl "applied_reseal_ids")
+                           (hash-ref jtbl "applied_reseal_ids")
+                           '())))
+        (hash-put! ptbl "applied_observation_ids" applied-obs)
+        (hash-put! ptbl "applied_reseal_ids" applied-rs)
+        (let ((inner-jres (hash-get ptbl "journal_hypothesis_result")))
+          (when (hash-table? inner-jres)
+            (hash-put! inner-jres "applied_observation_ids" applied-obs)
+            (hash-put! inner-jres "applied_reseal_ids" applied-rs)))
+        (values pkt ptbl (encode-host-json ptbl))))))

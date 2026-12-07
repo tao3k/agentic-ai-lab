@@ -41,6 +41,7 @@
         "org-workspace-session-ops.ss"
         "org-workspace-commands.ss"
         "org-workspace-evidence-rpc.ss"
+        "org-workspace-observation-rpc.ss"
         "org-workspace-hypothesis-rpc.ss")
 
 (export decode-json-trust-role
@@ -794,16 +795,21 @@
           ((equal? cmd "evaluate-hypothesis-branches")
            (let-values (((_res jtbl _jstr) (evaluate-hypothesis-branches-from-json req)))
              (values #f (encode-rpc-frame req-id cmd 0 #t jtbl))))
-          ((equal? cmd "workspace-evaluate-hypotheses")
+          ((member cmd '("workspace-evaluate-hypotheses" "workspace-record-observation" "workspace-reseal-evidence"))
            (let* ((entry (json-req-string req "entry_path"))
                   (db-path (json-req-string req "journal_db"))
                   (j (durable-trunk-open db-path)))
              (try
               (let-values (((_res jtbl _jstr)
-                            (workspace-evaluate-hypotheses-from-json j entry req)))
+                            (cond
+                             ((equal? cmd "workspace-evaluate-hypotheses")
+                              (workspace-evaluate-hypotheses-from-json j entry req))
+                             ((equal? cmd "workspace-record-observation")
+                              (workspace-record-observation-from-json j entry req))
+                             (else
+                              (workspace-reseal-evidence-from-json j entry req)))))
                 (values #f (encode-rpc-frame req-id cmd 0 #t jtbl)))
-              (finally
-               (durable-trunk-close! j)))))
+              (finally (durable-trunk-close! j)))))
           ((equal? cmd "workspace-hypothesis-turn-packet")
            (let* ((ws (json-req-string req "workspace_root"))
                   (entry (json-req-string req "entry_path"))

@@ -51,5 +51,6 @@ lean_lib ContextGovernanceChain where
     `«77-competing-hypotheses-branch-matrix-and-lineage-soundness»,
     `«78-journal-projected-hypothesis-closure-and-discriminator-soundness»,
     `«79-two-zone-hypothesis-turn-packet-and-l3-escalation-soundness»,
+    `«80-discriminator-observation-ingestion-reseal-and-convergence-soundness»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]

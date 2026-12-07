@@ -1053,6 +1053,8 @@ class OrgJournalProjectedHypothesisResult:
     cone_uncertain_evidence_ids: tuple[str, ...]
     matrix: OrgHypothesisBranchMatrixResult
     read_discriminators: tuple[OrgReadDiscriminatorCandidate, ...]
+    applied_observation_ids: tuple[str, ...] = ()
+    applied_reseal_ids: tuple[str, ...] = ()
     favored_path_collapsed: bool = False
     missing_claim_likelihood_inferred: bool = False
     destructive_ranked: bool = False
@@ -1133,9 +1135,116 @@ class OrgTwoZoneHypothesisTurnPacket:
     base_bitemporal_invalidated_ids: tuple[str, ...]
     base_actionable_obligation_count: int
     journal_hypothesis_result: OrgJournalProjectedHypothesisResult
+    applied_observation_ids: tuple[str, ...] = ()
+    applied_reseal_ids: tuple[str, ...] = ()
     favored_path_collapsed: Literal[False] = False
     missing_claim_likelihood_inferred: Literal[False] = False
     destructive_ranked: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgDiscriminatorObservationSpec:
+    """Typed read-discriminator observation specification for WAL ingestion (Slice 80)."""
+
+    observation_id: str
+    branch_id: str
+    evidence_id: str
+    observed_value: str
+    branch_kind: HypothesisBranchKind = "read-discriminator"
+    proposer_role: TrustRole = "observed-fact"
+    observed_valid_time: int = 0
+    observed_knowledge_time: int = 0
+    clock_domain: str = "org.bitemporal.epoch-sec.v1"
+    requested_strong_witness: bool = True
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "observation_id": self.observation_id,
+            "branch_id": self.branch_id,
+            "branch_kind": self.branch_kind,
+            "evidence_id": self.evidence_id,
+            "observed_value": self.observed_value,
+            "proposer_role": self.proposer_role,
+            "observed_valid_time": int(self.observed_valid_time),
+            "observed_knowledge_time": int(self.observed_knowledge_time),
+            "clock_domain": self.clock_domain,
+            "requested_strong_witness": bool(self.requested_strong_witness),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgEvidenceResealSpec:
+    """Typed monotone bitemporal evidence re-seal specification (Slice 80)."""
+
+    reseal_id: str
+    evidence_id: str
+    subject_identity: str = ""
+    resealed_valid_time: int = 0
+    resealed_knowledge_time: int = 0
+    clock_domain: str = "org.bitemporal.epoch-sec.v1"
+    proposer_role: TrustRole = "observed-fact"
+    observation_ref: str = ""
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "reseal_id": self.reseal_id,
+            "evidence_id": self.evidence_id,
+            "subject_identity": self.subject_identity or self.evidence_id,
+            "resealed_valid_time": int(self.resealed_valid_time),
+            "resealed_knowledge_time": int(self.resealed_knowledge_time),
+            "clock_domain": self.clock_domain,
+            "proposer_role": self.proposer_role,
+            "observation_ref": self.observation_ref,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgObservationRecordReceipt:
+    """Durable SQLite WAL observation ingestion receipt (Slice 80, zero authority)."""
+
+    recorded: bool
+    changed: bool
+    observation_id: str
+    branch_id: str
+    evidence_id: str
+    observed_value: str
+    proposer_role: str
+    strong_witness: bool
+    observed_valid_time: int
+    observed_knowledge_time: int
+    clock_domain: str
+    total_observations: int
+    causal_event_id: str
+    digest: str
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgEvidenceResealReceipt:
+    """Durable SQLite WAL monotone evidence re-seal receipt (Slice 80, zero authority)."""
+
+    recorded: bool
+    changed: bool
+    reseal_id: str
+    evidence_id: str
+    subject_identity: str
+    resealed_valid_time: int
+    resealed_knowledge_time: int
+    clock_domain: str
+    proposer_role: str
+    observation_ref: str
+    total_reseals: int
+    causal_event_id: str
+    digest: str
     evidence_authenticated: Literal[False] = False
     attribution_established: Literal[False] = False
     tool_execution_granted: Literal[False] = False
@@ -2439,6 +2548,8 @@ class OrgWorkspaceClient:
             ),
             matrix=matrix,
             read_discriminators=tuple(rdisc_list),
+            applied_observation_ids=_str_tuple(payload.get("applied_observation_ids")),
+            applied_reseal_ids=_str_tuple(payload.get("applied_reseal_ids")),
             favored_path_collapsed=False,
             missing_claim_likelihood_inferred=False,
             destructive_ranked=False,
@@ -2693,9 +2804,121 @@ class OrgWorkspaceClient:
                 payload["base_actionable_obligation_count"]
             ),
             journal_hypothesis_result=jres,
+            applied_observation_ids=_str_tuple(payload.get("applied_observation_ids")),
+            applied_reseal_ids=_str_tuple(payload.get("applied_reseal_ids")),
             favored_path_collapsed=False,
             missing_claim_likelihood_inferred=False,
             destructive_ranked=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_record_observation(
+        self,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        observation: OrgDiscriminatorObservationSpec,
+        *,
+        query_clock_domain: str | None = None,
+    ) -> OrgObservationRecordReceipt:
+        """Durably ingests a trust-floor gated read-discriminator observation into SQLite WAL (Slice 80)."""
+        req: dict[str, Any] = {
+            "command": "workspace-record-observation",
+            "entry_path": entry_rel_path,
+            "journal_db": str(Path(journal_db).resolve()),
+            **observation.to_wire_dict(),
+        }
+        if query_clock_domain is not None:
+            req["query_clock_domain"] = query_clock_domain
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-record-observation-rejected:{payload.get('error', 'unknown')}"
+            )
+        for forbidden_flag in (
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-observation-receipt-authority-leak:{forbidden_flag}"
+                )
+        return OrgObservationRecordReceipt(
+            recorded=bool(payload["recorded"]),
+            changed=bool(payload["changed"]),
+            observation_id=str(payload["observation_id"]),
+            branch_id=str(payload["branch_id"]),
+            evidence_id=str(payload["evidence_id"]),
+            observed_value=str(payload["observed_value"]),
+            proposer_role=str(payload["proposer_role"]),
+            strong_witness=bool(payload["strong_witness"]),
+            observed_valid_time=int(payload["observed_valid_time"]),
+            observed_knowledge_time=int(payload["observed_knowledge_time"]),
+            clock_domain=str(payload["clock_domain"]),
+            total_observations=int(payload["total_observations"]),
+            causal_event_id=str(payload["causal_event_id"]),
+            digest=str(payload["digest"]),
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_reseal_evidence(
+        self,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        reseal: OrgEvidenceResealSpec,
+        *,
+        base_evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+    ) -> OrgEvidenceResealReceipt:
+        """Durably records a monotone bitemporal evidence re-seal into SQLite WAL (Slice 80)."""
+        req: dict[str, Any] = {
+            "command": "workspace-reseal-evidence",
+            "entry_path": entry_rel_path,
+            "journal_db": str(Path(journal_db).resolve()),
+            "base_evidence_seals": [s.to_wire_dict() for s in base_evidence_seals],
+            **reseal.to_wire_dict(),
+        }
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-reseal-evidence-rejected:{payload.get('error', 'unknown')}"
+            )
+        for forbidden_flag in (
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-reseal-receipt-authority-leak:{forbidden_flag}"
+                )
+        return OrgEvidenceResealReceipt(
+            recorded=bool(payload["recorded"]),
+            changed=bool(payload["changed"]),
+            reseal_id=str(payload["reseal_id"]),
+            evidence_id=str(payload["evidence_id"]),
+            subject_identity=str(payload["subject_identity"]),
+            resealed_valid_time=int(payload["resealed_valid_time"]),
+            resealed_knowledge_time=int(payload["resealed_knowledge_time"]),
+            clock_domain=str(payload["clock_domain"]),
+            proposer_role=str(payload["proposer_role"]),
+            observation_ref=str(payload["observation_ref"]),
+            total_reseals=int(payload["total_reseals"]),
+            causal_event_id=str(payload["causal_event_id"]),
+            digest=str(payload["digest"]),
             evidence_authenticated=False,
             attribution_established=False,
             tool_execution_granted=False,
@@ -3174,6 +3397,36 @@ class OrgBoundWorkspaceHandle:
             max_disclosed_bytes=max_disclosed_bytes,
             ledger_mode=ledger_mode,
             cut=cut,
+        )
+
+    def record_observation(
+        self,
+        entry_rel_path: str,
+        observation: OrgDiscriminatorObservationSpec,
+        *,
+        query_clock_domain: str | None = None,
+        journal_db: str | Path | None = None,
+    ) -> OrgObservationRecordReceipt:
+        return self.client.workspace_record_observation(
+            entry_rel_path,
+            self._require_db(journal_db),
+            observation,
+            query_clock_domain=query_clock_domain,
+        )
+
+    def reseal_evidence(
+        self,
+        entry_rel_path: str,
+        reseal: OrgEvidenceResealSpec,
+        *,
+        base_evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        journal_db: str | Path | None = None,
+    ) -> OrgEvidenceResealReceipt:
+        return self.client.workspace_reseal_evidence(
+            entry_rel_path,
+            self._require_db(journal_db),
+            reseal,
+            base_evidence_seals=base_evidence_seals,
         )
 
     def sweep_upstream_invalidation(
@@ -3841,5 +4094,35 @@ class GraphOrgWorkspace:
             drill_down_hypothesis_ids=drill_down_hypothesis_ids,
             drill_downs=drill_downs,
             cut=cut,
+            journal_db=journal_db,
+        )
+
+    def record_observation(
+        self,
+        observation: OrgDiscriminatorObservationSpec,
+        *,
+        query_clock_domain: str | None = None,
+        journal_db: str | Path | None = None,
+    ) -> OrgObservationRecordReceipt:
+        """Durably ingests a trust-floor gated read-discriminator observation into SQLite WAL (Slice 80)."""
+        return self._driver.handle.record_observation(
+            self._driver.entry_rel_path,
+            observation,
+            query_clock_domain=query_clock_domain,
+            journal_db=journal_db,
+        )
+
+    def reseal_evidence(
+        self,
+        reseal: OrgEvidenceResealSpec,
+        *,
+        base_evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        journal_db: str | Path | None = None,
+    ) -> OrgEvidenceResealReceipt:
+        """Durably records a monotone bitemporal evidence re-seal into SQLite WAL (Slice 80)."""
+        return self._driver.handle.reseal_evidence(
+            self._driver.entry_rel_path,
+            reseal,
+            base_evidence_seals=base_evidence_seals,
             journal_db=journal_db,
         )
