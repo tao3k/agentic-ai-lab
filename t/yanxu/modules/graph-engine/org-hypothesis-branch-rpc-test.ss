@@ -11,8 +11,14 @@
                  json->string string->json
                  make-JSONReadOptions current-json-read-options)
         (only-in :std/list/list find)
+        (only-in :tao3k/agentic-ai-lab/modules/graph-engine/features/sqlite-turso/adapter
+                 durable-trunk-open
+                 durable-trunk-close!)
         (only-in :tao3k/agentic-ai-lab/modules/graph-engine/features/sqlite-turso/org-workspace-host
                  make-org-workspace-session-cache
+                 load-journal-causal-events
+                 load-journal-entry-observations
+                 load-journal-entry-evidence-reseals
                  org-workspace-host-handle-json-request))
 
 (export org-hypothesis-branch-rpc-test)
@@ -553,6 +559,84 @@
                    (check (status-of-card "H3") => "contradicted-with-witness")
                    (check (length cards5) => 3)
                    (check (hash-ref res5 "favored_path_collapsed") => #f)
-                   (check (hash-ref res5 "action_authorized") => #f))))))
+                   (check (hash-ref res5 "action_authorized") => #f)))
+               ;; Stage 22 / Slice 81: Counterfactual Read-Discriminator Fork &
+               ;; Multi-Investigator Concurrent Conflict RPC (ZERO WAL mutation!)
+               (let* ((snapshot-wal-counts
+                       (lambda ()
+                         (let ((j (durable-trunk-open db-path)))
+                           (try
+                            (list (length (load-journal-causal-events j entry-path))
+                                  (length (load-journal-entry-observations j entry-path))
+                                  (length (load-journal-entry-evidence-reseals j entry-path)))
+                            (finally (durable-trunk-close! j))))))
+                      (before-counts (snapshot-wal-counts))
+                      (make-cf-req
+                       (lambda (req-id target-bid extra-obs)
+                         (let ((base (make-tp-req req-id 200 200)))
+                           (hash-put! base "command" "workspace-counterfactual-discriminator-fork")
+                           (when target-bid
+                             (hash-put! base "target_branch_id" target-bid))
+                           (when (pair? extra-obs)
+                             (hash-put! base "observations" extra-obs))
+                           base))))
+                 ;; 1. Destructive counterfactual fork rejected fail-closed
+                 (let-values (((_ resp-dest)
+                               (org-workspace-host-handle-json-request
+                                (json->string (make-cf-req "cf-bad-dest" "B2-remediate" '()))
+                                session-cache: cache)))
+                   (let ((f-dest (parse-json-obj resp-dest)))
+                     (check (hash-ref f-dest "ok") => #f)))
+                 ;; 2. Ranked counterfactual fork over all clean read-discriminators
+                 ;;    with inline conflicting concurrent observations -> quarantined fail-closed!
+                 (let* ((conf-obs-1
+                         (list->hash-table
+                          (list (cons "observation_id" "obs:conc-1")
+                                (cons "branch_id" "B1-probe")
+                                (cons "evidence_id" "ev:conc-1")
+                                (cons "observed_value" "external-ip")
+                                (cons "proposer_role" "observed-fact")
+                                (cons "observed_valid_time" 180)
+                                (cons "observed_knowledge_time" 181)
+                                (cons "requested_strong_witness" #t))))
+                        (conf-obs-2
+                         (list->hash-table
+                          (list (cons "observation_id" "obs:conc-2")
+                                (cons "branch_id" "B1-probe")
+                                (cons "evidence_id" "ev:conc-2")
+                                (cons "observed_value" "internal-loopback")
+                                (cons "proposer_role" "observed-fact")
+                                (cons "observed_valid_time" 180)
+                                (cons "observed_knowledge_time" 182)
+                                (cons "requested_strong_witness" #t)))))
+                   (let-values (((_ resp-cf)
+                                 (org-workspace-host-handle-json-request
+                                  (json->string (make-cf-req "cf-ok" #f (list conf-obs-1 conf-obs-2)))
+                                  session-cache: cache)))
+                     (let* ((f-cf (parse-json-obj resp-cf))
+                            (res-cf (hash-ref f-cf "result"))
+                            (conc (hash-ref res-cf "concurrent_reconciliation"))
+                            (sims (hash-ref res-cf "fork_simulations")))
+                       (check (hash-ref f-cf "ok") => #t)
+                       (check (hash-ref res-cf "replay_scope") => "hypothetical")
+                       (check (hash-ref res-cf "wal_mutated") => #f)
+                       (check (hash-ref res-cf "destructive_fork_rejected") => #t)
+                       (check (hash-ref res-cf "favored_path_collapsed") => #f)
+                       (check (hash-ref res-cf "action_authorized") => #f)
+                       ;; Zone-1 KV-Prefix bit-for-bit identical!
+                       (check (hash-ref res-cf "zone1_prefix_digest") => z1-clean)
+                       ;; Both conflicting concurrent observations quarantined fail-closed!
+                       (check (hash-ref conc "conflict_free") => #f)
+                       (check (hash-ref conc "silent_conflict_overwritten") => #f)
+                       (check (hash-ref conc "quarantined_observation_ids")
+                              => '("obs:conc-1" "obs:conc-2"))
+                       ;; B2-remediate excluded; only B1-probe simulated
+                       (check (hash-ref res-cf "recommended_branch_ids") => '("B1-probe"))
+                       (check (length sims) => 1)
+                       (let ((s0 (car sims)))
+                         (check (hash-ref s0 "wal_mutated") => #f)
+                         (check (hash-ref s0 "action_authorized") => #f))))
+                   ;; 3. Exact SQLite WAL row counts unchanged before vs after counterfactual fork!
+                   (check (snapshot-wal-counts) => before-counts))))))
          (finally
           (delete-tree! tmp-dir)))))))

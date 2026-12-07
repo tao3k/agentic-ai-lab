@@ -1252,6 +1252,132 @@ class OrgEvidenceResealReceipt:
     runtime_executed: Literal[False] = False
 
 
+@dataclass(frozen=True, slots=True)
+class OrgConcurrentObservationConflict:
+    """Symmetric fail-closed multi-investigator observation conflict (Slice 81)."""
+
+    branch_id: str
+    clock_domain: str
+    observed_valid_time: int
+    observation_id_a: str
+    observed_value_a: str
+    observation_id_b: str
+    observed_value_b: str
+    reason: str
+    quarantined: bool
+    digest: str
+
+
+@dataclass(frozen=True, slots=True)
+class OrgConcurrentResealConflict:
+    """Fail-closed concurrent evidence re-seal incompatibility conflict (Slice 81)."""
+
+    evidence_id: str
+    reseal_id_a: str
+    reseal_id_b: str
+    subject_a: str
+    subject_b: str
+    clock_domain_a: str
+    clock_domain_b: str
+    reason: str
+    quarantined: bool
+    digest: str
+
+
+@dataclass(frozen=True, slots=True)
+class OrgConcurrentReconciliationReport:
+    """Order-independent concurrent observation & re-seal conflict report (Slice 81)."""
+
+    conflict_free: bool
+    silent_conflict_overwritten: Literal[False]
+    wal_mutated: Literal[False]
+    admitted_observation_ids: tuple[str, ...]
+    quarantined_observation_ids: tuple[str, ...]
+    observation_conflicts: tuple[OrgConcurrentObservationConflict, ...]
+    merged_reseal_ids: tuple[str, ...]
+    quarantined_reseal_ids: tuple[str, ...]
+    reseal_conflicts: tuple[OrgConcurrentResealConflict, ...]
+    semantic_digest: str
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgCounterfactualOutcomeProjection:
+    """Single simulated outcome of a counterfactual read-discriminator fork (Slice 81)."""
+
+    branch_id: str
+    simulated_outcome: str
+    replay_scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    surviving_hypothesis_ids: tuple[str, ...]
+    contradicted_hypothesis_ids: tuple[str, ...]
+    lineage_invalidated_hypothesis_ids: tuple[str, ...]
+    eliminated_hypothesis_ids: tuple[str, ...]
+    surviving_count: int
+    contradicted_count: int
+    lineage_invalidated_count: int
+    eliminated_count: int
+    semantic_digest: str
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgCounterfactualDiscriminatorFork:
+    """Minimax what-if fork projection for one read-discriminator branch (Slice 81)."""
+
+    branch_id: str
+    branch_kind: Literal["read-discriminator"]
+    observation_cost: int
+    replay_scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    initial_surviving_hypothesis_ids: tuple[str, ...]
+    initial_surviving_count: int
+    worst_case_remaining_surviving: int
+    best_case_remaining_surviving: int
+    guaranteed_eliminated_count: int
+    outcome_projections: tuple[OrgCounterfactualOutcomeProjection, ...]
+    favored_path_collapsed: Literal[False]
+    missing_claim_likelihood_inferred: Literal[False]
+    destructive_fork_rejected: Literal[True]
+    semantic_digest: str
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgWorkspaceCounterfactualForkResult:
+    """Read-only SQLite WAL counterfactual fork & concurrent conflict audit (Slice 81)."""
+
+    replay_scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    query_valid_time: int
+    query_knowledge_time: int
+    query_clock_domain: str
+    zone1_prefix_digest: str
+    concurrent_reconciliation: OrgConcurrentReconciliationReport
+    fork_simulations: tuple[OrgCounterfactualDiscriminatorFork, ...]
+    recommended_branch_ids: tuple[str, ...]
+    favored_path_collapsed: Literal[False] = False
+    missing_claim_likelihood_inferred: Literal[False] = False
+    destructive_fork_rejected: Literal[True] = True
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
 def _validate_drill_downs(
     drill_downs: Mapping[str, int] | None,
 ) -> dict[str, int]:
@@ -2926,6 +3052,229 @@ class OrgWorkspaceClient:
             runtime_executed=False,
         )
 
+    def workspace_counterfactual_discriminator_fork(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        target_branch_id: str | None = None,
+        candidate_outcomes: Sequence[str] = (),
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+    ) -> OrgWorkspaceCounterfactualForkResult:
+        """Read-only SQLite WAL counterfactual what-if fork & concurrent conflict audit (Slice 81)."""
+        req: dict[str, Any] = {
+            "command": "workspace-counterfactual-discriminator-fork",
+            "workspace_root": str(Path(workspace_root).resolve()),
+            "entry_path": entry_rel_path,
+            "journal_db": str(Path(journal_db).resolve()),
+            "evidence_nodes": [n.to_wire_dict() for n in evidence_nodes],
+            "hypotheses": [h.to_wire_dict() for h in hypotheses],
+            "branches": [b.to_wire_dict() for b in branches],
+            "evidence_seals": [s.to_wire_dict() for s in evidence_seals],
+            "query_valid_time": int(query_valid_time),
+            "query_knowledge_time": int(query_knowledge_time),
+            "query_clock_domain": query_clock_domain,
+        }
+        if target_branch_id is not None:
+            req["target_branch_id"] = target_branch_id
+        if candidate_outcomes:
+            req["candidate_outcomes"] = list(candidate_outcomes)
+        if observations:
+            req["observations"] = [o.to_wire_dict() for o in observations]
+        if evidence_reseals:
+            req["evidence_reseals"] = [r.to_wire_dict() for r in evidence_reseals]
+        if policy is not None:
+            req["policy"] = policy.to_wire_dict()
+        if branch_costs:
+            req["branch_costs"] = {str(k): int(v) for k, v in branch_costs.items()}
+        if extra_mutations:
+            req["extra_mutations"] = [m.to_wire_dict() for m in extra_mutations]
+
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-counterfactual-fork-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("replay_scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-counterfactual-fork-invalid-scope:{payload.get('replay_scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-counterfactual-fork-wal-mutation-violation")
+        for forbidden_flag in (
+            "favored_path_collapsed",
+            "missing_claim_likelihood_inferred",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-counterfactual-fork-invariant-violation:{forbidden_flag}"
+                )
+        def _str_tuple(raw: Any) -> tuple[str, ...]:
+            return tuple(str(x) for x in (raw or ()))
+
+        raw_conc = payload["concurrent_reconciliation"]
+        if bool(raw_conc.get("silent_conflict_overwritten", False)) or bool(
+            raw_conc.get("wal_mutated", False)
+        ):
+            raise GraphEngineError("wire-concurrent-reconciliation-invariant-violation")
+        conc = OrgConcurrentReconciliationReport(
+            conflict_free=bool(raw_conc["conflict_free"]),
+            silent_conflict_overwritten=False,
+            wal_mutated=False,
+            admitted_observation_ids=_str_tuple(raw_conc.get("admitted_observation_ids")),
+            quarantined_observation_ids=_str_tuple(
+                raw_conc.get("quarantined_observation_ids")
+            ),
+            observation_conflicts=tuple(
+                OrgConcurrentObservationConflict(
+                    branch_id=str(c["branch_id"]),
+                    clock_domain=str(c["clock_domain"]),
+                    observed_valid_time=int(c["observed_valid_time"]),
+                    observation_id_a=str(c["observation_id_a"]),
+                    observed_value_a=str(c["observed_value_a"]),
+                    observation_id_b=str(c["observation_id_b"]),
+                    observed_value_b=str(c["observed_value_b"]),
+                    reason=str(c["reason"]),
+                    quarantined=bool(c["quarantined"]),
+                    digest=str(c["digest"]),
+                )
+                for c in raw_conc.get("observation_conflicts", ())
+            ),
+            merged_reseal_ids=_str_tuple(raw_conc.get("merged_reseal_ids")),
+            quarantined_reseal_ids=_str_tuple(raw_conc.get("quarantined_reseal_ids")),
+            reseal_conflicts=tuple(
+                OrgConcurrentResealConflict(
+                    evidence_id=str(c["evidence_id"]),
+                    reseal_id_a=str(c["reseal_id_a"]),
+                    reseal_id_b=str(c["reseal_id_b"]),
+                    subject_a=str(c["subject_a"]),
+                    subject_b=str(c["subject_b"]),
+                    clock_domain_a=str(c["clock_domain_a"]),
+                    clock_domain_b=str(c["clock_domain_b"]),
+                    reason=str(c["reason"]),
+                    quarantined=bool(c["quarantined"]),
+                    digest=str(c["digest"]),
+                )
+                for c in raw_conc.get("reseal_conflicts", ())
+            ),
+            semantic_digest=str(raw_conc["semantic_digest"]),
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+        sims: list[OrgCounterfactualDiscriminatorFork] = []
+        for raw_f in payload.get("fork_simulations", ()):
+            if raw_f.get("branch_kind") != "read-discriminator":
+                raise GraphEngineError(
+                    f"wire-counterfactual-fork-non-read-branch:{raw_f.get('branch_kind')!r}"
+                )
+            if bool(raw_f.get("wal_mutated", True)) or bool(
+                raw_f.get("action_authorized", False)
+            ):
+                raise GraphEngineError("wire-counterfactual-fork-entry-violation")
+            projs = tuple(
+                OrgCounterfactualOutcomeProjection(
+                    branch_id=str(p["branch_id"]),
+                    simulated_outcome=str(p["simulated_outcome"]),
+                    replay_scope="hypothetical",
+                    wal_mutated=False,
+                    surviving_hypothesis_ids=_str_tuple(
+                        p.get("surviving_hypothesis_ids")
+                    ),
+                    contradicted_hypothesis_ids=_str_tuple(
+                        p.get("contradicted_hypothesis_ids")
+                    ),
+                    lineage_invalidated_hypothesis_ids=_str_tuple(
+                        p.get("lineage_invalidated_hypothesis_ids")
+                    ),
+                    eliminated_hypothesis_ids=_str_tuple(
+                        p.get("eliminated_hypothesis_ids")
+                    ),
+                    surviving_count=int(p["surviving_count"]),
+                    contradicted_count=int(p["contradicted_count"]),
+                    lineage_invalidated_count=int(p["lineage_invalidated_count"]),
+                    eliminated_count=int(p["eliminated_count"]),
+                    semantic_digest=str(p["semantic_digest"]),
+                    evidence_authenticated=False,
+                    attribution_established=False,
+                    tool_execution_granted=False,
+                    action_authorized=False,
+                    runtime_executed=False,
+                )
+                for p in raw_f.get("outcome_projections", ())
+            )
+            sims.append(
+                OrgCounterfactualDiscriminatorFork(
+                    branch_id=str(raw_f["branch_id"]),
+                    branch_kind="read-discriminator",
+                    observation_cost=int(raw_f["observation_cost"]),
+                    replay_scope="hypothetical",
+                    wal_mutated=False,
+                    initial_surviving_hypothesis_ids=_str_tuple(
+                        raw_f.get("initial_surviving_hypothesis_ids")
+                    ),
+                    initial_surviving_count=int(raw_f["initial_surviving_count"]),
+                    worst_case_remaining_surviving=int(
+                        raw_f["worst_case_remaining_surviving"]
+                    ),
+                    best_case_remaining_surviving=int(
+                        raw_f["best_case_remaining_surviving"]
+                    ),
+                    guaranteed_eliminated_count=int(
+                        raw_f["guaranteed_eliminated_count"]
+                    ),
+                    outcome_projections=projs,
+                    favored_path_collapsed=False,
+                    missing_claim_likelihood_inferred=False,
+                    destructive_fork_rejected=True,
+                    semantic_digest=str(raw_f["semantic_digest"]),
+                    evidence_authenticated=False,
+                    attribution_established=False,
+                    tool_execution_granted=False,
+                    action_authorized=False,
+                    runtime_executed=False,
+                )
+            )
+        return OrgWorkspaceCounterfactualForkResult(
+            replay_scope="hypothetical",
+            wal_mutated=False,
+            query_valid_time=int(payload["query_valid_time"]),
+            query_knowledge_time=int(payload["query_knowledge_time"]),
+            query_clock_domain=str(payload["query_clock_domain"]),
+            zone1_prefix_digest=str(payload.get("zone1_prefix_digest", "")),
+            concurrent_reconciliation=conc,
+            fork_simulations=tuple(sims),
+            recommended_branch_ids=_str_tuple(payload.get("recommended_branch_ids")),
+            favored_path_collapsed=False,
+            missing_claim_likelihood_inferred=False,
+            destructive_fork_rejected=True,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
     def sweep_upstream_invalidation(
         self,
         workspace_root: str | Path,
@@ -3427,6 +3776,46 @@ class OrgBoundWorkspaceHandle:
             self._require_db(journal_db),
             reseal,
             base_evidence_seals=base_evidence_seals,
+        )
+
+    def counterfactual_discriminator_fork(
+        self,
+        entry_rel_path: str,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        target_branch_id: str | None = None,
+        candidate_outcomes: Sequence[str] = (),
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        journal_db: str | Path | None = None,
+    ) -> OrgWorkspaceCounterfactualForkResult:
+        return self.client.workspace_counterfactual_discriminator_fork(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            evidence_nodes,
+            hypotheses,
+            branches,
+            target_branch_id=target_branch_id,
+            candidate_outcomes=candidate_outcomes,
+            observations=observations,
+            evidence_reseals=evidence_reseals,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            evidence_seals=evidence_seals,
+            policy=policy,
+            branch_costs=branch_costs,
+            extra_mutations=extra_mutations,
         )
 
     def sweep_upstream_invalidation(
@@ -4124,5 +4513,44 @@ class GraphOrgWorkspace:
             self._driver.entry_rel_path,
             reseal,
             base_evidence_seals=base_evidence_seals,
+            journal_db=journal_db,
+        )
+
+    def counterfactual_discriminator_fork(
+        self,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        target_branch_id: str | None = None,
+        candidate_outcomes: Sequence[str] = (),
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        journal_db: str | Path | None = None,
+    ) -> OrgWorkspaceCounterfactualForkResult:
+        """Read-only SQLite WAL counterfactual what-if fork & concurrent conflict audit (Slice 81)."""
+        return self._driver.handle.counterfactual_discriminator_fork(
+            self._driver.entry_rel_path,
+            evidence_nodes,
+            hypotheses,
+            branches,
+            target_branch_id=target_branch_id,
+            candidate_outcomes=candidate_outcomes,
+            observations=observations,
+            evidence_reseals=evidence_reseals,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            evidence_seals=evidence_seals,
+            policy=policy,
+            branch_costs=branch_costs,
+            extra_mutations=extra_mutations,
             journal_db=journal_db,
         )

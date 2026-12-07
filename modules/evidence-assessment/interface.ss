@@ -5,7 +5,8 @@
 (import (only-in :clan/poo/object .def .o)
         "types.ss" "objects.ss" "func.ss" "config.ss"
         "evidence-chain-frontier.ss" "hypothesis-branch-matrix.ss"
-        "hypothesis-journal-projection.ss" "hypothesis-observation-reseal.ss")
+        "hypothesis-journal-projection.ss" "hypothesis-observation-reseal.ss"
+        "hypothesis-counterfactual-fork.ss")
 (export EvidenceAssessment
         (import: "types.ss")
         (import: "objects.ss")
@@ -14,7 +15,8 @@
         (import: "evidence-chain-frontier.ss")
         (import: "hypothesis-branch-matrix.ss")
         (import: "hypothesis-journal-projection.ss")
-        (import: "hypothesis-observation-reseal.ss"))
+        (import: "hypothesis-observation-reseal.ss")
+        (import: "hypothesis-counterfactual-fork.ss"))
 
 (.def EvidenceAssessment
   identity: 'evidence-assessment

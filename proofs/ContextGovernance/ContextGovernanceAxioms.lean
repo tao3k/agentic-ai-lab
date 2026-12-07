@@ -41,6 +41,7 @@ import «77-competing-hypotheses-branch-matrix-and-lineage-soundness»
 import «78-journal-projected-hypothesis-closure-and-discriminator-soundness»
 import «79-two-zone-hypothesis-turn-packet-and-l3-escalation-soundness»
 import «80-discriminator-observation-ingestion-reseal-and-convergence-soundness»
+import «81-counterfactual-discriminator-fork-and-concurrent-observation-conflict-soundness»
 import «47-end-to-end-context-governance-assurance-closure»
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -91,6 +92,7 @@ run_cmd do
     `JournalProjectedHypothesisClosureAndDiscriminator,
     `TwoZoneHypothesisTurnPacketAndL3Escalation,
     `DiscriminatorObservationIngestionResealAndConvergence,
+    `CounterfactualDiscriminatorForkAndConcurrentObservationConflict,
     `EndToEndContextGovernanceClosure
   ]
   let mut declCount : Nat := 0

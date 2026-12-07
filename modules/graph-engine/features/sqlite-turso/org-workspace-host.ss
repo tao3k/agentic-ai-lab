@@ -13,6 +13,7 @@
         "org-workspace-evidence-rpc.ss"
         "org-workspace-observation-rpc.ss"
         "org-workspace-hypothesis-rpc.ss"
+        "org-workspace-fork-rpc.ss"
         "org-workspace-rpc.ss")
 
 (export make-org-workspace-session-cache
@@ -59,6 +60,10 @@
         decode-json-evidence-reseal
         workspace-record-observation-from-json
         workspace-reseal-evidence-from-json
+        concurrent-reconciliation-report->json-table
+        counterfactual-discriminator-fork->json-table
+        workspace-counterfactual-discriminator-fork-from-json
+        dispatch-workspace-hypothesis-rpc-command
         org-workspace-host-command
         org-workspace-host-handle-json-request
         org-workspace-host-serve-stdio!

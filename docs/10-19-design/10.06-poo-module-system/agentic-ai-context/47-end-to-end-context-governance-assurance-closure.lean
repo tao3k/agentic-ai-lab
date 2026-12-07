@@ -41,6 +41,7 @@ import «77-competing-hypotheses-branch-matrix-and-lineage-soundness»
 import «78-journal-projected-hypothesis-closure-and-discriminator-soundness»
 import «79-two-zone-hypothesis-turn-packet-and-l3-escalation-soundness»
 import «80-discriminator-observation-ingestion-reseal-and-convergence-soundness»
+import «81-counterfactual-discriminator-fork-and-concurrent-observation-conflict-soundness»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -745,5 +746,66 @@ theorem slice80_discriminator_observation_reseal_convergence_closure
       branches hypotheses with
     ⟨hZ1, hLen, hNoCol, hHeur, hNonAuth, hNoAct⟩
   exact ⟨hZ1, hLen, hNoCol, hHeur, hNonAuth, hNoAct, assurance_carries_zero_authority⟩
+
+/-- Stage 22 / Slice 81 Capstone Closure:
+    Converges zero-WAL-mutation counterfactual read-discriminator what-if fork
+    simulation, Zone-1 KV-prefix zero-drift, 1-to-1 competing-hypothesis
+    preservation, heuristic invariance, symmetric fail-closed concurrent
+    observation conflict governance, commutative monotone evidence re-seal
+    merging, and unconditional zero execution authority into the end-to-end
+    governance closure. -/
+theorem slice81_counterfactual_discriminator_fork_closure
+    {BId HId EId QId OId Obs SId MId : Type}
+    [DecidableEq BId] [DecidableEq EId] [DecidableEq HId] [DecidableEq Obs] [DecidableEq SId]
+    (basePacket : ConsumerLocalImportedAttestationAndTurnPacket.TwoZoneTurnPacket)
+    (renderZone2 :
+      List (TwoZoneHypothesisTurnPacketAndL3Escalation.Zone2HypothesisCard HId EId QId) →
+      List (JournalProjectedHypothesisClosureAndDiscriminator.ReadDiscriminatorCandidate BId) →
+      String)
+    (baseWalSnapshot : TransitiveBitemporalCascadeAndCounterfactualFork.WorkspaceTemporalSnapshot)
+    (forkName : String)
+    (sealOf : EId → JournalProjectedHypothesisClosureAndDiscriminator.EvidenceSeal EId SId)
+    (query : JournalProjectedHypothesisClosureAndDiscriminator.BitemporalCoord)
+    (mutsBefore mutsFork : List (JournalProjectedHypothesisClosureAndDiscriminator.JournalMutation SId MId))
+    (nodes : List (CompetingHypothesesBranchMatrixAndLineage.EvidenceNode EId))
+    (fuel : Nat)
+    (claimsExhaustive : Bool)
+    (costOf pairCountOf : BId → Nat)
+    (drillDownIdsBefore drillDownIdsFork : List HId)
+    (newMissing newFit : HId → Nat)
+    (branches : List (CompetingHypothesesBranchMatrixAndLineage.BoundedBranchProposal BId HId EId Obs))
+    (hypotheses : List (CompetingHypothesesBranchMatrixAndLineage.CompetingHypothesis HId EId QId))
+    (targetBranch : CompetingHypothesesBranchMatrixAndLineage.BoundedBranchProposal BId HId EId Obs)
+    (hypObsId : OId)
+    (hypEvidenceId : EId)
+    (outcome : Obs) :
+    let pktLive := TwoZoneHypothesisTurnPacketAndL3Escalation.buildTwoZoneHypothesisTurnPacket
+      basePacket renderZone2 sealOf query mutsBefore nodes fuel claimsExhaustive
+      costOf pairCountOf drillDownIdsBefore branches hypotheses
+    let proj := CounterfactualDiscriminatorForkAndConcurrentObservationConflict.simulateCounterfactualOutcome
+      basePacket renderZone2 baseWalSnapshot forkName sealOf query mutsFork nodes fuel
+      claimsExhaustive costOf pairCountOf drillDownIdsFork branches hypotheses
+      targetBranch hypObsId hypEvidenceId outcome
+    proj.walMutated = false ∧
+    proj.baseWalSnapshot = baseWalSnapshot ∧
+    proj.scope = TransitiveBitemporalCascadeAndCounterfactualFork.ReplayScope.hypothetical forkName ∧
+    pktLive.zone1PrefixText = proj.previewPacket.zone1PrefixText ∧
+    proj.previewPacket.hypothesisCards.length = hypotheses.length ∧
+    proj.previewPacket.favoredPathCollapsed = false ∧
+    CounterfactualDiscriminatorForkAndConcurrentObservationConflict.simulateCounterfactualOutcome
+      basePacket renderZone2 baseWalSnapshot forkName sealOf query mutsFork nodes fuel
+      claimsExhaustive costOf pairCountOf drillDownIdsFork branches
+      (hypotheses.map (CompetingHypothesesBranchMatrixAndLineage.perturbHeuristics newMissing newFit))
+      targetBranch hypObsId hypEvidenceId outcome = proj ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative proj.authority ∧
+    proj.actionAuthorized = false ∧
+    (ContextGovernanceBoundary.GovernanceExecutionAuthority → False) := by
+  intro pktLive proj
+  rcases CounterfactualDiscriminatorForkAndConcurrentObservationConflict.counterfactual_discriminator_fork_soundness
+      basePacket renderZone2 baseWalSnapshot forkName sealOf query mutsBefore mutsFork nodes fuel
+      claimsExhaustive costOf pairCountOf drillDownIdsBefore drillDownIdsFork newMissing newFit
+      branches hypotheses targetBranch hypObsId hypEvidenceId outcome with
+    ⟨hWal, hSnap, hScope, hZ1, hLen, hNoCol, hHeur, hNonAuth, hNoAct⟩
+  exact ⟨hWal, hSnap, hScope, hZ1, hLen, hNoCol, hHeur, hNonAuth, hNoAct, assurance_carries_zero_authority⟩
 
 end EndToEndContextGovernanceClosure

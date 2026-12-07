@@ -47,6 +47,8 @@
         decode-json-hypothesis-branch-proposal
         decode-json-hypothesis-matrix-policy
         decode-json-evidence-bitemporal-seal
+        decode-json-branch-costs
+        decode-json-extra-bitemporal-mutations
         hypothesis-branch-matrix-result->json-table
         hypothesis-branch-matrix-result->json-string
         evaluate-hypothesis-branches-from-json

@@ -2453,6 +2453,314 @@ def test_stage21_observation_ingestion_reseal_and_zero_drift_convergence(
         assert pkt3.runtime_executed is False
 
 
+def test_stage22_counterfactual_discriminator_fork_and_concurrent_conflicts(
+    tmp_path: Path,
+) -> None:
+    """Stage 22 / Lean 4 Slice 81 end-to-end Python GraphOrgWorkspace test:
+    1. Rejects destructive counterfactual forks fail-closed.
+    2. Simulates & ranks clean read-discriminator forks by minimax worst-case
+       elimination with ZERO SQLite WAL mutations (`wal_mutated=False`),
+       bit-for-bit Zone-1 KV-prefix zero-drift, 1-to-1 competing-hypothesis
+       preservation, and heuristic invariance (`missing_claim_count`, `model_fit_score`).
+    3. Detects & quarantines multi-investigator concurrent conflicting
+       observations symmetrically fail-closed, and merges compatible concurrent
+       evidence re-seals commutatively via pointwise max `(vt, kt)`.
+    """
+    from agentic_ai_lab_runtime.graph_engine import (
+        GraphEngineError,
+        OrgBitemporalMutation,
+        OrgCompetingHypothesisSpec,
+        OrgDiscriminatorObservationSpec,
+        OrgEvidenceBitemporalSealSpec,
+        OrgEvidenceLineageNodeSpec,
+        OrgEvidenceResealSpec,
+        OrgHypothesisBranchSpec,
+        OrgHypothesisMatrixPolicySpec,
+        OrgWorkspaceClient,
+    )
+
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    entry_file = ws / "root.org"
+    entry_file.write_text(
+        ":PROPERTIES:\n"
+        ":ID: stage22-root\n"
+        ":CONTRACT_ID: context.governance.rules.v1\n"
+        ":CONTRACT_REVISION: 1\n"
+        ":PROJECT_ID: agentic-ai-lab\n"
+        ":END:\n"
+        "#+title: Stage 22 Counterfactual Fork Workspace\n\n"
+        "* TODO Investigate Multi-Hypothesis Security Event\n"
+        ":PROPERTIES:\n"
+        ":ID: task-sec-s22\n"
+        ":END:\n",
+        encoding="utf-8",
+    )
+    db_path = tmp_path / "journal.sqlite3"
+
+    ev_nodes = [
+        OrgEvidenceLineageNodeSpec("ev-net", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec("ev-proc", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec("ev-auth", strong=True, fresh=True),
+    ]
+    seals = [
+        OrgEvidenceBitemporalSealSpec(
+            "ev-net", subject_identity="subj:net", sealed_valid_time=10, sealed_knowledge_time=10
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            "ev-proc", subject_identity="subj:proc", sealed_valid_time=10, sealed_knowledge_time=10
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            "ev-auth", subject_identity="subj:auth", sealed_valid_time=10, sealed_knowledge_time=10
+        ),
+    ]
+
+    def _hyps(m1: int = 0, f1: int = 99, m2: int = 50, f2: int = 5) -> list[OrgCompetingHypothesisSpec]:
+        return [
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="H1",
+                claim="Credential replay over TLS",
+                supporting_evidence_ids=("ev-net",),
+                open_questions=("Q1",),
+                missing_claim_count=m1,
+                model_fit_score=f1,
+            ),
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="H2",
+                claim="Local privilege escalation",
+                supporting_evidence_ids=("ev-proc",),
+                open_questions=("Q2",),
+                missing_claim_count=m2,
+                model_fit_score=f2,
+            ),
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="H3",
+                claim="CI runner token leak",
+                supporting_evidence_ids=("ev-auth",),
+                open_questions=("Q3",),
+                missing_claim_count=12,
+                model_fit_score=42,
+            ),
+        ]
+
+    branches = [
+        OrgHypothesisBranchSpec(
+            branch_id="B-split",
+            question="Inspect TLS session resumption cache",
+            branch_kind="read-discriminator",
+            evidence_refs=("ev-net",),
+            predicted_observations={
+                "H1": "cache-hit",
+                "H2": "cache-miss",
+                "H3": "cache-miss",
+            },
+            cell_impacts={
+                "H1": "benign-observation",
+                "H2": "benign-observation",
+                "H3": "benign-observation",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="B-3way",
+            question="Inspect token provenance header",
+            branch_kind="read-discriminator",
+            evidence_refs=("ev-auth",),
+            predicted_observations={
+                "H1": "origin-edge",
+                "H2": "origin-host",
+                "H3": "origin-ci",
+            },
+            cell_impacts={
+                "H1": "benign-observation",
+                "H2": "benign-observation",
+                "H3": "benign-observation",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="B-remediate",
+            question="Revoke all session keys",
+            branch_kind="destructive-remediation",
+            evidence_refs=("ev-auth",),
+            predicted_observations={
+                "H1": "revoked",
+                "H2": "revoked",
+                "H3": "revoked",
+            },
+            cell_impacts={
+                "H1": "destructive-under-alternative",
+                "H2": "destructive-under-alternative",
+                "H3": "destructive-under-alternative",
+            },
+        ),
+    ]
+    pol = OrgHypothesisMatrixPolicySpec(max_branches=8)
+    costs = {"B-split": 1, "B-3way": 3}
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        gw = client.for_workspace(ws, db_path).graph_workspace("root.org")
+        # 1. Baseline live TurnPacket -> capture Zone-1 KV-Prefix digest
+        live_pkt = gw.hypothesis_turn_packet(
+            ev_nodes,
+            _hyps(),
+            branches,
+            query_valid_time=30,
+            query_knowledge_time=30,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        z1_live = live_pkt.zone1_prefix_digest
+
+        # 2. Destructive counterfactual fork rejected fail-closed
+        with pytest.raises(GraphEngineError, match="counterfactual-fork-rejected"):
+            gw.counterfactual_discriminator_fork(
+                ev_nodes,
+                _hyps(),
+                branches,
+                target_branch_id="B-remediate",
+                query_valid_time=30,
+                query_knowledge_time=30,
+                evidence_seals=seals,
+                policy=pol,
+                branch_costs=costs,
+            )
+
+        # 3. Ranked counterfactual fork + heuristic invariance
+        cf_base = gw.counterfactual_discriminator_fork(
+            ev_nodes,
+            _hyps(0, 99, 50, 5),
+            branches,
+            query_valid_time=30,
+            query_knowledge_time=30,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        cf_perturbed = gw.counterfactual_discriminator_fork(
+            ev_nodes,
+            _hyps(999, 1, 0, 9999),
+            branches,
+            query_valid_time=30,
+            query_knowledge_time=30,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert cf_base.replay_scope == "hypothetical"
+        assert cf_base.wal_mutated is False
+        assert cf_base.zone1_prefix_digest == z1_live
+        assert cf_base.recommended_branch_ids == ("B-3way", "B-split")
+        assert cf_perturbed.recommended_branch_ids == cf_base.recommended_branch_ids
+        assert [f.semantic_digest for f in cf_base.fork_simulations] == [
+            f.semantic_digest for f in cf_perturbed.fork_simulations
+        ]
+        # Verify B-3way guarantees 2 eliminations; B-split guarantees 1 and preserves {H2, H3}
+        f_3way, f_split = cf_base.fork_simulations
+        assert f_3way.guaranteed_eliminated_count == 2
+        assert f_3way.worst_case_remaining_surviving == 1
+        assert f_split.guaranteed_eliminated_count == 1
+        assert f_split.worst_case_remaining_surviving == 2
+        miss_proj = [p for p in f_split.outcome_projections if p.simulated_outcome == "cache-miss"][0]
+        assert miss_proj.surviving_hypothesis_ids == ("H2", "H3")
+        assert miss_proj.wal_mutated is False
+        assert miss_proj.action_authorized is False
+
+        # 4. Concurrent conflicting observations quarantined fail-closed +
+        #    commutative pointwise-max reseal heals extra WAL mutation!
+        obs_a = OrgDiscriminatorObservationSpec(
+            observation_id="obs-a",
+            branch_id="B-split",
+            evidence_id="ev-obs-a",
+            observed_value="cache-hit",
+            proposer_role="observed-fact",
+            observed_valid_time=25,
+            observed_knowledge_time=26,
+            requested_strong_witness=True,
+        )
+        obs_b = OrgDiscriminatorObservationSpec(
+            observation_id="obs-b",
+            branch_id="B-split",
+            evidence_id="ev-obs-b",
+            observed_value="cache-miss",
+            proposer_role="observed-fact",
+            observed_valid_time=25,
+            observed_knowledge_time=27,
+            requested_strong_witness=True,
+        )
+        r1 = OrgEvidenceResealSpec(
+            reseal_id="rs-1",
+            evidence_id="ev-net",
+            subject_identity="subj:net",
+            resealed_valid_time=20,
+            resealed_knowledge_time=28,
+            proposer_role="observed-fact",
+        )
+        r2 = OrgEvidenceResealSpec(
+            reseal_id="rs-2",
+            evidence_id="ev-net",
+            subject_identity="subj:net",
+            resealed_valid_time=26,
+            resealed_knowledge_time=22,
+            proposer_role="signed-attestation",
+        )
+        mut_net = OrgBitemporalMutation(
+            id="mut-net-1",
+            subject="subj:net",
+            valid_time=15,
+            knowledge_time=24,
+        )
+        cf_conc_1 = gw.counterfactual_discriminator_fork(
+            ev_nodes,
+            _hyps(),
+            branches,
+            target_branch_id="B-split",
+            observations=(obs_a, obs_b),
+            evidence_reseals=(r1, r2),
+            extra_mutations=(mut_net,),
+            query_valid_time=30,
+            query_knowledge_time=30,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        cf_conc_2 = gw.counterfactual_discriminator_fork(
+            ev_nodes,
+            _hyps(),
+            branches,
+            target_branch_id="B-split",
+            observations=(obs_b, obs_a),
+            evidence_reseals=(r2, r1),
+            extra_mutations=(mut_net,),
+            query_valid_time=30,
+            query_knowledge_time=30,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        # Order-independent commutative reconciliation
+        assert (
+            cf_conc_1.concurrent_reconciliation.semantic_digest
+            == cf_conc_2.concurrent_reconciliation.semantic_digest
+        )
+        assert cf_conc_1.concurrent_reconciliation.conflict_free is False
+        assert cf_conc_1.concurrent_reconciliation.silent_conflict_overwritten is False
+        assert cf_conc_1.concurrent_reconciliation.quarantined_observation_ids == (
+            "obs-a",
+            "obs-b",
+        )
+        assert cf_conc_1.concurrent_reconciliation.admitted_observation_ids == ()
+        # Pointwise-max reseal (vt=26, kt=28 >= mut vt=15, kt=24) heals H1!
+        assert cf_conc_1.fork_simulations[0].initial_surviving_hypothesis_ids == (
+            "H1",
+            "H2",
+            "H3",
+        )
+        assert cf_conc_1.wal_mutated is False
+        assert cf_conc_1.action_authorized is False
+        assert cf_conc_1.zone1_prefix_digest == z1_live
+
+
+
 
 
 
