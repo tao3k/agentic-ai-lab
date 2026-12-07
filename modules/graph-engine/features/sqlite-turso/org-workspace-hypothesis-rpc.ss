@@ -33,6 +33,9 @@
         (only-in "../../org-temporal-gql-context.ss"
                  +default-org-bitemporal-clock-domain+
                  make-org-bitemporal-mutation)
+        (only-in "../../org-hypothesis-turn-packet.ss"
+                 two-zone-hypothesis-turn-packet?
+                 build-two-zone-hypothesis-turn-packet)
         "org-workspace-journal.ss"
         "org-workspace-session-ops.ss")
 
@@ -46,7 +49,10 @@
         evaluate-hypothesis-branches-from-json
         journal-projected-hypothesis-result->json-table
         journal-projected-hypothesis-result->json-string
-        workspace-evaluate-hypotheses-from-json)
+        workspace-evaluate-hypotheses-from-json
+        two-zone-hypothesis-turn-packet->json-table
+        two-zone-hypothesis-turn-packet->json-string
+        workspace-hypothesis-turn-packet-from-json)
 
 (def (req-nonempty-string tbl key) => :string
   (using ((tbl :~ hash-table?) (key : :string))
@@ -439,3 +445,169 @@
          (jtbl (journal-projected-hypothesis-result->json-table res))
          (jstr (encode-host-json jtbl)))
     (values res jtbl jstr)))
+
+;;; ---------------------------------------------------------------------------
+;;; Stage 20 / Lean 4 Slice 79: Two-Zone KV-Prefix-Stable Hypothesis Turn Packet
+;;; ---------------------------------------------------------------------------
+
+(def (zone2-hypothesis-card->json-table c)
+  (list->hash-table
+   (list (cons "hypothesis_id" (.ref c 'hypothesis-id))
+         (cons "claim" (.ref c 'claim))
+         (cons "status" (symbol->string (.ref c 'status)))
+         (cons "disclosure_level" (symbol->string (.ref c 'disclosure-level)))
+         (cons "escalation_reason" (symbol->string (.ref c 'escalation-reason)))
+         (cons "stale_lineage_refs" (.ref c 'stale-lineage-refs))
+         (cons "supporting_evidence_ids" (.ref c 'supporting-evidence-ids))
+         (cons "surfaced_contradiction_ids" (.ref c 'surfaced-contradiction-ids))
+         (cons "surfaced_strong_witnesses" (.ref c 'surfaced-strong-witnesses))
+         (cons "surfaced_open_questions" (.ref c 'surfaced-open-questions))
+         (cons "support_count" (.ref c 'support-count))
+         (cons "contradiction_count" (.ref c 'contradiction-count))
+         (cons "open_question_count" (.ref c 'open-question-count))
+         (cons "omitted_at_l1" (.ref c 'omitted-at-l1?))
+         (cons "evidence_authenticated" #f)
+         (cons "attribution_established" #f)
+         (cons "tool_execution_granted" #f)
+         (cons "action_authorized" #f))))
+
+(def (zone2-hypothesis-omission-entry->json-table o)
+  (list->hash-table
+   (list (cons "hypothesis_id" (.ref o 'hypothesis-id))
+         (cons "disclosure_level" (symbol->string (.ref o 'disclosure-level)))
+         (cons "reason" (symbol->string (.ref o 'reason)))
+         (cons "support_count" (.ref o 'support-count))
+         (cons "open_question_count" (.ref o 'open-question-count))
+         (cons "drillable" #t))))
+
+(def (two-zone-hypothesis-turn-packet->json-table pkt)
+  (unless (two-zone-hypothesis-turn-packet? pkt)
+    (error "Expected TwoZoneHypothesisTurnPacket." pkt))
+  (let* ((jres (.ref pkt 'journal-hypothesis-result))
+         (jres-tbl (journal-projected-hypothesis-result->json-table jres))
+         (bpkt (.ref pkt 'base-turn-packet)))
+    (list->hash-table
+     (list (cons "ok" #t)
+           (cons "command" "workspace-hypothesis-turn-packet")
+           (cons "kind" (symbol->string (.ref pkt 'kind)))
+           (cons "entry_path" (.ref pkt 'entry-path))
+           (cons "cut" (.ref pkt 'cut))
+           (cons "generation" (.ref pkt 'generation))
+           (cons "frontier_mode" (symbol->string (.ref pkt 'frontier-mode)))
+           (cons "ledger_mode" (.ref pkt 'ledger-mode))
+           (cons "zone1_prefix_text" (.ref pkt 'zone1-prefix-text))
+           (cons "zone1_prefix_digest" (.ref pkt 'zone1-prefix-digest))
+           (cons "base_zone2_frontier_text" (.ref pkt 'base-zone2-frontier-text))
+           (cons "zone2_hypothesis_text" (.ref pkt 'zone2-hypothesis-text))
+           (cons "zone2_frontier_text" (.ref pkt 'zone2-frontier-text))
+           (cons "zone2_hypothesis_digest" (.ref pkt 'zone2-hypothesis-digest))
+           (cons "hypothesis_cards"
+                 (map zone2-hypothesis-card->json-table (.ref pkt 'hypothesis-cards)))
+           (cons "escalated_l3_hypothesis_ids" (.ref pkt 'escalated-l3-hypothesis-ids))
+           (cons "contested_l2_hypothesis_ids" (.ref pkt 'contested-l2-hypothesis-ids))
+           (cons "folded_l1_hypothesis_ids" (.ref pkt 'folded-l1-hypothesis-ids))
+           (cons "hypothesis_omission_receipt"
+                 (map zone2-hypothesis-omission-entry->json-table
+                      (.ref pkt 'hypothesis-omission-receipt)))
+           (cons "read_discriminators"
+                 (map read-discriminator-candidate->json-table
+                      (.ref pkt 'read-discriminators)))
+           (cons "reopened_evidence_ids" (.ref pkt 'reopened-evidence-ids))
+           (cons "invalidating_mutation_ids" (.ref pkt 'invalidating-mutation-ids))
+           (cons "cone_uncertain_evidence_ids" (.ref pkt 'cone-uncertain-evidence-ids))
+           (cons "journal_mutation_count" (.ref pkt 'journal-mutation-count))
+           (cons "query_valid_time" (.ref pkt 'query-valid-time))
+           (cons "query_knowledge_time" (.ref pkt 'query-knowledge-time))
+           (cons "query_clock_domain" (.ref pkt 'query-clock-domain))
+           (cons "full_unfiltered_hypothesis_bytes" (.ref pkt 'full-unfiltered-hypothesis-bytes))
+           (cons "zone2_hypothesis_bytes" (.ref pkt 'zone2-hypothesis-bytes))
+           (cons "hypothesis_compression_ratio_pct" (.ref pkt 'hypothesis-compression-ratio-pct))
+           (cons "base_bitemporal_invalidated_ids" (.ref bpkt 'bitemporal-invalidated-ids))
+           (cons "base_actionable_obligation_count" (length (.ref bpkt 'actionable-obligations)))
+           (cons "journal_hypothesis_result" jres-tbl)
+           (cons "favored_path_collapsed" #f)
+           (cons "missing_claim_likelihood_inferred" #f)
+           (cons "destructive_ranked" #f)
+           (cons "evidence_authenticated" #f)
+           (cons "attribution_established" #f)
+           (cons "tool_execution_granted" #f)
+           (cons "action_authorized" #f)
+           (cons "runtime_executed" #f)))))
+
+(def (two-zone-hypothesis-turn-packet->json-string pkt) => :string
+  (encode-host-json (two-zone-hypothesis-turn-packet->json-table pkt)))
+
+(def (decode-json-opt-drill-downs-map tbl key) => :list
+  (using ((tbl :~ hash-table?) (key : :string))
+    (if (not (hash-key? tbl key))
+      '()
+      (let ((raw (hash-get tbl key)))
+        (cond
+         ((or (not raw) (eq? raw (void))) '())
+         ((hash-table? raw)
+          (map (lambda (k)
+                 (let ((v (hash-ref raw k)))
+                   (unless (and (string? k) (> (string-length k) 0)
+                                (fixnum? v) (fx>= v 0) (fx<= v 3))
+                     (error "Invalid drill_downs entry (expected 0..3)" k v))
+                   (cons k (fx+ v 0))))
+               (hash-keys raw)))
+         (else (error "drill_downs must be a JSON object" raw)))))))
+
+(def (decode-json-ledger-mode-opt tbl) => :symbol
+  (let ((raw (opt-string tbl "ledger_mode" "journal")))
+    (cond
+     ((equal? raw "journal") 'journal)
+     ((equal? raw "inline") 'inline)
+     (else (error "Invalid ledger_mode (expected journal or inline)" raw)))))
+
+(def (workspace-hypothesis-turn-packet-from-json
+      workspace-root entry-path journal req
+      session-cache: (session-cache #f))
+  (unless (hash-table? req)
+    (error "workspace-hypothesis-turn-packet request must be a JSON object" req))
+  (let* ((lm (decode-json-ledger-mode-opt req))
+         (cut-v (opt-pos-fixnum req "cut" 1))
+         (qvt (if (hash-key? req "query_valid_time")
+                (opt-nonneg-fixnum req "query_valid_time" 0)
+                #f))
+         (qkt (if (hash-key? req "query_knowledge_time")
+                (opt-nonneg-fixnum req "query_knowledge_time" 0)
+                #f))
+         (viewer-raw (opt-string req "viewer_actor_id" ""))
+         (viewer (if (string-empty? viewer-raw) #f viewer-raw))
+         (max-b (if (and (hash-key? req "max_disclosed_bytes")
+                         (hash-get req "max_disclosed_bytes")
+                         (not (eq? (hash-get req "max_disclosed_bytes") (void))))
+                  (opt-pos-fixnum req "max_disclosed_bytes" 1)
+                  #f))
+         (org-drills (decode-json-opt-drill-downs-map req "drill_downs"))
+         (hyp-drills (opt-string-list req "drill_down_hypothesis_ids"))
+         (sigs (map string->symbol (opt-string-list req "case_signals")))
+         (focus (opt-string-list req "focus_property_ids"))
+         (j-atts (if journal (load-journal-entry-attestations journal entry-path) '()))
+         (j-muts (if journal (load-journal-entry-mutations journal entry-path) '()))
+         (extra-muts (decode-json-extra-bitemporal-mutations req "extra_mutations"))
+         (all-muts (append j-muts extra-muts))
+         (sess (open-org-workspace-session
+                workspace-root entry-path
+                case-signals: sigs
+                focus-property-ids: focus
+                drill-downs: org-drills
+                viewer-actor-id: viewer
+                max-disclosed-bytes: max-b
+                external-attestations: j-atts
+                query-valid-time: qvt
+                query-knowledge-time: qkt
+                bitemporal-mutations: all-muts
+                ledger-mode: lm
+                cut: cut-v
+                session-cache: session-cache)))
+    (let-values (((jres _jtbl _jstr)
+                  (workspace-evaluate-hypotheses-from-json journal entry-path req)))
+      (let* ((pkt (build-two-zone-hypothesis-turn-packet
+                   sess jres
+                   drill-down-hypothesis-ids: hyp-drills))
+             (ptbl (two-zone-hypothesis-turn-packet->json-table pkt))
+             (pstr (encode-host-json ptbl)))
+        (values pkt ptbl pstr)))))

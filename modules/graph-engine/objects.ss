@@ -21,6 +21,7 @@
         "org-context-writeback.ss"
         "org-fleet-coordinator.ss"
         "org-context-session.ss"
+        "org-hypothesis-turn-packet.ss"
         "governed-context-bridge.ss"
         "cyclic-subgraph.ss"
         "task-actor.ss"
@@ -39,6 +40,7 @@
         (import: "org-context-writeback.ss")
         (import: "org-fleet-coordinator.ss")
         (import: "org-context-session.ss")
+        (import: "org-hypothesis-turn-packet.ss")
         (import: "governed-context-bridge.ss")
         (import: "cyclic-subgraph.ss")
         (import: "task-actor.ss")
@@ -128,6 +130,11 @@
   (org-context-session-project-frontier)
   (org-context-session->wire-alist)
   (org-context-session->json-string)
+  (zone2-hypothesis-card := Zone2HypothesisCard.)
+  (zone2-hypothesis-card?)
+  (two-zone-hypothesis-turn-packet := TwoZoneHypothesisTurnPacket.)
+  (two-zone-hypothesis-turn-packet?)
+  (build-two-zone-hypothesis-turn-packet)
   (make-governed-context-trunk)
   (make-org-driven-governed-trunk)
   (governed-trunk->marlin-capsule-vector := governed-trunk-bundle->marlin-capsule-vector)

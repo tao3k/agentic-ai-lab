@@ -39,6 +39,7 @@ import «75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness»
 import «76-poo-layer-dag-and-evidence-chain-frontier-soundness»
 import «77-competing-hypotheses-branch-matrix-and-lineage-soundness»
 import «78-journal-projected-hypothesis-closure-and-discriminator-soundness»
+import «79-two-zone-hypothesis-turn-packet-and-l3-escalation-soundness»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -642,5 +643,53 @@ theorem slice78_journal_projected_hypothesis_closure
       sealOf query muts nodes fuel claimsExhaustive costOf pairCountOf newMissing newFit
       branches hypotheses eid hPriorInv with ⟨hMon, hLen, hInv, hNonAuth⟩
   exact ⟨hMon, hLen, hInv, hNonAuth, assurance_carries_zero_authority⟩
+
+/-- Stage 20 / Slice 79 Capstone Closure:
+    Converges Two-Zone KV-prefix zero-drift invariance across WAL bitemporal
+    mutations, selective Zone-2 `L3` escalation, competing-hypothesis preservation,
+    heuristic invariance, and unconditional zero execution authority into the
+    end-to-end governance closure. -/
+theorem slice79_two_zone_hypothesis_turn_packet_closure
+    {BId HId EId QId Obs SId MId : Type}
+    [DecidableEq EId] [DecidableEq HId] [DecidableEq Obs] [DecidableEq SId]
+    (basePacket : ConsumerLocalImportedAttestationAndTurnPacket.TwoZoneTurnPacket)
+    (renderZone2 :
+      List (TwoZoneHypothesisTurnPacketAndL3Escalation.Zone2HypothesisCard HId EId QId) →
+      List (JournalProjectedHypothesisClosureAndDiscriminator.ReadDiscriminatorCandidate BId) →
+      String)
+    (sealOf : EId → JournalProjectedHypothesisClosureAndDiscriminator.EvidenceSeal EId SId)
+    (query : JournalProjectedHypothesisClosureAndDiscriminator.BitemporalCoord)
+    (muts1 muts2 : List (JournalProjectedHypothesisClosureAndDiscriminator.JournalMutation SId MId))
+    (nodes : List (CompetingHypothesesBranchMatrixAndLineage.EvidenceNode EId))
+    (fuel : Nat)
+    (claimsExhaustive : Bool)
+    (costOf pairCountOf : BId → Nat)
+    (drillDownIds : List HId)
+    (newMissing newFit : HId → Nat)
+    (branches : List (CompetingHypothesesBranchMatrixAndLineage.BoundedBranchProposal BId HId EId Obs))
+    (hypotheses : List (CompetingHypothesesBranchMatrixAndLineage.CompetingHypothesis HId EId QId)) :
+    let pkt1 := TwoZoneHypothesisTurnPacketAndL3Escalation.buildTwoZoneHypothesisTurnPacket
+      basePacket renderZone2 sealOf query muts1 nodes fuel claimsExhaustive
+      costOf pairCountOf drillDownIds branches hypotheses
+    let pkt2 := TwoZoneHypothesisTurnPacketAndL3Escalation.buildTwoZoneHypothesisTurnPacket
+      basePacket renderZone2 sealOf query muts2 nodes fuel claimsExhaustive
+      costOf pairCountOf drillDownIds branches hypotheses
+    pkt1.zone1PrefixText = pkt2.zone1PrefixText ∧
+    pkt1.hypothesisCards.length = hypotheses.length ∧
+    pkt1.favoredPathCollapsed = false ∧
+    TwoZoneHypothesisTurnPacketAndL3Escalation.buildTwoZoneHypothesisTurnPacket
+      basePacket renderZone2 sealOf query muts1 nodes fuel claimsExhaustive
+      costOf pairCountOf drillDownIds branches
+      (hypotheses.map (CompetingHypothesesBranchMatrixAndLineage.perturbHeuristics newMissing newFit)) =
+      pkt1 ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative pkt1.authority ∧
+    pkt1.actionAuthorized = false ∧
+    (ContextGovernanceBoundary.GovernanceExecutionAuthority → False) := by
+  intro pkt1 pkt2
+  rcases TwoZoneHypothesisTurnPacketAndL3Escalation.two_zone_hypothesis_turn_packet_soundness
+      basePacket renderZone2 sealOf query muts1 muts2 nodes fuel claimsExhaustive
+      costOf pairCountOf drillDownIds newMissing newFit branches hypotheses with
+    ⟨hZ1, hLen, hNoCol, hHeur, hNonAuth, hNoAct⟩
+  exact ⟨hZ1, hLen, hNoCol, hHeur, hNonAuth, hNoAct, assurance_carries_zero_authority⟩
 
 end EndToEndContextGovernanceClosure

@@ -76,7 +76,8 @@ durable hosts or mutable singletons into pure core modules:
   [[file:../../../../modules/graph-engine/org-context-compiler.ss][org-context-compiler.ss]],
   [[file:../../../../modules/graph-engine/org-context-writeback.ss][org-context-writeback.ss]],
   [[file:../../../../modules/graph-engine/org-fleet-coordinator.ss][org-fleet-coordinator.ss]],
-  [[file:../../../../modules/graph-engine/org-context-session.ss][org-context-session.ss]].
+  [[file:../../../../modules/graph-engine/org-context-session.ss][org-context-session.ss]],
+  [[file:../../../../modules/graph-engine/org-hypothesis-turn-packet.ss][org-hypothesis-turn-packet.ss]].
 - *Optional =+sqlite-turso= Durable Workspace Host*:
   [[file:../../../../modules/graph-engine/features/sqlite-turso/adapter.ss][adapter.ss]],
   [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-evidence-rpc.ss][org-workspace-evidence-rpc.ss]],
@@ -87,9 +88,9 @@ durable hosts or mutable singletons into pure core modules:
   [[file:../../../../packages/python-runtime/src/agentic_ai_lab_runtime/_org_context_host.py][_org_context_host.py]],
   [[file:../../../../packages/python-runtime/src/agentic_ai_lab_runtime/graph_engine.py][graph_engine.py]].
 
-* Lean 4 formal proof slices (Slices 40–78)
+* Lean 4 formal proof slices (Slices 40–79)
 
-All 39 Lean 4 namespaces build together under
+All 40 Lean 4 namespaces build together under
 [[file:../../../../proofs/ContextGovernance/lakefile.lean][proofs/ContextGovernance/lakefile.lean]]
 and are checked axiom-clean by
 [[file:../../../../proofs/ContextGovernance/ContextGovernanceAxioms.lean][ContextGovernanceAxioms.lean]]:
@@ -115,7 +116,7 @@ and are checked axiom-clean by
   [[file:58-delegation-attenuation-and-cedar-toctou-fence.lean][58]],
   [[file:59-graph-engine-convergent-tree-and-apex-join.lean][59]],
   [[file:60-unified-cyclic-scc-and-durable-tree-recovery.lean][60]].
-- *Org-as-Context × GraphEngine × Frontier Progressive Disclosure (Slices 61–78)*:
+- *Org-as-Context × GraphEngine × Frontier Progressive Disclosure (Slices 61–79)*:
   [[file:61-org-context-obligation-fusion-and-authority-floor.lean][61: Obligation Fusion & Authority Floor]],
   [[file:62-org-import-dag-contract-closure-and-agent-mutation.lean][62: Import DAG & Contract Closure]],
   [[file:63-org-edit-writeback-and-discharge-backed-transitions.lean][63: Orgize Edit Writeback & Discharge Gating]],
@@ -133,14 +134,15 @@ and are checked axiom-clean by
   [[file:75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness.lean][75: Transitive Bitemporal Cascade, Root-Focused L3/L1 Disclosure & Counterfactual Fork]],
   [[file:76-poo-layer-dag-and-evidence-chain-frontier-soundness.lean][76: Converged POO + L1 JSON Layer DAG & ASCENT Evidence-Chain Frontier]],
   [[file:77-competing-hypotheses-branch-matrix-and-lineage-soundness.lean][77: Competing-Hypotheses Branch Matrix & Transitive Evidence-Lineage Soundness]],
-  [[file:78-journal-projected-hypothesis-closure-and-discriminator-soundness.lean][78: Journal-Projected Workspace Competing-Hypotheses Closure & Read-Only Discriminator Ranking]].
+  [[file:78-journal-projected-hypothesis-closure-and-discriminator-soundness.lean][78: Journal-Projected Workspace Competing-Hypotheses Closure & Read-Only Discriminator Ranking]],
+  [[file:79-two-zone-hypothesis-turn-packet-and-l3-escalation-soundness.lean][79: Two-Zone KV-Prefix-Stable Hypothesis Turn Packet & Selective Zone-2 L3 Escalation]].
 - *Capstone closure*:
   [[file:47-end-to-end-context-governance-assurance-closure.lean][47: End-to-End Context Governance Closure]].
 
 * Authoritative verification commands
 
 #+begin_src sh
-# 1. Lean 4 proof build + full 39-namespace axiom audit (0 sorry, 0 extra axioms)
+# 1. Lean 4 proof build + full 40-namespace axiom audit (0 sorry, 0 extra axioms)
 just check-context-governance-lake
 
 # 2. Org & Scheme modularity, SPDX license, and namespace hygiene contracts
@@ -154,6 +156,7 @@ just test-file t/yanxu/modules/graph-engine/org-context-fusion-test.ss
 just test-file t/yanxu/modules/graph-engine/org-json-wire-mutation-cli-test.ss
 just test-file t/yanxu/modules/graph-engine/org-temporal-gql-journal-test.ss
 just test-file t/yanxu/modules/graph-engine/org-evidence-frontier-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-turn-packet-test.ss
 just test-file t/yanxu/modules/graph-engine/org-hypothesis-branch-rpc-test.ss
 just test-file t/library/evidence-assessment/evidence-chain-frontier-test.ss
 just test-file t/library/evidence-assessment/hypothesis-branch-matrix-test.ss

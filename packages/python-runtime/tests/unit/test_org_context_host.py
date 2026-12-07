@@ -1860,6 +1860,282 @@ def test_stage19_journal_projected_hypothesis_closure_and_discriminators(
             )
 
 
+def test_stage20_two_zone_hypothesis_turn_packet_kv_prefix_and_l3_escalation(
+    tmp_path: Path,
+) -> None:
+    """Stage 20 / Slice 79: Zone-1 zero-drift KV prefix across WAL L3 escalation & drill-down."""
+    from agentic_ai_lab_runtime.graph_engine import (
+        OrgBitemporalMutation,
+        OrgCompetingHypothesisSpec,
+        OrgEvidenceBitemporalSealSpec,
+        OrgEvidenceLineageNodeSpec,
+        OrgHypothesisBranchSpec,
+        OrgHypothesisMatrixPolicySpec,
+        OrgTwoZoneHypothesisTurnPacket,
+    )
+
+    ws = tmp_path / "ws-stage20"
+    ws.mkdir()
+    (ws / "incident.org").write_text(
+        ":PROPERTIES:\n"
+        ":ID: doc-stage20\n"
+        ":CONTRACT_ID: context.governance.rules.v1\n"
+        ":CONTRACT_REVISION: 1\n"
+        ":PROJECT_ID: agentic-ai-lab\n"
+        ":END:\n"
+        "#+title: Stage 20 Incident Investigation\n\n"
+        "* TODO Verify gateway ingress logs\n"
+        ":PROPERTIES:\n"
+        ":ID: ob-gateway-log\n"
+        ":OBLIGATION_KIND: gate\n"
+        ":REQUIRED_EVIDENCE: ev-gateway\n"
+        ":MIN_TRUST_ROLE: observed-fact\n"
+        ":DISCLOSURE_FLOOR: 2\n"
+        ":END:\n"
+        "Audit ingress log provenance before remediation.\n",
+        encoding="utf-8",
+    )
+    db_path = tmp_path / "journal-stage20.sqlite"
+
+    nodes = [
+        OrgEvidenceLineageNodeSpec("ev-root-a"),
+        OrgEvidenceLineageNodeSpec("ev-derived-a", premise_ids=("ev-root-a",)),
+        OrgEvidenceLineageNodeSpec("ev-clean-b"),
+        OrgEvidenceLineageNodeSpec("ev-clean-c"),
+        OrgEvidenceLineageNodeSpec("ev-contra-c", strong=True, fresh=True),
+    ]
+    seals = [
+        OrgEvidenceBitemporalSealSpec(
+            "ev-root-a",
+            subject_identity="subj:gateway-log",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            "ev-derived-a",
+            subject_identity="subj:derived-a",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            "ev-clean-b",
+            subject_identity="subj:clean-b",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            "ev-clean-c",
+            subject_identity="subj:clean-c",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            "ev-contra-c",
+            subject_identity="subj:contra-c",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+    ]
+
+    def _hyps(miss_a: int = 0, fit_a: int = 10) -> list[OrgCompetingHypothesisSpec]:
+        return [
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="H-alpha",
+                claim="Compromised API gateway token replayed production ingress traffic",
+                supporting_evidence_ids=("ev-derived-a",),
+                open_questions=("q:gateway-rotation-ts",),
+                missing_claim_count=miss_a,
+                model_fit_score=fit_a,
+            ),
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="H-beta",
+                claim="Benign canary deployment retry storm triggered ingress burst alerts",
+                supporting_evidence_ids=("ev-clean-b",),
+                open_questions=("q:canary-sha-window",),
+                missing_claim_count=3,
+                model_fit_score=50,
+            ),
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="H-gamma",
+                claim="Stale firewall rule misrouted health probes into staging tier",
+                supporting_evidence_ids=("ev-clean-c",),
+                contradicting_evidence_ids=("ev-contra-c",),
+                open_questions=("q:staging-fw-counters",),
+            ),
+        ]
+
+    branches = [
+        OrgHypothesisBranchSpec(
+            branch_id="B-read-cheap",
+            question="Inspect read-only gateway token issuance ledger for replay nonce",
+            proposer="agent-investigator",
+            branch_kind="read-discriminator",
+            evidence_refs=("ev-clean-b",),
+            predicted_observations={
+                "H-alpha": "foreign-nonce-present",
+                "H-beta": "canary-nonce-only",
+                "H-gamma": "no-gateway-hit",
+            },
+            cell_impacts={
+                "H-alpha": "benign-observation",
+                "H-beta": "benign-observation",
+                "H-gamma": "benign-observation",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="B-destructive-revoke",
+            question="Revoke all production gateway signing keys immediately",
+            proposer="agent-remediator",
+            branch_kind="destructive-remediation",
+            evidence_refs=("ev-derived-a",),
+            predicted_observations={
+                "H-alpha": "session-terminated",
+                "H-beta": "production-outage",
+                "H-gamma": "production-outage",
+            },
+            cell_impacts={
+                "H-alpha": "benign-observation",
+                "H-beta": "destructive-under-alternative",
+                "H-gamma": "destructive-under-alternative",
+            },
+        ),
+    ]
+    costs = {"B-read-cheap": 2, "B-destructive-revoke": 0}
+    pol = OrgHypothesisMatrixPolicySpec(max_branches=8, claims_exhaustive=True)
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        gw = client.for_workspace(ws, db_path).graph_workspace("incident.org")
+
+        # Turn 1: Base Org view establishes frozen Zone-1 prefix digest
+        base_turn = gw.view(valid_time=200, knowledge_time=200)
+        z1_baseline = base_turn.zone1_prefix_digest
+        assert z1_baseline.startswith("sha256:")
+
+        # Turn 2: Clean WAL Two-Zone Hypothesis Turn Packet
+        pkt_clean = gw.hypothesis_turn_packet(
+            nodes,
+            _hyps(),
+            branches,
+            query_valid_time=200,
+            query_knowledge_time=200,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert isinstance(pkt_clean, OrgTwoZoneHypothesisTurnPacket)
+        assert pkt_clean.zone1_prefix_digest == z1_baseline
+        assert gw.kv_prefix_stable is True
+        assert pkt_clean.escalated_l3_hypothesis_ids == ()
+        assert pkt_clean.contested_l2_hypothesis_ids == ("H-gamma",)
+        assert pkt_clean.folded_l1_hypothesis_ids == ("H-alpha", "H-beta")
+        assert tuple(o.hypothesis_id for o in pkt_clean.hypothesis_omission_receipt) == (
+            "H-alpha",
+            "H-beta",
+        )
+        assert tuple(d.branch_id for d in pkt_clean.read_discriminators) == (
+            "B-read-cheap",
+        )
+        assert pkt_clean.hypothesis_compression_ratio_pct > 0
+        assert pkt_clean.destructive_ranked is False
+        assert pkt_clean.favored_path_collapsed is False
+        assert pkt_clean.missing_claim_likelihood_inferred is False
+        assert pkt_clean.evidence_authenticated is False
+        assert pkt_clean.attribution_established is False
+        assert pkt_clean.tool_execution_granted is False
+        assert pkt_clean.action_authorized is False
+        assert pkt_clean.runtime_executed is False
+
+        # Record durable WAL bitemporal mutation targeting subj:gateway-log -> ev-root-a -> ev-derived-a -> H-alpha
+        gw.record_mutation(
+            OrgBitemporalMutation(
+                id="mut:gateway-tamper",
+                subject="subj:gateway-log",
+                valid_time=150,
+                knowledge_time=160,
+            )
+        )
+
+        # Turn 3: Post-WAL mutation -> Zone-1 ZERO DRIFT, ONLY H-alpha escalates to L3!
+        pkt_dirty = gw.hypothesis_turn_packet(
+            nodes,
+            _hyps(),
+            branches,
+            query_valid_time=200,
+            query_knowledge_time=200,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert pkt_dirty.zone1_prefix_digest == z1_baseline
+        assert gw.kv_prefix_stable is True
+        assert pkt_dirty.journal_mutation_count == 1
+        assert pkt_dirty.reopened_evidence_ids == ("ev-root-a",)
+        assert pkt_dirty.invalidating_mutation_ids == ("mut:gateway-tamper",)
+        assert pkt_dirty.escalated_l3_hypothesis_ids == ("H-alpha",)
+        assert pkt_dirty.contested_l2_hypothesis_ids == ("H-gamma",)
+        assert pkt_dirty.folded_l1_hypothesis_ids == ("H-beta",)
+        assert tuple(o.hypothesis_id for o in pkt_dirty.hypothesis_omission_receipt) == (
+            "H-beta",
+        )
+        cards_by_id = {c.hypothesis_id: c for c in pkt_dirty.hypothesis_cards}
+        assert cards_by_id["H-alpha"].disclosure_level == "L3"
+        assert cards_by_id["H-alpha"].escalation_reason == "wal-lineage-invalidation"
+        assert cards_by_id["H-alpha"].stale_lineage_refs == ("ev-derived-a",)
+        assert cards_by_id["H-alpha"].omitted_at_l1 is False
+        assert cards_by_id["H-beta"].disclosure_level == "L1"
+        assert cards_by_id["H-beta"].omitted_at_l1 is True
+
+        # Turn 4: Explicit drill-down on H-beta -> H-alpha & H-beta at L3, Zone-1 STILL zero-drift!
+        pkt_drilled = gw.hypothesis_turn_packet(
+            nodes,
+            _hyps(),
+            branches,
+            query_valid_time=200,
+            query_knowledge_time=200,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+            drill_down_hypothesis_ids=("H-beta",),
+        )
+        assert pkt_drilled.zone1_prefix_digest == z1_baseline
+        assert gw.kv_prefix_stable is True
+        assert pkt_drilled.escalated_l3_hypothesis_ids == ("H-alpha", "H-beta")
+        assert pkt_drilled.folded_l1_hypothesis_ids == ()
+        assert pkt_drilled.hypothesis_omission_receipt == ()
+
+        # Turn 5: Heuristic invariance under extreme missing_claim_count / model_fit_score perturbation
+        pkt_pert = gw.hypothesis_turn_packet(
+            nodes,
+            _hyps(miss_a=999, fit_a=99999),
+            branches,
+            query_valid_time=200,
+            query_knowledge_time=200,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert pkt_pert.zone1_prefix_digest == z1_baseline
+        assert pkt_pert.zone2_hypothesis_digest == pkt_dirty.zone2_hypothesis_digest
+        assert pkt_pert.zone2_hypothesis_text == pkt_dirty.zone2_hypothesis_text
+        assert pkt_pert.read_discriminators == pkt_dirty.read_discriminators
+        assert gw.kv_prefix_stable is True
+
+        # Fail-closed on empty drill-down hypothesis ID
+        with pytest.raises(
+            GraphEngineError, match="org-context-hypothesis-turn-packet-rejected"
+        ):
+            gw.hypothesis_turn_packet(
+                nodes,
+                _hyps(),
+                branches,
+                query_valid_time=200,
+                query_knowledge_time=200,
+                evidence_seals=seals,
+                drill_down_hypothesis_ids=("",),
+            )
+
+
+
 
 
 

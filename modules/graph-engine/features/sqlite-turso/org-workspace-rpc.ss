@@ -804,6 +804,18 @@
                 (values #f (encode-rpc-frame req-id cmd 0 #t jtbl)))
               (finally
                (durable-trunk-close! j)))))
+          ((equal? cmd "workspace-hypothesis-turn-packet")
+           (let* ((ws (json-req-string req "workspace_root"))
+                  (entry (json-req-string req "entry_path"))
+                  (db-path (json-req-string req "journal_db"))
+                  (j (durable-trunk-open db-path)))
+             (try
+              (let-values (((_pkt ptbl _pstr)
+                            (workspace-hypothesis-turn-packet-from-json
+                             ws entry j req session-cache: session-cache)))
+                (values #f (encode-rpc-frame req-id cmd 0 #t ptbl)))
+              (finally
+               (durable-trunk-close! j)))))
           ((member cmd '("project-and-commit" "apply-edits" "claim" "handover" "fleet-rebase"))
            (let* ((ws (json-req-string req "workspace_root"))
                   (entry (json-req-string req "entry_path"))

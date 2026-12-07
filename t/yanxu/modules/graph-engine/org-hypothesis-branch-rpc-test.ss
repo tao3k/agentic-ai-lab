@@ -12,6 +12,7 @@
                  make-JSONReadOptions current-json-read-options)
         (only-in :std/list/list find)
         (only-in :tao3k/agentic-ai-lab/modules/graph-engine/features/sqlite-turso/org-workspace-host
+                 make-org-workspace-session-cache
                  org-workspace-host-handle-json-request))
 
 (export org-hypothesis-branch-rpc-test)
@@ -297,5 +298,128 @@
              (let-values (((_ f-bad) (send-rpc bad-cost)))
                (check (hash-ref f-bad "ok") => #f)
                (check (hash-ref f-bad "action_authorized") => #f))))
+         (finally
+          (delete-tree! tmp-dir)))))
+
+    (test-case "Stage 20 persistent JSONL RPC workspace-hypothesis-turn-packet keeps Zone-1 zero-drift across WAL L3 escalation"
+      (let* ((tmp-dir (string-append (getenv "TMPDIR" "/tmp")
+                                     "/org-hyp-tp-rpc-test-"
+                                     (number->string (##os-getpid))))
+             (entry-path "work.org")
+             (entry-abs (string-append tmp-dir "/" entry-path))
+             (db-path (string-append tmp-dir "/journal.sqlite"))
+             (cache (make-org-workspace-session-cache)))
+        (when (file-exists? tmp-dir) (delete-tree! tmp-dir))
+        (create-directory* tmp-dir)
+        (try
+         (call-with-output-file entry-abs
+           (lambda (p)
+             (display ":PROPERTIES:\n:ID: doc-work\n:CONTRACT_ID: context.governance.rules.v1\n:CONTRACT_REVISION: 1\n:PROJECT_ID: agentic-ai-lab\n:END:\n#+title: Hypothesis Turn Packet Workspace\n\n* TODO Verify host log\n:PROPERTIES:\n:ID: ob-host-log\n:OBLIGATION_KIND: gate\n:REQUIRED_EVIDENCE: ev-host\n:MIN_TRUST_ROLE: observed-fact\n:DISCLOSURE_FLOOR: 2\n:END:\nInspect host log.\n" p)))
+         (let ((make-tp-req
+                (lambda (req-id vt kt (hyp-drills '()))
+                  (let ((base (make-sample-req #f #t)))
+                    (hash-put! base "id" req-id)
+                    (hash-put! base "command" "workspace-hypothesis-turn-packet")
+                    (hash-put! base "workspace_root" tmp-dir)
+                    (hash-put! base "entry_path" entry-path)
+                    (hash-put! base "journal_db" db-path)
+                    (hash-put! base "ledger_mode" "journal")
+                    (hash-put! base "query_valid_time" vt)
+                    (hash-put! base "query_knowledge_time" kt)
+                    (hash-put! base "drill_down_hypothesis_ids" hyp-drills)
+                    (hash-put! base "evidence_seals"
+                               (list
+                                (list->hash-table
+                                 (list (cons "evidence_id" "ev-root")
+                                       (cons "subject_identity" "subj:root-log")
+                                       (cons "sealed_valid_time" 100)
+                                       (cons "sealed_knowledge_time" 100)))
+                                (list->hash-table
+                                 (list (cons "evidence_id" "ev-derived")
+                                       (cons "subject_identity" "subj:derived")
+                                       (cons "sealed_valid_time" 100)
+                                       (cons "sealed_knowledge_time" 100)))
+                                (list->hash-table
+                                 (list (cons "evidence_id" "ev-indep")
+                                       (cons "subject_identity" "subj:indep")
+                                       (cons "sealed_valid_time" 100)
+                                       (cons "sealed_knowledge_time" 100)))
+                                (list->hash-table
+                                 (list (cons "evidence_id" "ev-contra-strong")
+                                       (cons "subject_identity" "subj:contra")
+                                       (cons "sealed_valid_time" 100)
+                                       (cons "sealed_knowledge_time" 100)))))
+                    (hash-put! base "branch_costs"
+                               (list->hash-table
+                                (list (cons "B1-probe" 3)
+                                      (cons "B2-quarantine" 0))))
+                    base))))
+           ;; Turn 1: Clean WAL
+           (let-values (((_ f-clean)
+                         (let-values (((_ resp) (org-workspace-host-handle-json-request
+                                                 (json->string (make-tp-req "tp-clean" 200 200))
+                                                 session-cache: cache)))
+                           (values #f (parse-json-obj resp)))))
+             (check (hash-ref f-clean "ok") => #t)
+             (let* ((res1 (hash-ref f-clean "result"))
+                    (z1-clean (hash-ref res1 "zone1_prefix_digest")))
+               (check (> (string-length z1-clean) 10) => #t)
+               (check (hash-ref res1 "escalated_l3_hypothesis_ids") => '())
+               (check (hash-ref res1 "contested_l2_hypothesis_ids") => '("H1" "H3"))
+               (check (hash-ref res1 "folded_l1_hypothesis_ids") => '("H2"))
+               (check (map (lambda (c) (hash-ref c "branch_id"))
+                           (hash-ref res1 "read_discriminators"))
+                      => '("B1-probe"))
+               (check (hash-ref res1 "destructive_ranked") => #f)
+               (check (hash-ref res1 "favored_path_collapsed") => #f)
+               (check (hash-ref res1 "action_authorized") => #f)
+               ;; Record durable WAL mutation targeting subj:root-log -> ev-root -> ev-derived -> H1
+               (let-values (((_ f-mut) (send-rpc
+                                        (list->hash-table
+                                         (list (cons "id" "tp-mut")
+                                               (cons "command" "record-mutation")
+                                               (cons "workspace_root" tmp-dir)
+                                               (cons "entry_path" entry-path)
+                                               (cons "journal_db" db-path)
+                                               (cons "mutation_id" "mut:root-stale")
+                                               (cons "subject" "subj:root-log")
+                                               (cons "valid_time" 150)
+                                               (cons "knowledge_time" 160))))))
+                 (check (hash-ref f-mut "ok") => #t))
+               ;; Turn 2: Dirty WAL -> Zone-1 prefix digest BIT-FOR-BIT IDENTICAL; ONLY H1 escalates to L3!
+               (let-values (((_ resp2) (org-workspace-host-handle-json-request
+                                        (json->string (make-tp-req "tp-dirty" 200 200))
+                                        session-cache: cache)))
+                 (let* ((f-dirty (parse-json-obj resp2))
+                        (res2 (hash-ref f-dirty "result")))
+                   (check (hash-ref f-dirty "ok") => #t)
+                   (check (hash-ref res2 "zone1_prefix_digest") => z1-clean)
+                   (check (hash-ref res2 "escalated_l3_hypothesis_ids") => '("H1"))
+                   (check (hash-ref res2 "contested_l2_hypothesis_ids") => '("H3"))
+                   (check (hash-ref res2 "folded_l1_hypothesis_ids") => '("H2"))
+                   (check (hash-ref res2 "reopened_evidence_ids") => '("ev-root"))
+                   (check (hash-ref res2 "invalidating_mutation_ids") => '("mut:root-stale"))
+                   (check (hash-ref res2 "read_discriminators") => '())
+                   (check (hash-ref res2 "action_authorized") => #f)))
+               ;; Turn 3: Explicit drill-down on H2 -> H1 & H2 at L3, Zone-1 STILL zero-drift!
+               (let-values (((_ resp3) (org-workspace-host-handle-json-request
+                                        (json->string (make-tp-req "tp-drill" 200 200 '("H2")))
+                                        session-cache: cache)))
+                 (let* ((f-drill (parse-json-obj resp3))
+                        (res3 (hash-ref f-drill "result")))
+                   (check (hash-ref f-drill "ok") => #t)
+                   (check (hash-ref res3 "zone1_prefix_digest") => z1-clean)
+                   (check (hash-ref res3 "escalated_l3_hypothesis_ids") => '("H1" "H2"))
+                   (check (hash-ref res3 "folded_l1_hypothesis_ids") => '())
+                   (check (hash-ref res3 "hypothesis_omission_receipt") => '())))
+               ;; Turn 4: Fail-closed on invalid ledger_mode
+               (let ((bad-req (make-tp-req "tp-bad" 200 200)))
+                 (hash-put! bad-req "ledger_mode" "invalid-mode")
+                 (let-values (((_ resp-bad) (org-workspace-host-handle-json-request
+                                             (json->string bad-req)
+                                             session-cache: cache)))
+                   (let ((f-bad (parse-json-obj resp-bad)))
+                     (check (hash-ref f-bad "ok") => #f)
+                     (check (hash-ref f-bad "action_authorized") => #f)))))))
          (finally
           (delete-tree! tmp-dir)))))))

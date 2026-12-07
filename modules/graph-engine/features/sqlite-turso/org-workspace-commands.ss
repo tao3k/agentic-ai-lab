@@ -28,6 +28,8 @@
                  org-context-session-project-frontier
                  org-context-session->wire-alist
                  org-context-session->json-string)
+        (only-in "../../org-hypothesis-turn-packet.ss"
+                 build-two-zone-hypothesis-turn-packet)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/evidence-chain-frontier
                  DefaultEvidenceChainFrontierPolicy
                  reconcile-evidence-chain-frontier)
@@ -115,6 +117,7 @@
       evidence-seals: (evidence-seals '())
       branch-costs: (branch-costs '())
       query-clock-domain: (query-clock-domain +default-hypothesis-bitemporal-clock-domain+)
+      drill-down-hypothesis-ids: (drill-down-hypothesis-ids '())
       session-cache: (session-cache #f))
   (case command
     ((inspect reconcile)
@@ -639,6 +642,48 @@
            (command)
            (ok? := #t)
            (journal-hypothesis-result := res)
+           (json-output := jout))))
+    ((workspace-hypothesis-turn-packet)
+     (let* ((j-atts (if journal (load-journal-entry-attestations journal entry-rel-path) '()))
+            (j-muts (if journal (load-journal-entry-mutations journal entry-rel-path) '()))
+            (eff-atts (append j-atts external-attestations))
+            (all-muts (append j-muts bitemporal-mutations))
+            (qvt (if (fixnum? query-valid-time) query-valid-time 0))
+            (qkt (if (fixnum? query-knowledge-time) query-knowledge-time 0))
+            (sess (open-org-workspace-session
+                   workspace-root entry-rel-path
+                   context-layer: context-layer
+                   evidence: evidence
+                   case-signals: case-signals
+                   focus-property-ids: focus-property-ids
+                   drill-downs: drill-downs
+                   viewer-actor-id: viewer-actor-id
+                   max-disclosed-bytes: max-disclosed-bytes
+                   external-attestations: eff-atts
+                   query-valid-time: query-valid-time
+                   query-knowledge-time: query-knowledge-time
+                   bitemporal-mutations: all-muts
+                   ledger-mode: ledger-mode
+                   cut: cut
+                   session-cache: session-cache))
+            (jres (evaluate-journal-projected-hypothesis-closure
+                   evidence-nodes all-muts competing-hypotheses branch-proposals
+                   query-valid-time: qvt
+                   query-knowledge-time: qkt
+                   evidence-seals: evidence-seals
+                   query-clock-domain: query-clock-domain
+                   policy: hypothesis-matrix-policy
+                   branch-costs: branch-costs))
+            (pkt (build-two-zone-hypothesis-turn-packet
+                  sess jres
+                  drill-down-hypothesis-ids: drill-down-hypothesis-ids))
+            (jout (two-zone-hypothesis-turn-packet->json-string pkt)))
+       (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
+           (command)
+           (ok? := #t)
+           (session := sess)
+           (journal-hypothesis-result := jres)
+           (hypothesis-turn-packet := pkt)
            (json-output := jout))))
     (else
      (error "Unsupported org-workspace-host-command" command))))

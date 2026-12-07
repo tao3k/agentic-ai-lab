@@ -757,80 +757,6 @@ class OrgEvidenceFrontierResult:
     runtime_executed: bool = False
 
 
-@dataclass(frozen=True, slots=True)
-class OrgEvidenceBitemporalSealSpec:
-    """Bitemporal seal binding an evidence lineage node to a WAL subject (Slice 78)."""
-
-    evidence_id: str
-    subject_identity: str | None = None
-    sealed_valid_time: int = 0
-    sealed_knowledge_time: int = 0
-    clock_domain: str = "org.bitemporal.epoch-sec.v1"
-
-    def to_wire_dict(self) -> dict[str, Any]:
-        if not self.evidence_id.strip():
-            raise GraphEngineError("evidence-bitemporal-seal-empty-id")
-        if self.sealed_valid_time < 0 or self.sealed_knowledge_time < 0:
-            raise GraphEngineError("evidence-bitemporal-seal-negative-timestamp")
-        if not self.clock_domain.strip():
-            raise GraphEngineError("evidence-bitemporal-seal-empty-clock-domain")
-        subj = self.subject_identity if self.subject_identity is not None else self.evidence_id
-        if not subj.strip():
-            raise GraphEngineError("evidence-bitemporal-seal-empty-subject")
-        return {
-            "evidence_id": self.evidence_id,
-            "subject_identity": subj,
-            "sealed_valid_time": int(self.sealed_valid_time),
-            "sealed_knowledge_time": int(self.sealed_knowledge_time),
-            "clock_domain": self.clock_domain,
-        }
-
-
-@dataclass(frozen=True, slots=True)
-class OrgReadDiscriminatorCandidate:
-    """Ranked read-only discriminating branch candidate (Slice 78, never destructive)."""
-
-    branch_id: str
-    question: str
-    proposer: str
-    branch_kind: str
-    observation_cost: int
-    discriminating_pairs: tuple[str, ...]
-    discriminating_pair_count: int
-    evaluated_hypothesis_count: int
-    stale_lineage_refs: tuple[str, ...]
-    lineage_blocked: bool = False
-    safe_for_all_surviving: bool = True
-    evidence_authenticated: bool = False
-    attribution_established: bool = False
-    tool_execution_granted: bool = False
-    action_authorized: bool = False
-
-
-@dataclass(frozen=True, slots=True)
-class OrgJournalProjectedHypothesisResult:
-    """Read-only WAL Journal-projected competing-hypotheses closure receipt (Slice 78)."""
-
-    semantic_digest: str
-    query_valid_time: int
-    query_knowledge_time: int
-    query_clock_domain: str
-    journal_mutation_count: int
-    reopened_evidence_ids: tuple[str, ...]
-    invalidating_mutation_ids: tuple[str, ...]
-    cone_uncertain_evidence_ids: tuple[str, ...]
-    matrix: OrgHypothesisBranchMatrixResult
-    read_discriminators: tuple[OrgReadDiscriminatorCandidate, ...]
-    favored_path_collapsed: bool = False
-    missing_claim_likelihood_inferred: bool = False
-    destructive_ranked: bool = False
-    evidence_authenticated: bool = False
-    attribution_established: bool = False
-    tool_execution_granted: bool = False
-    action_authorized: bool = False
-    runtime_executed: bool = False
-
-
 HypothesisBranchKind = Literal["read-discriminator", "destructive-remediation"]
 HypothesisCellImpact = Literal["benign-observation", "destructive-under-alternative"]
 VALID_HYPOTHESIS_BRANCH_KINDS: frozenset[str] = frozenset(
@@ -1135,6 +1061,86 @@ class OrgJournalProjectedHypothesisResult:
     tool_execution_granted: bool = False
     action_authorized: bool = False
     runtime_executed: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgZone2HypothesisCard:
+    """Selective Zone-2 L1/L2/L3 hypothesis disclosure card (Slice 79)."""
+
+    hypothesis_id: str
+    claim: str
+    status: str
+    disclosure_level: Literal["L1", "L2", "L3"]
+    escalation_reason: str
+    stale_lineage_refs: tuple[str, ...]
+    supporting_evidence_ids: tuple[str, ...]
+    surfaced_contradiction_ids: tuple[str, ...]
+    surfaced_strong_witnesses: tuple[str, ...]
+    surfaced_open_questions: tuple[str, ...]
+    support_count: int
+    contradiction_count: int
+    open_question_count: int
+    omitted_at_l1: bool
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgZone2HypothesisOmissionEntry:
+    """Exact lossless omission receipt entry for an L1-folded clean hypothesis (Slice 79)."""
+
+    hypothesis_id: str
+    disclosure_level: Literal["L1"]
+    reason: str
+    support_count: int
+    open_question_count: int
+    drillable: Literal[True] = True
+
+
+@dataclass(frozen=True, slots=True)
+class OrgTwoZoneHypothesisTurnPacket:
+    """Two-Zone KV-Prefix-Stable Hypothesis & Read-Discriminator Turn Packet (Slice 79)."""
+
+    entry_path: str
+    cut: int
+    generation: int
+    frontier_mode: str
+    ledger_mode: str
+    zone1_prefix_text: str
+    zone1_prefix_digest: str
+    base_zone2_frontier_text: str
+    zone2_hypothesis_text: str
+    zone2_frontier_text: str
+    zone2_hypothesis_digest: str
+    hypothesis_cards: tuple[OrgZone2HypothesisCard, ...]
+    escalated_l3_hypothesis_ids: tuple[str, ...]
+    contested_l2_hypothesis_ids: tuple[str, ...]
+    folded_l1_hypothesis_ids: tuple[str, ...]
+    hypothesis_omission_receipt: tuple[OrgZone2HypothesisOmissionEntry, ...]
+    read_discriminators: tuple[OrgReadDiscriminatorCandidate, ...]
+    reopened_evidence_ids: tuple[str, ...]
+    invalidating_mutation_ids: tuple[str, ...]
+    cone_uncertain_evidence_ids: tuple[str, ...]
+    journal_mutation_count: int
+    query_valid_time: int
+    query_knowledge_time: int
+    query_clock_domain: str
+    full_unfiltered_hypothesis_bytes: int
+    zone2_hypothesis_bytes: int
+    hypothesis_compression_ratio_pct: int
+    base_bitemporal_invalidated_ids: tuple[str, ...]
+    base_actionable_obligation_count: int
+    journal_hypothesis_result: OrgJournalProjectedHypothesisResult
+    favored_path_collapsed: Literal[False] = False
+    missing_claim_likelihood_inferred: Literal[False] = False
+    destructive_ranked: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
 
 
 def _validate_drill_downs(
@@ -2365,47 +2371,9 @@ class OrgWorkspaceClient:
             )
         return self._decode_hypothesis_branch_matrix_payload(payload)
 
-    def workspace_evaluate_hypotheses(
-        self,
-        entry_rel_path: str,
-        journal_db: str | Path,
-        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
-        hypotheses: Sequence[OrgCompetingHypothesisSpec],
-        branches: Sequence[OrgHypothesisBranchSpec],
-        *,
-        query_valid_time: int = 0,
-        query_knowledge_time: int = 0,
-        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
-        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
-        policy: OrgHypothesisMatrixPolicySpec | None = None,
-        branch_costs: Mapping[str, int] | None = None,
-        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+    def _decode_journal_projected_hypothesis_payload(
+        self, payload: Mapping[str, Any]
     ) -> OrgJournalProjectedHypothesisResult:
-        """Projects durable SQLite WAL mutations onto evidence lineage and ranks read-only discriminators (Slice 78)."""
-        req: dict[str, Any] = {
-            "command": "workspace-evaluate-hypotheses",
-            "entry_path": entry_rel_path,
-            "journal_db": str(journal_db),
-            "query_valid_time": int(query_valid_time),
-            "query_knowledge_time": int(query_knowledge_time),
-            "query_clock_domain": query_clock_domain,
-            "evidence_nodes": [n.to_wire_dict() for n in evidence_nodes],
-            "hypotheses": [h.to_wire_dict() for h in hypotheses],
-            "branches": [b.to_wire_dict() for b in branches],
-            "evidence_seals": [s.to_wire_dict() for s in evidence_seals],
-        }
-        if policy is not None:
-            req["policy"] = policy.to_wire_dict()
-        if branch_costs is not None:
-            req["branch_costs"] = {str(k): int(v) for k, v in branch_costs.items()}
-        if extra_mutations:
-            req["extra_mutations"] = [m.to_wire_dict() for m in extra_mutations]
-        exit_code, payload = self._invoke_rpc(req)
-        ok = validate_host_wire_response(exit_code, payload)
-        if not ok:
-            raise GraphEngineError(
-                f"org-context-workspace-hypotheses-rejected:{payload.get('error', 'unknown')}"
-            )
         for forbidden_flag in (
             "destructive_ranked",
             "favored_path_collapsed",
@@ -2471,6 +2439,260 @@ class OrgWorkspaceClient:
             ),
             matrix=matrix,
             read_discriminators=tuple(rdisc_list),
+            favored_path_collapsed=False,
+            missing_claim_likelihood_inferred=False,
+            destructive_ranked=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_evaluate_hypotheses(
+        self,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+    ) -> OrgJournalProjectedHypothesisResult:
+        """Projects durable SQLite WAL mutations onto evidence lineage and ranks read-only discriminators (Slice 78)."""
+        req: dict[str, Any] = {
+            "command": "workspace-evaluate-hypotheses",
+            "entry_path": entry_rel_path,
+            "journal_db": str(journal_db),
+            "query_valid_time": int(query_valid_time),
+            "query_knowledge_time": int(query_knowledge_time),
+            "query_clock_domain": query_clock_domain,
+            "evidence_nodes": [n.to_wire_dict() for n in evidence_nodes],
+            "hypotheses": [h.to_wire_dict() for h in hypotheses],
+            "branches": [b.to_wire_dict() for b in branches],
+            "evidence_seals": [s.to_wire_dict() for s in evidence_seals],
+        }
+        if policy is not None:
+            req["policy"] = policy.to_wire_dict()
+        if branch_costs is not None:
+            req["branch_costs"] = {str(k): int(v) for k, v in branch_costs.items()}
+        if extra_mutations:
+            req["extra_mutations"] = [m.to_wire_dict() for m in extra_mutations]
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-workspace-hypotheses-rejected:{payload.get('error', 'unknown')}"
+            )
+        return self._decode_journal_projected_hypothesis_payload(payload)
+
+    def workspace_hypothesis_turn_packet(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        drill_down_hypothesis_ids: Sequence[str] = (),
+        drill_downs: Mapping[str, int] | None = None,
+        viewer_actor_id: str | None = None,
+        max_disclosed_bytes: int | None = None,
+        ledger_mode: LedgerMode = "journal",
+        cut: int = 1,
+    ) -> OrgTwoZoneHypothesisTurnPacket:
+        """Builds a Two-Zone KV-Prefix-Stable Hypothesis Turn Packet in one warm RPC round trip (Slice 79)."""
+        _validate_ledger_mode(ledger_mode)
+        clean_drills = _validate_drill_downs(drill_downs)
+        req: dict[str, Any] = {
+            "command": "workspace-hypothesis-turn-packet",
+            "workspace_root": str(workspace_root),
+            "entry_path": entry_rel_path,
+            "journal_db": str(journal_db),
+            "ledger_mode": ledger_mode,
+            "cut": int(cut),
+            "query_valid_time": int(query_valid_time),
+            "query_knowledge_time": int(query_knowledge_time),
+            "query_clock_domain": query_clock_domain,
+            "evidence_nodes": [n.to_wire_dict() for n in evidence_nodes],
+            "hypotheses": [h.to_wire_dict() for h in hypotheses],
+            "branches": [b.to_wire_dict() for b in branches],
+            "evidence_seals": [s.to_wire_dict() for s in evidence_seals],
+            "drill_down_hypothesis_ids": [str(x) for x in drill_down_hypothesis_ids],
+        }
+        if clean_drills:
+            req["drill_downs"] = clean_drills
+        if viewer_actor_id is not None:
+            req["viewer_actor_id"] = viewer_actor_id
+        if max_disclosed_bytes is not None:
+            req["max_disclosed_bytes"] = int(max_disclosed_bytes)
+        if policy is not None:
+            req["policy"] = policy.to_wire_dict()
+        if branch_costs is not None:
+            req["branch_costs"] = {str(k): int(v) for k, v in branch_costs.items()}
+        if extra_mutations:
+            req["extra_mutations"] = [m.to_wire_dict() for m in extra_mutations]
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-hypothesis-turn-packet-rejected:{payload.get('error', 'unknown')}"
+            )
+        for forbidden_flag in (
+            "destructive_ranked",
+            "favored_path_collapsed",
+            "missing_claim_likelihood_inferred",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-hypothesis-turn-packet-invariant-violation:{forbidden_flag}"
+                )
+
+        def _str_tuple(raw: Any) -> tuple[str, ...]:
+            return tuple(str(x) for x in raw) if isinstance(raw, list) else ()
+
+        raw_jres = payload.get("journal_hypothesis_result")
+        if not isinstance(raw_jres, Mapping):
+            raise GraphEngineError("wire-hypothesis-turn-packet-missing-journal-result")
+        jres = self._decode_journal_projected_hypothesis_payload(raw_jres)
+
+        cards: list[OrgZone2HypothesisCard] = []
+        for item in payload.get("hypothesis_cards", ()):
+            if not isinstance(item, Mapping):
+                continue
+            lvl = str(item.get("disclosure_level", ""))
+            if lvl not in ("L1", "L2", "L3"):
+                raise GraphEngineError(
+                    f"wire-hypothesis-turn-packet-invalid-level:{lvl}"
+                )
+            for flag in (
+                "evidence_authenticated",
+                "attribution_established",
+                "tool_execution_granted",
+                "action_authorized",
+            ):
+                if bool(item.get(flag, False)):
+                    raise GraphEngineError(
+                        f"wire-hypothesis-card-authority-leak:{flag}"
+                    )
+            cards.append(
+                OrgZone2HypothesisCard(
+                    hypothesis_id=str(item["hypothesis_id"]),
+                    claim=str(item.get("claim", "")),
+                    status=str(item["status"]),
+                    disclosure_level=lvl,  # type: ignore[arg-type]
+                    escalation_reason=str(item["escalation_reason"]),
+                    stale_lineage_refs=_str_tuple(item.get("stale_lineage_refs")),
+                    supporting_evidence_ids=_str_tuple(
+                        item.get("supporting_evidence_ids")
+                    ),
+                    surfaced_contradiction_ids=_str_tuple(
+                        item.get("surfaced_contradiction_ids")
+                    ),
+                    surfaced_strong_witnesses=_str_tuple(
+                        item.get("surfaced_strong_witnesses")
+                    ),
+                    surfaced_open_questions=_str_tuple(
+                        item.get("surfaced_open_questions")
+                    ),
+                    support_count=int(item["support_count"]),
+                    contradiction_count=int(item["contradiction_count"]),
+                    open_question_count=int(item["open_question_count"]),
+                    omitted_at_l1=bool(item["omitted_at_l1"]),
+                    evidence_authenticated=False,
+                    attribution_established=False,
+                    tool_execution_granted=False,
+                    action_authorized=False,
+                )
+            )
+
+        omissions: list[OrgZone2HypothesisOmissionEntry] = []
+        for item in payload.get("hypothesis_omission_receipt", ()):
+            if not isinstance(item, Mapping):
+                continue
+            if str(item.get("disclosure_level", "")) != "L1" or not bool(
+                item.get("drillable", False)
+            ):
+                raise GraphEngineError("wire-hypothesis-omission-receipt-malformed")
+            omissions.append(
+                OrgZone2HypothesisOmissionEntry(
+                    hypothesis_id=str(item["hypothesis_id"]),
+                    disclosure_level="L1",
+                    reason=str(item["reason"]),
+                    support_count=int(item["support_count"]),
+                    open_question_count=int(item["open_question_count"]),
+                    drillable=True,
+                )
+            )
+
+        return OrgTwoZoneHypothesisTurnPacket(
+            entry_path=str(payload["entry_path"]),
+            cut=int(payload["cut"]),
+            generation=int(payload["generation"]),
+            frontier_mode=str(payload["frontier_mode"]),
+            ledger_mode=str(payload["ledger_mode"]),
+            zone1_prefix_text=str(payload["zone1_prefix_text"]),
+            zone1_prefix_digest=str(payload["zone1_prefix_digest"]),
+            base_zone2_frontier_text=str(payload["base_zone2_frontier_text"]),
+            zone2_hypothesis_text=str(payload["zone2_hypothesis_text"]),
+            zone2_frontier_text=str(payload["zone2_frontier_text"]),
+            zone2_hypothesis_digest=str(payload["zone2_hypothesis_digest"]),
+            hypothesis_cards=tuple(cards),
+            escalated_l3_hypothesis_ids=_str_tuple(
+                payload.get("escalated_l3_hypothesis_ids")
+            ),
+            contested_l2_hypothesis_ids=_str_tuple(
+                payload.get("contested_l2_hypothesis_ids")
+            ),
+            folded_l1_hypothesis_ids=_str_tuple(
+                payload.get("folded_l1_hypothesis_ids")
+            ),
+            hypothesis_omission_receipt=tuple(omissions),
+            read_discriminators=jres.read_discriminators,
+            reopened_evidence_ids=_str_tuple(payload.get("reopened_evidence_ids")),
+            invalidating_mutation_ids=_str_tuple(
+                payload.get("invalidating_mutation_ids")
+            ),
+            cone_uncertain_evidence_ids=_str_tuple(
+                payload.get("cone_uncertain_evidence_ids")
+            ),
+            journal_mutation_count=int(payload["journal_mutation_count"]),
+            query_valid_time=int(payload["query_valid_time"]),
+            query_knowledge_time=int(payload["query_knowledge_time"]),
+            query_clock_domain=str(payload["query_clock_domain"]),
+            full_unfiltered_hypothesis_bytes=int(
+                payload["full_unfiltered_hypothesis_bytes"]
+            ),
+            zone2_hypothesis_bytes=int(payload["zone2_hypothesis_bytes"]),
+            hypothesis_compression_ratio_pct=int(
+                payload["hypothesis_compression_ratio_pct"]
+            ),
+            base_bitemporal_invalidated_ids=_str_tuple(
+                payload.get("base_bitemporal_invalidated_ids")
+            ),
+            base_actionable_obligation_count=int(
+                payload["base_actionable_obligation_count"]
+            ),
+            journal_hypothesis_result=jres,
             favored_path_collapsed=False,
             missing_claim_likelihood_inferred=False,
             destructive_ranked=False,
@@ -2910,6 +3132,50 @@ class OrgBoundWorkspaceHandle:
             ledger_mode=ledger_mode,
         )
 
+    def hypothesis_turn_packet(
+        self,
+        entry_rel_path: str,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        drill_down_hypothesis_ids: Sequence[str] = (),
+        drill_downs: Mapping[str, int] | None = None,
+        viewer_actor_id: str | None = None,
+        max_disclosed_bytes: int | None = None,
+        ledger_mode: LedgerMode = "journal",
+        cut: int = 1,
+        journal_db: str | Path | None = None,
+    ) -> OrgTwoZoneHypothesisTurnPacket:
+        return self.client.workspace_hypothesis_turn_packet(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            evidence_nodes,
+            hypotheses,
+            branches,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            evidence_seals=evidence_seals,
+            policy=policy,
+            branch_costs=branch_costs,
+            extra_mutations=extra_mutations,
+            drill_down_hypothesis_ids=drill_down_hypothesis_ids,
+            drill_downs=drill_downs,
+            viewer_actor_id=viewer_actor_id,
+            max_disclosed_bytes=max_disclosed_bytes,
+            ledger_mode=ledger_mode,
+            cut=cut,
+        )
+
     def sweep_upstream_invalidation(
         self,
         entry_paths: Sequence[str],
@@ -3237,6 +3503,65 @@ class OrgProgressiveTurnDriver:
         pkt = self.observe(valid_time=valid_time, knowledge_time=knowledge_time)
         return rcpt, pkt
 
+    def observe_with_hypotheses(
+        self,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        drill_down_hypothesis_ids: Sequence[str] = (),
+        drill_downs: Mapping[str, int] | None = None,
+        cut: int = 1,
+        journal_db: str | Path | None = None,
+    ) -> OrgTwoZoneHypothesisTurnPacket:
+        """Observes a Two-Zone KV-Prefix-Stable Hypothesis Turn Packet and records Zone-1 stability telemetry (Slice 79)."""
+        pkt = self.handle.hypothesis_turn_packet(
+            self.entry_rel_path,
+            evidence_nodes,
+            hypotheses,
+            branches,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            evidence_seals=evidence_seals,
+            policy=policy,
+            branch_costs=branch_costs,
+            extra_mutations=extra_mutations,
+            drill_down_hypothesis_ids=drill_down_hypothesis_ids,
+            drill_downs=drill_downs,
+            viewer_actor_id=self.viewer_actor_id,
+            max_disclosed_bytes=self.max_disclosed_bytes,
+            ledger_mode=self.ledger_mode,
+            cut=cut,
+            journal_db=journal_db,
+        )
+        kv_hit = (
+            self._baseline_zone1_digest is not None
+            and pkt.zone1_prefix_digest == self._baseline_zone1_digest
+        )
+        if self._baseline_zone1_digest is None and pkt.zone1_prefix_digest:
+            self._baseline_zone1_digest = pkt.zone1_prefix_digest
+        self._history.append(
+            OrgTurnMetrics(
+                turn_index=len(self._history) + 1,
+                discharged_count=0,
+                active_frontier_count=pkt.base_actionable_obligation_count,
+                raw_org_bytes=pkt.full_unfiltered_hypothesis_bytes,
+                disclosed_slice_bytes=pkt.zone2_hypothesis_bytes,
+                compression_ratio_pct=pkt.hypothesis_compression_ratio_pct,
+                zone1_prefix_digest=pkt.zone1_prefix_digest,
+                kv_prefix_cache_hit=kv_hit,
+            )
+        )
+        return pkt
+
 
 class GraphOrgWorkspace:
     """Converged zero-jargon `graph-engine` Org workspace facade (defaults to clean `journal` mode).
@@ -3481,4 +3806,40 @@ class GraphOrgWorkspace:
             policy=policy,
             branch_costs=branch_costs,
             extra_mutations=extra_mutations,
+        )
+
+    def hypothesis_turn_packet(
+        self,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        drill_down_hypothesis_ids: Sequence[str] = (),
+        drill_downs: Mapping[str, int] | None = None,
+        cut: int = 1,
+        journal_db: str | Path | None = None,
+    ) -> OrgTwoZoneHypothesisTurnPacket:
+        """Fetches a Two-Zone KV-Prefix-Stable Hypothesis Turn Packet and tracks `kv_prefix_stable` (Slice 79)."""
+        return self._driver.observe_with_hypotheses(
+            evidence_nodes,
+            hypotheses,
+            branches,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            evidence_seals=evidence_seals,
+            policy=policy,
+            branch_costs=branch_costs,
+            extra_mutations=extra_mutations,
+            drill_down_hypothesis_ids=drill_down_hypothesis_ids,
+            drill_downs=drill_downs,
+            cut=cut,
+            journal_db=journal_db,
         )

@@ -73,7 +73,7 @@
 | =graph-org-temporal-compare-generations= | =(entry-path causal-event-records root-event-id before-event-count after-event-count start-valid-time end-valid-time as-of-knowledge-time horizon: (horizon 16) closed?: (closed? #t))= | function |
 | =graph-org-temporal-compare->wire-alist= | ~((res :~ graph-org-temporal-compare-result?)) => :list~ | function |
 | =fused-reconcile-disclosure= | =POO (kind, action-authorized?)= | prototype |
-| _(+93 more in interface.ss)_ | - | - |
+| _(+98 more in interface.ss)_ | - | - |
 
 ** Opt-in Features
 
@@ -106,6 +106,6 @@ None (100% POO + functional surface).
 - =just test-file t/yanxu/modules/graph-engine/governed-context-bridge-test.ss=
 - =just test-file t/yanxu/modules/graph-engine/marlin-handoff-test.ss=
 - =just test-file t/yanxu/modules/graph-engine/module-test.ss=
-- _(+15 additional owner suites under =t/yanxu/modules/graph-engine/=)_
+- _(+16 additional owner suites under =t/yanxu/modules/graph-engine/=)_
 - =just check-module-architecture=
 - =just org-context-audit-docs=
