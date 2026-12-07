@@ -45,6 +45,7 @@ import «81-counterfactual-discriminator-fork-and-concurrent-observation-conflic
 import «82-bounded-decision-tree-and-conflict-adjudication-soundness»
 import «83-decision-tree-cursor-advancement-and-bitemporal-replan-soundness»
 import «84-converged-handover-envelope-and-approval-boundary-soundness»
+import «85-handoff-ticket-redemption-and-post-execution-verification-soundness»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -1043,5 +1044,93 @@ theorem slice84_converged_handover_envelope_and_approval_boundary_closure
   exact ⟨hLen, hNoCol, hCompCnt, hZ1, hHeur, hCand, hEnvNonAuth, hEnvNoAct, hEnvNoExec,
          hEnvWal, hEnvSnap, hEnvScope, hVerWal, hVerSnap, hVerScope, hVerNonAuth,
          hVerNoInfAuth, hVerNoExec, assurance_carries_zero_authority⟩
+
+/-- Stage 26 / Slice 85 Capstone Closure:
+    Converges one-shot replay-proof external handoff ticket redemption
+    (append-only monotonic ledger, idempotent retry, signed-attestation &
+    Cedar permit floor, exact binding & monotone execution time, unconditional
+    zero follow-up authority) and post-execution non-collapsing bitemporal
+    verification closure (1-to-1 competing-hypothesis preservation, Zone-1
+    KV-prefix zero-drift, heuristic invariance, fail-closed regression reopen,
+    zero WAL mutation, zero follow-up authority) into the end-to-end governance
+    closure. -/
+theorem slice85_handoff_ticket_redemption_and_post_execution_verification_closure
+    {RId AId BId HId EId QId Obs SId MId DId : Type}
+    [DecidableEq AId] [DecidableEq BId] [DecidableEq EId] [DecidableEq HId]
+    [DecidableEq Obs] [DecidableEq SId] [DecidableEq DId]
+    (basePacket : ConsumerLocalImportedAttestationAndTurnPacket.TwoZoneTurnPacket)
+    (renderZone2 :
+      List (TwoZoneHypothesisTurnPacketAndL3Escalation.Zone2HypothesisCard HId EId QId) →
+      List (JournalProjectedHypothesisClosureAndDiscriminator.ReadDiscriminatorCandidate BId) →
+      String)
+    (baseWalSnapshot : TransitiveBitemporalCascadeAndCounterfactualFork.WorkspaceTemporalSnapshot)
+    (forkName : String)
+    (envelopeDigest : DId)
+    (sealOf : EId → JournalProjectedHypothesisClosureAndDiscriminator.EvidenceSeal EId SId)
+    (queryBefore queryVerify : JournalProjectedHypothesisClosureAndDiscriminator.BitemporalCoord)
+    (mutsBefore mutsVerify :
+      List (JournalProjectedHypothesisClosureAndDiscriminator.JournalMutation SId MId))
+    (nodes : List (CompetingHypothesesBranchMatrixAndLineage.EvidenceNode EId))
+    (fuel : Nat)
+    (claimsExhaustive : Bool)
+    (costOf pairCountOf : BId → Nat)
+    (drillDownIdsBefore drillDownIdsVerify : List HId)
+    (newMissing newFit : HId → Nat)
+    (branches : List (CompetingHypothesesBranchMatrixAndLineage.BoundedBranchProposal BId HId EId Obs))
+    (hypotheses : List (CompetingHypothesesBranchMatrixAndLineage.CompetingHypothesis HId EId QId))
+    (ledger :
+      List (HandoffTicketRedemptionAndPostExecutionVerification.RedemptionLedgerEntry RId AId HId BId DId))
+    (verdict : ConvergedHandoverEnvelopeAndApprovalBoundary.ExternalHandoffVerdict AId HId BId DId)
+    (sealedClockDomain approvalTime verificationTime : Nat)
+    (receipt :
+      HandoffTicketRedemptionAndPostExecutionVerification.ExternalExecutionReceipt RId AId HId BId DId)
+    (hasUnresolvedPostConflict : Bool) :
+    let pktBefore := TwoZoneHypothesisTurnPacketAndL3Escalation.buildTwoZoneHypothesisTurnPacket
+      basePacket renderZone2 sealOf queryBefore mutsBefore nodes fuel claimsExhaustive
+      costOf pairCountOf drillDownIdsBefore branches hypotheses
+    let redemption := HandoffTicketRedemptionAndPostExecutionVerification.redeemHandoffTicket
+      ledger verdict sealedClockDomain approvalTime receipt
+    let closure := HandoffTicketRedemptionAndPostExecutionVerification.buildPostExecutionVerificationClosure
+      basePacket renderZone2 baseWalSnapshot forkName envelopeDigest sealOf queryVerify mutsVerify
+      nodes fuel claimsExhaustive costOf pairCountOf drillDownIdsVerify branches hypotheses
+      redemption verificationTime hasUnresolvedPostConflict
+    (∀ e ∈ ledger, e ∈ redemption.ledgerAfter) ∧
+    ledger.length ≤ redemption.ledgerAfter.length ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative redemption.inferenceAuthority ∧
+    redemption.followUpActionAuthorized = false ∧
+    redemption.retroactiveHypothesisAuthenticated = false ∧
+    redemption.runtimeExecuted = false ∧
+    closure.postVerificationPacket.hypothesisCards.length = hypotheses.length ∧
+    closure.postVerificationPacket.favoredPathCollapsed = false ∧
+    closure.competingHypothesisCount = hypotheses.length ∧
+    pktBefore.zone1PrefixText = closure.postVerificationPacket.zone1PrefixText ∧
+    HandoffTicketRedemptionAndPostExecutionVerification.buildPostExecutionVerificationClosure
+      basePacket renderZone2 baseWalSnapshot forkName envelopeDigest sealOf queryVerify mutsVerify
+      nodes fuel claimsExhaustive costOf pairCountOf drillDownIdsVerify branches
+      (hypotheses.map (CompetingHypothesesBranchMatrixAndLineage.perturbHeuristics newMissing newFit))
+      redemption verificationTime hasUnresolvedPostConflict = closure ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative closure.authority ∧
+    closure.actionAuthorized = false ∧
+    closure.followUpAutoAuthorized = false ∧
+    closure.retroactiveHypothesisAuthenticated = false ∧
+    closure.runtimeExecuted = false ∧
+    closure.walMutated = false ∧
+    closure.baseWalSnapshot = baseWalSnapshot ∧
+    closure.scope = TransitiveBitemporalCascadeAndCounterfactualFork.ReplayScope.hypothetical forkName ∧
+    (ContextGovernanceBoundary.GovernanceExecutionAuthority → False) := by
+  intro pktBefore redemption closure
+  rcases HandoffTicketRedemptionAndPostExecutionVerification.handoff_ticket_redemption_and_post_execution_verification_soundness
+      basePacket renderZone2 baseWalSnapshot forkName envelopeDigest sealOf queryBefore queryVerify
+      mutsBefore mutsVerify nodes fuel claimsExhaustive costOf pairCountOf drillDownIdsBefore
+      drillDownIdsVerify newMissing newFit branches hypotheses ledger verdict sealedClockDomain
+      approvalTime verificationTime receipt hasUnresolvedPostConflict with
+    ⟨hMonoMem, hMonoLen, hRedNonAuth, hRedNoFollow, hRedNoRetro, hRedNoExec,
+     hLen, hNoCol, hCompCnt, hZ1, hHeur,
+     hClosNonAuth, hClosNoAct, hClosNoFollow, hClosNoRetro, hClosNoExec,
+     hClosWal, hClosSnap, hClosScope⟩
+  exact ⟨hMonoMem, hMonoLen, hRedNonAuth, hRedNoFollow, hRedNoRetro, hRedNoExec,
+         hLen, hNoCol, hCompCnt, hZ1, hHeur,
+         hClosNonAuth, hClosNoAct, hClosNoFollow, hClosNoRetro, hClosNoExec,
+         hClosWal, hClosSnap, hClosScope, assurance_carries_zero_authority⟩
 
 end EndToEndContextGovernanceClosure

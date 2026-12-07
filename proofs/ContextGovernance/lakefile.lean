@@ -56,5 +56,6 @@ lean_lib ContextGovernanceChain where
     `«82-bounded-decision-tree-and-conflict-adjudication-soundness»,
     `«83-decision-tree-cursor-advancement-and-bitemporal-replan-soundness»,
     `«84-converged-handover-envelope-and-approval-boundary-soundness»,
+    `«85-handoff-ticket-redemption-and-post-execution-verification-soundness»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]

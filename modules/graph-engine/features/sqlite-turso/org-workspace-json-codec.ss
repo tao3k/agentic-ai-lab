@@ -47,11 +47,18 @@
                  +handover-envelope-statuses+
                  +handover-not-ready-reasons+
                  +cedar-policy-decisions+
+                 +approval-rejection-reasons+
+                 +external-handoff-statuses+
                  CandidateRemediationProposal.
                  CompetingHypothesisHandoverSummary.
                  InvestigationHandoverEnvelope.
+                 ExternalHandoffVerdict.
                  investigation-handover-envelope?
+                 external-handoff-verdict?
                  make-handover-approval-attestation)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-handoff-redemption
+                 +external-execution-outcomes+
+                 make-external-execution-receipt)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-tree-cursor
                  +decision-tree-cursor-statuses+)
         (only-in "../../org-context-session.ss"
@@ -74,6 +81,8 @@
         CompetingSummaryWireContract
         HandoverEnvelopeWireContract
         HandoverApprovalAttestationWireContract
+        ExternalHandoffVerdictWireContract
+        ExternalExecutionReceiptWireContract
         decode-json-conflict-adjudication
         decode-json-bounded-decision-tree-node
         decode-json-bounded-decision-tree-plan
@@ -81,6 +90,8 @@
         decode-json-competing-summary
         decode-json-handover-envelope
         decode-json-handover-approval-attestation
+        decode-json-external-handoff-verdict
+        decode-json-external-execution-receipt
         OrgWorkspaceReadOnlyRpcHandler.)
 
 ;;; ---------------------------------------------------------------------------
@@ -459,6 +470,107 @@
      clock-domain: (.ref rec 'clock-domain)
      signature-ref: (.ref rec 'signature-ref)
      rationale: (.ref rec 'rationale))))
+
+;;; ---------------------------------------------------------------------------
+;;; 3b. External Handoff Verdict & Execution Receipt Wire Contracts (Slice 85)
+;;; ---------------------------------------------------------------------------
+
+(def ExternalHandoffStatusType (make-enum-type +external-handoff-statuses+))
+(def ApprovalRejectionReasonType (make-enum-type +approval-rejection-reasons+))
+(def ExternalExecutionOutcomeType (make-enum-type +external-execution-outcomes+))
+
+(def ExternalHandoffVerdictWireContract
+  (Record kind: (list Symbol optional: #t)
+          status: (list ExternalHandoffStatusType)
+          rejection-reasons: (list (List ApprovalRejectionReasonType) optional: #t default: '())
+          bound-envelope-digest: (list String optional: #t default: "")
+          bound-winning-hypothesis-id: (list String optional: #t default: "")
+          bound-target-branch-id: (list String optional: #t default: "")
+          bound-attestation-id: (list String optional: #t default: "")
+          bound-approver-id: (list String optional: #t default: "")
+          bound-cedar-policy-digest: (list String optional: #t default: "")
+          bound-clock-domain: (list String optional: #t default: "")
+          sealed-lineage-signature-digest: (list String optional: #t default: "")
+          live-lineage-signature-digest: (list String optional: #t default: "")
+          toctou-lineage-match: (list Bool optional: #t default: #f)
+          verdict-digest: (list NonEmptyString)
+          scope: (list Symbol optional: #t default: 'hypothetical)
+          wal-mutated: (list FalseOnly optional: #t default: #f)
+          favored-path-collapsed: (list FalseOnly optional: #t default: #f)
+          action-authorized: (list FalseOnly optional: #t default: #f)
+          runtime-executed: (list FalseOnly optional: #t default: #f)
+          destructive-auto-authorized: (list FalseOnly optional: #t default: #f)
+          inference-layer-authorized: (list FalseOnly optional: #t default: #f)
+          evidence-authenticated: (list FalseOnly optional: #t default: #f)
+          attribution-established: (list FalseOnly optional: #t default: #f)
+          tool-execution-granted: (list FalseOnly optional: #t default: #f)))
+
+(def (decode-json-external-handoff-verdict tbl)
+  (let* ((base (decode-json-proto-into
+                ExternalHandoffVerdictWireContract
+                ExternalHandoffVerdict.
+                tbl source: "external-handoff-verdict"))
+         (verdict (.+ base
+                      (.o (kind := 'agentic-ai-lab.evidence-assessment.external-handoff-verdict.v1)
+                          (toctou-lineage-match? := (.ref base 'toctou-lineage-match))))))
+    (unless (external-handoff-verdict? verdict)
+      (error "Decoded JSON verdict failed ExternalHandoffVerdictType validation" tbl))
+    verdict))
+
+(def ExternalExecutionReceiptWireContract
+  (Record kind: (list Symbol optional: #t)
+          receipt-id: (list NonEmptyString)
+          receipt-digest: (list String optional: #t default: "")
+          ticket-digest: (list NonEmptyString)
+          envelope-digest: (list NonEmptyString)
+          winning-hypothesis-id: (list NonEmptyString)
+          target-branch-id: (list NonEmptyString)
+          attestation-id: (list NonEmptyString)
+          executor-id: (list NonEmptyString)
+          executor-role: (list ProposerRoleType optional: #t default: 'signed-attestation)
+          cedar-decision: (list CedarDecisionType optional: #t default: 'absent)
+          cedar-policy-digest: (list String optional: #t default: "")
+          clock-domain: (list NonEmptyString optional: #t
+                              default: +default-hypothesis-bitemporal-clock-domain+)
+          execution-time: (list NonNegInt optional: #t default: 0)
+          outcome: (list ExternalExecutionOutcomeType optional: #t default: 'succeeded)
+          signature-ref: (list String optional: #t default: "")
+          summary: (list String optional: #t default: "")
+          evidence-authenticated: (list FalseOnly optional: #t default: #f)
+          attribution-established: (list FalseOnly optional: #t default: #f)
+          tool-execution-granted: (list FalseOnly optional: #t default: #f)))
+
+(def (decode-json-external-execution-receipt tbl)
+  (let ((rec (decode-json-proto-into
+              ExternalExecutionReceiptWireContract
+              (.o receipt-digest: ""
+                  executor-role: 'signed-attestation
+                  cedar-decision: 'absent
+                  cedar-policy-digest: ""
+                  clock-domain: +default-hypothesis-bitemporal-clock-domain+
+                  execution-time: 0
+                  outcome: 'succeeded
+                  signature-ref: ""
+                  summary: "")
+              tbl source: "external-execution-receipt")))
+    (make-external-execution-receipt
+     (.ref rec 'receipt-id)
+     (.ref rec 'ticket-digest)
+     (.ref rec 'envelope-digest)
+     (.ref rec 'winning-hypothesis-id)
+     (.ref rec 'target-branch-id)
+     (.ref rec 'attestation-id)
+     (.ref rec 'executor-id)
+     executor-role: (.ref rec 'executor-role)
+     cedar-decision: (.ref rec 'cedar-decision)
+     cedar-policy-digest: (.ref rec 'cedar-policy-digest)
+     clock-domain: (.ref rec 'clock-domain)
+     execution-time: (.ref rec 'execution-time)
+     outcome: (.ref rec 'outcome)
+     signature-ref: (.ref rec 'signature-ref)
+     summary: (.ref rec 'summary)
+     receipt-digest: (let ((d (.ref rec 'receipt-digest)))
+                       (if (> (string-length d) 0) d #f)))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 4. Incremental POO Read-Only WAL RPC Handler Base Prototype

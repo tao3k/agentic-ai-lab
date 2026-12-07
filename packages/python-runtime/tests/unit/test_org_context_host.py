@@ -26,6 +26,7 @@ from agentic_ai_lab_runtime.graph_engine import (
     OrgEvidenceLineageNodeSpec,
     OrgEvidenceSpec,
     OrgEvidenceSubjectStateSpec,
+    OrgExternalExecutionReceiptSpec,
     OrgFleetProposalSpec,
     OrgHandoverApprovalAttestationSpec,
     OrgHypothesisBranchSpec,
@@ -3724,6 +3725,339 @@ def test_stage25_converged_handover_envelope_and_approval_boundary(
         )
         assert v_wal_conflict.status == "rejected"
         assert "unresolved-conflict" in v_wal_conflict.rejection_reasons
+
+
+def test_stage26_handoff_ticket_redemption_and_post_execution_verification(
+    tmp_path: Path,
+) -> None:
+    """Stage 26 / Lean 4 Slice 85 end-to-end Python -> Scheme -> SQLite WAL:
+    one-shot replay-proof handoff ticket redemption, exact idempotent replay,
+    conflicting duplicate ticket anti-replay, peer & forged-key json-proto
+    rejection, post-execution non-collapsing bitemporal verification closure
+    (verified-stable -> regression-reopen-required), Zone-1 zero-drift, and
+    unconditional zero follow-up authority.
+    """
+    ws = tmp_path / "stage26_ws"
+    ws.mkdir(parents=True)
+    (ws / "root.org").write_text(INDEPENDENT_NOTE_ORG, encoding="utf-8")
+    db_path = tmp_path / "stage26_journal.sqlite"
+
+    ev_nodes = (
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-1", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-2", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-3", strong=True, fresh=True),
+    )
+    seals = (
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-1",
+            subject_identity="ev-1",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-2",
+            subject_identity="ev-2",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-3",
+            subject_identity="ev-3",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+    )
+    hyps = (
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-1",
+            claim="Spoofed proxy JWT",
+            supporting_evidence_ids=("ev-1",),
+            open_questions=("Q-hop-ip",),
+            missing_claim_count=1,
+            model_fit_score=99,
+        ),
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-2",
+            claim="Stale JWKS key rotation",
+            supporting_evidence_ids=("ev-2",),
+            open_questions=("Q-jwks-ttl",),
+            missing_claim_count=7,
+            model_fit_score=12,
+        ),
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-3",
+            claim="Connection pool saturation",
+            supporting_evidence_ids=("ev-3",),
+            open_questions=("Q-pool-cap",),
+            missing_claim_count=3,
+            model_fit_score=45,
+        ),
+    )
+    branches = (
+        OrgHypothesisBranchSpec(
+            branch_id="br-1-tls",
+            question="Check TLS SNI / proxy hop header",
+            proposer="investigator",
+            branch_kind="read-discriminator",
+            evidence_refs=("ev-1",),
+            predicted_observations={
+                "hyp-1": "hop-forged",
+                "hyp-2": "hop-valid",
+                "hyp-3": "hop-valid",
+            },
+            cell_impacts={
+                "hyp-1": "benign-observation",
+                "hyp-2": "benign-observation",
+                "hyp-3": "benign-observation",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-2-jwks",
+            question="Inspect JWKS key ID rotation cache",
+            proposer="investigator",
+            branch_kind="read-discriminator",
+            evidence_refs=("ev-2",),
+            predicted_observations={
+                "hyp-1": "kid-ok",
+                "hyp-2": "kid-stale",
+                "hyp-3": "kid-ok",
+            },
+            cell_impacts={
+                "hyp-1": "benign-observation",
+                "hyp-2": "benign-observation",
+                "hyp-3": "benign-observation",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-destr-flush",
+            question="Flush JWKS cache and restart auth proxy",
+            proposer="operator:sre",
+            branch_kind="destructive-remediation",
+            evidence_refs=("ev-2",),
+            predicted_observations={
+                "hyp-1": "s1",
+                "hyp-2": "s2",
+                "hyp-3": "s3",
+            },
+            cell_impacts={
+                "hyp-1": "destructive-under-alternative",
+                "hyp-2": "benign-observation",
+                "hyp-3": "destructive-under-alternative",
+            },
+        ),
+    )
+    costs = {"br-1-tls": 1, "br-2-jwks": 2, "br-destr-flush": 1}
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        gw = client.for_workspace(ws, db_path).graph_workspace("root.org")
+        plan = gw.plan_discriminator_tree(
+            ev_nodes,
+            hyps,
+            branches,
+            max_depth=2,
+            query_valid_time=120,
+            query_knowledge_time=120,
+            evidence_seals=seals,
+            branch_costs=costs,
+        )
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id="obs-1",
+                branch_id="br-1-tls",
+                evidence_id="ev-obs-1",
+                observed_value="hop-valid",
+                proposer_role="observed-fact",
+                observed_valid_time=120,
+                observed_knowledge_time=121,
+                requested_strong_witness=True,
+            )
+        )
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id="obs-2",
+                branch_id="br-2-jwks",
+                evidence_id="ev-obs-2",
+                observed_value="kid-stale",
+                proposer_role="observed-fact",
+                observed_valid_time=120,
+                observed_knowledge_time=122,
+                requested_strong_witness=True,
+            )
+        )
+        env = gw.build_handover_envelope(
+            plan,
+            ev_nodes,
+            hyps,
+            branches,
+            query_valid_time=120,
+            query_knowledge_time=122,
+            evidence_seals=seals,
+            branch_costs=costs,
+        )
+        assert env.status == "ready-for-approval"
+        assert env.winning_hypothesis_id == "hyp-2"
+        z1_env = env.zone1_prefix_digest
+
+        verdict = gw.evaluate_handover_approval(
+            env,
+            OrgHandoverApprovalAttestationSpec(
+                attestation_id="att-py-26",
+                envelope_digest=env.envelope_digest,
+                target_branch_id="br-destr-flush",
+                approver_id="sec-lead@example.org",
+                approver_role="signed-attestation",
+                cedar_decision="permit",
+                cedar_policy_digest="sha256:cedar-py-26",
+            ),
+            ev_nodes,
+            evidence_seals=seals,
+            query_valid_time=120,
+            query_knowledge_time=122,
+        )
+        assert verdict.status == "handoff-ready"
+
+        # 1. Pre-redemption post-execution verification returns awaiting-redemption
+        wait_closure = gw.verify_post_execution(
+            env.envelope_digest,
+            ev_nodes,
+            hyps,
+            branches,
+            ticket_digest=verdict.verdict_digest,
+            evidence_seals=seals,
+            verification_time=300,
+        )
+        assert wait_closure.status == "awaiting-redemption"
+        assert wait_closure.reopen_reasons == ("redemption-not-completed",)
+        assert wait_closure.zone1_prefix_digest == z1_env
+
+        # 2. Peer observed-fact execution receipt rejected fail-closed
+        peer_red = gw.redeem_handoff_receipt(
+            verdict,
+            OrgExternalExecutionReceiptSpec(
+                receipt_id="rec-py-peer",
+                ticket_digest=verdict.verdict_digest,
+                envelope_digest=verdict.bound_envelope_digest,
+                winning_hypothesis_id=verdict.bound_winning_hypothesis_id,
+                target_branch_id=verdict.bound_target_branch_id,
+                attestation_id=verdict.bound_attestation_id,
+                executor_id="peer-worker",
+                executor_role="observed-fact",
+                cedar_decision="permit",
+                execution_time=260,
+                outcome="succeeded",
+            ),
+            approval_time=200,
+        )
+        assert peer_red.status == "rejected"
+        assert peer_red.changed is False
+        assert "below-signed-attestation-floor" in peer_red.rejection_reasons
+
+        # 3. Core json-proto strict unknown-key rejection
+        valid_receipt = OrgExternalExecutionReceiptSpec(
+            receipt_id="rec-py-01",
+            ticket_digest=verdict.verdict_digest,
+            envelope_digest=verdict.bound_envelope_digest,
+            winning_hypothesis_id=verdict.bound_winning_hypothesis_id,
+            target_branch_id=verdict.bound_target_branch_id,
+            attestation_id=verdict.bound_attestation_id,
+            executor_id="marlin-executor-01",
+            executor_role="signed-attestation",
+            cedar_decision="permit",
+            cedar_policy_digest="sha256:cedar-py-26",
+            execution_time=260,
+            outcome="succeeded",
+            signature_ref="sig:ed25519:marlin-py-01",
+            summary="Flushed JWKS cache and verified signing key rotation",
+        )
+        forged_wire = valid_receipt.to_wire_dict()
+        forged_wire["forged_privilege"] = True
+        with pytest.raises(GraphEngineError, match="org-context-handoff-redemption-rejected"):
+            gw.redeem_handoff_receipt(verdict, forged_wire, approval_time=200)
+
+        # 4. Valid redemption commits append-only, exact retry is idempotent, conflicting replay rejected
+        red_ok = gw.redeem_handoff_receipt(verdict, valid_receipt, approval_time=200)
+        assert red_ok.status == "redeemed"
+        assert red_ok.changed is True
+        assert red_ok.ledger_before_count == 0
+        assert red_ok.ledger_after_count == 1
+        assert red_ok.redeemed_entry is not None
+        assert red_ok.redeemed_entry.receipt_id == "rec-py-01"
+        assert red_ok.follow_up_action_authorized is False
+        assert red_ok.retroactive_hypothesis_authenticated is False
+        assert red_ok.runtime_executed is False
+
+        red_idem = gw.redeem_handoff_receipt(verdict, valid_receipt, approval_time=200)
+        assert red_idem.status == "idempotent-replay"
+        assert red_idem.changed is False
+        assert red_idem.ledger_after_count == 1
+
+        red_dup = gw.redeem_handoff_receipt(
+            verdict,
+            OrgExternalExecutionReceiptSpec(
+                receipt_id="rec-py-02-replay",
+                ticket_digest=verdict.verdict_digest,
+                envelope_digest=verdict.bound_envelope_digest,
+                winning_hypothesis_id=verdict.bound_winning_hypothesis_id,
+                target_branch_id=verdict.bound_target_branch_id,
+                attestation_id=verdict.bound_attestation_id,
+                executor_id="marlin-executor-01",
+                executor_role="signed-attestation",
+                cedar_decision="permit",
+                execution_time=270,
+                outcome="succeeded",
+            ),
+            approval_time=200,
+        )
+        assert red_dup.status == "rejected"
+        assert red_dup.changed is False
+        assert "duplicate-ticket-replay" in red_dup.rejection_reasons
+
+        # 5. Post-execution verification: verified-stable, non-collapsing, Zone-1 zero-drift
+        closure_ok = gw.verify_post_execution(
+            env.envelope_digest,
+            ev_nodes,
+            hyps,
+            branches,
+            ticket_digest=verdict.verdict_digest,
+            evidence_seals=seals,
+            verification_time=300,
+        )
+        assert closure_ok.status == "verified-stable"
+        assert closure_ok.reopen_reasons == ()
+        assert closure_ok.post_surviving_hypothesis_ids == ("hyp-2",)
+        assert closure_ok.competing_hypothesis_count == 3
+        assert len(closure_ok.competing_hypothesis_summaries) == 3
+        assert closure_ok.zone1_prefix_digest == z1_env
+        assert closure_ok.post_verification_zone1_digest == z1_env
+        assert closure_ok.wal_mutated is False
+        assert closure_ok.follow_up_auto_authorized is False
+        assert closure_ok.retroactive_hypothesis_authenticated is False
+
+        # 6. Post-execution bitemporal retraction of ev-2 triggers fail-closed regression-reopen-required
+        closure_reg = gw.verify_post_execution(
+            env.envelope_digest,
+            ev_nodes,
+            hyps,
+            branches,
+            ticket_digest=verdict.verdict_digest,
+            evidence_seals=seals,
+            verification_time=300,
+            extra_mutations=(
+                OrgBitemporalMutation(
+                    id="mut-py-post-retract-ev2",
+                    subject="ev-2",
+                    valid_time=90,
+                    knowledge_time=280,
+                ),
+            ),
+        )
+        assert closure_reg.status == "regression-reopen-required"
+        assert "winning-hypothesis-contradicted" in closure_reg.reopen_reasons
+        assert closure_reg.competing_hypothesis_count == 3
+        assert closure_reg.zone1_prefix_digest == z1_env
+        assert closure_reg.wal_mutated is False
+        assert closure_reg.follow_up_auto_authorized is False
+
 
 
 

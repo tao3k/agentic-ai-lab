@@ -36,7 +36,10 @@
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-decision-tree
                  make-conflict-adjudication
                  validate-conflict-adjudication
-                 reconcile-observations-with-adjudications))
+                 reconcile-observations-with-adjudications)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-handoff-redemption
+                 RedemptionLedgerEntry.
+                 redeem-handoff-ticket))
 
 (export load-journal-entry-attestations
         save-journal-entry-attestations!
@@ -48,6 +51,8 @@
         append-journal-entry-evidence-reseal!
         load-journal-entry-conflict-adjudications
         append-journal-entry-conflict-adjudication!
+        load-journal-entry-handoff-redemptions
+        append-journal-entry-handoff-redemption!
         load-journal-causal-events)
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
@@ -82,6 +87,10 @@
 (def (journal-conflict-adjudications-state-key canonical-entry)
   (using (canonical-entry : :string)
     (string-append "org-conflict-adjudications:" canonical-entry)))
+
+(def (journal-handoff-redemptions-state-key canonical-entry)
+  (using (canonical-entry : :string)
+    (string-append "org-handoff-redemptions:" canonical-entry)))
 
 (def (load-journal-entry-attestations journal (entry-path : :string)) => :list
   (if (not journal)
@@ -770,4 +779,103 @@
             (grants-tool-execution? := #f)
             (action-authorized? := #f)
             (runtime-executed? := #f)))))))
+
+;;; ---------------------------------------------------------------------------
+;;; Durable Append-Only One-Shot Handoff Ticket Redemption Ledger
+;;; (Lean 4 Slice 85 / Stage 26)
+;;; Persists plain data records in SQLite WAL and rehydrates into full
+;;; `RedemptionLedgerEntry.` POO prototypes. Never overwrites prior entries
+;;; and writes ZERO WAL rows on idempotent replay or fail-closed rejection.
+;;; ---------------------------------------------------------------------------
+
+(def (load-journal-entry-handoff-redemption-records journal entry-path)
+  (using (entry-path : :string)
+    (if (not journal)
+      '()
+      (let ((canonical-entry (normalize-confined-org-path "" entry-path)))
+        (journal-verify! journal)
+        (let ((raw (journal-get journal (journal-handoff-redemptions-state-key canonical-entry))))
+          (if (list? raw) raw '()))))))
+
+(def (journal-record->redemption-ledger-entry rec)
+  (.o (:: @ RedemptionLedgerEntry.)
+      (ticket-digest := (.ref rec 'ticket-digest))
+      (envelope-digest := (.ref rec 'envelope-digest))
+      (winning-hypothesis-id := (.ref rec 'winning-hypothesis-id))
+      (target-branch-id := (.ref rec 'target-branch-id))
+      (attestation-id := (.ref rec 'attestation-id))
+      (receipt-id := (.ref rec 'receipt-id))
+      (receipt-digest := (.ref rec 'receipt-digest))
+      (executor-id := (.ref rec 'executor-id))
+      (clock-domain := (.ref rec 'clock-domain))
+      (execution-time := (.ref rec 'execution-time))
+      (outcome := (.ref rec 'outcome))
+      (summary := (.ref rec 'summary))))
+
+(def (redemption-ledger-entry->journal-record entry)
+  (.o (kind := 'agentic-ai-lab.graph-engine.org-handoff-redemption.v1)
+      (ticket-digest := (.ref entry 'ticket-digest))
+      (envelope-digest := (.ref entry 'envelope-digest))
+      (winning-hypothesis-id := (.ref entry 'winning-hypothesis-id))
+      (target-branch-id := (.ref entry 'target-branch-id))
+      (attestation-id := (.ref entry 'attestation-id))
+      (receipt-id := (.ref entry 'receipt-id))
+      (receipt-digest := (.ref entry 'receipt-digest))
+      (executor-id := (.ref entry 'executor-id))
+      (clock-domain := (.ref entry 'clock-domain))
+      (execution-time := (.ref entry 'execution-time))
+      (outcome := (.ref entry 'outcome))
+      (summary := (.ref entry 'summary))))
+
+(def (load-journal-entry-handoff-redemptions journal (entry-path : :string)) => :list
+  (map journal-record->redemption-ledger-entry
+       (load-journal-entry-handoff-redemption-records journal entry-path)))
+
+(def (append-journal-entry-handoff-redemption!
+      journal
+      (entry-path : :string)
+      verdict
+      receipt
+      sealed-clock-domain: (sealed-clock-domain #f)
+      approval-time: (approval-time 0))
+  (let* ((canonical-entry (normalize-confined-org-path "" entry-path))
+         (red-key (journal-handoff-redemptions-state-key canonical-entry))
+         (causal-key (journal-causal-events-state-key canonical-entry))
+         (existing-recs (load-journal-entry-handoff-redemption-records journal canonical-entry))
+         (existing-entries (map journal-record->redemption-ledger-entry existing-recs))
+         (res (redeem-handoff-ticket
+               existing-entries verdict receipt
+               sealed-clock-domain: sealed-clock-domain
+               approval-time: approval-time)))
+    (when (and journal (.ref res 'changed?) (eq? (.ref res 'status) 'redeemed))
+      (let* ((entry (.ref res 'redeemed-entry))
+             (new-rec (redemption-ledger-entry->journal-record entry))
+             (next-recs (append existing-recs (list new-rec)))
+             (existing-events (load-journal-causal-events journal canonical-entry))
+             (next-pos (length existing-events))
+             (exec-time (.ref entry 'execution-time))
+             (ticket-dig (.ref entry 'ticket-digest))
+             (parent-eids (causal-parent-ids-for-subject-at-vt
+                           existing-events ticket-dig exec-time))
+             (causal-eid (string-append "ev:redeem:" (.ref entry 'receipt-id)
+                                        ":seq" (number->string next-pos)))
+             (ev-rec (.o (kind := 'agentic-ai-lab.graph-engine.org-causal-event.v1)
+                         (event-id := causal-eid)
+                         (obligation-id := ticket-dig)
+                         (event-kind := 'handoff-ticket-redemption)
+                         (logical-position := next-pos)
+                         (parent-ids := parent-eids)
+                         (valid-time := exec-time)
+                         (knowledge-time := exec-time)
+                         (payload-id := (.ref entry 'receipt-digest))))
+             (next-events (append existing-events (list ev-rec)))
+             (wal-id (string-append "redeem:" canonical-entry ":"
+                                    (.ref entry 'receipt-id) ":" (.ref entry 'receipt-digest))))
+        (journal-evidence! journal (string-append "redeem:" canonical-entry ":" ticket-dig) new-rec)
+        (journal-receive! journal wal-id new-rec)
+        (journal-begin! journal wal-id)
+        (journal-put! journal red-key next-recs)
+        (journal-put! journal causal-key next-events)
+        (journal-commit! journal)))
+    res))
 

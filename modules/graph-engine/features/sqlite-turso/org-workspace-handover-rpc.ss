@@ -11,24 +11,36 @@
 ;;; and serialization to inherited POO `object->json-table`.
 
 (import (only-in :clan/poo/object .o .ref)
+        (only-in :std/list/list find)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-governance-base
-                 object->json-table)
+                 non-empty-text? object->json-table)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-decision-tree
                  reconcile-observations-with-adjudications)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-handover-envelope
                  build-converged-handover-envelope
                  evaluate-handover-approval-gate)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-handoff-redemption
+                 build-post-execution-verification-closure)
+        "org-workspace-journal.ss"
         "org-workspace-json-codec.ss"
         "org-workspace-cursor-rpc.ss")
 
 (export decode-json-handover-approval-attestation
         decode-json-handover-envelope
+        decode-json-external-handoff-verdict
+        decode-json-external-execution-receipt
         handover-envelope->json-table
         external-handoff-verdict->json-table
+        ticket-redemption-result->json-table
+        post-execution-verification-closure->json-table
         WorkspaceBuildHandoverRpc.
         WorkspaceEvaluateApprovalRpc.
+        WorkspaceRedeemHandoffRpc.
+        WorkspaceVerifyPostExecutionRpc.
         workspace-build-handover-envelope-from-json
         workspace-evaluate-handover-approval-from-json
+        workspace-redeem-handoff-receipt-from-json
+        workspace-verify-post-execution-from-json
         dispatch-workspace-handover-rpc)
 
 (def (handover-envelope->json-table env)
@@ -36,6 +48,12 @@
 
 (def (external-handoff-verdict->json-table verdict)
   (object->json-table verdict))
+
+(def (ticket-redemption-result->json-table res)
+  (object->json-table res))
+
+(def (post-execution-verification-closure->json-table closure)
+  (object->json-table closure))
 
 (def WorkspaceBuildHandoverRpc.
   (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
@@ -99,6 +117,75 @@
           ((.ref self 'frame-result)
            verdict workspace-root entry-path journal ctx session-cache)))))
 
+(def WorkspaceRedeemHandoffRpc.
+  (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
+      command-name: "workspace-redeem-handoff-receipt"
+      handle:
+      (lambda (workspace-root entry-path journal req session-cache)
+        (unless (hash-table? req)
+          (error "workspace-redeem-handoff-receipt request must be a JSON object" req))
+        (let* ((verdict-raw (and (hash-key? req "verdict") (hash-ref req "verdict")))
+               (receipt-raw (and (hash-key? req "receipt") (hash-ref req "receipt")))
+               (_ (unless (hash-table? verdict-raw)
+                    (error "workspace-redeem-handoff-receipt requires JSON object verdict")))
+               (_ (unless (hash-table? receipt-raw)
+                    (error "workspace-redeem-handoff-receipt requires JSON object receipt")))
+               (verdict (decode-json-external-handoff-verdict verdict-raw))
+               (receipt (decode-json-external-execution-receipt receipt-raw))
+               (approval-time (json-opt-nonneg-int req "approval_time" 0))
+               (sealed-clock-raw (json-opt-string-trim req "sealed_clock_domain" ""))
+               (sealed-clock (if (non-empty-text? sealed-clock-raw) sealed-clock-raw #f))
+               (ctx ((.ref self 'load-wal-context) entry-path journal req))
+               (res (append-journal-entry-handoff-redemption!
+                     journal entry-path verdict receipt
+                     sealed-clock-domain: sealed-clock
+                     approval-time: approval-time)))
+          ((.ref self 'frame-result)
+           res workspace-root entry-path journal ctx session-cache)))))
+
+(def WorkspaceVerifyPostExecutionRpc.
+  (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
+      command-name: "workspace-verify-post-execution"
+      handle:
+      (lambda (workspace-root entry-path journal req session-cache)
+        (unless (hash-table? req)
+          (error "workspace-verify-post-execution request must be a JSON object" req))
+        (let* ((env-digest (json-opt-string-trim req "envelope_digest" ""))
+               (ticket-digest (json-opt-string-trim req "ticket_digest" ""))
+               (_ (unless (non-empty-text? env-digest)
+                    (error "workspace-verify-post-execution requires non-empty envelope_digest")))
+               (ctx ((.ref self 'load-wal-context) entry-path journal req))
+               (vtime (json-opt-nonneg-int req "verification_time" (.ref ctx 'qvt)))
+               (explicit-conflict? (json-opt-bool req "unresolved_post_execution_conflict" #f))
+               (adj-rep (reconcile-observations-with-adjudications
+                         (.ref ctx 'all-obs) (.ref ctx 'all-reseals) (.ref ctx 'all-adjs)
+                         query-clock-domain: (.ref ctx 'qdom)))
+               (wal-conflict?
+                (or (not (null? (.ref adj-rep 'unresolved-observation-conflicts)))
+                    (not (null? (.ref adj-rep 'reseal-conflicts)))))
+               (ledger (if journal (load-journal-entry-handoff-redemptions journal entry-path) '()))
+               (matched-entry
+                (cond
+                 ((non-empty-text? ticket-digest)
+                  (find (lambda (e) (string=? (.ref e 'ticket-digest) ticket-digest)) ledger))
+                 (else
+                  (find (lambda (e) (string=? (.ref e 'envelope-digest) env-digest)) ledger))))
+               (z1 ((.ref self 'compute-zone1-digest)
+                    workspace-root entry-path journal ctx session-cache))
+               (closure (build-post-execution-verification-closure
+                         env-digest (.ref ctx 'nodes) (.ref ctx 'hyps)
+                         (.ref ctx 'branches) (.ref ctx 'all-muts) matched-entry
+                         evidence-seals: (.ref ctx 'seals)
+                         observations: (.ref adj-rep 'admitted-observations)
+                         reseals: (.ref adj-rep 'merged-reseals)
+                         verification-time: vtime
+                         clock-domain: (.ref ctx 'qdom)
+                         zone1-digest: z1
+                         has-unresolved-post-conflict?: (or explicit-conflict? wal-conflict?)
+                         policy: (.ref ctx 'policy))))
+          ((.ref self 'frame-result)
+           closure workspace-root entry-path journal ctx session-cache)))))
+
 (def (workspace-build-handover-envelope-from-json
       workspace-root entry-path journal req
       session-cache: (session-cache #f))
@@ -111,6 +198,18 @@
   ((.ref WorkspaceEvaluateApprovalRpc. 'handle)
    workspace-root entry-path journal req session-cache))
 
+(def (workspace-redeem-handoff-receipt-from-json
+      workspace-root entry-path journal req
+      session-cache: (session-cache #f))
+  ((.ref WorkspaceRedeemHandoffRpc. 'handle)
+   workspace-root entry-path journal req session-cache))
+
+(def (workspace-verify-post-execution-from-json
+      workspace-root entry-path journal req
+      session-cache: (session-cache #f))
+  ((.ref WorkspaceVerifyPostExecutionRpc. 'handle)
+   workspace-root entry-path journal req session-cache))
+
 (def (dispatch-workspace-handover-rpc
       cmd req
       session-cache: (session-cache #f))
@@ -119,4 +218,8 @@
     ((.ref WorkspaceBuildHandoverRpc. 'dispatch) req session-cache))
    ((equal? cmd "workspace-evaluate-handover-approval")
     ((.ref WorkspaceEvaluateApprovalRpc. 'dispatch) req session-cache))
+   ((equal? cmd "workspace-redeem-handoff-receipt")
+    ((.ref WorkspaceRedeemHandoffRpc. 'dispatch) req session-cache))
+   ((equal? cmd "workspace-verify-post-execution")
+    ((.ref WorkspaceVerifyPostExecutionRpc. 'dispatch) req session-cache))
    (else (error "Unknown workspace handover RPC command" cmd))))

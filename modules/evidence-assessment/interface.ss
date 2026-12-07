@@ -9,7 +9,8 @@
         "hypothesis-journal-projection.ss" "hypothesis-observation-reseal.ss"
         "hypothesis-counterfactual-fork.ss" "hypothesis-decision-tree.ss"
         "hypothesis-tree-cursor.ss"
-        "hypothesis-handover-envelope.ss")
+        "hypothesis-handover-envelope.ss"
+        "hypothesis-handoff-redemption.ss")
 (export EvidenceAssessment
         (import: "types.ss")
         (import: "objects.ss")
@@ -23,7 +24,8 @@
         (import: "hypothesis-counterfactual-fork.ss")
         (import: "hypothesis-decision-tree.ss")
         (import: "hypothesis-tree-cursor.ss")
-        (import: "hypothesis-handover-envelope.ss"))
+        (import: "hypothesis-handover-envelope.ss")
+        (import: "hypothesis-handoff-redemption.ss"))
 
 (.def EvidenceAssessment
   identity: 'evidence-assessment

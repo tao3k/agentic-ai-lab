@@ -813,7 +813,9 @@
                         req session-cache: session-cache)))
              (values #f (encode-rpc-frame req-id cmd 0 #t jtbl))))
           ((member cmd '("workspace-build-handover-envelope"
-                         "workspace-evaluate-handover-approval"))
+                         "workspace-evaluate-handover-approval"
+                         "workspace-redeem-handoff-receipt"
+                         "workspace-verify-post-execution"))
            (let ((jtbl (dispatch-workspace-handover-rpc
                         cmd req session-cache: session-cache)))
              (values #f (encode-rpc-frame req-id cmd 0 #t jtbl))))

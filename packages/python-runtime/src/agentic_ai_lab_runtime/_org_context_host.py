@@ -1822,6 +1822,145 @@ class OrgExternalHandoffVerdict:
     inference_layer_authorized: Literal[False] = False
     runtime_executed: Literal[False] = False
 
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "status": self.status,
+            "rejection_reasons": list(self.rejection_reasons),
+            "bound_envelope_digest": self.bound_envelope_digest,
+            "bound_winning_hypothesis_id": self.bound_winning_hypothesis_id,
+            "bound_target_branch_id": self.bound_target_branch_id,
+            "bound_attestation_id": self.bound_attestation_id,
+            "bound_approver_id": self.bound_approver_id,
+            "bound_cedar_policy_digest": self.bound_cedar_policy_digest,
+            "bound_clock_domain": self.bound_clock_domain,
+            "sealed_lineage_signature_digest": self.sealed_lineage_signature_digest,
+            "live_lineage_signature_digest": self.live_lineage_signature_digest,
+            "toctou_lineage_match": bool(self.toctou_lineage_match),
+            "verdict_digest": self.verdict_digest,
+            "scope": self.scope,
+            "wal_mutated": False,
+            "action_authorized": False,
+            "inference_layer_authorized": False,
+            "runtime_executed": False,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgExternalExecutionReceiptSpec:
+    """External Marlin/Cedar execution receipt submitted to redeem a one-shot handoff ticket (Slice 85)."""
+
+    receipt_id: str
+    ticket_digest: str
+    envelope_digest: str
+    winning_hypothesis_id: str
+    target_branch_id: str
+    attestation_id: str
+    executor_id: str
+    executor_role: Literal[
+        "model-proposal", "operator-draft", "observed-fact", "signed-attestation"
+    ] = "signed-attestation"
+    cedar_decision: Literal["permit", "deny", "absent"] = "absent"
+    cedar_policy_digest: str = ""
+    clock_domain: str = "org.bitemporal.epoch-sec.v1"
+    execution_time: int = 0
+    outcome: Literal["succeeded", "failed", "rolled-back", "aborted"] = "succeeded"
+    signature_ref: str = ""
+    summary: str = ""
+    receipt_digest: str = ""
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "receipt_id": self.receipt_id,
+            "ticket_digest": self.ticket_digest,
+            "envelope_digest": self.envelope_digest,
+            "winning_hypothesis_id": self.winning_hypothesis_id,
+            "target_branch_id": self.target_branch_id,
+            "attestation_id": self.attestation_id,
+            "executor_id": self.executor_id,
+            "executor_role": self.executor_role,
+            "cedar_decision": self.cedar_decision,
+            "cedar_policy_digest": self.cedar_policy_digest,
+            "clock_domain": self.clock_domain,
+            "execution_time": int(self.execution_time),
+            "outcome": self.outcome,
+            "signature_ref": self.signature_ref,
+            "summary": self.summary,
+        }
+        if self.receipt_digest:
+            out["receipt_digest"] = self.receipt_digest
+        return out
+
+
+@dataclass(frozen=True, slots=True)
+class OrgRedemptionLedgerEntry:
+    """Durable append-only SQLite WAL redemption ledger entry (Slice 85)."""
+
+    ticket_digest: str
+    envelope_digest: str
+    winning_hypothesis_id: str
+    target_branch_id: str
+    attestation_id: str
+    receipt_id: str
+    receipt_digest: str
+    executor_id: str
+    clock_domain: str
+    execution_time: int
+    outcome: Literal["succeeded", "failed", "rolled-back", "aborted"]
+    summary: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class OrgTicketRedemptionResult:
+    """Result of one-shot replay-proof handoff ticket redemption (Slice 85)."""
+
+    status: Literal["redeemed", "idempotent-replay", "rejected"]
+    rejection_reasons: tuple[str, ...]
+    changed: bool
+    ledger_before_count: int
+    ledger_after_count: int
+    redeemed_entry: OrgRedemptionLedgerEntry | None
+    result_digest: str
+    zone1_prefix_digest: str = ""
+    follow_up_action_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgPostExecutionVerificationClosure:
+    """Read-only non-collapsing post-execution bitemporal verification closure (Slice 85)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    status: Literal["verified-stable", "regression-reopen-required", "awaiting-redemption"]
+    reopen_reasons: tuple[str, ...]
+    bound_envelope_digest: str
+    bound_ticket_digest: str
+    bound_winning_hypothesis_id: str
+    bound_target_branch_id: str
+    bound_receipt_id: str
+    bound_execution_outcome: str
+    post_surviving_hypothesis_ids: tuple[str, ...]
+    competing_hypothesis_count: int
+    competing_hypothesis_summaries: tuple[OrgCompetingHypothesisHandoverSummary, ...]
+    open_question_count: int
+    post_verification_zone1_digest: str
+    zone1_prefix_digest: str
+    verification_time: int
+    clock_domain: str
+    closure_digest: str
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
 
 def _validate_drill_downs(
     drill_downs: Mapping[str, int] | None,
@@ -4570,6 +4709,254 @@ class OrgWorkspaceClient:
             runtime_executed=False,
         )
 
+    def workspace_redeem_handoff_receipt(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        verdict: OrgExternalHandoffVerdict | Mapping[str, Any],
+        receipt: OrgExternalExecutionReceiptSpec | Mapping[str, Any],
+        *,
+        approval_time: int = 0,
+        sealed_clock_domain: str = "",
+    ) -> OrgTicketRedemptionResult:
+        """One-shot idempotent handoff ticket redemption against durable SQLite WAL (Slice 85)."""
+        verdict_wire = (
+            verdict.to_wire_dict()
+            if isinstance(verdict, OrgExternalHandoffVerdict)
+            else dict(verdict)
+        )
+        receipt_wire = (
+            receipt.to_wire_dict()
+            if isinstance(receipt, OrgExternalExecutionReceiptSpec)
+            else dict(receipt)
+        )
+        req: dict[str, Any] = {
+            "command": "workspace-redeem-handoff-receipt",
+            "workspace_root": str(Path(workspace_root).resolve()),
+            "entry_path": entry_rel_path,
+            "journal_db": str(Path(journal_db).resolve()),
+            "verdict": verdict_wire,
+            "receipt": receipt_wire,
+            "approval_time": int(approval_time),
+        }
+        if sealed_clock_domain:
+            req["sealed_clock_domain"] = sealed_clock_domain
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-handoff-redemption-rejected:{payload.get('error', 'unknown')}"
+            )
+        for forbidden_flag in (
+            "follow_up_action_authorized",
+            "retroactive_hypothesis_authenticated",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-handoff-redemption-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in ("redeemed", "idempotent-replay", "rejected"):
+            raise GraphEngineError(
+                f"wire-handoff-redemption-invalid-status:{status_str!r}"
+            )
+        raw_entry = payload.get("redeemed_entry")
+        entry_obj: OrgRedemptionLedgerEntry | None = None
+        if isinstance(raw_entry, Mapping):
+            out_str = str(raw_entry["outcome"])
+            if out_str not in ("succeeded", "failed", "rolled-back", "aborted"):
+                raise GraphEngineError(
+                    f"wire-handoff-redemption-invalid-outcome:{out_str!r}"
+                )
+            entry_obj = OrgRedemptionLedgerEntry(
+                ticket_digest=str(raw_entry["ticket_digest"]),
+                envelope_digest=str(raw_entry["envelope_digest"]),
+                winning_hypothesis_id=str(raw_entry["winning_hypothesis_id"]),
+                target_branch_id=str(raw_entry["target_branch_id"]),
+                attestation_id=str(raw_entry["attestation_id"]),
+                receipt_id=str(raw_entry["receipt_id"]),
+                receipt_digest=str(raw_entry["receipt_digest"]),
+                executor_id=str(raw_entry["executor_id"]),
+                clock_domain=str(raw_entry["clock_domain"]),
+                execution_time=int(raw_entry["execution_time"]),
+                outcome=out_str,  # type: ignore[arg-type]
+                summary=str(raw_entry.get("summary", "")),
+            )
+        return OrgTicketRedemptionResult(
+            status=status_str,  # type: ignore[arg-type]
+            rejection_reasons=tuple(
+                str(x) for x in (payload.get("rejection_reasons") or ())
+            ),
+            changed=bool(payload["changed"]),
+            ledger_before_count=int(payload["ledger_before_count"]),
+            ledger_after_count=int(payload["ledger_after_count"]),
+            redeemed_entry=entry_obj,
+            result_digest=str(payload["result_digest"]),
+            zone1_prefix_digest=str(payload.get("zone1_prefix_digest", "")),
+            follow_up_action_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_verify_post_execution(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        envelope_digest: str,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        ticket_digest: str = "",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        verification_time: int = 0,
+        query_valid_time: int | None = None,
+        query_knowledge_time: int | None = None,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        unresolved_post_execution_conflict: bool = False,
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+    ) -> OrgPostExecutionVerificationClosure:
+        """Read-only post-execution non-collapsing bitemporal verification closure (Slice 85)."""
+        qvt = int(verification_time if query_valid_time is None else query_valid_time)
+        qkt = int(verification_time if query_knowledge_time is None else query_knowledge_time)
+        req: dict[str, Any] = {
+            "command": "workspace-verify-post-execution",
+            "workspace_root": str(Path(workspace_root).resolve()),
+            "entry_path": entry_rel_path,
+            "journal_db": str(Path(journal_db).resolve()),
+            "envelope_digest": envelope_digest,
+            "evidence_nodes": [n.to_wire_dict() for n in evidence_nodes],
+            "hypotheses": [h.to_wire_dict() for h in hypotheses],
+            "branches": [b.to_wire_dict() for b in branches],
+            "evidence_seals": [s.to_wire_dict() for s in evidence_seals],
+            "verification_time": int(verification_time),
+            "query_valid_time": qvt,
+            "query_knowledge_time": qkt,
+            "query_clock_domain": query_clock_domain,
+            "unresolved_post_execution_conflict": bool(unresolved_post_execution_conflict),
+        }
+        if ticket_digest:
+            req["ticket_digest"] = ticket_digest
+        if observations:
+            req["observations"] = [o.to_wire_dict() for o in observations]
+        if evidence_reseals:
+            req["evidence_reseals"] = [r.to_wire_dict() for r in evidence_reseals]
+        if adjudications:
+            req["adjudications"] = [a.to_wire_dict() for a in adjudications]
+        if extra_mutations:
+            req["extra_mutations"] = [m.to_wire_dict() for m in extra_mutations]
+        if policy is not None:
+            req["policy"] = policy.to_wire_dict()
+
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-post-execution-verification-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-post-execution-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-post-execution-wal-mutation-violation")
+        for forbidden_flag in (
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-post-execution-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in (
+            "verified-stable",
+            "regression-reopen-required",
+            "awaiting-redemption",
+        ):
+            raise GraphEngineError(
+                f"wire-post-execution-invalid-status:{status_str!r}"
+            )
+        summaries = tuple(
+            OrgCompetingHypothesisHandoverSummary(
+                hypothesis_id=str(s["hypothesis_id"]),
+                claim=str(s["claim"]),
+                status=str(s["status"]),  # type: ignore[arg-type]
+                supporting_evidence_ids=tuple(
+                    str(x) for x in (s.get("supporting_evidence_ids") or ())
+                ),
+                contradicting_evidence_ids=tuple(
+                    str(x) for x in (s.get("contradicting_evidence_ids") or ())
+                ),
+                strong_contradiction_witnesses=tuple(
+                    str(x) for x in (s.get("strong_contradiction_witnesses") or ())
+                ),
+                stale_lineage_refs=tuple(
+                    str(x) for x in (s.get("stale_lineage_refs") or ())
+                ),
+                open_questions=tuple(
+                    str(x) for x in (s.get("open_questions") or ())
+                ),
+            )
+            for s in (payload.get("competing_hypothesis_summaries") or ())
+        )
+        return OrgPostExecutionVerificationClosure(
+            scope="hypothetical",
+            wal_mutated=False,
+            status=status_str,  # type: ignore[arg-type]
+            reopen_reasons=tuple(
+                str(x) for x in (payload.get("reopen_reasons") or ())
+            ),
+            bound_envelope_digest=str(payload["bound_envelope_digest"]),
+            bound_ticket_digest=str(payload.get("bound_ticket_digest", "")),
+            bound_winning_hypothesis_id=str(
+                payload.get("bound_winning_hypothesis_id", "")
+            ),
+            bound_target_branch_id=str(payload.get("bound_target_branch_id", "")),
+            bound_receipt_id=str(payload.get("bound_receipt_id", "")),
+            bound_execution_outcome=str(payload.get("bound_execution_outcome", "")),
+            post_surviving_hypothesis_ids=tuple(
+                str(x) for x in (payload.get("post_surviving_hypothesis_ids") or ())
+            ),
+            competing_hypothesis_count=int(payload["competing_hypothesis_count"]),
+            competing_hypothesis_summaries=summaries,
+            open_question_count=int(payload["open_question_count"]),
+            post_verification_zone1_digest=str(
+                payload.get("post_verification_zone1_digest", "")
+            ),
+            zone1_prefix_digest=str(payload.get("zone1_prefix_digest", "")),
+            verification_time=int(payload["verification_time"]),
+            clock_domain=str(payload["clock_domain"]),
+            closure_digest=str(payload["closure_digest"]),
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
     def sweep_upstream_invalidation(
         self,
         workspace_root: str | Path,
@@ -5297,6 +5684,70 @@ class OrgBoundWorkspaceHandle:
             query_clock_domain=query_clock_domain,
             extra_mutations=extra_mutations,
             live_unresolved_conflict=live_unresolved_conflict,
+        )
+
+    def redeem_handoff_receipt(
+        self,
+        entry_rel_path: str,
+        verdict: OrgExternalHandoffVerdict | Mapping[str, Any],
+        receipt: OrgExternalExecutionReceiptSpec | Mapping[str, Any],
+        *,
+        approval_time: int = 0,
+        sealed_clock_domain: str = "",
+        journal_db: str | Path | None = None,
+    ) -> OrgTicketRedemptionResult:
+        return self.client.workspace_redeem_handoff_receipt(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            verdict,
+            receipt,
+            approval_time=approval_time,
+            sealed_clock_domain=sealed_clock_domain,
+        )
+
+    def verify_post_execution(
+        self,
+        entry_rel_path: str,
+        envelope_digest: str,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        ticket_digest: str = "",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        verification_time: int = 0,
+        query_valid_time: int | None = None,
+        query_knowledge_time: int | None = None,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        unresolved_post_execution_conflict: bool = False,
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        journal_db: str | Path | None = None,
+    ) -> OrgPostExecutionVerificationClosure:
+        return self.client.workspace_verify_post_execution(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            envelope_digest,
+            evidence_nodes,
+            hypotheses,
+            branches,
+            ticket_digest=ticket_digest,
+            evidence_seals=evidence_seals,
+            observations=observations,
+            evidence_reseals=evidence_reseals,
+            adjudications=adjudications,
+            verification_time=verification_time,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            extra_mutations=extra_mutations,
+            unresolved_post_execution_conflict=unresolved_post_execution_conflict,
+            policy=policy,
         )
 
     def sweep_upstream_invalidation(
@@ -6214,5 +6665,67 @@ class GraphOrgWorkspace:
             query_clock_domain=query_clock_domain,
             extra_mutations=extra_mutations,
             live_unresolved_conflict=live_unresolved_conflict,
+            journal_db=journal_db,
+        )
+
+    def redeem_handoff_receipt(
+        self,
+        verdict: OrgExternalHandoffVerdict | Mapping[str, Any],
+        receipt: OrgExternalExecutionReceiptSpec | Mapping[str, Any],
+        *,
+        approval_time: int = 0,
+        sealed_clock_domain: str = "",
+        journal_db: str | Path | None = None,
+    ) -> OrgTicketRedemptionResult:
+        """One-shot idempotent handoff ticket redemption against durable SQLite WAL (Slice 85)."""
+        return self._driver.handle.redeem_handoff_receipt(
+            self._driver.entry_rel_path,
+            verdict,
+            receipt,
+            approval_time=approval_time,
+            sealed_clock_domain=sealed_clock_domain,
+            journal_db=journal_db,
+        )
+
+    def verify_post_execution(
+        self,
+        envelope_digest: str,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        ticket_digest: str = "",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        verification_time: int = 0,
+        query_valid_time: int | None = None,
+        query_knowledge_time: int | None = None,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        unresolved_post_execution_conflict: bool = False,
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        journal_db: str | Path | None = None,
+    ) -> OrgPostExecutionVerificationClosure:
+        """Read-only post-execution non-collapsing bitemporal verification closure (Slice 85)."""
+        return self._driver.handle.verify_post_execution(
+            self._driver.entry_rel_path,
+            envelope_digest,
+            evidence_nodes,
+            hypotheses,
+            branches,
+            ticket_digest=ticket_digest,
+            evidence_seals=evidence_seals,
+            observations=observations,
+            evidence_reseals=evidence_reseals,
+            adjudications=adjudications,
+            verification_time=verification_time,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            extra_mutations=extra_mutations,
+            unresolved_post_execution_conflict=unresolved_post_execution_conflict,
+            policy=policy,
             journal_db=journal_db,
         )

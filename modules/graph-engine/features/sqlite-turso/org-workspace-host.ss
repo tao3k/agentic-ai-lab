@@ -33,6 +33,8 @@
         append-journal-entry-evidence-reseal!
         load-journal-entry-conflict-adjudications
         append-journal-entry-conflict-adjudication!
+        load-journal-entry-handoff-redemptions
+        append-journal-entry-handoff-redemption!
         load-journal-causal-events
         open-org-workspace-session
         commit-org-workspace-session-writeback!
@@ -78,8 +80,14 @@
         workspace-advance-discriminator-tree-from-json
         handover-envelope->json-table
         external-handoff-verdict->json-table
+        ticket-redemption-result->json-table
+        post-execution-verification-closure->json-table
+        decode-json-external-handoff-verdict
+        decode-json-external-execution-receipt
         workspace-build-handover-envelope-from-json
         workspace-evaluate-handover-approval-from-json
+        workspace-redeem-handoff-receipt-from-json
+        workspace-verify-post-execution-from-json
         dispatch-workspace-hypothesis-rpc-command
         org-workspace-host-command
         org-workspace-host-handle-json-request

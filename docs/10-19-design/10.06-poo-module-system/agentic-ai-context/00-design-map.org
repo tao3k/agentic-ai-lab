@@ -151,14 +151,15 @@ and are checked axiom-clean by
   [[file:81-counterfactual-discriminator-fork-and-concurrent-observation-conflict-soundness.lean][81: Counterfactual Read-Discriminator What-If Fork Simulation & Multi-Investigator Concurrent Observation/Re-Seal Conflict Governance]],
   [[file:82-bounded-decision-tree-and-conflict-adjudication-soundness.lean][82: Bounded-Horizon Sequential Read-Discriminator Decision Tree & Trust-Floor Gated Multi-Investigator Conflict Adjudication Ceremony]],
   [[file:83-decision-tree-cursor-advancement-and-bitemporal-replan-soundness.lean][83: Adaptive Multi-Step Decision Tree Cursor Advancement, Fail-Closed Bitemporal / Unexpected-Outcome / Conflict Re-Planning, & Non-Authoritative Convergence Soundness]],
-  [[file:84-converged-handover-envelope-and-approval-boundary-soundness.lean][84: Converged Investigation Handover Envelope & External Signed-Attestation / Cedar Approval Boundary Soundness]].
+  [[file:84-converged-handover-envelope-and-approval-boundary-soundness.lean][84: Converged Investigation Handover Envelope & External Signed-Attestation / Cedar Approval Boundary Soundness]],
+  [[file:85-handoff-ticket-redemption-and-post-execution-verification-soundness.lean][85: Idempotent One-Shot External Handoff Ticket Redemption & Post-Execution Bitemporal Verification Closure Soundness]].
 - *Capstone closure*:
   [[file:47-end-to-end-context-governance-assurance-closure.lean][47: End-to-End Context Governance Closure]].
 
 * Authoritative verification commands
 
 #+begin_src sh
-# 1. Lean 4 proof build + full 44-namespace axiom audit (0 sorry, 0 extra axioms)
+# 1. Lean 4 proof build + full 46-namespace axiom audit (0 sorry, 0 extra axioms)
 just check-context-governance-lake
 
 # 2. Org & Scheme modularity, SPDX license, and namespace hygiene contracts
@@ -176,6 +177,7 @@ just test-file t/yanxu/modules/graph-engine/org-hypothesis-turn-packet-test.ss
 just test-file t/yanxu/modules/graph-engine/org-hypothesis-branch-rpc-test.ss
 just test-file t/yanxu/modules/graph-engine/org-hypothesis-cursor-rpc-test.ss
 just test-file t/yanxu/modules/graph-engine/org-hypothesis-handover-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-redemption-rpc-test.ss
 just test-file t/library/evidence-assessment/evidence-chain-frontier-test.ss
 just test-file t/library/evidence-assessment/hypothesis-branch-matrix-test.ss
 just test-file t/library/evidence-assessment/hypothesis-journal-projection-test.ss
@@ -184,6 +186,7 @@ just test-file t/library/evidence-assessment/hypothesis-counterfactual-fork-test
 just test-file t/library/evidence-assessment/hypothesis-decision-tree-test.ss
 just test-file t/library/evidence-assessment/hypothesis-tree-cursor-test.ss
 just test-file t/library/evidence-assessment/hypothesis-handover-envelope-test.ss
+just test-file t/library/evidence-assessment/hypothesis-handoff-redemption-test.ss
 
 # 4. Python zero-ctypes end-to-end warm/cold Org-Context host suite
 packages/python-runtime/.venv/bin/pytest -o addopts="" packages/python-runtime/tests/unit/test_org_context_host.py

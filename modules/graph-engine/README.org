@@ -106,6 +106,6 @@ None (100% POO + functional surface).
 - =just test-file t/yanxu/modules/graph-engine/governed-context-bridge-test.ss=
 - =just test-file t/yanxu/modules/graph-engine/marlin-handoff-test.ss=
 - =just test-file t/yanxu/modules/graph-engine/module-test.ss=
-- _(+18 additional owner suites under =t/yanxu/modules/graph-engine/=)_
+- _(+19 additional owner suites under =t/yanxu/modules/graph-engine/=)_
 - =just check-module-architecture=
 - =just org-context-audit-docs=
