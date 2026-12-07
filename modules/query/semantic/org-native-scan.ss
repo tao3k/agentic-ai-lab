@@ -682,7 +682,7 @@
 
 ;;; ---------------------------------------------------------------------------
 ;;; 7. Single-pass Strict Property, Import & Inline-Contract Signal Scanners
-;;;    (funs-org-properties.ss, org-contract/elements.ss, org-contract/imports.ss,
+;;;    (funs-org-properties.ss, org-contract/elements.ss, org-contract/layers.ss,
 ;;;     funs-org-repair.ss, funs-subtree-mediation.ss, org-context-compiler-core.ss)
 ;;; ---------------------------------------------------------------------------
 

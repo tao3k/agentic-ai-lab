@@ -16,7 +16,10 @@ from agentic_ai_lab_runtime.graph_engine import (
     OrgBoundWorkspaceHandle,
     OrgCacheStats,
     OrgEditOpSpec,
+    OrgEvidenceChainEntrySpec,
+    OrgEvidenceFrontierPolicySpec,
     OrgEvidenceSpec,
+    OrgEvidenceSubjectStateSpec,
     OrgFleetProposalSpec,
     OrgWorkspaceClient,
     validate_host_wire_response,
@@ -81,6 +84,7 @@ def _seed_workspace(tmp_path: Path) -> Path:
         "contracts/engineering-delivery-contract.org",
         "phased-engineering-governance.org",
         "work/phased-stage-delivery.org",
+        "work/phased-stage-delivery.layer.json",
     ):
         shutil.copy2(TEMPLATES_ROOT / rel, ws / rel)
     (ws / "work" / "independent-note.org").write_text(INDEPENDENT_NOTE_ORG, encoding="utf-8")
@@ -218,7 +222,7 @@ def test_python_client_full_lifecycle_wal_mutations_and_recovery(tmp_path: Path)
                 task_id="t-py-a",
                 worktree="wt/py-b",
                 base_doc_digest=snap_before.entry_doc_digest,
-                base_import_digest=snap_before.import_digest,
+                base_layer_digest=snap_before.layer_digest,
                 edit_ops=(
                     OrgEditOpSpec.upsert_properties("gate-stage-architecture", {"PY_A": "v1"}),
                 ),
@@ -228,7 +232,7 @@ def test_python_client_full_lifecycle_wal_mutations_and_recovery(tmp_path: Path)
                 task_id="t-py-b",
                 worktree="wt/py-c",
                 base_doc_digest=snap_before.entry_doc_digest,
-                base_import_digest=snap_before.import_digest,
+                base_layer_digest=snap_before.layer_digest,
                 edit_ops=(
                     OrgEditOpSpec.upsert_properties("gate-stage-implementation", {"PY_B": "v2"}),
                 ),
@@ -254,7 +258,7 @@ def test_python_client_full_lifecycle_wal_mutations_and_recovery(tmp_path: Path)
                 task_id="t-c1",
                 worktree="wt/c1",
                 base_doc_digest=snap_after.entry_doc_digest,
-                base_import_digest=snap_after.import_digest,
+                base_layer_digest=snap_after.layer_digest,
                 edit_ops=(
                     OrgEditOpSpec.upsert_properties("gate-stage-implementation", {"X": "1"}),
                 ),
@@ -264,7 +268,7 @@ def test_python_client_full_lifecycle_wal_mutations_and_recovery(tmp_path: Path)
                 task_id="t-c2",
                 worktree="wt/c2",
                 base_doc_digest=snap_after.entry_doc_digest,
-                base_import_digest=snap_after.import_digest,
+                base_layer_digest=snap_after.layer_digest,
                 edit_ops=(
                     OrgEditOpSpec.upsert_properties("gate-stage-implementation", {"X": "2"}),
                 ),
@@ -452,7 +456,7 @@ def test_python_persistent_serve_stdio_lifecycle_fault_isolation_and_warm_speed(
                     task_id="t-w1",
                     worktree="wt/w1",
                     base_doc_digest=snap_pre.entry_doc_digest,
-                    base_import_digest=snap_pre.import_digest,
+                    base_layer_digest=snap_pre.layer_digest,
                     edit_ops=(
                         OrgEditOpSpec.upsert_properties("gate-stage-architecture", {"WARM_A": "1"}),
                     ),
@@ -462,7 +466,7 @@ def test_python_persistent_serve_stdio_lifecycle_fault_isolation_and_warm_speed(
                     task_id="t-w2",
                     worktree="wt/w2",
                     base_doc_digest=snap_pre.entry_doc_digest,
-                    base_import_digest=snap_pre.import_digest,
+                    base_layer_digest=snap_pre.layer_digest,
                     edit_ops=(
                         OrgEditOpSpec.upsert_properties("gate-stage-implementation", {"WARM_B": "2"}),
                     ),
@@ -485,7 +489,7 @@ def test_python_persistent_serve_stdio_lifecycle_fault_isolation_and_warm_speed(
                     task_id="t-x1",
                     worktree="wt/x1",
                     base_doc_digest=snap_post.entry_doc_digest,
-                    base_import_digest=snap_post.import_digest,
+                    base_layer_digest=snap_post.layer_digest,
                     edit_ops=(
                         OrgEditOpSpec.upsert_properties("gate-stage-implementation", {"K": "1"}),
                     ),
@@ -495,7 +499,7 @@ def test_python_persistent_serve_stdio_lifecycle_fault_isolation_and_warm_speed(
                     task_id="t-x2",
                     worktree="wt/x2",
                     base_doc_digest=snap_post.entry_doc_digest,
-                    base_import_digest=snap_post.import_digest,
+                    base_layer_digest=snap_post.layer_digest,
                     edit_ops=(
                         OrgEditOpSpec.upsert_properties("gate-stage-implementation", {"K": "2"}),
                     ),
@@ -821,6 +825,12 @@ def test_stage13_consumer_local_imported_ledger_and_progressive_turn_driver(
     entry = "work/phased-stage-delivery.org"
     sibling = "work/sibling-delivery.org"
     (ws / sibling).write_text((ws / entry).read_text(encoding="utf-8"), encoding="utf-8")
+    (ws / "work/sibling-delivery.layer.json").write_text(
+        (ws / "work/phased-stage-delivery.layer.json")
+        .read_text(encoding="utf-8")
+        .replace("phased-stage-delivery", "sibling-delivery"),
+        encoding="utf-8",
+    )
     upstream_file = ws / "phased-engineering-governance.org"
     orig_upstream_bytes = upstream_file.read_bytes()
 
@@ -933,7 +943,7 @@ def test_stage14_clean_org_journal_ledger_gql_and_bitemporal_cone(
     )
     ws = tmp_path / "stage14_clean_ws"
     ws.mkdir(parents=True)
-    for fname in ("template-contract.org", "delivery.org"):
+    for fname in ("template-contract.org", "delivery.org", "delivery.layer.json"):
         (ws / fname).write_text(
             (clean_src / fname).read_text(encoding="utf-8"), encoding="utf-8"
         )
@@ -1079,7 +1089,7 @@ def test_stage15_graph_org_workspace_durable_log_reseal_and_temporal_lens(
     )
     ws = tmp_path / "stage15_clean_ws"
     ws.mkdir(parents=True)
-    for fname in ("template-contract.org", "delivery.org"):
+    for fname in ("template-contract.org", "delivery.org", "delivery.layer.json"):
         (ws / fname).write_text(
             (clean_src / fname).read_text(encoding="utf-8"), encoding="utf-8"
         )
@@ -1223,7 +1233,7 @@ def test_stage16_transitive_cascade_counterfactual_fork_and_generation_compare(
     )
     ws = tmp_path / "stage16_clean_ws"
     ws.mkdir(parents=True)
-    for fname in ("template-contract.org", "delivery.org"):
+    for fname in ("template-contract.org", "delivery.org", "delivery.layer.json"):
         (ws / fname).write_text(
             (clean_src / fname).read_text(encoding="utf-8"), encoding="utf-8"
         )
@@ -1331,6 +1341,138 @@ def test_stage16_transitive_cascade_counterfactual_fork_and_generation_compare(
             f"fork_scope={fork.scope_kind}/{fork.forked_verification} "
             f"fork_added={len(fork.added_rows)} cmp_added={len(cmp_res.added_rows)}"
         )
+
+
+def test_stage17_evidence_chain_frontier_no_backtracking_and_exit_gate(
+    tmp_path: Path,
+) -> None:
+    """Stage 17 / Lean 4 Slice 76: zero-ctypes Python -> Scheme ASCENT evidence-chain frontier."""
+    # 1. Client-side Fail-Closed guards on invalid inputs
+    with pytest.raises(GraphEngineError, match="unknown-evidence-strength"):
+        OrgEvidenceChainEntrySpec(
+            entry_id="e-bad",
+            subject="mod/a.ss",
+            evidence_strength="forged-tier",  # type: ignore[arg-type]
+        )
+    with pytest.raises(GraphEngineError, match="unknown-frontier-policy-preset"):
+        OrgEvidenceFrontierPolicySpec(preset="lenient-bypass")  # type: ignore[arg-type]
+    with pytest.raises(GraphEngineError, match="invalid-exit-gate-target-pct"):
+        OrgEvidenceFrontierPolicySpec(exit_gate_target_pct=101)
+
+    src_dir = REPO_ROOT / "modules" / "ai-agentic-context" / "org-contract" / "templates" / "clean-delivery"
+    ws = tmp_path / "ws-stage17"
+    shutil.copytree(src_dir, ws)
+    db = tmp_path / "stage17.sqlite"
+
+    d1 = "sha256:" + ("1" * 64)
+    d2 = "sha256:" + ("2" * 64)
+    d3 = "sha256:" + ("3" * 64)
+    d4 = "sha256:" + ("4" * 64)
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        gw = client.for_workspace(ws, db).graph_workspace("delivery.org")
+        # 2. Mixed frontier: covered, changed-digest stale reopen, strong refutation,
+        #    weak-prose rejection, and monotonic backtrack refusal on sealed clean mod/a.ss
+        res1 = gw.reconcile_evidence_frontier(
+            prior_entries=[
+                OrgEvidenceChainEntrySpec(
+                    entry_id="e1",
+                    subject="mod/a.ss",
+                    recorded_digest=d1,
+                    evidence_strength="strong-executable",
+                    evidence_kind="native-unit-test-probe",
+                    witness_digest=d1,
+                ),
+                OrgEvidenceChainEntrySpec(
+                    entry_id="e2",
+                    subject="mod/b.ss",
+                    recorded_digest=d2,
+                    evidence_strength="strong-formal",
+                    evidence_kind="lean-soundness-theorem",
+                    witness_digest=d2,
+                ),
+                OrgEvidenceChainEntrySpec(
+                    entry_id="e3",
+                    subject="mod/c.ss",
+                    recorded_digest=d3,
+                    direction="wrong-direction-refuted",
+                    evidence_strength="strong-dual",
+                    evidence_kind="differential-o0-o1",
+                    witness_digest=d3,
+                ),
+                OrgEvidenceChainEntrySpec(
+                    entry_id="e4",
+                    subject="mod/d.ss",
+                    recorded_digest=d4,
+                    evidence_strength="weak-prose",
+                    evidence_kind="none",
+                    witness_digest="",
+                ),
+            ],
+            subject_states=[
+                OrgEvidenceSubjectStateSpec("mod/a.ss", d1, dirty=False, loc_weight=120),
+                OrgEvidenceSubjectStateSpec("mod/b.ss", d3, dirty=False, loc_weight=200),
+                OrgEvidenceSubjectStateSpec("mod/c.ss", d3, dirty=False, loc_weight=150),
+                OrgEvidenceSubjectStateSpec("mod/d.ss", d4, dirty=False, loc_weight=80),
+                OrgEvidenceSubjectStateSpec("mod/e.ss", d1, dirty=False, loc_weight=100),
+            ],
+            candidate_subjects=("mod/a.ss", "mod/b.ss", "mod/c.ss", "mod/d.ss", "mod/e.ss"),
+            requested_subjects=("mod/a.ss", "mod/b.ss"),
+            policy="strict-coding-review",
+            cut=3,
+        )
+        assert res1.action_authorized is False
+        assert res1.runtime_executed is False
+        assert res1.bitemporal_cone_dirty is True
+        assert res1.bitemporal_mutation_subjects == ("mod/b.ss",)
+        assert res1.unexplored_frontier == ("mod/d.ss", "mod/e.ss")
+        assert res1.counts["covered_unchanged"] == 2
+        assert res1.counts["wrong_direction_sealed"] == 1
+        assert res1.counts["weak_evidence_rejected"] == 1
+        assert res1.counts["stale_reverify"] == 1
+        assert res1.counts["backtrack_violations"] == 1
+        assert [b["subject"] for b in res1.backtrack_violations] == ["mod/a.ss"]
+        assert res1.progress_review.exit_gate_reached is False
+        assert res1.progress_review.review_phase_decision == "refused-backtrack"
+
+        # 3. Clean complete frontier reaches finite exit gate
+        res2 = gw.reconcile_evidence_frontier(
+            prior_entries=[
+                OrgEvidenceChainEntrySpec(
+                    entry_id="e1",
+                    subject="mod/a.ss",
+                    recorded_digest=d1,
+                    evidence_strength="strong-executable",
+                    evidence_kind="native-unit-test-probe",
+                    witness_digest=d1,
+                ),
+                OrgEvidenceChainEntrySpec(
+                    entry_id="e3",
+                    subject="mod/c.ss",
+                    recorded_digest=d3,
+                    direction="wrong-direction-refuted",
+                    evidence_strength="strong-dual",
+                    evidence_kind="differential-o0-o1",
+                    witness_digest=d3,
+                ),
+            ],
+            subject_states=[
+                OrgEvidenceSubjectStateSpec("mod/a.ss", d1, dirty=False, loc_weight=120),
+                OrgEvidenceSubjectStateSpec("mod/c.ss", d3, dirty=False, loc_weight=150),
+            ],
+            candidate_subjects=("mod/a.ss", "mod/c.ss"),
+            policy=OrgEvidenceFrontierPolicySpec(
+                preset="strict-coding-review", exit_gate_target_pct=100
+            ),
+            cut=4,
+        )
+        assert res2.action_authorized is False
+        assert res2.runtime_executed is False
+        assert res2.bitemporal_cone_dirty is False
+        assert res2.progress_review.loc_coverage_pct == 100
+        assert res2.progress_review.exit_gate_reached is True
+        assert res2.progress_review.review_phase_decision == "exit-gate-reached"
+
 
 
 

@@ -36,6 +36,7 @@ import «72-consumer-local-imported-attestation-and-turn-packet-soundness»
 import «73-clean-org-journal-ledger-and-bitemporal-cone-reopening»
 import «74-durable-bitemporal-log-temporal-lens-replay-and-reseal-soundness»
 import «75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness»
+import «76-poo-layer-dag-and-evidence-chain-frontier-soundness»
 import «47-end-to-end-context-governance-assurance-closure»
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -81,6 +82,7 @@ run_cmd do
     `CleanOrgJournalLedgerAndBitemporalCone,
     `DurableBitemporalLogAndTemporalLensReplay,
     `TransitiveBitemporalCascadeAndCounterfactualFork,
+    `PooLayerDagAndEvidenceChainFrontier,
     `EndToEndContextGovernanceClosure
   ]
   let mut declCount : Nat := 0

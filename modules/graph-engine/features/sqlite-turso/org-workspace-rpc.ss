@@ -39,7 +39,8 @@
         "adapter.ss"
         "org-workspace-cache.ss"
         "org-workspace-session-ops.ss"
-        "org-workspace-commands.ss")
+        "org-workspace-commands.ss"
+        "org-workspace-evidence-rpc.ss")
 
 (export decode-json-trust-role
         decode-json-evidence-fact
@@ -786,6 +787,9 @@
                 (values #f (encode-rpc-frame req-id cmd (if ok? 0 2) ok? parsed-res)))
               (finally
                (durable-trunk-close! j)))))
+          ((equal? cmd "reconcile-evidence-frontier")
+           (let-values (((_res jtbl _jstr) (reconcile-evidence-frontier-from-json req)))
+             (values #f (encode-rpc-frame req-id cmd 0 #t jtbl))))
           ((member cmd '("project-and-commit" "apply-edits" "claim" "handover" "fleet-rebase"))
            (let* ((ws (json-req-string req "workspace_root"))
                   (entry (json-req-string req "entry_path"))

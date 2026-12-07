@@ -10,6 +10,7 @@
         "org-workspace-journal.ss"
         "org-workspace-session-ops.ss"
         "org-workspace-commands.ss"
+        "org-workspace-evidence-rpc.ss"
         "org-workspace-rpc.ss")
 
 (export make-org-workspace-session-cache
@@ -31,6 +32,10 @@
         decode-json-trust-role
         decode-json-evidence-fact
         decode-json-org-edit-op
+        decode-json-evidence-chain-entry
+        decode-json-evidence-subject-state
+        decode-json-evidence-frontier-policy
+        reconcile-evidence-frontier-from-json
         org-workspace-host-command
         org-workspace-host-handle-json-request
         org-workspace-host-serve-stdio!

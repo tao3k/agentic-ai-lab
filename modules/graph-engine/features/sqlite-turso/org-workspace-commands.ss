@@ -28,9 +28,13 @@
                  org-context-session-project-frontier
                  org-context-session->wire-alist
                  org-context-session->json-string)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/evidence-chain-frontier
+                 DefaultEvidenceChainFrontierPolicy
+                 reconcile-evidence-chain-frontier)
         "org-workspace-cache.ss"
         "org-workspace-journal.ss"
-        "org-workspace-session-ops.ss")
+        "org-workspace-session-ops.ss"
+        "org-workspace-evidence-rpc.ss")
 
 (export org-workspace-host-command)
 
@@ -92,6 +96,11 @@
       hypothetical-events: (hypothetical-events '())
       compare-before-count: (compare-before-count 1)
       compare-after-count: (compare-after-count #f)
+      prior-entries: (prior-entries '())
+      subject-states: (subject-states '())
+      candidate-subjects: (candidate-subjects '())
+      requested-subjects: (requested-subjects '())
+      frontier-policy: (frontier-policy DefaultEvidenceChainFrontierPolicy)
       session-cache: (session-cache #f))
   (case command
     ((inspect reconcile)
@@ -576,6 +585,18 @@
                 (list (cons "ok" #f)
                       (cons "recovery_action" (symbol->string (.ref res 'recovery-action)))
                       (cons "source_path" (.ref (.ref res 'recovery-receipt) 'source-path))))))))))
+    ((reconcile-evidence-frontier)
+     (let* ((res (reconcile-evidence-chain-frontier
+                  prior-entries subject-states candidate-subjects
+                  policy: frontier-policy
+                  requested-subjects: requested-subjects
+                  cut: cut))
+            (jout (evidence-chain-frontier-result->json-string res)))
+       (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
+           (command)
+           (ok? := #t)
+           (frontier-result := res)
+           (json-output := jout))))
     (else
      (error "Unsupported org-workspace-host-command" command))))
 

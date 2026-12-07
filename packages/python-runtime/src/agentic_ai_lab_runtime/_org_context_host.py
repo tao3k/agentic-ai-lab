@@ -30,11 +30,26 @@ from ._graph_engine_topology_types import GraphEngineError
 
 TrustRole = Literal["model-proposal", "observed-fact", "user-intent"]
 LedgerMode = Literal["inline", "journal"]
+EvidenceStrength = Literal[
+    "weak-prose", "strong-executable", "strong-formal", "strong-dual"
+]
+EvidenceDirection = Literal[
+    "verified", "confirmed-defect", "wrong-direction-refuted"
+]
 
 VALID_TRUST_ROLES: frozenset[str] = frozenset(
     {"model-proposal", "observed-fact", "user-intent"}
 )
 VALID_LEDGER_MODES: frozenset[str] = frozenset({"inline", "journal"})
+VALID_EVIDENCE_STRENGTHS: frozenset[str] = frozenset(
+    {"weak-prose", "strong-executable", "strong-formal", "strong-dual"}
+)
+VALID_EVIDENCE_DIRECTIONS: frozenset[str] = frozenset(
+    {"verified", "confirmed-defect", "wrong-direction-refuted"}
+)
+VALID_FRONTIER_POLICY_PRESETS: frozenset[str] = frozenset(
+    {"default", "strict-coding-review"}
+)
 _DEFAULT_BITEMPORAL_CLOCK_DOMAIN = "org.bitemporal.epoch-sec.v1"
 
 
@@ -159,7 +174,7 @@ class OrgFleetProposalSpec:
     base_doc_digest: str
     edit_ops: tuple[OrgEditOpSpec, ...]
     fencing_epoch: int = 1
-    base_import_digest: str | None = None
+    base_layer_digest: str | None = None
     proposer_role: TrustRole = "observed-fact"
 
     def __post_init__(self) -> None:
@@ -175,8 +190,8 @@ class OrgFleetProposalSpec:
             "proposer_role": self.proposer_role,
             "edit_ops": [op.to_wire_dict() for op in self.edit_ops],
         }
-        if self.base_import_digest is not None:
-            out["base_import_digest"] = self.base_import_digest
+        if self.base_layer_digest is not None:
+            out["base_layer_digest"] = self.base_layer_digest
         return out
 
 
@@ -469,7 +484,7 @@ class OrgSessionSnapshot:
     schema: str
     entry_path: str
     entry_doc_digest: str
-    import_digest: str
+    layer_digest: str
     ordered_paths: tuple[str, ...]
     cut: int
     generation: int
@@ -582,6 +597,164 @@ class OrgCacheStats:
     unit_memo_hits: int
     unit_memo_misses: int
     action_authorized: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgEvidenceChainEntrySpec:
+    """Typed prior evidence-chain entry sent to Scheme ASCENT frontier reconciliation (Slice 76)."""
+
+    entry_id: str
+    subject: str
+    recorded_digest: str = ""
+    status: str = "verified"
+    source_kind: str = "evidence-record"
+    direction: EvidenceDirection | None = None
+    evidence_strength: EvidenceStrength = "strong-executable"
+    evidence_kind: str = "certified-dossier"
+    witness_digest: str = ""
+    loc_weight: int = 1
+    valid_time: int = 1
+    knowledge_time: int = 1
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.entry_id, str) or not self.entry_id.strip():
+            raise GraphEngineError(f"invalid-evidence-entry-id:{self.entry_id!r}")
+        if not isinstance(self.subject, str) or not self.subject.strip():
+            raise GraphEngineError(f"invalid-evidence-subject:{self.subject!r}")
+        if self.evidence_strength not in VALID_EVIDENCE_STRENGTHS:
+            raise GraphEngineError(f"unknown-evidence-strength:{self.evidence_strength!r}")
+        if self.direction is not None and self.direction not in VALID_EVIDENCE_DIRECTIONS:
+            raise GraphEngineError(f"unknown-evidence-direction:{self.direction!r}")
+        if isinstance(self.loc_weight, bool) or not isinstance(self.loc_weight, int) or self.loc_weight <= 0:
+            raise GraphEngineError(f"invalid-loc-weight:{self.loc_weight!r}")
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "entry_id": self.entry_id,
+            "subject": self.subject,
+            "recorded_digest": self.recorded_digest,
+            "status": self.status,
+            "source_kind": self.source_kind,
+            "evidence_strength": self.evidence_strength,
+            "evidence_kind": self.evidence_kind,
+            "witness_digest": self.witness_digest,
+            "loc_weight": self.loc_weight,
+            "valid_time": self.valid_time,
+            "knowledge_time": self.knowledge_time,
+        }
+        if self.direction is not None:
+            out["direction"] = self.direction
+        return out
+
+
+@dataclass(frozen=True, slots=True)
+class OrgEvidenceSubjectStateSpec:
+    """Current observed digest & working-tree dirtiness for a subject (Slice 76)."""
+
+    subject: str
+    current_digest: str = ""
+    dirty: bool = False
+    loc_weight: int = 1
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.subject, str) or not self.subject.strip():
+            raise GraphEngineError(f"invalid-subject-state:{self.subject!r}")
+        if isinstance(self.loc_weight, bool) or not isinstance(self.loc_weight, int) or self.loc_weight <= 0:
+            raise GraphEngineError(f"invalid-subject-loc-weight:{self.loc_weight!r}")
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "subject": self.subject,
+            "current_digest": self.current_digest,
+            "dirty": self.dirty,
+            "loc_weight": self.loc_weight,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgEvidenceFrontierPolicySpec:
+    """Policy for ASCENT Evidence-Chain Frontier reconciliation (Slice 76)."""
+
+    preset: Literal["default", "strict-coding-review"] = "default"
+    skip_covered_unchanged: bool | None = None
+    reopen_on_digest_change: bool | None = None
+    reopen_on_dirty: bool | None = None
+    propagate_bitemporal_mutations: bool | None = None
+    forbid_backtracking: bool | None = None
+    require_strong_refutation_evidence: bool | None = None
+    require_strong_evidence_for_all: bool | None = None
+    exit_gate_target_pct: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.preset not in VALID_FRONTIER_POLICY_PRESETS:
+            raise GraphEngineError(f"unknown-frontier-policy-preset:{self.preset!r}")
+        if self.exit_gate_target_pct is not None and (
+            isinstance(self.exit_gate_target_pct, bool)
+            or not isinstance(self.exit_gate_target_pct, int)
+            or self.exit_gate_target_pct < 1
+            or self.exit_gate_target_pct > 100
+        ):
+            raise GraphEngineError(
+                f"invalid-exit-gate-target-pct:{self.exit_gate_target_pct!r}"
+            )
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {"preset": self.preset}
+        for key, val in (
+            ("skip_covered_unchanged", self.skip_covered_unchanged),
+            ("reopen_on_digest_change", self.reopen_on_digest_change),
+            ("reopen_on_dirty", self.reopen_on_dirty),
+            ("propagate_bitemporal_mutations", self.propagate_bitemporal_mutations),
+            ("forbid_backtracking", self.forbid_backtracking),
+            ("require_strong_refutation_evidence", self.require_strong_refutation_evidence),
+            ("require_strong_evidence_for_all", self.require_strong_evidence_for_all),
+            ("exit_gate_target_pct", self.exit_gate_target_pct),
+        ):
+            if val is not None:
+                out[key] = val
+        return out
+
+
+@dataclass(frozen=True, slots=True)
+class OrgEvidenceProgressReview:
+    """Finite exit-gate burndown metrics emitted by Scheme ASCENT frontier (Slice 76)."""
+
+    total_scope_subjects: int
+    covered_scope_subjects: int
+    sealed_confirmed_count: int
+    sealed_wrong_direction_count: int
+    stale_reopened_count: int
+    unexplored_count: int
+    weak_evidence_rejected_count: int
+    backtrack_violation_count: int
+    covered_loc: int
+    total_loc: int
+    subject_coverage_pct: int
+    loc_coverage_pct: int
+    exit_gate_target_pct: int
+    exit_gate_reached: bool
+    review_phase_decision: str
+
+
+@dataclass(frozen=True, slots=True)
+class OrgEvidenceFrontierResult:
+    """Read-only ASCENT Evidence-Chain Frontier reconciliation receipt (Slice 76)."""
+
+    evidence_chain_digest: str
+    bitemporal_cone_digest: str
+    bitemporal_cone_dirty: bool
+    cut: int
+    covered_unchanged: tuple[Mapping[str, Any], ...]
+    wrong_direction_sealed: tuple[Mapping[str, Any], ...]
+    weak_evidence_rejected: tuple[Mapping[str, Any], ...]
+    backtrack_violations: tuple[Mapping[str, Any], ...]
+    stale_reverify: tuple[Mapping[str, Any], ...]
+    unexplored_frontier: tuple[str, ...]
+    bitemporal_mutation_subjects: tuple[str, ...]
+    progress_review: OrgEvidenceProgressReview
+    counts: Mapping[str, int]
+    action_authorized: bool = False
+    runtime_executed: bool = False
 
 
 def _validate_drill_downs(
@@ -1039,7 +1212,7 @@ class OrgWorkspaceClient:
             schema=str(payload["schema"]),
             entry_path=str(payload["entry-path"]),
             entry_doc_digest=str(payload["entry-doc-digest"]),
-            import_digest=str(payload["import-digest"]),
+            layer_digest=str(payload["layer-digest"]),
             ordered_paths=tuple(str(p) for p in payload.get("ordered-paths", ())),
             cut=int(payload["cut"]),
             generation=int(payload["generation"]),
@@ -1586,6 +1759,95 @@ class OrgWorkspaceClient:
             added_rows=_rows("added_rows"),
             removed_rows=_rows("removed_rows"),
             action_authorized=False,
+        )
+
+    def reconcile_evidence_frontier(
+        self,
+        prior_entries: Sequence[OrgEvidenceChainEntrySpec],
+        subject_states: Sequence[OrgEvidenceSubjectStateSpec],
+        *,
+        candidate_subjects: Sequence[str] = (),
+        requested_subjects: Sequence[str] = (),
+        policy: OrgEvidenceFrontierPolicySpec | Literal["default", "strict-coding-review"] | None = None,
+        cut: int = 1,
+    ) -> OrgEvidenceFrontierResult:
+        """Runs Scheme ASCENT monotonic no-backtracking evidence-chain frontier (Slice 76)."""
+        req: dict[str, Any] = {
+            "command": "reconcile-evidence-frontier",
+            "prior_entries": [e.to_wire_dict() for e in prior_entries],
+            "subject_states": [s.to_wire_dict() for s in subject_states],
+            "candidate_subjects": list(candidate_subjects),
+            "requested_subjects": list(requested_subjects),
+            "cut": cut,
+        }
+        if isinstance(policy, OrgEvidenceFrontierPolicySpec):
+            req["policy"] = policy.to_wire_dict()
+        elif isinstance(policy, str):
+            if policy not in VALID_FRONTIER_POLICY_PRESETS:
+                raise GraphEngineError(f"unknown-frontier-policy-preset:{policy!r}")
+            req["policy"] = policy
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-evidence-frontier-rejected:{payload.get('error', 'unknown')}"
+            )
+        if bool(payload.get("runtime_executed", False)):
+            raise GraphEngineError("wire-runtime-execution-escalation-blocked")
+        raw_prog = payload.get("progress_review")
+        if not isinstance(raw_prog, Mapping):
+            raise GraphEngineError("wire-evidence-frontier-missing-progress-review")
+        raw_counts = payload.get("counts")
+        counts_map: dict[str, int] = (
+            {str(k): int(v) for k, v in raw_counts.items()}
+            if isinstance(raw_counts, Mapping)
+            else {}
+        )
+
+        def _mapping_tuple(key: str) -> tuple[Mapping[str, Any], ...]:
+            raw = payload.get(key, ())
+            return (
+                tuple(dict(item) for item in raw if isinstance(item, Mapping))
+                if isinstance(raw, list)
+                else ()
+            )
+
+        return OrgEvidenceFrontierResult(
+            evidence_chain_digest=str(payload["evidence_chain_digest"]),
+            bitemporal_cone_digest=str(payload["bitemporal_cone_digest"]),
+            bitemporal_cone_dirty=bool(payload["bitemporal_cone_dirty"]),
+            cut=int(payload.get("cut", cut)),
+            covered_unchanged=_mapping_tuple("covered_unchanged"),
+            wrong_direction_sealed=_mapping_tuple("wrong_direction_sealed"),
+            weak_evidence_rejected=_mapping_tuple("weak_evidence_rejected"),
+            backtrack_violations=_mapping_tuple("backtrack_violations"),
+            stale_reverify=_mapping_tuple("stale_reverify"),
+            unexplored_frontier=tuple(
+                str(x) for x in payload.get("unexplored_frontier", ())
+            ),
+            bitemporal_mutation_subjects=tuple(
+                str(x) for x in payload.get("bitemporal_mutation_subjects", ())
+            ),
+            progress_review=OrgEvidenceProgressReview(
+                total_scope_subjects=int(raw_prog["total_scope_subjects"]),
+                covered_scope_subjects=int(raw_prog["covered_scope_subjects"]),
+                sealed_confirmed_count=int(raw_prog["sealed_confirmed_count"]),
+                sealed_wrong_direction_count=int(raw_prog["sealed_wrong_direction_count"]),
+                stale_reopened_count=int(raw_prog["stale_reopened_count"]),
+                unexplored_count=int(raw_prog["unexplored_count"]),
+                weak_evidence_rejected_count=int(raw_prog["weak_evidence_rejected_count"]),
+                backtrack_violation_count=int(raw_prog["backtrack_violation_count"]),
+                covered_loc=int(raw_prog["covered_loc"]),
+                total_loc=int(raw_prog["total_loc"]),
+                subject_coverage_pct=int(raw_prog["subject_coverage_pct"]),
+                loc_coverage_pct=int(raw_prog["loc_coverage_pct"]),
+                exit_gate_target_pct=int(raw_prog["exit_gate_target_pct"]),
+                exit_gate_reached=bool(raw_prog["exit_gate_reached"]),
+                review_phase_decision=str(raw_prog["review_phase_decision"]),
+            ),
+            counts=counts_map,
+            action_authorized=False,
+            runtime_executed=False,
         )
 
     def sweep_upstream_invalidation(
@@ -2524,4 +2786,23 @@ class GraphOrgWorkspace:
             as_of_knowledge_time=as_of_knowledge_time,
             root_event_id=root_event_id,
             horizon=horizon,
+        )
+
+    def reconcile_evidence_frontier(
+        self,
+        prior_entries: Sequence[OrgEvidenceChainEntrySpec],
+        subject_states: Sequence[OrgEvidenceSubjectStateSpec],
+        *,
+        candidate_subjects: Sequence[str] = (),
+        requested_subjects: Sequence[str] = (),
+        policy: OrgEvidenceFrontierPolicySpec | Literal["default", "strict-coding-review"] | None = None,
+        cut: int = 1,
+    ) -> OrgEvidenceFrontierResult:
+        return self._driver.handle.client.reconcile_evidence_frontier(
+            prior_entries,
+            subject_states,
+            candidate_subjects=candidate_subjects,
+            requested_subjects=requested_subjects,
+            policy=policy,
+            cut=cut,
         )

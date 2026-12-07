@@ -27,7 +27,9 @@
         (only-in :std/encoding/hex hex-encode)
         (only-in :std/list/list delete-duplicates/hash every filter)
         (only-in :gerbil-ascent/program/api
-                 relational-program gerbil-ascent-evaluate-program)
+                 relational-fragment relational-compose
+                 relational-prepare-queries relational-open-session
+                 relational-session-prepare-replacements)
         (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/time/objects
                  agentic-ai-lab-temporal-instant
                  agentic-ai-lab-temporal-axes)
@@ -111,6 +113,120 @@
 
 (def (%sorted-unique-strings (xs : :list)) => :list
   (list-sort string<? (delete-duplicates/hash xs)))
+
+(def *evidence-frontier-session-mutex* (make-mutex 'evidence-frontier-session))
+(def *evidence-frontier-session-state* #f)
+
+(def (ensure-evidence-frontier-session!)
+  (or *evidence-frontier-session-state*
+      (let* ((frag
+              (relational-fragment
+               (import)
+               (source
+                (prior_entry (eid subj rec_dig dir_code weak_rc) '())
+                (subject_state (subj cur_dig dirty_bit) '())
+                (candidate (subj) '())
+                (requested_subject (subj) '())
+                (equal_digest (d1 d2) '())
+                (policy_flag (flag) '()))
+               (private
+                (has_state (subj))
+                (weak_evidence_entry (eid subj weak_rc))
+                (strong_entry (eid subj rec_dig dir_code))
+                (stale_entry (eid subj reason_code))
+                (covered_entry (eid subj))
+                (wrong_direction_entry (eid subj))
+                (covered_subject (subj))
+                (stale_subject (subj))
+                (backtrack_violation (subj eid))
+                (unexplored_subject (subj)))
+               (export
+                (prior_entry prior_entry)
+                (subject_state subject_state)
+                (candidate candidate)
+                (requested_subject requested_subject)
+                (equal_digest equal_digest)
+                (policy_flag policy_flag)
+                (covered_entry covered_entry)
+                (wrong_direction_entry wrong_direction_entry)
+                (weak_evidence_entry weak_evidence_entry)
+                (stale_entry stale_entry)
+                (backtrack_violation backtrack_violation)
+                (unexplored_subject unexplored_subject)
+                (covered_subject covered_subject))
+               (rule (has_state ?subj)
+                     (subject_state ?subj ?cur ?dirty))
+               ;; 0. Partition prior entries into strong vs weak-evidence (weak NEVER seals!)
+               (rule (strong_entry ?eid ?subj ?rec ?dir)
+                     (prior_entry ?eid ?subj ?rec ?dir 0))
+               (rule (weak_evidence_entry ?eid ?subj 1)
+                     (prior_entry ?eid ?subj ?rec ?dir 1))
+               (rule (weak_evidence_entry ?eid ?subj 2)
+                     (prior_entry ?eid ?subj ?rec ?dir 2))
+               (rule (weak_evidence_entry ?eid ?subj 3)
+                     (prior_entry ?eid ?subj ?rec ?dir 3))
+               ;; 1. Missing current subject observation -> fail-closed stale (reason 1)
+               (rule (stale_entry ?eid ?subj 1)
+                     (strong_entry ?eid ?subj ?rec ?dir)
+                     (not (has_state ?subj)))
+               ;; 2. Working-tree dirty when reopen-on-dirty enabled -> stale (reason 2)
+               (rule (stale_entry ?eid ?subj 2)
+                     (policy_flag 3)
+                     (strong_entry ?eid ?subj ?rec ?dir)
+                     (subject_state ?subj ?cur 1))
+               ;; 3. Missing or changed digest when reopen-on-digest-change enabled -> stale (reason 3)
+               (rule (stale_entry ?eid ?subj 3)
+                     (policy_flag 2)
+                     (strong_entry ?eid ?subj ?rec ?dir)
+                     (subject_state ?subj ?cur ?dirty)
+                     (not (equal_digest ?rec ?cur)))
+               ;; 4. Covered & unchanged (monotonic seal): ONLY strong entries with matching digest & clean tree
+               (rule (covered_entry ?eid ?subj)
+                     (policy_flag 1)
+                     (strong_entry ?eid ?subj ?rec ?dir)
+                     (subject_state ?subj ?cur 0)
+                     (equal_digest ?rec ?cur))
+               (rule (covered_entry ?eid ?subj)
+                     (policy_flag 1)
+                     (not (policy_flag 3))
+                     (strong_entry ?eid ?subj ?rec ?dir)
+                     (subject_state ?subj ?cur 1)
+                     (equal_digest ?rec ?cur))
+               ;; 4b. Sealed wrong-direction refutations (backed by strong evidence & unchanged)
+               (rule (wrong_direction_entry ?eid ?subj)
+                     (covered_entry ?eid ?subj)
+                     (strong_entry ?eid ?subj ?rec 1))
+               (rule (covered_subject ?subj)
+                     (covered_entry ?eid ?subj))
+               (rule (stale_subject ?subj)
+                     (stale_entry ?eid ?subj ?rc))
+               ;; 5. Monotonic No-Backtracking Violation: requested subject hits a sealed covered subject
+               ;;    without any bi-temporal stale reopening!
+               (rule (backtrack_violation ?subj ?eid)
+                     (policy_flag 4)
+                     (requested_subject ?subj)
+                     (covered_entry ?eid ?subj)
+                     (not (stale_subject ?subj)))
+               ;; 6. Unexplored frontier: candidate not covered and not stale-reopened
+               (rule (unexplored_subject ?subj)
+                     (candidate ?subj)
+                     (not (covered_subject ?subj))
+                     (not (stale_subject ?subj)))))
+             (composed (relational-compose (list frag) 8192 4096 8192))
+             (sess (relational-open-session composed))
+             (prep-rep (relational-session-prepare-replacements sess frag))
+             (prep-q (relational-prepare-queries
+                      frag
+                      '(covered_entry
+                        wrong_direction_entry
+                        weak_evidence_entry
+                        stale_entry
+                        backtrack_violation
+                        unexplored_subject
+                        covered_subject)))
+             (state (vector prep-rep prep-q)))
+        (set! *evidence-frontier-session-state* state)
+        state)))
 
 ;; ============================================================================
 ;; 1. POO Prototypes & Types
@@ -436,85 +552,32 @@
                       (if forbid-backtrack? '((4)) '())))
              ;; Reason codes (stale): 1=missing-subject-state, 2=working-tree-dirty, 3=digest-changed-or-missing
              ;; Reason codes (weak):  1=weak-prose-strength, 2=missing-strong-witness-digest, 3=unrecognized-evidence-kind
-             (ascent-res
-              (gerbil-ascent-evaluate-program
-               (relational-program
-                (relation prior-entry (eid subj rec-dig dir-code weak-rc) prior-rows)
-                (relation subject-state (subj cur-dig dirty-bit) state-rows)
-                (relation candidate (subj) candidate-rows)
-                (relation requested-subject (subj) requested-rows)
-                (relation equal-digest (d1 d2) equal-digest-rows)
-                (relation policy-flag (flag) policy-flag-rows)
-                (relation has-state (subj))
-                (relation weak-evidence-entry (eid subj weak-rc))
-                (relation strong-entry (eid subj rec-dig dir-code))
-                (relation stale-entry (eid subj reason-code))
-                (relation covered-entry (eid subj))
-                (relation wrong-direction-entry (eid subj))
-                (relation covered-subject (subj))
-                (relation stale-subject (subj))
-                (relation backtrack-violation (subj eid))
-                (relation unexplored-subject (subj))
-                (rule (has-state ?subj)
-                      (subject-state ?subj ?cur ?dirty))
-                ;; 0. Partition prior entries into strong vs weak-evidence (weak NEVER seals!)
-                (rule (strong-entry ?eid ?subj ?rec ?dir)
-                      (prior-entry ?eid ?subj ?rec ?dir 0))
-                (rule (weak-evidence-entry ?eid ?subj 1)
-                      (prior-entry ?eid ?subj ?rec ?dir 1))
-                (rule (weak-evidence-entry ?eid ?subj 2)
-                      (prior-entry ?eid ?subj ?rec ?dir 2))
-                (rule (weak-evidence-entry ?eid ?subj 3)
-                      (prior-entry ?eid ?subj ?rec ?dir 3))
-                ;; 1. Missing current subject observation -> fail-closed stale (reason 1)
-                (rule (stale-entry ?eid ?subj 1)
-                      (strong-entry ?eid ?subj ?rec ?dir)
-                      (not (has-state ?subj)))
-                ;; 2. Working-tree dirty when reopen-on-dirty enabled -> stale (reason 2)
-                (rule (stale-entry ?eid ?subj 2)
-                      (policy-flag 3)
-                      (strong-entry ?eid ?subj ?rec ?dir)
-                      (subject-state ?subj ?cur 1))
-                ;; 3. Missing or changed digest when reopen-on-digest-change enabled -> stale (reason 3)
-                (rule (stale-entry ?eid ?subj 3)
-                      (policy-flag 2)
-                      (strong-entry ?eid ?subj ?rec ?dir)
-                      (subject-state ?subj ?cur ?dirty)
-                      (not (equal-digest ?rec ?cur)))
-                ;; 4. Covered & unchanged (monotonic seal): ONLY strong entries with matching digest & clean tree
-                (rule (covered-entry ?eid ?subj)
-                      (policy-flag 1)
-                      (strong-entry ?eid ?subj ?rec ?dir)
-                      (subject-state ?subj ?cur 0)
-                      (equal-digest ?rec ?cur))
-                (rule (covered-entry ?eid ?subj)
-                      (policy-flag 1)
-                      (not (policy-flag 3))
-                      (strong-entry ?eid ?subj ?rec ?dir)
-                      (subject-state ?subj ?cur 1)
-                      (equal-digest ?rec ?cur))
-                ;; 4b. Sealed wrong-direction refutations (backed by strong evidence & unchanged)
-                (rule (wrong-direction-entry ?eid ?subj)
-                      (covered-entry ?eid ?subj)
-                      (strong-entry ?eid ?subj ?rec 1))
-                (rule (covered-subject ?subj)
-                      (covered-entry ?eid ?subj))
-                (rule (stale-subject ?subj)
-                      (stale-entry ?eid ?subj ?rc))
-                ;; 5. Monotonic No-Backtracking Violation: requested subject hits a sealed covered subject
-                ;;    without any bi-temporal stale reopening!
-                (rule (backtrack-violation ?subj ?eid)
-                      (policy-flag 4)
-                      (requested-subject ?subj)
-                      (covered-entry ?eid ?subj)
-                      (not (stale-subject ?subj)))
-                ;; 6. Unexplored frontier: candidate not covered and not stale-reopened
-                (rule (unexplored-subject ?subj)
-                      (candidate ?subj)
-                      (not (covered-subject ?subj))
-                      (not (stale-subject ?subj)))
-                (limits 8192 4096 8192))))
-             (rows-of (.ref ascent-res 'rows-of))
+             (replacements
+              (list (cons 'prior_entry prior-rows)
+                    (cons 'subject_state state-rows)
+                    (cons 'candidate candidate-rows)
+                    (cons 'requested_subject requested-rows)
+                    (cons 'equal_digest equal-digest-rows)
+                    (cons 'policy_flag policy-flag-rows)))
+             (qres
+              (begin
+                (mutex-lock! *evidence-frontier-session-mutex*)
+                (try
+                 (let* ((state (ensure-evidence-frontier-session!))
+                        (sol ((vector-ref state 0) replacements)))
+                   ((vector-ref state 1) sol))
+                 (catch (e)
+                   (set! *evidence-frontier-session-state* #f)
+                   (raise e))
+                 (finally
+                  (mutex-unlock! *evidence-frontier-session-mutex*)))))
+             (raw-covered (list-ref qres 0))
+             (raw-wrong-dir (list-ref qres 1))
+             (raw-weak (list-ref qres 2))
+             (raw-stale (list-ref qres 3))
+             (raw-backtrack (list-ref qres 4))
+             (raw-unexplored (list-ref qres 5))
+             (raw-covered-subj (list-ref qres 6))
              (reason-sym (lambda (rc)
                            (cond ((= rc 1) 'missing-subject-state)
                                  ((= rc 2) 'working-tree-dirty)
@@ -539,7 +602,7 @@
                              (meta (or (hash-get entry-meta (list eid subj))
                                        '(verified evidence-record verified strong-executable certified-dossier ""))))
                         (list eid subj (car meta) (cadr meta) (caddr meta) (list-ref meta 4) (list-ref meta 5))))
-                    (rows-of 'covered-entry))))
+                    raw-covered)))
              (wrong-dir-rows
               (sort-eid-subj
                (map (lambda (r)
@@ -548,7 +611,7 @@
                              (meta (or (hash-get entry-meta (list eid subj))
                                        '(refuted-sound probe wrong-direction-refuted strong-executable differential-o0-o1 ""))))
                         (list eid subj (list-ref meta 4) (list-ref meta 5))))
-                    (rows-of 'wrong-direction-entry))))
+                    raw-wrong-dir)))
              (weak-rows
               (sort-eid-subj
                (map (lambda (r)
@@ -558,7 +621,7 @@
                              (meta (or (hash-get entry-meta (list eid subj))
                                        '(refuted-sound probe wrong-direction-refuted weak-prose none ""))))
                         (list eid subj (weak-reason-sym wrc) (caddr meta))))
-                    (rows-of 'weak-evidence-entry))))
+                    raw-weak)))
              (stale-rows
               (sort-eid-subj
                (map (lambda (r)
@@ -568,7 +631,7 @@
                              (meta (or (hash-get entry-meta (list eid subj))
                                        '(verified evidence-record verified strong-executable certified-dossier ""))))
                         (list eid subj (reason-sym rc) (car meta) (cadr meta))))
-                    (rows-of 'stale-entry))))
+                    raw-stale)))
              (backtrack-rows
               (list-sort
                (lambda (a b)
@@ -581,11 +644,11 @@
                              (meta (or (hash-get entry-meta (list eid subj))
                                        '(verified evidence-record verified strong-executable certified-dossier ""))))
                         (list subj eid (caddr meta) (list-ref meta 5))))
-                    (rows-of 'backtrack-violation))))
+                    raw-backtrack)))
              (unexplored-list
               (%sorted-unique-strings
                (map (lambda (r) (vector-ref i->subj (car r)))
-                    (rows-of 'unexplored-subject))))
+                    raw-unexplored)))
              (stale-subjects
               (%sorted-unique-strings (map cadr stale-rows)))
              ;; Progress Review & Finite Exit-Gate Burndown
@@ -597,7 +660,7 @@
              (covered-subject-set
               (%sorted-unique-strings
                (map (lambda (r) (vector-ref i->subj (car r)))
-                    (rows-of 'covered-subject))))
+                    raw-covered-subj)))
              (wrong-dir-subject-set (%sorted-unique-strings (map cadr wrong-dir-rows)))
              (confirmed-covered-subjects
               (filter (lambda (s) (not (member s wrong-dir-subject-set))) covered-subject-set))

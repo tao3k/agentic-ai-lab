@@ -36,6 +36,7 @@ import «72-consumer-local-imported-attestation-and-turn-packet-soundness»
 import «73-clean-org-journal-ledger-and-bitemporal-cone-reopening»
 import «74-durable-bitemporal-log-temporal-lens-replay-and-reseal-soundness»
 import «75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness»
+import «76-poo-layer-dag-and-evidence-chain-frontier-soundness»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -545,5 +546,26 @@ theorem disjointFrame_step_preserves_product_invariant
     exact ⟨hPresP p p' hP hStepP, hPresCrossP p p' c hP hCr hStepP⟩
   · rw [hEqP]
     exact ⟨hP, hPresCrossC p c c' hP hCr hStepC⟩
+
+/-- Stage 17 / Slice 76 Capstone Closure:
+    Converges POO + L1 JSON Layer DAG monotonicity with ASCENT Evidence-Chain
+    no-backtracking, strong refutation witness gating, and zero execution
+    authority into the end-to-end governance closure. -/
+theorem slice76_layer_dag_and_evidence_frontier_closure
+    {DocAst : Type}
+    (ast : DocAst)
+    (upstream downstream : List (PooLayerDagAndEvidenceChainFrontier.CompiledPooRule DocAst))
+    (pol : PooLayerDagAndEvidenceChainFrontier.FrontierPolicy)
+    (e : PooLayerDagAndEvidenceChainFrontier.EvidenceEntry)
+    (obs : Option PooLayerDagAndEvidenceChainFrontier.SubjectState)
+    (hAdm : PooLayerDagAndEvidenceChainFrontier.admittedByRules ast (upstream ++ downstream))
+    (hCov : PooLayerDagAndEvidenceChainFrontier.IsCoveredEntry pol e obs) :
+    PooLayerDagAndEvidenceChainFrontier.admittedByRules ast upstream ∧
+    ¬ PooLayerDagAndEvidenceChainFrontier.IsStaleEntry pol e obs ∧
+    (ContextGovernanceBoundary.GovernanceExecutionAuthority → False) :=
+  ⟨PooLayerDagAndEvidenceChainFrontier.layer_extension_cannot_weaken_upstream_hard_admission
+      ast upstream downstream hAdm,
+   PooLayerDagAndEvidenceChainFrontier.covered_and_stale_strictly_disjoint pol e obs hCov,
+   assurance_carries_zero_authority⟩
 
 end EndToEndContextGovernanceClosure
