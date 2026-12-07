@@ -41,7 +41,11 @@
         decode-json-competing-hypothesis
         decode-json-hypothesis-branch-proposal
         decode-json-hypothesis-matrix-policy
+        decode-json-evidence-bitemporal-seal
         evaluate-hypothesis-branches-from-json
+        journal-projected-hypothesis-result->json-table
+        journal-projected-hypothesis-result->json-string
+        workspace-evaluate-hypotheses-from-json
         org-workspace-host-command
         org-workspace-host-handle-json-request
         org-workspace-host-serve-stdio!

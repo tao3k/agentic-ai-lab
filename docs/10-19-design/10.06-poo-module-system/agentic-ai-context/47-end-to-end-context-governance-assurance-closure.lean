@@ -38,6 +38,7 @@ import «74-durable-bitemporal-log-temporal-lens-replay-and-reseal-soundness»
 import «75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness»
 import «76-poo-layer-dag-and-evidence-chain-frontier-soundness»
 import «77-competing-hypotheses-branch-matrix-and-lineage-soundness»
+import «78-journal-projected-hypothesis-closure-and-discriminator-soundness»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -599,5 +600,47 @@ theorem slice77_competing_hypotheses_branch_matrix_closure
    CompetingHypothesesBranchMatrixAndLineage.every_branch_verdict_non_authoritative
       lineageInvalid strongLive claimsExhaustive b hypotheses,
    assurance_carries_zero_authority⟩
+
+/-- Stage 19 / Slice 78 Capstone Closure:
+    Converges WAL bitemporal journal projection onto evidence lineage,
+    non-destructive read-only discriminator ranking invariance, and
+    unconditional zero execution authority into the end-to-end governance
+    closure. -/
+theorem slice78_journal_projected_hypothesis_closure
+    {BId HId EId QId Obs SId MId : Type}
+    [DecidableEq EId] [DecidableEq HId] [DecidableEq Obs] [DecidableEq SId]
+    (sealOf : EId → JournalProjectedHypothesisClosureAndDiscriminator.EvidenceSeal EId SId)
+    (query : JournalProjectedHypothesisClosureAndDiscriminator.BitemporalCoord)
+    (muts : List (JournalProjectedHypothesisClosureAndDiscriminator.JournalMutation SId MId))
+    (nodes : List (CompetingHypothesesBranchMatrixAndLineage.EvidenceNode EId))
+    (fuel : Nat)
+    (claimsExhaustive : Bool)
+    (costOf pairCountOf : BId → Nat)
+    (newMissing newFit : HId → Nat)
+    (branches : List (CompetingHypothesesBranchMatrixAndLineage.BoundedBranchProposal BId HId EId Obs))
+    (hypotheses : List (CompetingHypothesesBranchMatrixAndLineage.CompetingHypothesis HId EId QId))
+    (eid : EId)
+    (hPriorInv : CompetingHypothesesBranchMatrixAndLineage.LineageInvalidated nodes eid) :
+    let projected :=
+      JournalProjectedHypothesisClosureAndDiscriminator.projectEvidenceNodes sealOf query muts nodes
+    let linInv := CompetingHypothesesBranchMatrixAndLineage.isLineageInvalidB fuel projected
+    let strongL := fun e => JournalProjectedHypothesisClosureAndDiscriminator.isStrongLiveB fuel projected e
+    CompetingHypothesesBranchMatrixAndLineage.LineageInvalidated projected eid ∧
+    (CompetingHypothesesBranchMatrixAndLineage.evaluateMatrix linInv strongL branches hypotheses).length =
+      branches.length * hypotheses.length ∧
+    JournalProjectedHypothesisClosureAndDiscriminator.rankReadDiscriminators
+      linInv strongL claimsExhaustive costOf pairCountOf branches
+      (hypotheses.map (CompetingHypothesesBranchMatrixAndLineage.perturbHeuristics newMissing newFit)) =
+      JournalProjectedHypothesisClosureAndDiscriminator.rankReadDiscriminators
+        linInv strongL claimsExhaustive costOf pairCountOf branches hypotheses ∧
+    (∀ c ∈ JournalProjectedHypothesisClosureAndDiscriminator.rankReadDiscriminators
+      linInv strongL claimsExhaustive costOf pairCountOf branches hypotheses,
+      CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative c.authority) ∧
+    (ContextGovernanceBoundary.GovernanceExecutionAuthority → False) := by
+  intro projected linInv strongL
+  rcases JournalProjectedHypothesisClosureAndDiscriminator.journal_projected_closure_soundness
+      sealOf query muts nodes fuel claimsExhaustive costOf pairCountOf newMissing newFit
+      branches hypotheses eid hPriorInv with ⟨hMon, hLen, hInv, hNonAuth⟩
+  exact ⟨hMon, hLen, hInv, hNonAuth, assurance_carries_zero_authority⟩
 
 end EndToEndContextGovernanceClosure

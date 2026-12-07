@@ -4,14 +4,16 @@
 
 (import (only-in :clan/poo/object .def .o)
         "types.ss" "objects.ss" "func.ss" "config.ss"
-        "evidence-chain-frontier.ss" "hypothesis-branch-matrix.ss")
+        "evidence-chain-frontier.ss" "hypothesis-branch-matrix.ss"
+        "hypothesis-journal-projection.ss")
 (export EvidenceAssessment
         (import: "types.ss")
         (import: "objects.ss")
         (import: "func.ss")
         (import: "config.ss")
         (import: "evidence-chain-frontier.ss")
-        (import: "hypothesis-branch-matrix.ss"))
+        (import: "hypothesis-branch-matrix.ss")
+        (import: "hypothesis-journal-projection.ss"))
 
 (.def EvidenceAssessment
   identity: 'evidence-assessment

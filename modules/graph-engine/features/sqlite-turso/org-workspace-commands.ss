@@ -34,6 +34,9 @@
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-branch-matrix
                  DefaultHypothesisBranchMatrixPolicy
                  evaluate-competing-hypothesis-matrix)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-journal-projection
+                 +default-hypothesis-bitemporal-clock-domain+
+                 evaluate-journal-projected-hypothesis-closure)
         "org-workspace-cache.ss"
         "org-workspace-journal.ss"
         "org-workspace-session-ops.ss"
@@ -109,6 +112,9 @@
       competing-hypotheses: (competing-hypotheses '())
       branch-proposals: (branch-proposals '())
       hypothesis-matrix-policy: (hypothesis-matrix-policy DefaultHypothesisBranchMatrixPolicy)
+      evidence-seals: (evidence-seals '())
+      branch-costs: (branch-costs '())
+      query-clock-domain: (query-clock-domain +default-hypothesis-bitemporal-clock-domain+)
       session-cache: (session-cache #f))
   (case command
     ((inspect reconcile)
@@ -614,6 +620,25 @@
            (command)
            (ok? := #t)
            (hypothesis-matrix-result := res)
+           (json-output := jout))))
+    ((workspace-evaluate-hypotheses)
+     (let* ((j-muts (if journal (load-journal-entry-mutations journal entry-rel-path) '()))
+            (all-muts (append j-muts bitemporal-mutations))
+            (qvt (if (fixnum? query-valid-time) query-valid-time 0))
+            (qkt (if (fixnum? query-knowledge-time) query-knowledge-time 0))
+            (res (evaluate-journal-projected-hypothesis-closure
+                  evidence-nodes all-muts competing-hypotheses branch-proposals
+                  query-valid-time: qvt
+                  query-knowledge-time: qkt
+                  evidence-seals: evidence-seals
+                  query-clock-domain: query-clock-domain
+                  policy: hypothesis-matrix-policy
+                  branch-costs: branch-costs))
+            (jout (journal-projected-hypothesis-result->json-string res)))
+       (.o (kind := 'agentic-ai-lab.graph-engine.org-workspace-command-result.v1)
+           (command)
+           (ok? := #t)
+           (journal-hypothesis-result := res)
            (json-output := jout))))
     (else
      (error "Unsupported org-workspace-host-command" command))))

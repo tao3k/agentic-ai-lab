@@ -794,6 +794,16 @@
           ((equal? cmd "evaluate-hypothesis-branches")
            (let-values (((_res jtbl _jstr) (evaluate-hypothesis-branches-from-json req)))
              (values #f (encode-rpc-frame req-id cmd 0 #t jtbl))))
+          ((equal? cmd "workspace-evaluate-hypotheses")
+           (let* ((entry (json-req-string req "entry_path"))
+                  (db-path (json-req-string req "journal_db"))
+                  (j (durable-trunk-open db-path)))
+             (try
+              (let-values (((_res jtbl _jstr)
+                            (workspace-evaluate-hypotheses-from-json j entry req)))
+                (values #f (encode-rpc-frame req-id cmd 0 #t jtbl)))
+              (finally
+               (durable-trunk-close! j)))))
           ((member cmd '("project-and-commit" "apply-edits" "claim" "handover" "fleet-rebase"))
            (let* ((ws (json-req-string req "workspace_root"))
                   (entry (json-req-string req "entry_path"))

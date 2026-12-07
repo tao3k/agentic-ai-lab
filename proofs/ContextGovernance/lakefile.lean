@@ -49,5 +49,6 @@ lean_lib ContextGovernanceChain where
     `«75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness»,
     `«76-poo-layer-dag-and-evidence-chain-frontier-soundness»,
     `«77-competing-hypotheses-branch-matrix-and-lineage-soundness»,
+    `«78-journal-projected-hypothesis-closure-and-discriminator-soundness»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]

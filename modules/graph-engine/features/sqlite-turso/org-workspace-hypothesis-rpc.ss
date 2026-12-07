@@ -25,15 +25,28 @@
                  make-hypothesis-branch-proposal-spec
                  hypothesis-branch-matrix-result?
                  evaluate-competing-hypothesis-matrix)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-journal-projection
+                 +default-hypothesis-bitemporal-clock-domain+
+                 make-evidence-bitemporal-seal
+                 journal-projected-hypothesis-result?
+                 evaluate-journal-projected-hypothesis-closure)
+        (only-in "../../org-temporal-gql-context.ss"
+                 +default-org-bitemporal-clock-domain+
+                 make-org-bitemporal-mutation)
+        "org-workspace-journal.ss"
         "org-workspace-session-ops.ss")
 
 (export decode-json-evidence-lineage-node
         decode-json-competing-hypothesis
         decode-json-hypothesis-branch-proposal
         decode-json-hypothesis-matrix-policy
+        decode-json-evidence-bitemporal-seal
         hypothesis-branch-matrix-result->json-table
         hypothesis-branch-matrix-result->json-string
-        evaluate-hypothesis-branches-from-json)
+        evaluate-hypothesis-branches-from-json
+        journal-projected-hypothesis-result->json-table
+        journal-projected-hypothesis-result->json-string
+        workspace-evaluate-hypotheses-from-json)
 
 (def (req-nonempty-string tbl key) => :string
   (using ((tbl :~ hash-table?) (key : :string))
@@ -277,5 +290,152 @@
          (pol (decode-json-hypothesis-matrix-policy (hash-get req "policy")))
          (res (evaluate-competing-hypothesis-matrix nodes hyps branches policy: pol))
          (jtbl (hypothesis-branch-matrix-result->json-table res))
+         (jstr (encode-host-json jtbl)))
+    (values res jtbl jstr)))
+
+;;; ---------------------------------------------------------------------------
+;;; Stage 19 / Lean 4 Slice 78: Journal-Projected Workspace Hypothesis Closure
+;;; ---------------------------------------------------------------------------
+
+(def (decode-json-evidence-bitemporal-seal obj)
+  (unless (hash-table? obj)
+    (error "evidence_bitemporal_seal must be a JSON object" obj))
+  (let* ((eid (req-nonempty-string obj "evidence_id"))
+         (subj (opt-string obj "subject_identity" eid))
+         (svt (opt-nonneg-fixnum obj "sealed_valid_time" 0))
+         (skt (opt-nonneg-fixnum obj "sealed_knowledge_time" 0))
+         (dom (opt-string obj "clock_domain" +default-hypothesis-bitemporal-clock-domain+)))
+    (make-evidence-bitemporal-seal
+     eid
+     subject-identity: subj
+     sealed-valid-time: svt
+     sealed-knowledge-time: skt
+     clock-domain: dom)))
+
+(def (decode-json-branch-costs tbl key) => :list
+  (using ((tbl :~ hash-table?) (key : :string))
+    (if (not (hash-key? tbl key))
+      '()
+      (let ((v (hash-get tbl key)))
+        (unless (hash-table? v)
+          (error "branch_costs must be a JSON object mapping branch_id -> nonneg int" v))
+        (map (lambda (k)
+               (let ((val (hash-ref v k)))
+                 (unless (and (string? k) (> (string-length k) 0)
+                              (fixnum? val) (fx>= val 0))
+                   (error "Invalid branch_costs entry" k val))
+                 (cons k (fx+ val 0))))
+             (hash-keys v))))))
+
+(def (decode-json-extra-bitemporal-mutations tbl key) => :list
+  (using ((tbl :~ hash-table?) (key : :string))
+    (if (not (hash-key? tbl key))
+      '()
+      (let ((raw (hash-get tbl key)))
+        (unless (list? raw)
+          (error "extra_mutations must be a JSON array" raw))
+        (map (lambda (m)
+               (unless (hash-table? m)
+                 (error "extra_mutation entry must be a JSON object" m))
+               (let ((mid (if (hash-key? m "id")
+                            (req-nonempty-string m "id")
+                            (req-nonempty-string m "mutation_id")))
+                     (subj (req-nonempty-string m "subject"))
+                     (vt (opt-nonneg-fixnum m "valid_time" 0))
+                     (kt (opt-nonneg-fixnum m "knowledge_time" 0))
+                     (dom (opt-string m "clock_domain" +default-org-bitemporal-clock-domain+)))
+                 (make-org-bitemporal-mutation mid subj vt kt clock-domain: dom)))
+             raw)))))
+
+(def (read-discriminator-candidate->json-table c)
+  (list->hash-table
+   (list (cons "branch_id" (.ref c 'branch-id))
+         (cons "question" (.ref c 'question))
+         (cons "proposer" (.ref c 'proposer))
+         (cons "branch_kind" (symbol->string (.ref c 'branch-kind)))
+         (cons "observation_cost" (.ref c 'observation-cost))
+         (cons "discriminating_pairs" (.ref c 'discriminating-pairs))
+         (cons "discriminating_pair_count" (.ref c 'discriminating-pair-count))
+         (cons "evaluated_hypothesis_count" (.ref c 'evaluated-hypothesis-count))
+         (cons "stale_lineage_refs" (.ref c 'stale-lineage-refs))
+         (cons "lineage_blocked" #f)
+         (cons "safe_for_all_surviving" #t)
+         (cons "evidence_authenticated" #f)
+         (cons "attribution_established" #f)
+         (cons "tool_execution_granted" #f)
+         (cons "action_authorized" #f))))
+
+(def (journal-projected-hypothesis-result->json-table res)
+  (unless (journal-projected-hypothesis-result? res)
+    (error "Expected JournalProjectedHypothesisResult." res))
+  (let* ((mat (.ref res 'matrix-result))
+         (mat-tbl (hypothesis-branch-matrix-result->json-table mat)))
+    (list->hash-table
+     (list (cons "ok" #t)
+           (cons "command" "workspace-evaluate-hypotheses")
+           (cons "kind" (symbol->string (.ref res 'kind)))
+           (cons "query_valid_time" (.ref res 'query-valid-time))
+           (cons "query_knowledge_time" (.ref res 'query-knowledge-time))
+           (cons "query_clock_domain" (.ref res 'query-clock-domain))
+           (cons "journal_mutation_count" (.ref res 'journal-mutation-count))
+           (cons "reopened_evidence_ids" (.ref res 'reopened-evidence-ids))
+           (cons "invalidating_mutation_ids" (.ref res 'invalidating-mutation-ids))
+           (cons "cone_uncertain_evidence_ids" (.ref res 'cone-uncertain-evidence-ids))
+           (cons "matrix" mat-tbl)
+           (cons "read_discriminators"
+                 (map read-discriminator-candidate->json-table
+                      (.ref res 'read-discriminators)))
+           (cons "favored_path_collapsed" #f)
+           (cons "missing_claim_likelihood_inferred" #f)
+           (cons "destructive_ranked" #f)
+           (cons "semantic_digest" (.ref res 'semantic-digest))
+           (cons "evidence_authenticated" #f)
+           (cons "attribution_established" #f)
+           (cons "tool_execution_granted" #f)
+           (cons "action_authorized" #f)
+           (cons "runtime_executed" #f)))))
+
+(def (journal-projected-hypothesis-result->json-string res) => :string
+  (encode-host-json (journal-projected-hypothesis-result->json-table res)))
+
+(def (workspace-evaluate-hypotheses-from-json journal entry-path req)
+  (unless (hash-table? req)
+    (error "workspace-evaluate-hypotheses request must be a JSON object" req))
+  (let* ((raw-nodes (if (hash-key? req "evidence_nodes")
+                      (hash-ref req "evidence_nodes")
+                      '()))
+         (raw-hyps (if (hash-key? req "hypotheses")
+                     (hash-ref req "hypotheses")
+                     '()))
+         (raw-branches (if (hash-key? req "branches")
+                         (hash-ref req "branches")
+                         '()))
+         (raw-seals (if (hash-key? req "evidence_seals")
+                      (hash-ref req "evidence_seals")
+                      '()))
+         (_ (unless (and (list? raw-nodes) (list? raw-hyps)
+                         (list? raw-branches) (list? raw-seals))
+              (error "evidence_nodes, hypotheses, branches, and evidence_seals must be JSON arrays")))
+         (nodes (map decode-json-evidence-lineage-node raw-nodes))
+         (hyps (map decode-json-competing-hypothesis raw-hyps))
+         (branches (map decode-json-hypothesis-branch-proposal raw-branches))
+         (seals (map decode-json-evidence-bitemporal-seal raw-seals))
+         (pol (decode-json-hypothesis-matrix-policy (hash-get req "policy")))
+         (costs (decode-json-branch-costs req "branch_costs"))
+         (qvt (opt-nonneg-fixnum req "query_valid_time" 0))
+         (qkt (opt-nonneg-fixnum req "query_knowledge_time" 0))
+         (qdom (opt-string req "query_clock_domain" +default-hypothesis-bitemporal-clock-domain+))
+         (journal-muts (if journal (load-journal-entry-mutations journal entry-path) '()))
+         (extra-muts (decode-json-extra-bitemporal-mutations req "extra_mutations"))
+         (all-muts (append journal-muts extra-muts))
+         (res (evaluate-journal-projected-hypothesis-closure
+               nodes all-muts hyps branches
+               query-valid-time: qvt
+               query-knowledge-time: qkt
+               evidence-seals: seals
+               query-clock-domain: qdom
+               policy: pol
+               branch-costs: costs))
+         (jtbl (journal-projected-hypothesis-result->json-table res))
          (jstr (encode-host-json jtbl)))
     (values res jtbl jstr)))

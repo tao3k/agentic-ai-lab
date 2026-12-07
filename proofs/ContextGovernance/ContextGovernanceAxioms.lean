@@ -38,6 +38,7 @@ import «74-durable-bitemporal-log-temporal-lens-replay-and-reseal-soundness»
 import «75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness»
 import «76-poo-layer-dag-and-evidence-chain-frontier-soundness»
 import «77-competing-hypotheses-branch-matrix-and-lineage-soundness»
+import «78-journal-projected-hypothesis-closure-and-discriminator-soundness»
 import «47-end-to-end-context-governance-assurance-closure»
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -85,6 +86,7 @@ run_cmd do
     `TransitiveBitemporalCascadeAndCounterfactualFork,
     `PooLayerDagAndEvidenceChainFrontier,
     `CompetingHypothesesBranchMatrixAndLineage,
+    `JournalProjectedHypothesisClosureAndDiscriminator,
     `EndToEndContextGovernanceClosure
   ]
   let mut declCount : Nat := 0

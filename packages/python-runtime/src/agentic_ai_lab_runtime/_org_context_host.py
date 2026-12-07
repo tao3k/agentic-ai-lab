@@ -757,6 +757,80 @@ class OrgEvidenceFrontierResult:
     runtime_executed: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class OrgEvidenceBitemporalSealSpec:
+    """Bitemporal seal binding an evidence lineage node to a WAL subject (Slice 78)."""
+
+    evidence_id: str
+    subject_identity: str | None = None
+    sealed_valid_time: int = 0
+    sealed_knowledge_time: int = 0
+    clock_domain: str = "org.bitemporal.epoch-sec.v1"
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        if not self.evidence_id.strip():
+            raise GraphEngineError("evidence-bitemporal-seal-empty-id")
+        if self.sealed_valid_time < 0 or self.sealed_knowledge_time < 0:
+            raise GraphEngineError("evidence-bitemporal-seal-negative-timestamp")
+        if not self.clock_domain.strip():
+            raise GraphEngineError("evidence-bitemporal-seal-empty-clock-domain")
+        subj = self.subject_identity if self.subject_identity is not None else self.evidence_id
+        if not subj.strip():
+            raise GraphEngineError("evidence-bitemporal-seal-empty-subject")
+        return {
+            "evidence_id": self.evidence_id,
+            "subject_identity": subj,
+            "sealed_valid_time": int(self.sealed_valid_time),
+            "sealed_knowledge_time": int(self.sealed_knowledge_time),
+            "clock_domain": self.clock_domain,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgReadDiscriminatorCandidate:
+    """Ranked read-only discriminating branch candidate (Slice 78, never destructive)."""
+
+    branch_id: str
+    question: str
+    proposer: str
+    branch_kind: str
+    observation_cost: int
+    discriminating_pairs: tuple[str, ...]
+    discriminating_pair_count: int
+    evaluated_hypothesis_count: int
+    stale_lineage_refs: tuple[str, ...]
+    lineage_blocked: bool = False
+    safe_for_all_surviving: bool = True
+    evidence_authenticated: bool = False
+    attribution_established: bool = False
+    tool_execution_granted: bool = False
+    action_authorized: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgJournalProjectedHypothesisResult:
+    """Read-only WAL Journal-projected competing-hypotheses closure receipt (Slice 78)."""
+
+    semantic_digest: str
+    query_valid_time: int
+    query_knowledge_time: int
+    query_clock_domain: str
+    journal_mutation_count: int
+    reopened_evidence_ids: tuple[str, ...]
+    invalidating_mutation_ids: tuple[str, ...]
+    cone_uncertain_evidence_ids: tuple[str, ...]
+    matrix: OrgHypothesisBranchMatrixResult
+    read_discriminators: tuple[OrgReadDiscriminatorCandidate, ...]
+    favored_path_collapsed: bool = False
+    missing_claim_likelihood_inferred: bool = False
+    destructive_ranked: bool = False
+    evidence_authenticated: bool = False
+    attribution_established: bool = False
+    tool_execution_granted: bool = False
+    action_authorized: bool = False
+    runtime_executed: bool = False
+
+
 HypothesisBranchKind = Literal["read-discriminator", "destructive-remediation"]
 HypothesisCellImpact = Literal["benign-observation", "destructive-under-alternative"]
 VALID_HYPOTHESIS_BRANCH_KINDS: frozenset[str] = frozenset(
@@ -982,6 +1056,80 @@ class OrgHypothesisBranchMatrixResult:
     omitted_hypothesis_ids: tuple[str, ...]
     favored_path_collapsed: bool = False
     missing_claim_likelihood_inferred: bool = False
+    evidence_authenticated: bool = False
+    attribution_established: bool = False
+    tool_execution_granted: bool = False
+    action_authorized: bool = False
+    runtime_executed: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgEvidenceBitemporalSealSpec:
+    """Bitemporal seal binding an evidence lineage node to a WAL subject (Slice 78)."""
+
+    evidence_id: str
+    subject_identity: str | None = None
+    sealed_valid_time: int = 0
+    sealed_knowledge_time: int = 0
+    clock_domain: str = "org.bitemporal.epoch-sec.v1"
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        if not self.evidence_id.strip():
+            raise GraphEngineError("evidence-bitemporal-seal-empty-id")
+        if self.sealed_valid_time < 0 or self.sealed_knowledge_time < 0:
+            raise GraphEngineError("evidence-bitemporal-seal-negative-timestamp")
+        if not self.clock_domain.strip():
+            raise GraphEngineError("evidence-bitemporal-seal-empty-clock-domain")
+        subj = self.subject_identity if self.subject_identity is not None else self.evidence_id
+        if not subj.strip():
+            raise GraphEngineError("evidence-bitemporal-seal-empty-subject")
+        return {
+            "evidence_id": self.evidence_id,
+            "subject_identity": subj,
+            "sealed_valid_time": int(self.sealed_valid_time),
+            "sealed_knowledge_time": int(self.sealed_knowledge_time),
+            "clock_domain": self.clock_domain,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgReadDiscriminatorCandidate:
+    """Ranked read-only discriminating branch candidate (Slice 78, never destructive)."""
+
+    branch_id: str
+    question: str
+    proposer: str
+    branch_kind: str
+    observation_cost: int
+    discriminating_pairs: tuple[str, ...]
+    discriminating_pair_count: int
+    evaluated_hypothesis_count: int
+    stale_lineage_refs: tuple[str, ...]
+    lineage_blocked: bool = False
+    safe_for_all_surviving: bool = True
+    evidence_authenticated: bool = False
+    attribution_established: bool = False
+    tool_execution_granted: bool = False
+    action_authorized: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgJournalProjectedHypothesisResult:
+    """Read-only WAL Journal-projected competing-hypotheses closure receipt (Slice 78)."""
+
+    semantic_digest: str
+    query_valid_time: int
+    query_knowledge_time: int
+    query_clock_domain: str
+    journal_mutation_count: int
+    reopened_evidence_ids: tuple[str, ...]
+    invalidating_mutation_ids: tuple[str, ...]
+    cone_uncertain_evidence_ids: tuple[str, ...]
+    matrix: OrgHypothesisBranchMatrixResult
+    read_discriminators: tuple[OrgReadDiscriminatorCandidate, ...]
+    favored_path_collapsed: bool = False
+    missing_claim_likelihood_inferred: bool = False
+    destructive_ranked: bool = False
     evidence_authenticated: bool = False
     attribution_established: bool = False
     tool_execution_granted: bool = False
@@ -2082,29 +2230,10 @@ class OrgWorkspaceClient:
             runtime_executed=False,
         )
 
-    def evaluate_hypothesis_branches(
-        self,
-        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
-        hypotheses: Sequence[OrgCompetingHypothesisSpec],
-        branches: Sequence[OrgHypothesisBranchSpec],
-        *,
-        policy: OrgHypothesisMatrixPolicySpec | None = None,
+    @staticmethod
+    def _decode_hypothesis_branch_matrix_payload(
+        payload: Mapping[str, Any],
     ) -> OrgHypothesisBranchMatrixResult:
-        """Runs Scheme Prepared-Session ASCENT competing-hypotheses branch matrix (Slice 77)."""
-        req: dict[str, Any] = {
-            "command": "evaluate-hypothesis-branches",
-            "evidence_nodes": [n.to_wire_dict() for n in evidence_nodes],
-            "hypotheses": [h.to_wire_dict() for h in hypotheses],
-            "branches": [b.to_wire_dict() for b in branches],
-        }
-        if policy is not None:
-            req["policy"] = policy.to_wire_dict()
-        exit_code, payload = self._invoke_rpc(req)
-        ok = validate_host_wire_response(exit_code, payload)
-        if not ok:
-            raise GraphEngineError(
-                f"org-context-hypothesis-matrix-rejected:{payload.get('error', 'unknown')}"
-            )
         for forbidden_flag in (
             "evidence_authenticated",
             "attribution_established",
@@ -2204,6 +2333,147 @@ class OrgWorkspaceClient:
             omitted_hypothesis_ids=_str_tuple(payload.get("omitted_hypothesis_ids")),
             favored_path_collapsed=False,
             missing_claim_likelihood_inferred=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def evaluate_hypothesis_branches(
+        self,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+    ) -> OrgHypothesisBranchMatrixResult:
+        """Runs Scheme Prepared-Session ASCENT competing-hypotheses branch matrix (Slice 77)."""
+        req: dict[str, Any] = {
+            "command": "evaluate-hypothesis-branches",
+            "evidence_nodes": [n.to_wire_dict() for n in evidence_nodes],
+            "hypotheses": [h.to_wire_dict() for h in hypotheses],
+            "branches": [b.to_wire_dict() for b in branches],
+        }
+        if policy is not None:
+            req["policy"] = policy.to_wire_dict()
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-hypothesis-matrix-rejected:{payload.get('error', 'unknown')}"
+            )
+        return self._decode_hypothesis_branch_matrix_payload(payload)
+
+    def workspace_evaluate_hypotheses(
+        self,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+    ) -> OrgJournalProjectedHypothesisResult:
+        """Projects durable SQLite WAL mutations onto evidence lineage and ranks read-only discriminators (Slice 78)."""
+        req: dict[str, Any] = {
+            "command": "workspace-evaluate-hypotheses",
+            "entry_path": entry_rel_path,
+            "journal_db": str(journal_db),
+            "query_valid_time": int(query_valid_time),
+            "query_knowledge_time": int(query_knowledge_time),
+            "query_clock_domain": query_clock_domain,
+            "evidence_nodes": [n.to_wire_dict() for n in evidence_nodes],
+            "hypotheses": [h.to_wire_dict() for h in hypotheses],
+            "branches": [b.to_wire_dict() for b in branches],
+            "evidence_seals": [s.to_wire_dict() for s in evidence_seals],
+        }
+        if policy is not None:
+            req["policy"] = policy.to_wire_dict()
+        if branch_costs is not None:
+            req["branch_costs"] = {str(k): int(v) for k, v in branch_costs.items()}
+        if extra_mutations:
+            req["extra_mutations"] = [m.to_wire_dict() for m in extra_mutations]
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-workspace-hypotheses-rejected:{payload.get('error', 'unknown')}"
+            )
+        for forbidden_flag in (
+            "destructive_ranked",
+            "favored_path_collapsed",
+            "missing_claim_likelihood_inferred",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-workspace-hypothesis-invariant-violation:{forbidden_flag}"
+                )
+
+        def _str_tuple(raw: Any) -> tuple[str, ...]:
+            return tuple(str(x) for x in raw) if isinstance(raw, list) else ()
+
+        raw_matrix = payload.get("matrix")
+        if not isinstance(raw_matrix, Mapping):
+            raise GraphEngineError("wire-workspace-hypothesis-missing-matrix")
+        matrix = self._decode_hypothesis_branch_matrix_payload(raw_matrix)
+
+        rdisc_list: list[OrgReadDiscriminatorCandidate] = []
+        for item in payload.get("read_discriminators", ()):
+            if not isinstance(item, Mapping):
+                continue
+            if str(item.get("branch_kind", "")) != "read-discriminator":
+                raise GraphEngineError("wire-workspace-hypothesis-destructive-ranked")
+            if bool(item.get("action_authorized", False)) or bool(
+                item.get("tool_execution_granted", False)
+            ):
+                raise GraphEngineError("wire-workspace-hypothesis-candidate-authority-leak")
+            rdisc_list.append(
+                OrgReadDiscriminatorCandidate(
+                    branch_id=str(item["branch_id"]),
+                    question=str(item["question"]),
+                    proposer=str(item["proposer"]),
+                    branch_kind="read-discriminator",
+                    observation_cost=int(item["observation_cost"]),
+                    discriminating_pairs=_str_tuple(item.get("discriminating_pairs")),
+                    discriminating_pair_count=int(item["discriminating_pair_count"]),
+                    evaluated_hypothesis_count=int(item["evaluated_hypothesis_count"]),
+                    stale_lineage_refs=_str_tuple(item.get("stale_lineage_refs")),
+                    lineage_blocked=False,
+                    safe_for_all_surviving=True,
+                    evidence_authenticated=False,
+                    attribution_established=False,
+                    tool_execution_granted=False,
+                    action_authorized=False,
+                )
+            )
+        return OrgJournalProjectedHypothesisResult(
+            semantic_digest=str(payload["semantic_digest"]),
+            query_valid_time=int(payload["query_valid_time"]),
+            query_knowledge_time=int(payload["query_knowledge_time"]),
+            query_clock_domain=str(payload["query_clock_domain"]),
+            journal_mutation_count=int(payload["journal_mutation_count"]),
+            reopened_evidence_ids=_str_tuple(payload.get("reopened_evidence_ids")),
+            invalidating_mutation_ids=_str_tuple(payload.get("invalidating_mutation_ids")),
+            cone_uncertain_evidence_ids=_str_tuple(
+                payload.get("cone_uncertain_evidence_ids")
+            ),
+            matrix=matrix,
+            read_discriminators=tuple(rdisc_list),
+            favored_path_collapsed=False,
+            missing_claim_likelihood_inferred=False,
+            destructive_ranked=False,
             evidence_authenticated=False,
             attribution_established=False,
             tool_execution_granted=False,
@@ -3181,4 +3451,34 @@ class GraphOrgWorkspace:
             hypotheses,
             branches,
             policy=policy,
+        )
+
+    def workspace_evaluate_hypotheses(
+        self,
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        journal_db: str | Path | None = None,
+    ) -> OrgJournalProjectedHypothesisResult:
+        return self._driver.handle.client.workspace_evaluate_hypotheses(
+            self._driver.entry_rel_path,
+            self._driver.handle._require_db(journal_db),
+            evidence_nodes,
+            hypotheses,
+            branches,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            evidence_seals=evidence_seals,
+            policy=policy,
+            branch_costs=branch_costs,
+            extra_mutations=extra_mutations,
         )

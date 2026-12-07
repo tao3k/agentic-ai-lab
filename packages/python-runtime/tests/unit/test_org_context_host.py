@@ -13,10 +13,12 @@ import pytest
 
 from agentic_ai_lab_runtime.graph_engine import (
     GraphEngineError,
+    OrgBitemporalMutation,
     OrgBoundWorkspaceHandle,
     OrgCacheStats,
     OrgCompetingHypothesisSpec,
     OrgEditOpSpec,
+    OrgEvidenceBitemporalSealSpec,
     OrgEvidenceChainEntrySpec,
     OrgEvidenceFrontierPolicySpec,
     OrgEvidenceLineageNodeSpec,
@@ -25,6 +27,8 @@ from agentic_ai_lab_runtime.graph_engine import (
     OrgFleetProposalSpec,
     OrgHypothesisBranchSpec,
     OrgHypothesisMatrixPolicySpec,
+    OrgJournalProjectedHypothesisResult,
+    OrgReadDiscriminatorCandidate,
     OrgWorkspaceClient,
     validate_host_wire_response,
     validate_rpc_frame,
@@ -1631,6 +1635,228 @@ def test_stage18_competing_hypotheses_branch_matrix_and_lineage_invalidation(
                 _hyps(),
                 branches,
                 policy=OrgHypothesisMatrixPolicySpec(max_branches=1, claims_exhaustive=True),
+            )
+
+
+def test_stage19_journal_projected_hypothesis_closure_and_discriminators(
+    tmp_path: Path,
+) -> None:
+    """Stage 19 / Lean 4 Slice 78:
+    WAL bitemporal mutations automatically project onto evidence lineage,
+    transitively invalidate dependent hypotheses while preserving disjoint
+    lineages, block destructive remediation, and rank only clean read-only
+    discriminators with heuristic invariance and zero authority."""
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    db = tmp_path / "journal.db"
+
+    nodes = [
+        OrgEvidenceLineageNodeSpec("ev-root", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(
+            "ev-mid", premise_ids=("ev-root",), strong=True, fresh=True
+        ),
+        OrgEvidenceLineageNodeSpec("ev-indep-b", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec("ev-indep-c", strong=True, fresh=True),
+    ]
+    seals = [
+        OrgEvidenceBitemporalSealSpec(
+            "ev-root",
+            subject_identity="subj:kms-audit",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            "ev-mid",
+            subject_identity="subj:mid",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            "ev-indep-b",
+            subject_identity="subj:netflow",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            "ev-indep-c",
+            subject_identity="subj:dns",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+    ]
+
+    def _hyps(miss_a: int = 1, fit_a: int = 90) -> list[OrgCompetingHypothesisSpec]:
+        return [
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="H1-key-leak",
+                claim="Stolen credential used from relay",
+                supporting_evidence_ids=("ev-mid",),
+                open_questions=("q:kms-signer",),
+                missing_claim_count=miss_a,
+                model_fit_score=fit_a,
+            ),
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="H2-canary",
+                claim="Scheduled canary probe",
+                supporting_evidence_ids=("ev-indep-b",),
+                open_questions=("q:canary-window",),
+                missing_claim_count=5,
+                model_fit_score=10,
+            ),
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="H3-proxy",
+                claim="Reverse proxy header drift",
+                supporting_evidence_ids=("ev-indep-c",),
+                open_questions=("q:proxy-config",),
+                missing_claim_count=2,
+                model_fit_score=40,
+            ),
+        ]
+
+    branches = [
+        OrgHypothesisBranchSpec(
+            branch_id="B1-deep-trace",
+            question="Inspect read-only gateway trace",
+            branch_kind="read-discriminator",
+            evidence_refs=("ev-indep-b",),
+            predicted_observations={
+                "H1-key-leak": "relay-asn",
+                "H2-canary": "canary-asn",
+                "H3-proxy": "local-proxy",
+            },
+            cell_impacts={
+                "H1-key-leak": "benign-observation",
+                "H2-canary": "benign-observation",
+                "H3-proxy": "benign-observation",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="B2-cheap-canary",
+            question="Inspect canary schedule ledger",
+            branch_kind="read-discriminator",
+            evidence_refs=("ev-indep-b",),
+            predicted_observations={
+                "H1-key-leak": "no-canary",
+                "H2-canary": "canary-hit",
+                "H3-proxy": "no-canary",
+            },
+            cell_impacts={
+                "H1-key-leak": "benign-observation",
+                "H2-canary": "benign-observation",
+                "H3-proxy": "benign-observation",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="B3-destroy-pool",
+            question="Revoke production session pool",
+            branch_kind="destructive-remediation",
+            evidence_refs=("ev-indep-b",),
+            predicted_observations={
+                "H1-key-leak": "halted",
+                "H2-canary": "outage",
+                "H3-proxy": "503",
+            },
+            cell_impacts={
+                "H1-key-leak": "benign-observation",
+                "H2-canary": "benign-observation",
+                "H3-proxy": "benign-observation",
+            },
+        ),
+    ]
+    costs = {"B1-deep-trace": 10, "B2-cheap-canary": 2, "B3-destroy-pool": 0}
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        gw = client.for_workspace(ws, db).graph_workspace("delivery.org")
+
+        # 1. Clean WAL: ranks ONLY read discriminators by pair-count desc, never destructive
+        clean1 = gw.workspace_evaluate_hypotheses(
+            nodes,
+            _hyps(miss_a=1, fit_a=90),
+            branches,
+            query_valid_time=200,
+            query_knowledge_time=200,
+            evidence_seals=seals,
+            policy=OrgHypothesisMatrixPolicySpec(max_branches=8, claims_exhaustive=True),
+            branch_costs=costs,
+        )
+        clean2 = gw.workspace_evaluate_hypotheses(
+            nodes,
+            _hyps(miss_a=99, fit_a=0),
+            branches,
+            query_valid_time=200,
+            query_knowledge_time=200,
+            evidence_seals=seals,
+            policy=OrgHypothesisMatrixPolicySpec(max_branches=8, claims_exhaustive=True),
+            branch_costs=costs,
+        )
+        assert isinstance(clean1, OrgJournalProjectedHypothesisResult)
+        assert clean1.semantic_digest == clean2.semantic_digest
+        assert clean1.reopened_evidence_ids == ()
+        assert clean1.invalidating_mutation_ids == ()
+        assert [c.branch_id for c in clean1.read_discriminators] == [
+            "B1-deep-trace",
+            "B2-cheap-canary",
+        ]
+        assert all(
+            isinstance(c, OrgReadDiscriminatorCandidate)
+            and c.branch_kind == "read-discriminator"
+            and c.action_authorized is False
+            for c in clean1.read_discriminators
+        )
+        assert clean1.destructive_ranked is False
+        assert clean1.favored_path_collapsed is False
+        assert clean1.missing_claim_likelihood_inferred is False
+        assert clean1.evidence_authenticated is False
+        assert clean1.attribution_established is False
+        assert clean1.tool_execution_granted is False
+        assert clean1.action_authorized is False
+        assert clean1.runtime_executed is False
+
+        # 2. Record durable bitemporal WAL mutation on upstream subj:kms-audit at (150, 160)
+        gw.record_mutation(
+            OrgBitemporalMutation(
+                id="mut:kms-audit-retracted",
+                subject="subj:kms-audit",
+                valid_time=150,
+                knowledge_time=160,
+            )
+        )
+
+        # 3. Re-evaluate from durable WAL -> ev-root reopened -> ev-mid & H1 invalidated;
+        #    disjoint H2 & H3 survive; destructive remediation blocked fail-closed!
+        dirty = gw.workspace_evaluate_hypotheses(
+            nodes,
+            _hyps(),
+            branches,
+            query_valid_time=200,
+            query_knowledge_time=200,
+            evidence_seals=seals,
+            policy=OrgHypothesisMatrixPolicySpec(max_branches=8, claims_exhaustive=True),
+            branch_costs=costs,
+        )
+        assert dirty.journal_mutation_count == 1
+        assert dirty.reopened_evidence_ids == ("ev-root",)
+        assert dirty.invalidating_mutation_ids == ("mut:kms-audit-retracted",)
+        assert dirty.matrix.invalidated_evidence_ids == ("ev-mid", "ev-root")
+        assert dirty.matrix.lineage_invalidated_hypothesis_ids == ("H1-key-leak",)
+        assert dirty.matrix.surviving_hypothesis_ids == ("H2-canary", "H3-proxy")
+        assert dirty.read_discriminators == ()
+        v_dirty = {v.branch_id: v for v in dirty.matrix.branch_verdicts}
+        assert v_dirty["B3-destroy-pool"].lineage_blocked is True
+        assert v_dirty["B3-destroy-pool"].destructive_admissible is False
+
+        # 4. Fail-closed on negative branch_costs
+        with pytest.raises(
+            GraphEngineError, match="org-context-workspace-hypotheses-rejected"
+        ):
+            gw.workspace_evaluate_hypotheses(
+                nodes,
+                _hyps(),
+                branches,
+                query_valid_time=200,
+                query_knowledge_time=200,
+                evidence_seals=seals,
+                branch_costs={"B1-deep-trace": -1},
             )
 
 
