@@ -712,7 +712,13 @@
         (cons "workspace-verify-audit-certificate-crl"
               WorkspaceVerifyAuditCertificateCrlRpc.)
         (cons "workspace-evaluate-federated-portfolio-crl"
-              WorkspaceEvaluateFederatedPortfolioCrlRpc.)))
+              WorkspaceEvaluateFederatedPortfolioCrlRpc.)
+        (cons "workspace-append-crl-snapshot"
+              WorkspaceAppendCrlSnapshotRpc.)
+        (cons "workspace-verify-audit-certificate-crl-chain"
+              WorkspaceVerifyAuditCertificateCrlChainRpc.)
+        (cons "workspace-evaluate-federated-portfolio-crl-chain"
+              WorkspaceEvaluateFederatedPortfolioCrlChainRpc.)))
 
 (def +workspace-handover-rpc-commands+
   (map car +workspace-handover-rpc-handlers+))

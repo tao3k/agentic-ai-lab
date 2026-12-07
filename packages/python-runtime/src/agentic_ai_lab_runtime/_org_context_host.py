@@ -2509,6 +2509,162 @@ class OrgRevocationAwareFederatedPortfolioReport:
     runtime_executed: Literal[False] = False
 
 
+@dataclass(frozen=True, slots=True)
+class OrgCrlSnapshotEntrySpec:
+    """One content-addressed CRL snapshot entry in a monotonic CRL chain (Slice 91)."""
+
+    snapshot_id: str
+    policy: OrgAuditRevocationPolicySpec | Mapping[str, Any]
+    published_at: int = 0
+    crl_seq_index: int = 0
+    prev_snapshot_digest: str | None = None
+    snapshot_digest: str | None = None
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        pol_wire = (
+            self.policy.to_wire_dict()
+            if isinstance(self.policy, OrgAuditRevocationPolicySpec)
+            else dict(self.policy)
+        )
+        out: dict[str, Any] = {
+            "snapshot_id": self.snapshot_id,
+            "crl_seq_index": self.crl_seq_index,
+            "prev_snapshot_digest": self.prev_snapshot_digest,
+            "published_at": self.published_at,
+            "policy": pol_wire,
+        }
+        if self.snapshot_digest is not None:
+            out["snapshot_digest"] = self.snapshot_digest
+        return out
+
+
+@dataclass(frozen=True, slots=True)
+class OrgCrlIssuerAttestationSpec:
+    """Signed attestation by an independent CRL issuer endorsing a CRL head digest (Slice 91)."""
+
+    attestation_id: str
+    issuer_id: str
+    issuer_role: Literal["model-proposal", "operator-draft", "observed-fact", "signed-attestation"]
+    signed_snapshot_digest: str
+    clock_domain: str = "org.bitemporal.epoch-sec.v1"
+    signed_at: int = 0
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "attestation_id": self.attestation_id,
+            "issuer_id": self.issuer_id,
+            "issuer_role": self.issuer_role,
+            "signed_snapshot_digest": self.signed_snapshot_digest,
+            "clock_domain": self.clock_domain,
+            "signed_at": self.signed_at,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgCrlFreshnessPolicySpec:
+    """Anti-rollback & bounded freshness policy enforced offline by the verifier (Slice 91)."""
+
+    verifier_now: int
+    max_crl_age: int
+    target_clock_domain: str = "org.bitemporal.epoch-sec.v1"
+    min_crl_seq_index: int = 0
+    required_issuer_quorum: int = 1
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "target_clock_domain": self.target_clock_domain,
+            "verifier_now": self.verifier_now,
+            "max_crl_age": self.max_crl_age,
+            "min_crl_seq_index": self.min_crl_seq_index,
+            "required_issuer_quorum": self.required_issuer_quorum,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgCrlSnapshotChainAppendResult:
+    """Result of zero-WAL pure canonical CRL snapshot chain append (Slice 91)."""
+
+    offline_zero_wal: Literal[True]
+    crl_snapshot_chain: tuple[dict[str, Any], ...]
+    head_snapshot_id: str
+    head_crl_seq_index: int
+    head_snapshot_digest: str
+    chain_length: int
+    crl_chain_valid: bool
+    wal_mutated: Literal[False] = False
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgFreshnessVerifiedCertificateReport:
+    """Zero-WAL offline CRL-chain + freshness-fenced certificate verification report (Slice 91)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    offline_zero_wal: Literal[True]
+    status: Literal["valid-fresh-unrevoked", "rejected-by-crl-chain-or-freshness"]
+    violations: tuple[str, ...]
+    certificate_id: str
+    workspace_id: str
+    target_clock_domain: str
+    head_snapshot_id: str | None
+    head_crl_seq_index: int | None
+    head_published_at: int | None
+    crl_age: int | None
+    crl_chain_valid: bool
+    issuer_quorum_reached: bool
+    distinct_valid_issuers: tuple[str, ...]
+    distinct_valid_issuer_count: int
+    crl_report_status: Literal["valid-unrevoked", "revoked-or-invalid"] | None
+    crl_report: OrgRevocationAwareCertificateReport | None
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgFreshnessVerifiedFederatedPortfolioReport:
+    """Zero-WAL offline CRL-chain + freshness-fenced federated portfolio report (Slice 91)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    offline_zero_wal: Literal[True]
+    status: Literal[
+        "all-certificates-fresh-valid-unrevoked",
+        "portfolio-rejected-by-crl-chain-or-freshness",
+    ]
+    violations: tuple[str, ...]
+    target_clock_domain: str
+    head_snapshot_id: str | None
+    head_crl_seq_index: int | None
+    head_published_at: int | None
+    crl_age: int | None
+    crl_chain_valid: bool
+    issuer_quorum_reached: bool
+    distinct_valid_issuers: tuple[str, ...]
+    distinct_valid_issuer_count: int
+    verified_unrevoked_count: int
+    revoked_or_invalid_count: int
+    portfolio_status: Literal["all-certificates-valid-unrevoked", "portfolio-rejected-by-crl"] | None
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
 def _validate_drill_downs(
     drill_downs: Mapping[str, int] | None,
 ) -> dict[str, int]:
@@ -6708,6 +6864,275 @@ class OrgWorkspaceClient:
             runtime_executed=False,
         )
 
+    def workspace_append_crl_snapshot(
+        self,
+        snapshot_id: str,
+        published_at: int,
+        policy: OrgAuditRevocationPolicySpec | Mapping[str, Any],
+        *,
+        prev_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]] = (),
+    ) -> OrgCrlSnapshotChainAppendResult:
+        """100% zero-WAL canonical hash-chained CRL snapshot appender (Slice 91)."""
+        pol_wire = (
+            policy.to_wire_dict()
+            if isinstance(policy, OrgAuditRevocationPolicySpec)
+            else dict(policy)
+        )
+        req: dict[str, Any] = {
+            "command": "workspace-append-crl-snapshot",
+            "prev_chain": [
+                s.to_wire_dict() if isinstance(s, OrgCrlSnapshotEntrySpec) else dict(s)
+                for s in prev_chain
+            ],
+            "snapshot_id": snapshot_id,
+            "published_at": int(published_at),
+            "policy": pol_wire,
+        }
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-append-crl-snapshot-rejected:{payload.get('error', 'unknown')}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-append-crl-snapshot-wal-mutation-violation")
+        if not bool(payload.get("offline_zero_wal", False)):
+            raise GraphEngineError("wire-append-crl-snapshot-not-zero-wal")
+        for forbidden_flag in (
+            "action_authorized",
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-append-crl-snapshot-invariant-violation:{forbidden_flag}"
+                )
+        raw_chain = payload.get("crl_snapshot_chain")
+        if not isinstance(raw_chain, list):
+            raise GraphEngineError("wire-append-crl-snapshot-invalid-chain")
+        return OrgCrlSnapshotChainAppendResult(
+            offline_zero_wal=True,
+            crl_snapshot_chain=tuple(dict(item) for item in raw_chain),
+            head_snapshot_id=str(payload["head_snapshot_id"]),
+            head_crl_seq_index=int(payload["head_crl_seq_index"]),
+            head_snapshot_digest=str(payload["head_snapshot_digest"]),
+            chain_length=int(payload["chain_length"]),
+            crl_chain_valid=bool(payload["crl_chain_valid"]),
+            wal_mutated=False,
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_verify_audit_certificate_crl_chain(
+        self,
+        freshness_policy: OrgCrlFreshnessPolicySpec | Mapping[str, Any],
+        crl_snapshot_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificate: OrgAuditQuorumCertificate | Mapping[str, Any],
+    ) -> OrgFreshnessVerifiedCertificateReport:
+        """100% zero-WAL offline CRL snapshot chain + freshness-fenced certificate verifier (Slice 91)."""
+        fp_wire = (
+            freshness_policy.to_wire_dict()
+            if isinstance(freshness_policy, OrgCrlFreshnessPolicySpec)
+            else dict(freshness_policy)
+        )
+        cert_wire = (
+            certificate.to_wire_dict()
+            if isinstance(certificate, OrgAuditQuorumCertificate)
+            else dict(certificate)
+        )
+        req: dict[str, Any] = {
+            "command": "workspace-verify-audit-certificate-crl-chain",
+            "freshness_policy": fp_wire,
+            "crl_snapshot_chain": [
+                s.to_wire_dict() if isinstance(s, OrgCrlSnapshotEntrySpec) else dict(s)
+                for s in crl_snapshot_chain
+            ],
+            "issuer_attestations": [
+                a.to_wire_dict() if isinstance(a, OrgCrlIssuerAttestationSpec) else dict(a)
+                for a in issuer_attestations
+            ],
+            "certificate": cert_wire,
+        }
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-verify-audit-certificate-crl-chain-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-crl-chain-cert-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-crl-chain-cert-wal-mutation-violation")
+        if not bool(payload.get("offline_zero_wal", False)):
+            raise GraphEngineError("wire-crl-chain-cert-not-zero-wal")
+        for forbidden_flag in (
+            "favored_path_collapsed",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "destructive_auto_authorized",
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-crl-chain-cert-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in ("valid-fresh-unrevoked", "rejected-by-crl-chain-or-freshness"):
+            raise GraphEngineError(f"wire-crl-chain-cert-invalid-status:{status_str!r}")
+        raw_sub = payload.get("crl_report")
+        sub_report = (
+            self._decode_revocation_aware_certificate_report(raw_sub)
+            if isinstance(raw_sub, Mapping)
+            else None
+        )
+        raw_sub_status = payload.get("crl_report_status")
+        sub_status = str(raw_sub_status) if isinstance(raw_sub_status, str) else None
+        raw_head_id = payload.get("head_snapshot_id")
+        raw_head_seq = payload.get("head_crl_seq_index")
+        raw_head_pub = payload.get("head_published_at")
+        raw_age = payload.get("crl_age")
+        return OrgFreshnessVerifiedCertificateReport(
+            scope="hypothetical",
+            wal_mutated=False,
+            offline_zero_wal=True,
+            status=status_str,  # type: ignore[arg-type]
+            violations=tuple(str(x) for x in (payload.get("violations") or ())),
+            certificate_id=str(payload["certificate_id"]),
+            workspace_id=str(payload["workspace_id"]),
+            target_clock_domain=str(payload["target_clock_domain"]),
+            head_snapshot_id=str(raw_head_id) if isinstance(raw_head_id, str) else None,
+            head_crl_seq_index=int(raw_head_seq) if isinstance(raw_head_seq, int) and not isinstance(raw_head_seq, bool) else None,
+            head_published_at=int(raw_head_pub) if isinstance(raw_head_pub, int) and not isinstance(raw_head_pub, bool) else None,
+            crl_age=int(raw_age) if isinstance(raw_age, int) and not isinstance(raw_age, bool) else None,
+            crl_chain_valid=bool(payload["crl_chain_valid"]),
+            issuer_quorum_reached=bool(payload["issuer_quorum_reached"]),
+            distinct_valid_issuers=tuple(
+                str(x) for x in (payload.get("distinct_valid_issuers") or ())
+            ),
+            distinct_valid_issuer_count=int(payload["distinct_valid_issuer_count"]),
+            crl_report_status=sub_status,  # type: ignore[arg-type]
+            crl_report=sub_report,
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_evaluate_federated_portfolio_crl_chain(
+        self,
+        freshness_policy: OrgCrlFreshnessPolicySpec | Mapping[str, Any],
+        crl_snapshot_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificates: Sequence[OrgAuditQuorumCertificate | Mapping[str, Any]],
+    ) -> OrgFreshnessVerifiedFederatedPortfolioReport:
+        """100% zero-WAL offline CRL snapshot chain + freshness-fenced federated portfolio verifier (Slice 91)."""
+        fp_wire = (
+            freshness_policy.to_wire_dict()
+            if isinstance(freshness_policy, OrgCrlFreshnessPolicySpec)
+            else dict(freshness_policy)
+        )
+        req: dict[str, Any] = {
+            "command": "workspace-evaluate-federated-portfolio-crl-chain",
+            "freshness_policy": fp_wire,
+            "crl_snapshot_chain": [
+                s.to_wire_dict() if isinstance(s, OrgCrlSnapshotEntrySpec) else dict(s)
+                for s in crl_snapshot_chain
+            ],
+            "issuer_attestations": [
+                a.to_wire_dict() if isinstance(a, OrgCrlIssuerAttestationSpec) else dict(a)
+                for a in issuer_attestations
+            ],
+            "certificates": [
+                c.to_wire_dict() if isinstance(c, OrgAuditQuorumCertificate) else dict(c)
+                for c in certificates
+            ],
+        }
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-federated-portfolio-crl-chain-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-crl-chain-portfolio-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-crl-chain-portfolio-wal-mutation-violation")
+        if not bool(payload.get("offline_zero_wal", False)):
+            raise GraphEngineError("wire-crl-chain-portfolio-not-zero-wal")
+        for forbidden_flag in (
+            "favored_path_collapsed",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "destructive_auto_authorized",
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-crl-chain-portfolio-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in (
+            "all-certificates-fresh-valid-unrevoked",
+            "portfolio-rejected-by-crl-chain-or-freshness",
+        ):
+            raise GraphEngineError(f"wire-crl-chain-portfolio-invalid-status:{status_str!r}")
+        raw_p_status = payload.get("portfolio_status")
+        p_status = str(raw_p_status) if isinstance(raw_p_status, str) else None
+        raw_head_id = payload.get("head_snapshot_id")
+        raw_head_seq = payload.get("head_crl_seq_index")
+        raw_head_pub = payload.get("head_published_at")
+        raw_age = payload.get("crl_age")
+        return OrgFreshnessVerifiedFederatedPortfolioReport(
+            scope="hypothetical",
+            wal_mutated=False,
+            offline_zero_wal=True,
+            status=status_str,  # type: ignore[arg-type]
+            violations=tuple(str(x) for x in (payload.get("violations") or ())),
+            target_clock_domain=str(payload["target_clock_domain"]),
+            head_snapshot_id=str(raw_head_id) if isinstance(raw_head_id, str) else None,
+            head_crl_seq_index=int(raw_head_seq) if isinstance(raw_head_seq, int) and not isinstance(raw_head_seq, bool) else None,
+            head_published_at=int(raw_head_pub) if isinstance(raw_head_pub, int) and not isinstance(raw_head_pub, bool) else None,
+            crl_age=int(raw_age) if isinstance(raw_age, int) and not isinstance(raw_age, bool) else None,
+            crl_chain_valid=bool(payload["crl_chain_valid"]),
+            issuer_quorum_reached=bool(payload["issuer_quorum_reached"]),
+            distinct_valid_issuers=tuple(
+                str(x) for x in (payload.get("distinct_valid_issuers") or ())
+            ),
+            distinct_valid_issuer_count=int(payload["distinct_valid_issuer_count"]),
+            verified_unrevoked_count=int(payload["verified_unrevoked_count"]),
+            revoked_or_invalid_count=int(payload["revoked_or_invalid_count"]),
+            portfolio_status=p_status,  # type: ignore[arg-type]
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
     def sweep_upstream_invalidation(
         self,
         workspace_root: str | Path,
@@ -7745,6 +8170,40 @@ class OrgBoundWorkspaceHandle:
             revocation_policy,
             certificates,
             expected_clock_domain=expected_clock_domain,
+        )
+
+    def append_crl_snapshot(
+        self,
+        snapshot_id: str,
+        published_at: int,
+        policy: OrgAuditRevocationPolicySpec | Mapping[str, Any],
+        *,
+        prev_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]] = (),
+    ) -> OrgCrlSnapshotChainAppendResult:
+        return self.client.workspace_append_crl_snapshot(
+            snapshot_id, published_at, policy, prev_chain=prev_chain
+        )
+
+    def verify_audit_certificate_crl_chain(
+        self,
+        freshness_policy: OrgCrlFreshnessPolicySpec | Mapping[str, Any],
+        crl_snapshot_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificate: OrgAuditQuorumCertificate | Mapping[str, Any],
+    ) -> OrgFreshnessVerifiedCertificateReport:
+        return self.client.workspace_verify_audit_certificate_crl_chain(
+            freshness_policy, crl_snapshot_chain, issuer_attestations, certificate
+        )
+
+    def evaluate_federated_portfolio_crl_chain(
+        self,
+        freshness_policy: OrgCrlFreshnessPolicySpec | Mapping[str, Any],
+        crl_snapshot_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificates: Sequence[OrgAuditQuorumCertificate | Mapping[str, Any]],
+    ) -> OrgFreshnessVerifiedFederatedPortfolioReport:
+        return self.client.workspace_evaluate_federated_portfolio_crl_chain(
+            freshness_policy, crl_snapshot_chain, issuer_attestations, certificates
         )
 
     def verify_post_execution(
@@ -9014,6 +9473,43 @@ class GraphOrgWorkspace:
             revocation_policy,
             certificates,
             expected_clock_domain=expected_clock_domain,
+        )
+
+    def append_crl_snapshot(
+        self,
+        snapshot_id: str,
+        published_at: int,
+        policy: OrgAuditRevocationPolicySpec | Mapping[str, Any],
+        *,
+        prev_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]] = (),
+    ) -> OrgCrlSnapshotChainAppendResult:
+        """100% zero-WAL canonical hash-chained CRL snapshot appender (Slice 91)."""
+        return self._driver.handle.append_crl_snapshot(
+            snapshot_id, published_at, policy, prev_chain=prev_chain
+        )
+
+    def verify_audit_certificate_crl_chain(
+        self,
+        freshness_policy: OrgCrlFreshnessPolicySpec | Mapping[str, Any],
+        crl_snapshot_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificate: OrgAuditQuorumCertificate | Mapping[str, Any],
+    ) -> OrgFreshnessVerifiedCertificateReport:
+        """100% zero-WAL offline CRL snapshot chain + freshness-fenced certificate verifier (Slice 91)."""
+        return self._driver.handle.verify_audit_certificate_crl_chain(
+            freshness_policy, crl_snapshot_chain, issuer_attestations, certificate
+        )
+
+    def evaluate_federated_portfolio_crl_chain(
+        self,
+        freshness_policy: OrgCrlFreshnessPolicySpec | Mapping[str, Any],
+        crl_snapshot_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificates: Sequence[OrgAuditQuorumCertificate | Mapping[str, Any]],
+    ) -> OrgFreshnessVerifiedFederatedPortfolioReport:
+        """100% zero-WAL offline CRL snapshot chain + freshness-fenced federated portfolio verifier (Slice 91)."""
+        return self._driver.handle.evaluate_federated_portfolio_crl_chain(
+            freshness_policy, crl_snapshot_chain, issuer_attestations, certificates
         )
 
     def verify_post_execution(

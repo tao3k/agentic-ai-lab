@@ -101,6 +101,8 @@
         federated-audit-portfolio-report->json-table
         revocation-aware-certificate-report->json-table
         revocation-aware-federated-portfolio-report->json-table
+        freshness-verified-certificate-report->json-table
+        freshness-verified-federated-portfolio-report->json-table
         decode-json-external-handoff-verdict
         decode-json-external-execution-receipt
         decode-json-ticket-revocation-request
@@ -111,6 +113,9 @@
         decode-json-auditor-key-epoch-entry
         decode-json-certificate-revocation-entry
         decode-json-audit-revocation-policy
+        decode-json-crl-snapshot-entry
+        decode-json-crl-issuer-attestation
+        decode-json-crl-freshness-policy
         workspace-build-handover-envelope-from-json
         workspace-evaluate-handover-approval-from-json
         workspace-redeem-handoff-receipt-from-json
@@ -127,6 +132,9 @@
         workspace-evaluate-federated-audit-portfolio-from-json
         workspace-verify-audit-certificate-crl-from-json
         workspace-evaluate-federated-portfolio-crl-from-json
+        workspace-append-crl-snapshot-from-json
+        workspace-verify-audit-certificate-crl-chain-from-json
+        workspace-evaluate-federated-portfolio-crl-chain-from-json
         dispatch-workspace-hypothesis-rpc-command
         org-workspace-host-command
         org-workspace-host-handle-json-request

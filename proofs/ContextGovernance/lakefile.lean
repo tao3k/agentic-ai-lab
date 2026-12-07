@@ -62,5 +62,6 @@ lean_lib ContextGovernanceChain where
     `«88-chained-audit-archive-seal-and-auditor-quorum-soundness»,
     `«89-portable-audit-quorum-certificate-and-federated-verification-soundness»,
     `«90-audit-certificate-crl-key-epoch-and-offline-revocation-soundness»,
+    `«91-signed-crl-snapshot-chain-and-freshness-monotonicity-soundness»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]

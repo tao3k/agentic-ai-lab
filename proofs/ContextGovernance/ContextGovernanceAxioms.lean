@@ -51,6 +51,7 @@ import «87-audit-archive-offline-verification-and-custody-diff-soundness»
 import «88-chained-audit-archive-seal-and-auditor-quorum-soundness»
 import «89-portable-audit-quorum-certificate-and-federated-verification-soundness»
 import «90-audit-certificate-crl-key-epoch-and-offline-revocation-soundness»
+import «91-signed-crl-snapshot-chain-and-freshness-monotonicity-soundness»
 import «47-end-to-end-context-governance-assurance-closure»
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -111,6 +112,7 @@ run_cmd do
     `ChainedAuditArchiveSealAndAuditorQuorum,
     `PortableAuditQuorumCertificateAndFederatedVerification,
     `AuditCertificateCrlKeyEpochAndOfflineRevocation,
+    `SignedCrlSnapshotChainAndFreshnessMonotonicity,
     `EndToEndContextGovernanceClosure
   ]
   let mut declCount : Nat := 0
