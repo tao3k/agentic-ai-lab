@@ -68,12 +68,14 @@ durable hosts or mutable singletons into pure core modules:
   [[file:../../../../modules/ai-agentic-context/org-contract/workspace-runtime.ss][org-contract/workspace-runtime.ss]].
 - *Pure Evidence-Chain Frontier & Competing-Hypotheses Matrix*:
   [[file:../../../../modules/evidence-assessment/evidence-chain-frontier.ss][evidence-chain-frontier.ss]],
+  [[file:../../../../modules/evidence-assessment/hypothesis-governance-base.ss][hypothesis-governance-base.ss]],
   [[file:../../../../modules/evidence-assessment/hypothesis-branch-matrix.ss][hypothesis-branch-matrix.ss]],
   [[file:../../../../modules/evidence-assessment/hypothesis-journal-projection.ss][hypothesis-journal-projection.ss]],
   [[file:../../../../modules/evidence-assessment/hypothesis-observation-reseal.ss][hypothesis-observation-reseal.ss]],
   [[file:../../../../modules/evidence-assessment/hypothesis-counterfactual-fork.ss][hypothesis-counterfactual-fork.ss]],
   [[file:../../../../modules/evidence-assessment/hypothesis-decision-tree.ss][hypothesis-decision-tree.ss]],
-  [[file:../../../../modules/evidence-assessment/hypothesis-tree-cursor.ss][hypothesis-tree-cursor.ss]].
+  [[file:../../../../modules/evidence-assessment/hypothesis-tree-cursor.ss][hypothesis-tree-cursor.ss]],
+  [[file:../../../../modules/evidence-assessment/hypothesis-handover-envelope.ss][hypothesis-handover-envelope.ss]].
 - *Pure GraphEngine & Org-Context Pipeline*:
   [[file:../../../../modules/graph-engine/ascent-reconciler.ss][ascent-reconciler.ss]],
   [[file:../../../../modules/graph-engine/org-temporal-gql-context.ss][org-temporal-gql-context.ss]],
@@ -87,17 +89,19 @@ durable hosts or mutable singletons into pure core modules:
   [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-evidence-rpc.ss][org-workspace-evidence-rpc.ss]],
   [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-observation-rpc.ss][org-workspace-observation-rpc.ss]],
   [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-hypothesis-rpc.ss][org-workspace-hypothesis-rpc.ss]],
+  [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-json-codec.ss][org-workspace-json-codec.ss]],
   [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-fork-rpc.ss][org-workspace-fork-rpc.ss]],
   [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-cursor-rpc.ss][org-workspace-cursor-rpc.ss]],
+  [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-handover-rpc.ss][org-workspace-handover-rpc.ss]],
   [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-host.ss][org-workspace-host.ss]],
   [[file:../../../../dev/durable/org-context-host.ss][dev/durable/org-context-host.ss]].
 - *Zero-=ctypes= Typed Python Client*:
   [[file:../../../../packages/python-runtime/src/agentic_ai_lab_runtime/_org_context_host.py][_org_context_host.py]],
   [[file:../../../../packages/python-runtime/src/agentic_ai_lab_runtime/graph_engine.py][graph_engine.py]].
 
-* Lean 4 formal proof slices (Slices 40–81)
+* Lean 4 formal proof slices (Slices 40–84)
 
-All 42 Lean 4 namespaces build together under
+All 45 Lean 4 namespaces build together under
 [[file:../../../../proofs/ContextGovernance/lakefile.lean][proofs/ContextGovernance/lakefile.lean]]
 and are checked axiom-clean by
 [[file:../../../../proofs/ContextGovernance/ContextGovernanceAxioms.lean][ContextGovernanceAxioms.lean]]:
@@ -123,7 +127,7 @@ and are checked axiom-clean by
   [[file:58-delegation-attenuation-and-cedar-toctou-fence.lean][58]],
   [[file:59-graph-engine-convergent-tree-and-apex-join.lean][59]],
   [[file:60-unified-cyclic-scc-and-durable-tree-recovery.lean][60]].
-- *Org-as-Context × GraphEngine × Frontier Progressive Disclosure (Slices 61–83)*:
+- *Org-as-Context × GraphEngine × Frontier Progressive Disclosure (Slices 61–84)*:
   [[file:61-org-context-obligation-fusion-and-authority-floor.lean][61: Obligation Fusion & Authority Floor]],
   [[file:62-org-import-dag-contract-closure-and-agent-mutation.lean][62: Import DAG & Contract Closure]],
   [[file:63-org-edit-writeback-and-discharge-backed-transitions.lean][63: Orgize Edit Writeback & Discharge Gating]],
@@ -146,7 +150,8 @@ and are checked axiom-clean by
   [[file:80-discriminator-observation-ingestion-reseal-and-convergence-soundness.lean][80: Read-Discriminator Observation Ingestion, Monotone Bitemporal Evidence Re-Seal & Convergence]],
   [[file:81-counterfactual-discriminator-fork-and-concurrent-observation-conflict-soundness.lean][81: Counterfactual Read-Discriminator What-If Fork Simulation & Multi-Investigator Concurrent Observation/Re-Seal Conflict Governance]],
   [[file:82-bounded-decision-tree-and-conflict-adjudication-soundness.lean][82: Bounded-Horizon Sequential Read-Discriminator Decision Tree & Trust-Floor Gated Multi-Investigator Conflict Adjudication Ceremony]],
-  [[file:83-decision-tree-cursor-advancement-and-bitemporal-replan-soundness.lean][83: Adaptive Multi-Step Decision Tree Cursor Advancement, Fail-Closed Bitemporal / Unexpected-Outcome / Conflict Re-Planning, & Non-Authoritative Convergence Soundness]].
+  [[file:83-decision-tree-cursor-advancement-and-bitemporal-replan-soundness.lean][83: Adaptive Multi-Step Decision Tree Cursor Advancement, Fail-Closed Bitemporal / Unexpected-Outcome / Conflict Re-Planning, & Non-Authoritative Convergence Soundness]],
+  [[file:84-converged-handover-envelope-and-approval-boundary-soundness.lean][84: Converged Investigation Handover Envelope & External Signed-Attestation / Cedar Approval Boundary Soundness]].
 - *Capstone closure*:
   [[file:47-end-to-end-context-governance-assurance-closure.lean][47: End-to-End Context Governance Closure]].
 
@@ -170,6 +175,7 @@ just test-file t/yanxu/modules/graph-engine/org-evidence-frontier-rpc-test.ss
 just test-file t/yanxu/modules/graph-engine/org-hypothesis-turn-packet-test.ss
 just test-file t/yanxu/modules/graph-engine/org-hypothesis-branch-rpc-test.ss
 just test-file t/yanxu/modules/graph-engine/org-hypothesis-cursor-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-handover-rpc-test.ss
 just test-file t/library/evidence-assessment/evidence-chain-frontier-test.ss
 just test-file t/library/evidence-assessment/hypothesis-branch-matrix-test.ss
 just test-file t/library/evidence-assessment/hypothesis-journal-projection-test.ss
@@ -177,6 +183,7 @@ just test-file t/library/evidence-assessment/hypothesis-observation-reseal-test.
 just test-file t/library/evidence-assessment/hypothesis-counterfactual-fork-test.ss
 just test-file t/library/evidence-assessment/hypothesis-decision-tree-test.ss
 just test-file t/library/evidence-assessment/hypothesis-tree-cursor-test.ss
+just test-file t/library/evidence-assessment/hypothesis-handover-envelope-test.ss
 
 # 4. Python zero-ctypes end-to-end warm/cold Org-Context host suite
 packages/python-runtime/.venv/bin/pytest -o addopts="" packages/python-runtime/tests/unit/test_org_context_host.py

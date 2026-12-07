@@ -44,7 +44,8 @@
         "org-workspace-observation-rpc.ss"
         "org-workspace-hypothesis-rpc.ss"
         "org-workspace-fork-rpc.ss"
-        "org-workspace-cursor-rpc.ss")
+        "org-workspace-cursor-rpc.ss"
+        "org-workspace-handover-rpc.ss")
 
 (export decode-json-trust-role
         decode-json-evidence-fact
@@ -810,6 +811,11 @@
           ((equal? cmd "workspace-advance-discriminator-tree")
            (let ((jtbl (dispatch-workspace-decision-tree-cursor-rpc
                         req session-cache: session-cache)))
+             (values #f (encode-rpc-frame req-id cmd 0 #t jtbl))))
+          ((member cmd '("workspace-build-handover-envelope"
+                         "workspace-evaluate-handover-approval"))
+           (let ((jtbl (dispatch-workspace-handover-rpc
+                        cmd req session-cache: session-cache)))
              (values #f (encode-rpc-frame req-id cmd 0 #t jtbl))))
           ((member cmd '("project-and-commit" "apply-edits" "claim" "handover" "fleet-rebase"))
            (let* ((ws (json-req-string req "workspace_root"))

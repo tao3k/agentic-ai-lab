@@ -13,8 +13,10 @@
         "org-workspace-evidence-rpc.ss"
         "org-workspace-observation-rpc.ss"
         "org-workspace-hypothesis-rpc.ss"
+        "org-workspace-json-codec.ss"
         "org-workspace-fork-rpc.ss"
         "org-workspace-cursor-rpc.ss"
+        "org-workspace-handover-rpc.ss"
         "org-workspace-rpc.ss")
 
 (export make-org-workspace-session-cache
@@ -61,6 +63,8 @@
         decode-json-observation-proposer-role
         decode-json-discriminator-observation
         decode-json-evidence-reseal
+        decode-json-proto-into
+        OrgWorkspaceReadOnlyRpcHandler.
         workspace-record-observation-from-json
         workspace-reseal-evidence-from-json
         concurrent-reconciliation-report->json-table
@@ -72,6 +76,10 @@
         workspace-plan-discriminator-tree-from-json
         decision-tree-cursor-result->json-table
         workspace-advance-discriminator-tree-from-json
+        handover-envelope->json-table
+        external-handoff-verdict->json-table
+        workspace-build-handover-envelope-from-json
+        workspace-evaluate-handover-approval-from-json
         dispatch-workspace-hypothesis-rpc-command
         org-workspace-host-command
         org-workspace-host-handle-json-request

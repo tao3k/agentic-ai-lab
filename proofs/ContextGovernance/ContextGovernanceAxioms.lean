@@ -44,6 +44,7 @@ import «80-discriminator-observation-ingestion-reseal-and-convergence-soundness
 import «81-counterfactual-discriminator-fork-and-concurrent-observation-conflict-soundness»
 import «82-bounded-decision-tree-and-conflict-adjudication-soundness»
 import «83-decision-tree-cursor-advancement-and-bitemporal-replan-soundness»
+import «84-converged-handover-envelope-and-approval-boundary-soundness»
 import «47-end-to-end-context-governance-assurance-closure»
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -97,6 +98,7 @@ run_cmd do
     `CounterfactualDiscriminatorForkAndConcurrentObservationConflict,
     `BoundedDecisionTreeAndConflictAdjudication,
     `DecisionTreeCursorAdvancementAndBitemporalReplan,
+    `ConvergedHandoverEnvelopeAndApprovalBoundary,
     `EndToEndContextGovernanceClosure
   ]
   let mut declCount : Nat := 0

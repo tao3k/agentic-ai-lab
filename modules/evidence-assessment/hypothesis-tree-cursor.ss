@@ -36,11 +36,9 @@
 ;;;      `runtime-executed?: #f`, `action-authorized?: #f`,
 ;;;      `destructive-auto-authorized?: #f`, `wal-mutated?: #f`).
 
-(import (only-in :clan/poo/object .def .o .ref .slot? object?)
-        (only-in :clan/poo/type Type. define-type)
-        (only-in :std/crypto/digest sha256)
-        (only-in :std/encoding/hex hex-encode)
-        (only-in :std/list/list delete-duplicates/hash every filter)
+(import (only-in :clan/poo/object .o .ref)
+        (only-in :std/list/list every filter)
+        "hypothesis-governance-base.ss"
         "hypothesis-branch-matrix.ss"
         "hypothesis-journal-projection.ss"
         "hypothesis-observation-reseal.ss"
@@ -62,147 +60,151 @@
 (def +decision-tree-replan-reasons+
   '(unresolved-conflict bitemporal-lineage-drift stale-plan-digest unexpected-outcome))
 
-(def (%text? x) => :boolean
-  (if (and (string? x) (> (string-length x) 0)) #t #f))
-
-(def (%slots? value (names : :list)) => :boolean
-  (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f))
-
-(def (%sorted-unique-strings (xs : :list)) => :list
-  (list-sort string<? (delete-duplicates/hash xs)))
-
-(def (%digest datum) => :string
-  (string-append
-   "sha256:"
-   (hex-encode
-    (sha256
-     (string->utf8
-      (call-with-output-string "" (lambda (port) (write datum port))))))))
+(def %sorted-unique-strings sorted-unique-strings)
+(def %digest canonical-sha256-digest)
 
 ;;; ---------------------------------------------------------------------------
-;;; 1. POO Prototypes & Types — Decision Tree Cursor
+;;; 1. Incrementally Inherited POO Prototypes & Types — Decision Tree Cursor
 ;;; ---------------------------------------------------------------------------
 
-(.def DecisionTreeCursorStep.
-  kind: 'agentic-ai-lab.evidence-assessment.decision-tree-cursor-step.v1
-  step-index: 0
-  branch-id: ""
-  observation-id: ""
-  observed-value: ""
-  matched-outcome: ""
-  remaining-depth-after: 0
-  remaining-surviving-count-after: 0)
+(def DecisionTreeCursorStep.
+  (.o (:: self NonAuthoritativeObject.)
+      kind: 'agentic-ai-lab.evidence-assessment.decision-tree-cursor-step.v1
+      step-index: 0
+      branch-id: ""
+      observation-id: ""
+      observed-value: ""
+      matched-outcome: ""
+      remaining-depth-after: 0
+      remaining-surviving-count-after: 0
+      json-alist:
+      (list (cons "step_index" (.ref self 'step-index))
+            (cons "branch_id" (.ref self 'branch-id))
+            (cons "observation_id" (.ref self 'observation-id))
+            (cons "observed_value" (.ref self 'observed-value))
+            (cons "matched_outcome" (.ref self 'matched-outcome))
+            (cons "remaining_depth_after" (.ref self 'remaining-depth-after))
+            (cons "remaining_surviving_count_after"
+                  (.ref self 'remaining-surviving-count-after)))))
 
-(define-type (DecisionTreeCursorStepType @ Type.)
-  .element?:
-  (lambda (v)
-    (and (%slots? v '(kind step-index branch-id observation-id observed-value
-                           matched-outcome remaining-depth-after
-                           remaining-surviving-count-after))
-         (eq? (.ref v 'kind)
-              'agentic-ai-lab.evidence-assessment.decision-tree-cursor-step.v1)
-         (fixnum? (.ref v 'step-index))
-         (fx>= (.ref v 'step-index) 0)
-         (%text? (.ref v 'branch-id))
-         (%text? (.ref v 'observation-id))
-         (%text? (.ref v 'observed-value))
-         (equal? (.ref v 'observed-value) (.ref v 'matched-outcome))
-         (fixnum? (.ref v 'remaining-depth-after))
-         (fx>= (.ref v 'remaining-depth-after) 0)
-         (fixnum? (.ref v 'remaining-surviving-count-after))
-         (fx>= (.ref v 'remaining-surviving-count-after) 0))))
+(def DecisionTreeCursorStepType
+  (make-governance-type
+   'agentic-ai-lab.evidence-assessment.decision-tree-cursor-step.v1
+   '(step-index branch-id observation-id observed-value matched-outcome
+     remaining-depth-after remaining-surviving-count-after)
+   (lambda (v)
+     (and (fixnum? (.ref v 'step-index)) (fx>= (.ref v 'step-index) 0)
+          (every (lambda (s) (non-empty-text? (.ref v s)))
+                 '(branch-id observation-id observed-value))
+          (equal? (.ref v 'observed-value) (.ref v 'matched-outcome))
+          (fixnum? (.ref v 'remaining-depth-after)) (fx>= (.ref v 'remaining-depth-after) 0)
+          (fixnum? (.ref v 'remaining-surviving-count-after))
+          (fx>= (.ref v 'remaining-surviving-count-after) 0)))
+   require-non-auth?: #f))
 
 (def (decision-tree-cursor-step? v) => :boolean
   (if ((.ref DecisionTreeCursorStepType '.element?) v) #t #f))
 
-(.def DecisionTreeCursorResult.
-  kind: 'agentic-ai-lab.evidence-assessment.decision-tree-cursor-result.v1
-  scope: 'hypothetical
-  wal-mutated?: #f
-  status: 'on-track
-  replan-reasons: '()
-  fast-path-hit?: #f
-  replan-executed?: #f
-  prior-plan-digest: ""
-  prior-lineage-signature-digest: ""
-  live-lineage-signature-digest: ""
-  prior-invalidated-evidence-ids: '()
-  live-invalidated-evidence-ids: '()
-  walked-steps: '()
-  walked-step-count: 0
-  prior-tree-depth: 0
-  active-node: #f
-  remaining-depth: 0
-  recommended-next-branch-id: ""
-  remaining-surviving-hypothesis-ids: '()
-  remaining-surviving-count: 0
-  worst-case-remaining-surviving: 0
-  best-case-remaining-surviving: 0
-  worst-case-total-cost: 0
-  all-nodes-read-discriminators?: #t
-  excluded-destructive-branch-ids: '()
-  replanned-plan: #f
-  adjudicated-reconciliation-report: #f
-  favored-path-collapsed?: #f
-  semantic-digest: ""
-  authenticates-evidence?: #f
-  establishes-attribution?: #f
-  grants-tool-execution?: #f
-  authorizes-effect?: #f
-  runtime-executed?: #f
-  action-authorized?: #f
-  destructive-auto-authorized?: #f)
+(def DecisionTreeCursorResult.
+  (.o (:: self HypotheticalReadOnlyResult.)
+      kind: 'agentic-ai-lab.evidence-assessment.decision-tree-cursor-result.v1
+      status: 'on-track
+      replan-reasons: '()
+      fast-path-hit?: #f
+      replan-executed?: #f
+      prior-plan-digest: ""
+      prior-lineage-signature-digest: ""
+      live-lineage-signature-digest: ""
+      prior-invalidated-evidence-ids: '()
+      live-invalidated-evidence-ids: '()
+      walked-steps: '()
+      walked-step-count: 0
+      prior-tree-depth: 0
+      active-node: #f
+      remaining-depth: 0
+      recommended-next-branch-id: ""
+      remaining-surviving-hypothesis-ids: '()
+      remaining-surviving-count: 0
+      worst-case-remaining-surviving: 0
+      best-case-remaining-surviving: 0
+      worst-case-total-cost: 0
+      all-nodes-read-discriminators?: #t
+      excluded-destructive-branch-ids: '()
+      replanned-plan: #f
+      adjudicated-reconciliation-report: #f
+      semantic-digest: ""
+      (json-alist (sup)
+        (let ((rep-plan (.ref self 'replanned-plan)))
+          (append
+           (list (cons "status" (symbol->string (.ref self 'status)))
+                 (cons "replan_reasons" (map symbol->string (.ref self 'replan-reasons)))
+                 (cons "fast_path_hit" (.ref self 'fast-path-hit?))
+                 (cons "replan_executed" (.ref self 'replan-executed?))
+                 (cons "prior_plan_digest" (.ref self 'prior-plan-digest))
+                 (cons "prior_lineage_signature_digest"
+                       (.ref self 'prior-lineage-signature-digest))
+                 (cons "live_lineage_signature_digest"
+                       (.ref self 'live-lineage-signature-digest))
+                 (cons "prior_invalidated_evidence_ids"
+                       (.ref self 'prior-invalidated-evidence-ids))
+                 (cons "live_invalidated_evidence_ids"
+                       (.ref self 'live-invalidated-evidence-ids))
+                 (cons "walked_steps" (map object->json-table (.ref self 'walked-steps)))
+                 (cons "walked_step_count" (.ref self 'walked-step-count))
+                 (cons "prior_tree_depth" (.ref self 'prior-tree-depth))
+                 (cons "active_node" (object->json-table (.ref self 'active-node)))
+                 (cons "remaining_depth" (.ref self 'remaining-depth))
+                 (cons "recommended_next_branch_id" (.ref self 'recommended-next-branch-id))
+                 (cons "remaining_surviving_hypothesis_ids"
+                       (.ref self 'remaining-surviving-hypothesis-ids))
+                 (cons "remaining_surviving_count" (.ref self 'remaining-surviving-count))
+                 (cons "worst_case_remaining_surviving"
+                       (.ref self 'worst-case-remaining-surviving))
+                 (cons "best_case_remaining_surviving"
+                       (.ref self 'best-case-remaining-surviving))
+                 (cons "worst_case_total_cost" (.ref self 'worst-case-total-cost))
+                 (cons "all_nodes_read_discriminators"
+                       (.ref self 'all-nodes-read-discriminators?))
+                 (cons "excluded_destructive_branch_ids"
+                       (.ref self 'excluded-destructive-branch-ids))
+                 (cons "replanned_plan" (if rep-plan (object->json-table rep-plan) #f))
+                 (cons "adjudicated_reconciliation"
+                       (object->json-table (.ref self 'adjudicated-reconciliation-report)))
+                 (cons "semantic_digest" (.ref self 'semantic-digest)))
+           (sup))))))
 
-(define-type (DecisionTreeCursorResultType @ Type.)
-  .element?:
-  (lambda (v)
-    (and (%slots? v '(kind scope wal-mutated? status replan-reasons
-                           fast-path-hit? replan-executed?
-                           prior-plan-digest prior-lineage-signature-digest
-                           live-lineage-signature-digest
-                           prior-invalidated-evidence-ids live-invalidated-evidence-ids
-                           walked-steps walked-step-count prior-tree-depth
-                           active-node remaining-depth recommended-next-branch-id
-                           remaining-surviving-hypothesis-ids remaining-surviving-count
-                           worst-case-remaining-surviving best-case-remaining-surviving
-                           worst-case-total-cost all-nodes-read-discriminators?
-                           excluded-destructive-branch-ids replanned-plan
-                           adjudicated-reconciliation-report favored-path-collapsed?
-                           semantic-digest authenticates-evidence?
-                           establishes-attribution? grants-tool-execution?
-                           authorizes-effect? runtime-executed?
-                           action-authorized? destructive-auto-authorized?))
-         (eq? (.ref v 'kind)
-              'agentic-ai-lab.evidence-assessment.decision-tree-cursor-result.v1)
-         (eq? (.ref v 'scope) 'hypothetical)
-         (not (.ref v 'wal-mutated?))
-         (if (memq (.ref v 'status) +decision-tree-cursor-statuses+) #t #f)
-         (list? (.ref v 'replan-reasons))
-         (every (lambda (r) (if (memq r +decision-tree-replan-reasons+) #t #f))
-                (.ref v 'replan-reasons))
-         (boolean? (.ref v 'fast-path-hit?))
-         (boolean? (.ref v 'replan-executed?))
-         (not (and (.ref v 'fast-path-hit?) (.ref v 'replan-executed?)))
-         (list? (.ref v 'walked-steps))
-         (every decision-tree-cursor-step? (.ref v 'walked-steps))
-         (bounded-decision-tree-node? (.ref v 'active-node))
-         (eq? (.ref v 'all-nodes-read-discriminators?) #t)
-         (decision-tree-all-read-discriminators? (.ref v 'active-node))
-         (fixnum? (.ref v 'remaining-depth))
-         (fx>= (.ref v 'remaining-depth) 0)
-         (fx<= (.ref v 'remaining-depth) +max-decision-tree-depth+)
-         (or (not (.ref v 'replanned-plan))
-             (bounded-decision-tree-plan? (.ref v 'replanned-plan)))
-         (adjudicated-reconciliation-report? (.ref v 'adjudicated-reconciliation-report))
-         (not (.ref v 'favored-path-collapsed?))
-         (%text? (.ref v 'semantic-digest))
-         (not (.ref v 'authenticates-evidence?))
-         (not (.ref v 'establishes-attribution?))
-         (not (.ref v 'grants-tool-execution?))
-         (not (.ref v 'authorizes-effect?))
-         (not (.ref v 'runtime-executed?))
-         (not (.ref v 'action-authorized?))
-         (not (.ref v 'destructive-auto-authorized?)))))
+(def DecisionTreeCursorResultType
+  (make-governance-type
+   'agentic-ai-lab.evidence-assessment.decision-tree-cursor-result.v1
+   '(status replan-reasons fast-path-hit? replan-executed?
+     prior-plan-digest prior-lineage-signature-digest live-lineage-signature-digest
+     prior-invalidated-evidence-ids live-invalidated-evidence-ids
+     walked-steps walked-step-count prior-tree-depth active-node remaining-depth
+     recommended-next-branch-id remaining-surviving-hypothesis-ids
+     remaining-surviving-count worst-case-remaining-surviving
+     best-case-remaining-surviving worst-case-total-cost
+     all-nodes-read-discriminators? excluded-destructive-branch-ids
+     replanned-plan adjudicated-reconciliation-report semantic-digest)
+   (lambda (v)
+     (and (if (memq (.ref v 'status) +decision-tree-cursor-statuses+) #t #f)
+          (list? (.ref v 'replan-reasons))
+          (every (lambda (r) (if (memq r +decision-tree-replan-reasons+) #t #f))
+                 (.ref v 'replan-reasons))
+          (boolean? (.ref v 'fast-path-hit?))
+          (boolean? (.ref v 'replan-executed?))
+          (not (and (.ref v 'fast-path-hit?) (.ref v 'replan-executed?)))
+          (list? (.ref v 'walked-steps))
+          (every decision-tree-cursor-step? (.ref v 'walked-steps))
+          (bounded-decision-tree-node? (.ref v 'active-node))
+          (eq? (.ref v 'all-nodes-read-discriminators?) #t)
+          (decision-tree-all-read-discriminators? (.ref v 'active-node))
+          (fixnum? (.ref v 'remaining-depth))
+          (fx>= (.ref v 'remaining-depth) 0)
+          (fx<= (.ref v 'remaining-depth) +max-decision-tree-depth+)
+          (or (not (.ref v 'replanned-plan))
+              (bounded-decision-tree-plan? (.ref v 'replanned-plan)))
+          (adjudicated-reconciliation-report? (.ref v 'adjudicated-reconciliation-report))
+          (non-empty-text? (.ref v 'semantic-digest))))))
 
 (def (decision-tree-cursor-result? v) => :boolean
   (if ((.ref DecisionTreeCursorResultType '.element?) v) #t #f))

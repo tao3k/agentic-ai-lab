@@ -34,11 +34,9 @@
 ;;;      `authorizes-effect?: #f`, `runtime-executed?: #f`,
 ;;;      `action-authorized?: #f`, `wal-mutated?: #f`).
 
-(import (only-in :clan/poo/object .def .o .ref .slot? object?)
-        (only-in :clan/poo/type Type. define-type)
-        (only-in :std/crypto/digest sha256)
-        (only-in :std/encoding/hex hex-encode)
+(import (only-in :clan/poo/object .o .ref)
         (only-in :std/list/list delete-duplicates/hash every filter foldl)
+        "hypothesis-governance-base.ss"
         "hypothesis-branch-matrix.ss"
         "hypothesis-journal-projection.ss"
         "hypothesis-observation-reseal.ss"
@@ -71,84 +69,55 @@
 (def +conflict-adjudication-trust-floor+ 3)
 (def +conflict-adjudication-decisions+ '(select-observation mark-inconclusive))
 
-(def (%text? x) => :boolean
-  (if (and (string? x) (> (string-length x) 0)) #t #f))
-
-(def (%slots? value (names : :list)) => :boolean
-  (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f))
-
-(def (%digest datum) => :string
-  (string-append
-   "sha256:"
-   (hex-encode
-    (sha256
-     (string->utf8
-      (call-with-output-string "" (lambda (port) (write datum port))))))))
+(def %text? non-empty-text?)
+(def %digest canonical-sha256-digest)
 
 (def (%branch-cost-of branch-id branch-costs) => :fixnum
   (let ((entry (assoc branch-id branch-costs)))
-    (if (and entry (fixnum? (cdr entry)) (fx>= (cdr entry) 0))
-      (cdr entry)
-      1)))
+    (if (and entry (fixnum? (cdr entry)) (fx>= (cdr entry) 0)) (cdr entry) 1)))
 
 (def (adjudicator-role-eligible? role) => :boolean
   (if (and (memq role +observation-proposer-roles+)
            (fx>= (observation-proposer-rank role) +conflict-adjudication-trust-floor+))
-    #t
-    #f))
+    #t #f))
 
 ;;; ---------------------------------------------------------------------------
-;;; 1. POO Prototypes & Constructors — Conflict Adjudication
+;;; 1. Incrementally Inherited POO Prototypes — Conflict Adjudication
 ;;; ---------------------------------------------------------------------------
 
-(.def ConflictAdjudicationSpec.
-  kind: 'agentic-ai-lab.evidence-assessment.conflict-adjudication.v1
-  adjudication-id: ""
-  conflict-digest: ""
-  adjudicator-role: 'signed-attestation
-  decision: 'mark-inconclusive
-  winning-observation-id: ""
-  clock-domain: +default-hypothesis-bitemporal-clock-domain+
-  adjudicated-valid-time: 0
-  adjudicated-knowledge-time: 0
-  rationale: ""
-  digest: ""
-  authenticates-evidence?: #f
-  establishes-attribution?: #f
-  grants-tool-execution?: #f
-  authorizes-effect?: #f
-  runtime-executed?: #f
-  action-authorized?: #f)
+(def ConflictAdjudicationSpec.
+  (.o (:: self ReadOnlyGovernanceArtifact.)
+      kind: 'agentic-ai-lab.evidence-assessment.conflict-adjudication.v1
+      adjudication-id: ""
+      conflict-digest: ""
+      adjudicator-role: 'signed-attestation
+      decision: 'mark-inconclusive
+      winning-observation-id: ""
+      clock-domain: +default-hypothesis-bitemporal-clock-domain+
+      adjudicated-valid-time: 0
+      adjudicated-knowledge-time: 0
+      rationale: ""
+      digest: ""))
 
-(define-type (ConflictAdjudicationSpecType @ Type.)
-  .element?:
-  (lambda (v)
-    (and (%slots? v '(kind adjudication-id conflict-digest adjudicator-role
-                           decision winning-observation-id clock-domain
-                           adjudicated-valid-time adjudicated-knowledge-time
-                           rationale digest
-                           authenticates-evidence? establishes-attribution?
-                           grants-tool-execution? authorizes-effect?
-                           runtime-executed? action-authorized?))
-         (eq? (.ref v 'kind) 'agentic-ai-lab.evidence-assessment.conflict-adjudication.v1)
-         (%text? (.ref v 'adjudication-id))
-         (%text? (.ref v 'conflict-digest))
-         (if (memq (.ref v 'adjudicator-role) +observation-proposer-roles+) #t #f)
-         (if (memq (.ref v 'decision) +conflict-adjudication-decisions+) #t #f)
-         (string? (.ref v 'winning-observation-id))
-         (or (eq? (.ref v 'decision) 'mark-inconclusive)
-             (%text? (.ref v 'winning-observation-id)))
-         (%text? (.ref v 'clock-domain))
-         (fixnum? (.ref v 'adjudicated-valid-time))
-         (fixnum? (.ref v 'adjudicated-knowledge-time))
-         (string? (.ref v 'rationale))
-         (%text? (.ref v 'digest))
-         (not (.ref v 'authenticates-evidence?))
-         (not (.ref v 'establishes-attribution?))
-         (not (.ref v 'grants-tool-execution?))
-         (not (.ref v 'authorizes-effect?))
-         (not (.ref v 'runtime-executed?))
-         (not (.ref v 'action-authorized?)))))
+(def ConflictAdjudicationSpecType
+  (make-governance-type
+   'agentic-ai-lab.evidence-assessment.conflict-adjudication.v1
+   '(adjudication-id conflict-digest adjudicator-role decision
+     winning-observation-id clock-domain adjudicated-valid-time
+     adjudicated-knowledge-time rationale digest)
+   (lambda (v)
+     (and (non-empty-text? (.ref v 'adjudication-id))
+          (non-empty-text? (.ref v 'conflict-digest))
+          (if (memq (.ref v 'adjudicator-role) +observation-proposer-roles+) #t #f)
+          (if (memq (.ref v 'decision) +conflict-adjudication-decisions+) #t #f)
+          (string? (.ref v 'winning-observation-id))
+          (or (eq? (.ref v 'decision) 'mark-inconclusive)
+              (non-empty-text? (.ref v 'winning-observation-id)))
+          (non-empty-text? (.ref v 'clock-domain))
+          (fixnum? (.ref v 'adjudicated-valid-time))
+          (fixnum? (.ref v 'adjudicated-knowledge-time))
+          (string? (.ref v 'rationale))
+          (non-empty-text? (.ref v 'digest))))))
 
 (def (conflict-adjudication-spec? v) => :boolean
   (if ((.ref ConflictAdjudicationSpecType '.element?) v) #t #f))
@@ -244,56 +213,64 @@
                    win-id id-a id-b))))
       matched)))
 
-(.def AdjudicatedReconciliationReport.
-  kind: 'agentic-ai-lab.evidence-assessment.adjudicated-reconciliation-report.v1
-  raw-observations: '()
-  admitted-observations: '()
-  superseded-observation-ids: '()
-  quarantined-observation-ids: '()
-  raw-observation-conflicts: '()
-  unresolved-observation-conflicts: '()
-  resolved-conflict-digests: '()
-  inconclusive-conflict-digests: '()
-  applied-adjudications: '()
-  merged-reseals: '()
-  quarantined-reseal-ids: '()
-  reseal-conflicts: '()
-  conflict-free?: #t
-  raw-history-preserved?: #t
-  semantic-digest: ""
-  authenticates-evidence?: #f
-  establishes-attribution?: #f
-  grants-tool-execution?: #f
-  authorizes-effect?: #f
-  runtime-executed?: #f
-  action-authorized?: #f)
+(def AdjudicatedReconciliationReport.
+  (.o (:: self ReadOnlyGovernanceArtifact.)
+      kind: 'agentic-ai-lab.evidence-assessment.adjudicated-reconciliation-report.v1
+      raw-observations: '()
+      admitted-observations: '()
+      superseded-observation-ids: '()
+      quarantined-observation-ids: '()
+      raw-observation-conflicts: '()
+      unresolved-observation-conflicts: '()
+      resolved-conflict-digests: '()
+      inconclusive-conflict-digests: '()
+      applied-adjudications: '()
+      merged-reseals: '()
+      quarantined-reseal-ids: '()
+      reseal-conflicts: '()
+      conflict-free?: #t
+      raw-history-preserved?: #t
+      semantic-digest: ""
+      (json-alist (sup)
+        (append
+         (list (cons "conflict_free" (.ref self 'conflict-free?))
+               (cons "raw_history_preserved" (.ref self 'raw-history-preserved?))
+               (cons "raw_observation_ids"
+                     (map (lambda (o) (.ref o 'observation-id)) (.ref self 'raw-observations)))
+               (cons "admitted_observation_ids"
+                     (map (lambda (o) (.ref o 'observation-id)) (.ref self 'admitted-observations)))
+               (cons "superseded_observation_ids" (.ref self 'superseded-observation-ids))
+               (cons "quarantined_observation_ids" (.ref self 'quarantined-observation-ids))
+               (cons "raw_observation_conflicts"
+                     (map object->json-table (.ref self 'raw-observation-conflicts)))
+               (cons "unresolved_observation_conflicts"
+                     (map object->json-table (.ref self 'unresolved-observation-conflicts)))
+               (cons "resolved_conflict_digests" (.ref self 'resolved-conflict-digests))
+               (cons "inconclusive_conflict_digests" (.ref self 'inconclusive-conflict-digests))
+               (cons "applied_adjudication_ids"
+                     (map (lambda (a) (.ref a 'adjudication-id)) (.ref self 'applied-adjudications)))
+               (cons "merged_reseal_ids"
+                     (map (lambda (r) (.ref r 'reseal-id)) (.ref self 'merged-reseals)))
+               (cons "quarantined_reseal_ids" (.ref self 'quarantined-reseal-ids))
+               (cons "reseal_conflicts"
+                     (map object->json-table (.ref self 'reseal-conflicts)))
+               (cons "semantic_digest" (.ref self 'semantic-digest)))
+         (sup)))))
 
-(define-type (AdjudicatedReconciliationReportType @ Type.)
-  .element?:
-  (lambda (v)
-    (and (%slots? v '(kind raw-observations admitted-observations
-                           superseded-observation-ids quarantined-observation-ids
-                           raw-observation-conflicts unresolved-observation-conflicts
-                           resolved-conflict-digests inconclusive-conflict-digests
-                           applied-adjudications merged-reseals
-                           quarantined-reseal-ids reseal-conflicts
-                           conflict-free? raw-history-preserved? semantic-digest
-                           authenticates-evidence? establishes-attribution?
-                           grants-tool-execution? authorizes-effect?
-                           runtime-executed? action-authorized?))
-         (eq? (.ref v 'kind) 'agentic-ai-lab.evidence-assessment.adjudicated-reconciliation-report.v1)
-         (list? (.ref v 'raw-observations))
-         (list? (.ref v 'admitted-observations))
-         (list? (.ref v 'superseded-observation-ids))
-         (list? (.ref v 'quarantined-observation-ids))
-         (list? (.ref v 'unresolved-observation-conflicts))
-         (.ref v 'raw-history-preserved?)
-         (not (.ref v 'authenticates-evidence?))
-         (not (.ref v 'establishes-attribution?))
-         (not (.ref v 'grants-tool-execution?))
-         (not (.ref v 'authorizes-effect?))
-         (not (.ref v 'runtime-executed?))
-         (not (.ref v 'action-authorized?)))))
+(def AdjudicatedReconciliationReportType
+  (make-governance-type
+   'agentic-ai-lab.evidence-assessment.adjudicated-reconciliation-report.v1
+   '(raw-observations admitted-observations superseded-observation-ids
+     quarantined-observation-ids raw-observation-conflicts
+     unresolved-observation-conflicts resolved-conflict-digests
+     inconclusive-conflict-digests applied-adjudications merged-reseals
+     quarantined-reseal-ids reseal-conflicts conflict-free?
+     raw-history-preserved? semantic-digest)
+   (lambda (v)
+     (and (every (lambda (s) (list? (.ref v s)))
+                 '(raw-observations admitted-observations superseded-observation-ids
+                   quarantined-observation-ids unresolved-observation-conflicts))
+          (eq? (.ref v 'raw-history-preserved?) #t)))))
 
 (def (adjudicated-reconciliation-report? v) => :boolean
   (if ((.ref AdjudicatedReconciliationReportType '.element?) v) #t #f))
@@ -417,44 +394,61 @@
 ;;; 2. POO Prototypes — Bounded-Horizon Read-Discriminator Decision Tree
 ;;; ---------------------------------------------------------------------------
 
-(.def BoundedDecisionTreeChild.
-  kind: 'agentic-ai-lab.evidence-assessment.decision-tree-child.v1
-  predicted-outcome: ""
-  subtree: #f)
+(def BoundedDecisionTreeChild.
+  (.o (:: self NonAuthoritativeObject.)
+      kind: 'agentic-ai-lab.evidence-assessment.decision-tree-child.v1
+      predicted-outcome: ""
+      subtree: #f
+      json-alist:
+      (list (cons "predicted_outcome" (.ref self 'predicted-outcome))
+            (cons "subtree" (object->json-table (.ref self 'subtree))))))
 
-(.def BoundedDecisionTreeNode.
-  kind: 'agentic-ai-lab.evidence-assessment.decision-tree-node.v1
-  node-kind: 'leaf
-  branch-id: ""
-  branch-kind: 'read-discriminator
-  step-cost: 0
-  cumulative-cost: 0
-  depth: 0
-  remaining-surviving-count: 0
-  surviving-hypothesis-ids: '()
-  worst-case-remaining-surviving: 0
-  best-case-remaining-surviving: 0
-  worst-case-total-cost: 0
-  children: '())
+(def BoundedDecisionTreeNode.
+  (.o (:: self NonAuthoritativeObject.)
+      kind: 'agentic-ai-lab.evidence-assessment.decision-tree-node.v1
+      node-kind: 'leaf
+      branch-id: ""
+      branch-kind: 'read-discriminator
+      step-cost: 0
+      cumulative-cost: 0
+      depth: 0
+      remaining-surviving-count: 0
+      surviving-hypothesis-ids: '()
+      worst-case-remaining-surviving: 0
+      best-case-remaining-surviving: 0
+      worst-case-total-cost: 0
+      children: '()
+      json-alist:
+      (list (cons "node_kind" (symbol->string (.ref self 'node-kind)))
+            (cons "branch_id" (.ref self 'branch-id))
+            (cons "branch_kind" (symbol->string (.ref self 'branch-kind)))
+            (cons "step_cost" (.ref self 'step-cost))
+            (cons "cumulative_cost" (.ref self 'cumulative-cost))
+            (cons "depth" (.ref self 'depth))
+            (cons "remaining_surviving_count" (.ref self 'remaining-surviving-count))
+            (cons "surviving_hypothesis_ids" (.ref self 'surviving-hypothesis-ids))
+            (cons "worst_case_remaining_surviving" (.ref self 'worst-case-remaining-surviving))
+            (cons "best_case_remaining_surviving" (.ref self 'best-case-remaining-surviving))
+            (cons "worst_case_total_cost" (.ref self 'worst-case-total-cost))
+            (cons "children" (map object->json-table (.ref self 'children))))))
 
-(define-type (BoundedDecisionTreeNodeType @ Type.)
-  .element?:
-  (lambda (v)
-    (and (%slots? v '(kind node-kind branch-id branch-kind step-cost
-                           cumulative-cost depth remaining-surviving-count
-                           surviving-hypothesis-ids
-                           worst-case-remaining-surviving
-                           best-case-remaining-surviving
-                           worst-case-total-cost children))
-         (eq? (.ref v 'kind) 'agentic-ai-lab.evidence-assessment.decision-tree-node.v1)
-         (if (memq (.ref v 'node-kind) '(leaf branch)) #t #f)
-         (or (eq? (.ref v 'node-kind) 'leaf)
-             (and (%text? (.ref v 'branch-id))
-                  (eq? (.ref v 'branch-kind) 'read-discriminator)))
-         (fixnum? (.ref v 'depth))
-         (fixnum? (.ref v 'worst-case-remaining-surviving))
-         (fixnum? (.ref v 'worst-case-total-cost))
-         (list? (.ref v 'children)))))
+(def BoundedDecisionTreeNodeType
+  (make-governance-type
+   'agentic-ai-lab.evidence-assessment.decision-tree-node.v1
+   '(node-kind branch-id branch-kind step-cost cumulative-cost depth
+     remaining-surviving-count surviving-hypothesis-ids
+     worst-case-remaining-surviving best-case-remaining-surviving
+     worst-case-total-cost children)
+   (lambda (v)
+     (and (if (memq (.ref v 'node-kind) '(leaf branch)) #t #f)
+          (or (eq? (.ref v 'node-kind) 'leaf)
+              (and (non-empty-text? (.ref v 'branch-id))
+                   (eq? (.ref v 'branch-kind) 'read-discriminator)))
+          (fixnum? (.ref v 'depth))
+          (fixnum? (.ref v 'worst-case-remaining-surviving))
+          (fixnum? (.ref v 'worst-case-total-cost))
+          (list? (.ref v 'children))))
+   require-non-auth?: #f))
 
 (def (bounded-decision-tree-node? v) => :boolean
   (if ((.ref BoundedDecisionTreeNodeType '.element?) v) #t #f))
@@ -465,72 +459,79 @@
    ((eq? (.ref node 'node-kind) 'leaf) #t)
    ((not (eq? (.ref node 'branch-kind) 'read-discriminator)) #f)
    (else
-    (every (lambda (child)
-             (decision-tree-all-read-discriminators? (.ref child 'subtree)))
+    (every (lambda (child) (decision-tree-all-read-discriminators? (.ref child 'subtree)))
            (.ref node 'children)))))
 
-(.def BoundedDecisionTreePlan.
-  kind: 'agentic-ai-lab.evidence-assessment.bounded-decision-tree-plan.v1
-  replay-scope: 'hypothetical
-  wal-mutated?: #f
-  requested-max-depth: 1
-  effective-max-depth: 1
-  initial-surviving-hypothesis-ids: '()
-  initial-surviving-count: 0
-  root-node: #f
-  recommended-first-branch-id: ""
-  tree-depth: 0
-  worst-case-remaining-surviving: 0
-  best-case-remaining-surviving: 0
-  guaranteed-eliminated-count: 0
-  worst-case-total-cost: 0
-  all-nodes-read-discriminators?: #t
-  excluded-destructive-branch-ids: '()
-  adjudicated-reconciliation-report: #f
-  favored-path-collapsed?: #f
-  missing-claim-likelihood-inferred?: #f
-  semantic-digest: ""
-  authenticates-evidence?: #f
-  establishes-attribution?: #f
-  grants-tool-execution?: #f
-  authorizes-effect?: #f
-  runtime-executed?: #f
-  action-authorized?: #f)
+(def BoundedDecisionTreePlan.
+  (.o (:: self ReadOnlyGovernanceArtifact.)
+      kind: 'agentic-ai-lab.evidence-assessment.bounded-decision-tree-plan.v1
+      replay-scope: 'hypothetical
+      wal-mutated?: #f
+      requested-max-depth: 1
+      effective-max-depth: 1
+      initial-surviving-hypothesis-ids: '()
+      initial-surviving-count: 0
+      root-node: #f
+      recommended-first-branch-id: ""
+      tree-depth: 0
+      worst-case-remaining-surviving: 0
+      best-case-remaining-surviving: 0
+      guaranteed-eliminated-count: 0
+      worst-case-total-cost: 0
+      all-nodes-read-discriminators?: #t
+      excluded-destructive-branch-ids: '()
+      adjudicated-reconciliation-report: #f
+      missing-claim-likelihood-inferred?: #f
+      semantic-digest: ""
+      (non-authoritative? (sup)
+        (and (sup)
+             (eq? (.ref self 'replay-scope) 'hypothetical)
+             (not (.ref self 'wal-mutated?))
+             (not (.ref self 'missing-claim-likelihood-inferred?))))
+      (json-alist (sup)
+        (append
+         (list (cons "replay_scope" (symbol->string (.ref self 'replay-scope)))
+               (cons "wal_mutated" (.ref self 'wal-mutated?))
+               (cons "requested_max_depth" (.ref self 'requested-max-depth))
+               (cons "effective_max_depth" (.ref self 'effective-max-depth))
+               (cons "initial_surviving_hypothesis_ids"
+                     (.ref self 'initial-surviving-hypothesis-ids))
+               (cons "initial_surviving_count" (.ref self 'initial-surviving-count))
+               (cons "recommended_first_branch_id" (.ref self 'recommended-first-branch-id))
+               (cons "tree_depth" (.ref self 'tree-depth))
+               (cons "worst_case_remaining_surviving"
+                     (.ref self 'worst-case-remaining-surviving))
+               (cons "best_case_remaining_surviving"
+                     (.ref self 'best-case-remaining-surviving))
+               (cons "guaranteed_eliminated_count" (.ref self 'guaranteed-eliminated-count))
+               (cons "worst_case_total_cost" (.ref self 'worst-case-total-cost))
+               (cons "all_nodes_read_discriminators"
+                     (.ref self 'all-nodes-read-discriminators?))
+               (cons "excluded_destructive_branch_ids"
+                     (.ref self 'excluded-destructive-branch-ids))
+               (cons "root_node" (object->json-table (.ref self 'root-node)))
+               (cons "adjudicated_reconciliation"
+                     (object->json-table (.ref self 'adjudicated-reconciliation-report)))
+               (cons "missing_claim_likelihood_inferred"
+                     (.ref self 'missing-claim-likelihood-inferred?))
+               (cons "semantic_digest" (.ref self 'semantic-digest)))
+         (sup)))))
 
-(define-type (BoundedDecisionTreePlanType @ Type.)
-  .element?:
-  (lambda (v)
-    (and (%slots? v '(kind replay-scope wal-mutated? requested-max-depth
-                           effective-max-depth initial-surviving-hypothesis-ids
-                           initial-surviving-count root-node
-                           recommended-first-branch-id tree-depth
-                           worst-case-remaining-surviving
-                           best-case-remaining-surviving
-                           guaranteed-eliminated-count worst-case-total-cost
-                           all-nodes-read-discriminators?
-                           excluded-destructive-branch-ids
-                           adjudicated-reconciliation-report
-                           favored-path-collapsed?
-                           missing-claim-likelihood-inferred?
-                           semantic-digest
-                           authenticates-evidence? establishes-attribution?
-                           grants-tool-execution? authorizes-effect?
-                           runtime-executed? action-authorized?))
-         (eq? (.ref v 'kind) 'agentic-ai-lab.evidence-assessment.bounded-decision-tree-plan.v1)
-         (eq? (.ref v 'replay-scope) 'hypothetical)
-         (not (.ref v 'wal-mutated?))
-         (bounded-decision-tree-node? (.ref v 'root-node))
-         (fx<= (.ref v 'effective-max-depth) +max-decision-tree-depth+)
-         (fx<= (.ref v 'tree-depth) (.ref v 'effective-max-depth))
-         (.ref v 'all-nodes-read-discriminators?)
-         (not (.ref v 'favored-path-collapsed?))
-         (not (.ref v 'missing-claim-likelihood-inferred?))
-         (not (.ref v 'authenticates-evidence?))
-         (not (.ref v 'establishes-attribution?))
-         (not (.ref v 'grants-tool-execution?))
-         (not (.ref v 'authorizes-effect?))
-         (not (.ref v 'runtime-executed?))
-         (not (.ref v 'action-authorized?)))))
+(def BoundedDecisionTreePlanType
+  (make-governance-type
+   'agentic-ai-lab.evidence-assessment.bounded-decision-tree-plan.v1
+   '(replay-scope wal-mutated? requested-max-depth effective-max-depth
+     initial-surviving-hypothesis-ids initial-surviving-count root-node
+     recommended-first-branch-id tree-depth worst-case-remaining-surviving
+     best-case-remaining-surviving guaranteed-eliminated-count
+     worst-case-total-cost all-nodes-read-discriminators?
+     excluded-destructive-branch-ids adjudicated-reconciliation-report
+     missing-claim-likelihood-inferred? semantic-digest)
+   (lambda (v)
+     (and (bounded-decision-tree-node? (.ref v 'root-node))
+          (fx<= (.ref v 'effective-max-depth) +max-decision-tree-depth+)
+          (fx<= (.ref v 'tree-depth) (.ref v 'effective-max-depth))
+          (eq? (.ref v 'all-nodes-read-discriminators?) #t)))))
 
 (def (bounded-decision-tree-plan? v) => :boolean
   (if ((.ref BoundedDecisionTreePlanType '.element?) v) #t #f))

@@ -44,6 +44,7 @@ import «80-discriminator-observation-ingestion-reseal-and-convergence-soundness
 import «81-counterfactual-discriminator-fork-and-concurrent-observation-conflict-soundness»
 import «82-bounded-decision-tree-and-conflict-adjudication-soundness»
 import «83-decision-tree-cursor-advancement-and-bitemporal-replan-soundness»
+import «84-converged-handover-envelope-and-approval-boundary-soundness»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -953,5 +954,94 @@ theorem slice83_decision_tree_cursor_and_bitemporal_replan_closure
      hHeur, hNonAuth, hNoAct, hNoDestr⟩
   exact ⟨hAllRead, hDepthReq, hDepthCap, hStrict, hWal, hSnap, hScope, hZ1, hLen, hNoCol,
          hHeur, hNonAuth, hNoAct, hNoDestr, assurance_carries_zero_authority⟩
+
+/-- Stage 25 / Slice 84 Capstone Closure:
+    Converges read-only converged investigation handover envelope sealing
+    (1-to-1 competing-hypothesis preservation, Zone-1 KV-prefix zero-drift,
+    heuristic invariance, strictly unexecuted candidate remediation proposals,
+    unconditional non-authority) and the 8-guard fail-closed external
+    signed-attestation / Cedar approval gate (with bitemporal TOCTOU fence and
+    unconditional zero WAL mutation / zero inference-layer execution authority)
+    into the end-to-end governance closure. -/
+theorem slice84_converged_handover_envelope_and_approval_boundary_closure
+    {AId BId HId EId QId Obs SId MId DId : Type}
+    [DecidableEq BId] [DecidableEq EId] [DecidableEq HId]
+    [DecidableEq Obs] [DecidableEq SId] [DecidableEq DId]
+    (basePacket : ConsumerLocalImportedAttestationAndTurnPacket.TwoZoneTurnPacket)
+    (renderZone2 :
+      List (TwoZoneHypothesisTurnPacketAndL3Escalation.Zone2HypothesisCard HId EId QId) →
+      List (JournalProjectedHypothesisClosureAndDiscriminator.ReadDiscriminatorCandidate BId) →
+      String)
+    (baseWalSnapshot : TransitiveBitemporalCascadeAndCounterfactualFork.WorkspaceTemporalSnapshot)
+    (forkName : String)
+    (envelopeDigest : DId)
+    (sealOf : EId → JournalProjectedHypothesisClosureAndDiscriminator.EvidenceSeal EId SId)
+    (query : JournalProjectedHypothesisClosureAndDiscriminator.BitemporalCoord)
+    (mutsBefore mutsPrior mutsLive :
+      List (JournalProjectedHypothesisClosureAndDiscriminator.JournalMutation SId MId))
+    (nodes : List (CompetingHypothesesBranchMatrixAndLineage.EvidenceNode EId))
+    (fuel : Nat)
+    (claimsExhaustive : Bool)
+    (costOf pairCountOf : BId → Nat)
+    (drillDownIdsBefore drillDownIdsLive : List HId)
+    (requestedDepth : Nat)
+    (newMissing newFit : HId → Nat)
+    (branches : List (CompetingHypothesesBranchMatrixAndLineage.BoundedBranchProposal BId HId EId Obs))
+    (hypotheses : List (CompetingHypothesesBranchMatrixAndLineage.CompetingHypothesis HId EId QId))
+    (admittedSteps : List (BId × Obs))
+    (hasUnresolvedConflict stalePlanDigest : Bool)
+    (liveLineageSignatureAtApproval : List Bool)
+    (liveUnresolvedConflictAtApproval : Bool)
+    (att : ConvergedHandoverEnvelopeAndApprovalBoundary.HandoverApprovalAttestation AId BId DId) :
+    let pktBefore := TwoZoneHypothesisTurnPacketAndL3Escalation.buildTwoZoneHypothesisTurnPacket
+      basePacket renderZone2 sealOf query mutsBefore nodes fuel claimsExhaustive
+      costOf pairCountOf drillDownIdsBefore branches hypotheses
+    let env := ConvergedHandoverEnvelopeAndApprovalBoundary.buildConvergedHandoverEnvelope
+      basePacket renderZone2 baseWalSnapshot forkName envelopeDigest sealOf query
+      mutsPrior mutsLive nodes fuel claimsExhaustive costOf pairCountOf drillDownIdsLive
+      requestedDepth branches hypotheses admittedSteps hasUnresolvedConflict stalePlanDigest
+    let verdict := ConvergedHandoverEnvelopeAndApprovalBoundary.evaluateHandoverApprovalGate
+      env liveLineageSignatureAtApproval liveUnresolvedConflictAtApproval att
+    env.previewPacket.hypothesisCards.length = hypotheses.length ∧
+    env.previewPacket.favoredPathCollapsed = false ∧
+    env.competingHypothesisCount = hypotheses.length ∧
+    pktBefore.zone1PrefixText = env.previewPacket.zone1PrefixText ∧
+    ConvergedHandoverEnvelopeAndApprovalBoundary.buildConvergedHandoverEnvelope
+      basePacket renderZone2 baseWalSnapshot forkName envelopeDigest sealOf query
+      mutsPrior mutsLive nodes fuel claimsExhaustive costOf pairCountOf drillDownIdsLive
+      requestedDepth branches
+      (hypotheses.map (CompetingHypothesesBranchMatrixAndLineage.perturbHeuristics newMissing newFit))
+      admittedSteps hasUnresolvedConflict stalePlanDigest = env ∧
+    (∀ p ∈ env.candidateProposals,
+      p.branchKind = CompetingHypothesesBranchMatrixAndLineage.BranchKind.destructiveRemediation ∧
+      p.candidateProposalOnly = true ∧
+      p.actionAuthorized = false ∧
+      p.runtimeExecuted = false) ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative env.authority ∧
+    env.actionAuthorized = false ∧
+    env.runtimeExecuted = false ∧
+    env.walMutated = false ∧
+    env.baseWalSnapshot = baseWalSnapshot ∧
+    env.scope = TransitiveBitemporalCascadeAndCounterfactualFork.ReplayScope.hypothetical forkName ∧
+    verdict.walMutated = false ∧
+    verdict.baseWalSnapshot = baseWalSnapshot ∧
+    verdict.scope = TransitiveBitemporalCascadeAndCounterfactualFork.ReplayScope.hypothetical forkName ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative verdict.inferenceAuthority ∧
+    verdict.inferenceLayerAuthorized = false ∧
+    verdict.runtimeExecuted = false ∧
+    (ContextGovernanceBoundary.GovernanceExecutionAuthority → False) := by
+  intro pktBefore env verdict
+  rcases ConvergedHandoverEnvelopeAndApprovalBoundary.converged_handover_envelope_and_approval_boundary_soundness
+      basePacket renderZone2 baseWalSnapshot forkName envelopeDigest sealOf query
+      mutsBefore mutsPrior mutsLive nodes fuel claimsExhaustive costOf pairCountOf
+      drillDownIdsBefore drillDownIdsLive requestedDepth newMissing newFit branches hypotheses
+      admittedSteps hasUnresolvedConflict stalePlanDigest liveLineageSignatureAtApproval
+      liveUnresolvedConflictAtApproval att with
+    ⟨hLen, hNoCol, hCompCnt, hZ1, hHeur, hCand, hEnvNonAuth, hEnvNoAct, hEnvNoExec,
+     hEnvWal, hEnvSnap, hEnvScope, hVerWal, hVerSnap, hVerScope, hVerNonAuth,
+     hVerNoInfAuth, hVerNoExec⟩
+  exact ⟨hLen, hNoCol, hCompCnt, hZ1, hHeur, hCand, hEnvNonAuth, hEnvNoAct, hEnvNoExec,
+         hEnvWal, hEnvSnap, hEnvScope, hVerWal, hVerSnap, hVerScope, hVerNonAuth,
+         hVerNoInfAuth, hVerNoExec, assurance_carries_zero_authority⟩
 
 end EndToEndContextGovernanceClosure

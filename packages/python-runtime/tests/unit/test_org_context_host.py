@@ -27,6 +27,7 @@ from agentic_ai_lab_runtime.graph_engine import (
     OrgEvidenceSpec,
     OrgEvidenceSubjectStateSpec,
     OrgFleetProposalSpec,
+    OrgHandoverApprovalAttestationSpec,
     OrgHypothesisBranchSpec,
     OrgHypothesisMatrixPolicySpec,
     OrgJournalProjectedHypothesisResult,
@@ -3387,6 +3388,342 @@ def test_stage24_decision_tree_cursor_and_bitemporal_replan(
         assert cur2.action_authorized is False
         assert cur2.destructive_auto_authorized is False
         assert cur2.tool_execution_granted is False
+
+
+def test_stage25_converged_handover_envelope_and_approval_boundary(
+    tmp_path: Path,
+) -> None:
+    """Stage 25 / Lean 4 Slice 84 end-to-end Python -> Scheme -> SQLite WAL:
+    converged handover envelope sealing (1-to-1 competing hypotheses, unexecuted
+    candidate destructive proposals, heuristic invariance, Zone-1 zero-drift,
+    unconditional non-authority) and 8-guard fail-closed external
+    signed-attestation / Cedar approval gate (TOCTOU drift, peer role, Cedar
+    deny, tampered envelope, live WAL conflict, zero WAL mutation, and zero
+    inference-layer execution even on handoff-ready).
+    """
+    ws = tmp_path / "stage25_ws"
+    ws.mkdir(parents=True)
+    (ws / "root.org").write_text(INDEPENDENT_NOTE_ORG, encoding="utf-8")
+    db_path = tmp_path / "stage25_journal.sqlite"
+
+    ev_nodes = (
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-1", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-2", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-3", strong=True, fresh=True),
+    )
+    seals = (
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-1",
+            subject_identity="ev-1",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-2",
+            subject_identity="ev-2",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-3",
+            subject_identity="ev-3",
+            sealed_valid_time=100,
+            sealed_knowledge_time=100,
+        ),
+    )
+
+    def _hyps(m1: int = 1, f1: int = 99, m2: int = 7, f2: int = 12):
+        return (
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="hyp-1",
+                claim="Spoofed proxy JWT",
+                supporting_evidence_ids=("ev-1",),
+                open_questions=("Q-hop-ip",),
+                missing_claim_count=m1,
+                model_fit_score=f1,
+            ),
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="hyp-2",
+                claim="Stale JWKS key rotation",
+                supporting_evidence_ids=("ev-2",),
+                open_questions=("Q-jwks-ttl",),
+                missing_claim_count=m2,
+                model_fit_score=f2,
+            ),
+            OrgCompetingHypothesisSpec(
+                hypothesis_id="hyp-3",
+                claim="Connection pool saturation",
+                supporting_evidence_ids=("ev-3",),
+                open_questions=("Q-pool-cap",),
+                missing_claim_count=3,
+                model_fit_score=45,
+            ),
+        )
+
+    branches = (
+        OrgHypothesisBranchSpec(
+            branch_id="br-1-tls",
+            question="Check TLS SNI / proxy hop header",
+            branch_kind="read-discriminator",
+            evidence_refs=("ev-1",),
+            predicted_observations={
+                "hyp-1": "hop-forged",
+                "hyp-2": "hop-valid",
+                "hyp-3": "hop-valid",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-2-jwks",
+            question="Inspect JWKS key ID rotation cache",
+            branch_kind="read-discriminator",
+            evidence_refs=("ev-2",),
+            predicted_observations={
+                "hyp-1": "kid-ok",
+                "hyp-2": "kid-stale",
+                "hyp-3": "kid-ok",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-destr-flush",
+            question="Flush JWKS cache and restart auth proxy",
+            branch_kind="destructive-remediation",
+            evidence_refs=("ev-2",),
+            predicted_observations={"hyp-1": "s1", "hyp-2": "s2", "hyp-3": "s3"},
+            cell_impacts={
+                "hyp-1": "destructive-under-alternative",
+                "hyp-2": "benign-observation",
+                "hyp-3": "destructive-under-alternative",
+            },
+        ),
+    )
+    costs = {"br-1-tls": 1, "br-2-jwks": 2, "br-destr-flush": 1}
+    pol = OrgHypothesisMatrixPolicySpec()
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        gw = client.for_workspace(ws, db_path).graph_workspace("root.org")
+        plan = gw.plan_discriminator_tree(
+            ev_nodes,
+            _hyps(),
+            branches,
+            max_depth=2,
+            query_valid_time=120,
+            query_knowledge_time=120,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        z1_base = plan.zone1_prefix_digest
+
+        # 1. Record first observation -> still not converged
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id="obs-1",
+                branch_id="br-1-tls",
+                evidence_id="ev-obs-1",
+                observed_value="hop-valid",
+                proposer_role="observed-fact",
+                observed_valid_time=120,
+                observed_knowledge_time=121,
+                requested_strong_witness=True,
+            )
+        )
+        env_unready = gw.build_handover_envelope(
+            plan,
+            ev_nodes,
+            _hyps(),
+            branches,
+            query_valid_time=120,
+            query_knowledge_time=121,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert env_unready.status == "not-converged"
+        assert env_unready.winning_hypothesis_id == ""
+        assert "cursor-not-converged" in env_unready.not_ready_reasons
+        assert env_unready.zone1_prefix_digest == z1_base
+        assert env_unready.wal_mutated is False
+
+        # 2. Record second observation -> uniquely converges to hyp-2
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id="obs-2",
+                branch_id="br-2-jwks",
+                evidence_id="ev-obs-2",
+                observed_value="kid-stale",
+                proposer_role="observed-fact",
+                observed_valid_time=120,
+                observed_knowledge_time=122,
+                requested_strong_witness=True,
+            )
+        )
+        env = gw.build_handover_envelope(
+            plan,
+            ev_nodes,
+            _hyps(),
+            branches,
+            query_valid_time=120,
+            query_knowledge_time=122,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert env.status == "ready-for-approval"
+        assert env.not_ready_reasons == ()
+        assert env.winning_hypothesis_id == "hyp-2"
+        assert env.competing_hypothesis_count == 3
+        assert len(env.competing_hypothesis_summaries) == 3
+        assert env.open_question_count == 3
+        assert len(env.candidate_proposals) == 1
+        assert env.candidate_proposals[0].branch_id == "br-destr-flush"
+        assert env.candidate_proposals[0].candidate_proposal_only is True
+        assert env.candidate_proposals[0].action_authorized is False
+        assert env.candidate_proposals[0].runtime_executed is False
+        assert env.zone1_prefix_digest == z1_base
+        assert env.wal_mutated is False
+        assert env.favored_path_collapsed is False
+        assert env.action_authorized is False
+        assert env.runtime_executed is False
+
+        # Heuristic invariance: perturbing missing_claim_count / model_fit_score -> identical digest
+        env_perturbed = gw.build_handover_envelope(
+            plan,
+            ev_nodes,
+            _hyps(m1=999, f1=0, m2=0, f2=9999),
+            branches,
+            query_valid_time=120,
+            query_knowledge_time=122,
+            evidence_seals=seals,
+            policy=pol,
+            branch_costs=costs,
+        )
+        assert env_perturbed.envelope_digest == env.envelope_digest
+
+        # 3. Positive completeness: signed-attestation + Cedar permit + exact binding
+        valid_att = OrgHandoverApprovalAttestationSpec(
+            attestation_id="att-py-1",
+            envelope_digest=env.envelope_digest,
+            target_branch_id="br-destr-flush",
+            approver_id="sec-lead@example.org",
+            approver_role="signed-attestation",
+            cedar_decision="permit",
+            cedar_policy_digest="sha256:cedar-py-ok",
+            signature_ref="sig:ed25519:py-ok",
+            rationale="Approved under CHG-99",
+        )
+        v_ok = gw.evaluate_handover_approval(
+            env,
+            valid_att,
+            ev_nodes,
+            evidence_seals=seals,
+            query_valid_time=120,
+            query_knowledge_time=122,
+        )
+        assert v_ok.status == "handoff-ready"
+        assert v_ok.rejection_reasons == ()
+        assert v_ok.bound_envelope_digest == env.envelope_digest
+        assert v_ok.bound_winning_hypothesis_id == "hyp-2"
+        assert v_ok.bound_target_branch_id == "br-destr-flush"
+        assert v_ok.bound_attestation_id == "att-py-1"
+        assert v_ok.toctou_lineage_match is True
+        assert v_ok.zone1_prefix_digest == z1_base
+        assert v_ok.wal_mutated is False
+        assert v_ok.inference_layer_authorized is False
+        assert v_ok.action_authorized is False
+        assert v_ok.runtime_executed is False
+
+        # 4. Adversarial rejections: peer role, Cedar deny, TOCTOU drift, tampered envelope
+        v_peer = gw.evaluate_handover_approval(
+            env,
+            OrgHandoverApprovalAttestationSpec(
+                attestation_id="att-py-peer",
+                envelope_digest=env.envelope_digest,
+                target_branch_id="br-destr-flush",
+                approver_id="peer@example.org",
+                approver_role="observed-fact",
+                cedar_decision="permit",
+            ),
+            ev_nodes,
+            evidence_seals=seals,
+            query_valid_time=120,
+            query_knowledge_time=122,
+        )
+        assert v_peer.status == "rejected"
+        assert "below-signed-attestation-floor" in v_peer.rejection_reasons
+
+        v_deny = gw.evaluate_handover_approval(
+            env,
+            OrgHandoverApprovalAttestationSpec(
+                attestation_id="att-py-deny",
+                envelope_digest=env.envelope_digest,
+                target_branch_id="br-destr-flush",
+                approver_id="sec-lead@example.org",
+                approver_role="signed-attestation",
+                cedar_decision="deny",
+            ),
+            ev_nodes,
+            evidence_seals=seals,
+            query_valid_time=120,
+            query_knowledge_time=122,
+        )
+        assert v_deny.status == "rejected"
+        assert "cedar-not-permitted" in v_deny.rejection_reasons
+
+        v_drift = gw.evaluate_handover_approval(
+            env,
+            valid_att,
+            ev_nodes,
+            evidence_seals=seals,
+            query_valid_time=120,
+            query_knowledge_time=130,
+            extra_mutations=(
+                OrgBitemporalMutation(
+                    id="mut-py-toctou",
+                    subject="ev-2",
+                    valid_time=90,
+                    knowledge_time=125,
+                ),
+            ),
+        )
+        assert v_drift.status == "rejected"
+        assert v_drift.toctou_lineage_match is False
+        assert "bitemporal-toctou-drift" in v_drift.rejection_reasons
+
+        tampered = env.to_wire_dict()
+        tampered["action_authorized"] = True
+        with pytest.raises(GraphEngineError, match="org-context-handover-approval-rejected"):
+            gw.evaluate_handover_approval(
+                tampered,
+                valid_att,
+                ev_nodes,
+                evidence_seals=seals,
+                query_valid_time=120,
+                query_knowledge_time=122,
+            )
+
+        # 5. Live WAL peer conflict auto-rejects approval
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id="obs-2-conflict",
+                branch_id="br-2-jwks",
+                evidence_id="ev-obs-2-conflict",
+                observed_value="kid-ok",
+                proposer_role="observed-fact",
+                observed_valid_time=120,
+                observed_knowledge_time=123,
+                requested_strong_witness=True,
+            )
+        )
+        v_wal_conflict = gw.evaluate_handover_approval(
+            env,
+            valid_att,
+            ev_nodes,
+            evidence_seals=seals,
+            query_valid_time=120,
+            query_knowledge_time=123,
+        )
+        assert v_wal_conflict.status == "rejected"
+        assert "unresolved-conflict" in v_wal_conflict.rejection_reasons
 
 
 

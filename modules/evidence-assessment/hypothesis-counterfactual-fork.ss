@@ -31,11 +31,9 @@
 ;;;      `authorizes-effect?: #f`, `runtime-executed?: #f`,
 ;;;      `action-authorized?: #f`, `wal-mutated?: #f`).
 
-(import (only-in :clan/poo/object .def .o .ref .slot? object?)
-        (only-in :clan/poo/type Type. define-type)
-        (only-in :std/crypto/digest sha256)
-        (only-in :std/encoding/hex hex-encode)
+(import (only-in :clan/poo/object .o .ref)
         (only-in :std/list/list delete-duplicates/hash every filter foldl)
+        "hypothesis-governance-base.ss"
         "hypothesis-branch-matrix.ss"
         "hypothesis-journal-projection.ss"
         "hypothesis-observation-reseal.ss")
@@ -62,244 +60,257 @@
         simulate-read-discriminator-counterfactual-fork
         rank-counterfactual-read-discriminators)
 
-(def (%text? x) => :boolean
-  (if (and (string? x) (> (string-length x) 0)) #t #f))
-
-(def (%slots? value (names : :list)) => :boolean
-  (if (and (object? value) (every (lambda (name) (.slot? value name)) names)) #t #f))
-
-(def (%digest datum) => :string
-  (string-append
-   "sha256:"
-   (hex-encode
-    (sha256
-     (string->utf8
-      (call-with-output-string "" (lambda (port) (write datum port))))))))
+(def %text? non-empty-text?)
+(def %digest canonical-sha256-digest)
 
 (def (%branch-cost-of branch-id branch-costs) => :fixnum
   (let ((entry (assoc branch-id branch-costs)))
-    (if (and entry (fixnum? (cdr entry)) (fx>= (cdr entry) 0))
-      (cdr entry)
-      1)))
+    (if (and entry (fixnum? (cdr entry)) (fx>= (cdr entry) 0)) (cdr entry) 1)))
 
 ;;; ---------------------------------------------------------------------------
-;;; 1. POO Prototypes & Type Predicates
+;;; 1. Incrementally Inherited POO Prototypes & Types
 ;;; ---------------------------------------------------------------------------
 
-(.def ConcurrentObservationConflict.
-  kind: 'agentic-ai-lab.evidence-assessment.concurrent-observation-conflict.v1
-  branch-id: ""
-  clock-domain: +default-hypothesis-bitemporal-clock-domain+
-  observed-valid-time: 0
-  observation-id-a: ""
-  observed-value-a: ""
-  observation-id-b: ""
-  observed-value-b: ""
-  reason: 'disagreeing-observed-values
-  quarantined?: #t
-  digest: "")
+(def ConcurrentObservationConflict.
+  (.o (:: self NonAuthoritativeObject.)
+      kind: 'agentic-ai-lab.evidence-assessment.concurrent-observation-conflict.v1
+      branch-id: ""
+      clock-domain: +default-hypothesis-bitemporal-clock-domain+
+      observed-valid-time: 0
+      observation-id-a: ""
+      observed-value-a: ""
+      observation-id-b: ""
+      observed-value-b: ""
+      reason: 'disagreeing-observed-values
+      quarantined?: #t
+      digest: ""
+      json-alist:
+      (list (cons "branch_id" (.ref self 'branch-id))
+            (cons "clock_domain" (.ref self 'clock-domain))
+            (cons "observed_valid_time" (.ref self 'observed-valid-time))
+            (cons "observation_id_a" (.ref self 'observation-id-a))
+            (cons "observed_value_a" (.ref self 'observed-value-a))
+            (cons "observation_id_b" (.ref self 'observation-id-b))
+            (cons "observed_value_b" (.ref self 'observed-value-b))
+            (cons "reason" (symbol->string (.ref self 'reason)))
+            (cons "quarantined" (.ref self 'quarantined?))
+            (cons "digest" (.ref self 'digest)))))
 
-(define-type (ConcurrentObservationConflictType @ Type.)
-  .element?:
-  (lambda (v)
-    (and (%slots? v '(kind branch-id clock-domain observed-valid-time
-                           observation-id-a observed-value-a
-                           observation-id-b observed-value-b
-                           reason quarantined? digest))
-         (eq? (.ref v 'kind) 'agentic-ai-lab.evidence-assessment.concurrent-observation-conflict.v1)
-         (%text? (.ref v 'branch-id))
-         (%text? (.ref v 'clock-domain))
-         (fixnum? (.ref v 'observed-valid-time))
-         (%text? (.ref v 'observation-id-a))
-         (%text? (.ref v 'observed-value-a))
-         (%text? (.ref v 'observation-id-b))
-         (%text? (.ref v 'observed-value-b))
-         (boolean? (.ref v 'quarantined?))
-         (%text? (.ref v 'digest)))))
+(def ConcurrentObservationConflictType
+  (make-governance-type
+   'agentic-ai-lab.evidence-assessment.concurrent-observation-conflict.v1
+   '(branch-id clock-domain observed-valid-time observation-id-a observed-value-a
+     observation-id-b observed-value-b reason quarantined? digest)
+   (lambda (v)
+     (and (every (lambda (s) (non-empty-text? (.ref v s)))
+                 '(branch-id clock-domain observation-id-a observed-value-a
+                   observation-id-b observed-value-b digest))
+          (fixnum? (.ref v 'observed-valid-time))
+          (boolean? (.ref v 'quarantined?))))))
 
 (def (concurrent-observation-conflict? v) => :boolean
   (if ((.ref ConcurrentObservationConflictType '.element?) v) #t #f))
 
-(.def ConcurrentResealConflict.
-  kind: 'agentic-ai-lab.evidence-assessment.concurrent-reseal-conflict.v1
-  evidence-id: ""
-  reseal-id-a: ""
-  reseal-id-b: ""
-  subject-a: ""
-  subject-b: ""
-  clock-domain-a: ""
-  clock-domain-b: ""
-  reason: 'incompatible-concurrent-reseals
-  quarantined?: #t
-  digest: "")
+(def ConcurrentResealConflict.
+  (.o (:: self NonAuthoritativeObject.)
+      kind: 'agentic-ai-lab.evidence-assessment.concurrent-reseal-conflict.v1
+      evidence-id: ""
+      reseal-id-a: ""
+      reseal-id-b: ""
+      subject-a: ""
+      subject-b: ""
+      clock-domain-a: ""
+      clock-domain-b: ""
+      reason: 'incompatible-concurrent-reseals
+      quarantined?: #t
+      digest: ""
+      json-alist:
+      (list (cons "evidence_id" (.ref self 'evidence-id))
+            (cons "reseal_id_a" (.ref self 'reseal-id-a))
+            (cons "reseal_id_b" (.ref self 'reseal-id-b))
+            (cons "subject_a" (.ref self 'subject-a))
+            (cons "subject_b" (.ref self 'subject-b))
+            (cons "clock_domain_a" (.ref self 'clock-domain-a))
+            (cons "clock_domain_b" (.ref self 'clock-domain-b))
+            (cons "reason" (symbol->string (.ref self 'reason)))
+            (cons "quarantined" (.ref self 'quarantined?))
+            (cons "digest" (.ref self 'digest)))))
 
-(define-type (ConcurrentResealConflictType @ Type.)
-  .element?:
-  (lambda (v)
-    (and (%slots? v '(kind evidence-id reseal-id-a reseal-id-b
-                           subject-a subject-b clock-domain-a clock-domain-b
-                           reason quarantined? digest))
-         (eq? (.ref v 'kind) 'agentic-ai-lab.evidence-assessment.concurrent-reseal-conflict.v1)
-         (%text? (.ref v 'evidence-id))
-         (%text? (.ref v 'reseal-id-a))
-         (%text? (.ref v 'reseal-id-b))
-         (boolean? (.ref v 'quarantined?))
-         (%text? (.ref v 'digest)))))
+(def ConcurrentResealConflictType
+  (make-governance-type
+   'agentic-ai-lab.evidence-assessment.concurrent-reseal-conflict.v1
+   '(evidence-id reseal-id-a reseal-id-b subject-a subject-b
+     clock-domain-a clock-domain-b reason quarantined? digest)
+   (lambda (v)
+     (and (every (lambda (s) (non-empty-text? (.ref v s)))
+                 '(evidence-id reseal-id-a reseal-id-b digest))
+          (boolean? (.ref v 'quarantined?))))))
 
 (def (concurrent-reseal-conflict? v) => :boolean
   (if ((.ref ConcurrentResealConflictType '.element?) v) #t #f))
 
-(.def ConcurrentReconciliationReport.
-  kind: 'agentic-ai-lab.evidence-assessment.concurrent-reconciliation-report.v1
-  admitted-observations: '()
-  quarantined-observation-ids: '()
-  observation-conflicts: '()
-  merged-reseals: '()
-  quarantined-reseal-ids: '()
-  reseal-conflicts: '()
-  conflict-free?: #t
-  silent-conflict-overwritten?: #f
-  wal-mutated?: #f
-  semantic-digest: ""
-  authenticates-evidence?: #f
-  establishes-attribution?: #f
-  grants-tool-execution?: #f
-  authorizes-effect?: #f
-  runtime-executed?: #f)
+(def ConcurrentReconciliationReport.
+  (.o (:: self ReadOnlyGovernanceArtifact.)
+      kind: 'agentic-ai-lab.evidence-assessment.concurrent-reconciliation-report.v1
+      admitted-observations: '()
+      quarantined-observation-ids: '()
+      observation-conflicts: '()
+      merged-reseals: '()
+      quarantined-reseal-ids: '()
+      reseal-conflicts: '()
+      conflict-free?: #t
+      silent-conflict-overwritten?: #f
+      wal-mutated?: #f
+      semantic-digest: ""
+      (non-authoritative? (sup)
+        (and (sup)
+             (not (.ref self 'silent-conflict-overwritten?))
+             (not (.ref self 'wal-mutated?))))
+      (json-alist (sup)
+        (append
+         (list (cons "conflict_free" (.ref self 'conflict-free?))
+               (cons "silent_conflict_overwritten" (.ref self 'silent-conflict-overwritten?))
+               (cons "wal_mutated" (.ref self 'wal-mutated?))
+               (cons "admitted_observation_ids"
+                     (map (lambda (o) (.ref o 'observation-id))
+                          (.ref self 'admitted-observations)))
+               (cons "quarantined_observation_ids" (.ref self 'quarantined-observation-ids))
+               (cons "observation_conflicts"
+                     (map object->json-table (.ref self 'observation-conflicts)))
+               (cons "merged_reseal_ids"
+                     (map (lambda (r) (.ref r 'reseal-id)) (.ref self 'merged-reseals)))
+               (cons "quarantined_reseal_ids" (.ref self 'quarantined-reseal-ids))
+               (cons "reseal_conflicts"
+                     (map object->json-table (.ref self 'reseal-conflicts)))
+               (cons "semantic_digest" (.ref self 'semantic-digest)))
+         (sup)))))
 
-(define-type (ConcurrentReconciliationReportType @ Type.)
-  .element?:
-  (lambda (v)
-    (and (%slots? v '(kind admitted-observations quarantined-observation-ids
-                           observation-conflicts merged-reseals
-                           quarantined-reseal-ids reseal-conflicts
-                           conflict-free? silent-conflict-overwritten?
-                           wal-mutated? semantic-digest
-                           authenticates-evidence? establishes-attribution?
-                           grants-tool-execution? authorizes-effect?
-                           runtime-executed?))
-         (eq? (.ref v 'kind) 'agentic-ai-lab.evidence-assessment.concurrent-reconciliation-report.v1)
-         (list? (.ref v 'admitted-observations))
-         (list? (.ref v 'observation-conflicts))
-         (list? (.ref v 'merged-reseals))
-         (list? (.ref v 'reseal-conflicts))
-         (not (.ref v 'silent-conflict-overwritten?))
-         (not (.ref v 'wal-mutated?))
-         (not (.ref v 'authenticates-evidence?))
-         (not (.ref v 'establishes-attribution?))
-         (not (.ref v 'grants-tool-execution?))
-         (not (.ref v 'authorizes-effect?))
-         (not (.ref v 'runtime-executed?)))))
+(def ConcurrentReconciliationReportType
+  (make-governance-type
+   'agentic-ai-lab.evidence-assessment.concurrent-reconciliation-report.v1
+   '(admitted-observations quarantined-observation-ids observation-conflicts
+     merged-reseals quarantined-reseal-ids reseal-conflicts conflict-free?
+     silent-conflict-overwritten? wal-mutated? semantic-digest)
+   (lambda (v)
+     (every (lambda (s) (list? (.ref v s)))
+            '(admitted-observations observation-conflicts merged-reseals reseal-conflicts)))))
 
 (def (concurrent-reconciliation-report? v) => :boolean
   (if ((.ref ConcurrentReconciliationReportType '.element?) v) #t #f))
 
-(.def CounterfactualOutcomeProjection.
-  kind: 'agentic-ai-lab.evidence-assessment.counterfactual-outcome-projection.v1
-  branch-id: ""
-  simulated-outcome: ""
-  replay-scope: 'hypothetical
-  wal-mutated?: #f
-  surviving-hypothesis-ids: '()
-  contradicted-hypothesis-ids: '()
-  lineage-invalidated-hypothesis-ids: '()
-  eliminated-hypothesis-ids: '()
-  surviving-count: 0
-  contradicted-count: 0
-  lineage-invalidated-count: 0
-  eliminated-count: 0
-  closure-result: #f
-  semantic-digest: ""
-  authenticates-evidence?: #f
-  establishes-attribution?: #f
-  grants-tool-execution?: #f
-  authorizes-effect?: #f
-  runtime-executed?: #f
-  action-authorized?: #f)
+(def CounterfactualOutcomeProjection.
+  (.o (:: self ReadOnlyGovernanceArtifact.)
+      kind: 'agentic-ai-lab.evidence-assessment.counterfactual-outcome-projection.v1
+      branch-id: ""
+      simulated-outcome: ""
+      replay-scope: 'hypothetical
+      wal-mutated?: #f
+      surviving-hypothesis-ids: '()
+      contradicted-hypothesis-ids: '()
+      lineage-invalidated-hypothesis-ids: '()
+      eliminated-hypothesis-ids: '()
+      surviving-count: 0
+      contradicted-count: 0
+      lineage-invalidated-count: 0
+      eliminated-count: 0
+      closure-result: #f
+      semantic-digest: ""
+      (non-authoritative? (sup)
+        (and (sup)
+             (eq? (.ref self 'replay-scope) 'hypothetical)
+             (not (.ref self 'wal-mutated?))))
+      (json-alist (sup)
+        (append
+         (list (cons "branch_id" (.ref self 'branch-id))
+               (cons "simulated_outcome" (.ref self 'simulated-outcome))
+               (cons "replay_scope" (symbol->string (.ref self 'replay-scope)))
+               (cons "wal_mutated" (.ref self 'wal-mutated?))
+               (cons "surviving_hypothesis_ids" (.ref self 'surviving-hypothesis-ids))
+               (cons "contradicted_hypothesis_ids" (.ref self 'contradicted-hypothesis-ids))
+               (cons "lineage_invalidated_hypothesis_ids"
+                     (.ref self 'lineage-invalidated-hypothesis-ids))
+               (cons "eliminated_hypothesis_ids" (.ref self 'eliminated-hypothesis-ids))
+               (cons "surviving_count" (.ref self 'surviving-count))
+               (cons "contradicted_count" (.ref self 'contradicted-count))
+               (cons "lineage_invalidated_count" (.ref self 'lineage-invalidated-count))
+               (cons "eliminated_count" (.ref self 'eliminated-count))
+               (cons "semantic_digest" (.ref self 'semantic-digest)))
+         (sup)))))
 
-(define-type (CounterfactualOutcomeProjectionType @ Type.)
-  .element?:
-  (lambda (v)
-    (and (%slots? v '(kind branch-id simulated-outcome replay-scope wal-mutated?
-                           surviving-hypothesis-ids contradicted-hypothesis-ids
-                           lineage-invalidated-hypothesis-ids eliminated-hypothesis-ids
-                           surviving-count contradicted-count
-                           lineage-invalidated-count eliminated-count
-                           closure-result semantic-digest
-                           authenticates-evidence? establishes-attribution?
-                           grants-tool-execution? authorizes-effect?
-                           runtime-executed? action-authorized?))
-         (eq? (.ref v 'kind) 'agentic-ai-lab.evidence-assessment.counterfactual-outcome-projection.v1)
-         (%text? (.ref v 'branch-id))
-         (%text? (.ref v 'simulated-outcome))
-         (eq? (.ref v 'replay-scope) 'hypothetical)
-         (not (.ref v 'wal-mutated?))
-         (not (.ref v 'authenticates-evidence?))
-         (not (.ref v 'establishes-attribution?))
-         (not (.ref v 'grants-tool-execution?))
-         (not (.ref v 'authorizes-effect?))
-         (not (.ref v 'runtime-executed?))
-         (not (.ref v 'action-authorized?)))))
+(def CounterfactualOutcomeProjectionType
+  (make-governance-type
+   'agentic-ai-lab.evidence-assessment.counterfactual-outcome-projection.v1
+   '(branch-id simulated-outcome replay-scope wal-mutated?
+     surviving-hypothesis-ids contradicted-hypothesis-ids
+     lineage-invalidated-hypothesis-ids eliminated-hypothesis-ids
+     surviving-count contradicted-count lineage-invalidated-count
+     eliminated-count closure-result semantic-digest)
+   (lambda (v)
+     (and (non-empty-text? (.ref v 'branch-id))
+          (non-empty-text? (.ref v 'simulated-outcome))))))
 
 (def (counterfactual-outcome-projection? v) => :boolean
   (if ((.ref CounterfactualOutcomeProjectionType '.element?) v) #t #f))
 
-(.def CounterfactualDiscriminatorForkResult.
-  kind: 'agentic-ai-lab.evidence-assessment.counterfactual-discriminator-fork.v1
-  branch-id: ""
-  branch-kind: 'read-discriminator
-  observation-cost: 1
-  replay-scope: 'hypothetical
-  wal-mutated?: #f
-  initial-surviving-hypothesis-ids: '()
-  initial-surviving-count: 0
-  outcome-projections: '()
-  worst-case-remaining-surviving: 0
-  best-case-remaining-surviving: 0
-  guaranteed-eliminated-count: 0
-  concurrent-conflict-report: #f
-  favored-path-collapsed?: #f
-  missing-claim-likelihood-inferred?: #f
-  destructive-fork-rejected?: #t
-  semantic-digest: ""
-  authenticates-evidence?: #f
-  establishes-attribution?: #f
-  grants-tool-execution?: #f
-  authorizes-effect?: #f
-  runtime-executed?: #f
-  action-authorized?: #f)
+(def CounterfactualDiscriminatorForkResult.
+  (.o (:: self ReadOnlyGovernanceArtifact.)
+      kind: 'agentic-ai-lab.evidence-assessment.counterfactual-discriminator-fork.v1
+      branch-id: ""
+      branch-kind: 'read-discriminator
+      observation-cost: 1
+      replay-scope: 'hypothetical
+      wal-mutated?: #f
+      initial-surviving-hypothesis-ids: '()
+      initial-surviving-count: 0
+      outcome-projections: '()
+      worst-case-remaining-surviving: 0
+      best-case-remaining-surviving: 0
+      guaranteed-eliminated-count: 0
+      concurrent-conflict-report: #f
+      missing-claim-likelihood-inferred?: #f
+      destructive-fork-rejected?: #t
+      semantic-digest: ""
+      (non-authoritative? (sup)
+        (and (sup)
+             (eq? (.ref self 'replay-scope) 'hypothetical)
+             (not (.ref self 'wal-mutated?))
+             (not (.ref self 'missing-claim-likelihood-inferred?))
+             (eq? (.ref self 'destructive-fork-rejected?) #t)))
+      (json-alist (sup)
+        (append
+         (list (cons "branch_id" (.ref self 'branch-id))
+               (cons "branch_kind" (symbol->string (.ref self 'branch-kind)))
+               (cons "observation_cost" (.ref self 'observation-cost))
+               (cons "replay_scope" (symbol->string (.ref self 'replay-scope)))
+               (cons "wal_mutated" (.ref self 'wal-mutated?))
+               (cons "initial_surviving_hypothesis_ids"
+                     (.ref self 'initial-surviving-hypothesis-ids))
+               (cons "initial_surviving_count" (.ref self 'initial-surviving-count))
+               (cons "worst_case_remaining_surviving"
+                     (.ref self 'worst-case-remaining-surviving))
+               (cons "best_case_remaining_surviving"
+                     (.ref self 'best-case-remaining-surviving))
+               (cons "guaranteed_eliminated_count" (.ref self 'guaranteed-eliminated-count))
+               (cons "outcome_projections"
+                     (map object->json-table (.ref self 'outcome-projections)))
+               (cons "missing_claim_likelihood_inferred"
+                     (.ref self 'missing-claim-likelihood-inferred?))
+               (cons "destructive_fork_rejected" (.ref self 'destructive-fork-rejected?))
+               (cons "semantic_digest" (.ref self 'semantic-digest)))
+         (sup)))))
 
-(define-type (CounterfactualDiscriminatorForkResultType @ Type.)
-  .element?:
-  (lambda (v)
-    (and (%slots? v '(kind branch-id branch-kind observation-cost replay-scope
-                           wal-mutated? initial-surviving-hypothesis-ids
-                           initial-surviving-count outcome-projections
-                           worst-case-remaining-surviving
-                           best-case-remaining-surviving
-                           guaranteed-eliminated-count
-                           concurrent-conflict-report
-                           favored-path-collapsed?
-                           missing-claim-likelihood-inferred?
-                           destructive-fork-rejected?
-                           semantic-digest
-                           authenticates-evidence? establishes-attribution?
-                           grants-tool-execution? authorizes-effect?
-                           runtime-executed? action-authorized?))
-         (eq? (.ref v 'kind) 'agentic-ai-lab.evidence-assessment.counterfactual-discriminator-fork.v1)
-         (%text? (.ref v 'branch-id))
-         (eq? (.ref v 'branch-kind) 'read-discriminator)
-         (eq? (.ref v 'replay-scope) 'hypothetical)
-         (not (.ref v 'wal-mutated?))
-         (not (.ref v 'favored-path-collapsed?))
-         (not (.ref v 'missing-claim-likelihood-inferred?))
-         (.ref v 'destructive-fork-rejected?)
-         (not (.ref v 'authenticates-evidence?))
-         (not (.ref v 'establishes-attribution?))
-         (not (.ref v 'grants-tool-execution?))
-         (not (.ref v 'authorizes-effect?))
-         (not (.ref v 'runtime-executed?))
-         (not (.ref v 'action-authorized?)))))
+(def CounterfactualDiscriminatorForkResultType
+  (make-governance-type
+   'agentic-ai-lab.evidence-assessment.counterfactual-discriminator-fork.v1
+   '(branch-id branch-kind observation-cost replay-scope wal-mutated?
+     initial-surviving-hypothesis-ids initial-surviving-count
+     outcome-projections worst-case-remaining-surviving
+     best-case-remaining-surviving guaranteed-eliminated-count
+     concurrent-conflict-report missing-claim-likelihood-inferred?
+     destructive-fork-rejected? semantic-digest)
+   (lambda (v)
+     (and (non-empty-text? (.ref v 'branch-id))
+          (eq? (.ref v 'branch-kind) 'read-discriminator)))))
 
 (def (counterfactual-discriminator-fork-result? v) => :boolean
   (if ((.ref CounterfactualDiscriminatorForkResultType '.element?) v) #t #f))

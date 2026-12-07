@@ -1630,6 +1630,199 @@ class OrgDecisionTreeCursorResult:
     runtime_executed: Literal[False] = False
 
 
+@dataclass(frozen=True, slots=True)
+class OrgCandidateRemediationProposal:
+    """Excluded destructive-remediation branch packaged strictly as an unexecuted candidate proposal (Slice 84)."""
+
+    branch_id: str
+    question: str
+    proposer: str
+    branch_kind: Literal["destructive-remediation"] = "destructive-remediation"
+    evidence_refs: tuple[str, ...] = ()
+    candidate_proposal_only: Literal[True] = True
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "branch_id": self.branch_id,
+            "question": self.question,
+            "proposer": self.proposer,
+            "branch_kind": self.branch_kind,
+            "evidence_refs": list(self.evidence_refs),
+            "candidate_proposal_only": True,
+            "action_authorized": False,
+            "runtime_executed": False,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgCompetingHypothesisHandoverSummary:
+    """Per-hypothesis competing lineage, contradiction witness, and open-question record preserved in a handover envelope (Slice 84)."""
+
+    hypothesis_id: str
+    claim: str
+    status: Literal["surviving", "contradicted-with-witness", "lineage-invalidated"]
+    supporting_evidence_ids: tuple[str, ...] = ()
+    contradicting_evidence_ids: tuple[str, ...] = ()
+    strong_contradiction_witnesses: tuple[str, ...] = ()
+    stale_lineage_refs: tuple[str, ...] = ()
+    open_questions: tuple[str, ...] = ()
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "hypothesis_id": self.hypothesis_id,
+            "claim": self.claim,
+            "status": self.status,
+            "supporting_evidence_ids": list(self.supporting_evidence_ids),
+            "contradicting_evidence_ids": list(self.contradicting_evidence_ids),
+            "strong_contradiction_witnesses": list(self.strong_contradiction_witnesses),
+            "stale_lineage_refs": list(self.stale_lineage_refs),
+            "open_questions": list(self.open_questions),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgInvestigationHandoverEnvelope:
+    """Read-only, non-authoritative converged investigation handover envelope (Slice 84)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    query_valid_time: int
+    query_knowledge_time: int
+    query_clock_domain: str
+    zone1_prefix_digest: str
+    status: Literal["ready-for-approval", "not-converged"]
+    not_ready_reasons: tuple[str, ...]
+    winning_hypothesis_id: str
+    surviving_hypothesis_ids: tuple[str, ...]
+    contradicted_hypothesis_ids: tuple[str, ...]
+    lineage_invalidated_hypothesis_ids: tuple[str, ...]
+    competing_hypothesis_count: int
+    competing_hypothesis_summaries: tuple[OrgCompetingHypothesisHandoverSummary, ...]
+    open_question_count: int
+    open_questions: tuple[str, ...]
+    candidate_proposals: tuple[OrgCandidateRemediationProposal, ...]
+    sealed_invalidated_evidence_ids: tuple[str, ...]
+    sealed_lineage_signature_digest: str
+    sealed_clock_domain: str
+    cursor_status: Literal["on-track", "converged", "replan-required"]
+    cursor_semantic_digest: str
+    prior_plan_digest: str
+    adjudication_count: int
+    unresolved_conflict_count: int
+    envelope_digest: str
+    favored_path_collapsed: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    destructive_auto_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "scope": self.scope,
+            "wal_mutated": False,
+            "status": self.status,
+            "not_ready_reasons": list(self.not_ready_reasons),
+            "winning_hypothesis_id": self.winning_hypothesis_id,
+            "surviving_hypothesis_ids": list(self.surviving_hypothesis_ids),
+            "contradicted_hypothesis_ids": list(self.contradicted_hypothesis_ids),
+            "lineage_invalidated_hypothesis_ids": list(
+                self.lineage_invalidated_hypothesis_ids
+            ),
+            "competing_hypothesis_count": self.competing_hypothesis_count,
+            "competing_hypothesis_summaries": [
+                s.to_wire_dict() for s in self.competing_hypothesis_summaries
+            ],
+            "open_question_count": self.open_question_count,
+            "open_questions": list(self.open_questions),
+            "candidate_proposals": [
+                p.to_wire_dict() for p in self.candidate_proposals
+            ],
+            "sealed_invalidated_evidence_ids": list(
+                self.sealed_invalidated_evidence_ids
+            ),
+            "sealed_lineage_signature_digest": self.sealed_lineage_signature_digest,
+            "sealed_clock_domain": self.sealed_clock_domain,
+            "cursor_status": self.cursor_status,
+            "cursor_semantic_digest": self.cursor_semantic_digest,
+            "prior_plan_digest": self.prior_plan_digest,
+            "adjudication_count": self.adjudication_count,
+            "unresolved_conflict_count": self.unresolved_conflict_count,
+            "envelope_digest": self.envelope_digest,
+            "favored_path_collapsed": False,
+            "evidence_authenticated": False,
+            "attribution_established": False,
+            "tool_execution_granted": False,
+            "action_authorized": False,
+            "destructive_auto_authorized": False,
+            "runtime_executed": False,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgHandoverApprovalAttestationSpec:
+    """External signed-attestation & Cedar verdict request targeting one candidate remediation branch (Slice 84)."""
+
+    attestation_id: str
+    envelope_digest: str
+    target_branch_id: str
+    approver_id: str
+    approver_role: TrustRole = "signed-attestation"
+    cedar_decision: Literal["permit", "deny", "absent"] = "absent"
+    cedar_policy_digest: str = ""
+    clock_domain: str = "org.bitemporal.epoch-sec.v1"
+    signature_ref: str = ""
+    rationale: str = ""
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "attestation_id": self.attestation_id,
+            "envelope_digest": self.envelope_digest,
+            "target_branch_id": self.target_branch_id,
+            "approver_id": self.approver_id,
+            "approver_role": self.approver_role,
+            "cedar_decision": self.cedar_decision,
+            "cedar_policy_digest": self.cedar_policy_digest,
+            "clock_domain": self.clock_domain,
+            "signature_ref": self.signature_ref,
+            "rationale": self.rationale,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgExternalHandoffVerdict:
+    """Fail-closed 8-guard approval boundary verdict; never executes effects or mutates WAL (Slice 84)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    query_valid_time: int
+    query_knowledge_time: int
+    query_clock_domain: str
+    zone1_prefix_digest: str
+    status: Literal["handoff-ready", "rejected"]
+    rejection_reasons: tuple[str, ...]
+    bound_envelope_digest: str
+    bound_winning_hypothesis_id: str
+    bound_target_branch_id: str
+    bound_attestation_id: str
+    bound_approver_id: str
+    bound_cedar_policy_digest: str
+    bound_clock_domain: str
+    sealed_lineage_signature_digest: str
+    live_lineage_signature_digest: str
+    toctou_lineage_match: bool
+    verdict_digest: str
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    inference_layer_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
 def _validate_drill_downs(
     drill_downs: Mapping[str, int] | None,
 ) -> dict[str, int]:
@@ -4059,6 +4252,324 @@ class OrgWorkspaceClient:
             runtime_executed=False,
         )
 
+    def workspace_build_handover_envelope(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        prior_plan: OrgBoundedDecisionTreePlanResult | Mapping[str, Any],
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        baseline_observation_ids: Sequence[str] | None = None,
+        prior_invalidated_evidence_ids: Sequence[str] | None = None,
+        expected_prior_plan_digest: str | None = None,
+        max_depth: int | None = None,
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+    ) -> OrgInvestigationHandoverEnvelope:
+        """Read-only SQLite WAL converged investigation handover envelope sealing (Slice 84)."""
+        prior_wire = (
+            prior_plan.to_wire_dict()
+            if isinstance(prior_plan, OrgBoundedDecisionTreePlanResult)
+            else dict(prior_plan)
+        )
+        req: dict[str, Any] = {
+            "command": "workspace-build-handover-envelope",
+            "workspace_root": str(Path(workspace_root).resolve()),
+            "entry_path": entry_rel_path,
+            "journal_db": str(Path(journal_db).resolve()),
+            "prior_plan": prior_wire,
+            "evidence_nodes": [n.to_wire_dict() for n in evidence_nodes],
+            "hypotheses": [h.to_wire_dict() for h in hypotheses],
+            "branches": [b.to_wire_dict() for b in branches],
+            "evidence_seals": [s.to_wire_dict() for s in evidence_seals],
+            "query_valid_time": int(query_valid_time),
+            "query_knowledge_time": int(query_knowledge_time),
+            "query_clock_domain": query_clock_domain,
+        }
+        if observations:
+            req["observations"] = [o.to_wire_dict() for o in observations]
+        if evidence_reseals:
+            req["evidence_reseals"] = [r.to_wire_dict() for r in evidence_reseals]
+        if adjudications:
+            req["adjudications"] = [a.to_wire_dict() for a in adjudications]
+        if baseline_observation_ids is not None:
+            req["baseline_observation_ids"] = [str(x) for x in baseline_observation_ids]
+        if prior_invalidated_evidence_ids is not None:
+            req["prior_invalidated_evidence_ids"] = [
+                str(x) for x in prior_invalidated_evidence_ids
+            ]
+        if expected_prior_plan_digest is not None:
+            req["expected_prior_plan_digest"] = str(expected_prior_plan_digest)
+        if max_depth is not None:
+            req["max_depth"] = int(max_depth)
+        if policy is not None:
+            req["policy"] = policy.to_wire_dict()
+        if branch_costs:
+            req["branch_costs"] = {str(k): int(v) for k, v in branch_costs.items()}
+        if extra_mutations:
+            req["extra_mutations"] = [m.to_wire_dict() for m in extra_mutations]
+
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-handover-envelope-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-handover-envelope-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-handover-envelope-wal-mutation-violation")
+        for forbidden_flag in (
+            "favored_path_collapsed",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "destructive_auto_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-handover-envelope-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in ("ready-for-approval", "not-converged"):
+            raise GraphEngineError(
+                f"wire-handover-envelope-invalid-status:{status_str!r}"
+            )
+        cursor_status_str = str(payload["cursor_status"])
+        if cursor_status_str not in ("on-track", "converged", "replan-required"):
+            raise GraphEngineError(
+                f"wire-handover-envelope-invalid-cursor-status:{cursor_status_str!r}"
+            )
+        summaries: list[OrgCompetingHypothesisHandoverSummary] = []
+        for s in payload.get("competing_hypothesis_summaries") or ():
+            st = str(s["status"])
+            if st not in ("surviving", "contradicted-with-witness", "lineage-invalidated"):
+                raise GraphEngineError(f"wire-handover-summary-invalid-status:{st!r}")
+            summaries.append(
+                OrgCompetingHypothesisHandoverSummary(
+                    hypothesis_id=str(s["hypothesis_id"]),
+                    claim=str(s["claim"]),
+                    status=st,  # type: ignore[arg-type]
+                    supporting_evidence_ids=tuple(
+                        str(x) for x in (s.get("supporting_evidence_ids") or ())
+                    ),
+                    contradicting_evidence_ids=tuple(
+                        str(x) for x in (s.get("contradicting_evidence_ids") or ())
+                    ),
+                    strong_contradiction_witnesses=tuple(
+                        str(x) for x in (s.get("strong_contradiction_witnesses") or ())
+                    ),
+                    stale_lineage_refs=tuple(
+                        str(x) for x in (s.get("stale_lineage_refs") or ())
+                    ),
+                    open_questions=tuple(
+                        str(x) for x in (s.get("open_questions") or ())
+                    ),
+                )
+            )
+        candidates: list[OrgCandidateRemediationProposal] = []
+        for p in payload.get("candidate_proposals") or ():
+            if (
+                str(p.get("branch_kind", "")) != "destructive-remediation"
+                or not bool(p.get("candidate_proposal_only", False))
+                or bool(p.get("action_authorized", False))
+                or bool(p.get("runtime_executed", False))
+            ):
+                raise GraphEngineError("wire-handover-candidate-proposal-invariant-violation")
+            candidates.append(
+                OrgCandidateRemediationProposal(
+                    branch_id=str(p["branch_id"]),
+                    question=str(p["question"]),
+                    proposer=str(p["proposer"]),
+                    branch_kind="destructive-remediation",
+                    evidence_refs=tuple(str(x) for x in (p.get("evidence_refs") or ())),
+                    candidate_proposal_only=True,
+                    action_authorized=False,
+                    runtime_executed=False,
+                )
+            )
+        return OrgInvestigationHandoverEnvelope(
+            scope="hypothetical",
+            wal_mutated=False,
+            query_valid_time=int(payload["query_valid_time"]),
+            query_knowledge_time=int(payload["query_knowledge_time"]),
+            query_clock_domain=str(payload["query_clock_domain"]),
+            zone1_prefix_digest=str(payload.get("zone1_prefix_digest", "")),
+            status=status_str,  # type: ignore[arg-type]
+            not_ready_reasons=tuple(
+                str(x) for x in (payload.get("not_ready_reasons") or ())
+            ),
+            winning_hypothesis_id=str(payload.get("winning_hypothesis_id", "")),
+            surviving_hypothesis_ids=tuple(
+                str(x) for x in (payload.get("surviving_hypothesis_ids") or ())
+            ),
+            contradicted_hypothesis_ids=tuple(
+                str(x) for x in (payload.get("contradicted_hypothesis_ids") or ())
+            ),
+            lineage_invalidated_hypothesis_ids=tuple(
+                str(x)
+                for x in (payload.get("lineage_invalidated_hypothesis_ids") or ())
+            ),
+            competing_hypothesis_count=int(payload["competing_hypothesis_count"]),
+            competing_hypothesis_summaries=tuple(summaries),
+            open_question_count=int(payload["open_question_count"]),
+            open_questions=tuple(str(x) for x in (payload.get("open_questions") or ())),
+            candidate_proposals=tuple(candidates),
+            sealed_invalidated_evidence_ids=tuple(
+                str(x) for x in (payload.get("sealed_invalidated_evidence_ids") or ())
+            ),
+            sealed_lineage_signature_digest=str(
+                payload["sealed_lineage_signature_digest"]
+            ),
+            sealed_clock_domain=str(payload["sealed_clock_domain"]),
+            cursor_status=cursor_status_str,  # type: ignore[arg-type]
+            cursor_semantic_digest=str(payload.get("cursor_semantic_digest", "")),
+            prior_plan_digest=str(payload.get("prior_plan_digest", "")),
+            adjudication_count=int(payload.get("adjudication_count", 0)),
+            unresolved_conflict_count=int(payload.get("unresolved_conflict_count", 0)),
+            envelope_digest=str(payload["envelope_digest"]),
+            favored_path_collapsed=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            destructive_auto_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_evaluate_handover_approval(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        envelope: OrgInvestigationHandoverEnvelope | Mapping[str, Any],
+        attestation: OrgHandoverApprovalAttestationSpec | Mapping[str, Any],
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        *,
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        live_unresolved_conflict: bool = False,
+    ) -> OrgExternalHandoffVerdict:
+        """Read-only SQLite WAL 8-guard external signed-attestation / Cedar approval gate (Slice 84)."""
+        env_wire = (
+            envelope.to_wire_dict()
+            if isinstance(envelope, OrgInvestigationHandoverEnvelope)
+            else dict(envelope)
+        )
+        att_wire = (
+            attestation.to_wire_dict()
+            if isinstance(attestation, OrgHandoverApprovalAttestationSpec)
+            else dict(attestation)
+        )
+        req: dict[str, Any] = {
+            "command": "workspace-evaluate-handover-approval",
+            "workspace_root": str(Path(workspace_root).resolve()),
+            "entry_path": entry_rel_path,
+            "journal_db": str(Path(journal_db).resolve()),
+            "envelope": env_wire,
+            "attestation": att_wire,
+            "evidence_nodes": [n.to_wire_dict() for n in evidence_nodes],
+            "evidence_seals": [s.to_wire_dict() for s in evidence_seals],
+            "query_valid_time": int(query_valid_time),
+            "query_knowledge_time": int(query_knowledge_time),
+            "query_clock_domain": query_clock_domain,
+            "live_unresolved_conflict": bool(live_unresolved_conflict),
+        }
+        if observations:
+            req["observations"] = [o.to_wire_dict() for o in observations]
+        if evidence_reseals:
+            req["evidence_reseals"] = [r.to_wire_dict() for r in evidence_reseals]
+        if adjudications:
+            req["adjudications"] = [a.to_wire_dict() for a in adjudications]
+        if extra_mutations:
+            req["extra_mutations"] = [m.to_wire_dict() for m in extra_mutations]
+
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-handover-approval-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-handover-approval-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-handover-approval-wal-mutation-violation")
+        for forbidden_flag in (
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "inference_layer_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-handover-approval-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in ("handoff-ready", "rejected"):
+            raise GraphEngineError(
+                f"wire-handover-approval-invalid-status:{status_str!r}"
+            )
+        return OrgExternalHandoffVerdict(
+            scope="hypothetical",
+            wal_mutated=False,
+            query_valid_time=int(payload["query_valid_time"]),
+            query_knowledge_time=int(payload["query_knowledge_time"]),
+            query_clock_domain=str(payload["query_clock_domain"]),
+            zone1_prefix_digest=str(payload.get("zone1_prefix_digest", "")),
+            status=status_str,  # type: ignore[arg-type]
+            rejection_reasons=tuple(
+                str(x) for x in (payload.get("rejection_reasons") or ())
+            ),
+            bound_envelope_digest=str(payload.get("bound_envelope_digest", "")),
+            bound_winning_hypothesis_id=str(
+                payload.get("bound_winning_hypothesis_id", "")
+            ),
+            bound_target_branch_id=str(payload.get("bound_target_branch_id", "")),
+            bound_attestation_id=str(payload.get("bound_attestation_id", "")),
+            bound_approver_id=str(payload.get("bound_approver_id", "")),
+            bound_cedar_policy_digest=str(payload.get("bound_cedar_policy_digest", "")),
+            bound_clock_domain=str(payload.get("bound_clock_domain", "")),
+            sealed_lineage_signature_digest=str(
+                payload["sealed_lineage_signature_digest"]
+            ),
+            live_lineage_signature_digest=str(
+                payload["live_lineage_signature_digest"]
+            ),
+            toctou_lineage_match=bool(payload["toctou_lineage_match"]),
+            verdict_digest=str(payload["verdict_digest"]),
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            inference_layer_authorized=False,
+            runtime_executed=False,
+        )
+
     def sweep_upstream_invalidation(
         self,
         workspace_root: str | Path,
@@ -4702,6 +5213,90 @@ class OrgBoundWorkspaceHandle:
             policy=policy,
             branch_costs=branch_costs,
             extra_mutations=extra_mutations,
+        )
+
+    def build_handover_envelope(
+        self,
+        entry_rel_path: str,
+        prior_plan: OrgBoundedDecisionTreePlanResult | Mapping[str, Any],
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        baseline_observation_ids: Sequence[str] | None = None,
+        prior_invalidated_evidence_ids: Sequence[str] | None = None,
+        expected_prior_plan_digest: str | None = None,
+        max_depth: int | None = None,
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        journal_db: str | Path | None = None,
+    ) -> OrgInvestigationHandoverEnvelope:
+        return self.client.workspace_build_handover_envelope(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            prior_plan,
+            evidence_nodes,
+            hypotheses,
+            branches,
+            observations=observations,
+            evidence_reseals=evidence_reseals,
+            adjudications=adjudications,
+            baseline_observation_ids=baseline_observation_ids,
+            prior_invalidated_evidence_ids=prior_invalidated_evidence_ids,
+            expected_prior_plan_digest=expected_prior_plan_digest,
+            max_depth=max_depth,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            evidence_seals=evidence_seals,
+            policy=policy,
+            branch_costs=branch_costs,
+            extra_mutations=extra_mutations,
+        )
+
+    def evaluate_handover_approval(
+        self,
+        entry_rel_path: str,
+        envelope: OrgInvestigationHandoverEnvelope | Mapping[str, Any],
+        attestation: OrgHandoverApprovalAttestationSpec | Mapping[str, Any],
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        *,
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        live_unresolved_conflict: bool = False,
+        journal_db: str | Path | None = None,
+    ) -> OrgExternalHandoffVerdict:
+        return self.client.workspace_evaluate_handover_approval(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            envelope,
+            attestation,
+            evidence_nodes,
+            evidence_seals=evidence_seals,
+            observations=observations,
+            evidence_reseals=evidence_reseals,
+            adjudications=adjudications,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            extra_mutations=extra_mutations,
+            live_unresolved_conflict=live_unresolved_conflict,
         )
 
     def sweep_upstream_invalidation(
@@ -5441,53 +6036,6 @@ class GraphOrgWorkspace:
             journal_db=journal_db,
         )
 
-    def advance_discriminator_tree(
-        self,
-        prior_plan: OrgBoundedDecisionTreePlanResult | Mapping[str, Any],
-        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
-        hypotheses: Sequence[OrgCompetingHypothesisSpec],
-        branches: Sequence[OrgHypothesisBranchSpec],
-        *,
-        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
-        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
-        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
-        baseline_observation_ids: Sequence[str] | None = None,
-        prior_invalidated_evidence_ids: Sequence[str] | None = None,
-        expected_prior_plan_digest: str | None = None,
-        max_depth: int | None = None,
-        query_valid_time: int = 0,
-        query_knowledge_time: int = 0,
-        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
-        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
-        policy: OrgHypothesisMatrixPolicySpec | None = None,
-        branch_costs: Mapping[str, int] | None = None,
-        extra_mutations: Sequence[OrgBitemporalMutation] = (),
-        journal_db: str | Path | None = None,
-    ) -> OrgDecisionTreeCursorResult:
-        """Read-only SQLite WAL adaptive decision-tree cursor advancement & fail-closed replanning (Slice 83)."""
-        return self._driver.handle.advance_discriminator_tree(
-            self._driver.entry_rel_path,
-            prior_plan,
-            evidence_nodes,
-            hypotheses,
-            branches,
-            observations=observations,
-            evidence_reseals=evidence_reseals,
-            adjudications=adjudications,
-            baseline_observation_ids=baseline_observation_ids,
-            prior_invalidated_evidence_ids=prior_invalidated_evidence_ids,
-            expected_prior_plan_digest=expected_prior_plan_digest,
-            max_depth=max_depth,
-            query_valid_time=query_valid_time,
-            query_knowledge_time=query_knowledge_time,
-            query_clock_domain=query_clock_domain,
-            evidence_seals=evidence_seals,
-            policy=policy,
-            branch_costs=branch_costs,
-            extra_mutations=extra_mutations,
-            journal_db=journal_db,
-        )
-
     def adjudicate_observation_conflict(
         self,
         adjudication: OrgConflictAdjudicationSpec,
@@ -5584,5 +6132,87 @@ class GraphOrgWorkspace:
             policy=policy,
             branch_costs=branch_costs,
             extra_mutations=extra_mutations,
+            journal_db=journal_db,
+        )
+
+    def build_handover_envelope(
+        self,
+        prior_plan: OrgBoundedDecisionTreePlanResult | Mapping[str, Any],
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        baseline_observation_ids: Sequence[str] | None = None,
+        prior_invalidated_evidence_ids: Sequence[str] | None = None,
+        expected_prior_plan_digest: str | None = None,
+        max_depth: int | None = None,
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        branch_costs: Mapping[str, int] | None = None,
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        journal_db: str | Path | None = None,
+    ) -> OrgInvestigationHandoverEnvelope:
+        """Read-only SQLite WAL converged investigation handover envelope sealing (Slice 84)."""
+        return self._driver.handle.build_handover_envelope(
+            self._driver.entry_rel_path,
+            prior_plan,
+            evidence_nodes,
+            hypotheses,
+            branches,
+            observations=observations,
+            evidence_reseals=evidence_reseals,
+            adjudications=adjudications,
+            baseline_observation_ids=baseline_observation_ids,
+            prior_invalidated_evidence_ids=prior_invalidated_evidence_ids,
+            expected_prior_plan_digest=expected_prior_plan_digest,
+            max_depth=max_depth,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            evidence_seals=evidence_seals,
+            policy=policy,
+            branch_costs=branch_costs,
+            extra_mutations=extra_mutations,
+            journal_db=journal_db,
+        )
+
+    def evaluate_handover_approval(
+        self,
+        envelope: OrgInvestigationHandoverEnvelope | Mapping[str, Any],
+        attestation: OrgHandoverApprovalAttestationSpec | Mapping[str, Any],
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        *,
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        query_valid_time: int = 0,
+        query_knowledge_time: int = 0,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        live_unresolved_conflict: bool = False,
+        journal_db: str | Path | None = None,
+    ) -> OrgExternalHandoffVerdict:
+        """Read-only SQLite WAL 8-guard external signed-attestation / Cedar approval gate (Slice 84)."""
+        return self._driver.handle.evaluate_handover_approval(
+            self._driver.entry_rel_path,
+            envelope,
+            attestation,
+            evidence_nodes,
+            evidence_seals=evidence_seals,
+            observations=observations,
+            evidence_reseals=evidence_reseals,
+            adjudications=adjudications,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            extra_mutations=extra_mutations,
+            live_unresolved_conflict=live_unresolved_conflict,
             journal_db=journal_db,
         )
