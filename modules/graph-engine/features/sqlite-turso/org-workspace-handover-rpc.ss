@@ -23,6 +23,10 @@
                  build-post-execution-verification-closure)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-audit-archive
                  build-investigation-audit-archive-bundle)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-audit-verifier
+                 verify-investigation-audit-archive
+                 diff-investigation-audit-archives)
+        "org-workspace-session-ops.ss"
         "org-workspace-journal.ss"
         "org-workspace-redemption-journal.ss"
         "org-workspace-json-codec.ss"
@@ -33,24 +37,31 @@
         decode-json-external-handoff-verdict
         decode-json-external-execution-receipt
         decode-json-ticket-revocation-request
+        decode-json-claimed-audit-archive-surface
         handover-envelope->json-table
         external-handoff-verdict->json-table
         ticket-redemption-result->json-table
         post-execution-verification-closure->json-table
         ticket-revocation-result->json-table
         investigation-audit-archive-bundle->json-table
+        audit-archive-verification-report->json-table
+        audit-archive-custody-diff->json-table
         WorkspaceBuildHandoverRpc.
         WorkspaceEvaluateApprovalRpc.
         WorkspaceRedeemHandoffRpc.
         WorkspaceVerifyPostExecutionRpc.
         WorkspaceRevokeHandoffRpc.
         WorkspaceExportAuditArchiveRpc.
+        WorkspaceVerifyAuditArchiveRpc.
+        WorkspaceDiffAuditArchivesRpc.
         workspace-build-handover-envelope-from-json
         workspace-evaluate-handover-approval-from-json
         workspace-redeem-handoff-receipt-from-json
         workspace-verify-post-execution-from-json
         workspace-revoke-handoff-ticket-from-json
         workspace-export-audit-archive-from-json
+        workspace-verify-audit-archive-from-json
+        workspace-diff-audit-archives-from-json
         dispatch-workspace-handover-rpc)
 
 (def (handover-envelope->json-table env)
@@ -70,6 +81,12 @@
 
 (def (investigation-audit-archive-bundle->json-table bundle)
   (object->json-table bundle))
+
+(def (audit-archive-verification-report->json-table report)
+  (object->json-table report))
+
+(def (audit-archive-custody-diff->json-table diff)
+  (object->json-table diff))
 
 (def WorkspaceBuildHandoverRpc.
   (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
@@ -235,6 +252,57 @@
           ((.ref self 'frame-result)
            res workspace-root entry-path journal ctx session-cache)))))
 
+(def (%recompute-audit-archive-from-wal self workspace-root entry-path journal req session-cache)
+  (let* ((verdict-raw (and (hash-key? req "verdict") (hash-ref req "verdict")))
+         (_ (unless (hash-table? verdict-raw)
+              (error "audit-archive RPC requires JSON object verdict")))
+         (verdict (decode-json-external-handoff-verdict verdict-raw))
+         (env-digest-raw (json-opt-string-trim req "envelope_digest" ""))
+         (env-digest (if (non-empty-text? env-digest-raw)
+                       env-digest-raw
+                       (.ref verdict 'bound-envelope-digest)))
+         (_ (unless (non-empty-text? env-digest)
+              (error "audit-archive RPC requires non-empty envelope_digest")))
+         (ctx ((.ref self 'load-wal-context) entry-path journal req))
+         (approval-time (json-opt-nonneg-int req "approval_time" 0))
+         (expires-at (json-opt-nonneg-int req "expires_at" approval-time))
+         (vtime (json-opt-nonneg-int req "verification_time" (.ref ctx 'qvt)))
+         (audit-time (json-opt-nonneg-int req "audit_time" vtime))
+         (explicit-conflict? (json-opt-bool req "unresolved_post_execution_conflict" #f))
+         (adj-rep (reconcile-observations-with-adjudications
+                   (.ref ctx 'all-obs) (.ref ctx 'all-reseals) (.ref ctx 'all-adjs)
+                   query-clock-domain: (.ref ctx 'qdom)))
+         (wal-conflict?
+          (or (not (null? (.ref adj-rep 'unresolved-observation-conflicts)))
+              (not (null? (.ref adj-rep 'reseal-conflicts)))))
+         (redemptions (if journal (load-journal-entry-handoff-redemptions journal entry-path) '()))
+         (revocations (if journal (load-journal-entry-ticket-revocations journal entry-path) '()))
+         (ticket-digest (.ref verdict 'verdict-digest))
+         (matched-entry
+          (cond
+           ((non-empty-text? ticket-digest)
+            (find (lambda (e) (string=? (.ref e 'ticket-digest) ticket-digest)) redemptions))
+           (else
+            (find (lambda (e) (string=? (.ref e 'envelope-digest) env-digest)) redemptions))))
+         (z1 ((.ref self 'compute-zone1-digest)
+              workspace-root entry-path journal ctx session-cache))
+         (bundle (build-investigation-audit-archive-bundle
+                  env-digest verdict (.ref ctx 'nodes) (.ref ctx 'hyps)
+                  (.ref ctx 'branches) (.ref ctx 'all-muts)
+                  revocations redemptions matched-entry
+                  approval-time: approval-time
+                  expires-at: expires-at
+                  audit-time: audit-time
+                  evidence-seals: (.ref ctx 'seals)
+                  observations: (.ref adj-rep 'admitted-observations)
+                  reseals: (.ref adj-rep 'merged-reseals)
+                  verification-time: vtime
+                  clock-domain: (.ref ctx 'qdom)
+                  zone1-digest: z1
+                  has-unresolved-post-conflict?: (or explicit-conflict? wal-conflict?)
+                  policy: (.ref ctx 'policy))))
+    (values ctx bundle)))
+
 (def WorkspaceExportAuditArchiveRpc.
   (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
       command-name: "workspace-export-audit-archive"
@@ -242,56 +310,59 @@
       (lambda (workspace-root entry-path journal req session-cache)
         (unless (hash-table? req)
           (error "workspace-export-audit-archive request must be a JSON object" req))
-        (let* ((verdict-raw (and (hash-key? req "verdict") (hash-ref req "verdict")))
-               (_ (unless (hash-table? verdict-raw)
-                    (error "workspace-export-audit-archive requires JSON object verdict")))
-               (verdict (decode-json-external-handoff-verdict verdict-raw))
-               (env-digest-raw (json-opt-string-trim req "envelope_digest" ""))
-               (env-digest (if (non-empty-text? env-digest-raw)
-                             env-digest-raw
-                             (.ref verdict 'bound-envelope-digest)))
-               (_ (unless (non-empty-text? env-digest)
-                    (error "workspace-export-audit-archive requires non-empty envelope_digest")))
-               (ctx ((.ref self 'load-wal-context) entry-path journal req))
-               (approval-time (json-opt-nonneg-int req "approval_time" 0))
-               (expires-at (json-opt-nonneg-int req "expires_at" approval-time))
-               (vtime (json-opt-nonneg-int req "verification_time" (.ref ctx 'qvt)))
-               (audit-time (json-opt-nonneg-int req "audit_time" vtime))
-               (explicit-conflict? (json-opt-bool req "unresolved_post_execution_conflict" #f))
-               (adj-rep (reconcile-observations-with-adjudications
-                         (.ref ctx 'all-obs) (.ref ctx 'all-reseals) (.ref ctx 'all-adjs)
-                         query-clock-domain: (.ref ctx 'qdom)))
-               (wal-conflict?
-                (or (not (null? (.ref adj-rep 'unresolved-observation-conflicts)))
-                    (not (null? (.ref adj-rep 'reseal-conflicts)))))
-               (redemptions (if journal (load-journal-entry-handoff-redemptions journal entry-path) '()))
-               (revocations (if journal (load-journal-entry-ticket-revocations journal entry-path) '()))
-               (ticket-digest (.ref verdict 'verdict-digest))
-               (matched-entry
-                (cond
-                 ((non-empty-text? ticket-digest)
-                  (find (lambda (e) (string=? (.ref e 'ticket-digest) ticket-digest)) redemptions))
-                 (else
-                  (find (lambda (e) (string=? (.ref e 'envelope-digest) env-digest)) redemptions))))
-               (z1 ((.ref self 'compute-zone1-digest)
-                    workspace-root entry-path journal ctx session-cache))
-               (bundle (build-investigation-audit-archive-bundle
-                        env-digest verdict (.ref ctx 'nodes) (.ref ctx 'hyps)
-                        (.ref ctx 'branches) (.ref ctx 'all-muts)
-                        revocations redemptions matched-entry
-                        approval-time: approval-time
-                        expires-at: expires-at
-                        audit-time: audit-time
-                        evidence-seals: (.ref ctx 'seals)
-                        observations: (.ref adj-rep 'admitted-observations)
-                        reseals: (.ref adj-rep 'merged-reseals)
-                        verification-time: vtime
-                        clock-domain: (.ref ctx 'qdom)
-                        zone1-digest: z1
-                        has-unresolved-post-conflict?: (or explicit-conflict? wal-conflict?)
-                        policy: (.ref ctx 'policy))))
+        (let-values (((ctx bundle)
+                      (%recompute-audit-archive-from-wal
+                       self workspace-root entry-path journal req session-cache)))
           ((.ref self 'frame-result)
            bundle workspace-root entry-path journal ctx session-cache)))))
+
+(def WorkspaceVerifyAuditArchiveRpc.
+  (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
+      command-name: "workspace-verify-audit-archive"
+      handle:
+      (lambda (workspace-root entry-path journal req session-cache)
+        (unless (hash-table? req)
+          (error "workspace-verify-audit-archive request must be a JSON object" req))
+        (let* ((claimed-raw (and (hash-key? req "claimed_archive")
+                                 (hash-ref req "claimed_archive")))
+               (_ (unless (hash-table? claimed-raw)
+                    (error "workspace-verify-audit-archive requires JSON object claimed_archive")))
+               (claimed (decode-json-claimed-audit-archive-surface claimed-raw)))
+          (let-values (((ctx expected-bundle)
+                        (%recompute-audit-archive-from-wal
+                         self workspace-root entry-path journal req session-cache)))
+            (let ((report (verify-investigation-audit-archive expected-bundle claimed)))
+              ((.ref self 'frame-result)
+               report workspace-root entry-path journal ctx session-cache)))))))
+
+(def WorkspaceDiffAuditArchivesRpc.
+  (.o (:: self OrgWorkspaceReadOnlyRpcHandler.)
+      command-name: "workspace-diff-audit-archives"
+      handle:
+      (lambda (_workspace-root _entry-path _journal req _session-cache)
+        (unless (hash-table? req)
+          (error "workspace-diff-audit-archives request must be a JSON object" req))
+        (let* ((before-raw (and (hash-key? req "before_archive")
+                                (hash-ref req "before_archive")))
+               (after-raw (and (hash-key? req "after_archive")
+                               (hash-ref req "after_archive")))
+               (_ (unless (hash-table? before-raw)
+                    (error "workspace-diff-audit-archives requires JSON object before_archive")))
+               (_ (unless (hash-table? after-raw)
+                    (error "workspace-diff-audit-archives requires JSON object after_archive")))
+               (before (decode-json-claimed-audit-archive-surface before-raw))
+               (after (decode-json-claimed-audit-archive-surface after-raw))
+               (diff (diff-investigation-audit-archives before after))
+               (jtbl (object->json-table diff)))
+          (hash-put! jtbl "ok" #t)
+          (hash-put! jtbl "command" (.ref self 'command-name))
+          (values diff jtbl (encode-host-json jtbl))))
+      ;; Pure offline comparison: never opens or mutates SQLite WAL.
+      dispatch:
+      (lambda (req session-cache)
+        (let-values (((_diff jtbl _jstr)
+                      ((.ref self 'handle) "" "" #f req session-cache)))
+          jtbl))))
 
 (def (workspace-build-handover-envelope-from-json
       workspace-root entry-path journal req
@@ -329,6 +400,15 @@
   ((.ref WorkspaceExportAuditArchiveRpc. 'handle)
    workspace-root entry-path journal req session-cache))
 
+(def (workspace-verify-audit-archive-from-json
+      workspace-root entry-path journal req
+      session-cache: (session-cache #f))
+  ((.ref WorkspaceVerifyAuditArchiveRpc. 'handle)
+   workspace-root entry-path journal req session-cache))
+
+(def (workspace-diff-audit-archives-from-json req)
+  ((.ref WorkspaceDiffAuditArchivesRpc. 'handle) "" "" #f req #f))
+
 (def (dispatch-workspace-handover-rpc
       cmd req
       session-cache: (session-cache #f))
@@ -345,4 +425,8 @@
     ((.ref WorkspaceRevokeHandoffRpc. 'dispatch) req session-cache))
    ((equal? cmd "workspace-export-audit-archive")
     ((.ref WorkspaceExportAuditArchiveRpc. 'dispatch) req session-cache))
+   ((equal? cmd "workspace-verify-audit-archive")
+    ((.ref WorkspaceVerifyAuditArchiveRpc. 'dispatch) req session-cache))
+   ((equal? cmd "workspace-diff-audit-archives")
+    ((.ref WorkspaceDiffAuditArchivesRpc. 'dispatch) req session-cache))
    (else (error "Unknown workspace handover RPC command" cmd))))

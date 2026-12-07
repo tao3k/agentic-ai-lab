@@ -58,5 +58,6 @@ lean_lib ContextGovernanceChain where
     `«84-converged-handover-envelope-and-approval-boundary-soundness»,
     `«85-handoff-ticket-redemption-and-post-execution-verification-soundness»,
     `«86-ticket-revocation-expiry-and-audit-archive-closure-soundness»,
+    `«87-audit-archive-offline-verification-and-custody-diff-soundness»,
     `«47-end-to-end-context-governance-assurance-closure»
   ]

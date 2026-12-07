@@ -2073,6 +2073,106 @@ class OrgInvestigationAuditArchiveBundle:
     action_authorized: Literal[False] = False
     runtime_executed: Literal[False] = False
 
+    def to_claimed_wire_dict(self) -> dict[str, Any]:
+        """Serialize to the canonical wire surface consumed by Slice 87 verify/diff RPCs."""
+        return {
+            "archive_digest": self.archive_digest,
+            "envelope_digest": self.envelope_digest,
+            "verdict_status": self.verdict_status,
+            "ticket_digest": self.ticket_digest,
+            "approval_time": self.approval_time,
+            "expires_at": self.expires_at,
+            "audit_time": self.audit_time,
+            "lifecycle_state": self.lifecycle_state,
+            "redemption_status": self.redemption_status,
+            "redemption_count": self.redemption_count,
+            "revocation_count": self.revocation_count,
+            "verification_status": self.verification_status,
+            "competing_hypothesis_count": self.competing_hypothesis_count,
+            "zone1_prefix_digest": self.zone1_prefix_digest,
+            "favored_path_collapsed": False,
+            "action_authorized": self.action_authorized,
+            "follow_up_auto_authorized": self.follow_up_auto_authorized,
+            "retroactive_hypothesis_authenticated": self.retroactive_hypothesis_authenticated,
+            "runtime_executed": self.runtime_executed,
+            "wal_mutated": self.wal_mutated,
+            "evidence_authenticated": self.evidence_authenticated,
+            "attribution_established": self.attribution_established,
+            "tool_execution_granted": self.tool_execution_granted,
+            "authorizes_effect": False,
+            "destructive_auto_authorized": False,
+            "scope": self.scope,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgAuditArchiveVerificationReport:
+    """Read-only offline audit archive integrity & cold-replay verification report (Slice 87)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    report_digest: str
+    status: Literal["verified-authentic", "tampered-or-drifted"]
+    tamper_reasons: tuple[str, ...]
+    claimed_archive_digest: str
+    recomputed_archive_digest: str
+    envelope_digest: str
+    zone1_zero_drift: bool
+    competing_hypotheses_preserved: bool
+    zero_authority_verified: bool
+    zone1_prefix_digest: str
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgAuditArchiveCustodyDiff:
+    """Read-only cross-session multi-archive chain-of-custody diff report (Slice 87)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    diff_digest: str
+    diff_kind: Literal[
+        "identical-replay",
+        "monotone-lifecycle-advance",
+        "regression-reopened",
+        "custody-divergence",
+    ]
+    divergence_reasons: tuple[str, ...]
+    before_archive_digest: str
+    after_archive_digest: str
+    envelope_digest: str
+    before_lifecycle: Literal[
+        "verified-closed",
+        "reopened-for-regression",
+        "revoked-before-redemption",
+        "expired-unredeemed",
+        "awaiting-redemption",
+    ]
+    after_lifecycle: Literal[
+        "verified-closed",
+        "reopened-for-regression",
+        "revoked-before-redemption",
+        "expired-unredeemed",
+        "awaiting-redemption",
+    ]
+    redemption_delta: int
+    revocation_delta: int
+    zone1_zero_drift: bool
+    monotone_ledger_counters: bool
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
 
 def _validate_drill_downs(
     drill_downs: Mapping[str, int] | None,
@@ -5312,6 +5412,214 @@ class OrgWorkspaceClient:
             runtime_executed=False,
         )
 
+    def workspace_verify_audit_archive(
+        self,
+        workspace_root: str | Path,
+        entry_rel_path: str,
+        journal_db: str | Path,
+        verdict: OrgExternalHandoffVerdict | Mapping[str, Any],
+        claimed_archive: OrgInvestigationAuditArchiveBundle | Mapping[str, Any],
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        envelope_digest: str = "",
+        approval_time: int = 0,
+        expires_at: int = 0,
+        verification_time: int = 0,
+        audit_time: int | None = None,
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        query_valid_time: int | None = None,
+        query_knowledge_time: int | None = None,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        unresolved_post_execution_conflict: bool = False,
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+    ) -> OrgAuditArchiveVerificationReport:
+        """Read-only offline cold-replay audit archive verifier (Slice 87)."""
+        verdict_wire = (
+            verdict.to_wire_dict()
+            if isinstance(verdict, OrgExternalHandoffVerdict)
+            else dict(verdict)
+        )
+        claimed_wire = (
+            claimed_archive.to_claimed_wire_dict()
+            if isinstance(claimed_archive, OrgInvestigationAuditArchiveBundle)
+            else dict(claimed_archive)
+        )
+        qvt = int(verification_time if query_valid_time is None else query_valid_time)
+        qkt = int(verification_time if query_knowledge_time is None else query_knowledge_time)
+        at = int(verification_time if audit_time is None else audit_time)
+        req: dict[str, Any] = {
+            "command": "workspace-verify-audit-archive",
+            "workspace_root": str(Path(workspace_root).resolve()),
+            "entry_path": entry_rel_path,
+            "journal_db": str(Path(journal_db).resolve()),
+            "verdict": verdict_wire,
+            "claimed_archive": claimed_wire,
+            "evidence_nodes": [n.to_wire_dict() for n in evidence_nodes],
+            "hypotheses": [h.to_wire_dict() for h in hypotheses],
+            "branches": [b.to_wire_dict() for b in branches],
+            "evidence_seals": [s.to_wire_dict() for s in evidence_seals],
+            "approval_time": int(approval_time),
+            "expires_at": int(expires_at),
+            "verification_time": int(verification_time),
+            "audit_time": at,
+            "query_valid_time": qvt,
+            "query_knowledge_time": qkt,
+            "query_clock_domain": query_clock_domain,
+            "unresolved_post_execution_conflict": bool(unresolved_post_execution_conflict),
+        }
+        if envelope_digest:
+            req["envelope_digest"] = envelope_digest
+        if observations:
+            req["observations"] = [o.to_wire_dict() for o in observations]
+        if evidence_reseals:
+            req["evidence_reseals"] = [r.to_wire_dict() for r in evidence_reseals]
+        if adjudications:
+            req["adjudications"] = [a.to_wire_dict() for a in adjudications]
+        if extra_mutations:
+            req["extra_mutations"] = [m.to_wire_dict() for m in extra_mutations]
+        if policy is not None:
+            req["policy"] = policy.to_wire_dict()
+
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-audit-verify-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-audit-verify-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-audit-verify-wal-mutation-violation")
+        for forbidden_flag in (
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-audit-verify-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in ("verified-authentic", "tampered-or-drifted"):
+            raise GraphEngineError(f"wire-audit-verify-invalid-status:{status_str!r}")
+        return OrgAuditArchiveVerificationReport(
+            scope="hypothetical",
+            wal_mutated=False,
+            report_digest=str(payload["report_digest"]),
+            status=status_str,  # type: ignore[arg-type]
+            tamper_reasons=tuple(
+                str(x) for x in (payload.get("tamper_reasons") or ())
+            ),
+            claimed_archive_digest=str(payload["claimed_archive_digest"]),
+            recomputed_archive_digest=str(payload["recomputed_archive_digest"]),
+            envelope_digest=str(payload["envelope_digest"]),
+            zone1_zero_drift=bool(payload["zone1_zero_drift"]),
+            competing_hypotheses_preserved=bool(payload["competing_hypotheses_preserved"]),
+            zero_authority_verified=bool(payload["zero_authority_verified"]),
+            zone1_prefix_digest=str(payload.get("zone1_prefix_digest", "")),
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_diff_audit_archives(
+        self,
+        before_archive: OrgInvestigationAuditArchiveBundle | Mapping[str, Any],
+        after_archive: OrgInvestigationAuditArchiveBundle | Mapping[str, Any],
+    ) -> OrgAuditArchiveCustodyDiff:
+        """Pure offline cross-session multi-archive chain-of-custody diff (Slice 87)."""
+        before_wire = (
+            before_archive.to_claimed_wire_dict()
+            if isinstance(before_archive, OrgInvestigationAuditArchiveBundle)
+            else dict(before_archive)
+        )
+        after_wire = (
+            after_archive.to_claimed_wire_dict()
+            if isinstance(after_archive, OrgInvestigationAuditArchiveBundle)
+            else dict(after_archive)
+        )
+        req: dict[str, Any] = {
+            "command": "workspace-diff-audit-archives",
+            "before_archive": before_wire,
+            "after_archive": after_wire,
+        }
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-audit-diff-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-audit-diff-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-audit-diff-wal-mutation-violation")
+        for forbidden_flag in (
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-audit-diff-invariant-violation:{forbidden_flag}"
+                )
+        diff_kind_str = str(payload["diff_kind"])
+        if diff_kind_str not in (
+            "identical-replay",
+            "monotone-lifecycle-advance",
+            "regression-reopened",
+            "custody-divergence",
+        ):
+            raise GraphEngineError(
+                f"wire-audit-diff-invalid-kind:{diff_kind_str!r}"
+            )
+        return OrgAuditArchiveCustodyDiff(
+            scope="hypothetical",
+            wal_mutated=False,
+            diff_digest=str(payload["diff_digest"]),
+            diff_kind=diff_kind_str,  # type: ignore[arg-type]
+            divergence_reasons=tuple(
+                str(x) for x in (payload.get("divergence_reasons") or ())
+            ),
+            before_archive_digest=str(payload["before_archive_digest"]),
+            after_archive_digest=str(payload["after_archive_digest"]),
+            envelope_digest=str(payload["envelope_digest"]),
+            before_lifecycle=str(payload["before_lifecycle"]),  # type: ignore[arg-type]
+            after_lifecycle=str(payload["after_lifecycle"]),  # type: ignore[arg-type]
+            redemption_delta=int(payload["redemption_delta"]),
+            revocation_delta=int(payload["revocation_delta"]),
+            zone1_zero_drift=bool(payload["zone1_zero_drift"]),
+            monotone_ledger_counters=bool(payload["monotone_ledger_counters"]),
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
     def sweep_upstream_invalidation(
         self,
         workspace_root: str | Path,
@@ -6132,6 +6440,65 @@ class OrgBoundWorkspaceHandle:
             unresolved_post_execution_conflict=unresolved_post_execution_conflict,
             policy=policy,
         )
+
+    def verify_audit_archive(
+        self,
+        entry_rel_path: str,
+        verdict: OrgExternalHandoffVerdict | Mapping[str, Any],
+        claimed_archive: OrgInvestigationAuditArchiveBundle | Mapping[str, Any],
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        envelope_digest: str = "",
+        approval_time: int = 0,
+        expires_at: int = 0,
+        verification_time: int = 0,
+        audit_time: int | None = None,
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        query_valid_time: int | None = None,
+        query_knowledge_time: int | None = None,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        unresolved_post_execution_conflict: bool = False,
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        journal_db: str | Path | None = None,
+    ) -> OrgAuditArchiveVerificationReport:
+        return self.client.workspace_verify_audit_archive(
+            self.workspace_root,
+            entry_rel_path,
+            self._require_db(journal_db),
+            verdict,
+            claimed_archive,
+            evidence_nodes,
+            hypotheses,
+            branches,
+            envelope_digest=envelope_digest,
+            approval_time=approval_time,
+            expires_at=expires_at,
+            verification_time=verification_time,
+            audit_time=audit_time,
+            evidence_seals=evidence_seals,
+            observations=observations,
+            evidence_reseals=evidence_reseals,
+            adjudications=adjudications,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            extra_mutations=extra_mutations,
+            unresolved_post_execution_conflict=unresolved_post_execution_conflict,
+            policy=policy,
+        )
+
+    def diff_audit_archives(
+        self,
+        before_archive: OrgInvestigationAuditArchiveBundle | Mapping[str, Any],
+        after_archive: OrgInvestigationAuditArchiveBundle | Mapping[str, Any],
+    ) -> OrgAuditArchiveCustodyDiff:
+        return self.client.workspace_diff_audit_archives(before_archive, after_archive)
 
     def verify_post_execution(
         self,
@@ -7183,6 +7550,65 @@ class GraphOrgWorkspace:
             policy=policy,
             journal_db=journal_db,
         )
+
+    def verify_audit_archive(
+        self,
+        verdict: OrgExternalHandoffVerdict | Mapping[str, Any],
+        claimed_archive: OrgInvestigationAuditArchiveBundle | Mapping[str, Any],
+        evidence_nodes: Sequence[OrgEvidenceLineageNodeSpec],
+        hypotheses: Sequence[OrgCompetingHypothesisSpec],
+        branches: Sequence[OrgHypothesisBranchSpec],
+        *,
+        envelope_digest: str = "",
+        approval_time: int = 0,
+        expires_at: int = 0,
+        verification_time: int = 0,
+        audit_time: int | None = None,
+        evidence_seals: Sequence[OrgEvidenceBitemporalSealSpec] = (),
+        observations: Sequence[OrgDiscriminatorObservationSpec] = (),
+        evidence_reseals: Sequence[OrgEvidenceResealSpec] = (),
+        adjudications: Sequence[OrgConflictAdjudicationSpec] = (),
+        query_valid_time: int | None = None,
+        query_knowledge_time: int | None = None,
+        query_clock_domain: str = "org.bitemporal.epoch-sec.v1",
+        extra_mutations: Sequence[OrgBitemporalMutation] = (),
+        unresolved_post_execution_conflict: bool = False,
+        policy: OrgHypothesisMatrixPolicySpec | None = None,
+        journal_db: str | Path | None = None,
+    ) -> OrgAuditArchiveVerificationReport:
+        """Read-only offline cold-replay audit archive integrity verifier (Slice 87)."""
+        return self._driver.handle.verify_audit_archive(
+            self._driver.entry_rel_path,
+            verdict,
+            claimed_archive,
+            evidence_nodes,
+            hypotheses,
+            branches,
+            envelope_digest=envelope_digest,
+            approval_time=approval_time,
+            expires_at=expires_at,
+            verification_time=verification_time,
+            audit_time=audit_time,
+            evidence_seals=evidence_seals,
+            observations=observations,
+            evidence_reseals=evidence_reseals,
+            adjudications=adjudications,
+            query_valid_time=query_valid_time,
+            query_knowledge_time=query_knowledge_time,
+            query_clock_domain=query_clock_domain,
+            extra_mutations=extra_mutations,
+            unresolved_post_execution_conflict=unresolved_post_execution_conflict,
+            policy=policy,
+            journal_db=journal_db,
+        )
+
+    def diff_audit_archives(
+        self,
+        before_archive: OrgInvestigationAuditArchiveBundle | Mapping[str, Any],
+        after_archive: OrgInvestigationAuditArchiveBundle | Mapping[str, Any],
+    ) -> OrgAuditArchiveCustodyDiff:
+        """Pure offline cross-session multi-archive custody diff (Slice 87)."""
+        return self._driver.handle.diff_audit_archives(before_archive, after_archive)
 
     def verify_post_execution(
         self,

@@ -47,6 +47,7 @@ import «83-decision-tree-cursor-advancement-and-bitemporal-replan-soundness»
 import «84-converged-handover-envelope-and-approval-boundary-soundness»
 import «85-handoff-ticket-redemption-and-post-execution-verification-soundness»
 import «86-ticket-revocation-expiry-and-audit-archive-closure-soundness»
+import «87-audit-archive-offline-verification-and-custody-diff-soundness»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -1241,5 +1242,108 @@ theorem slice86_ticket_revocation_expiry_and_audit_archive_closure
          hLen, hNoCol, hCompCnt, hZ1, hHeur,
          hArchNonAuth, hArchNoAct, hArchNoFollow, hArchNoRetro, hArchNoExec,
          hArchWal, hArchSnap, hArchScope, assurance_carries_zero_authority⟩
+
+/-- Stage 28 / Slice 87 Capstone Closure:
+    Converges offline deterministic cross-session audit archive verification
+    (completeness, soundness, tamper rejection, heuristic invariance) and
+    cross-session multi-archive custody diff (reflexive replay, Zone-1
+    zero-drift, monotone ledger counters, zero authority) into the end-to-end
+    context governance assurance closure. -/
+theorem slice87_audit_archive_offline_verification_and_custody_diff_closure
+    {RevId RId AId BId HId EId QId Obs SId MId DId : Type}
+    [DecidableEq BId] [DecidableEq EId] [DecidableEq HId] [DecidableEq Obs]
+    [DecidableEq SId] [DecidableEq DId]
+    (digestOf :
+      TicketRevocationExpiryAndAuditArchiveClosure.InvestigationAuditArchiveBundle HId EId QId BId DId →
+      DId)
+    (basePacket : ConsumerLocalImportedAttestationAndTurnPacket.TwoZoneTurnPacket)
+    (renderZone2 :
+      List (TwoZoneHypothesisTurnPacketAndL3Escalation.Zone2HypothesisCard HId EId QId) →
+      List (JournalProjectedHypothesisClosureAndDiscriminator.ReadDiscriminatorCandidate BId) →
+      String)
+    (baseWalSnapshot : TransitiveBitemporalCascadeAndCounterfactualFork.WorkspaceTemporalSnapshot)
+    (forkName : String)
+    (envelopeDigest : DId)
+    (verdictStatus : ConvergedHandoverEnvelopeAndApprovalBoundary.ExternalHandoffStatus)
+    (ticketDigest : Option DId)
+    (approvalTime expiresAt auditTime : Nat)
+    (revocations :
+      List (TicketRevocationExpiryAndAuditArchiveClosure.TicketRevocationLedgerEntry RevId DId))
+    (redemptions :
+      List (HandoffTicketRedemptionAndPostExecutionVerification.RedemptionLedgerEntry RId AId HId BId DId))
+    (sealOf : EId → JournalProjectedHypothesisClosureAndDiscriminator.EvidenceSeal EId SId)
+    (queryVerify : JournalProjectedHypothesisClosureAndDiscriminator.BitemporalCoord)
+    (mutsVerify :
+      List (JournalProjectedHypothesisClosureAndDiscriminator.JournalMutation SId MId))
+    (nodes : List (CompetingHypothesesBranchMatrixAndLineage.EvidenceNode EId))
+    (fuel : Nat)
+    (claimsExhaustive : Bool)
+    (costOf pairCountOf : BId → Nat)
+    (drillDownIdsVerify : List HId)
+    (newMissing newFit : HId → Nat)
+    (branches : List (CompetingHypothesesBranchMatrixAndLineage.BoundedBranchProposal BId HId EId Obs))
+    (hypotheses : List (CompetingHypothesesBranchMatrixAndLineage.CompetingHypothesis HId EId QId))
+    (redemption :
+      HandoffTicketRedemptionAndPostExecutionVerification.TicketRedemptionResult RId AId HId BId DId)
+    (verificationTime : Nat)
+    (hasUnresolvedPostConflict : Bool) :
+    let archive := TicketRevocationExpiryAndAuditArchiveClosure.buildInvestigationAuditArchiveBundle
+      basePacket renderZone2 baseWalSnapshot forkName envelopeDigest verdictStatus ticketDigest
+      approvalTime expiresAt auditTime revocations redemptions sealOf queryVerify mutsVerify
+      nodes fuel claimsExhaustive costOf pairCountOf drillDownIdsVerify branches hypotheses
+      redemption verificationTime hasUnresolvedPostConflict
+    let surface := AuditArchiveOfflineVerificationAndCustodyDiff.projectArchiveToClaimedSurface
+      digestOf archive
+    let report := AuditArchiveOfflineVerificationAndCustodyDiff.verifyInvestigationAuditArchive
+      digestOf archive surface
+    let diff := AuditArchiveOfflineVerificationAndCustodyDiff.diffInvestigationAuditArchives
+      surface surface
+    report.status = .verifiedAuthentic ∧
+    report.tamperReasons = [] ∧
+    report.zone1ZeroDrift = true ∧
+    report.competingHypothesesPreserved = true ∧
+    report.zeroAuthorityVerified = true ∧
+    AuditArchiveOfflineVerificationAndCustodyDiff.verifyInvestigationAuditArchive digestOf
+      (TicketRevocationExpiryAndAuditArchiveClosure.buildInvestigationAuditArchiveBundle
+        basePacket renderZone2 baseWalSnapshot forkName envelopeDigest verdictStatus ticketDigest
+        approvalTime expiresAt auditTime revocations redemptions sealOf queryVerify mutsVerify
+        nodes fuel claimsExhaustive costOf pairCountOf drillDownIdsVerify branches
+        (hypotheses.map (CompetingHypothesesBranchMatrixAndLineage.perturbHeuristics newMissing newFit))
+        redemption verificationTime hasUnresolvedPostConflict)
+      surface = report ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative report.authority ∧
+    report.actionAuthorized = false ∧
+    report.followUpAutoAuthorized = false ∧
+    report.retroactiveHypothesisAuthenticated = false ∧
+    report.runtimeExecuted = false ∧
+    report.walMutated = false ∧
+    diff.diffKind = .identicalReplay ∧
+    diff.divergenceReasons = [] ∧
+    diff.zone1ZeroDrift = true ∧
+    diff.monotoneLedgerCounters = true ∧
+    diff.redemptionDelta = 0 ∧
+    diff.revocationDelta = 0 ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative diff.authority ∧
+    diff.actionAuthorized = false ∧
+    diff.followUpAutoAuthorized = false ∧
+    diff.retroactiveHypothesisAuthenticated = false ∧
+    diff.runtimeExecuted = false ∧
+    diff.walMutated = false ∧
+    (ContextGovernanceBoundary.GovernanceExecutionAuthority → False) := by
+  intro archive surface report diff
+  rcases AuditArchiveOfflineVerificationAndCustodyDiff.audit_archive_offline_verification_and_custody_diff_soundness
+      digestOf basePacket renderZone2 baseWalSnapshot forkName envelopeDigest verdictStatus
+      ticketDigest approvalTime expiresAt auditTime revocations redemptions sealOf queryVerify
+      mutsVerify nodes fuel claimsExhaustive costOf pairCountOf drillDownIdsVerify newMissing
+      newFit branches hypotheses redemption verificationTime hasUnresolvedPostConflict with
+    ⟨hSt, hReas, hZ1, hComp, hZero, hHeur,
+     hRepNA, hRepAct, hRepFol, hRepRet, hRepEx, hRepWal,
+     hDiffK, hDiffR, hDiffZ1, hDiffMono, hRedD, hRevD,
+     hDiffNA, hDiffAct, hDiffFol, hDiffRet, hDiffEx, hDiffWal⟩
+  exact ⟨hSt, hReas, hZ1, hComp, hZero, hHeur,
+         hRepNA, hRepAct, hRepFol, hRepRet, hRepEx, hRepWal,
+         hDiffK, hDiffR, hDiffZ1, hDiffMono, hRedD, hRevD,
+         hDiffNA, hDiffAct, hDiffFol, hDiffRet, hDiffEx, hDiffWal,
+         assurance_carries_zero_authority⟩
 
 end EndToEndContextGovernanceClosure

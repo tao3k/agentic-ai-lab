@@ -103,6 +103,7 @@ run_cmd do
     `ConvergedHandoverEnvelopeAndApprovalBoundary,
     `HandoffTicketRedemptionAndPostExecutionVerification,
     `TicketRevocationExpiryAndAuditArchiveClosure,
+    `AuditArchiveOfflineVerificationAndCustodyDiff,
     `EndToEndContextGovernanceClosure
   ]
   let mut declCount : Nat := 0

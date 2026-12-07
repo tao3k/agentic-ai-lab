@@ -4291,6 +4291,219 @@ def test_stage27_ticket_revocation_expiry_and_audit_archive(tmp_path: Path) -> N
         assert arch_rev.archive_digest.startswith("sha256:")
 
 
+def test_stage28_audit_archive_offline_verification_and_custody_diff(tmp_path: Path) -> None:
+    """End-to-end Stage 28 / Lean 4 Slice 87: cold-replay archive verification,
+    adversarial tamper detection, Core json-proto forged-key rejection, and
+    cross-session multi-archive custody diff."""
+    from agentic_ai_lab_runtime.graph_engine import (
+        OrgAuditArchiveCustodyDiff,
+        OrgAuditArchiveVerificationReport,
+        OrgBitemporalMutation,
+        OrgCompetingHypothesisSpec,
+        OrgDiscriminatorObservationSpec,
+        OrgEvidenceBitemporalSealSpec,
+        OrgEvidenceLineageNodeSpec,
+        OrgExternalExecutionReceiptSpec,
+        OrgHandoverApprovalAttestationSpec,
+        OrgHypothesisBranchSpec,
+    )
+
+    ws = tmp_path / "ws_stage28"
+    ws.mkdir()
+    entry = "incident.org"
+    (ws / entry).write_text(INDEPENDENT_NOTE_ORG, encoding="utf-8")
+    db_path = tmp_path / "journal_s28.db"
+
+    ev_nodes = (
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-1", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-2", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-3", strong=True, fresh=True),
+    )
+    seals = (
+        OrgEvidenceBitemporalSealSpec(evidence_id="ev-1", subject_identity="ev-1", sealed_valid_time=100, sealed_knowledge_time=100),
+        OrgEvidenceBitemporalSealSpec(evidence_id="ev-2", subject_identity="ev-2", sealed_valid_time=100, sealed_knowledge_time=100),
+        OrgEvidenceBitemporalSealSpec(evidence_id="ev-3", subject_identity="ev-3", sealed_valid_time=100, sealed_knowledge_time=100),
+    )
+    hyps = (
+        OrgCompetingHypothesisSpec(hypothesis_id="hyp-1", claim="Proxy JWT spoof", supporting_evidence_ids=("ev-1",), open_questions=("Q-hop",), missing_claim_count=1, model_fit_score=99),
+        OrgCompetingHypothesisSpec(hypothesis_id="hyp-2", claim="Stale JWKS cache", supporting_evidence_ids=("ev-2",), open_questions=("Q-jwks",), missing_claim_count=7, model_fit_score=12),
+        OrgCompetingHypothesisSpec(hypothesis_id="hyp-3", claim="Pool saturation", supporting_evidence_ids=("ev-3",), open_questions=("Q-pool",), missing_claim_count=3, model_fit_score=45),
+    )
+    branches = (
+        OrgHypothesisBranchSpec(
+            branch_id="br-1-tls", question="Inspect proxy hop", branch_kind="read-discriminator",
+            evidence_refs=("ev-1",),
+            predicted_observations={"hyp-1": "hop-forged", "hyp-2": "hop-valid", "hyp-3": "hop-valid"},
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-2-jwks", question="Inspect JWKS kid", branch_kind="read-discriminator",
+            evidence_refs=("ev-2",),
+            predicted_observations={"hyp-1": "kid-ok", "hyp-2": "kid-stale", "hyp-3": "kid-ok"},
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-rem-rotate-jwt", question="Rotate JWT secret", branch_kind="destructive-remediation",
+            evidence_refs=("ev-2",),
+            predicted_observations={"hyp-1": "r1", "hyp-2": "r2", "hyp-3": "r3"},
+            cell_impacts={"hyp-1": "destructive-under-alternative", "hyp-2": "benign-observation", "hyp-3": "destructive-under-alternative"},
+        ),
+    )
+    costs = {"br-1-tls": 1, "br-2-jwks": 2, "br-rem-rotate-jwt": 1}
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        gw = client.for_workspace(ws, db_path).graph_workspace(entry)
+        plan = gw.plan_discriminator_tree(ev_nodes, hyps, branches, evidence_seals=seals, branch_costs=costs, query_valid_time=110, query_knowledge_time=110)
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id="obs-s28-1", branch_id="br-1-tls", evidence_id="ev-obs-1",
+                observed_value="hop-valid", proposer_role="observed-fact",
+                observed_valid_time=120, observed_knowledge_time=121, requested_strong_witness=True,
+            )
+        )
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id="obs-s28-2", branch_id="br-2-jwks", evidence_id="ev-obs-2",
+                observed_value="kid-stale", proposer_role="observed-fact",
+                observed_valid_time=120, observed_knowledge_time=122, requested_strong_witness=True,
+            )
+        )
+        env = gw.build_handover_envelope(plan, ev_nodes, hyps, branches, evidence_seals=seals, branch_costs=costs, query_valid_time=150, query_knowledge_time=150)
+        verdict = gw.evaluate_handover_approval(
+            env,
+            OrgHandoverApprovalAttestationSpec(
+                attestation_id="att-s28-01",
+                envelope_digest=env.envelope_digest,
+                target_branch_id="br-rem-rotate-jwt",
+                approver_id="sec-lead@example.org",
+                approver_role="signed-attestation",
+                cedar_decision="permit",
+                cedar_policy_digest="sha256:cedar-s28",
+                signature_ref="sig:ed25519:att-s28-01",
+                rationale="Approved converged remediation",
+            ),
+            ev_nodes,
+            evidence_seals=seals, query_valid_time=200, query_knowledge_time=200,
+        )
+        assert verdict.status == "handoff-ready"
+
+        # 1. Export archive #1 (awaiting-redemption) & verify cold replay authentic
+        arch1 = gw.export_audit_archive(
+            verdict, ev_nodes, hyps, branches,
+            approval_time=200, expires_at=300, verification_time=210, audit_time=210,
+            evidence_seals=seals,
+        )
+        assert arch1.lifecycle_state == "awaiting-redemption"
+        rep1 = gw.verify_audit_archive(
+            verdict, arch1, ev_nodes, hyps, branches,
+            approval_time=200, expires_at=300, verification_time=210, audit_time=210,
+            evidence_seals=seals,
+        )
+        assert isinstance(rep1, OrgAuditArchiveVerificationReport)
+        assert rep1.status == "verified-authentic"
+        assert rep1.tamper_reasons == ()
+        assert rep1.zone1_zero_drift is True
+        assert rep1.competing_hypotheses_preserved is True
+        assert rep1.zero_authority_verified is True
+        assert rep1.wal_mutated is False
+        assert rep1.action_authorized is False
+
+        # 2. Adversarial tamper detection: forged digest, Zone-1 drift, authority escalation, unknown key
+        forged_auth = arch1.to_claimed_wire_dict()
+        forged_auth["action_authorized"] = True
+        forged_auth["zone1_prefix_digest"] = "sha256:drifted-py"
+        rep_bad = gw.verify_audit_archive(
+            verdict, forged_auth, ev_nodes, hyps, branches,
+            approval_time=200, expires_at=300, verification_time=210, audit_time=210,
+            evidence_seals=seals,
+        )
+        assert rep_bad.status == "tampered-or-drifted"
+        assert "authority-escalation-detected" in rep_bad.tamper_reasons
+        assert "zone1-prefix-drift" in rep_bad.tamper_reasons
+        assert rep_bad.zone1_zero_drift is False
+        assert rep_bad.zero_authority_verified is False
+
+        forged_key = arch1.to_claimed_wire_dict()
+        forged_key["forged_extra_field"] = 42
+        with pytest.raises(GraphEngineError, match="org-context-audit-verify-rejected"):
+            gw.verify_audit_archive(
+                verdict, forged_key, ev_nodes, hyps, branches,
+                approval_time=200, expires_at=300, verification_time=210, audit_time=210,
+                evidence_seals=seals,
+            )
+
+        # 3. Redeem -> export archive #2 (verified-closed) -> late mutation -> export archive #3 (reopened-for-regression)
+        red = gw.redeem_handoff_receipt(
+            verdict,
+            OrgExternalExecutionReceiptSpec(
+                receipt_id="rec-s28-01",
+                ticket_digest=verdict.verdict_digest,
+                envelope_digest=verdict.bound_envelope_digest,
+                winning_hypothesis_id=verdict.bound_winning_hypothesis_id,
+                target_branch_id=verdict.bound_target_branch_id,
+                attestation_id=verdict.bound_attestation_id,
+                executor_id="marlin-runner-s28",
+                executor_role="signed-attestation",
+                cedar_decision="permit",
+                cedar_policy_digest="sha256:cedar-s28",
+                execution_time=240,
+                outcome="succeeded",
+            ),
+            approval_time=200, expires_at=300,
+        )
+        assert red.status == "redeemed"
+
+        arch2 = gw.export_audit_archive(
+            verdict, ev_nodes, hyps, branches,
+            approval_time=200, expires_at=300, verification_time=250, audit_time=250,
+            evidence_seals=seals,
+        )
+        assert arch2.lifecycle_state == "verified-closed"
+        assert arch2.zone1_prefix_digest == arch1.zone1_prefix_digest
+
+        arch3 = gw.export_audit_archive(
+            verdict, ev_nodes, hyps, branches,
+            approval_time=200, expires_at=300, verification_time=270, audit_time=270,
+            evidence_seals=seals,
+            extra_mutations=(
+                OrgBitemporalMutation(
+                    id="mut-s28-late",
+                    subject="ev-2",
+                    valid_time=105,
+                    knowledge_time=265,
+                ),
+            ),
+        )
+        assert arch3.lifecycle_state == "reopened-for-regression"
+
+        # 4. Cross-session offline custody diffs (identical, monotone advance, regression reopen, rollback divergence)
+        d_same = gw.diff_audit_archives(arch2, arch2)
+        assert isinstance(d_same, OrgAuditArchiveCustodyDiff)
+        assert d_same.diff_kind == "identical-replay"
+        assert d_same.divergence_reasons == ()
+        assert d_same.redemption_delta == 0
+        assert d_same.zone1_zero_drift is True
+        assert d_same.monotone_ledger_counters is True
+        assert d_same.wal_mutated is False
+
+        d_adv = gw.diff_audit_archives(arch1, arch2)
+        assert d_adv.diff_kind == "monotone-lifecycle-advance"
+        assert d_adv.before_lifecycle == "awaiting-redemption"
+        assert d_adv.after_lifecycle == "verified-closed"
+        assert d_adv.redemption_delta == 1
+        assert d_adv.zone1_zero_drift is True
+
+        d_reopen = gw.diff_audit_archives(arch2, arch3)
+        assert d_reopen.diff_kind == "regression-reopened"
+        assert d_reopen.after_lifecycle == "reopened-for-regression"
+        assert d_reopen.divergence_reasons == ()
+
+        d_rollback = gw.diff_audit_archives(arch2, arch1)
+        assert d_rollback.diff_kind == "custody-divergence"
+        assert d_rollback.monotone_ledger_counters is False
+        assert "redemption-ledger-rollback" in d_rollback.divergence_reasons
+        assert "non-monotone-audit-timestamp" in d_rollback.divergence_reasons
+
+
+
 
 
 

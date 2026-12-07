@@ -58,9 +58,15 @@
                  make-handover-approval-attestation)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-handoff-redemption
                  +external-execution-outcomes+
+                 +ticket-redemption-statuses+
+                 +post-execution-verification-statuses+
                  make-external-execution-receipt)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-audit-archive
+                 +audit-archive-lifecycle-states+
                  make-ticket-revocation-request)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-audit-verifier
+                 ClaimedAuditArchiveSurface.
+                 claimed-audit-archive-surface?)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-tree-cursor
                  +decision-tree-cursor-statuses+)
         (only-in "../../org-context-session.ss"
@@ -89,6 +95,7 @@
         ExternalHandoffVerdictWireContract
         ExternalExecutionReceiptWireContract
         TicketRevocationRequestWireContract
+        ClaimedAuditArchiveSurfaceWireContract
         decode-json-observation-proposer-role
         decode-json-discriminator-observation
         decode-json-evidence-reseal
@@ -103,6 +110,7 @@
         decode-json-external-handoff-verdict
         decode-json-external-execution-receipt
         decode-json-ticket-revocation-request
+        decode-json-claimed-audit-archive-surface
         OrgWorkspaceReadOnlyRpcHandler.)
 
 ;;; ---------------------------------------------------------------------------
@@ -538,6 +546,70 @@
      summary: (.ref rec 'summary)
      revocation-digest: (let ((d (.ref rec 'revocation-digest)))
                           (if (> (string-length d) 0) d #f)))))
+
+;;; Untrusted wire contract for Slice 87 offline archive verification and
+;;; cross-session custody diff. Deliberately admits boolean authority/collapse
+;;; flags and preserves `zone1_prefix_digest` so adversarial tampered archives
+;;; decode into `ClaimedAuditArchiveSurface.` and are fail-closed diagnosed by
+;;; the verifier, while forged unknown wire keys fail closed in Core `json-proto`.
+(def ClaimedAuditArchiveSurfaceWireContract
+  (Record
+   archive-digest: [NonEmptyString]
+   envelope-digest: [NonEmptyString]
+   verdict-status: [(make-enum-type +external-handoff-statuses+) optional: #t]
+   ticket-digest: [String optional: #t]
+   approval-time: [NonNegInt optional: #t]
+   expires-at: [NonNegInt optional: #t]
+   audit-time: [NonNegInt optional: #t]
+   lifecycle-state: [(make-enum-type +audit-archive-lifecycle-states+) optional: #t]
+   redemption-status: [(make-enum-type +ticket-redemption-statuses+) optional: #t]
+   redemption-count: [NonNegInt optional: #t]
+   revocation-count: [NonNegInt optional: #t]
+   verification-status: [(make-enum-type +post-execution-verification-statuses+) optional: #t]
+   competing-hypothesis-count: [NonNegInt optional: #t]
+   zone1-prefix-digest: [String optional: #t]
+   favored-path-collapsed?: [Bool optional: #t]
+   action-authorized?: [Bool optional: #t]
+   follow-up-auto-authorized?: [Bool optional: #t]
+   retroactive-hypothesis-authenticated?: [Bool optional: #t]
+   runtime-executed?: [Bool optional: #t]
+   wal-mutated?: [Bool optional: #t]
+   authenticates-evidence?: [Bool optional: #t]
+   establishes-attribution?: [Bool optional: #t]
+   grants-tool-execution?: [Bool optional: #t]
+   authorizes-effect?: [Bool optional: #t]
+   destructive-auto-authorized?: [Bool optional: #t]
+   scope: [Symbol optional: #t]))
+
+(def +claimed-archive-key-aliases+
+  '(("favored_path_collapsed" . "favored-path-collapsed?")
+    ("action_authorized" . "action-authorized?")
+    ("follow_up_auto_authorized" . "follow-up-auto-authorized?")
+    ("retroactive_hypothesis_authenticated" . "retroactive-hypothesis-authenticated?")
+    ("runtime_executed" . "runtime-executed?")
+    ("wal_mutated" . "wal-mutated?")
+    ("evidence_authenticated" . "authenticates-evidence?")
+    ("attribution_established" . "establishes-attribution?")
+    ("tool_execution_granted" . "grants-tool-execution?")
+    ("authorizes_effect" . "authorizes-effect?")
+    ("destructive_auto_authorized" . "destructive-auto-authorized?")))
+
+(def +claimed-archive-strip-keys+
+  '("ok" "command" "query_valid_time" "query_knowledge_time"
+    "query_clock_domain" "kind" "reopen_reasons" "post_verification_closure"))
+
+(def (decode-json-claimed-audit-archive-surface obj)
+  (let ((surface (decode-json-proto-into
+                  ClaimedAuditArchiveSurfaceWireContract
+                  ClaimedAuditArchiveSurface.
+                  obj
+                  source: "claimed_audit_archive_surface"
+                  key-aliases: +claimed-archive-key-aliases+
+                  strip-transport?: #f
+                  strip-keys: +claimed-archive-strip-keys+)))
+    (unless (claimed-audit-archive-surface? surface)
+      (error "Invalid claimed audit archive surface" obj))
+    surface))
 
 ;;; ---------------------------------------------------------------------------
 ;;; 4. Incremental POO Read-Only WAL RPC Handler Base Prototype

@@ -2,21 +2,25 @@
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
-;;; Fail-Closed JSON Wire Decoders & Serializer for ASCENT Evidence-Chain
-;;; Monotonic No-Backtracking Frontier (`org-workspace-evidence-rpc.ss`,
-;;; Lean 4 Slice 76 / Stage 17).
+;;; Fail-Closed Core `json-proto` Wire Decoders & Serializer for ASCENT
+;;; Evidence-Chain Monotonic No-Backtracking Frontier
+;;; (`org-workspace-evidence-rpc.ss`, Lean 4 Slice 76 / Stage 17).
 ;;;
 ;;; Boundary:
-;;;   - Pure JSON <-> POO projection over `evidence-chain-frontier.ss`.
+;;;   - Pure JSON <-> POO projection over `evidence-chain-frontier.ss` using
+;;;     canonical Core `json-proto` (`decode-json-proto-into` from
+;;;     `org-workspace-observation-rpc.ss`) and true POO incremental policy
+;;;     overlay (`(.+ base layer)`).
 ;;;   - Strict fail-closed decoding: unknown strengths, directions, presets,
-;;;     or invalid field types raise structured errors instead of defaulting.
+;;;     unknown wire keys, or invalid field types raise structured RFC 6901
+;;;     errors instead of defaulting.
 ;;;   - Always emits `action_authorized: false` and `runtime_executed: false`.
 
-(import (only-in :clan/poo/object .o .ref)
-        (only-in :std/list/list every)
-        (only-in :std/string/misc string-trim)
+(import (only-in :clan/poo/object .o .ref .slot?)
+        (only-in :clan/poo/type Record Type. String Bool)
+        (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/hypothesis-governance-base
+                 NonEmptyString NonNegInt make-enum-type)
         (only-in :tao3k/agentic-ai-lab/modules/evidence-assessment/evidence-chain-frontier
-                 EvidenceChainFrontierPolicy.
                  DefaultEvidenceChainFrontierPolicy
                  StrictCodingReviewFrontierPolicy
                  make-evidence-chain-entry
@@ -24,130 +28,130 @@
                  evidence-chain-frontier-policy?
                  evidence-chain-frontier-result?
                  reconcile-evidence-chain-frontier)
+        "org-workspace-observation-rpc.ss"
         "org-workspace-session-ops.ss")
 
-(export decode-json-evidence-chain-entry
+(export EvidenceChainEntryWireContract
+        EvidenceSubjectStateWireContract
+        EvidenceFrontierPolicyWireContract
+        decode-json-evidence-chain-entry
         decode-json-evidence-subject-state
         decode-json-evidence-frontier-policy
         evidence-chain-frontier-result->json-table
         evidence-chain-frontier-result->json-string
         reconcile-evidence-frontier-from-json)
 
-(def (req-nonempty-string tbl key) => :string
-  (using ((tbl :~ hash-table?) (key : :string))
-    (let ((v (hash-get tbl key)))
-      (unless (and (string? v) (not (string-empty? (string-trim v))))
-        (error "Missing or invalid required non-empty JSON string field" key v))
-      (using (v : :string) v))))
+;;; ---------------------------------------------------------------------------
+;;; 1. Declarative Core `json-proto` Wire Contracts (Zero Hand-Rolled Decoders)
+;;; ---------------------------------------------------------------------------
 
-(def (opt-nullable-string tbl key default) => :string
-  (using ((tbl :~ hash-table?) (key : :string) (default : :string))
-    (let ((v (hash-get tbl key)))
-      (cond
-       ((or (not v) (eq? v (void))) default)
-       ((string? v) (using (v : :string) v))
-       (else (error "Invalid optional JSON string field" key v))))))
+(def SignedInt
+  (.o (:: self Type.)
+      .element?: (lambda (x) (and (exact-integer? x) (fixnum? x)))
+      .<-json: (lambda (x)
+                 (unless (and (exact-integer? x) (fixnum? x))
+                   (error "Expected integer JSON value" x))
+                 (fx+ x 0))))
 
-(def (opt-bool tbl key default) => :boolean
-  (using ((tbl :~ hash-table?) (key : :string) (default : :boolean))
-    (if (not (hash-key? tbl key))
-      default
-      (let ((v (hash-get tbl key)))
-        (if (boolean? v)
-          v
-          (error "Invalid JSON boolean field" key v))))))
+(def PositiveInt
+  (.o (:: self NonNegInt)
+      .element?: (lambda (x) (and (exact-integer? x) (> x 0)))))
 
-(def (opt-pos-fixnum tbl key default) => :fixnum
-  (using ((tbl :~ hash-table?) (key : :string) (default : :fixnum))
-    (if (not (hash-key? tbl key))
-      default
-      (let ((v (hash-get tbl key)))
-        (if (and (fixnum? v) (> v 0))
-          (fx+ v 0)
-          (error "Invalid positive integer JSON field" key v))))))
+(def ExitGatePctInt
+  (.o (:: self NonNegInt)
+      .element?: (lambda (x) (and (exact-integer? x) (>= x 1) (<= x 100)))))
 
-(def (opt-fixnum tbl key default) => :fixnum
-  (using ((tbl :~ hash-table?) (key : :string) (default : :fixnum))
-    (if (not (hash-key? tbl key))
-      default
-      (let ((v (hash-get tbl key)))
-        (if (fixnum? v)
-          (fx+ v 0)
-          (error "Invalid integer JSON field" key v))))))
+(def EvidenceStrengthWireType
+  (make-enum-type '(weak-prose strong-executable strong-formal strong-dual)))
 
-(def (opt-string-list tbl key) => :list
-  (using ((tbl :~ hash-table?) (key : :string))
-    (if (not (hash-key? tbl key))
-      '()
-      (let ((v (hash-get tbl key)))
-        (if (and (list? v) (every string? v))
-          v
-          (error "Invalid JSON string list field" key v))))))
+(def EvidenceDirectionWireType
+  (make-enum-type '(verified confirmed-defect wrong-direction-refuted)))
 
-(def (decode-evidence-strength raw)
-  (cond
-   ((equal? raw "weak-prose") 'weak-prose)
-   ((equal? raw "strong-executable") 'strong-executable)
-   ((equal? raw "strong-formal") 'strong-formal)
-   ((equal? raw "strong-dual") 'strong-dual)
-   (else (error "Unknown evidence_strength in evidence-frontier request" raw))))
+(def EvidenceChainEntryWireContract
+  (Record
+   entry-id: [NonEmptyString]
+   subject: [NonEmptyString]
+   recorded-digest: [String optional: #t]
+   status: [NonEmptyString optional: #t]
+   source-kind: [NonEmptyString optional: #t]
+   direction: [EvidenceDirectionWireType optional: #t]
+   evidence-strength: [EvidenceStrengthWireType optional: #t]
+   evidence-kind: [NonEmptyString optional: #t]
+   witness-digest: [String optional: #t]
+   loc-weight: [PositiveInt optional: #t]
+   valid-time: [SignedInt optional: #t]
+   knowledge-time: [SignedInt optional: #t]))
 
-(def (decode-opt-evidence-direction tbl)
-  (if (not (hash-key? tbl "direction"))
-    #f
-    (let ((raw (hash-get tbl "direction")))
-      (cond
-       ((or (not raw) (eq? raw (void))) #f)
-       ((equal? raw "verified") 'verified)
-       ((equal? raw "confirmed-defect") 'confirmed-defect)
-       ((equal? raw "wrong-direction-refuted") 'wrong-direction-refuted)
-       (else (error "Unknown direction in evidence-frontier entry" raw))))))
+(def EvidenceChainEntryWireDefaults.
+  (.o recorded-digest: ""
+      status: "verified"
+      source-kind: "evidence-record"
+      evidence-strength: 'strong-executable
+      evidence-kind: "certified-dossier"
+      witness-digest: ""
+      loc-weight: 1
+      valid-time: 1
+      knowledge-time: 1))
+
+(def EvidenceSubjectStateWireContract
+  (Record
+   subject: [NonEmptyString]
+   current-digest: [String optional: #t]
+   dirty: [Bool optional: #t]
+   loc-weight: [PositiveInt optional: #t]))
+
+(def EvidenceSubjectStateWireDefaults.
+  (.o current-digest: ""
+      dirty: #f
+      loc-weight: 1))
+
+(def EvidenceFrontierPolicyWireContract
+  (Record
+   skip-covered-unchanged?: [Bool optional: #t]
+   reopen-on-digest-change?: [Bool optional: #t]
+   reopen-on-dirty?: [Bool optional: #t]
+   propagate-bitemporal-mutations?: [Bool optional: #t]
+   forbid-backtracking?: [Bool optional: #t]
+   require-strong-refutation-evidence?: [Bool optional: #t]
+   require-strong-evidence-for-all?: [Bool optional: #t]
+   exit-gate-target-pct: [ExitGatePctInt optional: #t]))
+
+(def +policy-wire-key-aliases+
+  '(("skip_covered_unchanged" . "skip-covered-unchanged?")
+    ("reopen_on_digest_change" . "reopen-on-digest-change?")
+    ("reopen_on_dirty" . "reopen-on-dirty?")
+    ("propagate_bitemporal_mutations" . "propagate-bitemporal-mutations?")
+    ("forbid_backtracking" . "forbid-backtracking?")
+    ("require_strong_refutation_evidence" . "require-strong-refutation-evidence?")
+    ("require_strong_evidence_for_all" . "require-strong-evidence-for-all?")))
 
 (def (decode-json-evidence-chain-entry obj)
-  (unless (hash-table? obj)
-    (error "Evidence chain entry must be a JSON object" obj))
-  (let* ((eid (req-nonempty-string obj "entry_id"))
-         (subj (req-nonempty-string obj "subject"))
-         (rec-dig (opt-nullable-string obj "recorded_digest" ""))
-         (status-str (opt-nullable-string obj "status" "verified"))
-         (src-kind-str (opt-nullable-string obj "source_kind" "evidence-record"))
-         (dir-sym (decode-opt-evidence-direction obj))
-         (str-raw (opt-nullable-string obj "evidence_strength" "strong-executable"))
-         (str-sym (decode-evidence-strength str-raw))
-         (ev-kind-str (opt-nullable-string obj "evidence_kind" "certified-dossier"))
-         (wit-dig (opt-nullable-string obj "witness_digest" ""))
-         (loc-w (opt-pos-fixnum obj "loc_weight" 1))
-         (vt (opt-fixnum obj "valid_time" 1))
-         (kt (opt-fixnum obj "knowledge_time" 1)))
-    (when (string-empty? (string-trim status-str))
-      (error "Evidence chain entry status must be non-empty string" status-str))
-    (when (string-empty? (string-trim src-kind-str))
-      (error "Evidence chain entry source_kind must be non-empty string" src-kind-str))
-    (when (string-empty? (string-trim ev-kind-str))
-      (error "Evidence chain entry evidence_kind must be non-empty string" ev-kind-str))
+  (let ((w (decode-json-proto-into
+            EvidenceChainEntryWireContract EvidenceChainEntryWireDefaults. obj
+            source: "evidence_chain_entry")))
     (make-evidence-chain-entry
-     eid subj rec-dig
-     status: (string->symbol status-str)
-     source-kind: (string->symbol src-kind-str)
-     direction: dir-sym
-     evidence-strength: str-sym
-     evidence-kind: (string->symbol ev-kind-str)
-     witness-digest: wit-dig
-     loc-weight: loc-w
-     valid-time: vt
-     knowledge-time: kt)))
+     (.ref w 'entry-id)
+     (.ref w 'subject)
+     (.ref w 'recorded-digest)
+     status: (string->symbol (.ref w 'status))
+     source-kind: (string->symbol (.ref w 'source-kind))
+     direction: (if (.slot? w 'direction) (.ref w 'direction) #f)
+     evidence-strength: (.ref w 'evidence-strength)
+     evidence-kind: (string->symbol (.ref w 'evidence-kind))
+     witness-digest: (.ref w 'witness-digest)
+     loc-weight: (.ref w 'loc-weight)
+     valid-time: (.ref w 'valid-time)
+     knowledge-time: (.ref w 'knowledge-time))))
 
 (def (decode-json-evidence-subject-state obj)
-  (unless (hash-table? obj)
-    (error "Evidence subject state must be a JSON object" obj))
-  (let* ((subj (req-nonempty-string obj "subject"))
-         (cur-dig (opt-nullable-string obj "current_digest" ""))
-         (dirty? (opt-bool obj "dirty" #f))
-         (loc-w (opt-pos-fixnum obj "loc_weight" 1)))
+  (let ((w (decode-json-proto-into
+            EvidenceSubjectStateWireContract EvidenceSubjectStateWireDefaults. obj
+            source: "evidence_subject_state")))
     (make-evidence-chain-subject-state
-     subj cur-dig
-     dirty?: dirty?
-     loc-weight: loc-w)))
+     (.ref w 'subject)
+     (.ref w 'current-digest)
+     dirty?: (.ref w 'dirty)
+     loc-weight: (.ref w 'loc-weight))))
 
 (def (policy-preset<-string name)
   (cond
@@ -160,30 +164,26 @@
    ((or (not raw) (eq? raw (void))) DefaultEvidenceChainFrontierPolicy)
    ((string? raw) (policy-preset<-string raw))
    ((hash-table? raw)
-    (let* ((base (if (hash-key? raw "preset")
-                   (policy-preset<-string (req-nonempty-string raw "preset"))
-                   DefaultEvidenceChainFrontierPolicy))
-           (skip? (opt-bool raw "skip_covered_unchanged" (.ref base 'skip-covered-unchanged?)))
-           (reopen-chg? (opt-bool raw "reopen_on_digest_change" (.ref base 'reopen-on-digest-change?)))
-           (reopen-dirty? (opt-bool raw "reopen_on_dirty" (.ref base 'reopen-on-dirty?)))
-           (prop-muts? (opt-bool raw "propagate_bitemporal_mutations" (.ref base 'propagate-bitemporal-mutations?)))
-           (forbid-bt? (opt-bool raw "forbid_backtracking" (.ref base 'forbid-backtracking?)))
-           (req-refut? (opt-bool raw "require_strong_refutation_evidence" (.ref base 'require-strong-refutation-evidence?)))
-           (req-all? (opt-bool raw "require_strong_evidence_for_all" (.ref base 'require-strong-evidence-for-all?)))
-           (target-pct (opt-pos-fixnum raw "exit_gate_target_pct" (.ref base 'exit-gate-target-pct)))
-           (pol (.o (:: @ EvidenceChainFrontierPolicy.)
-                    skip-covered-unchanged?: skip?
-                    reopen-on-digest-change?: reopen-chg?
-                    reopen-on-dirty?: reopen-dirty?
-                    propagate-bitemporal-mutations?: prop-muts?
-                    forbid-backtracking?: forbid-bt?
-                    require-strong-refutation-evidence?: req-refut?
-                    require-strong-evidence-for-all?: req-all?
-                    exit-gate-target-pct: target-pct)))
+    (let* ((base
+            (if (hash-key? raw "preset")
+              (let ((p (hash-get raw "preset")))
+                (unless (string? p)
+                  (error "Invalid evidence-frontier policy preset" p))
+                (policy-preset<-string p))
+              DefaultEvidenceChainFrontierPolicy))
+           (pol (decode-json-proto-into
+                 EvidenceFrontierPolicyWireContract base raw
+                 source: "evidence_frontier_policy"
+                 key-aliases: +policy-wire-key-aliases+
+                 strip-keys: '("preset"))))
       (unless (evidence-chain-frontier-policy? pol)
-        (error "Invalid EvidenceChainFrontierPolicy (exit_gate_target_pct must be in 1..100)" target-pct))
+        (error "Invalid EvidenceChainFrontierPolicy" pol))
       pol))
    (else (error "Invalid evidence-frontier policy field" raw))))
+
+;;; ---------------------------------------------------------------------------
+;;; 2. Result Serialization & RPC Entry Point
+;;; ---------------------------------------------------------------------------
 
 (def (sym->str x) => :string
   (cond ((symbol? x) (symbol->string x))
@@ -294,10 +294,14 @@
          (state-list (cond ((not (hash-key? req "subject_states")) '())
                            ((list? raw-states) (map decode-json-evidence-subject-state raw-states))
                            (else (error "subject_states must be a JSON array" raw-states))))
-         (cands (opt-string-list req "candidate_subjects"))
-         (reqs (opt-string-list req "requested_subjects"))
+         (cands (json-opt-string-list req "candidate_subjects"))
+         (reqs (json-opt-string-list req "requested_subjects"))
          (pol (decode-json-evidence-frontier-policy (hash-get req "policy")))
-         (cut-v (opt-fixnum req "cut" 1))
+         (cut-v (if (hash-key? req "cut")
+                  (let ((v (hash-get req "cut")))
+                    (unless (fixnum? v) (error "Invalid integer JSON field: cut" v))
+                    (fx+ v 0))
+                  1))
          (res (reconcile-evidence-chain-frontier
                prior-list state-list cands
                policy: pol

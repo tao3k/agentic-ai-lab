@@ -11,7 +11,8 @@
         "hypothesis-tree-cursor.ss"
         "hypothesis-handover-envelope.ss"
         "hypothesis-handoff-redemption.ss"
-        "hypothesis-audit-archive.ss")
+        "hypothesis-audit-archive.ss"
+        "hypothesis-audit-verifier.ss")
 (export EvidenceAssessment
         (import: "types.ss")
         (import: "objects.ss")
@@ -27,7 +28,8 @@
         (import: "hypothesis-tree-cursor.ss")
         (import: "hypothesis-handover-envelope.ss")
         (import: "hypothesis-handoff-redemption.ss")
-        (import: "hypothesis-audit-archive.ss"))
+        (import: "hypothesis-audit-archive.ss")
+        (import: "hypothesis-audit-verifier.ss"))
 
 (.def EvidenceAssessment
   identity: 'evidence-assessment
