@@ -11,7 +11,7 @@
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/memory/objects-handoff
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/memory/objects-catalog
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/memory/objects-validation
-        :tao3k/agentic-ai-lab/modules/session/durable-policy)
+        :tao3k/agentic-ai-lab/modules/durable/policy)
 
 (export memory-catalog-validation-row
         agentic-ai-lab-ai-agentic-context-memory-poo-store-spec?

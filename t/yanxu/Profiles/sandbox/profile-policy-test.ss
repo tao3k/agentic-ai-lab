@@ -11,7 +11,7 @@
                  check-equal?
                  test-suite)
         (only-in :clan/poo/object .ref .slot? object?)
-        (only-in :tao3k/agentic-ai-lab/modules/session/durable-policy
+        (only-in :tao3k/agentic-ai-lab/modules/durable/policy
                  agentic-ai-lab-durable-policy)
         :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy)
 

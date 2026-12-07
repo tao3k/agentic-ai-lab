@@ -19,7 +19,7 @@ or acquire a Memory store in order to create, select or recover a Session.
 
 | Responsibility | Implementation owner | Downstream use |
 |----------------+----------------------+----------------|
-| Durable policy, resume identity, validation and receipt projection | [[file:../../../../modules/session/durable-policy.ss][Session durable policy]] | Memory store/recovery and Sandbox policy consume the same inert contract |
+| Durable policy, resume identity, validation and receipt projection | [[file:../../../../modules/durable/policy.ss][Durable policy]] | Session, Memory store/recovery and Sandbox policy consume the same inert leaf contract directly |
 | Session identity, Attempt proposals, recovery obligations | [[file:../../../../modules/session/interface.ss][Public Session interface]] | Context composes these values and owns evidence/current-use admission |
 | Org selection plus Memory store and Session intent policy | [[file:../../../../modules/ai-agentic-context/features/memory/session-selection.ss][Context Memory selection adapter]] | Published by the existing [[file:../../../../modules/ai-agentic-context/features/memory/interface.ss][Memory interface]] |
 

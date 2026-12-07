@@ -12,7 +12,7 @@
         :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-core
         :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-backend-capability
         :tao3k/agentic-ai-lab/modules/sandbox/policy-support/projection-syntax
-        (only-in :tao3k/agentic-ai-lab/modules/durable/interface
+        (only-in :tao3k/agentic-ai-lab/modules/durable/policy
                  agentic-ai-lab-durable-policy/default
                  agentic-ai-lab-durable-policy?
                  agentic-ai-lab-durable-policy-name))

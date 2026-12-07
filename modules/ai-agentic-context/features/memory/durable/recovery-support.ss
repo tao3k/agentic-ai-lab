@@ -7,7 +7,7 @@
 ;;; Invariant: this owner normalizes receipt rows only; scenario construction
 ;;; and public projection stay in durable-recovery-scenario.ss.
 
-(import :tao3k/agentic-ai-lab/modules/session/durable-policy
+(import :tao3k/agentic-ai-lab/modules/durable/policy
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/memory/durable/store)
 
 (export +agentic-ai-lab-durable-recovery-scenario-diagnostic-schema+

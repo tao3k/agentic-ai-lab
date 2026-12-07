@@ -16,12 +16,14 @@
                  org-apply-edit org-extract-subtree
                  org-edit-set-todo org-edit-set-checkbox
                  org-edit-upsert-babel-results)
-        (only-in :tao3k/agentic-ai-lab/modules/query/objects
-                 AgenticAILabQuery.
-                 AgenticAILabSchemeGqlQueryLanguage. AgenticAILabGqlQueryProgram.
+        (only-in :tao3k/agentic-ai-lab/modules/query/prototypes
+                 AgenticAILabGqlQueryProgram.
                  GraphSyntaxNode. GraphSyntaxStep. GraphSyntaxPath.
                  GraphSyntaxEquals. GraphSyntaxLiteral. GraphSyntaxProperty.
                  GraphSyntaxProjection.)
+        (only-in :tao3k/agentic-ai-lab/modules/query/languages
+                 AgenticAILabQuery.
+                 AgenticAILabSchemeGqlQueryLanguage.)
         (only-in :tao3k/agentic-ai-lab/modules/query/func
                  agentic-ai-lab-query-result-contract)
         (only-in :tao3k/agentic-ai-lab/modules/query/gql agentic-ai-lab-query->gql)

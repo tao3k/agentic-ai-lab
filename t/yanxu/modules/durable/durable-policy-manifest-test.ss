@@ -4,7 +4,7 @@
 
 (import (only-in :tao3k/yuanxu/observability/testing-case yuanxu-test-case)
          :std/test
-        :tao3k/agentic-ai-lab/modules/session/durable-policy
+        :tao3k/agentic-ai-lab/modules/durable/policy
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/memory/durable/policy-manifest)
 
 (export durable-policy-manifest-test)

@@ -8,12 +8,12 @@
 
 (import :tao3k/yuanxu/module-system/selection/objects
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/memory/objects
-        :tao3k/agentic-ai-lab/modules/session/durable-policy
+        :tao3k/agentic-ai-lab/modules/durable/policy
         "func.ss"
         "syntax.ss")
 
 (export (import: :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/memory/objects)
-        (import: :tao3k/agentic-ai-lab/modules/session/durable-policy)
+        (import: :tao3k/agentic-ai-lab/modules/durable/policy)
         (import: "func.ss")
         (import: "syntax.ss")
         agentic-ai-lab-ai-agentic-context-memory-module-bundles)

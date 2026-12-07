@@ -15,7 +15,7 @@
                  org-prop-ref)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-projection-scan
                  org-scan-projection-document)
-        (only-in :tao3k/agentic-ai-lab/modules/query/objects
+        (only-in :tao3k/agentic-ai-lab/modules/query/prototypes
                  AgenticAILabQueryElementSpace.)
         "types.ss" "prototypes.ss" "funs-scope.ss" "funs-org-properties.ss")
 (export agentic-ai-lab-ai-agentic-context-org-element-graph

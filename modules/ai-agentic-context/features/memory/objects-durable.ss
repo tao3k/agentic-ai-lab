@@ -7,7 +7,7 @@
 
 (import (only-in :clan/poo/object .o .ref object? object<-alist)
         :tao3k/yuanxu/utilities/final-projection-syntax
-        :tao3k/agentic-ai-lab/modules/session/durable-policy
+        :tao3k/agentic-ai-lab/modules/durable/policy
         (only-in :tao3k/agentic-ai-lab/modules/session/objects-core
                  agentic-ai-lab-session-require)
         (only-in :tao3k/agentic-ai-lab/modules/session/transform-support/memory-intent

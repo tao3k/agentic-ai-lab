@@ -7,7 +7,7 @@
 ;;; Invariant: communication receipts describe routing intent only; Scheme does
 ;;; not deliver messages or mutate source/target sessions.
 
-(import :tao3k/agentic-ai-lab/modules/session/durable-policy
+(import :tao3k/agentic-ai-lab/modules/durable/policy
         :tao3k/agentic-ai-lab/modules/session/objects
         :tao3k/agentic-ai-lab/modules/session/receipt-syntax
         :tao3k/agentic-ai-lab/modules/session/receipt-projection)

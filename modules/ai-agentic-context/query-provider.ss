@@ -6,7 +6,8 @@
  (only-in :clan/poo/mop clos-class clos-make-instance clos-compose-method-bundle .defmethod .defmethod-bundle)
         (only-in :clan/poo/type validate)
  (only-in :std/list/list find every delete-duplicates/hash)
- :tao3k/agentic-ai-lab/modules/query/objects
+ :tao3k/agentic-ai-lab/modules/query/prototypes
+ :tao3k/agentic-ai-lab/modules/query/languages
  (only-in :tao3k/agentic-ai-lab/modules/query/types AgenticAILabQuery agentic-ai-lab-query?)
  :tao3k/agentic-ai-lab/modules/query/contracts
  :tao3k/agentic-ai-lab/modules/query/gql

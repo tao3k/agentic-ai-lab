@@ -11,7 +11,7 @@
                  check-equal?
                  test-suite)
         (only-in :clan/poo/object object?)
-        :tao3k/agentic-ai-lab/modules/session/durable-policy
+        :tao3k/agentic-ai-lab/modules/durable/policy
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/memory/durable/store
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/memory/durable/recovery-scenario
         :tao3k/agentic-ai-lab/modules/session/config

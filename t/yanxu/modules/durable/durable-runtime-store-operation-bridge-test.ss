@@ -10,7 +10,7 @@
          (only-in :std/test
                  check-equal?
                  test-suite)
-        :tao3k/agentic-ai-lab/modules/session/durable-policy
+        :tao3k/agentic-ai-lab/modules/durable/policy
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/memory/durable/store
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/memory/durable/store-backend
         :tao3k/agentic-ai-lab/modules/ai-agentic-context/features/memory/durable/store-operation

@@ -5,7 +5,7 @@
         (only-in :std/crypto/digest sha256)
         (only-in :std/encoding/hex hex-encode)
         (only-in :std/list/list find delete-duplicates/hash)
-        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/orgize-source-interface
+        (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-projection-scan
                  org-source-headline-parser-identity)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-scan
                  org-scan-property-entries)

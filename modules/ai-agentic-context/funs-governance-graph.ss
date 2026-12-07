@@ -10,12 +10,14 @@
                  yuanxu-graph-edges yuanxu-graph-edge-from yuanxu-graph-edge-to
                  yuanxu-graph-edge-kind yuanxu-graph-nodes yuanxu-graph-node-id
                  yuanxu-graph-node-payload)
-        (only-in :tao3k/agentic-ai-lab/modules/query/objects
-                 AgenticAILabQuery. AgenticAILabQueryElementSpace.
-                 AgenticAILabSchemeGqlQueryLanguage. AgenticAILabGqlQueryProgram.
+        (only-in :tao3k/agentic-ai-lab/modules/query/prototypes
+                 AgenticAILabQueryElementSpace.
+                 AgenticAILabGqlQueryProgram.
                  GraphSyntaxNode. GraphSyntaxStep. GraphSyntaxPath.
                  GraphSyntaxEquals. GraphSyntaxLiteral. GraphSyntaxProperty.
                  GraphSyntaxProjection.)
+        (only-in :tao3k/agentic-ai-lab/modules/query/languages
+                 AgenticAILabQuery. AgenticAILabSchemeGqlQueryLanguage.)
         (only-in :tao3k/agentic-ai-lab/modules/query/func
                  agentic-ai-lab-query-result-contract)
         (only-in :tao3k/agentic-ai-lab/modules/query/gql agentic-ai-lab-query->gql)

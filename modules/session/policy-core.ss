@@ -6,7 +6,7 @@
 ;;; Boundary: core session policy object shape, projection, and contracts.
 
 (import (only-in :clan/poo/object .o .ref .slot? object? object<-alist)
-        :tao3k/agentic-ai-lab/modules/session/durable-policy
+        :tao3k/agentic-ai-lab/modules/durable/policy
         :tao3k/agentic-ai-lab/modules/session/objects
         :tao3k/agentic-ai-lab/modules/session/policy-syntax
         (only-in :tao3k/yuanxu/module-system/schema/slot-contracts

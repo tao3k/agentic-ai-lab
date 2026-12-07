@@ -15,7 +15,7 @@
         :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-backend-validation
         :tao3k/agentic-ai-lab/modules/sandbox/policy-support/policy-profile-core
         :tao3k/agentic-ai-lab/modules/sandbox/policy-support/projection-syntax
-        (only-in :tao3k/agentic-ai-lab/modules/durable/interface
+        (only-in :tao3k/agentic-ai-lab/modules/durable/policy
                  agentic-ai-lab-durable-policy?
                  agentic-ai-lab-durable-policy-diagnostic->alist
                  agentic-ai-lab-durable-policy-diagnostics

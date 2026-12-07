@@ -7,7 +7,7 @@
 ;;; Invariant: forms create POO policy, validation, memory, and transform
 ;;; values only; runtime execution remains outside Scheme.
 
-(import :tao3k/agentic-ai-lab/modules/session/durable-policy
+(import :tao3k/agentic-ai-lab/modules/durable/policy
         (only-in :tao3k/agentic-ai-lab/modules/session/config-session-syntax
                  agentic-ai-lab-session-syntax-chunk)
         :tao3k/agentic-ai-lab/modules/session/policy

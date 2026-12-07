@@ -11,7 +11,7 @@
         (only-in :tao3k/agentic-ai-lab/modules/workflow/scenario/configuration/selection-policy
                  agentic-ai-lab-product-use-module)
         "func.ss"
-        :tao3k/agentic-ai-lab/modules/session/durable-policy
+        :tao3k/agentic-ai-lab/modules/durable/policy
         :tao3k/agentic-ai-lab/modules/session/agent
         :tao3k/agentic-ai-lab/modules/session/agent-param
         :tao3k/agentic-ai-lab/modules/session/communication
@@ -26,7 +26,7 @@
         :tao3k/agentic-ai-lab/modules/session/config-policy-syntax)
 
 (export (import: "func.ss")
-        (import: :tao3k/agentic-ai-lab/modules/session/durable-policy)
+        (import: :tao3k/agentic-ai-lab/modules/durable/policy)
         (import: :tao3k/agentic-ai-lab/modules/session/agent)
         (import: :tao3k/agentic-ai-lab/modules/session/agent-param)
         (import: :tao3k/agentic-ai-lab/modules/session/communication)
