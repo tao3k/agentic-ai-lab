@@ -170,14 +170,14 @@ and output identity. =just check-quint-types= covers every model and import.
 The bounded Governance case retains 42 reachable states; a general runtime
 refinement remains a separate theorem obligation.
 
-* Lambda Episteme migration
+* Downstream vertical domain migration
 
-The former top-level =lambda-episteme/governance/= directory combined a base
+Former top-level downstream governance wrappers combined a base
 Profile, Source constructor and Contribution wrapper outside the ordinary
-module contract.  It is removed.  Lambda modules now import the Agentic AI Lab core
+module contract.  They are removed.  Downstream modules import the Agentic AI Lab core
 roles directly and state their own owner, revision and semantic facet.
 
-Lambda Episteme retains domain governance content.  For example, SDLC may own
+Downstream domain packages retain domain governance content.  For example, SDLC may own
 lifecycle and standards meaning, Ontology may own semantic relations, and a
 Healthcare Case may select privacy or evidence Profiles.  None of those values
 redefines the core Governance contract or invokes Cedar during import.

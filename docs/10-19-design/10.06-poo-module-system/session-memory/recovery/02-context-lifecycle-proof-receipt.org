@@ -17,7 +17,7 @@ This is the earlier proof-only input cut. Scheme semantics have since moved
 to Modules/ai-agentic-context. The identities/results below remain historical evidence,
 not verification of the current module or the new real ORG consumer.
 
-[[file:01-agent-context-lifecycle.org][10.06.43.01]] owns the generic lifecycle. [[file:../../../../packages/lambda-aitia/docs/rfcs/0015-memory-ownership-and-consumer-boundary.org][AITIA RFC 0015]] is only an SDLC
+[[file:01-agent-context-lifecycle.org][10.06.43.01]] owns the generic lifecycle. AITIA RFC 0015 is only an SDLC
 consumer. These checks execute a new parent-owned proof Case, not the previous
 =MemoryReuse= slice. No runtime implementation, installed dependency pin,
 provider, binding, old Rust Memory or automation is changed or enabled.

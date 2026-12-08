@@ -264,7 +264,6 @@ Common focused checks:
 
 #+begin_src shell
 just check-lean-module AgenticAILabProof.PooC4.TemporalCausality
-just check-healthcare-lean
 #+end_src
 
 Lean validation is module-atomic by default: each command builds only the named

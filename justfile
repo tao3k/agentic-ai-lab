@@ -10,7 +10,6 @@ default:
 import 'dev/just/build.just'
 import 'dev/just/checks.just'
 import 'dev/just/ci.just'
-import 'dev/just/contributions.just'
 import 'dev/just/dependencies.just'
 import 'dev/just/environment.just'
 import 'dev/just/proofs.just'

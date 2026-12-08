@@ -353,29 +353,15 @@
      (map yuanxu-module-source-collection-identity
           agentic-ai-lab-official-contribution-sources)
      '(agentic-ai-lab-official-contributions))
-    (let (selection (caar (yuanxu-modules! :custom (lambda-aitia))))
-      (if (file-exists? "packages/lambda-aitia/modules")
-        (let (source-refs
-              (agentic-ai-lab-module-selection-source-refs
-               agentic-ai-lab-official-contribution-load-path selection))
-          (check-equal?
-           (map yuanxu-module-source-ref-value source-refs)
-           (map path-expand '("packages/lambda-aitia/modules/ADR/interface.ss"
-             "packages/lambda-aitia/modules/assurance/interface.ss"
-             "packages/lambda-aitia/modules/formal-methods/interface.ss"
-             "packages/lambda-aitia/modules/gitops/interface.ss"
-             "packages/lambda-aitia/modules/nasa-7150-2d-catalog/interface.ss"
-             "packages/lambda-aitia/modules/project-config/interface.ss"
-             "packages/lambda-aitia/modules/sdlc/interface.ss"
-             "packages/lambda-aitia/modules/workflow/interface.ss"))))
-        (let (failure
-              (capture-lazy-loader-failure
-               (lambda ()
-                 (agentic-ai-lab-module-selection-source-refs
-                  agentic-ai-lab-official-contribution-load-path selection))))
-          (check-equal? (execution-failure? failure) #t)
-          (check-equal? (execution-failure-code failure)
-                        'missing-module-source))))))
+    (let* ((selection (caar (yuanxu-modules! :custom (example-missing-contribution))))
+           (failure
+            (capture-lazy-loader-failure
+             (lambda ()
+               (agentic-ai-lab-module-selection-source-refs
+                agentic-ai-lab-official-contribution-load-path selection)))))
+      (check-equal? (execution-failure? failure) #t)
+      (check-equal? (execution-failure-code failure)
+                    'missing-module-source))))
 
 ;; : TestCase
 (def (module-system-lazy-loader-auto-import-removal-case)

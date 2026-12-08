@@ -36,9 +36,9 @@ or a reason to retire Context when a Session ends.
 | [[file:../../../../modules/ai-agentic-context/admission.ss][Context admission]] | Review binds Context cut, declared Session ID, scope, Governance revision and domain payload | Consumer generation and authenticated principal binding |
 | [[file:../../../../modules/session/objects-core.ss][Session objects]] | Report-only ID, lineage, placement and metadata | These objects are not identity credentials or an authority registry |
 | [[file:../../../../modules/governance/types.ss][Governance]] | Typed Profile and threat assessment; readiness is not authority | Complete policy identity and accountable Human decision evidence |
-| [[file:../../../../packages/lambda-aitia/modules/assurance/context-consumer.ss][AITIA consumer]] | Explicit destination/cut mapping plus current verification seal and effect grant | Liveness does not establish Context operation/resource coverage |
-| [[file:../../../../packages/lambda-aitia/modules/assurance/host.ss][Assurance Host]] | Private issuance, current snapshot/preflight and request fingerprint | Context-specific request subject and permission before any protected reader call |
-| [[file:../../../../packages/lambda-aitia/modules/assurance/effect-host.ss][Effect Host]] | Private grant issuance, epochs, expiry, reservation and delivery boundary | Its existing release path is not a general Context-disclosure API |
+| AITIA consumer | Explicit destination/cut mapping plus current verification seal and effect grant | Liveness does not establish Context operation/resource coverage |
+| Assurance Host | Private issuance, current snapshot/preflight and request fingerprint | Context-specific request subject and permission before any protected reader call |
+| Effect Host | Private grant issuance, epochs, expiry, reservation and delivery boundary | Its existing release path is not a general Context-disclosure API |
 
 The existing Cedar request projection uses the decision authority as principal,
 the supplied action, and the claim subject as resource. The Context adapter

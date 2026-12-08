@@ -93,11 +93,11 @@ def staleSelectorRow : OwnerMapRow where
 
 def descendantLifecycleRow : OwnerMapRow where
   identity := .parentQualification
-  sourcePath := "packages/lambda-episteme/build.ss"
+  sourcePath := "packages/downstream-example/build.ss"
   sourceSymbol := "child-build"
-  testPath := "packages/lambda-episteme/test.ss"
+  testPath := "packages/downstream-example/test.ss"
   testSymbol := "child-tests"
-  buildTarget := "//packages/lambda-episteme:all"
+  buildTarget := "//packages/downstream-example:all"
   state := .implemented
   parentOwned := false
 

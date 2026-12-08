@@ -106,7 +106,7 @@ operations and retain resource safety. No parallel user DSL or hidden global
 memory model is introduced. This ownership refinement does not change current
 source implementations or claim their conformance.
 
-[[file:../../../../packages/lambda-aitia/docs/rfcs/0015-memory-ownership-and-consumer-boundary.org][Aitia RFC 0015]] is an SDLC consumer Case. Its earlier reuse/reopening proofs
+Aitia RFC 0015 is an SDLC consumer Case. Its earlier reuse/reopening proofs
 remain that bounded application's evidence, not proofs of this lifecycle.
 The parent-owned [[file:../../../../packages/proofs/context-lifecycle/README.org][Context lifecycle proof Case]] is separate from those earlier
 application proofs. Its verification status is recorded below. Runtime
@@ -456,7 +456,7 @@ transition or mutation of an Assurance obligation object.
 | =admitted= | All three conditions hold for this explicit consumption request | Protected retrieval, reservation or delivery has occurred |
 | =obligation-reopened= | This request cannot currently be admitted | Its historical evidence must be erased |
 
-[[file:../../../../packages/lambda-aitia/modules/assurance/context-consumer.ss][AITIA's optional Module consumer adapter]] binds an existing Assurance verification
+AITIA's optional Module consumer adapter binds an existing Assurance verification
 Host and effect Host to an explicitly configured destination Session, Context
 cut and SDLC scope. It checks the real Host seal and grant at review/use,
 including private issuance, expiry and revocation. Its payload projection

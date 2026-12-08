@@ -188,5 +188,5 @@ delete/mode/filter-aware Git observations, capture-race detection, dynamic
 Session bindings, scoped multi-repository identity, target promotion and
 Worktree retirement models. Existing Module controls remain their original
 bounded semantic slice. This chapter does not claim complete runtime closure.
-[[file:../../../../packages/lambda-aitia/docs/rfcs/0009-incremental-architecture-map-and-rfc-case.org][Aitia RFC 0009]] supplies the incremental GitOps source Case; RFC 0015 remains
+Aitia RFC 0009 supplies the incremental GitOps source Case; RFC 0015 remains
 the SDLC consumer, not the generic Context owner.

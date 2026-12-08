@@ -20,7 +20,7 @@ authority must share its Governance Profile; it cannot be attached after failure
 Without this DI, replacement fails closed rather than permitting reinitialization.
 
 The source-change authority has an independent actual Core verifier and explicit
-host approval operation. [[file:../../../../packages/lambda-aitia/modules/assurance/context-consumer.ss][The Assurance adapter]] checks real evidence/grant before
+host approval operation. The Assurance adapter checks real evidence/grant before
 and after the configured administrative decision. That decision must authenticate
 the operator proof and bind the recovery authority, expected generation and
 exact target source. It is not a grant derived from the retiring Human source,

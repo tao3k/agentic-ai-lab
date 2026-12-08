@@ -88,9 +88,8 @@ Their relevance is narrower than the core contracts below: Xiong et al. is a
 requirement; Roy et al. is =medium= vocabulary for candidate event paths, not
 causal admission; Jensen et al. is =vertical= context for Healthcare trajectory
 views, not a generic Temporal Causality algorithm.  Their present code
-correspondence is =modules/temporal-causality/funs.ss= for structural paths and
-=packages/lambda-episteme/user-interface/scenarios/healthcare/= for vertical
-interpretation.
+correspondence is =modules/temporal-causality/func.ss= for structural paths
+and downstream domain scenarios for vertical interpretation.
 
 ** Research references, code correspondence and relevance
 :PROPERTIES:
@@ -115,7 +114,7 @@ paper's use of the word /causal/ does not itself admit a Agentic AI Lab causal f
 | R5 | Alvaro et al., [[https://www2.eecs.berkeley.edu/Pubs/TechRpts/2009/EECS-2009-173.html][Dedalus: Datalog in Time and Space]] (2009) | medium | For optional ASCENT/Scheme derivation, represent delay and reordering as explicit time/arrival facts; do not assume rule closure equals committed event time. =modules/temporal-causality/= remains the semantic owner, not an ASCENT-specific facade. |
 | R6 | [[https://github.com/informalsystems/quint][Quint specification language]] | high | =packages/proofs/quint/= owns the finite models and verifier entry points; POO values retain semantic ownership. |
 | R7 | Quint safety and temporal properties | high | A progress claim states fairness and environment assumptions; the shared catalog selects temporal properties explicitly. |
-| R8 | [[https://www.iso.org/standard/76120.html][ISO/IEC 39075:2024, GQL]] | medium | =packages/lambda-episteme/user-interface/scenarios/healthcare/reasoning/prescription-causal-trajectory.gql= asks snapshot graph questions. =modules/query/gql.ss= and the MRR execution boundary may produce candidate paths, not causal admission or complete-world claims. |
+| R8 | [[https://www.iso.org/standard/76120.html][ISO/IEC 39075:2024, GQL]] | medium | Snapshot GQL queries ask graph questions. =modules/query/gql.ss= and the MRR execution boundary may produce candidate paths, not causal admission or complete-world claims. |
 | R9 | =AgenticAILabProof.PooC4.TemporalCausality= and [[https://lean-lang.org/][Lean]] | medium | =packages/proofs/lean/AgenticAILabProof/PooC4/TemporalCausality.lean= proves current event modality and cut laws. An optional later theorem can prove soundness of Quint-to-POO projection and result quantifiers after the Scheme contract is executable; source/digest equality alone is not semantic correspondence. |
 | R10 | Akidau et al., [[https://www.vldb.org/pvldb/vol8/p1792-Akidau.pdf][The Dataflow Model]] (2015) | medium | A limited timing reference for event, ingress and processing observations and late data. It does not define the AI evidence-use engine or its impact semantics. |
 | R11 | Wang et al., [[https://arxiv.org/abs/2401.02869][Practical Reasoning in DatalogMTL]] (2024) | medium | A future bounded temporal-rule derivation may inform =modules/temporal-causality/funs.ss= and an optional ASCENT adapter. Metric temporal rule closure is not yet implemented here; its complexity and possible nontermination forbid claiming complete inference from an unbounded rule run. |

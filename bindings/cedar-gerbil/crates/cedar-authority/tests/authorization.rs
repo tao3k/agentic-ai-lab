@@ -105,11 +105,11 @@ fn healthcare_bootstrap(reconciliation_observed: bool, revoked: bool) -> Bootstr
         "provenance": {
             "composition_identity": "post-operative-healing",
             "profile_identities": [
-                "lambda-episteme/ontology/evidence",
-                "lambda-episteme/ontology/privacy",
-                "lambda-episteme/ontology/healthcare/base",
-                "lambda-episteme/ontology/healthcare/healing",
-                "lambda-episteme/ontology/healthcare/medication-safety"
+                "healthcare/ontology/evidence",
+                "healthcare/ontology/privacy",
+                "healthcare/ontology/base",
+                "healthcare/ontology/healing",
+                "healthcare/ontology/medication-safety"
             ],
             "profile_origin_digest": digest(1),
             "governance_assessment_digest": digest(10),
@@ -130,13 +130,13 @@ fn healthcare_bootstrap(reconciliation_observed: bool, revoked: bool) -> Bootstr
         "capability_contract_digest": digest(5),
         "policy_revision": 1,
         "revocation_epoch": 0,
-        "schema_json": include_str!("../../../../../packages/lambda-episteme/user-interface/scenarios/healthcare/authorization/schema.json"),
+        "schema_json": include_str!("../../../fixtures/healthcare-authorization/schema.json"),
         "policies": [{
             "identity": "healthcare-medication-permit",
-            "source": include_str!("../../../../../packages/lambda-episteme/user-interface/scenarios/healthcare/authorization/medication-safety.cedar")
+            "source": include_str!("../../../fixtures/healthcare-authorization/medication-safety.cedar")
         }, {
             "identity": "healthcare-medication-revocation",
-            "source": include_str!("../../../../../packages/lambda-episteme/user-interface/scenarios/healthcare/authorization/medication-revocation.cedar")
+            "source": include_str!("../../../fixtures/healthcare-authorization/medication-revocation.cedar")
         }],
         "entities_json": entities.to_string(),
         "capabilities": [{

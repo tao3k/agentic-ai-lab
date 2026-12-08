@@ -73,10 +73,10 @@ different semantic ownership.
 Neither a Git submodule nor an upstream checkout becomes a Agentic AI Lab runtime
 owner merely because Agentic AI Lab pins or consumes it.
 
-The concrete Wendao owner evidence remains:
+The concrete downstream owner evidence remains:
 
-- [[file:../../../packages/lambda-episteme/docs/rfcs/wendao-episteme-governance-language-package-boundary-rfc.org][wendao-episteme governance-language package boundary RFC]]
-- [[file:../../../packages/lambda-episteme/docs/rfcs/wendao-episteme-mix-profile-qualification-rfc.org][wendao-episteme Mix Profile qualification RFC]]
+- downstream governance-language package boundary RFC (draft)
+- downstream Mix Profile qualification RFC (architecture only)
 
 The first is still a draft for discussion.  The second approves the
 architecture but explicitly does not authorize implementation or a public API.

@@ -11,7 +11,6 @@ command namespace and root working directory.
 - =build.just=: product compilation and artifact preparation.
 - =testing.just=: ordinary tests and qualification entrypoints.
 - =runtime-tests.just=: runtime, ABI and temporal qualifications.
-- =contributions.just=: contribution-owned build and test entrypoints.
 - =proofs.just=: Lean, Quint and proof correspondence gates.
 - =dependencies.just=: dependency maintenance.
 - =checks.just=: remaining source and integration checks.

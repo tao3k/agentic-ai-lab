@@ -17,13 +17,13 @@
     (yuanxu-test-case "module scope is declared as POO slots"
       (let (profile
             (.o (:: @ agentic-ai-lab-source-admission-observability-profile-prototype)
-                (identity 'lambda-episteme/sdlc-source-admission)
-                (owner 'lambda-episteme)
+                (identity 'downstream-example/sdlc-source-admission)
+                (owner 'downstream-example)
                 (module 'sdlc)
                 (emit-summary? #t)
                 (emit-diagnostics? #f)))
         (check-equal?
          (agentic-ai-lab-source-admission-observability-profile? profile) #t)
-        (check-equal? (.ref profile 'owner) 'lambda-episteme)
+        (check-equal? (.ref profile 'owner) 'downstream-example)
         (check-equal? (.ref profile 'module) 'sdlc)
         (check-equal? (.ref profile 'emit-diagnostics?) #f)))))

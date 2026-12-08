@@ -78,15 +78,7 @@ gerbil_parser_dir := agentic_ai_lab_gerbil_path + "/pkg/github.com/tao3k/gerbil-
 
 gerbil_parser_path := agentic_ai_lab_gerbil_path
 
-gerbil_parser_library_path := agentic_ai_lab_library_path + ":" + gerbil_parser_dir + ":" + contribution_source_root + "/lambda-episteme:" + justfile_directory()
-
-contribution_test_path := justfile_directory() + "/.gerbil/contributions/lambda-episteme/module-test"
-
-contribution_test_library_path := contribution_test_path + "/lib"
-
-contribution_source_root := justfile_directory() + "/packages"
-
-fhir_validator_jar := env_var_or_default("FHIR_VALIDATOR_JAR", "")
+gerbil_parser_library_path := agentic_ai_lab_library_path + ":" + gerbil_parser_dir + ":" + justfile_directory()
 
 lean_proof_dir := justfile_directory() + "/packages/proofs/lean"
 

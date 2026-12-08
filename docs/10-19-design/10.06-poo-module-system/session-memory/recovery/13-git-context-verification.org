@@ -108,17 +108,9 @@ the unified Context Query adapter or target promotion.
 | packages/proofs/context-lifecycle/org-context.ss | a69cacd52b1f0cc95eb34847facf5e02d0abfbeb0cdb4afd04dc6b446cb9b629 |
 | packages/proofs/context-lifecycle/context-source.org | b11cfcb19cec1efcfa85b44b233ed4447ceb75c8cc4e83b2504354bbd49e18a1 |
 | packages/proofs/context-lifecycle/admission-controls.ss | ae170d3640481e19a8edf722263371af6bae9a7f50f76e5f2b77c3db92a3c150 |
-| packages/lambda-aitia/modules/assurance/context-consumer.ss | a38f4537be4e70c8c364e8e326139307596acd253f1a81178b8aa65072a92453 |
-| packages/lambda-aitia/t/formal/lifecycle-fixture.ss | 6b67f705ba963c484ad049724d238d06d383f4663f4a44a83c6bd3a9478cd8bd |
 | core/contribution/verification.ss | e190bcb2d426f9d730d172facd417011b669c0c647e15b7db3056bf0b5b8456c |
 | modules/governance/types.ss | 633dd24e50ea80662d7a26e15d98f9419e3e79a867a4b5c2328009191548c5b1 |
 | modules/governance/objects.ss | c81773a19f1248f081a80c39a00618908cd71e8ffaf785d4f787b6893368cba7 |
-| packages/lambda-aitia/modules/assurance/types.ss | fd9df8e1e53365b20dc77cd92a297bfaee3a0957067247c6fb58deead4379db7 |
-| packages/lambda-aitia/modules/assurance/objects.ss | e5a2dfcf5dec17ae9c5e13a68749425af8c1f7cb1275bed3247e3bd2b84b6a02 |
-| packages/lambda-aitia/modules/assurance/funs.ss | 91e0f08035617a83052457aed57cfdcf1f51a810d85e45dfde579dd334eef826 |
-| packages/lambda-aitia/modules/assurance/evidence-admission.ss | f1d9eb576d95ed4c2a4990f83851afde5c014eefb21a8ee56f9726fd5a0a7d31 |
-| packages/lambda-aitia/modules/assurance/host.ss | abfb782fe8ae3c081d6e59a64a5324d5118c379f9ec7e7b56b7e17eda929f660 |
-| packages/lambda-aitia/modules/assurance/effect-host.ss | a274a81d4cc6331a8d5dfc9e56b3eb40a44b797a557f99731b8f55597152d569 |
 
 * Reproduction
 
