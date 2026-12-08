@@ -2665,6 +2665,164 @@ class OrgFreshnessVerifiedFederatedPortfolioReport:
     runtime_executed: Literal[False] = False
 
 
+@dataclass(frozen=True, slots=True)
+class OrgCrlCheckpointAnchorSpec:
+    """Signed CRL checkpoint anchor summarizing a genesis-to-k CRL chain prefix (Slice 92)."""
+
+    checkpoint_id: str
+    anchor_snapshot_id: str
+    anchor_seq_index: int
+    anchor_snapshot_digest: str
+    anchor_published_at: int
+    anchor_policy: OrgAuditRevocationPolicySpec | Mapping[str, Any]
+    checkpoint_digest: str | None = None
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        pol_wire = (
+            self.anchor_policy.to_wire_dict()
+            if isinstance(self.anchor_policy, OrgAuditRevocationPolicySpec)
+            else dict(self.anchor_policy)
+        )
+        out: dict[str, Any] = {
+            "checkpoint_id": self.checkpoint_id,
+            "anchor_snapshot_id": self.anchor_snapshot_id,
+            "anchor_seq_index": self.anchor_seq_index,
+            "anchor_snapshot_digest": self.anchor_snapshot_digest,
+            "anchor_published_at": self.anchor_published_at,
+            "anchor_policy": pol_wire,
+        }
+        if self.checkpoint_digest is not None:
+            out["checkpoint_digest"] = self.checkpoint_digest
+        return out
+
+
+@dataclass(frozen=True, slots=True)
+class OrgCrlCompactionPolicySpec:
+    """Offline bounded-window CRL compaction & freshness policy (Slice 92)."""
+
+    freshness_policy: OrgCrlFreshnessPolicySpec | Mapping[str, Any]
+    required_checkpoint_quorum: int = 1
+    max_suffix_window_length: int = 0
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        fp_wire = (
+            self.freshness_policy.to_wire_dict()
+            if isinstance(self.freshness_policy, OrgCrlFreshnessPolicySpec)
+            else dict(self.freshness_policy)
+        )
+        return {
+            "freshness_policy": fp_wire,
+            "required_checkpoint_quorum": self.required_checkpoint_quorum,
+            "max_suffix_window_length": self.max_suffix_window_length,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgCompactedCrlWindowBundleResult:
+    """Result of zero-WAL canonical CRL chain compaction into checkpoint + suffix window (Slice 92)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    offline_zero_wal: Literal[True]
+    checkpoint: dict[str, Any]
+    suffix_chain: tuple[dict[str, Any], ...]
+    original_chain_length: int
+    compacted_suffix_length: int
+    pruned_prefix_count: int
+    compacted_window_valid: bool
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgCompactedCrlCertificateReport:
+    """Zero-WAL offline checkpoint-anchored bounded-window certificate verification report (Slice 92)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    offline_zero_wal: Literal[True]
+    status: Literal[
+        "valid-compacted-fresh-unrevoked",
+        "rejected-by-compacted-crl-or-freshness",
+    ]
+    violations: tuple[str, ...]
+    certificate_id: str
+    workspace_id: str
+    checkpoint_id: str
+    anchor_seq_index: int
+    head_snapshot_id: str
+    head_crl_seq_index: int
+    head_published_at: int
+    suffix_length: int
+    max_suffix_window_length: int
+    crl_age: int
+    checkpoint_valid: bool
+    checkpoint_quorum_reached: bool
+    distinct_checkpoint_issuers: tuple[str, ...]
+    distinct_checkpoint_issuer_count: int
+    window_bounded: bool
+    suffix_chain_valid: bool
+    head_issuer_quorum_reached: bool
+    distinct_head_issuers: tuple[str, ...]
+    distinct_head_issuer_count: int
+    crl_report_status: Literal["valid-unrevoked", "rejected-by-crl-or-key-epoch", "revoked-or-invalid"]
+    crl_report: OrgRevocationAwareCertificateReport
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgCompactedCrlFederatedPortfolioReport:
+    """Zero-WAL offline checkpoint-anchored bounded-window federated portfolio report (Slice 92)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    offline_zero_wal: Literal[True]
+    status: Literal[
+        "all-certificates-compacted-fresh-valid-unrevoked",
+        "portfolio-rejected-by-compacted-crl-or-freshness",
+    ]
+    violations: tuple[str, ...]
+    target_clock_domain: str
+    checkpoint_id: str
+    anchor_seq_index: int
+    head_snapshot_id: str
+    head_crl_seq_index: int
+    head_published_at: int
+    suffix_length: int
+    max_suffix_window_length: int
+    crl_age: int
+    checkpoint_valid: bool
+    checkpoint_quorum_reached: bool
+    distinct_checkpoint_issuers: tuple[str, ...]
+    distinct_checkpoint_issuer_count: int
+    window_bounded: bool
+    suffix_chain_valid: bool
+    head_issuer_quorum_reached: bool
+    distinct_head_issuers: tuple[str, ...]
+    distinct_head_issuer_count: int
+    verified_unrevoked_count: int
+    revoked_or_invalid_count: int
+    portfolio_status: str
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
 def _validate_drill_downs(
     drill_downs: Mapping[str, int] | None,
 ) -> dict[str, int]:
@@ -7133,6 +7291,316 @@ class OrgWorkspaceClient:
             runtime_executed=False,
         )
 
+    def workspace_compact_crl_chain(
+        self,
+        checkpoint_id: str,
+        crl_snapshot_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        *,
+        anchor_seq_index: int | None = None,
+    ) -> OrgCompactedCrlWindowBundleResult:
+        """100% zero-WAL canonical CRL chain compaction into checkpoint + suffix window (Slice 92)."""
+        req: dict[str, Any] = {
+            "command": "workspace-compact-crl-chain",
+            "checkpoint_id": checkpoint_id,
+            "crl_snapshot_chain": [
+                s.to_wire_dict() if isinstance(s, OrgCrlSnapshotEntrySpec) else dict(s)
+                for s in crl_snapshot_chain
+            ],
+        }
+        if anchor_seq_index is not None:
+            req["anchor_seq_index"] = int(anchor_seq_index)
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-compact-crl-chain-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-compact-crl-chain-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-compact-crl-chain-wal-mutation-violation")
+        if not bool(payload.get("offline_zero_wal", False)):
+            raise GraphEngineError("wire-compact-crl-chain-not-zero-wal")
+        for forbidden_flag in (
+            "favored_path_collapsed",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "destructive_auto_authorized",
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-compact-crl-chain-invariant-violation:{forbidden_flag}"
+                )
+        raw_cp = payload.get("checkpoint")
+        raw_suffix = payload.get("suffix_chain")
+        if not isinstance(raw_cp, Mapping) or not isinstance(raw_suffix, list):
+            raise GraphEngineError("wire-compact-crl-chain-invalid-bundle")
+        return OrgCompactedCrlWindowBundleResult(
+            scope="hypothetical",
+            wal_mutated=False,
+            offline_zero_wal=True,
+            checkpoint=dict(raw_cp),
+            suffix_chain=tuple(dict(item) for item in raw_suffix),
+            original_chain_length=int(payload["original_chain_length"]),
+            compacted_suffix_length=int(payload["compacted_suffix_length"]),
+            pruned_prefix_count=int(payload["pruned_prefix_count"]),
+            compacted_window_valid=bool(payload["compacted_window_valid"]),
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_verify_audit_certificate_compacted_crl(
+        self,
+        compaction_policy: OrgCrlCompactionPolicySpec | Mapping[str, Any],
+        checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        checkpoint_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        suffix_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        head_issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificate: OrgAuditQuorumCertificate | Mapping[str, Any],
+    ) -> OrgCompactedCrlCertificateReport:
+        """100% zero-WAL offline checkpoint-anchored bounded-window certificate verifier (Slice 92)."""
+        pol_wire = (
+            compaction_policy.to_wire_dict()
+            if isinstance(compaction_policy, OrgCrlCompactionPolicySpec)
+            else dict(compaction_policy)
+        )
+        cp_wire = (
+            checkpoint.to_wire_dict()
+            if isinstance(checkpoint, OrgCrlCheckpointAnchorSpec)
+            else dict(checkpoint)
+        )
+        cert_wire = (
+            certificate.to_wire_dict()
+            if isinstance(certificate, OrgAuditQuorumCertificate)
+            else dict(certificate)
+        )
+        req: dict[str, Any] = {
+            "command": "workspace-verify-audit-certificate-compacted-crl",
+            "compaction_policy": pol_wire,
+            "checkpoint": cp_wire,
+            "checkpoint_attestations": [
+                a.to_wire_dict() if isinstance(a, OrgCrlIssuerAttestationSpec) else dict(a)
+                for a in checkpoint_attestations
+            ],
+            "suffix_chain": [
+                s.to_wire_dict() if isinstance(s, OrgCrlSnapshotEntrySpec) else dict(s)
+                for s in suffix_chain
+            ],
+            "head_issuer_attestations": [
+                a.to_wire_dict() if isinstance(a, OrgCrlIssuerAttestationSpec) else dict(a)
+                for a in head_issuer_attestations
+            ],
+            "certificate": cert_wire,
+        }
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-verify-audit-certificate-compacted-crl-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-compacted-crl-cert-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-compacted-crl-cert-wal-mutation-violation")
+        if not bool(payload.get("offline_zero_wal", False)):
+            raise GraphEngineError("wire-compacted-crl-cert-not-zero-wal")
+        for forbidden_flag in (
+            "favored_path_collapsed",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "destructive_auto_authorized",
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-compacted-crl-cert-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in (
+            "valid-compacted-fresh-unrevoked",
+            "rejected-by-compacted-crl-or-freshness",
+        ):
+            raise GraphEngineError(f"wire-compacted-crl-cert-invalid-status:{status_str!r}")
+        raw_sub = payload.get("crl_report")
+        if not isinstance(raw_sub, Mapping):
+            raise GraphEngineError("wire-compacted-crl-cert-missing-crl-report")
+        sub_report = self._decode_revocation_aware_certificate_report(raw_sub)
+        return OrgCompactedCrlCertificateReport(
+            scope="hypothetical",
+            wal_mutated=False,
+            offline_zero_wal=True,
+            status=status_str,  # type: ignore[arg-type]
+            violations=tuple(str(x) for x in (payload.get("violations") or ())),
+            certificate_id=str(payload["certificate_id"]),
+            workspace_id=str(payload["workspace_id"]),
+            checkpoint_id=str(payload["checkpoint_id"]),
+            anchor_seq_index=int(payload["anchor_seq_index"]),
+            head_snapshot_id=str(payload["head_snapshot_id"]),
+            head_crl_seq_index=int(payload["head_crl_seq_index"]),
+            head_published_at=int(payload["head_published_at"]),
+            suffix_length=int(payload["suffix_length"]),
+            max_suffix_window_length=int(payload["max_suffix_window_length"]),
+            crl_age=int(payload["crl_age"]),
+            checkpoint_valid=bool(payload["checkpoint_valid"]),
+            checkpoint_quorum_reached=bool(payload["checkpoint_quorum_reached"]),
+            distinct_checkpoint_issuers=tuple(
+                str(x) for x in (payload.get("distinct_checkpoint_issuers") or ())
+            ),
+            distinct_checkpoint_issuer_count=int(payload["distinct_checkpoint_issuer_count"]),
+            window_bounded=bool(payload["window_bounded"]),
+            suffix_chain_valid=bool(payload["suffix_chain_valid"]),
+            head_issuer_quorum_reached=bool(payload["head_issuer_quorum_reached"]),
+            distinct_head_issuers=tuple(
+                str(x) for x in (payload.get("distinct_head_issuers") or ())
+            ),
+            distinct_head_issuer_count=int(payload["distinct_head_issuer_count"]),
+            crl_report_status=str(payload["crl_report_status"]),  # type: ignore[arg-type]
+            crl_report=sub_report,
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_evaluate_federated_portfolio_compacted_crl(
+        self,
+        compaction_policy: OrgCrlCompactionPolicySpec | Mapping[str, Any],
+        checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        checkpoint_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        suffix_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        head_issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificates: Sequence[OrgAuditQuorumCertificate | Mapping[str, Any]],
+    ) -> OrgCompactedCrlFederatedPortfolioReport:
+        """100% zero-WAL offline checkpoint-anchored bounded-window federated portfolio verifier (Slice 92)."""
+        pol_wire = (
+            compaction_policy.to_wire_dict()
+            if isinstance(compaction_policy, OrgCrlCompactionPolicySpec)
+            else dict(compaction_policy)
+        )
+        cp_wire = (
+            checkpoint.to_wire_dict()
+            if isinstance(checkpoint, OrgCrlCheckpointAnchorSpec)
+            else dict(checkpoint)
+        )
+        req: dict[str, Any] = {
+            "command": "workspace-evaluate-federated-portfolio-compacted-crl",
+            "compaction_policy": pol_wire,
+            "checkpoint": cp_wire,
+            "checkpoint_attestations": [
+                a.to_wire_dict() if isinstance(a, OrgCrlIssuerAttestationSpec) else dict(a)
+                for a in checkpoint_attestations
+            ],
+            "suffix_chain": [
+                s.to_wire_dict() if isinstance(s, OrgCrlSnapshotEntrySpec) else dict(s)
+                for s in suffix_chain
+            ],
+            "head_issuer_attestations": [
+                a.to_wire_dict() if isinstance(a, OrgCrlIssuerAttestationSpec) else dict(a)
+                for a in head_issuer_attestations
+            ],
+            "certificates": [
+                c.to_wire_dict() if isinstance(c, OrgAuditQuorumCertificate) else dict(c)
+                for c in certificates
+            ],
+        }
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-federated-portfolio-compacted-crl-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-compacted-crl-portfolio-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-compacted-crl-portfolio-wal-mutation-violation")
+        if not bool(payload.get("offline_zero_wal", False)):
+            raise GraphEngineError("wire-compacted-crl-portfolio-not-zero-wal")
+        for forbidden_flag in (
+            "favored_path_collapsed",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "destructive_auto_authorized",
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-compacted-crl-portfolio-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in (
+            "all-certificates-compacted-fresh-valid-unrevoked",
+            "portfolio-rejected-by-compacted-crl-or-freshness",
+        ):
+            raise GraphEngineError(
+                f"wire-compacted-crl-portfolio-invalid-status:{status_str!r}"
+            )
+        return OrgCompactedCrlFederatedPortfolioReport(
+            scope="hypothetical",
+            wal_mutated=False,
+            offline_zero_wal=True,
+            status=status_str,  # type: ignore[arg-type]
+            violations=tuple(str(x) for x in (payload.get("violations") or ())),
+            target_clock_domain=str(payload["target_clock_domain"]),
+            checkpoint_id=str(payload["checkpoint_id"]),
+            anchor_seq_index=int(payload["anchor_seq_index"]),
+            head_snapshot_id=str(payload["head_snapshot_id"]),
+            head_crl_seq_index=int(payload["head_crl_seq_index"]),
+            head_published_at=int(payload["head_published_at"]),
+            suffix_length=int(payload["suffix_length"]),
+            max_suffix_window_length=int(payload["max_suffix_window_length"]),
+            crl_age=int(payload["crl_age"]),
+            checkpoint_valid=bool(payload["checkpoint_valid"]),
+            checkpoint_quorum_reached=bool(payload["checkpoint_quorum_reached"]),
+            distinct_checkpoint_issuers=tuple(
+                str(x) for x in (payload.get("distinct_checkpoint_issuers") or ())
+            ),
+            distinct_checkpoint_issuer_count=int(payload["distinct_checkpoint_issuer_count"]),
+            window_bounded=bool(payload["window_bounded"]),
+            suffix_chain_valid=bool(payload["suffix_chain_valid"]),
+            head_issuer_quorum_reached=bool(payload["head_issuer_quorum_reached"]),
+            distinct_head_issuers=tuple(
+                str(x) for x in (payload.get("distinct_head_issuers") or ())
+            ),
+            distinct_head_issuer_count=int(payload["distinct_head_issuer_count"]),
+            verified_unrevoked_count=int(payload["verified_unrevoked_count"]),
+            revoked_or_invalid_count=int(payload["revoked_or_invalid_count"]),
+            portfolio_status=str(payload["portfolio_status"]),
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
     def sweep_upstream_invalidation(
         self,
         workspace_root: str | Path,
@@ -8204,6 +8672,53 @@ class OrgBoundWorkspaceHandle:
     ) -> OrgFreshnessVerifiedFederatedPortfolioReport:
         return self.client.workspace_evaluate_federated_portfolio_crl_chain(
             freshness_policy, crl_snapshot_chain, issuer_attestations, certificates
+        )
+
+    def compact_crl_chain(
+        self,
+        checkpoint_id: str,
+        crl_snapshot_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        *,
+        anchor_seq_index: int | None = None,
+    ) -> OrgCompactedCrlWindowBundleResult:
+        return self.client.workspace_compact_crl_chain(
+            checkpoint_id, crl_snapshot_chain, anchor_seq_index=anchor_seq_index
+        )
+
+    def verify_audit_certificate_compacted_crl(
+        self,
+        compaction_policy: OrgCrlCompactionPolicySpec | Mapping[str, Any],
+        checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        checkpoint_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        suffix_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        head_issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificate: OrgAuditQuorumCertificate | Mapping[str, Any],
+    ) -> OrgCompactedCrlCertificateReport:
+        return self.client.workspace_verify_audit_certificate_compacted_crl(
+            compaction_policy,
+            checkpoint,
+            checkpoint_attestations,
+            suffix_chain,
+            head_issuer_attestations,
+            certificate,
+        )
+
+    def evaluate_federated_portfolio_compacted_crl(
+        self,
+        compaction_policy: OrgCrlCompactionPolicySpec | Mapping[str, Any],
+        checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        checkpoint_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        suffix_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        head_issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificates: Sequence[OrgAuditQuorumCertificate | Mapping[str, Any]],
+    ) -> OrgCompactedCrlFederatedPortfolioReport:
+        return self.client.workspace_evaluate_federated_portfolio_compacted_crl(
+            compaction_policy,
+            checkpoint,
+            checkpoint_attestations,
+            suffix_chain,
+            head_issuer_attestations,
+            certificates,
         )
 
     def verify_post_execution(
@@ -9510,6 +10025,56 @@ class GraphOrgWorkspace:
         """100% zero-WAL offline CRL snapshot chain + freshness-fenced federated portfolio verifier (Slice 91)."""
         return self._driver.handle.evaluate_federated_portfolio_crl_chain(
             freshness_policy, crl_snapshot_chain, issuer_attestations, certificates
+        )
+
+    def compact_crl_chain(
+        self,
+        checkpoint_id: str,
+        crl_snapshot_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        *,
+        anchor_seq_index: int | None = None,
+    ) -> OrgCompactedCrlWindowBundleResult:
+        """100% zero-WAL canonical CRL chain compaction into checkpoint + suffix window (Slice 92)."""
+        return self._driver.handle.compact_crl_chain(
+            checkpoint_id, crl_snapshot_chain, anchor_seq_index=anchor_seq_index
+        )
+
+    def verify_audit_certificate_compacted_crl(
+        self,
+        compaction_policy: OrgCrlCompactionPolicySpec | Mapping[str, Any],
+        checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        checkpoint_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        suffix_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        head_issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificate: OrgAuditQuorumCertificate | Mapping[str, Any],
+    ) -> OrgCompactedCrlCertificateReport:
+        """100% zero-WAL offline checkpoint-anchored bounded-window certificate verifier (Slice 92)."""
+        return self._driver.handle.verify_audit_certificate_compacted_crl(
+            compaction_policy,
+            checkpoint,
+            checkpoint_attestations,
+            suffix_chain,
+            head_issuer_attestations,
+            certificate,
+        )
+
+    def evaluate_federated_portfolio_compacted_crl(
+        self,
+        compaction_policy: OrgCrlCompactionPolicySpec | Mapping[str, Any],
+        checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        checkpoint_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        suffix_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        head_issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificates: Sequence[OrgAuditQuorumCertificate | Mapping[str, Any]],
+    ) -> OrgCompactedCrlFederatedPortfolioReport:
+        """100% zero-WAL offline checkpoint-anchored bounded-window federated portfolio verifier (Slice 92)."""
+        return self._driver.handle.evaluate_federated_portfolio_compacted_crl(
+            compaction_policy,
+            checkpoint,
+            checkpoint_attestations,
+            suffix_chain,
+            head_issuer_attestations,
+            certificates,
         )
 
     def verify_post_execution(

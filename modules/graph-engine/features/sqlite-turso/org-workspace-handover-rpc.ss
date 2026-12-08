@@ -41,7 +41,8 @@
         "org-workspace-redemption-journal.ss"
         "org-workspace-json-codec.ss"
         "org-workspace-cursor-rpc.ss"
-        "org-workspace-crl-rpc.ss")
+        "org-workspace-crl-rpc.ss"
+        "org-workspace-crl-checkpoint-rpc.ss")
 
 (export decode-json-handover-approval-attestation
         decode-json-handover-envelope
@@ -718,7 +719,13 @@
         (cons "workspace-verify-audit-certificate-crl-chain"
               WorkspaceVerifyAuditCertificateCrlChainRpc.)
         (cons "workspace-evaluate-federated-portfolio-crl-chain"
-              WorkspaceEvaluateFederatedPortfolioCrlChainRpc.)))
+              WorkspaceEvaluateFederatedPortfolioCrlChainRpc.)
+        (cons "workspace-compact-crl-chain"
+              WorkspaceCompactCrlChainRpc.)
+        (cons "workspace-verify-audit-certificate-compacted-crl"
+              WorkspaceVerifyAuditCertificateCompactedCrlRpc.)
+        (cons "workspace-evaluate-federated-portfolio-compacted-crl"
+              WorkspaceEvaluateFederatedPortfolioCompactedCrlRpc.)))
 
 (def +workspace-handover-rpc-commands+
   (map car +workspace-handover-rpc-handlers+))

@@ -25,6 +25,7 @@
         CrlSnapshotEntry.
         CrlSnapshotEntryType
         crl-snapshot-entry?
+        crl-policy-digest-tuple
         compute-crl-snapshot-digest
         make-crl-snapshot-entry
         append-crl-snapshot-entry
@@ -38,6 +39,7 @@
         make-crl-freshness-policy
         revocation-set-monotone?
         compromised-auditors-monotone?
+        verify-crl-snapshot-chain-links?
         verify-crl-snapshot-chain?
         crl-chain-head
         distinct-valid-crl-issuers
@@ -137,7 +139,7 @@
         (.ref r 'runtime-executed?)
         (.ref r 'wal-mutated?)))
 
-(def (%policy-digest-tuple policy)
+(def (crl-policy-digest-tuple policy)
   (list (.ref policy 'policy-id)
         (.ref policy 'policy-clock-domain)
         (.ref policy 'evaluation-time)
@@ -167,7 +169,7 @@
            "")
          crl-seq-index
          published-at
-         (%policy-digest-tuple policy))))
+         (crl-policy-digest-tuple policy))))
 
 (def (%crl-snapshot-authority-escalated? s) => :boolean
   (if (or (%entity-authority-escalated? s)
@@ -238,17 +240,24 @@
              (not (%crl-snapshot-authority-escalated? cur)))
       #t #f)))
 
+(def (verify-crl-snapshot-chain-links? prev (suffix : :list)) => :boolean
+  (cond
+   ((not (crl-snapshot-entry? prev)) #f)
+   ((not (every crl-snapshot-entry? suffix)) #f)
+   (else
+    (let loop ((cur-prev prev) (rest suffix))
+      (cond
+       ((null? rest) #t)
+       ((not (%crl-snapshot-link-valid? cur-prev (car rest))) #f)
+       (else (loop (car rest) (cdr rest))))))))
+
 (def (verify-crl-snapshot-chain? (chain : :list)) => :boolean
   (cond
    ((null? chain) #f)
    ((not (every crl-snapshot-entry? chain)) #f)
    ((not (%crl-genesis-valid? (car chain))) #f)
    (else
-    (let loop ((prev (car chain)) (rest (cdr chain)))
-      (cond
-       ((null? rest) #t)
-       ((not (%crl-snapshot-link-valid? prev (car rest))) #f)
-       (else (loop (car rest) (cdr rest))))))))
+    (verify-crl-snapshot-chain-links? (car chain) (cdr chain)))))
 
 (def (crl-chain-head (chain : :list))
   (let loop ((rest chain))

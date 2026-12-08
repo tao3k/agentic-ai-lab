@@ -5640,6 +5640,346 @@ def test_stage32_signed_crl_snapshot_chain_and_freshness_fence(tmp_path: Path) -
             )
 
 
+def test_stage33_crl_checkpoint_anchoring_and_bounded_window_compaction(
+    tmp_path: Path,
+) -> None:
+    """Stage 33 / Lean 4 Slice 92 end-to-end Python -> Scheme JSON-Lines RPC:
+    zero-WAL 5-snapshot CRL chain compaction into signed checkpoint anchor +
+    1-snapshot bounded suffix window, single-cert & 2-workspace federated
+    verification, forged checkpoint / oversized window / low quorum / silent
+    un-revocation / unknown wire-key fail-closed rejection.
+    """
+    from agentic_ai_lab_runtime.graph_engine import (
+        GraphEngineError,
+        GraphOrgWorkspace,
+        OrgAuditorKeyEpochSpec,
+        OrgAuditRevocationPolicySpec,
+        OrgCertificateRevocationSpec,
+        OrgCompactedCrlCertificateReport,
+        OrgCompactedCrlFederatedPortfolioReport,
+        OrgCompactedCrlWindowBundleResult,
+        OrgCompetingHypothesisSpec,
+        OrgCrlCompactionPolicySpec,
+        OrgCrlFreshnessPolicySpec,
+        OrgCrlIssuerAttestationSpec,
+        OrgDiscriminatorObservationSpec,
+        OrgEvidenceBitemporalSealSpec,
+        OrgEvidenceLineageNodeSpec,
+        OrgHandoverApprovalAttestationSpec,
+        OrgHypothesisBranchSpec,
+        OrgIndependentAuditorAttestationSpec,
+        OrgWorkspaceClient,
+    )
+
+    ev_nodes = (
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-1", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-2", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-3", strong=True, fresh=True),
+    )
+    seals = (
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-1", subject_identity="ev-1",
+            sealed_valid_time=100, sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-2", subject_identity="ev-2",
+            sealed_valid_time=100, sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-3", subject_identity="ev-3",
+            sealed_valid_time=100, sealed_knowledge_time=100,
+        ),
+    )
+    hyps = (
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-1", claim="Spoofed proxy JWT",
+            supporting_evidence_ids=("ev-1",), open_questions=("Q-hop",),
+            missing_claim_count=1, model_fit_score=99,
+        ),
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-2", claim="Stale JWKS rotation",
+            supporting_evidence_ids=("ev-2",), open_questions=("Q-jwks",),
+            missing_claim_count=7, model_fit_score=12,
+        ),
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-3", claim="Pool saturation",
+            supporting_evidence_ids=("ev-3",), open_questions=("Q-pool",),
+            missing_claim_count=3, model_fit_score=45,
+        ),
+    )
+    branches = (
+        OrgHypothesisBranchSpec(
+            branch_id="br-1-tls", question="Check TLS proxy hop",
+            branch_kind="read-discriminator", evidence_refs=("ev-1",),
+            predicted_observations={
+                "hyp-1": "hop-forged", "hyp-2": "hop-valid", "hyp-3": "hop-valid",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-2-jwks", question="Check JWKS kid mismatch",
+            branch_kind="read-discriminator", evidence_refs=("ev-2",),
+            predicted_observations={
+                "hyp-1": "kid-ok", "hyp-2": "kid-stale", "hyp-3": "kid-ok",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-rem-rotate", question="Rotate JWT secret",
+            branch_kind="destructive-remediation", evidence_refs=("ev-1",),
+            predicted_observations={"hyp-1": "r1", "hyp-2": "r2", "hyp-3": "r3"},
+            cell_impacts={
+                "hyp-1": "destructive-under-alternative",
+                "hyp-2": "benign-observation",
+                "hyp-3": "destructive-under-alternative",
+            },
+        ),
+    )
+    costs = {"br-1-tls": 1, "br-2-jwks": 2, "br-rem-rotate": 1}
+
+    def _export_ws_cert(client: OrgWorkspaceClient, tag: str):
+        ws = tmp_path / f"stage33_ws_{tag}"
+        ws.mkdir(parents=True)
+        (ws / "root.org").write_text(INDEPENDENT_NOTE_ORG, encoding="utf-8")
+        db_path = tmp_path / f"stage33_{tag}.sqlite"
+        gw = client.for_workspace(ws, db_path).graph_workspace("root.org")
+        plan = gw.plan_discriminator_tree(
+            ev_nodes, hyps, branches,
+            query_valid_time=110, query_knowledge_time=110,
+            evidence_seals=seals, branch_costs=costs,
+        )
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id=f"obs-1-{tag}", branch_id="br-1-tls",
+                evidence_id=f"ev-obs-1-{tag}", observed_value="hop-valid",
+                proposer_role="observed-fact",
+                observed_valid_time=120, observed_knowledge_time=121,
+                requested_strong_witness=True,
+            )
+        )
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id=f"obs-2-{tag}", branch_id="br-2-jwks",
+                evidence_id=f"ev-obs-2-{tag}", observed_value="kid-stale",
+                proposer_role="observed-fact",
+                observed_valid_time=120, observed_knowledge_time=122,
+                requested_strong_witness=True,
+            )
+        )
+        env = gw.build_handover_envelope(
+            plan, ev_nodes, hyps, branches,
+            query_valid_time=150, query_knowledge_time=150,
+            evidence_seals=seals, branch_costs=costs,
+        )
+        verdict = gw.evaluate_handover_approval(
+            env,
+            OrgHandoverApprovalAttestationSpec(
+                attestation_id=f"apr-{tag}", envelope_digest=env.envelope_digest,
+                target_branch_id="br-rem-rotate", approver_id="sec-lead@example.org",
+                approver_role="signed-attestation", cedar_decision="permit",
+                cedar_policy_digest="sha256:cedar-s33",
+                signature_ref="sig:kms-s33", rationale="Stage 33 signed handoff",
+            ),
+            ev_nodes, query_valid_time=160, query_knowledge_time=160,
+            evidence_seals=seals,
+        )
+        seal_res = gw.seal_audit_archive(
+            f"seal-0-{tag}", verdict, ev_nodes, hyps, branches,
+            prev_seal_digest="", sealed_at=175,
+            query_valid_time=170, query_knowledge_time=170,
+            approval_time=160, expires_at=500, audit_time=170, verification_time=170,
+            evidence_seals=seals,
+        )
+        assert seal_res.appended_entry is not None
+        s_dig = seal_res.head_seal_digest
+        a_dig = seal_res.appended_entry.archive_digest
+        for aid, aud, sat in (
+            (f"att-a-{tag}", "aud-alpha", 150),
+            (f"att-b-{tag}", "aud-beta", 160),
+        ):
+            rec = gw.record_auditor_attestation(
+                OrgIndependentAuditorAttestationSpec(
+                    attestation_id=aid, auditor_id=aud,
+                    auditor_role="signed-attestation",
+                    verified_seal_digest=s_dig,
+                    verified_archive_digest=a_dig,
+                    verified_envelope_digest=env.envelope_digest,
+                    signed_at=sat,
+                )
+            )
+            assert rec.status == "recorded"
+        cert = gw.export_audit_certificate(
+            f"cert-{tag}", f"ws-{tag}", target_seal_digest=s_dig,
+            required_quorum=2, exported_at=175,
+        )
+        return gw, cert
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        gw1, c1 = _export_ws_cert(client, "alpha")
+        _gw2, c2 = _export_ws_cert(client, "beta")
+
+        k1 = OrgAuditorKeyEpochSpec("aud-alpha", "active", valid_from=100, valid_until=500)
+        k2 = OrgAuditorKeyEpochSpec("aud-beta", "rotated-out", valid_from=100, valid_until=200)
+        spoof_rev = OrgCertificateRevocationSpec(
+            "rev-spoof", "model-proposal", c1.certificate_id,
+            c1.claimed_certificate_digest, revoked_at=205,
+        )
+        signed_rev = OrgCertificateRevocationSpec(
+            "rev-signed", "signed-attestation", c1.certificate_id,
+            c1.claimed_certificate_digest, revoked_at=205,
+        )
+
+        # 1. Build a 5-snapshot CRL chain offline (zero WAL)
+        chain: tuple[dict[str, Any], ...] = ()
+        for idx in range(5):
+            pub = 200 + idx * 20
+            pol = OrgAuditRevocationPolicySpec(
+                f"crl-pol-{idx}", evaluation_time=pub + 20,
+                key_epochs=(k1, k2), revocations=(spoof_rev,),
+            )
+            app = client.workspace_append_crl_snapshot(
+                f"snap-{idx}", pub, pol, prev_chain=chain
+            )
+            assert app.crl_chain_valid is True
+            chain = app.crl_snapshot_chain
+
+        # 2. Compact 5-snapshot chain at anchor_seq_index=3 via GraphOrgWorkspace facade
+        bundle = gw1.compact_crl_chain(
+            "cp-py-seq3", chain, anchor_seq_index=3
+        )
+        assert isinstance(bundle, OrgCompactedCrlWindowBundleResult)
+        assert bundle.offline_zero_wal is True
+        assert bundle.wal_mutated is False
+        assert bundle.original_chain_length == 5
+        assert bundle.compacted_suffix_length == 1
+        assert bundle.pruned_prefix_count == 3
+        assert bundle.compacted_window_valid is True
+
+        cp = bundle.checkpoint
+        suffix = bundle.suffix_chain
+        head = suffix[-1]
+        cp_atts = (
+            OrgCrlIssuerAttestationSpec(
+                "cp-att-1", "crl-issuer-alpha", "signed-attestation",
+                str(cp["checkpoint_digest"]), signed_at=262,
+            ),
+            OrgCrlIssuerAttestationSpec(
+                "cp-att-2", "crl-issuer-beta", "signed-attestation",
+                str(cp["checkpoint_digest"]), signed_at=263,
+            ),
+        )
+        head_atts = (
+            OrgCrlIssuerAttestationSpec(
+                "head-att-1", "crl-issuer-alpha", "signed-attestation",
+                str(head["snapshot_digest"]), signed_at=282,
+            ),
+            OrgCrlIssuerAttestationSpec(
+                "head-att-2", "crl-issuer-beta", "signed-attestation",
+                str(head["snapshot_digest"]), signed_at=283,
+            ),
+        )
+        fp_ok = OrgCrlFreshnessPolicySpec(
+            verifier_now=295, max_crl_age=30, min_crl_seq_index=4, required_issuer_quorum=2
+        )
+        cp_pol_ok = OrgCrlCompactionPolicySpec(
+            freshness_policy=fp_ok, required_checkpoint_quorum=2, max_suffix_window_length=1
+        )
+
+        # 3. Single-certificate bounded-window verification passes offline
+        rep_ok = client.workspace_verify_audit_certificate_compacted_crl(
+            cp_pol_ok, cp, cp_atts, suffix, head_atts, c1
+        )
+        assert isinstance(rep_ok, OrgCompactedCrlCertificateReport)
+        assert rep_ok.offline_zero_wal is True
+        assert rep_ok.status == "valid-compacted-fresh-unrevoked"
+        assert rep_ok.violations == ()
+        assert rep_ok.checkpoint_valid is True
+        assert rep_ok.checkpoint_quorum_reached is True
+        assert rep_ok.window_bounded is True
+        assert rep_ok.suffix_chain_valid is True
+        assert rep_ok.head_issuer_quorum_reached is True
+        assert rep_ok.action_authorized is False
+        assert rep_ok.wal_mutated is False
+
+        # 4. Adversarial: forged checkpoint digest & oversized suffix window fail closed
+        cp_forged = dict(cp)
+        cp_forged["checkpoint_digest"] = "forged-checkpoint-digest-000"
+        rep_forged = client.workspace_verify_audit_certificate_compacted_crl(
+            cp_pol_ok, cp_forged, cp_atts, suffix, head_atts, c1
+        )
+        assert rep_forged.status == "rejected-by-compacted-crl-or-freshness"
+        assert "invalid-crl-checkpoint-anchor" in rep_forged.violations
+
+        cp_pol_tight = OrgCrlCompactionPolicySpec(
+            freshness_policy=fp_ok, required_checkpoint_quorum=2, max_suffix_window_length=0
+        )
+        rep_over = client.workspace_verify_audit_certificate_compacted_crl(
+            cp_pol_tight, cp, cp_atts, suffix, head_atts, c1
+        )
+        assert rep_over.status == "rejected-by-compacted-crl-or-freshness"
+        assert "suffix-window-exceeds-max-length" in rep_over.violations
+
+        # 5. Adversarial: silent un-revocation across checkpoint boundary fails closed
+        pol_rev = OrgAuditRevocationPolicySpec(
+            "crl-pol-rev", evaluation_time=280, key_epochs=(k1, k2), revocations=(signed_rev,)
+        )
+        pol_clean = OrgAuditRevocationPolicySpec(
+            "crl-pol-clean", evaluation_time=300, key_epochs=(k1, k2), revocations=(spoof_rev,)
+        )
+        rev0 = client.workspace_append_crl_snapshot("snap-rev-0", 260, pol_rev)
+        rev_bundle = client.workspace_compact_crl_chain("cp-rev", rev0.crl_snapshot_chain)
+        erased1 = client.workspace_append_crl_snapshot(
+            "snap-erased-1", 280, pol_clean, prev_chain=rev0.crl_snapshot_chain
+        )
+        cp_rev = rev_bundle.checkpoint
+        erased_suffix = (erased1.crl_snapshot_chain[-1],)
+        rep_unrev = client.workspace_verify_audit_certificate_compacted_crl(
+            OrgCrlCompactionPolicySpec(
+                freshness_policy=OrgCrlFreshnessPolicySpec(
+                    verifier_now=295, max_crl_age=30, min_crl_seq_index=1, required_issuer_quorum=1
+                ),
+                required_checkpoint_quorum=1,
+                max_suffix_window_length=2,
+            ),
+            cp_rev,
+            (
+                OrgCrlIssuerAttestationSpec(
+                    "cpr-1", "crl-issuer-alpha", "signed-attestation",
+                    str(cp_rev["checkpoint_digest"]), signed_at=262,
+                ),
+            ),
+            erased_suffix,
+            (
+                OrgCrlIssuerAttestationSpec(
+                    "hr-1", "crl-issuer-alpha", "signed-attestation",
+                    str(erased_suffix[-1]["snapshot_digest"]), signed_at=282,
+                ),
+            ),
+            c1,
+        )
+        assert rep_unrev.status == "rejected-by-compacted-crl-or-freshness"
+        assert "invalid-compacted-suffix-chain" in rep_unrev.violations
+
+        # 6. Federated 2-workspace bounded-window verification passes offline
+        port_ok = client.workspace_evaluate_federated_portfolio_compacted_crl(
+            cp_pol_ok, cp, cp_atts, suffix, head_atts, (c1, c2)
+        )
+        assert isinstance(port_ok, OrgCompactedCrlFederatedPortfolioReport)
+        assert port_ok.offline_zero_wal is True
+        assert port_ok.status == "all-certificates-compacted-fresh-valid-unrevoked"
+        assert port_ok.verified_unrevoked_count == 2
+        assert port_ok.revoked_or_invalid_count == 0
+        assert port_ok.action_authorized is False
+        assert port_ok.wal_mutated is False
+
+        # 7. Unknown wire key inside compaction policy fails closed via Core json-proto
+        bad_pol = cp_pol_ok.to_wire_dict()
+        bad_pol["forged_extra_field"] = True
+        with pytest.raises(GraphEngineError, match="org-context-verify-audit-certificate-compacted-crl-rejected"):
+            client.workspace_verify_audit_certificate_compacted_crl(
+                bad_pol, cp, cp_atts, suffix, head_atts, c1
+            )
+
+
+
 
 
 

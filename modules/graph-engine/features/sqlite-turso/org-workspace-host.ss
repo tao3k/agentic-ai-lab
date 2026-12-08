@@ -18,6 +18,7 @@
         "org-workspace-fork-rpc.ss"
         "org-workspace-cursor-rpc.ss"
         "org-workspace-crl-rpc.ss"
+        "org-workspace-crl-checkpoint-rpc.ss"
         "org-workspace-handover-rpc.ss"
         "org-workspace-rpc.ss")
 
@@ -103,6 +104,9 @@
         revocation-aware-federated-portfolio-report->json-table
         freshness-verified-certificate-report->json-table
         freshness-verified-federated-portfolio-report->json-table
+        compacted-crl-window-bundle->json-table
+        compacted-crl-certificate-report->json-table
+        compacted-crl-federated-portfolio-report->json-table
         decode-json-external-handoff-verdict
         decode-json-external-execution-receipt
         decode-json-ticket-revocation-request
@@ -116,6 +120,8 @@
         decode-json-crl-snapshot-entry
         decode-json-crl-issuer-attestation
         decode-json-crl-freshness-policy
+        decode-json-crl-checkpoint-anchor
+        decode-json-crl-compaction-policy
         workspace-build-handover-envelope-from-json
         workspace-evaluate-handover-approval-from-json
         workspace-redeem-handoff-receipt-from-json
@@ -135,6 +141,9 @@
         workspace-append-crl-snapshot-from-json
         workspace-verify-audit-certificate-crl-chain-from-json
         workspace-evaluate-federated-portfolio-crl-chain-from-json
+        workspace-compact-crl-chain-from-json
+        workspace-verify-audit-certificate-compacted-crl-from-json
+        workspace-evaluate-federated-portfolio-compacted-crl-from-json
         dispatch-workspace-hypothesis-rpc-command
         org-workspace-host-command
         org-workspace-host-handle-json-request
