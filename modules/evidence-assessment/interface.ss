@@ -17,7 +17,8 @@
         "hypothesis-audit-certificate.ss"
         "hypothesis-audit-crl.ss"
         "hypothesis-audit-crl-chain.ss"
-        "hypothesis-audit-crl-checkpoint.ss")
+        "hypothesis-audit-crl-checkpoint.ss"
+        "hypothesis-audit-crl-relay.ss")
 (export EvidenceAssessment
         (import: "types.ss")
         (import: "objects.ss")
@@ -39,7 +40,8 @@
         (import: "hypothesis-audit-certificate.ss")
         (import: "hypothesis-audit-crl.ss")
         (import: "hypothesis-audit-crl-chain.ss")
-        (import: "hypothesis-audit-crl-checkpoint.ss"))
+        (import: "hypothesis-audit-crl-checkpoint.ss")
+        (import: "hypothesis-audit-crl-relay.ss"))
 
 (.def EvidenceAssessment
   identity: 'evidence-assessment

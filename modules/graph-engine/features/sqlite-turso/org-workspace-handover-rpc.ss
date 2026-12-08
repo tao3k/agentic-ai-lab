@@ -42,7 +42,8 @@
         "org-workspace-json-codec.ss"
         "org-workspace-cursor-rpc.ss"
         "org-workspace-crl-rpc.ss"
-        "org-workspace-crl-checkpoint-rpc.ss")
+        "org-workspace-crl-checkpoint-rpc.ss"
+        "org-workspace-crl-relay-rpc.ss")
 
 (export decode-json-handover-approval-attestation
         decode-json-handover-envelope
@@ -725,7 +726,13 @@
         (cons "workspace-verify-audit-certificate-compacted-crl"
               WorkspaceVerifyAuditCertificateCompactedCrlRpc.)
         (cons "workspace-evaluate-federated-portfolio-compacted-crl"
-              WorkspaceEvaluateFederatedPortfolioCompactedCrlRpc.)))
+              WorkspaceEvaluateFederatedPortfolioCompactedCrlRpc.)
+        (cons "workspace-create-crl-relay-link"
+              WorkspaceCreateCrlRelayLinkRpc.)
+        (cons "workspace-verify-audit-certificate-checkpoint-relay"
+              WorkspaceVerifyAuditCertificateCheckpointRelayRpc.)
+        (cons "workspace-evaluate-federated-portfolio-checkpoint-relay"
+              WorkspaceEvaluateFederatedPortfolioCheckpointRelayRpc.)))
 
 (def +workspace-handover-rpc-commands+
   (map car +workspace-handover-rpc-handlers+))

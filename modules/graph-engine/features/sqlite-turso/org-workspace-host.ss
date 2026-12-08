@@ -19,6 +19,7 @@
         "org-workspace-cursor-rpc.ss"
         "org-workspace-crl-rpc.ss"
         "org-workspace-crl-checkpoint-rpc.ss"
+        "org-workspace-crl-relay-rpc.ss"
         "org-workspace-handover-rpc.ss"
         "org-workspace-rpc.ss")
 
@@ -107,6 +108,9 @@
         compacted-crl-window-bundle->json-table
         compacted-crl-certificate-report->json-table
         compacted-crl-federated-portfolio-report->json-table
+        crl-checkpoint-relay-link->json-table
+        relay-crl-certificate-report->json-table
+        relay-crl-federated-portfolio-report->json-table
         decode-json-external-handoff-verdict
         decode-json-external-execution-receipt
         decode-json-ticket-revocation-request
@@ -122,6 +126,9 @@
         decode-json-crl-freshness-policy
         decode-json-crl-checkpoint-anchor
         decode-json-crl-compaction-policy
+        decode-json-crl-issuer-key-epoch-entry
+        decode-json-crl-checkpoint-relay-link
+        decode-json-crl-relay-policy
         workspace-build-handover-envelope-from-json
         workspace-evaluate-handover-approval-from-json
         workspace-redeem-handoff-receipt-from-json
@@ -144,6 +151,9 @@
         workspace-compact-crl-chain-from-json
         workspace-verify-audit-certificate-compacted-crl-from-json
         workspace-evaluate-federated-portfolio-compacted-crl-from-json
+        workspace-create-crl-relay-link-from-json
+        workspace-verify-audit-certificate-checkpoint-relay-from-json
+        workspace-evaluate-federated-portfolio-checkpoint-relay-from-json
         dispatch-workspace-hypothesis-rpc-command
         org-workspace-host-command
         org-workspace-host-handle-json-request

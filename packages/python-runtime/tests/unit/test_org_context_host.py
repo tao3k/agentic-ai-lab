@@ -5979,6 +5979,351 @@ def test_stage33_crl_checkpoint_anchoring_and_bounded_window_compaction(
             )
 
 
+def test_stage34_chained_checkpoint_relay_and_crl_issuer_key_epoch(
+    tmp_path: Path,
+) -> None:
+    """Stage 34 / Lean 4 Slice 93 end-to-end Python -> Scheme JSON-Lines RPC:
+    zero-WAL multi-epoch CRL-issuer key rotation across 2 chained checkpoint
+    relay hops (iss-1/iss-2 rotated-out -> iss-3/iss-4 rotated-out ->
+    iss-5/iss-6 active), single-cert & 2-workspace federated portfolio pass,
+    plus compromised issuer, out-of-window key epoch, hop overflow, and
+    strict json-proto unknown-key fail-closed rejection.
+    """
+    from agentic_ai_lab_runtime.graph_engine import (
+        GraphEngineError,
+        OrgAuditorKeyEpochSpec,
+        OrgAuditRevocationPolicySpec,
+        OrgCertificateRevocationSpec,
+        OrgCompetingHypothesisSpec,
+        OrgCrlCompactionPolicySpec,
+        OrgCrlFreshnessPolicySpec,
+        OrgCrlIssuerAttestationSpec,
+        OrgCrlIssuerKeyEpochSpec,
+        OrgCrlRelayLinkResult,
+        OrgCrlRelayPolicySpec,
+        OrgDiscriminatorObservationSpec,
+        OrgEvidenceBitemporalSealSpec,
+        OrgEvidenceLineageNodeSpec,
+        OrgHandoverApprovalAttestationSpec,
+        OrgHypothesisBranchSpec,
+        OrgIndependentAuditorAttestationSpec,
+        OrgRelayCrlCertificateReport,
+        OrgRelayCrlFederatedPortfolioReport,
+        OrgWorkspaceClient,
+    )
+
+    ev_nodes = (
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-1", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-2", strong=True, fresh=True),
+        OrgEvidenceLineageNodeSpec(evidence_id="ev-3", strong=True, fresh=True),
+    )
+    seals = (
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-1", subject_identity="ev-1",
+            sealed_valid_time=100, sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-2", subject_identity="ev-2",
+            sealed_valid_time=100, sealed_knowledge_time=100,
+        ),
+        OrgEvidenceBitemporalSealSpec(
+            evidence_id="ev-3", subject_identity="ev-3",
+            sealed_valid_time=100, sealed_knowledge_time=100,
+        ),
+    )
+    hyps = (
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-1", claim="Spoofed proxy JWT",
+            supporting_evidence_ids=("ev-1",), open_questions=("Q-hop",),
+            missing_claim_count=1, model_fit_score=99,
+        ),
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-2", claim="Stale JWKS rotation",
+            supporting_evidence_ids=("ev-2",), open_questions=("Q-jwks",),
+            missing_claim_count=7, model_fit_score=12,
+        ),
+        OrgCompetingHypothesisSpec(
+            hypothesis_id="hyp-3", claim="Pool saturation",
+            supporting_evidence_ids=("ev-3",), open_questions=("Q-pool",),
+            missing_claim_count=3, model_fit_score=45,
+        ),
+    )
+    branches = (
+        OrgHypothesisBranchSpec(
+            branch_id="br-1-tls", question="Check TLS proxy hop",
+            branch_kind="read-discriminator", evidence_refs=("ev-1",),
+            predicted_observations={
+                "hyp-1": "hop-forged", "hyp-2": "hop-valid", "hyp-3": "hop-valid",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-2-jwks", question="Check JWKS kid mismatch",
+            branch_kind="read-discriminator", evidence_refs=("ev-2",),
+            predicted_observations={
+                "hyp-1": "kid-ok", "hyp-2": "kid-stale", "hyp-3": "kid-ok",
+            },
+        ),
+        OrgHypothesisBranchSpec(
+            branch_id="br-rem-rotate", question="Rotate JWT secret",
+            branch_kind="destructive-remediation", evidence_refs=("ev-1",),
+            predicted_observations={"hyp-1": "r1", "hyp-2": "r2", "hyp-3": "r3"},
+            cell_impacts={
+                "hyp-1": "destructive-under-alternative",
+                "hyp-2": "benign-observation",
+                "hyp-3": "destructive-under-alternative",
+            },
+        ),
+    )
+    costs = {"br-1-tls": 1, "br-2-jwks": 2, "br-rem-rotate": 1}
+
+    def _export_ws_cert(client: OrgWorkspaceClient, tag: str):
+        ws = tmp_path / f"stage34_ws_{tag}"
+        ws.mkdir(parents=True)
+        (ws / "root.org").write_text(INDEPENDENT_NOTE_ORG, encoding="utf-8")
+        db_path = tmp_path / f"stage34_{tag}.sqlite"
+        gw = client.for_workspace(ws, db_path).graph_workspace("root.org")
+        plan = gw.plan_discriminator_tree(
+            ev_nodes, hyps, branches,
+            query_valid_time=110, query_knowledge_time=110,
+            evidence_seals=seals, branch_costs=costs,
+        )
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id=f"obs-1-{tag}", branch_id="br-1-tls",
+                evidence_id=f"ev-obs-1-{tag}", observed_value="hop-valid",
+                proposer_role="observed-fact",
+                observed_valid_time=120, observed_knowledge_time=121,
+                requested_strong_witness=True,
+            )
+        )
+        gw.record_observation(
+            OrgDiscriminatorObservationSpec(
+                observation_id=f"obs-2-{tag}", branch_id="br-2-jwks",
+                evidence_id=f"ev-obs-2-{tag}", observed_value="kid-stale",
+                proposer_role="observed-fact",
+                observed_valid_time=120, observed_knowledge_time=122,
+                requested_strong_witness=True,
+            )
+        )
+        env = gw.build_handover_envelope(
+            plan, ev_nodes, hyps, branches,
+            query_valid_time=150, query_knowledge_time=150,
+            evidence_seals=seals, branch_costs=costs,
+        )
+        verdict = gw.evaluate_handover_approval(
+            env,
+            OrgHandoverApprovalAttestationSpec(
+                attestation_id=f"apr-{tag}", envelope_digest=env.envelope_digest,
+                target_branch_id="br-rem-rotate", approver_id="sec-lead@example.org",
+                approver_role="signed-attestation", cedar_decision="permit",
+                cedar_policy_digest="sha256:cedar-s34",
+                signature_ref="sig:kms-s34", rationale="Stage 34 signed handoff",
+            ),
+            ev_nodes, query_valid_time=160, query_knowledge_time=160,
+            evidence_seals=seals,
+        )
+        seal_res = gw.seal_audit_archive(
+            f"seal-0-{tag}", verdict, ev_nodes, hyps, branches,
+            prev_seal_digest="", sealed_at=175,
+            query_valid_time=170, query_knowledge_time=170,
+            approval_time=160, expires_at=500, audit_time=170, verification_time=170,
+            evidence_seals=seals,
+        )
+        assert seal_res.appended_entry is not None
+        s_dig = seal_res.head_seal_digest
+        a_dig = seal_res.appended_entry.archive_digest
+        for aid, aud, sat in (
+            (f"att-a-{tag}", "aud-alpha", 150),
+            (f"att-b-{tag}", "aud-beta", 160),
+        ):
+            rec = gw.record_auditor_attestation(
+                OrgIndependentAuditorAttestationSpec(
+                    attestation_id=aid, auditor_id=aud,
+                    auditor_role="signed-attestation",
+                    verified_seal_digest=s_dig,
+                    verified_archive_digest=a_dig,
+                    verified_envelope_digest=env.envelope_digest,
+                    signed_at=sat,
+                )
+            )
+            assert rec.status == "recorded"
+        cert = gw.export_audit_certificate(
+            f"cert-{tag}", f"ws-{tag}", target_seal_digest=s_dig,
+            required_quorum=2, exported_at=175,
+        )
+        return gw, cert
+
+    with OrgWorkspaceClient(repo_root=REPO_ROOT) as client:
+        gw1, c1 = _export_ws_cert(client, "alpha")
+        _gw2, c2 = _export_ws_cert(client, "beta")
+
+        aud_k1 = OrgAuditorKeyEpochSpec("aud-alpha", "active", valid_from=100, valid_until=600)
+        aud_k2 = OrgAuditorKeyEpochSpec("aud-beta", "rotated-out", valid_from=100, valid_until=200)
+        spoof_rev = OrgCertificateRevocationSpec(
+            "rev-spoof", "model-proposal", c1.certificate_id,
+            c1.claimed_certificate_digest, revoked_at=205,
+        )
+
+        # 1. Build a 6-snapshot multi-epoch CRL chain offline (zero WAL): seq 0..5
+        chain: tuple[dict[str, Any], ...] = ()
+        for idx in range(6):
+            pub = 200 + idx * 40  # 200, 240, 280, 320, 360, 400
+            pol = OrgAuditRevocationPolicySpec(
+                f"crl-pol-{idx}", evaluation_time=pub + 10,
+                key_epochs=(aud_k1, aud_k2), revocations=(spoof_rev,),
+            )
+            app = client.workspace_append_crl_snapshot(
+                f"snap-{idx}", pub, pol, prev_chain=chain
+            )
+            assert app.crl_chain_valid is True
+            chain = app.crl_snapshot_chain
+
+        # 2. Extract 3 checkpoints at seq 1 (t=240), seq 3 (t=320), seq 4 (t=360) + 1-snap suffix (seq 5, t=400)
+        b0 = gw1.compact_crl_chain("cp-epoch-0", chain[:2], anchor_seq_index=1)
+        b1 = gw1.compact_crl_chain("cp-epoch-1", chain[:4], anchor_seq_index=3)
+        b2 = gw1.compact_crl_chain("cp-epoch-2", chain, anchor_seq_index=4)
+        cp0, cp1, cp2 = b0.checkpoint, b1.checkpoint, b2.checkpoint
+        suffix = b2.suffix_chain
+        head = suffix[-1]
+
+        # 3. 3-epoch CRL-issuer key-rotation registry:
+        #    Epoch 1 (iss-1, iss-2): rotated-out, valid [180, 330] -> signed cp0 (t=242) & relay-0->1 (t=322 >= cp1.t=320)
+        #    Epoch 2 (iss-3, iss-4): rotated-out, valid [320, 380] -> signed relay-1->2 (t=362 >= cp2.t=360)
+        #    Epoch 3 (iss-5, iss-6): active,      valid [360, 500] -> signed head snap-5 (t=405 >= head.t=400)
+        issuer_keys = (
+            OrgCrlIssuerKeyEpochSpec("iss-1", "rotated-out", key_epoch=1, valid_from=180, valid_until=330),
+            OrgCrlIssuerKeyEpochSpec("iss-2", "rotated-out", key_epoch=1, valid_from=180, valid_until=330),
+            OrgCrlIssuerKeyEpochSpec("iss-3", "rotated-out", key_epoch=2, valid_from=320, valid_until=380),
+            OrgCrlIssuerKeyEpochSpec("iss-4", "rotated-out", key_epoch=2, valid_from=320, valid_until=380),
+            OrgCrlIssuerKeyEpochSpec("iss-5", "active", key_epoch=3, valid_from=360, valid_until=500),
+            OrgCrlIssuerKeyEpochSpec("iss-6", "active", key_epoch=3, valid_from=360, valid_until=500),
+        )
+
+        cp0_atts = (
+            OrgCrlIssuerAttestationSpec("a0-1", "iss-1", "signed-attestation", str(cp0["checkpoint_digest"]), signed_at=242),
+            OrgCrlIssuerAttestationSpec("a0-2", "iss-2", "signed-attestation", str(cp0["checkpoint_digest"]), signed_at=243),
+        )
+        # Create canonical relay links via zero-WAL RPC (computes relay_link_digest)
+        link0_seed = gw1.create_crl_relay_link("link-0-to-1", cp0, cp1, ())
+        assert isinstance(link0_seed, OrgCrlRelayLinkResult)
+        assert link0_seed.offline_zero_wal is True
+        assert link0_seed.wal_mutated is False
+        link0 = gw1.create_crl_relay_link(
+            "link-0-to-1",
+            cp0,
+            cp1,
+            (
+                OrgCrlIssuerAttestationSpec("r0-1", "iss-1", "signed-attestation", link0_seed.relay_link_digest, signed_at=322),
+                OrgCrlIssuerAttestationSpec("r0-2", "iss-2", "signed-attestation", link0_seed.relay_link_digest, signed_at=323),
+            ),
+        )
+        link1_seed = gw1.create_crl_relay_link("link-1-to-2", cp1, cp2, ())
+        link1 = gw1.create_crl_relay_link(
+            "link-1-to-2",
+            cp1,
+            cp2,
+            (
+                OrgCrlIssuerAttestationSpec("r1-1", "iss-3", "signed-attestation", link1_seed.relay_link_digest, signed_at=362),
+                OrgCrlIssuerAttestationSpec("r1-2", "iss-4", "signed-attestation", link1_seed.relay_link_digest, signed_at=363),
+            ),
+        )
+        head_atts = (
+            OrgCrlIssuerAttestationSpec("h-1", "iss-5", "signed-attestation", str(head["snapshot_digest"]), signed_at=405),
+            OrgCrlIssuerAttestationSpec("h-2", "iss-6", "signed-attestation", str(head["snapshot_digest"]), signed_at=406),
+        )
+
+        fp_ok = OrgCrlFreshnessPolicySpec(
+            verifier_now=415, max_crl_age=30, min_crl_seq_index=5, required_issuer_quorum=2
+        )
+        cp_pol_ok = OrgCrlCompactionPolicySpec(
+            freshness_policy=fp_ok, required_checkpoint_quorum=2, max_suffix_window_length=1
+        )
+        relay_pol_ok = OrgCrlRelayPolicySpec(
+            compaction_policy=cp_pol_ok, required_relay_quorum=2, max_relay_hops=2
+        )
+
+        # 4. Single-certificate verification across 3 rotated CRL-issuer key epochs passes offline
+        rep_ok = gw1.verify_audit_certificate_checkpoint_relay(
+            relay_pol_ok, issuer_keys, cp0, cp0_atts, (link0, link1), suffix, head_atts, c1
+        )
+        assert isinstance(rep_ok, OrgRelayCrlCertificateReport)
+        assert rep_ok.offline_zero_wal is True
+        assert rep_ok.wal_mutated is False
+        assert rep_ok.status == "valid-relay-fresh-unrevoked"
+        assert rep_ok.violations == ()
+        assert rep_ok.trust_anchor_checkpoint_id == "cp-epoch-0"
+        assert rep_ok.final_checkpoint_id == "cp-epoch-2"
+        assert rep_ok.relay_hop_count == 2
+        assert rep_ok.suffix_window_length == 1
+        assert rep_ok.trust_anchor_valid is True
+        assert rep_ok.trust_anchor_quorum_reached is True
+        assert rep_ok.relay_hops_bounded is True
+        assert rep_ok.relay_chain_valid is True
+        assert rep_ok.suffix_window_bounded is True
+        assert rep_ok.suffix_chain_valid is True
+        assert rep_ok.head_issuer_quorum_reached is True
+        assert rep_ok.certificate_crl_report.status == "valid-unrevoked"
+        assert rep_ok.action_authorized is False
+
+        # 5. Federated 2-workspace portfolio verification passes offline across 3 key epochs
+        port_ok = gw1.evaluate_federated_portfolio_checkpoint_relay(
+            relay_pol_ok, issuer_keys, cp0, cp0_atts, (link0, link1), suffix, head_atts, (c1, c2)
+        )
+        assert isinstance(port_ok, OrgRelayCrlFederatedPortfolioReport)
+        assert port_ok.offline_zero_wal is True
+        assert port_ok.wal_mutated is False
+        assert port_ok.status == "all-certificates-relay-fresh-valid-unrevoked"
+        assert port_ok.violations == ()
+        assert port_ok.verified_unrevoked_count == 2
+        assert port_ok.revoked_or_invalid_count == 0
+        assert port_ok.action_authorized is False
+
+        # 6. Adversarial: compromised CRL-issuer retroactively invalidates relay hop (even inside old window)
+        compromised_keys = (
+            OrgCrlIssuerKeyEpochSpec("iss-1", "compromised-revoked", key_epoch=1, valid_from=180, valid_until=260),
+            *issuer_keys[1:],
+        )
+        rep_comp = gw1.verify_audit_certificate_checkpoint_relay(
+            relay_pol_ok, compromised_keys, cp0, cp0_atts, (link0, link1), suffix, head_atts, c1
+        )
+        assert rep_comp.status == "rejected-by-relay-crl-or-key-epoch"
+        assert "trust-anchor-quorum-below-threshold" in rep_comp.violations
+        assert "invalid-checkpoint-relay-chain" in rep_comp.violations
+
+        # 7. Adversarial: relay hop overflow (max_relay_hops=1 with 2 hops) fails closed
+        relay_pol_tight = OrgCrlRelayPolicySpec(
+            compaction_policy=cp_pol_ok, required_relay_quorum=2, max_relay_hops=1
+        )
+        rep_hops = gw1.verify_audit_certificate_checkpoint_relay(
+            relay_pol_tight, issuer_keys, cp0, cp0_atts, (link0, link1), suffix, head_atts, c1
+        )
+        assert rep_hops.status == "rejected-by-relay-crl-or-key-epoch"
+        assert "relay-hops-exceed-max-length" in rep_hops.violations
+
+        # 8. Adversarial: out-of-window head issuer signature fails closed
+        stale_head_atts = (
+            OrgCrlIssuerAttestationSpec("h-1-late", "iss-5", "signed-attestation", str(head["snapshot_digest"]), signed_at=550),
+            OrgCrlIssuerAttestationSpec("h-2", "iss-6", "signed-attestation", str(head["snapshot_digest"]), signed_at=406),
+        )
+        rep_oow = gw1.verify_audit_certificate_checkpoint_relay(
+            relay_pol_ok, issuer_keys, cp0, cp0_atts, (link0, link1), suffix, stale_head_atts, c1
+        )
+        assert rep_oow.status == "rejected-by-relay-crl-or-key-epoch"
+        assert "head-issuer-quorum-below-threshold" in rep_oow.violations
+
+        # 9. Adversarial: strict Core json-proto rejects unknown wire key inside relay_policy
+        bad_rp = relay_pol_ok.to_wire_dict()
+        bad_rp["forged_extra_field"] = True
+        with pytest.raises(
+            GraphEngineError,
+            match="org-context-verify-audit-certificate-checkpoint-relay-rejected",
+        ):
+            gw1.verify_audit_certificate_checkpoint_relay(
+                bad_rp, issuer_keys, cp0, cp0_atts, (link0, link1), suffix, head_atts, c1
+            )
+
+
+
 
 
 

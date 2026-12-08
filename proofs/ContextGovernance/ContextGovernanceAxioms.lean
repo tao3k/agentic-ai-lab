@@ -53,6 +53,7 @@ import «89-portable-audit-quorum-certificate-and-federated-verification-soundne
 import «90-audit-certificate-crl-key-epoch-and-offline-revocation-soundness»
 import «91-signed-crl-snapshot-chain-and-freshness-monotonicity-soundness»
 import «92-crl-checkpoint-anchoring-and-bounded-window-compaction-soundness»
+import «93-chained-checkpoint-relay-and-crl-issuer-key-epoch-soundness»
 import «47-end-to-end-context-governance-assurance-closure»
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -115,6 +116,7 @@ run_cmd do
     `AuditCertificateCrlKeyEpochAndOfflineRevocation,
     `SignedCrlSnapshotChainAndFreshnessMonotonicity,
     `CrlCheckpointAnchoringAndBoundedWindowCompaction,
+    `ChainedCheckpointRelayAndCrlIssuerKeyEpoch,
     `EndToEndContextGovernanceClosure
   ]
   let mut declCount : Nat := 0

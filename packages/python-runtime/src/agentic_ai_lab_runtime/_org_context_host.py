@@ -2823,6 +2823,201 @@ class OrgCompactedCrlFederatedPortfolioReport:
     runtime_executed: Literal[False] = False
 
 
+@dataclass(frozen=True, slots=True)
+class OrgCrlIssuerKeyEpochSpec:
+    """CRL-issuer key-epoch registry entry for multi-epoch checkpoint relay (Slice 93)."""
+
+    issuer_id: str
+    status: Literal["active", "rotated-out", "compromised-revoked"]
+    key_epoch: int = 1
+    valid_from: int = 0
+    valid_until: int = 0
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "issuer_id": self.issuer_id,
+            "key_epoch": self.key_epoch,
+            "status": self.status,
+            "valid_from": self.valid_from,
+            "valid_until": self.valid_until,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgCrlCheckpointRelayLinkSpec:
+    """Signed checkpoint-to-checkpoint relay hop across CRL-issuer key rotations (Slice 93)."""
+
+    link_id: str
+    prev_checkpoint_digest: str
+    next_checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any]
+    relay_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]]
+    relay_link_digest: str | None = None
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        next_wire = (
+            self.next_checkpoint.to_wire_dict()
+            if isinstance(self.next_checkpoint, OrgCrlCheckpointAnchorSpec)
+            else dict(self.next_checkpoint)
+        )
+        wire: dict[str, Any] = {
+            "link_id": self.link_id,
+            "prev_checkpoint_digest": self.prev_checkpoint_digest,
+            "next_checkpoint": next_wire,
+            "relay_attestations": [
+                a.to_wire_dict() if isinstance(a, OrgCrlIssuerAttestationSpec) else dict(a)
+                for a in self.relay_attestations
+            ],
+        }
+        if self.relay_link_digest is not None:
+            wire["relay_link_digest"] = self.relay_link_digest
+        return wire
+
+
+@dataclass(frozen=True, slots=True)
+class OrgCrlRelayPolicySpec:
+    """Offline multi-epoch chained checkpoint relay & key-rotation policy (Slice 93)."""
+
+    compaction_policy: OrgCrlCompactionPolicySpec | Mapping[str, Any]
+    required_relay_quorum: int = 1
+    max_relay_hops: int = 0
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        cp_wire = (
+            self.compaction_policy.to_wire_dict()
+            if isinstance(self.compaction_policy, OrgCrlCompactionPolicySpec)
+            else dict(self.compaction_policy)
+        )
+        return {
+            "compaction_policy": cp_wire,
+            "required_relay_quorum": self.required_relay_quorum,
+            "max_relay_hops": self.max_relay_hops,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgCrlRelayLinkResult:
+    """Result of zero-WAL canonical checkpoint relay link creation (Slice 93)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    offline_zero_wal: Literal[True]
+    link_id: str
+    prev_checkpoint_digest: str
+    next_checkpoint: dict[str, Any]
+    relay_link_digest: str
+    relay_attestations: tuple[dict[str, Any], ...]
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+    def to_wire_dict(self) -> dict[str, Any]:
+        return {
+            "link_id": self.link_id,
+            "prev_checkpoint_digest": self.prev_checkpoint_digest,
+            "next_checkpoint": dict(self.next_checkpoint),
+            "relay_link_digest": self.relay_link_digest,
+            "relay_attestations": [dict(a) for a in self.relay_attestations],
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class OrgRelayCrlCertificateReport:
+    """Zero-WAL offline chained-checkpoint-relay & key-epoch-fenced certificate report (Slice 93)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    offline_zero_wal: Literal[True]
+    status: Literal[
+        "valid-relay-fresh-unrevoked",
+        "rejected-by-relay-crl-or-key-epoch",
+    ]
+    violations: tuple[str, ...]
+    certificate_id: str
+    workspace_id: str
+    trust_anchor_checkpoint_id: str
+    final_checkpoint_id: str
+    relay_hop_count: int
+    max_relay_hops: int
+    suffix_window_length: int
+    max_suffix_window_length: int
+    head_snapshot_id: str
+    head_seq_index: int
+    head_published_at: int
+    head_snapshot_digest: str
+    crl_age: int
+    trust_anchor_valid: bool
+    trust_anchor_quorum_reached: bool
+    distinct_trust_anchor_issuers: tuple[str, ...]
+    distinct_trust_anchor_issuer_count: int
+    relay_hops_bounded: bool
+    relay_chain_valid: bool
+    suffix_window_bounded: bool
+    suffix_chain_valid: bool
+    head_issuer_quorum_reached: bool
+    distinct_head_issuers: tuple[str, ...]
+    distinct_head_issuer_count: int
+    crl_report_status: str
+    certificate_crl_report: OrgRevocationAwareCertificateReport
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrgRelayCrlFederatedPortfolioReport:
+    """Zero-WAL offline chained-checkpoint-relay & key-epoch-fenced federated portfolio report (Slice 93)."""
+
+    scope: Literal["hypothetical"]
+    wal_mutated: Literal[False]
+    offline_zero_wal: Literal[True]
+    status: Literal[
+        "all-certificates-relay-fresh-valid-unrevoked",
+        "portfolio-rejected-by-relay-crl-or-key-epoch",
+    ]
+    violations: tuple[str, ...]
+    target_clock_domain: str
+    trust_anchor_checkpoint_id: str
+    final_checkpoint_id: str
+    relay_hop_count: int
+    max_relay_hops: int
+    suffix_window_length: int
+    max_suffix_window_length: int
+    head_snapshot_id: str
+    head_seq_index: int
+    head_published_at: int
+    head_snapshot_digest: str
+    crl_age: int
+    trust_anchor_valid: bool
+    trust_anchor_quorum_reached: bool
+    distinct_trust_anchor_issuers: tuple[str, ...]
+    distinct_trust_anchor_issuer_count: int
+    relay_hops_bounded: bool
+    relay_chain_valid: bool
+    suffix_window_bounded: bool
+    suffix_chain_valid: bool
+    head_issuer_quorum_reached: bool
+    distinct_head_issuers: tuple[str, ...]
+    distinct_head_issuer_count: int
+    verified_unrevoked_count: int
+    revoked_or_invalid_count: int
+    portfolio_status: str
+    follow_up_auto_authorized: Literal[False] = False
+    retroactive_hypothesis_authenticated: Literal[False] = False
+    evidence_authenticated: Literal[False] = False
+    attribution_established: Literal[False] = False
+    tool_execution_granted: Literal[False] = False
+    action_authorized: Literal[False] = False
+    runtime_executed: Literal[False] = False
+
+
 def _validate_drill_downs(
     drill_downs: Mapping[str, int] | None,
 ) -> dict[str, int]:
@@ -7601,6 +7796,359 @@ class OrgWorkspaceClient:
             runtime_executed=False,
         )
 
+    def workspace_create_crl_relay_link(
+        self,
+        link_id: str,
+        prev_checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        next_checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        relay_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+    ) -> OrgCrlRelayLinkResult:
+        """100% zero-WAL canonical checkpoint relay link creation (Slice 93)."""
+        prev_wire = (
+            prev_checkpoint.to_wire_dict()
+            if isinstance(prev_checkpoint, OrgCrlCheckpointAnchorSpec)
+            else dict(prev_checkpoint)
+        )
+        next_wire = (
+            next_checkpoint.to_wire_dict()
+            if isinstance(next_checkpoint, OrgCrlCheckpointAnchorSpec)
+            else dict(next_checkpoint)
+        )
+        req: dict[str, Any] = {
+            "command": "workspace-create-crl-relay-link",
+            "link_id": str(link_id),
+            "prev_checkpoint": prev_wire,
+            "next_checkpoint": next_wire,
+            "relay_attestations": [
+                a.to_wire_dict() if isinstance(a, OrgCrlIssuerAttestationSpec) else dict(a)
+                for a in relay_attestations
+            ],
+        }
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-create-crl-relay-link-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-crl-relay-link-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-crl-relay-link-wal-mutation-violation")
+        if not bool(payload.get("offline_zero_wal", False)):
+            raise GraphEngineError("wire-crl-relay-link-not-zero-wal")
+        for forbidden_flag in (
+            "favored_path_collapsed",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "destructive_auto_authorized",
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-crl-relay-link-invariant-violation:{forbidden_flag}"
+                )
+        raw_next = payload.get("next_checkpoint")
+        raw_atts = payload.get("relay_attestations")
+        if not isinstance(raw_next, Mapping) or not isinstance(raw_atts, list):
+            raise GraphEngineError("wire-crl-relay-link-invalid-payload")
+        return OrgCrlRelayLinkResult(
+            scope="hypothetical",
+            wal_mutated=False,
+            offline_zero_wal=True,
+            link_id=str(payload["link_id"]),
+            prev_checkpoint_digest=str(payload["prev_checkpoint_digest"]),
+            next_checkpoint=dict(raw_next),
+            relay_link_digest=str(payload["relay_link_digest"]),
+            relay_attestations=tuple(dict(item) for item in raw_atts),
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def _build_crl_relay_common_request(
+        self,
+        command: str,
+        relay_policy: OrgCrlRelayPolicySpec | Mapping[str, Any],
+        issuer_key_epochs: Sequence[OrgCrlIssuerKeyEpochSpec | Mapping[str, Any]],
+        trust_anchor_checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        trust_anchor_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        relay_links: Sequence[
+            OrgCrlCheckpointRelayLinkSpec | OrgCrlRelayLinkResult | Mapping[str, Any]
+        ],
+        suffix_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        head_issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+    ) -> dict[str, Any]:
+        rp_wire = (
+            relay_policy.to_wire_dict()
+            if isinstance(relay_policy, OrgCrlRelayPolicySpec)
+            else dict(relay_policy)
+        )
+        cp_wire = (
+            trust_anchor_checkpoint.to_wire_dict()
+            if isinstance(trust_anchor_checkpoint, OrgCrlCheckpointAnchorSpec)
+            else dict(trust_anchor_checkpoint)
+        )
+        return {
+            "command": command,
+            "relay_policy": rp_wire,
+            "issuer_key_epochs": [
+                k.to_wire_dict() if isinstance(k, OrgCrlIssuerKeyEpochSpec) else dict(k)
+                for k in issuer_key_epochs
+            ],
+            "trust_anchor_checkpoint": cp_wire,
+            "trust_anchor_attestations": [
+                a.to_wire_dict() if isinstance(a, OrgCrlIssuerAttestationSpec) else dict(a)
+                for a in trust_anchor_attestations
+            ],
+            "relay_links": [
+                lnk.to_wire_dict()
+                if isinstance(lnk, (OrgCrlCheckpointRelayLinkSpec, OrgCrlRelayLinkResult))
+                else dict(lnk)
+                for lnk in relay_links
+            ],
+            "suffix_chain": [
+                s.to_wire_dict() if isinstance(s, OrgCrlSnapshotEntrySpec) else dict(s)
+                for s in suffix_chain
+            ],
+            "head_issuer_attestations": [
+                a.to_wire_dict() if isinstance(a, OrgCrlIssuerAttestationSpec) else dict(a)
+                for a in head_issuer_attestations
+            ],
+        }
+
+    def workspace_verify_audit_certificate_checkpoint_relay(
+        self,
+        relay_policy: OrgCrlRelayPolicySpec | Mapping[str, Any],
+        issuer_key_epochs: Sequence[OrgCrlIssuerKeyEpochSpec | Mapping[str, Any]],
+        trust_anchor_checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        trust_anchor_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        relay_links: Sequence[
+            OrgCrlCheckpointRelayLinkSpec | OrgCrlRelayLinkResult | Mapping[str, Any]
+        ],
+        suffix_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        head_issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificate: OrgAuditQuorumCertificate | Mapping[str, Any],
+    ) -> OrgRelayCrlCertificateReport:
+        """100% zero-WAL offline chained-checkpoint-relay & key-epoch certificate verifier (Slice 93)."""
+        req = self._build_crl_relay_common_request(
+            "workspace-verify-audit-certificate-checkpoint-relay",
+            relay_policy,
+            issuer_key_epochs,
+            trust_anchor_checkpoint,
+            trust_anchor_attestations,
+            relay_links,
+            suffix_chain,
+            head_issuer_attestations,
+        )
+        req["certificate"] = (
+            certificate.to_wire_dict()
+            if isinstance(certificate, OrgAuditQuorumCertificate)
+            else dict(certificate)
+        )
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-verify-audit-certificate-checkpoint-relay-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-relay-crl-cert-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-relay-crl-cert-wal-mutation-violation")
+        if not bool(payload.get("offline_zero_wal", False)):
+            raise GraphEngineError("wire-relay-crl-cert-not-zero-wal")
+        for forbidden_flag in (
+            "favored_path_collapsed",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "destructive_auto_authorized",
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-relay-crl-cert-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in (
+            "valid-relay-fresh-unrevoked",
+            "rejected-by-relay-crl-or-key-epoch",
+        ):
+            raise GraphEngineError(f"wire-relay-crl-cert-invalid-status:{status_str!r}")
+        raw_sub = payload.get("certificate_crl_report")
+        if not isinstance(raw_sub, Mapping):
+            raise GraphEngineError("wire-relay-crl-cert-missing-certificate-crl-report")
+        sub_report = self._decode_revocation_aware_certificate_report(raw_sub)
+        return OrgRelayCrlCertificateReport(
+            scope="hypothetical",
+            wal_mutated=False,
+            offline_zero_wal=True,
+            status=status_str,  # type: ignore[arg-type]
+            violations=tuple(str(x) for x in (payload.get("violations") or ())),
+            certificate_id=str(payload["certificate_id"]),
+            workspace_id=str(payload["workspace_id"]),
+            trust_anchor_checkpoint_id=str(payload["trust_anchor_checkpoint_id"]),
+            final_checkpoint_id=str(payload["final_checkpoint_id"]),
+            relay_hop_count=int(payload["relay_hop_count"]),
+            max_relay_hops=int(payload["max_relay_hops"]),
+            suffix_window_length=int(payload["suffix_window_length"]),
+            max_suffix_window_length=int(payload["max_suffix_window_length"]),
+            head_snapshot_id=str(payload["head_snapshot_id"]),
+            head_seq_index=int(payload["head_seq_index"]),
+            head_published_at=int(payload["head_published_at"]),
+            head_snapshot_digest=str(payload["head_snapshot_digest"]),
+            crl_age=int(payload["crl_age"]),
+            trust_anchor_valid=bool(payload["trust_anchor_valid"]),
+            trust_anchor_quorum_reached=bool(payload["trust_anchor_quorum_reached"]),
+            distinct_trust_anchor_issuers=tuple(
+                str(x) for x in (payload.get("distinct_trust_anchor_issuers") or ())
+            ),
+            distinct_trust_anchor_issuer_count=int(payload["distinct_trust_anchor_issuer_count"]),
+            relay_hops_bounded=bool(payload["relay_hops_bounded"]),
+            relay_chain_valid=bool(payload["relay_chain_valid"]),
+            suffix_window_bounded=bool(payload["suffix_window_bounded"]),
+            suffix_chain_valid=bool(payload["suffix_chain_valid"]),
+            head_issuer_quorum_reached=bool(payload["head_issuer_quorum_reached"]),
+            distinct_head_issuers=tuple(
+                str(x) for x in (payload.get("distinct_head_issuers") or ())
+            ),
+            distinct_head_issuer_count=int(payload["distinct_head_issuer_count"]),
+            crl_report_status=str(payload["crl_report_status"]),
+            certificate_crl_report=sub_report,
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
+    def workspace_evaluate_federated_portfolio_checkpoint_relay(
+        self,
+        relay_policy: OrgCrlRelayPolicySpec | Mapping[str, Any],
+        issuer_key_epochs: Sequence[OrgCrlIssuerKeyEpochSpec | Mapping[str, Any]],
+        trust_anchor_checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        trust_anchor_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        relay_links: Sequence[
+            OrgCrlCheckpointRelayLinkSpec | OrgCrlRelayLinkResult | Mapping[str, Any]
+        ],
+        suffix_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        head_issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificates: Sequence[OrgAuditQuorumCertificate | Mapping[str, Any]],
+    ) -> OrgRelayCrlFederatedPortfolioReport:
+        """100% zero-WAL offline chained-checkpoint-relay & key-epoch federated portfolio verifier (Slice 93)."""
+        req = self._build_crl_relay_common_request(
+            "workspace-evaluate-federated-portfolio-checkpoint-relay",
+            relay_policy,
+            issuer_key_epochs,
+            trust_anchor_checkpoint,
+            trust_anchor_attestations,
+            relay_links,
+            suffix_chain,
+            head_issuer_attestations,
+        )
+        req["certificates"] = [
+            c.to_wire_dict() if isinstance(c, OrgAuditQuorumCertificate) else dict(c)
+            for c in certificates
+        ]
+        exit_code, payload = self._invoke_rpc(req)
+        ok = validate_host_wire_response(exit_code, payload)
+        if not ok:
+            raise GraphEngineError(
+                f"org-context-federated-portfolio-checkpoint-relay-rejected:{payload.get('error', 'unknown')}"
+            )
+        if payload.get("scope") != "hypothetical":
+            raise GraphEngineError(
+                f"wire-relay-crl-portfolio-invalid-scope:{payload.get('scope')!r}"
+            )
+        if bool(payload.get("wal_mutated", True)):
+            raise GraphEngineError("wire-relay-crl-portfolio-wal-mutation-violation")
+        if not bool(payload.get("offline_zero_wal", False)):
+            raise GraphEngineError("wire-relay-crl-portfolio-not-zero-wal")
+        for forbidden_flag in (
+            "favored_path_collapsed",
+            "evidence_authenticated",
+            "attribution_established",
+            "tool_execution_granted",
+            "action_authorized",
+            "destructive_auto_authorized",
+            "follow_up_auto_authorized",
+            "retroactive_hypothesis_authenticated",
+            "runtime_executed",
+        ):
+            if bool(payload.get(forbidden_flag, False)):
+                raise GraphEngineError(
+                    f"wire-relay-crl-portfolio-invariant-violation:{forbidden_flag}"
+                )
+        status_str = str(payload["status"])
+        if status_str not in (
+            "all-certificates-relay-fresh-valid-unrevoked",
+            "portfolio-rejected-by-relay-crl-or-key-epoch",
+        ):
+            raise GraphEngineError(
+                f"wire-relay-crl-portfolio-invalid-status:{status_str!r}"
+            )
+        return OrgRelayCrlFederatedPortfolioReport(
+            scope="hypothetical",
+            wal_mutated=False,
+            offline_zero_wal=True,
+            status=status_str,  # type: ignore[arg-type]
+            violations=tuple(str(x) for x in (payload.get("violations") or ())),
+            target_clock_domain=str(payload["target_clock_domain"]),
+            trust_anchor_checkpoint_id=str(payload["trust_anchor_checkpoint_id"]),
+            final_checkpoint_id=str(payload["final_checkpoint_id"]),
+            relay_hop_count=int(payload["relay_hop_count"]),
+            max_relay_hops=int(payload["max_relay_hops"]),
+            suffix_window_length=int(payload["suffix_window_length"]),
+            max_suffix_window_length=int(payload["max_suffix_window_length"]),
+            head_snapshot_id=str(payload["head_snapshot_id"]),
+            head_seq_index=int(payload["head_seq_index"]),
+            head_published_at=int(payload["head_published_at"]),
+            head_snapshot_digest=str(payload["head_snapshot_digest"]),
+            crl_age=int(payload["crl_age"]),
+            trust_anchor_valid=bool(payload["trust_anchor_valid"]),
+            trust_anchor_quorum_reached=bool(payload["trust_anchor_quorum_reached"]),
+            distinct_trust_anchor_issuers=tuple(
+                str(x) for x in (payload.get("distinct_trust_anchor_issuers") or ())
+            ),
+            distinct_trust_anchor_issuer_count=int(payload["distinct_trust_anchor_issuer_count"]),
+            relay_hops_bounded=bool(payload["relay_hops_bounded"]),
+            relay_chain_valid=bool(payload["relay_chain_valid"]),
+            suffix_window_bounded=bool(payload["suffix_window_bounded"]),
+            suffix_chain_valid=bool(payload["suffix_chain_valid"]),
+            head_issuer_quorum_reached=bool(payload["head_issuer_quorum_reached"]),
+            distinct_head_issuers=tuple(
+                str(x) for x in (payload.get("distinct_head_issuers") or ())
+            ),
+            distinct_head_issuer_count=int(payload["distinct_head_issuer_count"]),
+            verified_unrevoked_count=int(payload["verified_unrevoked_count"]),
+            revoked_or_invalid_count=int(payload["revoked_or_invalid_count"]),
+            portfolio_status=str(payload["portfolio_status"]),
+            follow_up_auto_authorized=False,
+            retroactive_hypothesis_authenticated=False,
+            evidence_authenticated=False,
+            attribution_established=False,
+            tool_execution_granted=False,
+            action_authorized=False,
+            runtime_executed=False,
+        )
+
     def sweep_upstream_invalidation(
         self,
         workspace_root: str | Path,
@@ -8716,6 +9264,65 @@ class OrgBoundWorkspaceHandle:
             compaction_policy,
             checkpoint,
             checkpoint_attestations,
+            suffix_chain,
+            head_issuer_attestations,
+            certificates,
+        )
+
+    def create_crl_relay_link(
+        self,
+        link_id: str,
+        prev_checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        next_checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        relay_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+    ) -> OrgCrlRelayLinkResult:
+        return self.client.workspace_create_crl_relay_link(
+            link_id, prev_checkpoint, next_checkpoint, relay_attestations
+        )
+
+    def verify_audit_certificate_checkpoint_relay(
+        self,
+        relay_policy: OrgCrlRelayPolicySpec | Mapping[str, Any],
+        issuer_key_epochs: Sequence[OrgCrlIssuerKeyEpochSpec | Mapping[str, Any]],
+        trust_anchor_checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        trust_anchor_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        relay_links: Sequence[
+            OrgCrlCheckpointRelayLinkSpec | OrgCrlRelayLinkResult | Mapping[str, Any]
+        ],
+        suffix_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        head_issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificate: OrgAuditQuorumCertificate | Mapping[str, Any],
+    ) -> OrgRelayCrlCertificateReport:
+        return self.client.workspace_verify_audit_certificate_checkpoint_relay(
+            relay_policy,
+            issuer_key_epochs,
+            trust_anchor_checkpoint,
+            trust_anchor_attestations,
+            relay_links,
+            suffix_chain,
+            head_issuer_attestations,
+            certificate,
+        )
+
+    def evaluate_federated_portfolio_checkpoint_relay(
+        self,
+        relay_policy: OrgCrlRelayPolicySpec | Mapping[str, Any],
+        issuer_key_epochs: Sequence[OrgCrlIssuerKeyEpochSpec | Mapping[str, Any]],
+        trust_anchor_checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        trust_anchor_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        relay_links: Sequence[
+            OrgCrlCheckpointRelayLinkSpec | OrgCrlRelayLinkResult | Mapping[str, Any]
+        ],
+        suffix_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        head_issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificates: Sequence[OrgAuditQuorumCertificate | Mapping[str, Any]],
+    ) -> OrgRelayCrlFederatedPortfolioReport:
+        return self.client.workspace_evaluate_federated_portfolio_checkpoint_relay(
+            relay_policy,
+            issuer_key_epochs,
+            trust_anchor_checkpoint,
+            trust_anchor_attestations,
+            relay_links,
             suffix_chain,
             head_issuer_attestations,
             certificates,
@@ -10072,6 +10679,68 @@ class GraphOrgWorkspace:
             compaction_policy,
             checkpoint,
             checkpoint_attestations,
+            suffix_chain,
+            head_issuer_attestations,
+            certificates,
+        )
+
+    def create_crl_relay_link(
+        self,
+        link_id: str,
+        prev_checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        next_checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        relay_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+    ) -> OrgCrlRelayLinkResult:
+        """100% zero-WAL canonical checkpoint relay link creation (Slice 93)."""
+        return self._driver.handle.create_crl_relay_link(
+            link_id, prev_checkpoint, next_checkpoint, relay_attestations
+        )
+
+    def verify_audit_certificate_checkpoint_relay(
+        self,
+        relay_policy: OrgCrlRelayPolicySpec | Mapping[str, Any],
+        issuer_key_epochs: Sequence[OrgCrlIssuerKeyEpochSpec | Mapping[str, Any]],
+        trust_anchor_checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        trust_anchor_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        relay_links: Sequence[
+            OrgCrlCheckpointRelayLinkSpec | OrgCrlRelayLinkResult | Mapping[str, Any]
+        ],
+        suffix_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        head_issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificate: OrgAuditQuorumCertificate | Mapping[str, Any],
+    ) -> OrgRelayCrlCertificateReport:
+        """100% zero-WAL offline chained-checkpoint-relay & key-epoch certificate verifier (Slice 93)."""
+        return self._driver.handle.verify_audit_certificate_checkpoint_relay(
+            relay_policy,
+            issuer_key_epochs,
+            trust_anchor_checkpoint,
+            trust_anchor_attestations,
+            relay_links,
+            suffix_chain,
+            head_issuer_attestations,
+            certificate,
+        )
+
+    def evaluate_federated_portfolio_checkpoint_relay(
+        self,
+        relay_policy: OrgCrlRelayPolicySpec | Mapping[str, Any],
+        issuer_key_epochs: Sequence[OrgCrlIssuerKeyEpochSpec | Mapping[str, Any]],
+        trust_anchor_checkpoint: OrgCrlCheckpointAnchorSpec | Mapping[str, Any],
+        trust_anchor_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        relay_links: Sequence[
+            OrgCrlCheckpointRelayLinkSpec | OrgCrlRelayLinkResult | Mapping[str, Any]
+        ],
+        suffix_chain: Sequence[OrgCrlSnapshotEntrySpec | Mapping[str, Any]],
+        head_issuer_attestations: Sequence[OrgCrlIssuerAttestationSpec | Mapping[str, Any]],
+        certificates: Sequence[OrgAuditQuorumCertificate | Mapping[str, Any]],
+    ) -> OrgRelayCrlFederatedPortfolioReport:
+        """100% zero-WAL offline chained-checkpoint-relay & key-epoch federated portfolio verifier (Slice 93)."""
+        return self._driver.handle.evaluate_federated_portfolio_checkpoint_relay(
+            relay_policy,
+            issuer_key_epochs,
+            trust_anchor_checkpoint,
+            trust_anchor_attestations,
+            relay_links,
             suffix_chain,
             head_issuer_attestations,
             certificates,

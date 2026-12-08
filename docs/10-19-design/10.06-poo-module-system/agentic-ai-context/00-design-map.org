@@ -162,14 +162,15 @@ and are checked axiom-clean by
   [[file:89-portable-audit-quorum-certificate-and-federated-verification-soundness.lean][89: Portable Cross-Workspace Audit Quorum Certificate Bundle, Zero-WAL Offline Verifier & Federated Multi-Workspace Portfolio Soundness]],
   [[file:90-audit-certificate-crl-key-epoch-and-offline-revocation-soundness.lean][90: Cross-Workspace Audit Certificate Revocation List (CRL), Auditor Key-Rotation Epoch Fence & Zero-WAL Offline Revocation Soundness]],
   [[file:91-signed-crl-snapshot-chain-and-freshness-monotonicity-soundness.lean][91: Signed CRL Snapshot Chain, Monotonic Revocation Continuity & Anti-Rollback Freshness Fence for Zero-WAL Offline Verification]],
-  [[file:92-crl-checkpoint-anchoring-and-bounded-window-compaction-soundness.lean][92: CRL Checkpoint Anchoring & Bounded-Window Snapshot Compaction (`O(window)` Zero-WAL Verification with Transitive Monotonicity)]].
+  [[file:92-crl-checkpoint-anchoring-and-bounded-window-compaction-soundness.lean][92: CRL Checkpoint Anchoring & Bounded-Window Snapshot Compaction (`O(window)` Zero-WAL Verification with Transitive Monotonicity)]],
+  [[file:93-chained-checkpoint-relay-and-crl-issuer-key-epoch-soundness.lean][93: Chained Checkpoint Relay & CRL-Issuer Key-Rotation Epoch Fence (`O(checkpoints + window)` Zero-WAL Verification across Multi-Epoch Key Rotations)]].
 - *Capstone closure*:
   [[file:47-end-to-end-context-governance-assurance-closure.lean][47: End-to-End Context Governance Closure]].
 
 * Authoritative verification commands
 
 #+begin_src sh
-# 1. Lean 4 proof build + full 53-namespace axiom audit (0 sorry, 0 extra axioms)
+# 1. Lean 4 proof build + full 54-namespace axiom audit (0 sorry, 0 extra axioms)
 just check-context-governance-lake
 
 # 2. Org & Scheme modularity, SPDX license, and namespace hygiene contracts
@@ -195,6 +196,7 @@ just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-certificate-rpc
 just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-crl-rpc-test.ss
 just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-crl-chain-rpc-test.ss
 just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-crl-checkpoint-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-crl-relay-rpc-test.ss
 just test-file t/library/evidence-assessment/evidence-chain-frontier-test.ss
 just test-file t/library/evidence-assessment/hypothesis-branch-matrix-test.ss
 just test-file t/library/evidence-assessment/hypothesis-journal-projection-test.ss
@@ -211,6 +213,7 @@ just test-file t/library/evidence-assessment/hypothesis-audit-certificate-test.s
 just test-file t/library/evidence-assessment/hypothesis-audit-crl-test.ss
 just test-file t/library/evidence-assessment/hypothesis-audit-crl-chain-test.ss
 just test-file t/library/evidence-assessment/hypothesis-audit-crl-checkpoint-test.ss
+just test-file t/library/evidence-assessment/hypothesis-audit-crl-relay-test.ss
 
 # 4. Python zero-ctypes end-to-end warm/cold Org-Context host suite
 packages/python-runtime/.venv/bin/pytest -o addopts="" packages/python-runtime/tests/unit/test_org_context_host.py

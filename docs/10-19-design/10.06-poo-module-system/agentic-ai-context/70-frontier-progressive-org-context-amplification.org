@@ -282,7 +282,7 @@ history.
 Every claim in this specification is verified Fail-Closed by automated checks:
 
 1. *Lean 4 Proof & Axiom Audit*: =just check-context-governance-lake=
-   (must report 0 =sorry= and 0 custom axioms across all 53 namespaces).
+   (must report 0 =sorry= and 0 custom axioms across all 54 namespaces).
 2. *Org & Scheme Modularity + Contract Hygiene*:
    =just ci-contracts=, =just check-module-architecture=, and
    =just org-context-audit-docs=.

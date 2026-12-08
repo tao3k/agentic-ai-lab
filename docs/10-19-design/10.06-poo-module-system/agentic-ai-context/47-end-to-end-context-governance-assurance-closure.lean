@@ -53,6 +53,7 @@ import «89-portable-audit-quorum-certificate-and-federated-verification-soundne
 import «90-audit-certificate-crl-key-epoch-and-offline-revocation-soundness»
 import «91-signed-crl-snapshot-chain-and-freshness-monotonicity-soundness»
 import «92-crl-checkpoint-anchoring-and-bounded-window-compaction-soundness»
+import «93-chained-checkpoint-relay-and-crl-issuer-key-epoch-soundness»
 
 /-!
 Slice 47 — Master Imported Lean DAG (`40..46, 48..53 -> 47`) & Quotient Bridge:
@@ -2432,6 +2433,291 @@ theorem slice92_crl_checkpoint_anchoring_and_bounded_window_compaction_closure
     ⟨hWin, hSt, hV, _, _, _, _, _, hFSt, _, hOSt, _, hLSt, _, hUSt, _, hPSt, hPV, hPF,
      hRNA, _, _, _, _, hRWal, hPNA, _, _, _, _, hPWal⟩
   exact ⟨hWin, hSt, hV, hFSt, hOSt, hLSt, hUSt, hPSt, hPV, hPF,
+         hRNA, hRWal, hPNA, hPWal, assurance_carries_zero_authority⟩
+
+/-- Capstone Slice 93 closure: multi-epoch chained checkpoint relay and
+    CRL-issuer key-rotation epoch fence compose cleanly with Capstone 47's
+    zero-authority invariant. -/
+theorem slice93_chained_checkpoint_relay_and_crl_issuer_key_epoch_closure
+    {HId EId QId BId Obs SId0 MId RId AId RevId0 SId AttId AudId CId WId RevId
+      SnapId CpId RelayId IssAttId IssId DId : Type}
+    [DecidableEq HId] [DecidableEq EId] [DecidableEq BId] [DecidableEq Obs]
+    [DecidableEq SId0] [DecidableEq AudId] [DecidableEq CId] [DecidableEq WId]
+    [DecidableEq RevId] [DecidableEq IssId] [DecidableEq DId]
+    (digestOf : TicketRevocationExpiryAndAuditArchiveClosure.InvestigationAuditArchiveBundle HId EId QId BId DId → DId)
+    (sealDigestOf : Option DId → AuditArchiveOfflineVerificationAndCustodyDiff.ClaimedAuditArchiveSurface DId → DId)
+    (certDigestOf :
+      WId → DId → String → Nat →
+      List (ChainedAuditArchiveSealAndAuditorQuorum.AuditArchiveSealEntry SId DId) →
+      List (ChainedAuditArchiveSealAndAuditorQuorum.IndependentAuditorAttestation AttId AudId DId) → DId)
+    (crlDigestOf :
+      Option DId → Nat → Nat →
+      AuditCertificateCrlKeyEpochAndOfflineRevocation.AuditRevocationPolicyBundle RevId CId AudId DId → DId)
+    (checkpointDigestOf :
+      Nat → DId → Nat →
+      AuditCertificateCrlKeyEpochAndOfflineRevocation.AuditRevocationPolicyBundle RevId CId AudId DId → DId)
+    (relayDigestOf : DId → DId → Nat → DId)
+    (basePacket : ConsumerLocalImportedAttestationAndTurnPacket.TwoZoneTurnPacket)
+    (renderZone2 : List (TwoZoneHypothesisTurnPacketAndL3Escalation.Zone2HypothesisCard HId EId QId) →
+      List (JournalProjectedHypothesisClosureAndDiscriminator.ReadDiscriminatorCandidate BId) → String)
+    (baseWalSnapshot : TransitiveBitemporalCascadeAndCounterfactualFork.WorkspaceTemporalSnapshot)
+    (forkName : String)
+    (envelopeDigest : DId)
+    (verdictStatus : ConvergedHandoverEnvelopeAndApprovalBoundary.ExternalHandoffStatus)
+    (ticketDigest : Option DId)
+    (approvalTime expiresAt auditTime : Nat)
+    (revocations0 : List (TicketRevocationExpiryAndAuditArchiveClosure.TicketRevocationLedgerEntry RevId0 DId))
+    (redemptions : List (HandoffTicketRedemptionAndPostExecutionVerification.RedemptionLedgerEntry RId AId HId BId DId))
+    (sealOf : EId → JournalProjectedHypothesisClosureAndDiscriminator.EvidenceSeal EId SId0)
+    (queryVerify : JournalProjectedHypothesisClosureAndDiscriminator.BitemporalCoord)
+    (mutsVerify : List (JournalProjectedHypothesisClosureAndDiscriminator.JournalMutation SId0 MId))
+    (nodes : List (CompetingHypothesesBranchMatrixAndLineage.EvidenceNode EId))
+    (fuel : Nat)
+    (claimsExhaustive : Bool)
+    (costOf pairCountOf : BId → Nat)
+    (drillDownIdsVerify : List HId)
+    (branches : List (CompetingHypothesesBranchMatrixAndLineage.BoundedBranchProposal BId HId EId Obs))
+    (hypotheses : List (CompetingHypothesesBranchMatrixAndLineage.CompetingHypothesis HId EId QId))
+    (redemption : HandoffTicketRedemptionAndPostExecutionVerification.TicketRedemptionResult RId AId HId BId DId)
+    (verificationTime : Nat)
+    (hasUnresolvedPostConflict : Bool)
+    (sealId : SId) (sealedAt : Nat) (targetClockDomain : String)
+    (attId1 attId2 : AttId) (aud1 aud2 : AudId) (signedAt1 signedAt2 : Nat)
+    (certId1 certId2 : CId) (ws1 ws2 : WId) (exportedAt : Nat)
+    (forgedCertDigest : DId)
+    (policyId : String) (evaluationTime : Nat)
+    (validFrom1 validUntil1 validFrom2 validUntil2 : Nat)
+    (spoofRevId signedRevId : RevId) (revokedAt : Nat)
+    (snapId0 snapId1 snapId2 : SnapId) (cpId0 cpId1 : CpId) (relayId1 : RelayId)
+    (pub0 pub1 pub2 verifierNow maxCrlAge : Nat)
+    (anchorAttId1 anchorAttId2 relayAttId1 relayAttId2 headAttId1 headAttId2 : IssAttId)
+    (iss1 iss2 iss3 iss4 : IssId)
+    (ep1From ep1Until ep2From ep2Until : Nat)
+    (anchorSignedAt1 anchorSignedAt2 relaySignedAt1 relaySignedAt2 headSignedAt1 headSignedAt2 outOfWindowSignedAt : Nat)
+    (hDistinctAud : aud1 ≠ aud2)
+    (hDistinctWs : ws1 ≠ ws2)
+    (hDistinctEp1 : iss1 ≠ iss2)
+    (hDistinctEp2 : iss3 ≠ iss4)
+    (hIss3NeIss1 : iss3 ≠ iss1)
+    (hIss3NeIss2 : iss3 ≠ iss2)
+    (hForgedCertNe :
+      let archive := TicketRevocationExpiryAndAuditArchiveClosure.buildInvestigationAuditArchiveBundle
+        basePacket renderZone2 baseWalSnapshot forkName envelopeDigest verdictStatus ticketDigest
+        approvalTime expiresAt auditTime revocations0 redemptions sealOf queryVerify mutsVerify
+        nodes fuel claimsExhaustive costOf pairCountOf drillDownIdsVerify branches hypotheses
+        redemption verificationTime hasUnresolvedPostConflict
+      let surface := AuditArchiveOfflineVerificationAndCustodyDiff.projectArchiveToClaimedSurface digestOf archive
+      let entry : ChainedAuditArchiveSealAndAuditorQuorum.AuditArchiveSealEntry SId DId :=
+        { sealId := sealId, seqIndex := 0, prevSealDigest := none
+          sealDigest := sealDigestOf none surface, surface := surface
+          custodyTransition := none, sealedAt := sealedAt
+          authority := CompetingHypothesesBranchMatrixAndLineage.zeroAuthorityReceipt }
+      let a1 : ChainedAuditArchiveSealAndAuditorQuorum.IndependentAuditorAttestation AttId AudId DId :=
+        { attestationId := attId1, auditorId := aud1, auditorRole := .signedAttestation
+          verifiedSealDigest := entry.sealDigest
+          verifiedArchiveDigest := surface.claimedArchiveDigest
+          verifiedEnvelopeDigest := surface.envelopeDigest
+          clockDomain := targetClockDomain, signedAt := signedAt1 }
+      let a2 : ChainedAuditArchiveSealAndAuditorQuorum.IndependentAuditorAttestation AttId AudId DId :=
+        { attestationId := attId2, auditorId := aud2, auditorRole := .signedAttestation
+          verifiedSealDigest := entry.sealDigest
+          verifiedArchiveDigest := surface.claimedArchiveDigest
+          verifiedEnvelopeDigest := surface.envelopeDigest
+          clockDomain := targetClockDomain, signedAt := signedAt2 }
+      forgedCertDigest ≠
+        certDigestOf ws1 entry.sealDigest targetClockDomain 2 [entry] [a1, a2])
+    (hWin1 : validFrom1 ≤ signedAt1 ∧ signedAt1 ≤ validUntil1)
+    (hWin2 : validFrom2 ≤ signedAt2 ∧ signedAt2 ≤ validUntil2)
+    (hPub01 : pub0 ≤ pub1)
+    (hPub12 : pub1 ≤ pub2)
+    (hPub2Eval : pub2 ≤ evaluationTime)
+    (hNotFuture : pub2 ≤ verifierNow)
+    (hFresh : verifierNow - pub2 ≤ maxCrlAge)
+    (hAnchorTime1 : pub0 ≤ anchorSignedAt1 ∧ ep1From ≤ anchorSignedAt1 ∧ anchorSignedAt1 ≤ ep1Until)
+    (hAnchorTime2 : pub0 ≤ anchorSignedAt2 ∧ ep1From ≤ anchorSignedAt2 ∧ anchorSignedAt2 ≤ ep1Until)
+    (hRelayTime1 : pub1 ≤ relaySignedAt1 ∧ ep2From ≤ relaySignedAt1 ∧ relaySignedAt1 ≤ ep2Until)
+    (hRelayTime2 : pub1 ≤ relaySignedAt2 ∧ ep2From ≤ relaySignedAt2 ∧ relaySignedAt2 ≤ ep2Until)
+    (hHeadTime1 : pub2 ≤ headSignedAt1 ∧ ep2From ≤ headSignedAt1 ∧ headSignedAt1 ≤ ep2Until)
+    (hHeadTime2 : pub2 ≤ headSignedAt2 ∧ ep2From ≤ headSignedAt2 ∧ headSignedAt2 ≤ ep2Until)
+    (hOutOfWin : ep2Until < outOfWindowSignedAt) :
+    let archive := TicketRevocationExpiryAndAuditArchiveClosure.buildInvestigationAuditArchiveBundle
+      basePacket renderZone2 baseWalSnapshot forkName envelopeDigest verdictStatus ticketDigest
+      approvalTime expiresAt auditTime revocations0 redemptions sealOf queryVerify mutsVerify
+      nodes fuel claimsExhaustive costOf pairCountOf drillDownIdsVerify branches hypotheses
+      redemption verificationTime hasUnresolvedPostConflict
+    let surface := AuditArchiveOfflineVerificationAndCustodyDiff.projectArchiveToClaimedSurface digestOf archive
+    let entry : ChainedAuditArchiveSealAndAuditorQuorum.AuditArchiveSealEntry SId DId :=
+      { sealId := sealId, seqIndex := 0, prevSealDigest := none
+        sealDigest := sealDigestOf none surface, surface := surface
+        custodyTransition := none, sealedAt := sealedAt
+        authority := CompetingHypothesesBranchMatrixAndLineage.zeroAuthorityReceipt }
+    let a1 : ChainedAuditArchiveSealAndAuditorQuorum.IndependentAuditorAttestation AttId AudId DId :=
+      { attestationId := attId1, auditorId := aud1, auditorRole := .signedAttestation
+        verifiedSealDigest := entry.sealDigest
+        verifiedArchiveDigest := surface.claimedArchiveDigest
+        verifiedEnvelopeDigest := surface.envelopeDigest
+        clockDomain := targetClockDomain, signedAt := signedAt1 }
+    let a2 : ChainedAuditArchiveSealAndAuditorQuorum.IndependentAuditorAttestation AttId AudId DId :=
+      { attestationId := attId2, auditorId := aud2, auditorRole := .signedAttestation
+        verifiedSealDigest := entry.sealDigest
+        verifiedArchiveDigest := surface.claimedArchiveDigest
+        verifiedEnvelopeDigest := surface.envelopeDigest
+        clockDomain := targetClockDomain, signedAt := signedAt2 }
+    let cert1 := PortableAuditQuorumCertificateAndFederatedVerification.exportAuditQuorumCertificate
+      sealDigestOf certDigestOf certId1 ws1 entry.sealDigest targetClockDomain 2
+      [entry] [a1, a2] exportedAt
+    let cert2 := PortableAuditQuorumCertificateAndFederatedVerification.exportAuditQuorumCertificate
+      sealDigestOf certDigestOf certId2 ws2 entry.sealDigest targetClockDomain 2
+      [entry] [a1, a2] exportedAt
+    let k1 : AuditCertificateCrlKeyEpochAndOfflineRevocation.AuditorKeyEpochEntry AudId :=
+      { auditorId := aud1, keyEpoch := 1, status := .active
+        validFrom := validFrom1, validUntil := validUntil1 }
+    let k2 : AuditCertificateCrlKeyEpochAndOfflineRevocation.AuditorKeyEpochEntry AudId :=
+      { auditorId := aud2, keyEpoch := 1, status := .rotatedOut
+        validFrom := validFrom2, validUntil := validUntil2 }
+    let spoofRev : AuditCertificateCrlKeyEpochAndOfflineRevocation.CertificateRevocationEntry RevId CId DId :=
+      { revocationId := spoofRevId, revokerRole := .modelProposal
+        targetCertificateId := certId1
+        targetCertificateDigest := cert1.claimedCertificateDigest
+        revokedAt := revokedAt }
+    let signedRev : AuditCertificateCrlKeyEpochAndOfflineRevocation.CertificateRevocationEntry RevId CId DId :=
+      { revocationId := signedRevId, revokerRole := .signedAttestation
+        targetCertificateId := certId1
+        targetCertificateDigest := cert1.claimedCertificateDigest
+        revokedAt := revokedAt }
+    let cleanPolicy : AuditCertificateCrlKeyEpochAndOfflineRevocation.AuditRevocationPolicyBundle RevId CId AudId DId :=
+      { policyId := policyId, policyClockDomain := targetClockDomain
+        evaluationTime := evaluationTime, keyEpochs := [k1, k2], revocations := [spoofRev] }
+    let revokedPolicy : AuditCertificateCrlKeyEpochAndOfflineRevocation.AuditRevocationPolicyBundle RevId CId AudId DId :=
+      { cleanPolicy with revocations := [signedRev] }
+    let s0 : SignedCrlSnapshotChainAndFreshnessMonotonicity.CrlSnapshotEntry SnapId RevId CId AudId DId :=
+      { snapshotId := snapId0, crlSeqIndex := 0, prevSnapshotDigest := none
+        snapshotDigest := crlDigestOf none 0 pub0 cleanPolicy
+        publishedAt := pub0, policy := cleanPolicy }
+    let s1 : SignedCrlSnapshotChainAndFreshnessMonotonicity.CrlSnapshotEntry SnapId RevId CId AudId DId :=
+      { snapshotId := snapId1, crlSeqIndex := 1, prevSnapshotDigest := some s0.snapshotDigest
+        snapshotDigest := crlDigestOf (some s0.snapshotDigest) 1 pub1 cleanPolicy
+        publishedAt := pub1, policy := cleanPolicy }
+    let s2 : SignedCrlSnapshotChainAndFreshnessMonotonicity.CrlSnapshotEntry SnapId RevId CId AudId DId :=
+      { snapshotId := snapId2, crlSeqIndex := 2, prevSnapshotDigest := some s1.snapshotDigest
+        snapshotDigest := crlDigestOf (some s1.snapshotDigest) 2 pub2 cleanPolicy
+        publishedAt := pub2, policy := cleanPolicy }
+    let cp0 := CrlCheckpointAnchoringAndBoundedWindowCompaction.createCrlCheckpointAnchor checkpointDigestOf cpId0 s0
+    let cp1 := CrlCheckpointAnchoringAndBoundedWindowCompaction.createCrlCheckpointAnchor checkpointDigestOf cpId1 s1
+    let sRev0 : SignedCrlSnapshotChainAndFreshnessMonotonicity.CrlSnapshotEntry SnapId RevId CId AudId DId :=
+      { snapshotId := snapId0, crlSeqIndex := 0, prevSnapshotDigest := none
+        snapshotDigest := crlDigestOf none 0 pub0 revokedPolicy
+        publishedAt := pub0, policy := revokedPolicy }
+    let cpRev0 := CrlCheckpointAnchoringAndBoundedWindowCompaction.createCrlCheckpointAnchor checkpointDigestOf cpId0 sRev0
+    let issK1 : ChainedCheckpointRelayAndCrlIssuerKeyEpoch.CrlIssuerKeyEpochEntry IssId :=
+      { issuerId := iss1, keyEpoch := 1, status := .rotatedOut, validFrom := ep1From, validUntil := ep1Until }
+    let issK2 : ChainedCheckpointRelayAndCrlIssuerKeyEpoch.CrlIssuerKeyEpochEntry IssId :=
+      { issuerId := iss2, keyEpoch := 1, status := .rotatedOut, validFrom := ep1From, validUntil := ep1Until }
+    let issK3 : ChainedCheckpointRelayAndCrlIssuerKeyEpoch.CrlIssuerKeyEpochEntry IssId :=
+      { issuerId := iss3, keyEpoch := 2, status := .active, validFrom := ep2From, validUntil := ep2Until }
+    let issK4 : ChainedCheckpointRelayAndCrlIssuerKeyEpoch.CrlIssuerKeyEpochEntry IssId :=
+      { issuerId := iss4, keyEpoch := 2, status := .active, validFrom := ep2From, validUntil := ep2Until }
+    let issK3Comp : ChainedCheckpointRelayAndCrlIssuerKeyEpoch.CrlIssuerKeyEpochEntry IssId :=
+      { issK3 with status := .compromisedRevoked }
+    let keyEpochsOk := [issK1, issK2, issK3, issK4]
+    let keyEpochsComp := [issK1, issK2, issK3Comp, issK4]
+    let anchorAtt1 : SignedCrlSnapshotChainAndFreshnessMonotonicity.CrlIssuerAttestation IssAttId IssId DId :=
+      { attestationId := anchorAttId1, issuerId := iss1, issuerRole := .signedAttestation
+        signedSnapshotDigest := cp0.checkpointDigest, clockDomain := targetClockDomain
+        signedAt := anchorSignedAt1 }
+    let anchorAtt2 : SignedCrlSnapshotChainAndFreshnessMonotonicity.CrlIssuerAttestation IssAttId IssId DId :=
+      { attestationId := anchorAttId2, issuerId := iss2, issuerRole := .signedAttestation
+        signedSnapshotDigest := cp0.checkpointDigest, clockDomain := targetClockDomain
+        signedAt := anchorSignedAt2 }
+    let relayDigest1 := relayDigestOf cp0.checkpointDigest cp1.checkpointDigest cp1.anchorSeqIndex
+    let relayAtt1 : SignedCrlSnapshotChainAndFreshnessMonotonicity.CrlIssuerAttestation IssAttId IssId DId :=
+      { attestationId := relayAttId1, issuerId := iss3, issuerRole := .signedAttestation
+        signedSnapshotDigest := relayDigest1, clockDomain := targetClockDomain
+        signedAt := relaySignedAt1 }
+    let relayAtt2 : SignedCrlSnapshotChainAndFreshnessMonotonicity.CrlIssuerAttestation IssAttId IssId DId :=
+      { attestationId := relayAttId2, issuerId := iss4, issuerRole := .signedAttestation
+        signedSnapshotDigest := relayDigest1, clockDomain := targetClockDomain
+        signedAt := relaySignedAt2 }
+    let relayAttOutOfWin : SignedCrlSnapshotChainAndFreshnessMonotonicity.CrlIssuerAttestation IssAttId IssId DId :=
+      { relayAtt1 with signedAt := outOfWindowSignedAt }
+    let link1 := ChainedCheckpointRelayAndCrlIssuerKeyEpoch.createCrlCheckpointRelayLink relayDigestOf relayId1 cp0 cp1 [relayAtt1, relayAtt2]
+    let linkOutOfWin := ChainedCheckpointRelayAndCrlIssuerKeyEpoch.createCrlCheckpointRelayLink relayDigestOf relayId1 cp0 cp1 [relayAttOutOfWin, relayAtt2]
+    let linkUnrev := ChainedCheckpointRelayAndCrlIssuerKeyEpoch.createCrlCheckpointRelayLink relayDigestOf relayId1 cpRev0 cp1 [relayAtt1, relayAtt2]
+    let headAtt1 : SignedCrlSnapshotChainAndFreshnessMonotonicity.CrlIssuerAttestation IssAttId IssId DId :=
+      { attestationId := headAttId1, issuerId := iss3, issuerRole := .signedAttestation
+        signedSnapshotDigest := s2.snapshotDigest, clockDomain := targetClockDomain
+        signedAt := headSignedAt1 }
+    let headAtt2 : SignedCrlSnapshotChainAndFreshnessMonotonicity.CrlIssuerAttestation IssAttId IssId DId :=
+      { attestationId := headAttId2, issuerId := iss4, issuerRole := .signedAttestation
+        signedSnapshotDigest := s2.snapshotDigest, clockDomain := targetClockDomain
+        signedAt := headSignedAt2 }
+    let fpFresh : SignedCrlSnapshotChainAndFreshnessMonotonicity.CrlFreshnessPolicy :=
+      { targetClockDomain := targetClockDomain, verifierNow := verifierNow
+        maxCrlAge := maxCrlAge, minCrlSeqIndex := 2, requiredIssuerQuorum := 2 }
+    let cpPolOk : CrlCheckpointAnchoringAndBoundedWindowCompaction.CrlCompactionPolicy :=
+      { freshness := fpFresh, requiredCheckpointQuorum := 2, maxSuffixWindowLength := 1 }
+    let rpOk : ChainedCheckpointRelayAndCrlIssuerKeyEpoch.CrlRelayPolicy :=
+      { compaction := cpPolOk, requiredRelayQuorum := 2, maxRelayHops := 1 }
+    let rpTightHops : ChainedCheckpointRelayAndCrlIssuerKeyEpoch.CrlRelayPolicy :=
+      { rpOk with maxRelayHops := 0 }
+    let repOk := ChainedCheckpointRelayAndCrlIssuerKeyEpoch.verifyAuditCertificateWithCheckpointRelay
+      sealDigestOf certDigestOf crlDigestOf checkpointDigestOf relayDigestOf
+      rpOk keyEpochsOk cp0 [anchorAtt1, anchorAtt2] [link1] [s2] [headAtt1, headAtt2] cert1
+    let repCompIss := ChainedCheckpointRelayAndCrlIssuerKeyEpoch.verifyAuditCertificateWithCheckpointRelay
+      sealDigestOf certDigestOf crlDigestOf checkpointDigestOf relayDigestOf
+      rpOk keyEpochsComp cp0 [anchorAtt1, anchorAtt2] [link1] [s2] [headAtt1, headAtt2] cert1
+    let repOutOfWin := ChainedCheckpointRelayAndCrlIssuerKeyEpoch.verifyAuditCertificateWithCheckpointRelay
+      sealDigestOf certDigestOf crlDigestOf checkpointDigestOf relayDigestOf
+      rpOk keyEpochsOk cp0 [anchorAtt1, anchorAtt2] [linkOutOfWin] [s2] [headAtt1, headAtt2] cert1
+    let repOverHops := ChainedCheckpointRelayAndCrlIssuerKeyEpoch.verifyAuditCertificateWithCheckpointRelay
+      sealDigestOf certDigestOf crlDigestOf checkpointDigestOf relayDigestOf
+      rpTightHops keyEpochsOk cp0 [anchorAtt1, anchorAtt2] [link1] [s2] [headAtt1, headAtt2] cert1
+    let repUnrev := ChainedCheckpointRelayAndCrlIssuerKeyEpoch.verifyAuditCertificateWithCheckpointRelay
+      sealDigestOf certDigestOf crlDigestOf checkpointDigestOf relayDigestOf
+      rpOk keyEpochsOk cpRev0 [anchorAtt1, anchorAtt2] [linkUnrev] [s2] [headAtt1, headAtt2] cert1
+    let portOk := ChainedCheckpointRelayAndCrlIssuerKeyEpoch.evaluateFederatedPortfolioWithCheckpointRelay
+      sealDigestOf certDigestOf crlDigestOf checkpointDigestOf relayDigestOf
+      rpOk keyEpochsOk cp0 [anchorAtt1, anchorAtt2] [link1] [s2] [headAtt1, headAtt2] [cert1, cert2]
+    repOk.status = .validRelayFreshUnrevoked ∧
+    repOk.violations = [] ∧
+    repCompIss.status = .rejectedByRelayCrlOrKeyEpoch ∧
+    repOutOfWin.status = .rejectedByRelayCrlOrKeyEpoch ∧
+    repOverHops.status = .rejectedByRelayCrlOrKeyEpoch ∧
+    repUnrev.status = .rejectedByRelayCrlOrKeyEpoch ∧
+    portOk.status = .allCertificatesRelayFreshValidUnrevoked ∧
+    portOk.verifiedUnrevokedCount = 2 ∧
+    portOk.revokedOrInvalidCount = 0 ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative repOk.authority ∧
+    repOk.walMutated = false ∧
+    CompetingHypothesesBranchMatrixAndLineage.NonAuthoritative portOk.authority ∧
+    portOk.walMutated = false ∧
+    (ContextGovernanceBoundary.GovernanceExecutionAuthority → False) := by
+  intro archive surface entry a1 a2 cert1 cert2 k1 k2 spoofRev signedRev
+    cleanPolicy revokedPolicy s0 s1 s2 cp0 cp1 sRev0 cpRev0
+    issK1 issK2 issK3 issK4 issK3Comp keyEpochsOk keyEpochsComp
+    anchorAtt1 anchorAtt2 relayDigest1 relayAtt1 relayAtt2 relayAttOutOfWin
+    link1 linkOutOfWin linkUnrev headAtt1 headAtt2 fpFresh cpPolOk rpOk rpTightHops
+    repOk repCompIss repOutOfWin repOverHops repUnrev portOk
+  rcases ChainedCheckpointRelayAndCrlIssuerKeyEpoch.chained_checkpoint_relay_and_crl_issuer_key_epoch_soundness
+      digestOf sealDigestOf certDigestOf crlDigestOf checkpointDigestOf relayDigestOf
+      basePacket renderZone2 baseWalSnapshot forkName envelopeDigest verdictStatus
+      ticketDigest approvalTime expiresAt auditTime revocations0 redemptions
+      sealOf queryVerify mutsVerify nodes fuel claimsExhaustive costOf pairCountOf
+      drillDownIdsVerify branches hypotheses redemption verificationTime
+      hasUnresolvedPostConflict sealId sealedAt targetClockDomain attId1 attId2 aud1 aud2
+      signedAt1 signedAt2 certId1 certId2 ws1 ws2 exportedAt forgedCertDigest policyId
+      evaluationTime validFrom1 validUntil1 validFrom2 validUntil2 spoofRevId signedRevId
+      revokedAt snapId0 snapId1 snapId2 cpId0 cpId1 relayId1 pub0 pub1 pub2 verifierNow
+      maxCrlAge anchorAttId1 anchorAttId2 relayAttId1 relayAttId2 headAttId1 headAttId2
+      iss1 iss2 iss3 iss4 ep1From ep1Until ep2From ep2Until
+      anchorSignedAt1 anchorSignedAt2 relaySignedAt1 relaySignedAt2 headSignedAt1 headSignedAt2
+      outOfWindowSignedAt
+      hDistinctAud hDistinctWs hDistinctEp1 hDistinctEp2 hIss3NeIss1 hIss3NeIss2
+      hForgedCertNe hWin1 hWin2 hPub01 hPub12 hPub2Eval hNotFuture hFresh
+      hAnchorTime1 hAnchorTime2 hRelayTime1 hRelayTime2 hHeadTime1 hHeadTime2 hOutOfWin with
+    ⟨hSt, hV, _, _, _, _, _, hCSt, _, hOSt, _, hHSt, _, hUSt, _, hPSt, hPV, hPF,
+     hRNA, _, _, _, _, hRWal, hPNA, _, _, _, _, hPWal⟩
+  exact ⟨hSt, hV, hCSt, hOSt, hHSt, hUSt, hPSt, hPV, hPF,
          hRNA, hRWal, hPNA, hPWal, assurance_carries_zero_authority⟩
 
 end EndToEndContextGovernanceClosure
