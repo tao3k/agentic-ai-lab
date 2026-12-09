@@ -1,0 +1,195 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: design-spec
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+title: Scenario Configuration of Existing Funflow Profiles and Runtime Check Authoring
+#+date: [2026-10-15]
+#+PROPERTY: STATUS draft
+#+PROPERTY: STATUS_NOTE local-publication-and-declarations-implemented-loader-proposed
+
+* Current implementation boundary (2026-10-15)
+
+The subsequent [[file:164-funflow-public-configuration-contract-design.org][public-configuration redesign]] is the current proposed authority
+for attribute disclosure, schema/default separation, typo rejection and dynamic
+Check selection. It retains this document's runtime object/receiver foundation
+but does not claim those domain adaptations are already implemented.
+
+After the [[file:164-module-interface-comparison.org][upstream/downstream comparison]], [[file:164-funflow-local-publication.org][local runtime publication]] is now
+implemented in modules/funflow/runtime-scope.ss and profiles/gerbil-scheme.ss.
+FunflowModule., the default Funflow value and all Check/Pipeline defaults are
+real local exports. The actual factory takes a prototype-only view with the same
+source/prototypes, not the aggregate published Funflow scope; that breaks the
+self-Profile dependency path without a Loader. Complete executed source is in
+the local publication document. No new source authentication is implied.
+
+The owner-publication/Contract bridge sections below remain the broader future
+Loader design. Their FunflowOwners/module-owner-export/contracts getter is not
+the implemented local scope. The domain CICDScenario/Contract publication remains
+proposed; the local runnable example uses a plain runtime root instead of that
+unpublished domain parent. Runtime path and bounded scope declarations are live.
+
+* Purpose before syntax: real origin, runtime scope, natural laziness
+
+The stable design is an admitted runtime Module scope, not the spelling
+use-module. Its purpose is to resolve maintained/upstream/user contributions,
+make their actual origins distinguishable, expose runtime configured Profiles and
+prototypes, and connect to one Loader/admission path. Do not make upstream
+objects or user composition less expressive merely to preserve an existing
+macro's parsing shape. The bounded as form below is implemented over an existing
+runtime scope, not a second runtime object model or a requirement to abandon runtime
+functions/let/POO operations.
+
+Origin is a resolved source/owner/revision relationship. Maintained defaults and
+user overrides can coexist in one effective value; record both the source of
+the base and the contribution that changed it. A local alias ff is not proof of
+upstream ownership. User-supplied names/labels cannot manufacture source evidence.
+Built-in, upstream and user-owned sources all use the same admitted protocol.
+
+Natural laziness is the default requirement, not an opt-in defer flag. Creating
+a binding must not load its full implementation or enumerate/instantiate every
+Profile. Nor may a nominal lazy wrapper simply move a monolithic initialization
+bill to the first field access. Source/interface/prototype granularity and
+bounded dependency demand must be designed in the owners, not just the syntax.
+
+* Shared object abstraction and ownership of Check composition
+
+Maintained local Agentic AI Lab Modules, third-party Modules and User Interface
+Modules use the same authoring abstraction: admitted runtime Module scopes,
+POO Profile/Check/Pipeline objects, prototype inheritance and effective slot
+refinement. Upstream owners create and publish defaults through that scope;
+downstream users inherit and refine them through target paths. There is no
+separate user-side extraction/assembly model or required list DSL for the same
+configuration. Common object semantics do not erase distinct Profile/Module
+Contracts, source ownership, capabilities or runtime authority.
+
+The Pipeline object owns the selected Check list. Its checks slot computes the
+ordered list from the effective Profile receiver, using that Profile's build,
+test and package slots. This relationship is part of the runtime object layer,
+not a post-configuration repair or a user step that copies parent Check values.
+The list representation exists to serve current consumers; it is a projection
+of effective objects, not a second configuration source of truth.
+
+| Layer | Responsibility | Ordinary user requirement |
+|-------+----------------+---------------------------|
+| upstream Module/Profile owner | publish admitted prototypes/default objects and the receiver-aware Pipeline relationship | use the common module scope when authoring reusable defaults |
+| downstream Scenario | bind a Module once if needed, inherit existing values and refine target paths | specify desired attributes of build/test/package/Pipeline |
+| Pipeline object | calculate checks from its effective enclosing Profile and retain runtime receiver-local cache behavior | no manual extraction, concatenation, reinsertion or cache refresh |
+| internal selected-plan adapter | select the final Scenario's effective Pipeline, admit it and consume its checks projection | no separate config collector or user assembly procedure |
+| validation probe | hold parent/child Pipeline/list references and inspect values/identity/counters | test-only local variables, not a public configuration protocol |
+
+In particular, (def child-checks (.get child-pipeline checks)) in the runtime
+probe records an observation so assertions can compare cache identity. It is
+not a declaration that every user must write, not another Module API and not
+the mechanism that makes inheritance current. The Pipeline's runtime computed
+slot already supplies that mechanism. Reading/inspecting checks remains allowed;
+requiring a user to assemble it just to apply an ordinary path refinement does
+not satisfy this design.
+
+Do not add a second automatic checks getter or synchronization layer on top of
+this relationship. The new Module/scope/Loader adapters must preserve it as they
+connect publication, source admission and final-plan consumption. Runtime
+receiver/cache semantics have isolated execution evidence below; the common
+Concrete Module publication and authenticated source integration still require implementation
+and their own admission/validation. The path-syntax adapter is now implemented
+separately in Core, as documented below.
+
+* Upstream dispatch and MOP ownership under the project Coding Style
+
+The common abstraction above must be backed by the actual dispatch laws in
+[[file:44-current-project-programming-style/02-poo-dispatch-and-extension.org][Style 02 POO Dispatch And Extension]] and
+[[file:44-current-project-programming-style/03-functional-kernel-and-runtime-projection.org][Style 03 Functional Kernel And Runtime Projection]]. Concise downstream paths
+are only the presentation layer. The upstream owner must maintain prototype
+behavior, effective-slot computation, Contracts and extensible boundary methods;
+these must not be replaced by a user-side sequence of Check extractions, list
+assembly and adapter calls. Check remains a real domain object, but user code
+need not manipulate its implementation identity or test variables to configure it.
+
+| Behavior | Upstream abstraction and owner | Downstream surface |
+|----------+--------------------------------+--------------------|
+| effective Profile -> Pipeline -> checks | runtime receiver-bound computed slots, with slot .defgeneric when one receiver family needs replaceable behavior | refine existing business slots by path; no list assembly |
+| Check/Profile/Pipeline boundary shape | define-type, responsibilities and obligations against effective POO objects, integrated with existing admission | inherit valid defaults; diagnostics for invalid changes |
+| pure dependency checking and list/plan projection | named pure functions consuming admitted final objects | no manual adapter choreography |
+| authoring admission executor x source-role kind | existing CLOS generic/method bundles, not a symbol-based role switch | same runtime authoring abstraction for maintained and User Interface sources |
+| source resolver/provider x publication-kind Contract | proposed upstream CLOS crossing where resolver kinds and prototype/Profile publication families are independently extensible | one module scope; no provider-name switch or owner import plumbing |
+| runtime/plan consumer x domain object kind | upstream CLOS crossing where consumers and domain kinds independently grow; lower to existing explicit handoff | configuration only; no direct provider execution |
+
+For each new multiple-dispatch crossing, name both independent axes, concrete
+specializers and method-bundle owner before implementation. The proposed
+source/publication crossing has resolver-provider families owned by the source
+adapter and publication-kind families owned by Module publications; its method
+bundles belong to their integration owner. Default unsupported crossings fail
+closed. Use poo-clos-prototype-specializer for POO prototypes and
+poo-clos-class-specializer only for real ClosClass values. Method registration
+must use admitted bundles at the existing composition boundary, preserve canonical
+prototype identity, and must not create an eager global collection of every
+Module's methods or evaluate all Profiles during expansion.
+
+Do not introduce multiple dispatch merely because a getter is nested or a list
+has three elements. Pipeline checks has one effective Profile receiver and needs
+no new CLOS layer to satisfy this example. Runtime slot computation already has
+the executed cache evidence; generic dispatch is for actual independently
+extensible boundary axes. Existing Loader backend callbacks need not all be
+replaced to comply with this design. module-owner-export is the internal adapter
+boundary: it should use an admitted provider/publication crossing when that
+crossing exists, while source bookkeeping and pure projection retain their
+existing owners, not a central case on provider names or a second interpreter.
+
+The current [[file:../authoring/admission.ss][source-analysis owner]] defines
+ModuleAuthoringAnalysisProtocol/Generic, specializes ModuleAuthoringExecutor.
+and ModuleSourceRole./ConfigSourceRole., and composes ModuleAuthoringCoreMethods
+with .defmethod-bundle. Its typed diagnostic lists are checked per datum;
+public admission constructs the final POO result. This is an existing structural reference, not proof that
+Funflow's proposed source/publication or consumer crossings are implemented.
+[[file:../../poo-clos/interface.ss][Core's POO CLOS/MOP facade]] supplies the extension vocabulary; its
+existence is not a reason to add new Class/metaclass abstractions for a simple
+Profile. MOP-backed classification/admission and runtime effective slots carry
+object semantics; no parallel record/list model is exposed to user modules.
+
+Upstream Maintained and User Interface module owners may publish reusable
+objects through the same scope/Contract protocol. Only owners extending core
+mechanisms need to maintain the relevant slot generics or boundary method
+bundles. Ordinary downstream configuration remains the four path refinements
+shown below, with no child-checks variables, dispatch frames, MOP metadata or
+method-table management. These proposed integrations remain design-only; the
+runtime 32-assertion probe did not test a new CLOS method bundle or Loader adapter.
+
+* Decision: one Module binding, refine its existing Profiles
+
+Gerbil and Rust are published runtime configuration Profiles of the same Funflow
+Module. The user binds that Module once, then refines both inherited Profiles
+under funflow.profiles. A different Module, GitHub Actions, has its own binding.
+Do not make downstream users redeclare Gerbil/Rust Check objects, separate
+per-language module-binding wrappers or default-and-computed source slots.
+Scenario is the user configuration root. No imports/compose slot, public Case,
+config wrapper or mandatory repeated task construction is introduced.
+
+The Scenario's .def layer remains public. Runtime multi-parent inheritance stays
+available for intentionally reused independent configuration contributions, but
+is not a prerequisite for using multiple Profiles already provided by one Module.
+No user source-comment/role annotation is added; visible use-module binding and
+real owner provenance supply the source relationship.
+
+* Upstream publication boundary, without manual user imports
+
+The maintained Module owns the Check prototype and is designed to publish complete
+Gerbil/Rust default objects with their contracts. It publishes them through the runtime module scope:
+profiles exposes configuration values; prototypes.check exposes the admitted
+parent object for deliberate new Check authoring. Ordinary users do not repeat
+raw Check construction to use existing defaults, nor import/rename a separate
+funflow-check identifier after binding the Module.
+
+Only module-system/bootstrap implementation needs Gerbil import internally;
+Profile authors use the same bounded module scope as Scenario authors. This language mechanism
+is not the user configuration model, and a bounded source-scope adapter must not
+load all exports or inject naked lexical symbols. The user sees runtime values
+from the actual admitted module binding. Detailed old constructor/import payloads
+are in [[file:164-funflow-cicd-legacy-source-reference.org][the separate historical/owner reference]], not this current user recipe.
+
+
+* Modularized Companion Parts
+
+- [[file:164-funflow-cicd-user-authoring-design-defaults.org][Funflow CI/CD User Authoring — Complete Upstream Defaults and Migration]]
+- [[file:164-funflow-cicd-user-authoring-design-runtime.org][Funflow CI/CD User Authoring — Companion Runtime, Scope Protocol, and Laziness]]

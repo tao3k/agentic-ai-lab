@@ -1,0 +1,12 @@
+{
+  "layer_id": "clean-delivery/delivery",
+  "role": "document",
+  "source_path": "./delivery.org",
+  "extends": [
+    {
+      "layer_id": "clean-delivery/template-contract",
+      "role": "policy",
+      "source_path": "./template-contract.org"
+    }
+  ]
+}

@@ -1,0 +1,393 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: reference
+:STATUS: active
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Funflow CI/CD User Authoring — Companion Runtime, Scope Protocol, and Laziness
+#+LANGUAGE: en
+
+Parent document: [[file:164-funflow-cicd-user-authoring-design.org][164-funflow-cicd-user-authoring-design.org]].
+
+* Companion Gerbil/Rust configuration with one genuinely new Check
+
+The preceding section is the complete build/test/package/Pipeline migration.
+This separate multi-language/new-object example assumes the maintained
+CICDScenario selects Gerbil and Rust as its
+participating Funflow contributions and owns the GitHub Actions plan connection.
+The Module's full available catalog is not implicitly the selected set. Selecting
+another Profile is a Scenario composition decision, not inferred from touching
+an attribute or enumerating all published Profiles. This association and domain
+Contracts remain proposed; arbitrary names are not generic fixed Project slots.
+
+#+begin_src scheme
+(.def (ProjectCI @ CICDScenario)
+  funflow:
+  (use-module Funflow as ff
+    (.+ ff
+        {profiles.gerbil-scheme: =>.+
+         {build: =>.+
+          {cache-intents: '(project-gerbil-cache)}
+
+          smoke:
+          (.o (:: @ (.get ff prototypes check))
+            command-vector: '("gerbil" "env" "./smoke-tests.ss")
+            artifact-outputs: '(smoke-receipt)
+            dependency-refs: '(build))}
+
+         profiles.rust.build: =>.+
+         {command-vector: '("cargo" "build" "--release")}}))
+
+  github-action:
+  (use-module github-action as gha
+    (.+ gha {workflow-name: "Project CI"})))
+#+end_src
+
+The no-selection use-module form, module alias bindings, default configured
+Module view, lazy catalog-to-Profile values and GitHub Actions properties are
+proposed, not current exports. Runtime .def/.+/brace/=>.+ supply the lowering target; the dotted paths
+shown here use the implemented Core authoring binding; the module scope remains proposed.
+This is a complete minimal two-build/multi-Module configuration with one new
+smoke Check. It does not claim production test/package/release tasks are already
+defined by the example.
+
+If CICDScenario already binds the desired Modules/configuration, omit rebinding
+and directly refine those inherited values:
+
+#+begin_src scheme
+(.def (ReleaseCI @ ProjectCI)
+  funflow.profiles.rust.build: =>.+
+  {artifact-outputs: '(release-build-log)})
+#+end_src
+
+This is a derived Scenario, not an extra required assembly step. Its root and
+all intermediate objects retain the runtime default ancestry; upstream defaults
+are not mutated. Shared Module data and local Scenario occurrences must remain
+distinct in owner evidence. Explicit rebinding is not a promise to preserve a
+previous Module instance's custom configuration: use inherited =>.+ when that
+configuration must be kept.
+
+* Scenario declaration projects to runtime objects, not the old collector
+
+The existing .def already preserves syntax context through .def/ctx and
+.o/ctx. Use it as the Scenario declaration foundation. The upstream Scenario
+Contract supplies/associates the applicable shared prototype, selected Profile
+rules and module responsibilities; the adapter validates that relationship.
+It must not lower the user Scenario into a public Case definition or replay the
+old agentic-ai-lab-funflow-configs collector to discover its declarations.
+
+The bounded use-module body is a necessary lexical/hygienic projection onto an
+ordinary let and POO expressions, not a new configuration interpreter.
+Do not introduce define-scenarios merely to rename .def. If future Scenario
+syntax is required for a genuine phase/contract need, it must undergo the same
+bounded macro review and lower to the same runtime object model. Runtime .def's
+existence does not by itself implement the proposed typed Scenario association.
+Existing internal runtime Case/Session values may remain later plan/runtime
+projections, never a required user construction alongside Scenario.
+
+* Bounded alias scope and hygienic lowering
+
+Implemented in [[file:../../profile-composition/selection-syntax.ss][Core selection-syntax]], with shared syntax inspection in
+[[file:../../profile-composition/scope-declaration.ss][scope-declaration]] and the [[file:../../profile-composition/README.org][bounded-scope reference]]. One compound Scheme
+expression distinguishes this branch from identifier-only Profile selections.
+The source is an existing lexical runtime scope, not a registry symbol. An
+upstream library can expose that value as Funflow while the Scenario slot is
+funflow. The name distinction avoids POO's normal lexical slot shadowing.
+Standalone =use-module funflow as ff (expression ...)= remains valid when there
+is no conflicting slot binding.
+
+#+begin_src scheme
+(.def (ProjectCI @ CICDScenario)
+  funflow:
+  (use-module Funflow as ff
+    (.o (:: @ ff))))
+#+end_src
+
+The implemented bounded expression expands to:
+
+#+begin_src scheme
+(let ((ff (yuanxu-module-scope Funflow)))
+  (.o (:: @ ff)))
+#+end_src
+
+The helper checks object? and returns the exact object. Neither source nor
+prototype/Profile slots are read. Source and body are evaluated once, alias
+scope is bounded to the body/captured closures, and outer aliases survive.
+The original body syntax and helper bindings are preserved hygienically.
+Runtime .+ still requires two arguments; the former unary (.+ ff) examples were
+invalid and are corrected to runtime prototype derivation above.
+
+The source slot on derived objects retains the original handle by runtime
+inheritance, absent an explicit override. This is preservation, not source
+authentication. The macro does not manufacture evidence or claim result-specific
+Contract admission. A Profile result and a Module result remain ordinary
+runtime objects, with their actual boundary Contracts still to be integrated.
+
+The path-slot object authoring frame rejects direct same-name source/slot
+initializers with an actionable diagnostic. It does not hoist source references,
+perform implicit registry lookup or redefine Scheme scoping. Arbitrary opaque
+helpers and primitive POO bindings retain runtime scope rules.
+
+Legacy =(use-module Module [as instance] profile-name ...)= still selects named
+exports and returns a Bundle. A bare identifier is not guessed to be an
+expression body. Source discovery/owner resolution, authenticated Funflow scope
+publication, cycle checks and selected-plan admission remain Loader/product work.
+No manual Funflow imports are added to the user surface.
+
+* Module scope protocol, origin and new Check admission
+
+| Scope member / context | Proposed meaning and demand |
+|------------------------+-----------------------------|
+| profiles | runtime default/configuration view; each published Profile can be demanded separately |
+| prototypes.check | actual runtime Check prototype published by this resolved source/owner |
+| source evidence | admitted source/owner/revision/capabilities, independent of alias spelling |
+| occurrence and alias | local identity ff plus placement ProjectCI.funflow, not a global namespace |
+| contribution evidence | selected Profile and user refinement provenance, preserving base ownership |
+
+One ff supplies the .+ base and the parent read for smoke. No extra import/rename
+plumbing is required. Runtime static constructor imports belong to the low-level
+module/bootstrap implementation; normal upstream Profile and downstream
+Scenario authors both use this module-scope protocol.
+
+prototypes.check must resolve to the actual owner's admitted runtime prototype;
+a lookalike object or writable origin label is insufficient. Admission checks
+new Check ancestry against that prototype and then fields/capabilities/context.
+Core runtime ancestry and responsibility mechanisms are foundations; this export
+projection and source-to-prototype evidence protocol are proposed. Different
+source revisions cannot silently share a same-spelled constructor.
+
+smoke-tests.ss is a project-owned illustration, not an asserted existing file.
+The proposed named-task adapter derives its local identity from the smoke slot
+and resolves Profile/durable occurrence context before qualified legacy
+projection. It does not infer identity from Scheme variable spelling or mutate
+a shared proto. The scope owner must provide valid result/runtime defaults;
+today's raw funflow-check does not already make the shortened object valid.
+The selected Profile task Contract enumerates admitted named task entries,
+including smoke, rather than hard-coding build or treating metadata as tasks.
+Its dependency build resolves inside gerbil-scheme; merely exposing a catalog
+never activates all its Profiles.
+
+An isolated current-Gerbil macro probe verified alias-local binding, closure
+capture and preservation of an internal resolver reference despite a caller's
+same-named variable. Pinned POO source/tests establish runtime slot scope and
+nested object capture. This evidence does not test the new use-module grammar,
+its integration with POO expansion, real Module lookup or runtime behavior.
+Those require separate implementation qualification, including same-named Module
+slots, outer aliases, sibling scope non-leakage and deliberate nested shadowing.
+
+* Critically borrowing from Doom without copying its behavior
+
+The [[https://github.com/doomemacs/core/blob/master/docs/getting_started.org][Doom configuration guide]] separates module selection, package declarations,
+configuration and delayed package use. Its use-package! can still load eagerly
+without appropriate triggers; private same-named modules can replace built-ins.
+The [[https://github.com/doomemacs/core/blob/master/lisp/doom.el][core module search-path definition]] records ordered lookup roots. These are
+comparison facts, not our defaults, a shared Scenario object model or proof of
+natural laziness. Reading consulted on 2026-10-15.
+
+Our inference is to keep origin resolution, acquisition, configuration and
+execution separate. Do not copy delay flags users must remember, silent source
+replacement without provenance/admission, or eager package initialization hidden
+inside a convenient wrapper. Default request/scope construction stays light;
+actual dependencies and selected obligations define demand. User-owned overrides
+are supported under an explicit deterministic source policy that records the
+resolved origin and overridden base. No new source category syntax is mandated.
+
+* Existing runtime slot shapes; no default-slot workaround
+
+#+begin_src scheme
+;; Initial source binding.
+(.def BindingExample
+  funflow: (use-module funflow))
+
+;; Refine an existing bound value.
+(.def (RefinementExample @ BindingExample)
+  funflow: =>.+ {profiles: =>.+ {}})
+
+;; Bind and immediately extend with an ordinary runtime expression.
+(.def BindAndExtendExample
+  funflow: (.+ (use-module funflow)
+               (.o profiles: =>.+ (.o))))
+#+end_src
+
+The source expression cannot simply be followed by a stray =>.+ token. That
+operator accepts an overriding object, whose named slots may refine multiple
+Profiles. It is not a new arbitrary-arity Profile composition syntax.
+Runtime ? remains a valid lower-precedence default-value facility, but is not
+needed for this ordinary route and is not a lazy-loading guard. Repeated per-
+language ? bindings and mandatory Profile-to-Scenario inheritance are superseded.
+
+* Contract path, source compatibility and selection
+
+| Responsibility | Required proposed domain admission |
+|----------------+------------------------------------|
+| configured Funflow binding | authentic source, version/capability compatibility, runtime proto and local occurrence |
+| Module.profiles | runtime catalog/selected contribution view; admitted Profile values, not raw unvalidated patches |
+| profiles.gerbil-scheme / profiles.rust | respective contribution Contract and publication provenance |
+| each Profile.build | runtime Check ancestry, valid business fields and permitted Profile/runtime binding |
+| github-action | workflow/runner configuration plus compatible admitted plan consumer |
+| Scenario selection | participating contribution identities, qualified task uniqueness, dependency closure and supported handoff |
+
+Existing [[file:../../types.ss][Core responsibilities]] admit effective candidate slots and then
+obligations. The named domain Contracts/collection admission and Scenario
+selection connection are proposed. Users do not repeat responsibilities or raw
+funflow-check ancestry at every override. Existing ancestry alone does not prove
+source provenance, changed configuration admissibility or runtime support.
+
+Binding one Module once avoids redundant local source requests; it does not
+remove conflict handling when a user intentionally inherits multiple configured
+parents or replaces a Module. Retain and compare selected source requests and
+publication origins, not merely the highest-priority effective metadata slot.
+Reject incompatible source/revision/proto/capability combinations unless an
+explicit admitted replacement policy resolves them. Runtime precedence is not a
+source compatibility check. Source evidence belongs to the existing owner, not
+a user-authored string field. Do not add a second registry, loader or cache.
+
+* Effective values and qualified legacy projection
+
+#+begin_src scheme
+(.get ProjectCI funflow profiles gerbil-scheme build command-vector)
+;; Expected: ("gerbil" "build")
+
+(.get ProjectCI funflow profiles gerbil-scheme build cache-intents)
+;; Expected: (project-gerbil-cache)
+
+(.get ProjectCI funflow profiles rust build command-vector)
+;; Expected: ("cargo" "build" "--release")
+
+(.get ProjectCI funflow profiles gerbil-scheme smoke command-vector)
+;; Expected: ("gerbil" "env" "./smoke-tests.ss")
+
+(.get ProjectCI github-action workflow-name)
+;; Expected: "Project CI"
+
+(.get ReleaseCI funflow profiles rust build artifact-outputs)
+;; Expected: (release-build-log)
+#+end_src
+
+Automatic projection reads the admitted Scenario's effective selected Profiles,
+not the upstream library again. Both local Check names can remain build:
+
+| Runtime path | Scoped identity | Illustrative legacy task name |
+|-------------+-----------------+-------------------------------|
+| funflow.profiles.gerbil-scheme.build | (funflow gerbil-scheme build) | gerbil-scheme/build |
+| funflow.profiles.rust.build | (funflow rust build) | rust/build |
+| funflow.profiles.gerbil-scheme.smoke | (funflow gerbil-scheme smoke) | gerbil-scheme/smoke |
+
+The proposed adapter projects those effective runtime Check objects into a
+legacy list-Pipeline, preserving publication and occurrence evidence. Qualifier
+encoding must be collision-free; arbitrary string concatenation is insufficient.
+Translate dependencies, durable references, compensation references and result/
+evidence lookup consistently, without mutating shared runtime defaults. Resolve
+local dependencies within their selected Profile; ambiguous cross-Profile build
+references must fail. Compensation retains its own admitted owner semantics.
+
+The current [[file:../../../modules/funflow/config-adapter.ss][Check/Pipeline adapter]] expects a list. Delegate to it and existing
+[[file:../../../modules/funflow/config.ss][workflow plan functions]] after the checked projection; do not introduce a new
+scheduler/interpreter. Ordered selection/dependencies come from the admitted
+Scenario/owner, not accidental catalog iteration. The GitHub Actions consumer
+must explicitly turn the admitted qualified plan and effective settings into
+jobs/steps; merely putting two Modules in one object does not wire them together.
+No workflow publishing or CI execution occurs during configuration.
+
+* Natural laziness, phase boundaries and first-demand cost
+
+| Operation | Default demand | Work not implied |
+|-----------+----------------+------------------|
+| expand bounded binding syntax | parse once, preserve syntax/source context, emit runtime let/POO | source IO/loading, installs or runtime registration during expansion |
+| evaluate Scenario module-binding slot | bounded source metadata/request and lightweight runtime scope; evaluate the configuration expression once | whole implementation/catalog initialization |
+| access existing Profile attribute | that runtime value and necessary inherited dependencies | activate all published Profiles or project a whole plan |
+| construct/admit smoke | required prototypes.check owner and selected task context/obligations | unrelated prototypes, other modules or build execution |
+| request selected Scenario plan | all participating qualified tasks and mandatory graph/source/runtime facts | unused catalog entries or unrelated scenarios |
+| explicit Session/handoff | needed admitted implementation/current permissions and receipts | unselected assets |
+
+The syntax has no opt-in defer requirement. Scope creation, interface metadata,
+prototype lookup, domain admission, pure plan projection and runtime execution
+are distinct demands. Use existing [[file:../loader/objects.ss][Loader deferred plans]] behind a valid runtime
+scope object; a raw plan is not automatically a .+ base. POO operators can demand
+parents and construct bounded objects; no guarantee of zero computation is made.
+
+Natural laziness also requires bounded work on first access. A getter must not
+force a monolithic implementation or enumerate the full registry just to return
+one task field. Split precise source/prototype/config owners, reuse stable
+admitted references through existing owner mechanisms, and do required build-
+time indexing/compilation only at explicit preparation boundaries. Never move
+those expensive operations into expansion or scope construction. Do not invent
+a duplicate scheduler/cache, silently auto-install dependencies, or manufacture
+admission evidence to avoid latency.
+
+Static Gerbil imports still load their own dependency closure. Precise owner
+interfaces are necessary for this protocol; a thin scope wrapper around an eager
+import-all module is not compliance. The body is ordinary Scheme: generated
+binding paths and owned configuration are pure by default, while explicitly
+demanded operations or user effects cannot be advertised as magically lazy.
+Mandatory selected admission is allowed to force all required facts and should
+report missing dependencies at the earliest boundary supported by already
+available metadata, rather than hiding an invalid selection until execution.
+
+A delayed bill is not an optimization receipt. Future qualification must measure
+scope creation, first metadata/Profile read, first prototype construction,
+selected admission/plan projection and warm repeat separately, including loaded
+owners, allocations/memory and unrelated-source counts. Compare equal effective
+configuration and evidence under the existing performance policy. Cold/warm
+latency budgets remain to be established; this design makes no numerical speed
+claim. It must show work eliminated or bounded, not merely shifted from startup.
+
+Parent-first forcing must not leave a derived Scenario with stale selected
+values, plans or evidence. Provenance/currentness stays with existing owners.
+Pure lookup, admission and projection do not run a command or Session. No
+user-visible deferred flag or optional loader bypass is needed for correctness.
+
+* Capability status and superseded schemes
+
+Existing: exported funflow-check, bootstrap-owned runtime imports and POO inheritance/
+slot operations, Core responsibility machinery, Loader foundations, runtime Check
+and list-Pipeline adapters, workflow projection functions.
+Implemented bounded scope declaration: one compound body binds an existing
+runtime object unchanged, without Loader/source resolution. Nine local cases
+verify identity, alias hygiene, lazy demand and upstream/downstream usage.
+Implemented path declaration adapter: =:yuanxu/syntax/path-slots=, registered
+in Core build.ss; eleven regression cases pass against the pinned POO source. This
+is separate from the implemented CLOS declaration/protocol/bundle surface.
+Verified runtime subset: the pinned-source parent-first receiver/cache probe
+passed 32 assertions, including further Pipeline refinement and the frozen-list
+negative control. This does not establish installed-package or module integration.
+Proposed: the explicitly defined FunflowModule. source/owner scope and
+module-owner-export bridge;
+source-resolved Gerbil/Rust configuration publication under a configured
+(local Gerbil publication is implemented)
+Funflow profiles view; no-selection configured Module binding and local identity;
+prototypes.check
+publication/owner validation and hygienic source resolution;
+contextual new-task identity completion; selected-Profile Contract/collection
+resolution; qualified projection and source
+conflict evidence; GitHub Actions configuration/plan consumer.
+The actual maintained [[file:../../../modules/funflow/profile-library.ss][FunflowProfileModule]] publication does not yet provide
+this complete shape. Core now supports the bounded body over an existing scope;
+its identifier-only branch still requires export names and returns a Bundle. No claim is made that the example runs against it unchanged.
+
+The current ordinary user-root role restricts .def/.o. Explicitly align admission
+with the authorized runtime Scenario extension route or use the admitted owner
+surface; no source-role policy is changed here.
+
+Superseded as required downstream configuration: per-language Module ? bindings,
+shared Scenario bases solely to supply a Module, repeated Funflow Check parents,
+extra provider Modules around selected Profiles, mandatory per-language .def
+wrappers/multi-inheritance merely to use an existing module catalog, public
+imports/compose entries, old config collector and extra user Case declarations.
+The existing as-selection form still records only instance identity; it does not
+provide the proposed lexical alias. The alias/body grammar and natural-lazy
+scope protocol require review/implementation; sources are not loaded at expansion.
+Runtime multi-inheritance and direct reusable Check definitions remain optional
+advanced tools; they are not removed from POO. Historical source has moved to the separate migration reference; it is not
+a target example. No code, export or runtime behavior changes in this update.
+
+
+* Migration reference is separate from the current user interface
+
+The [[file:164-funflow-cicd-legacy-source-reference.org][historical source/constructor reference]] preserves the original full payload
+for migration comparison. This document intentionally does not reproduce its
+Case binding, collector or manual user imports. Original source exports and
+behavior are unchanged. The target user interface is solely the complete runtime
+Scenario plus bounded module scope shown above.

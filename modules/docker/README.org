@@ -1,0 +1,61 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: docker
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Docker Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =docker= | *Tags*: =docker container= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/docker=
+- *Scope Contract*: =DockerScope= | *Admissions*: none
+- *Boundary*: Container task-family descriptor, input algebra, and inert request/flow projection. Never invokes docker processes or touches sockets.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =DockerScope= | =Type= | 'docker/scope | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =descriptor= | =(make-task-family-descriptor ...)= | value |
+| =task-family-registry= | =(. maybe-registry)= | function |
+| =enable-strategy= | =(strategy)= | function |
+| =enabled-strategy= | =()= | function |
+| =enabled-adapter= | =(adapter)= | function |
+| =run-config= | =(. maybe-options)= | function |
+| =empty-input= | ~() => docker-task-input~ | function |
+| =merge-input= | ~((left : docker-task-input) (right : docker-task-input)) => docker-task-input~ | function |
+| =input->request= | ~((input : docker-task-input)) => :list~ | function |
+| =task= | =((name : :symbol) image command (args : :list) (volumes : :list) output-policy signature)= | function |
+| =flow= | =((name : :symbol) image command (args : :list) (volumes : :list) output-policy signature)= | function |
+
+* Hygienic Macros
+
+None (100% POO + functional surface).
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def docker (.get tao3k/agentic-ai-lab.init.exports modules modules docker))
+(.get docker descriptor) ;; value: (make-task-family-descriptor ...)
+(.get docker task-family-registry) ;; function: (. maybe-registry)
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/docker/module-test.ss=
+- =just check-module-architecture=
+- =just org-context-audit-docs=

@@ -1,0 +1,24 @@
+{
+  "name": "tool-calling-agent-loop-scenario",
+  "identity": "tool-calling-agent-loop-production",
+  "stages": {
+    "production": {
+      "graph": "tool-calling-agent-loop-graph",
+      "loop": { "fuel": 5, "exit": "tool-result-accepted" },
+      "proofs": {
+        "tool-request-has-owner-session": true,
+        "tool-arguments-match-schema": true,
+        "tool-permission-before-call": true,
+        "tool-scope-contained": true,
+        "validate-arguments-before-runtime": true,
+        "tool-output-cannot-authorize-policy": true,
+        "cooldown-before-retry": true,
+        "tool-result-before-downstream-step": true,
+        "runtime-binding-matches-tool-contract": true,
+        "runtime-receipt-matches-tool-plan": true,
+        "trace-covers-tool-request-call-result": true
+      },
+      "handoff": "python-runtime-tool-plane"
+    }
+  }
+}

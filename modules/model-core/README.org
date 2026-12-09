@@ -1,0 +1,62 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: model-core
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Model Core Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =model-core= | *Tags*: =model policy= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/model-core=
+- *Scope Contract*: =ModelCoreScope= | *Admissions*: none
+- *Boundary*: Model specifications, capability-indexed model catalogs, and deterministic model-selection policies. Zero HTTP calls or provider invocations.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =AgenticAILabModelSpec= | =Type= | contract | =types.ss= |
+| =AgenticAILabModelCatalog= | =Type= | contract | =types.ss= |
+| =AgenticAILabModelSelectionPolicy= | =Type= | contract | =types.ss= |
+| =AgenticAILabModelSelectionReceipt= | =Type= | contract | =types.ss= |
+| =ModelCoreScope= | =Type= | 'model-core/scope | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =fast-text-model= | =(agentic-ai-lab-model-spec ...)= | value |
+| =tool-json-model= | =(agentic-ai-lab-model-spec ...)= | value |
+| =default-catalog= | =(agentic-ai-lab-model-catalog ...)= | value |
+| =default-selection-policy= | =(agentic-ai-lab-model-selection-policy ...)= | value |
+| =catalog-find= | =(catalog (model-ref : :symbol))= | function |
+| =supports-capability?= | ~(spec (capability : :symbol)) => :boolean~ | predicate |
+| =supports-capabilities?= | ~(spec (capabilities : :list)) => :boolean~ | predicate |
+| =select= | =(policy catalog)= | function |
+
+* Hygienic Macros
+
+None (100% POO + functional surface).
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def model-core (.get tao3k/agentic-ai-lab.init.exports modules modules model-core))
+(.get model-core fast-text-model) ;; value: (agentic-ai-lab-model-spec ...)
+(.get model-core tool-json-model) ;; value: (agentic-ai-lab-model-spec ...)
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/model-core/module-test.ss=
+- =just check-module-architecture=
+- =just org-context-audit-docs=

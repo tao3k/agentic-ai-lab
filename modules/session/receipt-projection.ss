@@ -7,10 +7,9 @@
 ;;; Invariant: helpers only transform inert receipt values; they never execute
 ;;; agent runtime behavior or mutate session state.
 
-(export poo-flow-session-receipt-projection-batch)
+(export agentic-ai-lab-session-receipt-projection-batch)
 
-;; : (-> List Procedure String List)
-(def (poo-flow-session-receipt-projection-batch items projector error-message)
+(def (agentic-ai-lab-session-receipt-projection-batch items (projector : :procedure) (error-message : :string)) => :list
   (if (list? items)
     (map projector items)
     (error error-message items)))

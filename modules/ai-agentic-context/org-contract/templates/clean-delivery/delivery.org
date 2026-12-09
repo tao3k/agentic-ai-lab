@@ -1,0 +1,41 @@
+:PROPERTIES:
+:ID: clean-delivery-root
+:CONTRACT_ID: context.org.v1
+:CONTRACT_REVISION: 1
+:PROJECT_ID: agentic-ai-lab
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Clean Natural-Language Delivery Graph
+#+language: en
+
+* TODO Root Audit                                                      :tool:
+:PROPERTIES:
+:ID: root-audit
+:END:
+Audit semantic ownership and dependency closure before editing.
+- [ ] Verify root cause and caller boundaries
+- [ ] Check negative controls
+
+* TODO Implement & Verify                                              :tool:
+DEADLINE: <2026-12-02 Wed 18:00>
+:PROPERTIES:
+:ID: impl-verify
+:AFTER: Root Audit
+:END:
+Compile Typed Gerbil v0.19 modules and pass Lean 4 + full regression.
+
+* TODO Future Release Cut                                              :tool:
+SCHEDULED: <2026-12-20 Sun 09:00>
+:PROPERTIES:
+:ID: future-release
+:AFTER: impl-verify
+:END:
+Cut versioned release notes once the scheduled release window opens.
+
+* TODO Human Push Approval                                            :human:
+:PROPERTIES:
+:ID: human-push
+:AFTER: impl-verify
+:END:
+Requires explicit human approval before git commit or push.

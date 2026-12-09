@@ -1,0 +1,120 @@
+{
+  "repo-order": ["core-yuanxu", "agentic-ai-lab", "agentic-ai-lab-module-readmes"],
+  "repos": {
+    "core-yuanxu": {
+      "owner-repo": "gebril-yuanxu",
+      "repo-root": "core",
+      "roots": ["core/docs", "core/module-system/design"],
+      "mode": "enforce",
+      "allow-link-escape?": false,
+      "allowed-link-prefixes": [],
+      "allowed-doc-kinds": [
+        "index",
+        "design-spec",
+        "architecture",
+        "rfc",
+        "reference",
+        "guide",
+        "qualification-report"
+      ],
+      "allowed-statuses": ["draft", "active", "accepted", "superseded"],
+      "required-keywords": ["TITLE"],
+      "required-root-properties": ["OWNER_REPO", "DOC_KIND"],
+      "required-sections-by-kind": {
+        "design-spec": ["Scope"],
+        "rfc": ["Motivation"]
+      },
+      "forbidden-terms": [
+        "agentic-ai-lab",
+        "marlin-agent-core",
+        "user-interface/profiles",
+        "modules/sandbox",
+        "crewai",
+        "langchain",
+        "langgraph",
+        "loop-engine"
+      ],
+      "exempt-doc-kinds": [],
+      "forbidden-filenames": []
+    },
+    "agentic-ai-lab": {
+      "owner-repo": "agentic-ai-lab",
+      "repo-root": "",
+      "roots": ["docs", "user-interface"],
+      "mode": "enforce",
+      "allow-link-escape?": false,
+      "allowed-link-prefixes": [
+        "core/docs",
+        "core/module-system/design",
+        "modules",
+        "user-interface",
+        "scenarios",
+        "t",
+        "init.ss"
+      ],
+      "allowed-doc-kinds": [
+        "index",
+        "design-spec",
+        "architecture",
+        "consumer-migration",
+        "reference",
+        "guide",
+        "research-note",
+        "qualification-report"
+      ],
+      "allowed-statuses": ["draft", "active", "accepted", "superseded"],
+      "required-keywords": ["TITLE"],
+      "required-root-properties": ["OWNER_REPO", "DOC_KIND"],
+      "required-sections-by-kind": {
+        "design-spec": ["Ownership"],
+        "consumer-migration": ["Ownership"]
+      },
+      "forbidden-terms": [],
+      "exempt-doc-kinds": ["index"],
+      "forbidden-filenames": [
+        "44-current-project-programming-style",
+        "14-directory-module-tree-design"
+      ]
+    },
+    "agentic-ai-lab-module-readmes": {
+      "owner-repo": "agentic-ai-lab",
+      "repo-root": "",
+      "roots": ["modules"],
+      "filename-filter": "README.org",
+      "exclude-prefixes": [
+        "modules/ai-agentic-context/org-contract/templates",
+        "modules/evidence-assessment/research/legacy"
+      ],
+      "mode": "enforce",
+      "allow-link-escape?": false,
+      "allowed-link-prefixes": [
+        "core/docs",
+        "core/module-system/design",
+        "modules",
+        "user-interface",
+        "scenarios",
+        "dev",
+        "bindings",
+        "t",
+        "init.ss"
+      ],
+      "allowed-doc-kinds": ["module-readme", "index"],
+      "allowed-statuses": ["draft", "active", "accepted", "superseded"],
+      "required-keywords": ["TITLE"],
+      "required-root-properties": ["OWNER_REPO", "DOC_KIND", "STATUS", "MODULE_IDENTITY"],
+      "required-sections-by-kind": {
+        "module-readme": [
+          "Module Identity and Boundary",
+          "Options and Types",
+          "Public POO Interface and Functions",
+          "Hygienic Macros",
+          "Downstream Usage",
+          "Verification"
+        ]
+      },
+      "forbidden-terms": [],
+      "exempt-doc-kinds": ["index"],
+      "forbidden-filenames": []
+    }
+  }
+}
