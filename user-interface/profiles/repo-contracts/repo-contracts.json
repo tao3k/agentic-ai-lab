@@ -1,0 +1,89 @@
+{
+  "license-expression": "Apache-2.0 AND LGPL-2.1-or-later",
+  "copyright-text": "2026 tao3k team and Contributors",
+  "reuse-file": "REUSE.toml",
+  "root-license-and-marker": "The AND operator is intentional",
+  "canonical-license-files": [
+    {
+      "path": "LICENSES/Apache-2.0.txt",
+      "markers": ["Apache License", "Version 2.0, January 2004"]
+    },
+    {
+      "path": "LICENSES/LGPL-2.1-or-later.txt",
+      "markers": ["GNU LESSER GENERAL PUBLIC LICENSE", "Version 2.1, February 1999"]
+    }
+  ],
+  "published-license-copies": [
+    "bindings/runtime-ts/LICENSE",
+    "bindings/runtime-wasm/LICENSE",
+    "packages/proofs/python/LICENSE",
+    "packages/python-runtime/LICENSE"
+  ],
+  "version-file": "VERSION",
+  "toml-version-targets": [
+    { "path": "bindings/cedar-gerbil/Cargo.toml", "keys": ["workspace", "package", "version"] },
+    { "path": "bindings/rust-ir/Cargo.toml", "keys": ["package", "version"] },
+    { "path": "packages/proofs/python/pyproject.toml", "keys": ["project", "version"] },
+    { "path": "packages/python-runtime/pyproject.toml", "keys": ["project", "version"] }
+  ],
+  "json-version-targets": [
+    { "path": "bindings/runtime-ts/package.json", "label": "bindings/runtime-ts/package.json", "keys": ["version"] },
+    { "path": "bindings/runtime-wasm/package.json", "label": "bindings/runtime-wasm/package.json", "keys": ["version"] },
+    { "path": "bindings/runtime-ts/package-lock.json", "label": "bindings/runtime-ts/package-lock.json", "keys": ["version"] },
+    { "path": "bindings/runtime-ts/package-lock.json", "label": "bindings/runtime-ts/package-lock.json root package", "keys": ["packages", "", "version"] }
+  ],
+  "pkgconfig-file": "bindings/runtime-c/pkgconfig/agentic-ai-lab-runtime-v0.pc",
+  "scheme-abi-file": "modules/workflow/contracts/runtime-v0-abi-schema.ss",
+  "line-abi-targets": [
+    {
+      "path": "packages/python-runtime/src/agentic_ai_lab_runtime/_protocol_person_abi_schema.py",
+      "label": "Python",
+      "major-prefix": "ABI_MAJOR =",
+      "minor-prefix": "ABI_MINOR =",
+      "suffix": ""
+    },
+    {
+      "path": "bindings/runtime-c/include/agentic_ai_lab/runtime_v0_contract.h",
+      "label": "C",
+      "major-prefix": "#define AGENTIC_AI_LAB_RUNTIME_V0_ABI_MAJOR ",
+      "minor-prefix": "#define AGENTIC_AI_LAB_RUNTIME_V0_ABI_MINOR ",
+      "suffix": "u"
+    },
+    {
+      "path": "bindings/runtime-c/tests/vectors/runtime_v0_contract.txt",
+      "label": "bindings/runtime-c/tests/vectors/runtime_v0_contract.txt",
+      "major-prefix": "abi-major=",
+      "minor-prefix": "abi-minor=",
+      "suffix": ""
+    },
+    {
+      "path": "t/fixtures/runtime-language-abi/promotion-request-v1.vector",
+      "label": "t/fixtures/runtime-language-abi/promotion-request-v1.vector",
+      "major-prefix": "abi-major=",
+      "minor-prefix": "abi-minor=",
+      "suffix": ""
+    }
+  ],
+  "obsolete-product-stem": ["poo", "flow"],
+  "obsolete-product-separators": ["", "-", "_", " ", "_x2d"],
+  "obsolete-module-prefix-parts": [":co", "re/"],
+  "allowed-git-ref-parts": ["research/ascent-", "poo", "-flow"],
+  "namespace-evidence-suffixes": [".log", ".receipt", ".snapshot", ".gz"],
+  "namespace-source-suffixes": [
+    ".ss", ".scm", ".pkg", ".py", ".rs", ".c", ".cc", ".h", ".pc",
+    ".toml", ".nix", ".just", ".yml", ".yaml", ".lean",
+    ".qnt", ".mjs", ".ts", ".json", ".lock", ".md", ".org", ".txt"
+  ],
+  "namespace-source-filenames": ["Justfile", "Dockerfile"],
+  "proof-pin-submodule": "core",
+  "proof-pin-lakefile": "packages/proofs/lean/lakefile.lean",
+  "proof-pin-manifest": "packages/proofs/lean/lake-manifest.json",
+  "proof-pin-url": "https://github.com/tao3k/gebril-yuanxu.git",
+  "proof-pin-package": "YuanxuProof",
+  "proof-pin-subdir": "dev/proofs/lean",
+  "scheme-modularity-roots": ["modules", "dev", "t"],
+  "scheme-max-lines": 1000,
+  "org-modularity-roots": ["docs"],
+  "org-max-lines": 1000,
+  "org-frozen-prefixes": ["docs/research/agent-inference/", "t/qualification/"]
+}

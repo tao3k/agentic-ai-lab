@@ -1,0 +1,236 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+title: Scheme DFS, Object Identity and Real Core Admission: Conditional Correspondence
+#+date: [2026-10-15]
+#+PROPERTY: STATUS active
+#+PROPERTY: STATUS_NOTE conditional-theorems-and-executed-runtime-replay-no-module-adapter-no-loader
+
+* Results and precise scope
+
+Follow-up: [[file:22-construction-requirement-preservation.org][module 22]] designs automatic capture of mandatory RHS histories at
+runtime construction and adds three separate reference proofs. The 39-theorem,
+61-assertion receipt below remains historical and unchanged; it does not claim
+that the proposed construction hook or selected-candidate closure is implemented.
+
+The same existing Lean proof target now builds 39 named theorems and 91 finite
+Lean guards (21 retained controls plus 70 generated transcript checks), with
+an additional 70 generated instance proofs checked by the kernel using by decide. A new
+isolated runtime probe passes 61 assertions. It runs the exact module-18 DFS body,
+actual POO objects and the CURRENT Core types.ss .admit kernel; it does
+not substitute a boolean test Contract for that kernel.
+
+The runtime run exports six reachable parent graphs, roots shared by multiple
+Contracts, ordered final Check identities, 24 distinct actual Core receipt rows,
+three responsibility groups, three combined boundary outcomes, a cycle control
+and 144 eq?-versus-ID observations over 12 sampled object positions (including
+aliases). The runtime interner also checks all observed value pairs in its
+72-value registry. Runtime observations are tests, not universal FFI theorems.
+
+| Source or artifact | Role |
+|--------------------+------|
+| [[file:../../../dev/proofs/lean/YuanxuProof/ModuleSystem/Schema/Association/Traversal.lean][Traversal.lean]] | Successful recursive DFS invariants, closure and complete root membership |
+| [[file:../../../dev/proofs/lean/YuanxuProof/ModuleSystem/Schema/Association/Projection.lean][Projection.lean]] | Injective identity/edge projection, path equivalence, ordered list equality and correlated Core receipts |
+| [[file:../../../dev/proofs/lean/YuanxuProof/ModuleSystem/Schema/Association/Correspondence.lean][Correspondence.lean]] | Join inherited-root discovery and mandatory RHS requirements to current candidate/context receipt checks |
+| [[file:../../../dev/proofs/lean/YuanxuProof/ModuleSystem/Schema/Association/SchemeFixtures.lean][SchemeFixtures.lean]] | Lean re-evaluates the model on data emitted by the actual runtime run |
+| [[file:21-scheme-dfs-admission-correspondence/probe.ss][Runtime probe]] / [[file:../../../t/evidence/module-system/design/164-funflow-public-configuration/21-scheme-dfs-admission-correspondence/scheme.log][transcript]] | Actual object/Contract execution, assertions and emitted input/output |
+| [[file:21-scheme-dfs-admission-correspondence/generate-runtime-fixtures.py][Numeric transcript generator]] | Strict S-expression parsing and deterministic Lean fixture generation, without eval or handwritten observations |
+| [[file:../../../t/evidence/module-system/design/164-funflow-public-configuration/21-scheme-dfs-admission-correspondence/receipt.json][Receipt]] / [[file:../../../t/evidence/module-system/design/164-funflow-public-configuration/21-scheme-dfs-admission-correspondence/build.log][build]] / [[file:../../../t/evidence/module-system/design/164-funflow-public-configuration/21-scheme-dfs-admission-correspondence/axioms.log][axiom audit]] | Exact sources, dependency pin, output hashes and all-theorem audit |
+
+The original [[file:19-prototype-parent-validation.org][44-assertion runtime validation]] and [[file:20-lean-profile-association.org][19-theorem reference-model receipt]]
+remain historical independent evidence, unchanged. They were not rerun or
+relabeled as proofs of the full implementation. The new target extends that
+model; the original Model.lean and Checks.lean are retained.
+
+* Source and dependency identity
+
+LeanPoo remains v0.1.1 / d8adf138948c854e7564234bc046387b4a5ee63b on
+Lean v4.34.0. No dependency refresh/upgrade was performed. At that historical
+verification cut, the then-current contract source was copied byte-for-byte
+into an isolated source scope; its hash matched the working checkout before
+and after the probe. The maintained probes now import
+=:yuanxu/types/contracts=. This namespace migration does not reissue the
+historical verification receipt. Canonical :clan/poo imports resolve the
+isolated dependency-pin sources at 099b381588360a8a49fd772f666a1a00351366f5.
+Object, MOP, brace and support source hashes are recorded in the receipt.
+The package tag/directory label alone is not source authentication.
+
+The installed artifact incompatibility from module 19 was not repaired or counted
+as passing. No product Module Loader was called: this uses ordinary Gerbil source
+imports, a fresh temporary GERBIL_PATH and an explicit GERBIL_LOADPATH. Core and
+POO source snapshots are test dependencies, not a new product implementation.
+The proof work changes only the proof target and documentation/harness artifacts.
+
+* DFS control correspondence, including visited shared parents
+
+DFS.visit is the recursive control translation: active nodes correspond to
+runtime visiting marks, completed nodes to done marks, and visitParents runs
+parents in source order. Already-done parents are skipped; a visiting parent
+refuses as a cycle. Explicit fuel produces a separate exhausted error. The
+Scheme helper has no fuel argument, so the Lean budget is a model boundary.
+
+visitParents_spec and visit_spec prove that a successful visit:
+
+- retains prior completed nodes;
+- completes the requested node;
+- leaves a completed set closed under direct parents;
+- adds only nodes inherited from the requested node, apart from prior input.
+
+From an initially empty state, success_membership_iff proves that done membership
+is EXACTLY runtime parent reachability, not merely a subset. The derived
+successful_dfs_association_iff proves index membership plus reachability for every
+retained Anchor, including different Contracts sharing one root object.
+
+The actual Scheme helper emits roots on entry, while the Lean model records done
+on successful return. Thus the theorem covers completed membership, not identical
+emission order or allocation. Generated checks compare canonicalized Contract-ID
+lists with multiplicities preserved. No execution schedule is inferred from DFS
+or parent order. Cycles/refusals have no accepted partial root result.
+
+This is a proved control model and executable source-to-model comparison, NOT a
+formal operational semantics of the Gerbil interpreter. Universal translation
+adequacy and a general sufficient-fuel bound are still required. For each emitted
+finite graph, successful replay or matching cycle refusal is kernel-checked.
+
+* Identity and parent projection are explicit, inspectable obligations
+
+IdentityProjection has an encode function, an injectivity proof, runtime direct
+parents and the exact equation mapping their encoded list to the model graph.
+Under these premises, identity_iff and list_identity_iff prove that projected
+identity equality and ORDERED list equality reflect actual equality. Path
+projection/lifting is proved in both directions. dfs_runtime_path_iff then connects
+successful modeled DFS membership to the poo-object parent relation.
+
+The probe assigns tokens with an eq?-keyed interner; every runtime graph edge,
+Check identity, candidate, context and Contract identity uses that same interner.
+It checks injectivity on all observed values and exports an alias/equal-shaped-
+distinct-object sample matrix. Lean checks all 144 exported comparisons rather
+than trusting a printed accepted flag. Graphs come from actual object-supers and
+include every reachable direct parent; the generator refuses incomplete edge
+closures or ambiguous boundary call identities.
+
+These checks establish finite observations only. They do not instantiate an
+universal theorem about arbitrary future Gerbil heaps, GC, mutable parents or
+concurrent updates. In particular, inline parent slots can reconstruct at the
+child receiver; encoding the parent's cached slot object instead would violate
+the projection premise. The original negative control remains applicable.
+
+* Real .admit, not a substitute predicate result
+
+The probe invokes yuanxu-contract-admit on actual yuanxu-predicate-contract
+values and on an actual YuanxuObjectContract. with proto Root,
+responsibilities for build/pipeline and final-value obligations. Cases cover:
+accepted final child; cached-parent-list refusal; same-count stale Check refusal;
+primitive classifier refusal; failed child responsibility; prototype mismatch;
+wrong candidate/context replay; and RHS policy failure.
+
+Each projected Receipt includes actual runtime evidence-type acceptance,
+Contract identity, candidate and context identities, classification type/candidate/
+context, classification acceptance, failure/obligation identities and final
+acceptance. The generated checks recompute receiptGate, not just the accepted
+field. CoreRule checks the actual base formula: accepted iff classification
+succeeded and the failure list is empty. ResponsibilityRule separately checks
+child acceptance and own obligations. Parent obligations are observed not to run
+when classification or a responsibility fails.
+
+accepted_receipt_correlated proves the current subject/context/Contract relation.
+accepted_receipt_discharged proves classification success and no failures under
+CoreRule. responsibility_success_checks_children proves accepted parent receipts
+require all projected children to pass under ResponsibilityRule. All three
+responsibility groups and all 24 unique receipt rows are checked by Lean on the
+actual trace. A trace parser is still an observation boundary, not a verified
+Gerbil evaluator or a proof of every future custom .admit override.
+
+Core receipts carry a Contract identity VALUE, not a pointer to the invoking
+descriptor. The fixture uses distinct canonical identities. A production view
+must bind that identity to the expected descriptor/source/policy (or retain an
+explicit call binding); symbol equality alone cannot distinguish two unrelated
+descriptors choosing the same identity. Source authentication is not proved here.
+Repeated failed calls can allocate different diagnostic objects; no theorem
+claims diagnostic-object identity or cached .admit equivalence across calls.
+
+* Joined boundary and the RHS-loss counterexample
+
+Bridge.checkedBoundary joins all DFS-discovered root requirements with explicit
+mandatory RHS/provider requirements. It uses receiptGate for EACH retained
+requirement at the final candidate/context. inherited_root_receipt_final proves
+that successful boundary admission entails current candidate/context correlation
+and discharged failures for every indexed inherited root, subject to the identity,
+source-index, DFS-success and CoreRule premises. rhs_requirement_checked proves
+that success cannot omit or skip a mandatory RHS receipt.
+
+The emitted positive boundary admits both multi-parent roots and the shared-root
+Contracts in one context. Two negative boundaries use actual .+ composition:
+
+1. The right provider's own identity/requirement is absent from the runtime parent
+   graph. Its explicit mandatory requirement is not retained: refusal.
+2. The requirement is retained explicitly, but its real .admit returns a policy
+   failure: refusal again.
+
+This closes the model's gate logic but does NOT automatically discover RHS
+provider obligations. The integration must provide the complete mandatory set.
+If an obligation is absent from BOTH the graph and that set, these theorems cannot
+recover it. Runtime .+ semantics are unchanged. No integration gate is installed
+in the product runtime by this proof task.
+
+* Newly discovered public API gap
+
+YuanxuResponsibilityContract. is defined inside Core types.ss but is NOT in its
+public export list. The first external probe using it failed with an unbound
+variable; the failure is retained in the receipt directory. The passing probe
+uses the already public YuanxuObjectContract. and a declared proto.
+
+Module 15's design constructor referencing the private base must therefore not
+be advertised as executable external package code. A future owner must select
+the appropriate public prototype-aware Contract or intentionally define a public
+boundary for another responsibility protocol. This task does not widen Core's
+exports or implement that domain adapter. No private binding is smuggled into
+an import or copied as a replacement kernel.
+
+* Proven, tested and still assumed
+
+| Boundary | Status |
+|----------+--------|
+| Successful DFS completed membership and root association | General Lean theorems for the recursive control model |
+| Runtime identity/edge path bridge and ordered equality | General Lean theorems under the explicit IdentityProjection premises |
+| Receipt correlation, discharged failures and child acceptance | General Lean theorems under CoreRule/ResponsibilityRule and the corresponding gate |
+| Combined inherited-root/RHS admission | General conditional Lean theorems; actual positive and negative boundary instances replayed |
+| Six runtime graphs, multi-parent/shared root, cached finals and .+ RHS loss | Executed runtime observations plus generated Lean model checks |
+| Arbitrary Scheme interpreter semantics and universal heap projection | Still premises / future correspondence work |
+| Complete trusted publication index, RHS requirement collection and source/identity binding | Still owner/integration premises; not implemented |
+| Stable graph/view, mutation invalidation, general fuel adequacy | Still explicit premises; no concurrency or termination guarantee added |
+| Full Funflow field schema, consumer plan admission, runtime performance | Outside this probe/model; no product qualification claimed |
+
+All 39 named theorems were audited for axioms; no sorryAx or new custom axioms.
+Only standard propext, Quot.sound and Classical.choice appear where reported.
+The 70 generated checks each have a matching by decide instance proof. The
+transparent numeric insertion normalizer permits kernel reduction where the
+initial library sort did not; its failed attempt is retained. No observed input
+or expected result was edited to fix that proof-reduction issue.
+The final target build has no warnings/errors. Development errors are retained,
+not relabeled as accepted validation. This is a focused proof build, not full
+repository CI or a clean rebuild of all dependencies.
+
+* Reproduction
+
+Prepare a temporary source scope with core/types.ss matching the receipt, canonical
+clan/poo source at the verified dependency pin and a fresh home. Then run:
+
+#+begin_src sh
+GERBIL_PATH=/tmp/agenticailab-dfs-admit-20261015/home GERBIL_LOADPATH=/tmp/agenticailab-dfs-admit-20261015 /opt/homebrew/bin/gxi docs/10-19-design/10.06-poo-module-system/164-funflow-public-configuration/21-scheme-dfs-admission-correspondence/probe.ss > /tmp/profile-native.log
+python3 docs/10-19-design/10.06-poo-module-system/164-funflow-public-configuration/21-scheme-dfs-admission-correspondence/generate-runtime-fixtures.py /tmp/profile-native.log /tmp/SchemeFixtures.lean
+cmp /tmp/SchemeFixtures.lean core/dev/proofs/lean/YuanxuProof/ModuleSystem/Schema/Association/SchemeFixtures.lean
+cd packages/proofs/lean-poo
+lake build YuanxuProof.ModuleSystem.Schema.Association
+lake env lean ../../../docs/10-19-design/10.06-poo-module-system/164-funflow-public-configuration/21-scheme-dfs-admission-correspondence/axiom-audit.lean
+#+end_src
+
+The fixture embeds the transcript hash. Token order is deterministic for this
+probe but may change if source/evaluation order changes; regenerate, inspect and
+retain the new receipt rather than editing observations to match old output.
+No module adapter, product Loader, new public DSL or package installation is
+performed by these commands.

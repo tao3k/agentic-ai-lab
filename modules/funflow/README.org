@@ -1,0 +1,124 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: funflow
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Funflow Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =funflow= | *Tags*: =workflow= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/funflow=
+- *Scope Contract*: =FunflowScopeContract= | *Admissions*: none
+- *Boundary*: Pure functional + POO workflow combinators (Kleisli arrows, durable DAGs, CAS singleflight store algebra, finite-choice flows). External effects cross explicit runner/Marlin handoffs.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =JobResultContract.steps= | =(Record)= | required | =types.ss= |
+| =JobResultContract.flow-receipt= | =Receipt= | required | =types.ss= |
+| =JobConfigContract.name= | =Symbol= | required | =types.ss= |
+| =JobConfigContract.tasks= | =(Record)= | required | =types.ss= |
+| =JobConfigContract.selected= | =(List Symbol)= | required | =types.ss= |
+| =JobConfigContract.finalizers= | =(List Symbol)= | required | =types.ss= |
+| =StoreOperations.put-dir-flow= | =(Fun FlowContract <- Symbol)= | required | =types.ss= |
+| =StoreOperations.get-dir-flow= | =(Fun FlowContract <- Symbol)= | required | =types.ss= |
+| =StoreOperations.store-flow= | =(Fun FlowContract <- Symbol Symbol Any OperationSignature)= | required | =types.ss= |
+| =ScopeFields.config= | =JobConfigContract= | required | =types.ss= |
+| =ScopeFields.types= | =(Record Scenario: (list Type))= | required | =types.ss= |
+| =ScopeFields.runtime-vocabulary= | =(Record)= | required | =types.ss= |
+| =ScopeFields.flow= | =FlowOperationsContract= | required | =types.ss= |
+| =ScopeFields.store= | =StoreOperations= | required | =types.ss= |
+| =ScopeFields.durable-dag= | =(Record)= | required | =types.ss= |
+| =ScopeFields.pipeline-graph= | =(Fun FunctionalDag <- Pipeline)= | required | =types.ss= |
+| =ScopeFields.prototypes= | =(Record Task: (list (Record)) Job: (list (Record)) Choice...= | required | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =types.Scenario= | =Type= | contract |
+| =runtime-vocabulary.operation-kinds= | =(quote ...)= | value |
+| =runtime-vocabulary.snapshot-statuses= | =(quote ...)= | value |
+| =store.put-dir-flow= | =((name : :symbol))= | function |
+| =store.get-dir-flow= | =((name : :symbol))= | function |
+| =store.store-flow= | =((name : :symbol) (operation : :symbol) payload signature)= | function |
+| =flow.flow-arr= | =(name signature proc)= | function |
+| =flow.flow-then= | =(name left right)= | function |
+| =flow.flow-fanout= | =(name left right)= | function |
+| =flow.flow-map= | =(name source signature proc)= | function |
+| =flow.flow-bind= | =(name source output binder)= | function |
+| =flow.flow-first= | =(name source other)= | function |
+| =flow.flow-second= | =(name source other)= | function |
+| =flow.conditional-flow= | =(name signature predicate then-proc else-proc)= | function |
+| =flow.try-flow= | =(name source)= | function |
+| =flow.return-flow= | =(name type)= | function |
+| =flow.cached-pure-flow= | =(name signature key-type key-proc proc)= | function |
+| =durable-dag.bind-these= | =#f= | value |
+| =durable-dag.FunflowNode= | =POO (kind)= | prototype |
+| =durable-dag.EffectClass= | =POO (effect-kind)= | prototype |
+| =durable-dag.PureCAS= | =POO (effect-kind, requires-endorsement?, requires-exhaustiveness?, requires-token?)= | prototype |
+| =durable-dag.VerifiedEpistemic= | =POO (effect-kind, requires-endorsement?, requires-exhaustiveness?, requires-token?)= | prototype |
+| =durable-dag.FencedEffect= | =POO (effect-kind, requires-endorsement?, requires-exhaustiveness?, requires-token?)= | prototype |
+| =durable-dag.ExternalSandboxProfile= | =POO (kind, env-digest, has-untrusted-input?, has-private-data?, egress-enabled?, egress-endorsed?, ...)= | prototype |
+| =durable-dag.admit-external-task-sandbox= | =(profile (now-tick #f))= | function |
+| =durable-dag.admit-node-effect= | =(node effect-class: (effect-class #f) envelope: (envelope (.o)))= | function |
+| =durable-dag.envelope-meet= | =(parent overlay)= | function |
+| =durable-dag.WorkspaceTopology= | =POO (kind, workspace-id, repos, pin-edges, declassification-required?)= | prototype |
+| =durable-dag.workspace-plan= | =(topology remote-heads: (remote-heads '()))= | function |
+| =durable-dag.invalidate-premises= | =((dag :~ object?) (live-premise-alist : :list))= | function |
+| =durable-dag.OrchestratorStrategy= | =POO (kind, name, max-concurrency, cache-policy, failure-policy, focused-tab-archive, ...)= | prototype |
+| =durable-dag.ParallelFrontierStrategy= | =POO (name, max-concurrency)= | prototype |
+| =durable-dag.TieredModelStrategy= | =POO (name, model-tiers, .route-node)= | prototype |
+| =durable-dag.DurableGovernedStrategy= | =POO (name)= | prototype |
+| =durable-dag.admit-node= | =strategy-admit-node= | binding |
+| =durable-dag.admit-frontier= | =strategy-admit-frontier= | binding |
+| =durable-dag.cas-fingerprint= | =strategy-cas-fingerprint= | binding |
+| =durable-dag.archive-guard= | =strategy-archive-guard= | binding |
+| =durable-dag.dag-node= | =(id needs: (needs '()) after-start: (after-start #f) source-cut: (source-cut "cut-0") schema-version: (schema-version "agentic-ai-lab.funflow.cas-node.v2") step-code-digest: (step-code-digest "") env-digest: (env-digest "") input-digest: (input-digest "") input-hashes: (input-hashes '()) contract-digest: (contract-digest "") policy-digest: (policy-digest "") effect-class: (effect-class PureCAS.) premise-digests: (premise-digests '()) idempotency-key: (idempotency-key #f) sandbox-profile: (sandbox-profile #f) status: (status 'todo) checklists-done?: (checklists-done? #t) span: (span #f) scope: (scope #f) model-tier: (model-tier 'builder) disclosure-depth: (disclosure-depth 2) facets: (facets '()) metadata: (metadata '()))= | function |
+| =durable-dag.dag-build= | =(nodes strategy: (strategy DurableGovernedStrategy.))= | function |
+| =durable-dag.dag?= | ~(value) => :boolean~ | predicate |
+| =durable-dag.node-cas-fingerprint= | ~((node :~ object?) (dep-fingerprints : :list)) => :string~ | function |
+| =durable-dag.pure-cas-content-key= | ~((node :~ object?) (dep-fingerprints : :list)) => :string~ | function |
+| =durable-dag.canonical-sha256= | =canonical-sha256= | value |
+| =durable-dag.admit-frontier-with= | =((frontier : :list) (node-admit? : :procedure) (pair-compatible? : :procedure) max-concurrency)= | function |
+| _(+12 more in interface.ss)_ | - | - |
+
+* Hygienic Macros
+
+| Macro | Syntax Form | Expands To | Source |
+|-------+-------------+------------+--------|
+| =defyuanxu-choice= | =(defyuanxu-choice binding branches option ...)= | =(def binding (flow-choice branches option ...))= | =choice-flow.ss= |
+| =defyuanxu-dag-artifacts= | =(defyuanxu-dag-artifacts receipt-binding manifest-binding source request...= | =(begin (def receipt-binding (flow->dag-receipt source)) (def manifest-bi...= | =control-plane/flow-syntax.ss= |
+| =defpoo-core-receipt-projection= | =(defpoo-core-receipt-projection constructor (argument ...) (bindings ((b...= | =(def (constructor argument ...) (let* ((binding-name binding-expr) ...) ...= | =control-plane/projection-syntax.ss= |
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def funflow (.get tao3k/agentic-ai-lab.init.exports modules modules funflow))
+(.get funflow types Scenario) ;; contract: Type
+(.get funflow runtime-vocabulary operation-kinds) ;; value: (quote ...)
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/funflow/functional-flow-kernel-test.ss=
+- =just test-file t/yanxu/modules/funflow/functional-flow-kleisli-test.ss=
+- =just test-file t/yanxu/modules/funflow/funflow-cas-singleflight-sandbox-test.ss=
+- =just test-file t/yanxu/modules/funflow/funflow-choice-flow-test.ss=
+- =just test-file t/yanxu/modules/funflow/funflow-function-types-test.ss=
+- =just test-file t/yanxu/modules/funflow/funflow-governed-runner-test.ss=
+- =just test-file t/yanxu/modules/funflow/funflow-job-test.ss=
+- =just test-file t/yanxu/modules/funflow/funflow-profile-test.ss=
+- _(+1 additional owner suites under =t/yanxu/modules/funflow/=)_
+- =just check-module-architecture=
+- =just org-context-audit-docs=

@@ -1,0 +1,35 @@
+{
+  "profile-order": ["agent/nono", "agent/cube"],
+  "profiles": {
+    "agent/nono": {
+      "backend-kind": "nono",
+      "backend-ref": "nono",
+      "capabilities": ["process-run", "filesystem-read", "filesystem-write", "tmpdir"],
+      "resource": {
+        "filesystem": {
+          "scope": "project-workspace",
+          "paths": [
+            {"role": "project-workspace", "source": ".",
+             "project-marker": "gerbil.pkg", "mode": "read-write"}
+          ],
+          "access": "read-write"
+        },
+        "cpu": 2,
+        "memory": "4Gi",
+        "timeout-ms": 300000
+      }
+    },
+    "agent/cube": {
+      "backend-kind": "cube",
+      "backend-ref": "cube-local",
+      "network": {"mode": "allowlisted", "hosts": ["github.com", "crates.io"]},
+      "capabilities": ["process-run", "filesystem-read", "cache-mount"],
+      "resource": {
+        "filesystem": {"scope": "snapshot", "snapshot": "clone", "access": "read-only"},
+        "cpu": 4,
+        "memory": "8Gi",
+        "timeout-ms": 600000
+      }
+    }
+  }
+}

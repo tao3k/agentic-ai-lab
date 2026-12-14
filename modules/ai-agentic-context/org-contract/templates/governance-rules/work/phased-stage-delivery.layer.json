@@ -1,0 +1,17 @@
+{
+  "layer_id": "governance-rules/work/phased-stage-delivery",
+  "role": "document",
+  "source_path": "./phased-stage-delivery.org",
+  "extends": [
+    {
+      "layer_id": "governance-rules/contracts/engineering-delivery-contract",
+      "role": "policy",
+      "source_path": "../contracts/engineering-delivery-contract.org"
+    },
+    {
+      "layer_id": "governance-rules/phased-engineering-governance",
+      "role": "document",
+      "source_path": "../phased-engineering-governance.org"
+    }
+  ]
+}

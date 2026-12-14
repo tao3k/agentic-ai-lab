@@ -1,0 +1,67 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: loop-engine
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Loop Engine Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =loop-engine= | *Tags*: =loop-engine control= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/loop-engine=
+- *Scope Contract*: =LoopEngineScope= | *Admissions*: none
+- *Boundary*: Loop-control POO prototypes, strategy/governor/human-audit role descriptors, and policy-extension declarations. Runtime stepping belongs to Marlin / graph-engine.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =LoopEngineScope= | =Type= | 'loop-engine/scope | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =agent-role= | =POO (name, kind, responsibility, runtime-owner, loop-capability)= | prototype |
+| =strategy-plan?= | ~(plan) => :boolean~ | predicate |
+| =governor-role= | =POO (name, kind, responsibility, runtime-owner, loop-capability)= | prototype |
+| =prototypes.use-case= | =POO (kind, name, level, mode, goal, workflow, ...)= | prototype |
+| =prototypes.governor= | =POO (kind, capabilities, metadata, runtime-executed)= | prototype |
+| =prototypes.agent-judges= | =POO (kind, auditor, verifier, reviewer, governor, metadata, ...)= | prototype |
+| =prototypes.human-audit= | =POO (kind, actions, metadata, runtime-executed)= | prototype |
+| =prototypes.schedule= | =POO (kind, trigger, cadence, entries, runtime-executed)= | prototype |
+| =prototypes.state= | =POO (kind, store, path, acting-on, entries, runtime-executed)= | prototype |
+| =prototypes.sandbox= | =POO (kind, profile, isolation, profile-refs, case-profile-refs, entries, ...)= | prototype |
+| =prototypes.budget= | =POO (kind, max-actionable, max-attempts, weekly-runs, entries, runtime-executed)= | prototype |
+| =prototypes.result= | =POO (kind, default, auditor, verifier, reviewer, governor, ...)= | prototype |
+| =prototypes.observability= | =POO (kind, receipt, run-log, entries, runtime-executed)= | prototype |
+| =prototypes.runtime= | =POO (kind, capabilities, handoff, owner, entries, runtime-executed)= | prototype |
+| =prototypes.profile= | =POO (kind, profile-name, use-case, use-cases, governor, agent-judges, ...)= | prototype |
+
+* Hygienic Macros
+
+| Macro | Syntax Form | Expands To | Source |
+|-------+-------------+------------+--------|
+| =agentic-ai-lab-loop-engine-configs= | =(agentic-ai-lab-loop-engine-configs config-form ...)= | =POO / functional expansion= | =syntax.ss= |
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def loop-engine (.get tao3k/agentic-ai-lab.init.exports modules modules loop-engine))
+(.get loop-engine agent-role) ;; prototype: POO (name, kind, responsibility, runtime-owner, loop-capability)
+(.get loop-engine strategy-plan?) ;; predicate: (plan) => :boolean
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/loop-engine/module-test.ss=
+- =just check-module-architecture=
+- =just org-context-audit-docs=

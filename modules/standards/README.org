@@ -1,0 +1,88 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: standards
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Standards Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =standards= | *Tags*: =standards policy= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/standards=
+- *Scope Contract*: =StandardsScope= | *Admissions*: none
+- *Boundary*: Domain-neutral standards catalog, edition/artifact lookup, content digests, bounded resolution, and profile composition. Zero network fetches or external validator processes.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =AgenticAILabStandardFamily= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardArtifactRef= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardArtifactSource= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardArtifact= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardEditionRef= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardConstraintProfile= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardCatalog= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardBudget= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardBundle= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardFailure= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardCatalogReceipt= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardResolutionReceipt= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardProfileCompositionReceipt= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardLoadReceipt= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardMaterializationReceipt= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardValidationClosure= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardValidationClosureReceipt= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardConformanceReceipt= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardCaseAdmissionReceipt= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardReferenceObservation= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardComparisonReceipt= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardGovernanceBinding= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardGovernanceInterface= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardGovernanceReceipt= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardFeatureModule= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardsModule= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardValidationProvider= | =Type= | contract | =types.ss= |
+| =AgenticAILabStandardMaterializationContext= | =Type= | contract | =types.ss= |
+| =StandardsScope= | =Type= | 'standards/scope | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =Module.= | =POO (kind, identity, catalog, budget, providers, features, ...)= | prototype |
+| =module= | =(identity-value catalog-value budget-value provider-values (feature-values (.o migration: AgenticAILabStandardM...)= | function |
+| =default-budget= | =(agentic-ai-lab-standard-budget ...)= | value |
+| =empty-catalog= | =(agentic-ai-lab-standard-catalog ...)= | value |
+| =digest= | ~(value) => :string~ | function |
+| =find-edition= | =(catalog identity)= | function |
+| =find-artifact= | =(catalog identity)= | function |
+| =observe= | =(catalog)= | function |
+| =resolve= | =(catalog root-identities budget terminology-snapshot-digest)= | function |
+| =compose-profiles= | =(case-identity profiles catalog budget terminology-snapshot-digest)= | function |
+
+* Hygienic Macros
+
+None (100% POO + functional surface).
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def standards (.get tao3k/agentic-ai-lab.init.exports modules modules standards))
+(.get standards Module) ;; prototype: POO (kind, identity, catalog, budget, providers, features, ...)
+(.get standards module) ;; function: (identity-value catalog-value budget-value provider-values (feature-values (.o migration: AgenticAILabStandardM...)
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/standards/module-test.ss=
+- =just check-module-architecture=
+- =just org-context-audit-docs=

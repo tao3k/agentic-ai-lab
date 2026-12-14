@@ -1,0 +1,293 @@
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: 10.06.43.40 External Session Source Verification
+:PROPERTIES:
+:ID: agentic-ai-lab-context-external-session-source-verification
+:STATUS: draft
+:STATUS_NOTE: local-joint-pass-remote-durable-open
+:DATE: 2026-10-15
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
+
+* Scope and preliminary evidence
+
+[[file:39-external-session-source-admission.org][39]] defines the Module-owned source protocol. Proof consumers construct
+inputs and inspect results; they do not implement another source resolver.
+The existing ORG handoff gate parses actual Elements/Contract, creates Context
+and Session objects, and passes them to the new consumer control suite.
+
+All thirteen focused Quint Cases passed: the safe complete exploration generated
+25,612 states / 3,215 distinct states; five reachability controls and seven
+deliberately unsafe mutations each yielded the required TLC counterexample.
+Safe properties cover checked publication, current admission, no resurrection
+and knowledge retention. The focused run precedes a harness choice-list cleanup;
+the complete gate must qualify the final harness/source cut independently.
+
+Seventeen Context Lean roots built in 88 jobs. The new root adds thirteen
+conditional theorems and ten executable guards (168 theorems / 136 guards in
+Context roots). LeanPOO Focus expresses revision updates; no =sorry= or disabled
+lint was added. Knowledge retention has no axioms; the printed old-review proof
+uses standard =propext=, =Classical.choice= and =Quot.sound=, not authentication
+axioms. Provider verification and truthful authorization remain stated premises.
+
+The first Scheme run naturally exited 0 with 625 assertions. Review then added
+a final registry-lock validity check, actual missing-seal/grant and source-input
+mutation controls, binding-replacement refusal and independent Project checks.
+That preliminary replay is not a receipt for the strengthened final cut.
+
+The strengthened Scheme replay naturally exited 0 with 638 assertions, including
+45 new provider controls over the preceding 593. These exercise actual missing
+Assurance seal/grant, withdrawn policy after receipt issuance, same-name forged
+credential, wrong audience, modified source event, stale local snapshot, consumed
+receipt/old generation, expired pending/accepted snapshots, renewal and fresh
+review, retirement/no resurrection, source-binding replacement and clock rollback.
+An independent Project consumer remains actually admitted before and after source
+expiry, retirement and binding replacement; this is not only an object-equality
+observation. Storage/bindings/delivery are not called.
+
+* Failures retained as failures
+
+The first TLC invocation could not bind its local compiler-server port in the
+sandbox. It failed, not a model result; the allowed local-port invocation then
+ran the same fixed checker policy. The first Lean elaboration rejected =until=
+as a field keyword and produced cascading failed declarations. The field was
+renamed to =deadline=; the corrected root built without admitting those errors.
+
+The first complete gate passed 35 Quint Cases and failed at =handoff-safe=:
+after a genuine counter report (293,609 generated / 37,821 distinct states),
+the existing 12-second silence watchdog fired before TLC's default 60-second
+next status report. This incomplete run did not execute the later joint gates
+and is not joint success. The model and its exploration scope were not reduced.
+
+The harness now requests TLC's actual =tlc2.TLC.progressInterval= of three
+seconds, while retaining 60 seconds total / 12 seconds without useful output.
+Repeated unchanged generated/distinct counters do not renew the watchdog.
+A deliberately stationary-counter child was rejected in 12.0 seconds; this is
+a watchdog negative control, not model evidence or a synthetic verification
+heartbeat. With genuine checker counters advancing, the focused Handoff safe
+exploration completed with the same 1,561,681 generated / 162,324 distinct states
+as its historical qualified cut. At that stage it still did not establish joint
+closure; the successful final rerun is recorded below.
+
+The subsequent complete rerun was explicitly interrupted after 75 completed
+Quint Cases in response to the user's aggregate-duration concern. It is not a
+pass. At the diagnostic sample, 66 completed Cases reported about 71 seconds of
+checking (longest 19,452 ms), while 66 compiler-server starts had occurred during
+more than seven minutes of wall time. Inspection of installed Quint 0.33.0
+confirmed that each CLI invocation starts an Apalache server when none exists
+and terminates that server on CLI exit. The harness invokes a new CLI for every
+Case, so repeated startup/compilation dominates aggregate time. Increasing TLC
+progress visibility fixes silence observability, not this scheduling overhead.
+
+At that interrupted cut, compiler-service reuse was proposed, not implemented.
+The interrupted gate did not qualify the later combined Lean/ASCENT/Scheme
+steps or complete before/after input stability.
+
+* Controlled compiler lifecycle
+
+=compiler_service.py= now owns one installed Apalache 0.62.1 process for the
+unchanged serial Case list. It selects an unused loopback endpoint, requires
+its own process's startup announcement and actual socket readiness, then sends
+every Quint invocation through the supported =--server-endpoint=. A pre-existing
+service is not deliberately borrowed. The owned process remains monitored
+through every Case and cleanup: its binding failure/unexpected exit cannot
+qualify the run even if another process races onto the selected endpoint.
+No download or temporary SDK is introduced.
+
+Startup retains the 60-second total / 12-second silence bounds. A real-tool
+integration exposed that Apalache prints its ready banner before Netty actually
+binds the port: the first integration failed with connection refused and was
+not accepted. Bounded readiness probes now wait for the actual listener under
+the same deadlines; failed probes produce no output, renew no deadline and
+restart no process. An early-banner fault control exercises this order.
+
+Each Case keeps its own existing 60-second total / 12-second useful-output
+deadline. TLC still reports genuine state counters every three seconds; unchanged
+counters cannot renew the idle deadline. Compiler death, even between Cases,
+refuses further use. Detection of Quint attempting its own replacement server
+fails the Case, not a transparent fallback. A nonblocking ownership lock rejects
+parallel Case use. Compilation errors cannot count as expected counterexamples:
+the existing required exit code, nonzero explored-state count, exhaustion or
+actual invariant-violation trace requirements are unchanged.
+
+The verifier stops only its owned compiler process group and reaps it with the
+existing three-second cleanup bound. Expected requested termination is distinct
+from unexpected service death, abnormal shutdown or refusal to terminate. Forced
+cleanup of a stubborn service is a failure, never a passing verifier exit.
+Exceptions and interrupts propagate after child cleanup; they cannot emit the
+Quint pass marker. Installed launcher/JAR SHA256 identities must match before
+and after service use. Per-Case TLC processes still run serially with one worker
+and 512 MiB; no exploration Case or invariant was removed.
+
+=test_compiler_service.py= contains nineteen lifecycle/fault controls: one owner
+across two serial clients; early banner; startup exit/EOF/silence; death during
+and between Cases; client/caller failure; interrupt; tool identity drift;
+forbidden fallback/parallel use; abnormal/stubborn shutdown; stationary counters;
+absolute total deadline; silent client; and strict result classification. Their
+small fault-injection processes are lifecycle tests, not model/compiler evidence.
+The suite is a required bounded step in =verify.py= before all model Cases.
+
+The preliminary real-service integration passed all thirteen Session-source
+Cases with one actual compiler start/stop and unchanged safe state counts.
+That focused run did not bind the later harness/source changes or replace the
+complete gate. The final joint receipt below qualifies that completed cut.
+
+* Reproduction and limits
+
+Use the current installed Scheme package and dependency pool. Compile Module
+consumers/source-control/session-source/interface, the optional Assurance
+adapter, then the proof consumer/admission caller in dependency order. Do not
+recompile or mutate the captured source/package pool during joint verification.
+From the repository root, with the existing ASCENT package directory selected:
+
+#+begin_src sh
+  python3 packages/proofs/context-lifecycle/verify.py
+#+end_src
+
+TLC keeps 60 seconds total / 12 seconds silence per Case, one worker and 512 MiB;
+its three-second checker status reporting does not extend either deadline.
+Lean keeps 120 seconds. Scheme keeps 120 seconds total / 5 seconds silence and
+1 GiB; existing thread joins keep two seconds. Success requires natural exit
+and before/after source plus compiled-input stability. No storage executor,
+bindings, old Memory, external identity transport or remote CI is qualified.
+
+* Final joint receipt
+
+The complete gate naturally exited 0 after the controlled-service repair:
+
+| Gate | Actual final result |
+|------+---------------------|
+| Compiler lifecycle | 19 controls passed, including bounded startup/silence/shutdown and failure propagation |
+| Quint | All 175 Cases passed in the original serial order; one actual compiler start and one controlled stop |
+| LeanPOO | 17 Context roots / 88 build jobs, 168 theorems and 136 executable guards |
+| ASCENT | 23 relation controls passed |
+| Historical ORG executable | 90 regressions passed; not the identity of the changed Module libraries by itself |
+| Fresh Scheme | 638 assertions passed and process naturally exited 0 |
+| Input stability | All 108 declared local sources and 31,917 captured compiled Scheme inputs unchanged before/after |
+
+The actual compiler owner was PID 39655: one startup, all 175 serial invocations,
+and requested shutdown with exit 143, reaped before the Quint pass marker.
+Quint's safe Handoff exploration retained 1,561,681 generated / 162,324 distinct
+states; the Session-source safe exploration retained 25,612 / 3,215. No Case,
+invariant, timeout, worker limit or heap limit was removed or widened. Genuine
+checker counters, not emitted keepalive messages, drove progress observation.
+
+The nineteen fault controls use explicitly injected test processes; their
+expected startup/death/shutdown failures are not additional compiler/model
+successes. The one-start claim concerns the actual compiler servicing the 175
+model Cases, not the intentionally separate lifecycle fault fixtures.
+
+The final marker is =CONTEXT-PROOF-PASS source-stable=true storage-bindings=not-executed=.
+This is local stable-input qualification, not remote CI, storage, bindings,
+old Memory, cryptographic provider transport or durable recovery acceptance.
+Prior incomplete/failed attempts above remain failures for their own cuts.
+The final historical executable/interface identities alone do not identify the
+updated Module implementation: the captured library pool and source inventory
+below are required together.
+
+#+begin_src text
+CONTEXT-COMPILER-INPUT-SHA256 f8d4643705369d0642d9345a479e7cc8b7929710dc966e7f9a374bf03e526fe4 apalache-mc
+CONTEXT-COMPILER-INPUT-SHA256 880c0b2b72354816f12e9a9755829f2907071e9a181ffea1937954c23d54739d apalache.jar
+CONTEXT-INPUT-SHA256 1acb82ae629e00291ce8d723ea186838b672570c2c38b130202eea2cb17d6e46 packages/proofs/context-lifecycle/ContextLifecycle.qnt
+CONTEXT-INPUT-SHA256 18917b00885b0cedf4a50e0359553edf2f613af1624eac3a9d110ec8ca6a9503 packages/proofs/context-lifecycle/ContextComposition.qnt
+CONTEXT-INPUT-SHA256 cd6353cb8204494b637765bd121583861a8e37bf2a24f2036efeb68d41e45195 packages/proofs/context-lifecycle/GraphContext.qnt
+CONTEXT-INPUT-SHA256 a8cfb43931ba6051409d512b1964aa31a4796016ce7e6781dfa42ba03bd8a963 packages/proofs/context-lifecycle/GitContext.qnt
+CONTEXT-INPUT-SHA256 412111ba64a26348c8754a571ba155dd4723fb9aa716080d0d0381e312d265eb packages/proofs/context-lifecycle/ContextHandoff.qnt
+CONTEXT-INPUT-SHA256 81feee5206c0f8f667c86865fc7aa3ed9726b5873a297482ebd1b753e44b3b3f packages/proofs/context-lifecycle/relations.ss
+CONTEXT-INPUT-SHA256 80a61097796174c77915b13614e1ae4a7ecebff94fdef7612faa1b8c7757dea2 packages/proofs/context-lifecycle/check_quint.py
+CONTEXT-INPUT-SHA256 1c9b10ba9ddfcce0108d7ed4067d1feec4b7379a3a4dba031e1331468c616932 packages/proofs/context-lifecycle/verify.py
+CONTEXT-INPUT-SHA256 080c5753f5321f32cd29cc140144a2d659b3dc6b7b1950c23a2ad59e981764b1 packages/proofs/context-lifecycle/tlc-config.json
+CONTEXT-INPUT-SHA256 16cbb703bf0e04a43c4202d55cf6933c863eaa04dc312d8ce1c801c48937a72b packages/proofs/lean-poo/lakefile.lean
+CONTEXT-INPUT-SHA256 56538fae427d7c81fc6ae7812e3c12c43a9232af15eb6129a4f0b1a9a35f09fc packages/proofs/lean-poo/lake-manifest.json
+CONTEXT-INPUT-SHA256 8733782dc070a99b312039cda424f601b80f3be6f6f512627da5ba25adc27632 packages/proofs/lean-poo/lean-toolchain
+CONTEXT-INPUT-SHA256 2814d15e106b066ebc32fda370b94648d8ea6b39338e2bf72c0cd3dd56ad536b packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/Lifecycle.lean
+CONTEXT-INPUT-SHA256 434aa485fedcb059cd928b69a724b4befba1bcc76662f290461d345bbe232793 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/FunctionalComposition.lean
+CONTEXT-INPUT-SHA256 ae9a12e947a85801c628559728727687742ebc9bd885e65b0868cc4d135a6785 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/GraphContext.lean
+CONTEXT-INPUT-SHA256 708948b0ff7a4aec56de1dfc49a03d3f67e2a052a0ff1c1b4e28cc786a0d1630 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/GitContext.lean
+CONTEXT-INPUT-SHA256 4bc0f3062529655354fe3c7af26f59d784317f4a64746477cf881696bf798f43 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/Handoff.lean
+CONTEXT-INPUT-SHA256 07c9c99d89825a5e22af1fabe28402f61c8f20a2c99cc1c824a5505195ca5611 scripts/temporal/run_with_progress.py
+CONTEXT-INPUT-SHA256 b0d65d51ed0690021c9b3d96a72298a4b38a69309d51db51e9e1c00ff089c3e2 gerbil.pkg
+CONTEXT-INPUT-SHA256 701c5fd545816c0309c250aef2db30d83730a1fc8cb6fa631f8c1e4f6e85bc9c modules/ai-agentic-context/admission.ss
+CONTEXT-INPUT-SHA256 f4fbd3fb277a6602c5755d4d5f76cce6e3d85656b5582d97a969048b0e898242 modules/ai-agentic-context/consumers.ss
+CONTEXT-INPUT-SHA256 b262609280ef8865afc478ca74e2e9821c64cafeead97b4e6dbc3fcc1d4cc072 modules/ai-agentic-context/contracts.ss
+CONTEXT-INPUT-SHA256 e8f954fe78172af4bb1271bfca6f47bc876cbaefd6754a71373b8ae866a6d1c9 modules/ai-agentic-context/funs.ss
+CONTEXT-INPUT-SHA256 e304431646ceb760aa0f0f77794e6826c074445ca8e3ee30e6e8b228fc92c26c modules/ai-agentic-context/human-decision.ss
+CONTEXT-INPUT-SHA256 290c1693d22b3300028c55c752e6c7aae2dd4b088b92842912b2794e36402440 modules/ai-agentic-context/installation.ss
+CONTEXT-INPUT-SHA256 e8079870a31dc357be3cd9fc777e2c000ebe8f052b14be726bbd225f598b861a modules/ai-agentic-context/interface.ss
+CONTEXT-INPUT-SHA256 c68c1256ea302d75cae17f4d3fd9489836517829000237baec4f22f4caf6c19d modules/ai-agentic-context/objects.ss
+CONTEXT-INPUT-SHA256 3a9c844fba1fd2724260e85a2d638fbb9198521af2fd9282bf201f4ce9c26312 modules/ai-agentic-context/reasoning.ss
+CONTEXT-INPUT-SHA256 cec7bdb4c815497b016996cb6eae5584502a222ebefff78f92d759b96dd7fc59 modules/ai-agentic-context/session-source.ss
+CONTEXT-INPUT-SHA256 298390a718dac282599afe5380c8e141347bb5e1c7f2cf5791a4b58736cd4037 modules/ai-agentic-context/source-control.ss
+CONTEXT-INPUT-SHA256 56c0a64f92d2b113d43b708f484e247116d3181bfd843a0e055a3c8a44dd1ad3 modules/ai-agentic-context/source.ss
+CONTEXT-INPUT-SHA256 a69cacd52b1f0cc95eb34847facf5e02d0abfbeb0cdb4afd04dc6b446cb9b629 packages/proofs/context-lifecycle/org-context.ss
+CONTEXT-INPUT-SHA256 b11cfcb19cec1efcfa85b44b233ed4447ceb75c8cc4e83b2504354bbd49e18a1 packages/proofs/context-lifecycle/context-source.org
+CONTEXT-INPUT-SHA256 9c4c6d09ef369e6cb0be65d1c89591cbf28d8db38c76e9dd23a0af54167ac600 packages/proofs/context-lifecycle/handoff-controls.ss
+CONTEXT-INPUT-SHA256 149f28e804cb15be555fa78978e8fb0a15b11c30ccb6fb24b79307c7b84dafe4 packages/proofs/context-lifecycle/run_handoff.py
+CONTEXT-INPUT-SHA256 ef9abd5335f478d15b5b5a782be5ece07380995b009f504c3d5ae41a618281fb src/policy/authorized-effect-token.ss
+CONTEXT-INPUT-SHA256 316e922bcb1cdd1ffcb30b2fb20f168938b65c0574c9ec6d27950d0eaff15a00 src/graph/types-core.ss
+CONTEXT-INPUT-SHA256 5c35fec253273f5f50725c85f345da38e2928f2e041bd3c82de0515ea64b1e71 packages/proofs/context-lifecycle/admission-controls.ss
+CONTEXT-INPUT-SHA256 e190bcb2d426f9d730d172facd417011b669c0c647e15b7db3056bf0b5b8456c core/contribution/verification.ss
+CONTEXT-INPUT-SHA256 633dd24e50ea80662d7a26e15d98f9419e3e79a867a4b5c2328009191548c5b1 modules/governance/types.ss
+CONTEXT-INPUT-SHA256 c81773a19f1248f081a80c39a00618908cd71e8ffaf785d4f787b6893368cba7 modules/governance/objects.ss
+CONTEXT-INPUT-SHA256 c549a62b7d5d164ffea0a97bae9d4824e9197c29ce7a4d545f6d08b3ae7a0b9b src/graph/algorithms-list-support.ss
+CONTEXT-INPUT-SHA256 7dbcabe5d125ff292ae3cf709e3b5519c06ee35e0f5082b2533bac8d4df75f6a src/graph/algorithms.ss
+CONTEXT-INPUT-SHA256 25c7d63a39a9ce4372213fea7d9d249c3061bf4035631e0ff4a3ee02be6e3af5 src/graph/types-contracts.ss
+CONTEXT-INPUT-SHA256 70f2e2fc5dba0250ebf533b2cc356877a2db18e2655249442b810a45a4f765db modules/temporal-causality/types.ss
+CONTEXT-INPUT-SHA256 8dabf9c3655aa2ce59fb92d8a7dfbfb1ac2ea1ee16ea52d09d6898b986f35c63 modules/temporal-causality/objects.ss
+CONTEXT-INPUT-SHA256 42a16245370476cef379c85805320384831b379cf9068c0b5fdd394af45004f4 modules/temporal-causality/funs.ss
+CONTEXT-INPUT-SHA256 f2cbe4e4c7aa60f7a4ec9953b185e74db835fbc8a2f9d337edcb4d746b4846d0 src/core/roles.ss
+CONTEXT-INPUT-SHA256 c6d7c71cadaa1fe54efe211d5d0b93e7fe7203c1060696c2116443dee0d3e8d1 src/utilities/functional.ss
+CONTEXT-INPUT-SHA256 44d4b37e5baf1eda31af58b74629964b4039b7a9dffc40538e5b21ee2f04deb8 src/feature-system/model.ss
+CONTEXT-INPUT-SHA256 3b480b232c28ac9ef1932fe66115841e3eb82f26174dd31927014d6dbaeb62bd src/feature-system/source-lock-feature.ss
+CONTEXT-INPUT-SHA256 4f157fc03c7ca233bc566c44fd76b25130251d3ff783d46805998c70f1aee24d modules/authorization/providers/cedar/objects.ss
+CONTEXT-INPUT-SHA256 34416b636b699e75a5e99ff54e91ea3edb737d378e5f455ae23989cbc6b3f7d6 modules/authorization/types.ss
+CONTEXT-INPUT-SHA256 421c3dcec6c22419fc1ff65a7bea6fbc2ad8e909ebfdf0f879e12fefb6a05b43 modules/authorization/objects.ss
+CONTEXT-INPUT-SHA256 7617f1219f9ffc3e5a25b9a6273aceeeee26b1a591db83a54ce73477618ab77c modules/authorization/providers/cedar/config.ss
+CONTEXT-INPUT-SHA256 d878cb9c5e954074db574a777e04263f5692e1341e165a7442a1b5a308003039 modules/authorization/contracts.ss
+CONTEXT-INPUT-SHA256 1dc971992ebc7fe767c7af65bce98dd99b83347ad787c21c2f3d896be2dfda18 modules/authorization/providers/cedar/contracts.ss
+CONTEXT-INPUT-SHA256 1a84b41c34b8914321098d5bd544cd8b3cffab62a8bdb281845e021ba13a2bdd modules/authorization/providers/cedar/funs.ss
+CONTEXT-INPUT-SHA256 30a79e4c41df665c41e9db52617364d77ba8476da1ef7d1f1dccbd5815c5b29c modules/authorization/providers/cedar/decision.ss
+CONTEXT-INPUT-SHA256 faa99e7356b6c3f164ae1f224637c540c6e449bab5854212c58789be4dd6d1c3 packages/proofs/context-lifecycle/ContextRegistry.qnt
+CONTEXT-INPUT-SHA256 4595145078bb104a1c95bd192f76a7bc781ebd15cea6258feae0787ba9cab6e1 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/Registry.lean
+CONTEXT-INPUT-SHA256 ef4023bb3079bdaeea18a70524350b16e8003de75f6c634f7e78a716dcf63062 packages/proofs/context-lifecycle/concurrency-controls.ss
+CONTEXT-INPUT-SHA256 a55788e4d93adc2aa6c95bb9614401f221343c428091956d2bbd0b2942e06904 packages/proofs/context-lifecycle/ContextConcurrent.qnt
+CONTEXT-INPUT-SHA256 385e94606bba3bed0c4b5009e5cc99dfdccd28b466e2d5bd0877df6c1ecb75a4 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/Concurrency.lean
+CONTEXT-INPUT-SHA256 17df31a69307c4a53a9383ecacf97041c339476f4a0e75f0444c7869a0026ef9 packages/proofs/context-lifecycle/source-binding-controls.ss
+CONTEXT-INPUT-SHA256 f522a6be177a495bfe4b2898daf47d33e9901f57cdd01ee4cf02c4f0228c039c packages/proofs/context-lifecycle/ContextSourceBinding.qnt
+CONTEXT-INPUT-SHA256 6c6852741419137af76285b52adf12aa783e5ef40990428ff5e3116eabb63aea packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/SourceBinding.lean
+CONTEXT-INPUT-SHA256 790e9c415c15df913516978d81a8368e6a15a6014f42a80337ee279b6009699b packages/proofs/context-lifecycle/run_relations.py
+CONTEXT-INPUT-SHA256 c487b940bb09e2e623897b03df5e0d790ca09398ff2f4c6b867a35268e84b5a2 packages/proofs/context-lifecycle/bootstrap-controls.ss
+CONTEXT-INPUT-SHA256 9d830b5b77ace5792aa4cdf2480fe29d8899dbaf5c6b5d6d144b4d32770afc59 packages/proofs/context-lifecycle/ContextBootstrap.qnt
+CONTEXT-INPUT-SHA256 98dd3dbb4e6bc67580f39c3afeb6448b815a0ca5edbe198149b4179abba3d849 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/Bootstrap.lean
+CONTEXT-INPUT-SHA256 f4cf609af6dd898e0478818a62d946a0842136348630d65858d18134e216ba51 packages/proofs/context-lifecycle/installation-fixture.ss
+CONTEXT-INPUT-SHA256 d693a49fea7c32cbc16fcabde43f5d9cdeabb935ff62054fbcbd4aea476d9e87 packages/proofs/context-lifecycle/installation-controls.ss
+CONTEXT-INPUT-SHA256 b3451081cb2afa72bb0d15032e863739d54161074306134a7459f0e6673e24c7 packages/proofs/context-lifecycle/ContextInstallation.qnt
+CONTEXT-INPUT-SHA256 b8977b023329c24f75e37175c454d7904ff301befa4fc3a300aad8483ac3cbd7 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/Installation.lean
+CONTEXT-INPUT-SHA256 e490d849853a3c114a8e1c0463963b1db4fa9b1298dfd9bc93e75aa8dc682627 packages/proofs/context-lifecycle/recovery-controls.ss
+CONTEXT-INPUT-SHA256 f7a3dcee22129749750d1bda5aabe68f1f69854d1b7e26a3f4f6ddb115ef6c4f packages/proofs/context-lifecycle/ContextRecovery.qnt
+CONTEXT-INPUT-SHA256 3ac2b9ec5acae5e0482dc5ead7e6db2c705e522999e34e1e778eee7afdc4c6d2 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/Recovery.lean
+CONTEXT-INPUT-SHA256 a85e1f712bc6cd169f5d54c17d82d025fecce8b6cae77dc0bdae06409e6ccd7d packages/proofs/context-lifecycle/ContextHumanDecision.qnt
+CONTEXT-INPUT-SHA256 1f8fc574d3c640ef002cb5db6ab17ef2afe1ced9b2ebc7eb40b9e5667dc75202 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/HumanDecision.lean
+CONTEXT-INPUT-SHA256 66d177caae5e2445cfedafdac47609d64a760ab7113768f81edd4f4bfc4f28ce packages/proofs/context-lifecycle/source-change-controls.ss
+CONTEXT-INPUT-SHA256 7d9e2664a46ad2d604a7e6d9324050c5b7c7d18282d4fc504edbea8688fd29c5 packages/proofs/context-lifecycle/ContextHumanSourceChange.qnt
+CONTEXT-INPUT-SHA256 d6765988e0db86a9408333722eb2a80f20af7609bd295a3fb90d5362dae7929b packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/HumanSourceChange.lean
+CONTEXT-INPUT-SHA256 82e907ebd18e4aec0ee86bd422d0c014befbcfcc8b0254a51826b9e4289b056d packages/proofs/context-lifecycle/source-recovery-race-controls.ss
+CONTEXT-INPUT-SHA256 ffe2dd6293ffba777d2072274cfa73942317ed138e1e1999c4a007cd31b6f0a6 packages/proofs/context-lifecycle/ContextSourceRecoveryRace.qnt
+CONTEXT-INPUT-SHA256 98aa2f6f84982f6e2631ce755d1bc561589b72cf82fadfacd238b686f83299db packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/SourceRecoveryRace.lean
+CONTEXT-INPUT-SHA256 af577c17539ec87c2ea33724564465b33df6e7f6fa7d25f6d8b6674d9736773f packages/proofs/context-lifecycle/reactivation-controls.ss
+CONTEXT-INPUT-SHA256 664fb3e6e845692bba09142cc1ce8c1b56a9737de8a3fe3949437f01e09400fa packages/proofs/context-lifecycle/ContextReactivation.qnt
+CONTEXT-INPUT-SHA256 dbd134b219e5018785396146529bdf1034d8b435e33f49f2a91735d9f0060198 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/Reactivation.lean
+CONTEXT-INPUT-SHA256 9d529628c44ea2662fbc02d701a2683f78b7d72b1b664119e3b725708bfca49c packages/proofs/context-lifecycle/rebinding-concurrency-controls.ss
+CONTEXT-INPUT-SHA256 383c206fa15be4a7daf908624d91b85aeea35da8ee55f817404104474dc9b6fc packages/proofs/context-lifecycle/ContextRebindingRace.qnt
+CONTEXT-INPUT-SHA256 a1a498a4cfe359bf23001f5588bae66f973cb149064f734dd6e0fafc81be4a09 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/RebindingConcurrency.lean
+CONTEXT-INPUT-SHA256 ba4b88751c300c4dafed776a5386eacf9aa759d0ad1217624bdcc7e7618e8c2f packages/proofs/context-lifecycle/session-source-controls.ss
+CONTEXT-INPUT-SHA256 3143ad7e365a10d3ecae0945a4fcdb322e77a73b35c6bc22b2f58b8c4f8edec1 packages/proofs/context-lifecycle/ContextSessionSourceAuth.qnt
+CONTEXT-INPUT-SHA256 b61ea72b6c3e9c183ec70986581fe37136773b623a3360d57e6a7cf363fb8b35 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/SessionSourceAuth.lean
+CONTEXT-INPUT-SHA256 60d368067efdd859d2c29ce98dab9ee7b11cd3c7a22b14bbb91005d29c104d5c packages/proofs/context-lifecycle/compiler_service.py
+CONTEXT-INPUT-SHA256 d63949d26c0e5c4dd35546393afc171be1cb9907d5df7e1d51a466b6f94e8412 packages/proofs/context-lifecycle/test_compiler_service.py
+CONTEXT-SCHEME-CUT inputs=31917 sha256=a0d83ea081a8ae405b971daf66356ae4a71285d18a435f1acd158baae2630506
+CONTEXT-CONSUMER-SHA256 8becf9154b39e78a64724a1dac1c4d691b78a8cdf16029acbb0c89d6ac1849da
+CONTEXT-HANDOFF-INTERFACE-SHA256 f09e65f1fbd5ba10789f08544c39f018a072d0b00422813f7e85e5a1ed84a814
+CONTEXT-PROOF-PASS source-stable=true storage-bindings=not-executed
+#+end_src
