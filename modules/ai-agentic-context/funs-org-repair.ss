@@ -13,10 +13,12 @@
                  org-scan-contract-signals)
         (only-in :tao3k/agentic-ai-lab/modules/query/semantic/org-native-projection-scan
                  org-scan-projection-document)
-        "types.ss" "prototypes.ss" "funs-org-properties.ss"
+        "types.ss" "prototypes.ss" "funs-scope.ss" "funs-org-properties.ss"
+        "funs-org-elements-gql.ss" "funs-trust-lattice.ss"
         "org-contract/elements.ss" "org-contract/inline-rules.ss")
 (export agentic-ai-lab-ai-agentic-context-ast-auto-repair
-        agentic-ai-lab-ai-agentic-context-repair-org)
+        agentic-ai-lab-ai-agentic-context-repair-org
+        agentic-ai-lab-ai-agentic-context-endorse-org-trigger-proposal)
 
 (def (utf8-slice bytes start end)
   (using ((bytes :- :u8vector) (start :- :fixnum) (end :- :fixnum))
@@ -217,9 +219,11 @@
                (repairedOrg cookie-fixed)
                (appliedFixes (delete-duplicates/hash (reverse (unbox fixes-box))))
                (repaired? (pair? appliedFixes))
+               (repairChoiceCount (if repaired? 1 0))
+               (uniqueRepair? #t)
                (kind 'agentic-ai-lab.ai-agentic-context.ast-auto-repair.v1))
           (org-validate-parse! repairedOrg)
-          (.o kind repaired? appliedFixes repairedOrg))
+          (.o kind repaired? repairChoiceCount uniqueRepair? appliedFixes repairedOrg))
         (let* ((line (car rest))
                (trimmed (string-trim line)))
           (cond
@@ -360,3 +364,59 @@
                    (action-authorized? #f))
                (.o kind accepted? stage repairedOrg appliedFixes
                    sourceCut flashRepairRequest action-authorized?)))))))))
+
+;;; Composes zero-token deterministic Org AST auto-repair (`repairChoiceCount <= 1`),
+;;; strict `Proposer != Endorser` trust-lattice endorsement, and `SCC = 0` certified
+;;; `OrgElementGraph` edge admission into one pure fail-closed trigger gate.
+(def (agentic-ai-lab-ai-agentic-context-endorse-org-trigger-proposal
+      elem-graph proposer endorser bound-cut raw-trigger-org
+      from-ref to-ref edge-kind
+      (ascent-consistent? #t)
+      (side-channel-isolated? #t)
+      (repair-choice-override #f))
+  (let ((kind 'agentic-ai-lab.ai-agentic-context.org-trigger-endorsement.v1))
+    (cond
+      ((or (not (string? proposer)) (not (string? endorser)) (equal? proposer endorser))
+       (.o kind endorsed?: #f reason: 'self-endorsement-rejected
+           graph: elem-graph receipt: #f repairedOrg: raw-trigger-org
+           repairChoiceCount: 0 action-authorized?: #f))
+      ((and (exact-integer? repair-choice-override) (> repair-choice-override 1))
+       (.o kind endorsed?: #f reason: 'ambiguous-ast-repair-rejected
+           graph: elem-graph receipt: #f repairedOrg: raw-trigger-org
+           repairChoiceCount: repair-choice-override action-authorized?: #f))
+      ((not ascent-consistent?)
+       (.o kind endorsed?: #f reason: 'ascent-consistency-rejected
+           graph: elem-graph receipt: #f repairedOrg: raw-trigger-org
+           repairChoiceCount: 0 action-authorized?: #f))
+      ((not side-channel-isolated?)
+       (.o kind endorsed?: #f reason: 'primary-stream-contamination-rejected
+           graph: elem-graph receipt: #f repairedOrg: raw-trigger-org
+           repairChoiceCount: 0 action-authorized?: #f))
+      (else
+       (with-catch
+        (lambda (_exn)
+          (.o kind endorsed?: #f reason: 'ast-repair-parse-failed
+              graph: elem-graph receipt: #f repairedOrg: raw-trigger-org
+              repairChoiceCount: 2 action-authorized?: #f))
+        (lambda ()
+          (let* ((repaired (agentic-ai-lab-ai-agentic-context-ast-auto-repair raw-trigger-org))
+                 (repaired-org (.ref repaired 'repairedOrg))
+                 (r-count (or repair-choice-override (.ref repaired 'repairChoiceCount)))
+                 (edge-dec (agentic-ai-lab-ai-agentic-context-org-graph-add-certified-edge
+                             elem-graph from-ref to-ref edge-kind)))
+            (if (not (.ref edge-dec 'admitted?))
+              (.o kind endorsed?: #f reason: (.ref edge-dec 'reason)
+                  graph: elem-graph receipt: #f repairedOrg: repaired-org
+                  repairChoiceCount: r-count action-authorized?: #f)
+              (let* ((content-digest
+                      (agentic-ai-lab-ai-agentic-context-digest
+                        (list 'org-trigger-proposal.v1 from-ref to-ref edge-kind repaired-org)))
+                     (receipt
+                      (agentic-ai-lab-ai-agentic-context-endorsement-receipt
+                        content-digest bound-cut proposer endorser 'observed-fact)))
+                (.o kind endorsed?: #t reason: 'endorsed-org-trigger
+                    graph: (.ref edge-dec 'graph)
+                    receipt
+                    repairedOrg: repaired-org
+                    repairChoiceCount: r-count
+                    action-authorized?: #f))))))))))

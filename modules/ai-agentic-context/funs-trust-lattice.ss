@@ -14,6 +14,7 @@
         agentic-ai-lab-ai-agentic-context-restriction-meet
         agentic-ai-lab-ai-agentic-context-handoff-assess
         agentic-ai-lab-ai-agentic-context-kv-prefix-admit
+        agentic-ai-lab-ai-agentic-context-kv-structural-admit
         agentic-ai-lab-ai-agentic-context-declassification-cert
         agentic-ai-lab-ai-agentic-context-admit-declassification
         agentic-ai-lab-ai-agentic-context-serialize-two-zone-prompt
@@ -184,6 +185,40 @@
                   ((not (equal? cached-prefix req-prefix)) 'prefix-mismatch)
                   (else 'isolated-prefix-reusable))))
     (.o kind reuse-admitted? reason)))
+
+;;; Non-prefix 5-mode Structural KV Admission (generalizes `kv-prefix-admit` beyond
+;;; strict prefix matching while preserving identical cross-domain/principal/restriction
+;;; tenant isolation and fail-closed strict `0-ULP` track honesty).
+(def (agentic-ai-lab-ai-agentic-context-kv-structural-admit
+      cached-domain cached-principal cached-restriction-digest cached-anchor-digest
+      req-domain req-principal req-restriction-digest req-anchor-digest
+      hit-mode verify-track
+      (gdn-monoid-certified? #t)
+      (cold-codec-admitted? #t))
+  (let* ((valid-mode? (and (memq hit-mode '(mode-0-prefix mode-1-star mode-2-sibling
+                                            mode-3-diff mode-4-folded))
+                           #t))
+         (valid-track? (and (memq verify-track '(strict-bit-zero-ulp measure-conserving-splice))
+                            #t))
+         (reason
+          (cond
+           ((not (equal? cached-domain req-domain)) 'cross-domain-kv-blocked)
+           ((not (equal? cached-principal req-principal)) 'cross-principal-kv-blocked)
+           ((not (equal? cached-restriction-digest req-restriction-digest)) 'restriction-mismatch-kv-blocked)
+           ((not (equal? cached-anchor-digest req-anchor-digest)) 'stratum-zero-anchor-mismatch-blocked)
+           ((not valid-mode?) 'unknown-structural-kv-hit-mode)
+           ((not valid-track?) 'unknown-kv-verify-track)
+           ((and (eq? hit-mode 'mode-3-diff) (eq? verify-track 'strict-bit-zero-ulp))
+            'strict-track-forbids-mode-3-splice)
+           ((and (eq? hit-mode 'mode-2-sibling) (not gdn-monoid-certified?))
+            'uncertified-gdn-monoid-sibling-blocked)
+           ((and (eq? hit-mode 'mode-4-folded) (not cold-codec-admitted?))
+            'unadmitted-cold-slab-codec-blocked)
+           (else 'isolated-structural-kv-reusable)))
+         (reuse-admitted? (eq? reason 'isolated-structural-kv-reusable))
+         (kind 'agentic-ai-lab.ai-agentic-context.kv-structural-decision.v1)
+         (action-authorized? #f))
+    (.o kind reuse-admitted? reason hit-mode verify-track action-authorized?)))
 
 (def (agentic-ai-lab-ai-agentic-context-declassification-cert
       source-repo target-repo bound-source-cut bound-target-cut

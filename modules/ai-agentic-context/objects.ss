@@ -39,6 +39,7 @@
       scope-prototype: AiAgenticContextScope.
       scope-shape?: agentic-ai-lab-ai-agentic-context-scope-shape?
       org-source: context-org-source
+      org-document: context-org-document
       org-context-layer-prototype: OrgContextLayer.
       (org-context-layer?)
       (make-org-context-layer)
@@ -64,6 +65,9 @@
       org-element-graph: agentic-ai-lab-ai-agentic-context-org-element-graph
       org-element->gql-query: agentic-ai-lab-ai-agentic-context-org-element->gql-query
       org-elements-select: agentic-ai-lab-ai-agentic-context-org-elements-select
+      org-graph-hop-reachable: agentic-ai-lab-ai-agentic-context-org-graph-hop-reachable
+      org-graph-scc-zero?: agentic-ai-lab-ai-agentic-context-org-graph-scc-zero?
+      org-graph-add-certified-edge: agentic-ai-lab-ai-agentic-context-org-graph-add-certified-edge
       ready-task-slices: agentic-ai-lab-ai-agentic-context-ready-task-slices
       babel-upsert-results: agentic-ai-lab-ai-agentic-context-babel-upsert-results
       checklist-set: agentic-ai-lab-ai-agentic-context-checklist-set
@@ -80,6 +84,7 @@
       render-progressive-org: agentic-ai-lab-ai-agentic-context-render-progressive-org
       ast-auto-repair: agentic-ai-lab-ai-agentic-context-ast-auto-repair
       repair-org: agentic-ai-lab-ai-agentic-context-repair-org
+      endorse-org-trigger-proposal: agentic-ai-lab-ai-agentic-context-endorse-org-trigger-proposal
       subtree-proposal-prototype: AiAgenticContextSubtreeProposal.
       org-subtree-digest: agentic-ai-lab-ai-agentic-context-org-subtree-digest
       subtree-mediation-init: agentic-ai-lab-ai-agentic-context-subtree-mediation-init
@@ -91,6 +96,7 @@
       restriction-meet: agentic-ai-lab-ai-agentic-context-restriction-meet
       handoff-assess: agentic-ai-lab-ai-agentic-context-handoff-assess
       kv-prefix-admit: agentic-ai-lab-ai-agentic-context-kv-prefix-admit
+      kv-structural-admit: agentic-ai-lab-ai-agentic-context-kv-structural-admit
       declassification-cert: agentic-ai-lab-ai-agentic-context-declassification-cert
       admit-declassification: agentic-ai-lab-ai-agentic-context-admit-declassification
       project-epistemic: agentic-ai-lab-ai-agentic-context-project-epistemic

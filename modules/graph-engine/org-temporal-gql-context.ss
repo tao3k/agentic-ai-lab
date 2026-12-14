@@ -239,6 +239,10 @@
               (cond
                ((equal? r "depends-on") '((depends-on headline)))
                ((equal? r "evolved-from") '((evolved-from headline)))
+               ((equal? r "resonated-with") '((resonated-with headline)))
+               ((equal? r "answers") '((answers headline)))
+               ((equal? r "follows") '((follows headline)))
+               ((equal? r "supports") '((supports headline)))
                ((equal? r "produces-results") '((produces-results drawer)))
                ((equal? r "child-of-headline") '((child-of headline)))
                ((equal? r "child-of-document") '((child-of document)))

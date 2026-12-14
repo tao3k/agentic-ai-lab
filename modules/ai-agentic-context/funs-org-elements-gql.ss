@@ -7,10 +7,12 @@
         (only-in :std/list/list every find filter-map append-map)
         (only-in :std/string/misc string-trim string-prefix? string-contains)
         (only-in :tao3k/yuanxu/graph/types
+                 yuanxu-graph yuanxu-graph-edge
                  yuanxu-graph-edges yuanxu-graph-edge-from yuanxu-graph-edge-to
                  yuanxu-graph-edge-kind yuanxu-graph-nodes yuanxu-graph-node-id
                  yuanxu-graph-node-payload)
         (only-in :tao3k/agentic-ai-lab/modules/query/prototypes
+                 AgenticAILabQueryElementSpace.
                  AgenticAILabGqlQueryProgram.
                  GraphSyntaxNode. GraphSyntaxStep. GraphSyntaxPath.
                  GraphSyntaxEquals. GraphSyntaxLiteral. GraphSyntaxProperty.
@@ -28,7 +30,10 @@
 (export agentic-ai-lab-ai-agentic-context-org-element-graph
         agentic-ai-lab-ai-agentic-context-org-element->gql-query
         agentic-ai-lab-ai-agentic-context-org-elements-select
-        agentic-ai-lab-ai-agentic-context-ready-task-slices)
+        agentic-ai-lab-ai-agentic-context-ready-task-slices
+        agentic-ai-lab-ai-agentic-context-org-graph-hop-reachable
+        agentic-ai-lab-ai-agentic-context-org-graph-scc-zero?
+        agentic-ai-lab-ai-agentic-context-org-graph-add-certified-edge)
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
@@ -156,6 +161,10 @@
      ((or (equal? f "property:DISCLOSURE_FLOOR") (equal? f "disclosure-floor") (equal? f "disclosureFloorRaw")) 'disclosureFloorRaw)
      ((or (equal? f "property:DEPENDS_ON") (equal? f "depends-on") (equal? f "dependsOnCsv")) 'dependsOnCsv)
      ((or (equal? f "property:AFTER") (equal? f "after") (equal? f "afterCsv")) 'afterCsv)
+     ((or (equal? f "property:RESONATED_WITH") (equal? f "resonated-with") (equal? f "resonatedWithCsv")) 'resonatedWithCsv)
+     ((or (equal? f "property:ANSWERS") (equal? f "answers") (equal? f "answersCsv")) 'answersCsv)
+     ((or (equal? f "property:FOLLOWS") (equal? f "follows") (equal? f "followsCsv")) 'followsCsv)
+     ((or (equal? f "property:SUPPORTS") (equal? f "supports") (equal? f "supportsCsv")) 'supportsCsv)
      ((or (equal? f "property:PREMISE_IDS") (equal? f "premise-ids") (equal? f "premiseIdsCsv")) 'premiseIdsCsv)
      ((or (equal? f "property:CONTRADICTING_EVIDENCE") (equal? f "contradicting-evidence") (equal? f "contradictingEvidenceCsv")) 'contradictingEvidenceCsv)
      ((or (equal? f "property:RULE_FACET") (equal? f "rule-facet") (equal? f "ruleFacet")) 'ruleFacet)
@@ -292,6 +301,42 @@
                        (dep . propertyId) (dep . title) (dep . todoType)
                        (h . byteStart) (h . byteEnd))
                      groups))
+            (['resonated-with _target-sym]
+             (unless (eq? label 'OrgHeadline)
+               (error "resonated-with relation requires headline Org Element"))
+             (values 'h 'OrgHeadline '((RESONATED_WITH res OrgHeadline))
+                     'h 'OrgHeadline
+                     '((h . identity) (h . sourceId) (h . propertyId) (h . title)
+                       (res . identity) (res . propertyId) (res . title)
+                       (h . byteStart) (h . byteEnd))
+                     groups))
+            (['answers _target-sym]
+             (unless (eq? label 'OrgHeadline)
+               (error "answers relation requires headline Org Element"))
+             (values 'h 'OrgHeadline '((ANSWERS ans OrgHeadline))
+                     'h 'OrgHeadline
+                     '((h . identity) (h . sourceId) (h . propertyId) (h . title)
+                       (ans . identity) (ans . propertyId) (ans . title)
+                       (h . byteStart) (h . byteEnd))
+                     groups))
+            (['follows _target-sym]
+             (unless (eq? label 'OrgHeadline)
+               (error "follows relation requires headline Org Element"))
+             (values 'h 'OrgHeadline '((FOLLOWS nxt OrgHeadline))
+                     'h 'OrgHeadline
+                     '((h . identity) (h . sourceId) (h . propertyId) (h . title)
+                       (nxt . identity) (nxt . propertyId) (nxt . title)
+                       (h . byteStart) (h . byteEnd))
+                     groups))
+            (['supports _target-sym]
+             (unless (eq? label 'OrgHeadline)
+               (error "supports relation requires headline Org Element"))
+             (values 'h 'OrgHeadline '((SUPPORTS sup OrgHeadline))
+                     'h 'OrgHeadline
+                     '((h . identity) (h . sourceId) (h . propertyId) (h . title)
+                       (sup . identity) (sup . propertyId) (sup . title)
+                       (h . byteStart) (h . byteEnd))
+                     groups))
             (['evolved-from _origin-sym]
              (unless (eq? label 'OrgHeadline)
                (error "evolved-from relation requires headline Org Element"))
@@ -311,7 +356,9 @@
                        (b . byteStart) (dr . byteEnd))
                      groups)))
           (let (cl (car clauses))
-            (if (and (pair? cl) (memq (car cl) '(child-of depends-on evolved-from produces-results)))
+            (if (and (pair? cl)
+                     (memq (car cl) '(child-of depends-on evolved-from produces-results
+                                      resonated-with answers follows supports)))
               (begin
                 (when rel (error "Duplicate relation clause in Org Element selector" cl))
                 (loop (cdr clauses) cl groups))
@@ -324,7 +371,7 @@
 (def (agentic-ai-lab-ai-agentic-context-org-element->gql-query
       elem-graph selector (query-id 'org-elements-gql) (bound 128))
   (unless (and (agentic-ai-lab-ai-agentic-context-org-element-graph-shape? elem-graph)
-               (symbol? query-id) (exact-integer? bound) (<= 1 bound 512))
+               (symbol? query-id) (exact-integer? bound) (>= bound 1))
     (error "Invalid Org Element -> GQL compilation inputs"))
   (let-values (((start-bind start-label steps target-bind _target-label proj-pairs groups)
                 (normalize-selector selector)))
@@ -554,3 +601,178 @@
            (gql (.ref todo-sel 'gql))
            (action-authorized? #f))
       (.o kind gql slices action-authorized?))))
+
+;;; ---------------------------------------------------------------------------
+;;; Pillar 4: Pure Functional Symbolic Graph Jump & Certified SCC=0 Edge Gate
+;;; ---------------------------------------------------------------------------
+
+(def (org-graph-index-nodes graph)
+  (let ((by-id (make-hash-table))
+        (by-prop (make-hash-table)))
+    (for-each
+     (lambda (n)
+       (let* ((nid (yuanxu-graph-node-id n))
+              (payload (yuanxu-graph-node-payload n))
+              (pid (and (object? payload) (.slot? payload 'propertyId) (.ref payload 'propertyId))))
+         (hash-put! by-id nid n)
+         (when (and (string? pid) (not (string-empty? pid)) (not (hash-get by-prop pid)))
+           (hash-put! by-prop pid nid))))
+     (yuanxu-graph-nodes graph))
+    (values by-id by-prop)))
+
+(def (org-graph-resolve-node-id by-id by-prop ref)
+  (and (string? ref)
+       (cond
+         ((hash-get by-id ref) ref)
+         ((hash-get by-prop ref) => values)
+         (else #f))))
+
+(def (org-graph-edge-matches-filter? edge allowed-relations)
+  (let ((k (yuanxu-graph-edge-kind edge)))
+    (cond
+      ((or (eq? allowed-relations '*) (null? allowed-relations)) #t)
+      ((symbol? allowed-relations) (eq? k allowed-relations))
+      ((list? allowed-relations) (and (memq k allowed-relations) #t))
+      (else #f))))
+
+;;; Bounded multi-hop symbolic traversal over an `AiAgenticContextOrgElementGraph.`.
+;;; Seeds may be either full node identities or Org `:ID:` property anchors.
+(def (agentic-ai-lab-ai-agentic-context-org-graph-hop-reachable
+      elem-graph seed-ids (allowed-relations '*) (max-hops 2))
+  (unless (and (agentic-ai-lab-ai-agentic-context-org-element-graph-shape? elem-graph)
+               (list? seed-ids)
+               (exact-integer? max-hops) (>= max-hops 0))
+    (error "Invalid Org graph hop traversal inputs"))
+  (let* ((graph (.ref elem-graph 'graph))
+         (edges (yuanxu-graph-edges graph))
+         (visited (make-hash-table)))
+    (let-values (((by-id by-prop) (org-graph-index-nodes graph)))
+      (let ((start-frontier
+             (filter-map (lambda (s) (org-graph-resolve-node-id by-id by-prop s))
+                         seed-ids)))
+        (let loop ((frontier start-frontier) (hop 0))
+          (for-each (lambda (id) (hash-put! visited id #t)) frontier)
+          (if (or (null? frontier) (>= hop max-hops))
+            (list-sort string<? (hash-keys visited))
+            (let ((next-f '()))
+              (for-each
+               (lambda (u)
+                 (for-each
+                  (lambda (e)
+                    (when (and (equal? (yuanxu-graph-edge-from e) u)
+                               (org-graph-edge-matches-filter? e allowed-relations))
+                      (let ((v (yuanxu-graph-edge-to e)))
+                        (when (and (hash-get by-id v) (not (hash-get visited v)))
+                          (hash-put! visited v #t)
+                          (set! next-f (cons v next-f))))))
+                  edges))
+               frontier)
+              (loop next-f (+ hop 1)))))))))
+
+;;; Deterministic 3-color DFS acyclicity verifier (`SCC = 0`) over `elem-graph`.
+(def (agentic-ai-lab-ai-agentic-context-org-graph-scc-zero?
+      elem-graph (allowed-relations '*))
+  (unless (agentic-ai-lab-ai-agentic-context-org-element-graph-shape? elem-graph)
+    (error "Expected AiAgenticContextOrgElementGraph for SCC=0 check"))
+  (let* ((graph (.ref elem-graph 'graph))
+         (nodes (yuanxu-graph-nodes graph))
+         (edges (yuanxu-graph-edges graph))
+         (adj (make-hash-table))
+         (color (make-hash-table))) ;; 0=unvisited, 1=visiting, 2=done
+    (for-each (lambda (n) (hash-put! adj (yuanxu-graph-node-id n) '())) nodes)
+    (for-each
+     (lambda (e)
+       (when (org-graph-edge-matches-filter? e allowed-relations)
+         (let ((u (yuanxu-graph-edge-from e))
+               (v (yuanxu-graph-edge-to e)))
+           (when (and (hash-key? adj u) (hash-key? adj v))
+             (hash-put! adj u (cons v (hash-get adj u)))))))
+     edges)
+    (letrec ((dfs
+              (lambda (u)
+                (hash-put! color u 1)
+                (let loop ((nbrs (or (hash-get adj u) '())))
+                  (cond
+                    ((null? nbrs)
+                     (hash-put! color u 2)
+                     #t)
+                    (else
+                     (let* ((v (car nbrs))
+                            (c (or (hash-get color v) 0)))
+                       (cond
+                         ((= c 1) #f)
+                         ((= c 2) (loop (cdr nbrs)))
+                         ((dfs v) (loop (cdr nbrs)))
+                         (else #f)))))))))
+      (every (lambda (n)
+               (let ((id (yuanxu-graph-node-id n)))
+                 (or (= (or (hash-get color id) 0) 2)
+                     (dfs id))))
+             nodes))))
+
+;;; Pure functional fail-closed certified edge admission on `AiAgenticContextOrgElementGraph.`:
+;;; verifies existential endpoints (rejects hallucinated IDs), rejects self-loops
+;;; and cycle-introducing edges (`SCC = 0`), and returns an immutable updated graph.
+(def (agentic-ai-lab-ai-agentic-context-org-graph-add-certified-edge
+      elem-graph from-ref to-ref edge-kind)
+  (unless (and (agentic-ai-lab-ai-agentic-context-org-element-graph-shape? elem-graph)
+               (string? from-ref) (string? to-ref) (symbol? edge-kind))
+    (error "Invalid certified Org graph edge inputs"))
+  (let* ((graph (.ref elem-graph 'graph))
+         (edges (yuanxu-graph-edges graph))
+         (kind 'agentic-ai-lab.ai-agentic-context.org-graph-edge-decision.v1))
+    (let-values (((by-id by-prop) (org-graph-index-nodes graph)))
+      (let ((from-id (org-graph-resolve-node-id by-id by-prop from-ref))
+            (to-id (org-graph-resolve-node-id by-id by-prop to-ref)))
+        (cond
+          ((or (not from-id) (not to-id))
+           (.o kind admitted?: #f reason: 'hallucinated-node-id-rejected
+               from-id to-id edge-kind graph: elem-graph action-authorized?: #f))
+          ((equal? from-id to-id)
+           (.o kind admitted?: #f reason: 'scc-cycle-rejected
+               from-id to-id edge-kind graph: elem-graph action-authorized?: #f))
+          ((find (lambda (e)
+                   (and (equal? (yuanxu-graph-edge-from e) from-id)
+                        (equal? (yuanxu-graph-edge-to e) to-id)
+                        (eq? (yuanxu-graph-edge-kind e) edge-kind)))
+                 edges)
+           (.o kind admitted?: #t reason: 'edge-already-present
+               from-id to-id edge-kind graph: elem-graph action-authorized?: #f))
+          (else
+           ;; Fail closed if `to-id` already reaches `from-id` (would create a cycle / SCC > 0).
+           (let ((reachable-from-to
+                  (agentic-ai-lab-ai-agentic-context-org-graph-hop-reachable
+                    elem-graph (list to-id) '* (length (yuanxu-graph-nodes graph)))))
+             (if (member from-id reachable-from-to)
+               (.o kind admitted?: #f reason: 'scc-cycle-rejected
+                   from-id to-id edge-kind graph: elem-graph action-authorized?: #f)
+               (let* ((new-edges (append edges (list (yuanxu-graph-edge from-id to-id edge-kind))))
+                      (id (.ref elem-graph 'identity))
+                      (new-graph (yuanxu-graph id (yuanxu-graph-nodes graph) new-edges))
+                      (source-digests (.ref elem-graph 'source-digests))
+                      (element-identities (.ref elem-graph 'element-identities))
+                      (complete? (.ref elem-graph 'complete?))
+                      (new-rev (digest (list 'context-org-element-graph.v1 id source-digests
+                                             element-identities
+                                             (map (lambda (e)
+                                                    (list (yuanxu-graph-edge-from e)
+                                                          (yuanxu-graph-edge-to e)
+                                                          (yuanxu-graph-edge-kind e)))
+                                                  new-edges))))
+                      (new-space (.o (:: @ AgenticAILabQueryElementSpace.)
+                                     identity: id
+                                     semantic-revision: new-rev
+                                     element-identities
+                                     complete?))
+                      (updated (.o (:: @ AiAgenticContextOrgElementGraph.)
+                                   identity: id
+                                   semantic-revision: new-rev
+                                   element-space: new-space
+                                   graph: new-graph
+                                   source-digests
+                                   source-texts: (.ref elem-graph 'source-texts)
+                                   progressive-rule-bodies: (.ref elem-graph 'progressive-rule-bodies)
+                                   element-identities
+                                   complete?)))
+                 (.o kind admitted?: #t reason: 'edge-admitted
+                     from-id to-id edge-kind graph: updated action-authorized?: #f))))))))))

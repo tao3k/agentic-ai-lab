@@ -38,7 +38,8 @@
         agentic-ai-lab-ai-agentic-context-render-progressive-bundle
         agentic-ai-lab-ai-agentic-context-render-progressive-org
         agentic-ai-lab-ai-agentic-context-ast-auto-repair
-        agentic-ai-lab-ai-agentic-context-repair-org)
+        agentic-ai-lab-ai-agentic-context-repair-org
+        agentic-ai-lab-ai-agentic-context-endorse-org-trigger-proposal)
 
 (def (utf8-slice bytes start end)
   (using ((bytes :- :u8vector) (start :- :fixnum) (end :- :fixnum))

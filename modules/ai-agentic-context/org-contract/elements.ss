@@ -17,6 +17,7 @@
         "schemas.ss")
 (export context-org-source
         context-org-source/scanned
+        context-org-document
         (import: "schemas.ss"))
 
 (def (text? v) => :boolean (if (and (string? v) (< 0 (string-length v) 257)) #t #f))
@@ -95,3 +96,68 @@
     (error "Invalid Org source cut"))
   (let-values (((bytes prop-entries) (org-scan-property-entries source)))
     (context-org-source/scanned identity generation source bytes prop-entries active? catalog)))
+
+;;; Scale-free pure Org context source constructor for inference-engine and
+;;; unbounded corpus reuse: accepts arbitrary UTF-8 byte lengths and arbitrary
+;;; headline `:ID:` cardinalities without requiring GitOps agent contract
+;;; headers, while still validating native Orgize event scans and unique `:ID:`s.
+(def (context-org-document identity generation source (active? #t)
+                           (contract-identity "context.org.document.v1")
+                           (contract-revision "1"))
+  (unless (and (text? identity)
+               (exact-integer? generation) (>= generation 1)
+               (string? source)
+               (boolean? active?)
+               (text? contract-identity)
+               (text? contract-revision))
+    (error "Invalid scale-free Org context document inputs"))
+  (let-values (((bytes prop-entries) (org-scan-property-entries source)))
+    (let* ((source (string-copy source))
+           (identity (string-copy identity))
+           (source-digest (string-append "sha256:" (hex-encode (sha256 bytes))))
+           (props (agentic-ai-lab-ai-agentic-context-org-properties-from-entries bytes prop-entries)))
+      (unless (andmap (cut .ref <> 'value) props)
+        (error "Empty Org property value"))
+      (let* ((at-root (lambda (key)
+                        (let (p (find (lambda (p)
+                                        (and (eq? (.ref p 'container-kind) 'OrgFile)
+                                             (agentic-ai-lab-ai-agentic-context-org-property-key? p key)))
+                                      props))
+                          (and p (.ref p 'value)))))
+             (eff-contract-id (or (at-root "CONTRACT_ID") contract-identity))
+             (eff-contract-rev (or (at-root "CONTRACT_REVISION") contract-revision))
+             (session-identity (at-root "SESSION_ID"))
+             (id-props (filter (cut agentic-ai-lab-ai-agentic-context-org-property-key? <> "ID") props))
+             (ids (map (cut .ref <> 'value) id-props)))
+        (unless (and (andmap text? ids)
+                     (= (length ids) (length (delete-duplicates/hash ids)))
+                     (= (length props) (length (delete-duplicates/hash (map property-slot props)))))
+          (error "Scale-free Org context document requires unique local :ID: anchors"))
+        (let ((semantic-digest
+               (agentic-ai-lab-ai-agentic-context-digest
+                (list 'org-document-cut.v1 identity generation source-digest
+                      eff-contract-id eff-contract-rev active?)))
+              (nodes
+               (map (lambda (p)
+                      (let ((val (.ref p 'value)))
+                        (object<-alist
+                         (list (cons 'label 'OrgElement)
+                               (cons 'identity (agentic-ai-lab-ai-agentic-context-digest
+                                                (list 'org-element.v1 identity val)))
+                               (cons 'propertyId (string-copy val))
+                               (cons 'sourceId identity)
+                               (cons 'sourceRevision generation)
+                               (cons 'sourceDigest source-digest)
+                               (cons 'contractIdentity eff-contract-id)
+                               (cons 'contractRevision eff-contract-rev)
+                               (cons 'elementKind (symbol->string (.ref p 'container-kind)))
+                               (cons 'byteStart (.ref p 'container-start))
+                               (cons 'parserIdentity org-source-headline-parser-identity)))))
+                    id-props))
+              (kind 'context.org-source.v1)
+              (parser-identity org-source-headline-parser-identity))
+          (.o kind identity generation source source-digest
+              contract-identity: eff-contract-id
+              contract-revision: eff-contract-rev
+              session-identity
+              parser-identity active? nodes semantic-digest))))))
