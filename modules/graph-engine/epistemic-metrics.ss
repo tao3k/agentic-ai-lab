@@ -33,6 +33,7 @@
 (export EpistemicBound.
         RooflineBound.
         ShannonChannelBound.
+        TailStabilityBound.
         CeilingAssessment.
         EpistemicMetricSnapshot.
         epistemic-bound?
@@ -41,6 +42,7 @@
         make-epistemic-bound
         make-roofline-bound
         make-shannon-channel-bound
+        make-tail-stability-bound
         assess-epistemic-ceilings
         make-epistemic-metric-snapshot
         metric-snapshot->ceiling-alist)
@@ -66,6 +68,9 @@
 
 (.def (ShannonChannelBound. self [EpistemicBound.])
   bound-kind: 'shannon-channel)
+
+(.def (TailStabilityBound. self [EpistemicBound.])
+  bound-kind: 'tail-stability)
 
 (.def CeilingAssessment.
   kind: 'agentic-ai-lab.graph-engine.ceiling-assessment.v1
@@ -253,6 +258,44 @@
                           (cons 'shannon-super-roofline-mult sigma)
                           (cons 'shannon-channel-efficiency-pct eta-sh))))))
 
+;;; Built-in POO bound #3: Tail-Latency / Queueing Stability Bound.
+;;; Guards against noisy-tail regressions (`p99 / p50 > max-jitter-ratio`) even
+;;; when median latency `p50` saturates both Roofline and Shannon ceilings!
+(def (make-tail-stability-bound
+      p50-us: (p50-us 0.0)
+      p99-us: (p99-us 0.0)
+      max-jitter-ratio: (max-jitter-ratio 1.50)
+      target-jitter-ratio: (target-jitter-ratio 1.15)
+      headroom-eps: (headroom-eps 0.10))
+  (let* ((p50    (exact->inexact p50-us))
+         (p99-in (exact->inexact p99-us))
+         (p99    (if (> p99-in 0.0) (max p50 p99-in) p50))
+         (jr     (if (> p50 1e-6) (max 1.0 (/ p99 p50)) 1.0))
+         (t-jr   (max 1.0 (exact->inexact target-jitter-ratio)))
+         (m-jr   (max (+ t-jr 1e-3) (exact->inexact max-jitter-ratio)))
+         (adm?   (<= jr m-jr))
+         (excess (max 0.0 (- jr t-jr)))
+         (budget (max 1e-6 (- m-jr t-jr)))
+         (hr     (if adm? (%em-clamp01 (/ excess budget)) 1.0))
+         (util   (* 100.0 (- 1.0 hr)))
+         (eps    (%em-clamp01 headroom-eps))
+         (sat?   (and adm? (<= hr eps))))
+    (.o (:: @ TailStabilityBound.)
+        (bound-id := 'tail-stability)
+        (admissible? := adm?)
+        (utilization-pct := util)
+        (headroom := hr)
+        (headroom-eps := eps)
+        (saturated? := sat?)
+        (recommended-action := (if adm? 'stabilize-tail-latency 'reject-tail-jitter))
+        (tail-jitter-ratio := jr)
+        (max-jitter-ratio := m-jr)
+        (target-jitter-ratio := t-jr)
+        (metrics := (list (cons 'tail-jitter-ratio jr)
+                          (cons 'tail-stability-pct util)
+                          (cons 'max-jitter-ratio m-jr)
+                          (cons 'target-jitter-ratio t-jr))))))
+
 ;;; Open N-Bound Ceiling Assessor (`EfficiencyCeilingHaltingSafety.lean` Thms 4 & 5):
 ;;; Composes ANY list of N `EpistemicBound.` objects (Roofline, Shannon, Energy,
 ;;; Queueing, etc.) uniformly!
@@ -350,11 +393,14 @@
       peak-l2-bw-gb-s: (peak-l2-bw-gb-s #f)
       peak-tflops: (peak-tflops 10.0)
       distortion-budget: (distortion-budget 1.0e-3)
+      max-tail-jitter-ratio: (max-tail-jitter-ratio 1.50)
+      target-tail-jitter-ratio: (target-tail-jitter-ratio 1.15)
       ceiling-headroom-eps: (ceiling-headroom-eps 0.10)
       extra-bounds: (extra-bounds '()))
   (let* ((p50    (exact->inexact p50-us))
          (p95    (exact->inexact p95-us))
-         (p99    (exact->inexact p99-us))
+         (p99-raw (exact->inexact p99-us))
+         (p99    (if (> p99-raw 0.0) (max p50 p99-raw) p50))
          (tail-r (if (> p50 1e-6) (/ p99 p50) 1.0))
          (rf-b   (make-roofline-bound
                   latency-us: p50 physical-bytes: memory-bytes
@@ -376,7 +422,12 @@
                   distortion-budget: distortion-budget
                   nan-inf-count: nan-inf-count
                   headroom-eps: ceiling-headroom-eps))
-         (bounds (append (list rf-b sh-b) extra-bounds))
+         (ts-b   (make-tail-stability-bound
+                  p50-us: p50 p99-us: p99
+                  max-jitter-ratio: max-tail-jitter-ratio
+                  target-jitter-ratio: target-tail-jitter-ratio
+                  headroom-eps: ceiling-headroom-eps))
+         (bounds (append (list rf-b sh-b ts-b) extra-bounds))
          (assess (assess-epistemic-ceilings bounds))
          (pk-dram (max 1e-6 (exact->inexact peak-dram-bw-gb-s)))
          (dram-pct (if (> (exact->inexact roofline-util-pct) 0.0)
@@ -405,12 +456,13 @@
         (bounds)
         (roofline-bound := rf-b)
         (shannon-bound := sh-b)
+        (tail-stability-bound := ts-b)
         (ceiling-assessment := assess)
         (max-ceiling-headroom := (.ref assess 'max-remaining-headroom))
         (binding-bound-id := (.ref assess 'binding-bound-id))
         (recommended-action := (.ref assess 'recommended-action))
         (all-bounds-admissible? := (.ref assess 'all-admissible?))
-        ;; Direct convenience projections from Roofline & Shannon bounds:
+        ;; Direct convenience projections from Roofline, Shannon & Tail-Stability bounds:
         (roofline-tier := (.ref rf-b 'roofline-tier))
         (arithmetic-intensity := (.ref rf-b 'arithmetic-intensity))
         (hardware-ridge-point := (.ref rf-b 'hardware-ridge-point))
@@ -425,11 +477,18 @@
         (shannon-channel-efficiency-pct := (.ref sh-b 'utilization-pct))
         (shannon-headroom := (.ref sh-b 'headroom))
         (rate-distortion-admissible? := (.ref sh-b 'admissible?))
-        (super-roofline-achieved? := (.ref sh-b 'super-roofline-achieved?)))))
+        (super-roofline-achieved? := (.ref sh-b 'super-roofline-achieved?))
+        (tail-stability-pct := (.ref ts-b 'utilization-pct))
+        (tail-stability-headroom := (.ref ts-b 'headroom))
+        (tail-stability-admissible? := (.ref ts-b 'admissible?)))))
 
 (def (metric-snapshot->ceiling-alist snap)
   (using ((snap :~ epistemic-metric-snapshot?))
     (list (cons 'p50-us (.ref snap 'p50-us))
+          (cons 'p99-us (.ref snap 'p99-us))
+          (cons 'tail-jitter-ratio (.ref snap 'tail-jitter-ratio))
+          (cons 'tail-stability-pct (.ref snap 'tail-stability-pct))
+          (cons 'tail-stability-admissible? (.ref snap 'tail-stability-admissible?))
           (cons 'speedup-vs-base (.ref snap 'speedup-vs-base))
           (cons 'roofline-tier (.ref snap 'roofline-tier))
           (cons 'arithmetic-intensity (.ref snap 'arithmetic-intensity))
@@ -445,6 +504,7 @@
           (cons 'shannon-super-roofline-mult (.ref snap 'shannon-super-roofline-mult))
           (cons 'shannon-channel-efficiency-pct (.ref snap 'shannon-channel-efficiency-pct))
           (cons 'shannon-headroom (.ref snap 'shannon-headroom))
+          (cons 'bound-count (length (.ref snap 'bounds)))
           (cons 'max-ceiling-headroom (.ref snap 'max-ceiling-headroom))
           (cons 'binding-bound-id (.ref snap 'binding-bound-id))
           (cons 'recommended-action (.ref snap 'recommended-action))

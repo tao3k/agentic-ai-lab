@@ -296,8 +296,10 @@
                         max-abs-err: 0.008 distortion-budget: 0.02 nan-inf-count: 0
                         extra-bounds: (list energy-b))))
         (check (.ref s-super 'all-bounds-admissible?) => #t)
+        (check (.ref s-super 'tail-stability-admissible?) => #t)
         (check (.ref s-super 'super-roofline-achieved?) => #t)
-        (check (length (.ref s-super 'bounds)) => 3)
+        ;; 4 composable bounds: Roofline + Shannon + TailStability + custom Energy!
+        (check (length (.ref s-super 'bounds)) => 4)
         (check (> (.ref s-super 'shannon-compression-gain) 6.5) => #t)
         (check (> (.ref s-super 'shannon-super-roofline-mult) 5.5) => #t)
         (check (> (.ref s-super 'effective-semantic-bw-gb-s) 800.0) => #t)
@@ -320,7 +322,23 @@
         (check (.ref s-bad 'rate-distortion-admissible?) => #f)
         (check (.ref s-bad 'all-bounds-admissible?) => #f)
         (check (eq? (.ref s-bad 'recommended-action) 'reject-inadmissible) => #t)
-        (check (.ref s-bad 'super-roofline-achieved?) => #f)))
+        (check (.ref s-bad 'super-roofline-achieved?) => #f))
+      ;; 8d. Tail-Stability fail-closed veto: even when Roofline + Shannon saturate,
+      ;; noisy tail jitter (`p99/p50 = 1.625 > 1.50`) vetoes ceiling halt!
+      (let ((s-jitter (ge.make-epistemic-metric-snapshot
+                       p50-us: 80.0 p95-us: 118.0 p99-us: 130.0
+                       memory-bytes: 16793600
+                       logical-unfused-bytes: 117456896
+                       entropy-floor-bytes: 16793600
+                       bits-per-elem: 8.0 logical-bits-per-elem: 32.0
+                       peak-dram-bw-gb-s: 180.0
+                       max-abs-err: 0.05 distortion-budget: 0.12 nan-inf-count: 0
+                       max-tail-jitter-ratio: 1.50 target-tail-jitter-ratio: 1.15)))
+        (check (.ref s-jitter 'rate-distortion-admissible?) => #t)
+        (check (.ref s-jitter 'tail-stability-admissible?) => #f)
+        (check (.ref s-jitter 'all-bounds-admissible?) => #f)
+        (check (eq? (.ref s-jitter 'binding-bound-id) 'tail-stability) => #t)
+        (check (eq? (.ref s-jitter 'recommended-action) 'reject-inadmissible) => #t)))
 
     (test-case "9. Composable N-Bound Halting Soundness: Open Bound Forbids Halt; All Saturated Halts"
       ;; 9a. Physical DRAM 96% saturated (`h_roof=0.04 <= 0.10`), BUT Shannon bound headroom = 0.75!

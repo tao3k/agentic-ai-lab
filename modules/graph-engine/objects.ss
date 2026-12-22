@@ -161,6 +161,7 @@
   (make-epistemic-bound)
   (make-roofline-bound)
   (make-shannon-channel-bound)
+  (make-tail-stability-bound)
   (assess-epistemic-ceilings)
   (make-epistemic-metric-snapshot)
   (epistemic-metric-snapshot?)
@@ -178,6 +179,7 @@
   (bounds := (.o custom: make-epistemic-bound
                  roofline: make-roofline-bound
                  shannon: make-shannon-channel-bound
+                 tail-stability: make-tail-stability-bound
                  assess: assess-epistemic-ceilings))
   (metrics := (.o snapshot: make-epistemic-metric-snapshot
                   assess-ceilings: assess-epistemic-ceilings
