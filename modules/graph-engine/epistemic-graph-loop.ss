@@ -417,12 +417,18 @@
                    (nxt-lyap (.ref raw-nxt 'lyapunov-measure))
                    (hist-cap (+ 2 (max (opt-ref policy 'open-headroom-plateau-window 4)
                                        (.ref policy 'plateau-window))))
-                   (nxt-hist (update-monotone-lyapunov-history
-                              (opt-ref cur 'lyapunov-history '())
-                              nxt-lyap
-                              max-len: hist-cap
-                              feasibility-recovery?: feas-rec?))
                    (bcut?    (and is-det? (opt-ref raw-nxt 'epistemic-boundary-cut? #f)))
+                   ;; Informative boundary cuts shrink the feasible constraint lattice
+                   ;; without stalling Lyapunov convergence (Theorem 21); hold plateau
+                   ;; history & streak unchanged while strictly advancing det-consecutive
+                   ;; and epoch-steps for bounded anti-starvation and termination.
+                   (nxt-hist (if (and bcut? (not impr?))
+                               (opt-ref cur 'lyapunov-history '())
+                               (update-monotone-lyapunov-history
+                                (opt-ref cur 'lyapunov-history '())
+                                nxt-lyap
+                                max-len: hist-cap
+                                feasibility-recovery?: feas-rec?)))
                    (nxt-st   (make-epistemic-loop-state
                               (.ref raw-nxt 'obligation-graph)
                               payload: (.ref raw-nxt 'payload)
@@ -431,7 +437,9 @@
                               max-remaining-headroom: (.ref raw-nxt 'max-remaining-headroom)
                               frontier-remaining-count: (.ref raw-nxt 'frontier-remaining-count)
                               max-frontier-voi: (opt-ref raw-nxt 'max-frontier-voi 1.0)
-                              plateau-streak: (if impr? 0 (+ (.ref cur 'plateau-streak) 1))
+                              plateau-streak: (cond (impr? 0)
+                                                    (bcut? (.ref cur 'plateau-streak))
+                                                    (else (+ (.ref cur 'plateau-streak) 1)))
                               det-non-improving-streak: (if (or impr? (not is-det?) bcut?) 0 (+ (opt-ref cur 'det-non-improving-streak 0) 1))
                               det-consecutive-steps: (if is-det? (+ (opt-ref cur 'det-consecutive-steps 0) 1) 0)
                               stutter-streak: (if stutter? (+ (opt-ref cur 'stutter-streak 0) 1) 0)

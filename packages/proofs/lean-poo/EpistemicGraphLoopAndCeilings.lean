@@ -8,7 +8,7 @@
     - `EpistemicLoop.CeilingBounds`        (Theorems 1-6, 8, 12, 14)
     - `EpistemicLoop.HaltingAndStutter`    (Theorems 7, 9, 10, 11, 13)
     - `EpistemicLoop.HaltDecisionCalculus` (Theorems 15-17)
-    - `EpistemicLoop.FactorConeAndBudget`  (Theorems 18-20)
+    - `EpistemicLoop.FactorConeAndBudget`  (Theorems 18-21)
 -/
 import LeanPoo.Object.CodeContractSyntax
 import LeanPoo.Verification.AlgorithmicRefutation
@@ -65,7 +65,9 @@ bind_code_contract epistemicLoopCodeContract
     causal_factor_cone_infeasibility_universally_sound,
     causal_cone_halts_on_first_plateau_never_mid_ascent,
     stall_blind_rd_cut_blocks_det_backoff_refuted,
-    boundary_cut_aware_det_backoff_sound_and_starvation_free
+    boundary_cut_aware_det_backoff_sound_and_starvation_free,
+    boundary_cut_poisons_lyapunov_plateau_refuted,
+    boundary_cut_plateau_preserving_update_sound_and_terminating
   ]
 
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings

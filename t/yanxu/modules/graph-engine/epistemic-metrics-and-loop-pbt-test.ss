@@ -844,4 +844,67 @@
                                        max-remaining-headroom: 0.0 frontier-remaining-count: 0)))))
         (check (.ref rcpt 'halt-decision) => 'obligation-discharged)
         (check (.ref rcpt 'deterministic-steps) => 3)
-        (check (.ref rcpt 'oracle-steps) => 1)))))
+        (check (.ref rcpt 'oracle-steps) => 1)))
+
+    (test-case "19. Informative Boundary-Cut Plateau Preservation (Attack 17 / Thm 21)"
+      ;; 19a. Two consecutive informative RD boundary cuts under tight `plateau-window: 2`
+      ;; MUST NOT trigger premature `lyapunov-plateau-verified`, allowing Step 3 (`fp16`)
+      ;; to discharge with 0 LLM calls!
+      (let* ((pol (make-epistemic-loop-policy
+                   goal-obligation-ids: '("ob-goal")
+                   max-det-non-improving: 1 max-det-consecutive: 4
+                   min-basin-steps: 1 plateau-window: 2 open-headroom-plateau-window: 2
+                   headroom-epsilon: 0.05 safety-fuse-cap: 10))
+             (g-open (make-obligation-graph "g-bcut-plat"
+                       obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                       evidence: '()
+                       det-tasks: (list (make-deterministic-task-node "d1" "ob-goal" "ev-goal" 'rd '()))
+                       synthesis-holes: (list (make-synthesis-hole "h1" "ob-goal"))
+                       cut: 1))
+             (g-done (make-obligation-graph "g-bcut-plat"
+                       obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                       evidence: (list (make-evidence-fact "ev-goal" '((ok . #t)) cut: 4 endorsed?: #t))
+                       cut: 4))
+             (st0 (make-epistemic-loop-state g-open
+                    payload: 0 lyapunov-measure: '(450.0 . 10)
+                    max-remaining-headroom: 0.01 frontier-remaining-count: 5))
+             (rcpt (run-epistemic-graph-loop!
+                    st0 pol
+                    state-digest-fn: (lambda (s) (.ref s 'payload))
+                    det-step-fn: (lambda (s _f)
+                                   (let ((n (.ref s 'payload)))
+                                     (if (< n 2)
+                                       (make-epistemic-loop-state g-open
+                                         payload: (+ n 1) lyapunov-measure: '(450.0 . 10)
+                                         max-remaining-headroom: 0.01 frontier-remaining-count: (- 4 n)
+                                         epistemic-boundary-cut?: #t)
+                                       (make-epistemic-loop-state g-done
+                                         payload: 3 lyapunov-measure: '(180.0 . 6)
+                                         max-remaining-headroom: 0.0 frontier-remaining-count: 0))))
+                    synth-step-fn: (lambda (s _f) s))))
+        (check (.ref rcpt 'halt-decision) => 'obligation-discharged)
+        (check (.ref rcpt 'deterministic-steps) => 3)
+        (check (.ref rcpt 'oracle-steps) => 0))
+      ;; 19b. Genuine non-cut stalls (bcut=#f) STILL halt cleanly at `plateau-window: 2`!
+      (let* ((pol (make-epistemic-loop-policy
+                   goal-obligation-ids: '("ob-goal")
+                   max-det-non-improving: 1 max-det-consecutive: 4
+                   min-basin-steps: 1 plateau-window: 2 open-headroom-plateau-window: 2
+                   headroom-epsilon: 0.05 safety-fuse-cap: 10))
+             (g-open (make-obligation-graph "g-noncut-plat"
+                       obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                       evidence: '()
+                       synthesis-holes: (list (make-synthesis-hole "h1" "ob-goal"))
+                       cut: 1))
+             (st0 (make-epistemic-loop-state g-open
+                    payload: 0 lyapunov-measure: '(450.0 . 10)
+                    max-remaining-headroom: 0.01 frontier-remaining-count: 5))
+             (rcpt (run-epistemic-graph-loop!
+                    st0 pol
+                    state-digest-fn: (lambda (s) (.ref s 'payload))
+                    synth-step-fn: (lambda (s _f)
+                                     (make-epistemic-loop-state g-open
+                                       payload: (+ (.ref s 'payload) 1) lyapunov-measure: '(450.0 . 10)
+                                       max-remaining-headroom: 0.01 frontier-remaining-count: 4)))))
+        (check (.ref rcpt 'halt-decision) => 'lyapunov-plateau-verified)
+        (check (.ref rcpt 'total-steps) => 2)))))
