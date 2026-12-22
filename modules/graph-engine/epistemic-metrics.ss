@@ -45,6 +45,7 @@
         make-tail-stability-bound
         assess-epistemic-ceilings
         evaluate-n-bound-circuit-breaker
+        epistemic-snapshot-dominates?
         make-epistemic-metric-snapshot
         metric-snapshot->ceiling-alist)
 
@@ -382,6 +383,65 @@
                        ((hierarchical-roofline) 'runtime-roofline-regression)
                        (else 'runtime-bound-inadmissible)))))
     (values (not all-adm?) reason bind-id assess)))
+
+(def (%em-admissible-bound-count snap)
+  (let lp ((bs (%em-opt-ref snap 'bounds '())) (k 0))
+    (if (null? bs)
+      k
+      (lp (cdr bs)
+          (if (%em-opt-ref (car bs) 'admissible? #t) (+ k 1) k)))))
+
+;;; Feasibility-First Composable Pareto Dominance (`EpistemicGraphLoopAndCeilings.lean`
+;;; Theorem 5 & `EfficiencyCeilingHaltingSafety.lean` Theorem 9):
+;;; Strictly orders candidate vs incumbent `EpistemicMetricSnapshot.` across ANY N
+;;; composable `EpistemicBound.` objects:
+;;;   1. All-admissible STRICTLY dominates inadmissible (`'feasibility-recovery`),
+;;;   2. Inadmissible is STRICTLY forbidden from replacing admissible (`'inadmissible-vetoed`),
+;;;   3. Among two inadmissible snapshots, strictly prefers more admissible bounds,
+;;;      then strictly faster `p50-us` (`'inadmissible-bound-repair`),
+;;;   4. Among two admissible snapshots, applies strict Pareto dominance on
+;;;      `(p50-us, memory-bytes, launch-count)`.
+;;; Returns `(values dominates? reason)`.
+(def (epistemic-snapshot-dominates?
+      cand-snap
+      inc-snap
+      min-improvement-ratio: (min-imp 1.0))
+  (using ((cand-snap :~ epistemic-metric-snapshot?)
+          (inc-snap :~ epistemic-metric-snapshot?))
+    (let* ((c-adm?  (and (%em-opt-ref cand-snap 'all-bounds-admissible? #t) #t))
+           (i-adm?  (and (%em-opt-ref inc-snap  'all-bounds-admissible? #t) #t))
+           (c-p50   (exact->inexact (%em-opt-ref cand-snap 'p50-us 0.0)))
+           (i-p50   (exact->inexact (%em-opt-ref inc-snap  'p50-us 0.0)))
+           (c-mem   (%em-opt-ref cand-snap 'memory-bytes 0))
+           (i-mem   (%em-opt-ref inc-snap  'memory-bytes 0))
+           (c-lch   (%em-opt-ref cand-snap 'launch-count 1))
+           (i-lch   (%em-opt-ref inc-snap  'launch-count 1))
+           (m-imp   (max 1.0 (exact->inexact min-imp))))
+      (cond
+       ((and c-adm? (not i-adm?))
+        (values #t 'feasibility-recovery))
+       ((and i-adm? (not c-adm?))
+        (values #f 'inadmissible-vetoed))
+       ((and (not c-adm?) (not i-adm?))
+        (let ((c-cnt (%em-admissible-bound-count cand-snap))
+              (i-cnt (%em-admissible-bound-count inc-snap)))
+          (cond
+           ((> c-cnt i-cnt) (values #t 'inadmissible-bound-repair))
+           ((< c-cnt i-cnt) (values #f 'inadmissible-vetoed))
+           ((and (> c-p50 0.0) (< c-p50 (- i-p50 1e-9)))
+            (values #t 'inadmissible-bound-repair))
+           (else (values #f 'not-dominated)))))
+       ((and (> c-p50 0.0)
+             (< c-p50 (- i-p50 1e-9))
+             (<= (* c-p50 m-imp) (+ i-p50 1e-9)))
+        (values #t 'latency-speedup))
+       ((and (> c-p50 0.0)
+             (<= c-p50 (+ i-p50 1e-9))
+             (<= c-mem i-mem)
+             (<= c-lch i-lch)
+             (or (< c-mem i-mem) (< c-lch i-lch)))
+        (values #t 'pareto-structural-collapse))
+       (else (values #f 'not-dominated))))))
 
 ;;; Construct an extensible `EpistemicMetricSnapshot.` carrying N composable
 ;;; `EpistemicBound.` objects (Roofline + Shannon + any caller `extra-bounds:`).

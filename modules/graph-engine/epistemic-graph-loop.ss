@@ -279,6 +279,7 @@
                            headroom-eps-override: ceil-eps)))
            ;; Composable N-Bound Theorem 4b: never let low heuristic headroom
            ;; mask an unsaturated theoretical bound!
+           (all-adm? (or (not ceil-as) (.ref ceil-as 'all-admissible?)))
            (eff-h    (if ceil-as
                        (max h-rem (.ref ceil-as 'max-remaining-headroom))
                        h-rem)))
@@ -298,12 +299,19 @@
              (eq? (.ref ceil-as 'recommended-action) 'halt-theoretical-ceiling))
         (make-halt-verdict #t 'theoretical-ceiling-verified
                            'all-epistemic-bounds-saturated frontier sd))
+       ;; Admissibility-Guarded Plateau Halting (Theorem 6):
+       ;; NEVER declare `lyapunov-plateau-verified` on an inadmissible incumbent!
        ((and (>= steps min-b)
+             all-adm?
              (or (and (>= p-streak p-win) (<= eff-h h-eps))
                  ;; Verified basin saturation: sustained plateau window + 2x window
                  ;; even when unattained SLA keeps heuristic headroom non-zero.
                  (>= p-streak (* 2 p-win))))
         (make-halt-verdict #t 'lyapunov-plateau-verified 'zero-headroom-lyapunov-plateau frontier sd))
+       ((and (>= steps min-b)
+             (not all-adm?)
+             (>= p-streak (* 2 p-win)))
+        (make-halt-verdict #t 'blocked-on-human 'inadmissible-incumbent-unrecoverable frontier sd))
        ((or (.ref frontier 'quiescent?) (<= f-rem 0))
         (if (pair? blocked)
           (make-halt-verdict #t 'blocked-on-human 'obligations-blocked-or-exhausted frontier sd)
@@ -405,10 +413,17 @@
                               (.ref cur 'lyapunov-measure)
                               (.ref raw-nxt 'lyapunov-measure)))
                    (g-eps    (opt-ref policy 'gain-epsilon 0.005))
-                   (impr?    (and (lyapunov-strictly-improved?
-                                   (.ref cur 'lyapunov-measure)
-                                   (.ref raw-nxt 'lyapunov-measure))
-                                  (>= gain g-eps)))
+                   (prev-ms  (opt-ref cur 'metric-snapshot #f))
+                   (next-ms  (opt-ref raw-nxt 'metric-snapshot #f))
+                   (feas-rec? (and (epistemic-metric-snapshot? prev-ms)
+                                   (epistemic-metric-snapshot? next-ms)
+                                   (not (opt-ref prev-ms 'all-bounds-admissible? #t))
+                                   (opt-ref next-ms 'all-bounds-admissible? #t)))
+                   (impr?    (or feas-rec?
+                                 (and (lyapunov-strictly-improved?
+                                       (.ref cur 'lyapunov-measure)
+                                       (.ref raw-nxt 'lyapunov-measure))
+                                      (>= gain g-eps))))
                    (nxt-st   (make-epistemic-loop-state
                               (.ref raw-nxt 'obligation-graph)
                               payload: (.ref raw-nxt 'payload)

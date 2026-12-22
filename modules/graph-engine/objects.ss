@@ -145,6 +145,7 @@
   (make-tail-stability-bound)
   (assess-epistemic-ceilings)
   (evaluate-n-bound-circuit-breaker)
+  (epistemic-snapshot-dominates?)
   (make-epistemic-metric-snapshot)
   (epistemic-metric-snapshot?)
   (metric-snapshot->ceiling-alist)

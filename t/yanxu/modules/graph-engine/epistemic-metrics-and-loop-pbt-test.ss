@@ -177,4 +177,60 @@
           (check (not (not (string-contains doc1 ":INVALIDATES: TAB:0"))) => #t)
           (check (not (not (string-contains doc1 "#+BEGIN_SRC gql"))) => #t)
           (check (equal? (.ref pkt1 'zone1-prefix-digest)
-                         (.ref pkt2 'zone1-prefix-digest)) => #t))))))
+                         (.ref pkt2 'zone1-prefix-digest)) => #t))))
+    (test-case "Feasibility-first Pareto dominance & admissibility-guarded plateau (Thms 5-6)"
+      (let* ((adm-slow (make-epistemic-metric-snapshot
+                        p50-us: 188.0 p95-us: 210.0 p99-us: 220.0
+                        memory-bytes: 32000000 launch-count: 1
+                        max-abs-err: 0.01 distortion-budget: 0.15
+                        max-tail-jitter-ratio: 1.50))
+             (bad-fast (make-epistemic-metric-snapshot
+                        p50-us: 108.0 p95-us: 190.0 p99-us: 210.0
+                        memory-bytes: 16000000 launch-count: 1
+                        max-abs-err: 0.05 distortion-budget: 0.15
+                        max-tail-jitter-ratio: 1.50))
+             (adm-fast (make-epistemic-metric-snapshot
+                        p50-us: 115.0 p95-us: 119.0 p99-us: 121.0
+                        memory-bytes: 16000000 launch-count: 1
+                        max-abs-err: 0.05 distortion-budget: 0.15
+                        max-tail-jitter-ratio: 1.50)))
+        ;; Attack 1 refuted: fast inadmissible spike CANNOT poison admissible incumbent!
+        (let-values (((dom1? rsn1) (epistemic-snapshot-dominates? bad-fast adm-slow)))
+          (check dom1? => #f)
+          (check rsn1 => 'inadmissible-vetoed))
+        ;; Theorem 5(b): admissible candidate ALWAYS escapes inadmissible incumbent!
+        (let-values (((dom2? rsn2) (epistemic-snapshot-dominates? adm-fast bad-fast))
+                     ((dom3? rsn3) (epistemic-snapshot-dominates? adm-slow bad-fast)))
+          (check dom2? => #t)
+          (check rsn2 => 'feasibility-recovery)
+          (check dom3? => #t)
+          (check rsn3 => 'feasibility-recovery))
+        ;; Theorem 5(c-d): strict irreflexivity & asymmetry inside admissible basin
+        (let-values (((self? _r3) (epistemic-snapshot-dominates? adm-fast adm-fast))
+                     ((fwd?  r4)  (epistemic-snapshot-dominates? adm-fast adm-slow))
+                     ((rev?  _r5) (epistemic-snapshot-dominates? adm-slow adm-fast)))
+          (check self? => #f)
+          (check fwd? => #t)
+          (check r4 => 'latency-speedup)
+          (check rev? => #f))
+        ;; Attack 2 refuted & Theorem 6: stuck inadmissible state NEVER claims `lyapunov-plateau-verified`!
+        (let* ((pol (make-epistemic-loop-policy
+                     goal-obligation-ids: '("ob-goal")
+                     min-basin-steps: 1 plateau-window: 2
+                     enable-ceiling-halt?: #t))
+               (g   (make-obligation-graph "g-inadm-plateau"
+                     obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                     evidence: '()
+                     synthesis-holes: (list (make-synthesis-hole "h1" "ob-goal"))
+                     cut: 4))
+               (st  (make-epistemic-loop-state g
+                     lyapunov-measure: '(108.0 . 16000001)
+                     max-remaining-headroom: 0.01
+                     frontier-remaining-count: 3
+                     plateau-streak: 4
+                     steps-executed: 4
+                     metric-snapshot: bad-fast))
+               (ver (evaluate-epistemic-loop-halt st pol)))
+          (check (.ref ver 'should-halt?) => #t)
+          (check (.ref ver 'decision) => 'blocked-on-human)
+          (check (.ref ver 'reason) => 'inadmissible-incumbent-unrecoverable))))))
