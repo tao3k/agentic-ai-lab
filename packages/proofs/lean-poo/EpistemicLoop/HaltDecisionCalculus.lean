@@ -8,7 +8,7 @@ import EpistemicLoop.CeilingBounds
 namespace AgenticAILab.GraphEngine.EpistemicLoopAndCeilings
 
 -- =========================================================================
--- Wave 9 — Attacks 11a, 11b & Theorem 15:
+-- Attacks 11a, 11b & Theorem 15:
 -- Entropy-Floor Reachable-Tier Physical x Shannon Target-Infeasibility
 -- Calculus (`modules/graph-engine/epistemic-halt-calculus.ss`)
 -- Refutes naive current-bytes infeasibility (live S1 Phase-1 FP32 67 MiB)
@@ -198,7 +198,7 @@ theorem entropy_floor_target_infeasibility_universally_sound
     exact Nat.lt_of_mul_lt_mul_right hProdLt
 
 -- =========================================================================
--- Wave 9 — Attacks 12a, 12b & Theorem 16:
+-- Attacks 12a, 12b & Theorem 16:
 -- Telescoping Monotone-Envelope Lyapunov Window Stopping & Finite-Time
 -- Contraction (`modules/graph-engine/epistemic-halt-calculus.ss`)
 -- Refutes single-step streak reset livelock under bounded GPU noise AND
@@ -327,7 +327,7 @@ theorem telescoping_lyapunov_window_stopping_and_compound_climb_soundness
     simp only [hNotGt, Bool.and_false, Bool.false_and]
 
 -- =========================================================================
--- Wave 9 — Attack 13 & Theorem 17:
+-- Attack 13 & Theorem 17:
 -- Total Halt-Decision Priority Lattice & Cost-Aware VOI Dominance Soundness
 -- (`modules/graph-engine/epistemic-halt-calculus.ss`)
 -- =========================================================================

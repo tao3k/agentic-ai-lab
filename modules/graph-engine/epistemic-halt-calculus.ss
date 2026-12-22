@@ -5,7 +5,7 @@
 ;;; Formal Epistemic Halt Decision Calculus (`modules/graph-engine/epistemic-halt-calculus.ss`).
 ;;;
 ;;; Domain-agnostic mathematical stopping & decision-lattice module aligned 1-to-1
-;;; with `EpistemicGraphLoopAndCeilings.lean` (Wave 9 Attacks 11–13 & Theorems 15–17):
+;;; with `EpistemicGraphLoopAndCeilings.lean` (Attacks 11–15 & Theorems 15–19):
 ;;;   1. `assess-physical-target-infeasibility` — Entropy-Floor Reachable-Tier
 ;;;      Roofline x Compute-Ridge x Shannon target-infeasibility certificate with
 ;;;      conservative boost margin `alpha >= 1.0` (Theorem 15).
@@ -29,6 +29,7 @@
         lyapunov-relative-gain
         reachable-tier-bandwidth
         assess-physical-target-infeasibility
+        assess-causal-factor-cone-infeasibility
         update-monotone-lyapunov-history
         telescoping-lyapunov-window-gain
         telescoping-lyapunov-plateau?
@@ -187,6 +188,45 @@
             (shannon-gain-infeasible? := sh-inf?)
             (super-roofline-infeasible? := sg-inf?))))))
 
+;;; Dynamic Shannon-Guarded Causal Factor-Cone Target-Infeasibility Assessor
+;;; (`EpistemicLoop/FactorConeAndBudget.lean` Attack 15a & Theorem 19):
+;;; Computes `U_causal = sp_inc * (100 / eta_shan) * rem_non_shannon_mult * boost_factor`
+;;; so synergistic Shannon compression leaps (`eta_shan < 100%`) are NEVER falsely
+;;; pruned while saturated-Shannon compute/SFU ceilings (like Softmax) halt in 3-4 turns!
+(def (assess-causal-factor-cone-infeasibility
+      incumbent-speedup: (incumbent-speedup 0.0)
+      shannon-efficiency-pct: (shannon-efficiency-pct 100.0)
+      remaining-non-shannon-mult: (remaining-non-shannon-mult 1.0)
+      boost-factor: (boost-factor 1.08)
+      target-speedup: (target-speedup #f)
+      target-roofline-pct: (target-roofline-pct #f))
+  (let* ((sp-inc   (max 0.0 (exact->inexact incumbent-speedup)))
+         (eta-pct  (max 5.0 (min 100.0 (exact->inexact shannon-efficiency-pct))))
+         (m-shan   (/ 100.0 eta-pct))
+         (rem-m    (max 1.0 (exact->inexact remaining-non-shannon-mult)))
+         (alpha    (max 1.0 (exact->inexact boost-factor)))
+         (u-causal (if (> sp-inc 0.0) (* sp-inc m-shan rem-m alpha) +inf.0))
+         (roof-alt? (and (real? target-roofline-pct)
+                         (> (exact->inexact target-roofline-pct) 0.0)
+                         (<= (exact->inexact target-roofline-pct) 100.0)))
+         (inf?     (and (not roof-alt?)
+                        (real? target-speedup)
+                        (> (exact->inexact target-speedup) 0.0)
+                        (> sp-inc 0.0)
+                        (> (exact->inexact target-speedup) u-causal))))
+    (.o (:: @ TargetInfeasibilityCertificate.)
+        (infeasible? := inf?)
+        (causal-cone? := #t)
+        (reason := (if inf? 'causal-factor-cone-target-infeasible 'causal-cone-feasible))
+        (binding-physical-wall := 'causal-factor-cone)
+        (boost-factor := alpha)
+        (speedup-upper-bound := u-causal)
+        (shannon-remaining-mult := m-shan)
+        (non-shannon-remaining-mult := rem-m)
+        (speedup-infeasible? := inf?)
+        (shannon-gain-infeasible? := #f)
+        (super-roofline-infeasible? := #f))))
+
 (def (%ehc-coerce-lyap-pair x)
   (cond
    ((and (pair? x) (real? (car x)) (real? (cdr x)))
@@ -287,10 +327,13 @@
       telescoping-tight-stalled?: (tele-tight? #f)
       telescoping-open-stalled?: (tele-open? #f)
       target-infeasible?: (target-infeasible? #f)
+      causal-cone-infeasible?: (causal-cone-inf? #f)
       infeasibility-mode: (infeasibility-mode 'after-basin)
       det-ready?: (det-ready? #f)
       det-fail-streak: (det-fail-streak 0)
       max-det-non-improving: (max-det-non-improving 1)
+      det-consecutive: (det-consecutive 0)
+      max-det-consecutive: (max-det-consecutive 3)
       has-holes?: (has-holes? #f)
       voi-dominated?: (voi-dominated? #f)
       frontier-quiescent?: (frontier-quiescent? #f)
@@ -300,14 +343,22 @@
          (zero-hr?       (<= (exact->inexact eff-headroom) (exact->inexact headroom-epsilon)))
          (tight-plat?    (or (>= plateau-streak plateau-window) tele-tight?))
          (open-plat?     (or (>= plateau-streak open-plateau-window) tele-open?))
-         (inf-active?    (and target-infeasible? (not (eq? infeasibility-mode 'disabled))))
+         (inf-enabled?   (not (eq? infeasibility-mode 'disabled)))
+         (inf-active?    (and target-infeasible? inf-enabled?))
+         (cone-active?   (and causal-cone-inf? inf-enabled?))
          (inf-imm?       (and inf-active? (eq? infeasibility-mode 'immediate)))
-         (inf-basin?     (and inf-active? basin-ok?
-                              (or (and (or basin-entered? zero-hr?) tight-plat?)
-                                  open-plat?
-                                  voi-dominated?)))
+         (cone-halt?     (and cone-active? basin-ok? basin-entered? (>= plateau-streak 1)))
+         (inf-basin?     (or cone-halt?
+                             (and inf-active? basin-ok?
+                                  (or (and (or basin-entered? zero-hr?) tight-plat?)
+                                      open-plat?
+                                      voi-dominated?))))
+         (det-consec-ok? (or (<= max-det-consecutive 0)
+                             (< det-consecutive max-det-consecutive)))
          (det-ok?        (and det-ready? (< ep-steps safety-fuse-cap)
-                              (or (< det-fail-streak max-det-non-improving) (not has-holes?)))))
+                              (or (not has-holes?)
+                                  (and (< det-fail-streak max-det-non-improving)
+                                       det-consec-ok?)))))
     (cond
      ;; 1. Governance / Cedar veto ALWAYS dominates everything (Theorem 17a)
      ((not gov-ok?)
@@ -324,9 +375,12 @@
      ;; 5. Theoretical ceiling saturation strictly precedes infeasibility & det dispatch (Theorems 4a, 7a, 17d)
      ((and basin-ok? all-admissible? ceiling-saturated?)
       (values #t 'theoretical-ceiling-verified 'all-epistemic-bounds-saturated))
-     ;; 6. Admissibility-guarded physical x Shannon target infeasibility (Theorems 15 & 17c)
+     ;; 6. Admissibility-guarded physical x Shannon & dynamic causal factor-cone infeasibility (Theorems 15, 17c, 19)
      ((and all-admissible? (or inf-imm? inf-basin?))
-      (values #t 'target-infeasible-verified 'physical-shannon-target-infeasible))
+      (values #t 'target-infeasible-verified
+              (if (and cone-halt? (not inf-imm?))
+                'causal-factor-cone-target-infeasible
+                'physical-shannon-target-infeasible)))
      ;; 7. Headroom-stratified & telescoping monotone-envelope Lyapunov plateau (Theorems 6, 11, 16)
      ((and basin-ok? all-admissible? zero-hr? tight-plat?)
       (values #t 'lyapunov-plateau-verified
@@ -358,9 +412,13 @@
      ;; 13. Synthesis oracle dispatch
      (has-holes?
       (values #f 'continue-synthesis
-              (if det-ready?
-                'deterministic-non-improving-handoff-to-oracle
-                'open-synthesis-hole-requires-oracle)))
+              (cond
+               ((and det-ready? (not det-consec-ok?))
+                'deterministic-subbasin-yield-to-oracle)
+               (det-ready?
+                'deterministic-non-improving-handoff-to-oracle)
+               (else
+                'open-synthesis-hole-requires-oracle))))
      ;; 14. Closed-world quiescence fallback
      (else
       (values #t 'frontier-quiescent-fixed-point 'no-actionable-frontier)))))

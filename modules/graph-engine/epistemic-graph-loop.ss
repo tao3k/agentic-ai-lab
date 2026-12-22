@@ -97,6 +97,7 @@
       open-headroom-plateau-window: (open-headroom-plateau-window #f)
       safety-fuse-cap: (safety-fuse-cap 64)
       max-det-non-improving: (max-det-non-improving 1)
+      max-det-consecutive: (max-det-consecutive 3)
       max-stutter-steps: (max-stutter-steps 2)
       ceiling-headroom-eps: (ceiling-headroom-eps #f)
       enable-ceiling-halt?: (enable-ceiling-halt? #t)
@@ -109,6 +110,7 @@
           (plateau-window : :fixnum)
           (safety-fuse-cap : :fixnum)
           (max-det-non-improving : :fixnum)
+          (max-det-consecutive : :fixnum)
           (max-stutter-steps : :fixnum)
           (enable-ceiling-halt? : :boolean)
           (infeasibility-mode : :symbol))
@@ -125,6 +127,7 @@
                    (* 2 (max 1 plateau-window)))))
         (safety-fuse-cap := (max 1 safety-fuse-cap))
         (max-det-non-improving := (max 1 max-det-non-improving))
+        (max-det-consecutive := (max 0 max-det-consecutive))
         (max-stutter-steps := (max 1 max-stutter-steps))
         (ceiling-headroom-eps := (if (real? ceiling-headroom-eps)
                                    (exact->inexact ceiling-headroom-eps)
@@ -149,6 +152,7 @@
       max-frontier-voi: (max-frontier-voi 1.0)
       plateau-streak: (plateau-streak 0)
       det-non-improving-streak: (det-non-improving-streak 0)
+      det-consecutive-steps: (det-consecutive-steps 0)
       stutter-streak: (stutter-streak 0)
       visited-digests: (visited-digests '())
       steps-executed: (steps-executed 0)
@@ -159,11 +163,13 @@
       reopen-count: (reopen-count 0)
       last-halt-verdict: (last-halt-verdict #f)
       metric-snapshot: (metric-snapshot #f)
-      target-infeasibility: (target-infeasibility #f))
+      target-infeasibility: (target-infeasibility #f)
+      causal-cone-infeasibility: (causal-cone-infeasibility #f))
   (using ((obligation-graph :~ obligation-graph?)
           (frontier-remaining-count : :fixnum)
           (plateau-streak : :fixnum)
           (det-non-improving-streak : :fixnum)
+          (det-consecutive-steps : :fixnum)
           (stutter-streak : :fixnum)
           (visited-digests : :list)
           (steps-executed : :fixnum)
@@ -185,19 +191,11 @@
           (max-remaining-headroom := (exact->inexact max-remaining-headroom))
           (frontier-remaining-count)
           (max-frontier-voi := (exact->inexact max-frontier-voi))
-          (plateau-streak)
-          (det-non-improving-streak)
-          (stutter-streak)
-          (visited-digests)
-          (steps-executed)
+          (plateau-streak) (det-non-improving-streak) (det-consecutive-steps) (stutter-streak)
+          (visited-digests) (steps-executed)
           (epoch-steps-executed := (if (fixnum? epoch-steps-executed) epoch-steps-executed steps-executed))
-          (deterministic-steps)
-          (oracle-steps)
-          (perturbation-epoch)
-          (reopen-count)
-          (last-halt-verdict)
-          (metric-snapshot)
-          (target-infeasibility)))))
+          (deterministic-steps) (oracle-steps) (perturbation-epoch) (reopen-count)
+          (last-halt-verdict) (metric-snapshot) (target-infeasibility) (causal-cone-infeasibility)))))
 
 (def (count-goals-discharged goal-ids discharged-obs)
   (let ((disch-ids (map (lambda (o) (.ref o 'obligation-id)) discharged-obs)))
@@ -276,38 +274,27 @@
            (tele-t?  (telescoping-lyapunov-plateau? l-hist p-win g-eps min-window-gain-override: tele-ov))
            (tele-o?  (telescoping-lyapunov-plateau? l-hist open-pw g-eps min-window-gain-override: tele-ov))
            (inf-cert (opt-ref state 'target-infeasibility #f))
-           (inf?     (and (target-infeasibility-certificate? inf-cert)
-                          (eq? (.ref inf-cert 'infeasible?) #t)))
+           (inf?     (and (target-infeasibility-certificate? inf-cert) (eq? (.ref inf-cert 'infeasible?) #t)))
+           (cone-c   (opt-ref state 'causal-cone-infeasibility #f))
+           (cone?    (and (target-infeasibility-certificate? cone-c) (eq? (.ref cone-c 'infeasible?) #t)))
            (inf-mode (opt-ref policy 'infeasibility-mode 'after-basin))
-           (voi-dom? (voi-frontier-dominated?
-                      (opt-ref state 'max-frontier-voi 1.0)
-                      (opt-ref policy 'voi-gain-threshold #f))))
+           (voi-dom? (voi-frontier-dominated? (opt-ref state 'max-frontier-voi 1.0) (opt-ref policy 'voi-gain-threshold #f))))
       (let-values (((halt? dec rsn)
                     (decide-epistemic-halt-lattice
-                     gov-ok?: gov-ok?
-                     goals-discharged?: (all-goals-discharged? goals disch)
+                     gov-ok?: gov-ok? goals-discharged?: (all-goals-discharged? goals disch)
                      strict-cycle?: (and (pair? visited) (and (member sd (cdr visited)) #t))
                      stutter-halted?: (and (pair? visited) (equal? sd (car visited)) (>= s-streak max-st))
-                     ep-steps: ep-steps
-                     min-basin-steps: min-b
-                     safety-fuse-cap: fuse
+                     ep-steps: ep-steps min-basin-steps: min-b safety-fuse-cap: fuse
                      all-admissible?: all-adm?
-                     ceiling-saturated?: (and ceil-as
-                                              (eq? (.ref ceil-as 'recommended-action) 'halt-theoretical-ceiling))
-                     eff-headroom: eff-h
-                     headroom-epsilon: h-eps
-                     plateau-streak: p-streak
-                     plateau-window: p-win
-                     open-plateau-window: open-pw
-                     telescoping-tight-stalled?: tele-t?
-                     telescoping-open-stalled?: tele-o?
-                     target-infeasible?: inf?
-                     infeasibility-mode: inf-mode
-                     det-ready?: (pair? det-ts)
-                     det-fail-streak: det-fail
-                     max-det-non-improving: max-df
-                     has-holes?: (pair? holes)
-                     voi-dominated?: voi-dom?
+                     ceiling-saturated?: (and ceil-as (eq? (.ref ceil-as 'recommended-action) 'halt-theoretical-ceiling))
+                     eff-headroom: eff-h headroom-epsilon: h-eps
+                     plateau-streak: p-streak plateau-window: p-win open-plateau-window: open-pw
+                     telescoping-tight-stalled?: tele-t? telescoping-open-stalled?: tele-o?
+                     target-infeasible?: inf? causal-cone-infeasible?: cone? infeasibility-mode: inf-mode
+                     det-ready?: (pair? det-ts) det-fail-streak: det-fail max-det-non-improving: max-df
+                     det-consecutive: (opt-ref state 'det-consecutive-steps 0)
+                     max-det-consecutive: (opt-ref policy 'max-det-consecutive 3)
+                     has-holes?: (pair? holes) voi-dominated?: voi-dom?
                      frontier-quiescent?: (or (.ref frontier 'quiescent?) (<= f-rem 0))
                      has-blocked-on-human?: (pair? blocked))))
         (make-halt-verdict halt? dec rsn frontier sd)))))
@@ -378,6 +365,7 @@
                             max-frontier-voi: (opt-ref cur 'max-frontier-voi 1.0)
                             plateau-streak: (.ref cur 'plateau-streak)
                             det-non-improving-streak: (opt-ref cur 'det-non-improving-streak 0)
+                            det-consecutive-steps: (opt-ref cur 'det-consecutive-steps 0)
                             stutter-streak: (opt-ref cur 'stutter-streak 0)
                             visited-digests: (.ref cur 'visited-digests)
                             steps-executed: (.ref cur 'steps-executed)
@@ -388,7 +376,8 @@
                             reopen-count: (.ref cur 'reopen-count)
                             last-halt-verdict: ver
                             metric-snapshot: (opt-ref cur 'metric-snapshot #f)
-                            target-infeasibility: (opt-ref cur 'target-infeasibility #f))))
+                            target-infeasibility: (opt-ref cur 'target-infeasibility #f)
+                            causal-cone-infeasibility: (opt-ref cur 'causal-cone-infeasibility #f))))
               (.o (:: @ EpistemicLoopReceipt.)
                   (converged? := conv?)
                   (halt-decision := dec)
@@ -440,9 +429,8 @@
                               frontier-remaining-count: (.ref raw-nxt 'frontier-remaining-count)
                               max-frontier-voi: (opt-ref raw-nxt 'max-frontier-voi 1.0)
                               plateau-streak: (if impr? 0 (+ (.ref cur 'plateau-streak) 1))
-                              det-non-improving-streak: (if (or impr? (not is-det?))
-                                                          0
-                                                          (+ (opt-ref cur 'det-non-improving-streak 0) 1))
+                              det-non-improving-streak: (if (or impr? (not is-det?)) 0 (+ (opt-ref cur 'det-non-improving-streak 0) 1))
+                              det-consecutive-steps: (if is-det? (+ (opt-ref cur 'det-consecutive-steps 0) 1) 0)
                               stutter-streak: (if stutter? (+ (opt-ref cur 'stutter-streak 0) 1) 0)
                               visited-digests: (if stutter? prev-v (cons sd prev-v))
                               steps-executed: (+ (.ref cur 'steps-executed) 1)
@@ -453,8 +441,8 @@
                               reopen-count: (.ref raw-nxt 'reopen-count)
                               last-halt-verdict: ver
                               metric-snapshot: (opt-ref raw-nxt 'metric-snapshot #f)
-                              target-infeasibility: (or (opt-ref raw-nxt 'target-infeasibility #f)
-                                                        (opt-ref cur 'target-infeasibility #f)))))
+                              target-infeasibility: (or (opt-ref raw-nxt 'target-infeasibility #f) (opt-ref cur 'target-infeasibility #f))
+                              causal-cone-infeasibility: (opt-ref raw-nxt 'causal-cone-infeasibility #f))))
               (lp nxt-st (cons entry trace-rev)))))))))
 
 ;;; Selective Non-Monotonic Wake-Up on Bitemporal Causal-Cone Perturbation:

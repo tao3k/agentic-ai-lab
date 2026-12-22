@@ -7,7 +7,8 @@
   Modularized into three cohesive submodules (< 560 LOC each):
     - `EpistemicLoop.CeilingBounds`        (Theorems 1-6, 8, 12, 14)
     - `EpistemicLoop.HaltingAndStutter`    (Theorems 7, 9, 10, 11, 13)
-    - `EpistemicLoop.HaltDecisionCalculus` (Theorems 15-17 — Wave 9)
+    - `EpistemicLoop.HaltDecisionCalculus` (Theorems 15-17)
+    - `EpistemicLoop.FactorConeAndBudget`  (Theorems 18-19)
 -/
 import LeanPoo.Object.CodeContractSyntax
 import LeanPoo.Verification.AlgorithmicRefutation
@@ -15,6 +16,7 @@ import LiveRefutationReceipts
 import EpistemicLoop.CeilingBounds
 import EpistemicLoop.HaltingAndStutter
 import EpistemicLoop.HaltDecisionCalculus
+import EpistemicLoop.FactorConeAndBudget
 
 namespace AgenticAILab.GraphEngine.EpistemicLoopAndCeilings
 
@@ -56,7 +58,12 @@ bind_code_contract epistemicLoopCodeContract
     naive_telescoping_without_feasibility_reset_falsely_halts_after_repair_refuted,
     telescoping_lyapunov_window_stopping_and_compound_climb_soundness,
     naive_voi_before_det_blocks_zero_cost_deterministic_move_refuted,
-    total_halt_decision_priority_lattice_soundness
+    total_halt_decision_priority_lattice_soundness,
+    unbounded_consecutive_det_starves_oracle_refuted,
+    bounded_det_consecutive_yield_starvation_free_and_zero_llm_preserved,
+    naive_synergy_blind_factor_cone_falsely_refutes_shannon_leap_refuted,
+    causal_factor_cone_infeasibility_universally_sound,
+    causal_cone_halts_on_first_plateau_never_mid_ascent
   ]
 
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings

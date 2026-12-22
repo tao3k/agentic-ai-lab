@@ -46,6 +46,7 @@ roots = [
   "EpistemicLoop.CeilingBounds",
   "EpistemicLoop.HaltingAndStutter",
   "EpistemicLoop.HaltDecisionCalculus",
+  "EpistemicLoop.FactorConeAndBudget",
   "EpistemicGraphLoopAndCeilings",
   "LiveRefutationReceipts",
   "CodeBoundEmpiricalProtocols",

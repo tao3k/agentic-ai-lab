@@ -538,7 +538,7 @@
       ;; Calm schedule (1.12x <= 1.325x): NOT in ambiguity band, fast-path accepts on Window 1 alone!
       (check (tail-jitter-in-ambiguity-band? 1.12 1.50) => #f)
       (check (tail-jitter-two-window-admissible? 1.12 9.99 1.50) => #t)
-      ;; Exact live Wave 6 S7 counterexample (1.42x in (1.325x, 1.50x] -> Window 2 1.53x > 1.50x): VETOED!
+      ;; Borderline counterexample (1.42x in (1.325x, 1.50x] -> Window 2 1.53x > 1.50x): VETOED!
       (check (tail-jitter-in-ambiguity-band? 1.42 1.50) => #t)
       (check (tail-jitter-two-window-admissible? 1.42 1.53 1.50) => #f)
       ;; Genuine borderline schedule surviving BOTH windows (1.42x -> 1.44x <= 1.50x): ADMITTED!
@@ -548,7 +548,7 @@
       (check (tail-jitter-two-window-admissible? 1.60 1.05 1.50) => #f))
 
     (test-case "12. Calibrated On-Chip SLC Cache-Capacity Roofline & Miscalibration Detection (Attack 10 / Thm 14)"
-      ;; Live Wave 7 S2 Softmax witness: 8 MiB working set sustaining 224 GB/s (DRAM peak 150, L2/SLC 450).
+      ;; Softmax L2/SLC witness: 8 MiB working set sustaining 224 GB/s (DRAM peak 150, L2/SLC 450).
       (let* ((b-under (make-roofline-bound
                        latency-us: 37.44 physical-bytes: 8388608 achieved-gb-s: 224.05
                        flops: 5242880 peak-dram-bw-gb-s: 150.0 peak-l2-bw-gb-s: 450.0
@@ -679,4 +679,94 @@
              (rcpt   (run-epistemic-graph-loop! st0 pol)))
         (check (.ref rcpt 'converged?) => #t)
         (check (.ref rcpt 'halt-decision) => 'target-infeasible-verified)
-        (check (.ref rcpt 'oracle-steps) => 0)))))
+        (check (.ref rcpt 'oracle-steps) => 0)))
+
+    (test-case "16. Bounded Consecutive Det Sub-Basin Yield (Attack 14 / Thm 18)"
+      ;; 16a. Live S1 witness: det-consecutive=3 >= max-det-consecutive=3 with open synthesis hole
+      ;; MUST yield cleanly to synthesis oracle (even when det-fail-streak=0 from micro-polish)!
+      (let-values (((h1 d1 r1)
+                    (decide-epistemic-halt-lattice
+                     ep-steps: 6 safety-fuse-cap: 12 all-admissible?: #t
+                     det-ready?: #t det-fail-streak: 0 max-det-non-improving: 1
+                     det-consecutive: 3 max-det-consecutive: 3 has-holes?: #t)))
+        (check h1 => #f)
+        (check d1 => 'continue-synthesis)
+        (check r1 => 'deterministic-subbasin-yield-to-oracle))
+      ;; 16b. Live S3 / S6B zero-LLM witness: det-consecutive=2 < 3 STILL dispatches deterministic!
+      (let-values (((h2 d2 _r2)
+                    (decide-epistemic-halt-lattice
+                     ep-steps: 2 safety-fuse-cap: 12 all-admissible?: #t
+                     det-ready?: #t det-fail-streak: 0 max-det-non-improving: 1
+                     det-consecutive: 2 max-det-consecutive: 3 has-holes?: #t)))
+        (check h2 => #f)
+        (check d2 => 'continue-deterministic))
+      ;; 16c. End-to-end loop: 3 improving det micro-steps MUST yield step 4 to oracle (not fuse)!
+      (let* ((pol (make-epistemic-loop-policy
+                   goal-obligation-ids: '("ob-goal")
+                   max-det-non-improving: 1 max-det-consecutive: 3
+                   plateau-window: 4 open-headroom-plateau-window: 8
+                   safety-fuse-cap: 10))
+             (g-open (make-obligation-graph "g-det-yield"
+                       obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                       evidence: '()
+                       det-tasks: (list (make-deterministic-task-node "d1" "ob-goal" "ev-goal" 'micro '()))
+                       synthesis-holes: (list (make-synthesis-hole "h1" "ob-goal"))
+                       cut: 1))
+             (g-done (make-obligation-graph "g-det-yield"
+                       obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                       evidence: (list (make-evidence-fact "ev-goal" '((ok . #t)) cut: 5 endorsed?: #t))
+                       cut: 5))
+             (st0 (make-epistemic-loop-state g-open
+                    payload: 200.0 lyapunov-measure: '(200.0 . 10)
+                    max-remaining-headroom: 0.50 frontier-remaining-count: 5))
+             (rcpt (run-epistemic-graph-loop!
+                    st0 pol
+                    state-digest-fn: (lambda (s) (.ref s 'payload))
+                    det-step-fn: (lambda (s _f)
+                                   (let ((lat (- (.ref s 'payload) 3.0)))
+                                     (make-epistemic-loop-state g-open
+                                       payload: lat lyapunov-measure: (cons lat 10)
+                                       max-remaining-headroom: 0.50 frontier-remaining-count: 5)))
+                    synth-step-fn: (lambda (_s _f)
+                                     (make-epistemic-loop-state g-done
+                                       payload: 92.0 lyapunov-measure: '(92.0 . 4)
+                                       max-remaining-headroom: 0.0 frontier-remaining-count: 0)))))
+        (check (.ref rcpt 'halt-decision) => 'obligation-discharged)
+        (check (.ref rcpt 'deterministic-steps) => 3)
+        (check (.ref rcpt 'oracle-steps) => 1)))
+
+    (test-case "17. Dynamic Shannon-Guarded Causal Factor-Cone Infeasibility (Attack 15 / Thm 19)"
+      ;; 17a. Live S1 fp16-packed (4.64x, eta_shan=50%, rem=1.35x, target=7.0x):
+      ;; U_causal = 4.64 * 2.0 * 1.35 * 1.08 = 13.53x > 7.0x -> MUST NOT falsely refute!
+      (let ((c-s1 (assess-causal-factor-cone-infeasibility
+                   incumbent-speedup: 4.64 shannon-efficiency-pct: 50.0
+                   remaining-non-shannon-mult: 1.35 boost-factor: 1.08 target-speedup: 7.0))
+            ;; 17b. Live S2 Softmax (3.46x, eta_shan=100%, rem=1.82x, target=10.0x):
+            ;; U_causal = 3.46 * 1.0 * 1.82 * 1.08 = 6.80x << 10.0x -> CERTIFIED INFEASIBLE!
+            (c-s2 (assess-causal-factor-cone-infeasibility
+                   incumbent-speedup: 3.46 shannon-efficiency-pct: 100.0
+                   remaining-non-shannon-mult: 1.82 boost-factor: 1.08 target-speedup: 10.0))
+            ;; 17c. Disjunctive OR-SLA (target-roofline-pct=90 <= 100) NEVER falsely refutes!
+            (c-or (assess-causal-factor-cone-infeasibility
+                   incumbent-speedup: 3.46 shannon-efficiency-pct: 100.0
+                   remaining-non-shannon-mult: 1.82 boost-factor: 1.08
+                   target-speedup: 10.0 target-roofline-pct: 90.0)))
+        (check (.ref c-s1 'infeasible?) => #f)
+        (check (> (.ref c-s1 'speedup-upper-bound) 13.0) => #t)
+        (check (.ref c-s2 'infeasible?) => #t)
+        (check (< (.ref c-s2 'speedup-upper-bound) 7.0) => #t)
+        (check (.ref c-or 'infeasible?) => #f))
+      ;; 17d. Causal-cone infeasibility NEVER halts mid-ascent (plateau=0), halts on first plateau (plateau=1)!
+      (let-values (((h0 d0 _r0)
+                    (decide-epistemic-halt-lattice
+                     ep-steps: 3 min-basin-steps: 2 all-admissible?: #t
+                     plateau-streak: 0 causal-cone-infeasible?: #t has-holes?: #t))
+                   ((h1 d1 r1)
+                    (decide-epistemic-halt-lattice
+                     ep-steps: 4 min-basin-steps: 2 all-admissible?: #t
+                     plateau-streak: 1 causal-cone-infeasible?: #t has-holes?: #t)))
+        (check h0 => #f)
+        (check d0 => 'continue-synthesis)
+        (check h1 => #t)
+        (check d1 => 'target-infeasible-verified)
+        (check r1 => 'causal-factor-cone-target-infeasible)))))
