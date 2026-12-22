@@ -7,6 +7,7 @@
 ;;; Zero hand-concatenated Org headings or property drawers.
 
 (import (only-in :orgize/languages/org/modules/org-edit/func
+                 format-org-property-drawer
                  make-org-section-spec
                  org-edit-append-section
                  org-apply-edits))
@@ -15,10 +16,17 @@
         org-document
         org-document-from-specs)
 
-(def (org-document-from-specs (title : :string) (section-specs : :list)) => :string
-  (org-apply-edits
-   (string-append "#+title: " title "\n")
-   (map org-edit-append-section section-specs)))
+(def (org-document-from-specs
+       (title : :string)
+       (section-specs : :list)
+       root-properties: (root-properties : :list := '())) => :string
+  (let* ((drawer (if (pair? root-properties)
+                   (string-append (format-org-property-drawer root-properties) "\n")
+                   ""))
+         (header (string-append drawer "#+title: " title "\n")))
+    (org-apply-edits
+     header
+     (map org-edit-append-section section-specs))))
 
 ;; (org-section level title [(todo kw)] [(priority p)] [(tags t ...)]
 ;;              [(properties (k v) ...)] [(body text)])

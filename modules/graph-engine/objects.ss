@@ -24,6 +24,7 @@
         "org-hypothesis-turn-packet.ss"
         "governed-context-bridge.ss"
         "cyclic-subgraph.ss"
+        "epistemic-graph-loop.ss"
         "task-actor.ss"
         "marlin-handoff.ss"
         "atomic-effect-orchestrator.ss"
@@ -36,6 +37,7 @@
         (import: "delegation-fence.ss")
         (import: "convergent-tree.ss")
         (import: "journal-handoff.ss")
+        (import: "org-temporal-gql-context.ss")
         (import: "org-context-compiler.ss")
         (import: "org-context-writeback.ss")
         (import: "org-fleet-coordinator.ss")
@@ -43,6 +45,7 @@
         (import: "org-hypothesis-turn-packet.ss")
         (import: "governed-context-bridge.ss")
         (import: "cyclic-subgraph.ss")
+        (import: "epistemic-graph-loop.ss")
         (import: "task-actor.ss")
         (import: "marlin-handoff.ss")
         (import: "atomic-effect-orchestrator.ss")
@@ -140,6 +143,53 @@
   (governed-trunk->marlin-capsule-vector := governed-trunk-bundle->marlin-capsule-vector)
   (condense-graph-sccs)
   (execute-unified-graph)
+  (epistemic-loop-policy := EpistemicLoopPolicy.)
+  (epistemic-halt-verdict := EpistemicHaltVerdict.)
+  (epistemic-loop-state := EpistemicLoopState.)
+  (epistemic-loop-receipt := EpistemicLoopReceipt.)
+  (epistemic-metric-snapshot := EpistemicMetricSnapshot.)
+  (make-epistemic-loop-policy)
+  (epistemic-loop-policy?)
+  (make-epistemic-loop-state)
+  (epistemic-loop-state?)
+  (make-epistemic-metric-snapshot)
+  (epistemic-metric-snapshot?)
+  (lyapunov-strictly-improved?)
+  (lyapunov-relative-gain)
+  (evaluate-epistemic-loop-halt)
+  (run-epistemic-graph-loop!)
+  (reopen-epistemic-graph-loop)
+  (make-epistemic-goal-org-document)
+  (make-multi-obligation-goal-org-document)
+  (make-epistemic-context-turn-packet)
+  (epistemic-loop-record-perturbation-impact)
+  ;; Structured layered abstraction namespaces (aligned with `Std.Decoding` style):
+  (loop := (.o policy: make-epistemic-loop-policy
+               state: make-epistemic-loop-state
+               metrics: make-epistemic-metric-snapshot
+               evaluate-halt: evaluate-epistemic-loop-halt
+               run!: run-epistemic-graph-loop!
+               reopen: reopen-epistemic-graph-loop
+               perturbation-impact: epistemic-loop-record-perturbation-impact))
+  (context := (.o goal-org-document: make-epistemic-goal-org-document
+                  multi-obligation-org-document: make-multi-obligation-goal-org-document
+                  turn-packet: make-epistemic-context-turn-packet
+                  open-session: open-org-context-session
+                  with-evidence: org-context-session-with-evidence
+                  session->turn-packet: org-context-session->turn-packet
+                  session->json: org-context-session->json-string
+                  gql-query: graph-org-gql-query
+                  structural-impact: graph-org-structural-impact))
+  (temporal := (.o bitemporal-axes: make-org-bitemporal-axes
+                   bitemporal-mutation: make-org-bitemporal-mutation
+                   assess-cone: assess-org-bitemporal-cone
+                   replay: graph-org-temporal-lens-replay
+                   what-if-fork: graph-org-temporal-what-if-fork
+                   compare-generations: graph-org-temporal-compare-generations))
+  (scc := (.o node-spec: make-graph-node-spec
+              cycle-contract: make-cycle-termination-contract
+              condense: condense-graph-sccs
+              execute: execute-unified-graph))
   (make-task-actor)
   (make-open-focus-actor)
   (promote-focus->task-actor)

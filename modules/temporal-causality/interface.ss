@@ -21,7 +21,8 @@
         (import: "conclusions/interface.ss")
         (import: "trajectory/interface.ss" "impact/interface.ss"
                  "evidence/interface.ss" "candidates/types.ss" "candidates/objects.ss" "candidates/func.ss" "admission/interface.ss"
-                 "applicability/interface.ss" "lifecycle/interface.ss"))
+                 "applicability/interface.ss" "lifecycle/interface.ss"
+                 "ascent-exchange.ss"))
 
 (.def TemporalCausality
   identity: 'temporal-causality

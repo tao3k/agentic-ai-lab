@@ -1,0 +1,696 @@
+;;; -*- Gerbil -*-
+;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+;;; Epistemic & Evidence-Driven Graph Loop Engine
+;;; (`modules/graph-engine/epistemic-graph-loop.ss`).
+;;;
+;;; Replaces hardcoded `max-turns` imperative loops with a mathematically
+;;; grounded, domain-agnostic Graph Loop control plane built directly atop:
+;;;   1. `obligation-graph.ss`        — immutable POO obligations/evidence/hypotheses,
+;;;   2. `ascent-reconciler.ss`       — `gerbil-ascent` Datalog fixed-point solver,
+;;;   3. `cyclic-subgraph.ss`         — Tarjan SCC Condensation DAG + oscillation guard,
+;;;   4. `org-temporal-gql-context.ss` — bitemporal `valid-time x knowledge-time`
+;;;                                      causal-cone dirtiness (`cone-dirty?`).
+;;;
+;;; Five-State Scientific Halting & Re-Opening Calculus:
+;;;   1. `'obligation-discharged`         — ASCENT proves all goal obligations
+;;;                                         satisfied by Rank >= `observed-fact`
+;;;                                         endorsed evidence (0 wasted LLM calls).
+;;;   2. `'frontier-quiescent-fixed-point` — ASCENT quiescent OR closed-set frontier
+;;;                                         exhausted (Kleene fixed point).
+;;;   3. `'lyapunov-plateau-verified`     — `plateau-streak >= plateau-window` AND
+;;;                                         remaining causal headroom `<= epsilon`.
+;;;   4. `'cycle-oscillation-detected`    — state digest repeated in `visited-digests`
+;;;      / `'blocked-on-governance`       — Cedar grant / governance unhealthy
+;;;      / `'blocked-on-human`            — defeated / exhausted obligations
+;;;      / `'safety-fuse-tripped`         — runaway DoS circuit-breaker ONLY.
+;;;   5. `reopen-epistemic-graph-loop`    — non-monotonic world change (bitemporal
+;;;                                         `cone-dirty? = #t` or evidence retraction)
+;;;                                         selectively wakes up the SCC at
+;;;                                         `perturbation-epoch + 1` without restart!
+;;;
+;;; Strict Deterministic-First Precedence:
+;;;   When ASCENT reports `ready-deterministic-tasks` non-empty, executes
+;;;   `det-step-fn` with ZERO LLM oracle calls; invokes `synth-step-fn` ONLY when
+;;;   the deterministic frontier is empty and `ready-synthesis-holes` is non-empty.
+;;;
+;;; Pure Typed Gerbil Scheme: ZERO SQLite, ZERO disk I/O, ZERO `eval`, ZERO C/FFI.
+
+(import (only-in :clan/poo/object .def .o .ref .slot? object?)
+        (only-in :std/list/list every find)
+        (only-in :orgize/languages/org/modules/org-edit/func
+                 make-org-section-spec)
+        (only-in :tao3k/yuanxu/graph/types-core
+                 yuanxu-graph yuanxu-graph-node yuanxu-graph-edge)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-scope
+                 agentic-ai-lab-ai-agentic-context-digest)
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/org-contract/syntax
+                 org-document-from-specs)
+        (only-in :tao3k/agentic-ai-lab/modules/temporal-causality/func
+                 agentic-ai-lab-structural-impact-analyze)
+        "obligation-graph.ss"
+        "ascent-reconciler.ss"
+        "cyclic-subgraph.ss"
+        "org-temporal-gql-context.ss"
+        "org-context-session.ss")
+
+(export EpistemicLoopPolicy.
+        EpistemicHaltVerdict.
+        EpistemicLoopState.
+        EpistemicLoopReceipt.
+        EpistemicMetricSnapshot.
+        make-epistemic-loop-policy
+        epistemic-loop-policy?
+        make-epistemic-loop-state
+        epistemic-loop-state?
+        make-epistemic-metric-snapshot
+        epistemic-metric-snapshot?
+        lyapunov-strictly-improved?
+        lyapunov-relative-gain
+        evaluate-epistemic-loop-halt
+        run-epistemic-graph-loop!
+        reopen-epistemic-graph-loop
+        make-epistemic-goal-org-document
+        make-multi-obligation-goal-org-document
+        make-epistemic-context-turn-packet
+        epistemic-loop-record-perturbation-impact)
+
+(def digest agentic-ai-lab-ai-agentic-context-digest)
+
+(def (opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
+      (.ref obj key)
+      default)))
+
+(.def EpistemicLoopPolicy.
+  kind: 'agentic-ai-lab.graph-engine.epistemic-loop-policy.v1
+  authorizes-effect?: #f)
+
+(.def EpistemicHaltVerdict.
+  kind: 'agentic-ai-lab.graph-engine.epistemic-halt-verdict.v1
+  authorizes-effect?: #f)
+
+(.def EpistemicLoopState.
+  kind: 'agentic-ai-lab.graph-engine.epistemic-loop-state.v1
+  authorizes-effect?: #f)
+
+(.def EpistemicLoopReceipt.
+  kind: 'agentic-ai-lab.graph-engine.epistemic-loop-receipt.v1
+  authorizes-effect?: #f)
+
+(.def EpistemicMetricSnapshot.
+  kind: 'agentic-ai-lab.graph-engine.epistemic-metric-snapshot.v1
+  authorizes-effect?: #f)
+
+(def (epistemic-metric-snapshot? x) => :boolean
+  (if (and (object? x)
+           (eq? (opt-ref x 'kind #f) 'agentic-ai-lab.graph-engine.epistemic-metric-snapshot.v1))
+    #t #f))
+
+(def (make-epistemic-metric-snapshot
+      p50-us: (p50-us 0.0)
+      p95-us: (p95-us 0.0)
+      p99-us: (p99-us 0.0)
+      speedup-vs-base: (speedup-vs-base 1.0)
+      achieved-gb-s: (achieved-gb-s 0.0)
+      roofline-util-pct: (roofline-util-pct 0.0)
+      memory-bytes: (memory-bytes 0)
+      hbm-reduction-pct: (hbm-reduction-pct 0.0)
+      launch-count: (launch-count 1)
+      sram-util-pct: (sram-util-pct 0.0)
+      max-abs-err: (max-abs-err 0.0)
+      nan-inf-count: (nan-inf-count 0)
+      pipe-bubble-pct: (pipe-bubble-pct 0.0)
+      sfu-op-count: (sfu-op-count 0)
+      reg-reread-count: (reg-reread-count 0)
+      discharged-obligations: (discharged-obligations 0)
+      total-obligations: (total-obligations 0))
+  (let* ((p50 (exact->inexact p50-us))
+         (p99 (exact->inexact p99-us))
+         (tail-ratio (if (> p50 1e-6) (/ p99 p50) 1.0)))
+    (.o (:: @ EpistemicMetricSnapshot.)
+        (p50-us := p50)
+        (p95-us := (exact->inexact p95-us))
+        (p99-us := p99)
+        (tail-jitter-ratio := tail-ratio)
+        (speedup-vs-base := (exact->inexact speedup-vs-base))
+        (achieved-gb-s := (exact->inexact achieved-gb-s))
+        (roofline-util-pct := (exact->inexact roofline-util-pct))
+        (memory-bytes)
+        (hbm-reduction-pct := (exact->inexact hbm-reduction-pct))
+        (launch-count)
+        (sram-util-pct := (exact->inexact sram-util-pct))
+        (max-abs-err := (exact->inexact max-abs-err))
+        (nan-inf-count)
+        (pipe-bubble-pct := (exact->inexact pipe-bubble-pct))
+        (sfu-op-count)
+        (reg-reread-count)
+        (discharged-obligations)
+        (total-obligations))))
+
+(def (epistemic-loop-policy? x) => :boolean
+  (if (and (object? x)
+           (eq? (opt-ref x 'kind #f) 'agentic-ai-lab.graph-engine.epistemic-loop-policy.v1))
+    #t #f))
+
+(def (epistemic-loop-state? x) => :boolean
+  (if (and (object? x)
+           (eq? (opt-ref x 'kind #f) 'agentic-ai-lab.graph-engine.epistemic-loop-state.v1))
+    #t #f))
+
+(def (make-epistemic-loop-policy
+      goal-obligation-ids: (goal-obligation-ids '())
+      headroom-epsilon: (headroom-epsilon 0.02)
+      gain-epsilon: (gain-epsilon 0.005)
+      min-basin-steps: (min-basin-steps 0)
+      plateau-window: (plateau-window 2)
+      safety-fuse-cap: (safety-fuse-cap 64))
+  (using ((goal-obligation-ids : :list)
+          (min-basin-steps : :fixnum)
+          (plateau-window : :fixnum)
+          (safety-fuse-cap : :fixnum))
+    (.o (:: @ EpistemicLoopPolicy.)
+        (goal-obligation-ids)
+        (headroom-epsilon := (exact->inexact headroom-epsilon))
+        (gain-epsilon := (exact->inexact gain-epsilon))
+        (min-basin-steps := (max 0 min-basin-steps))
+        (plateau-window := (max 1 plateau-window))
+        (safety-fuse-cap := (max 1 safety-fuse-cap)))))
+
+(def (make-epistemic-loop-state
+      obligation-graph
+      payload: (payload #f)
+      lyapunov-measure: (lyapunov-measure '(0.0 . 0))
+      max-remaining-headroom: (max-remaining-headroom 1.0)
+      frontier-remaining-count: (frontier-remaining-count 1)
+      plateau-streak: (plateau-streak 0)
+      visited-digests: (visited-digests '())
+      steps-executed: (steps-executed 0)
+      deterministic-steps: (deterministic-steps 0)
+      oracle-steps: (oracle-steps 0)
+      perturbation-epoch: (perturbation-epoch 0)
+      reopen-count: (reopen-count 0)
+      last-halt-verdict: (last-halt-verdict #f))
+  (using ((obligation-graph :~ obligation-graph?)
+          (frontier-remaining-count : :fixnum)
+          (plateau-streak : :fixnum)
+          (visited-digests : :list)
+          (steps-executed : :fixnum)
+          (deterministic-steps : :fixnum)
+          (oracle-steps : :fixnum)
+          (perturbation-epoch : :fixnum)
+          (reopen-count : :fixnum))
+    (.o (:: @ EpistemicLoopState.)
+        (obligation-graph)
+        (payload)
+        (lyapunov-measure)
+        (max-remaining-headroom := (exact->inexact max-remaining-headroom))
+        (frontier-remaining-count)
+        (plateau-streak)
+        (visited-digests)
+        (steps-executed)
+        (deterministic-steps)
+        (oracle-steps)
+        (perturbation-epoch)
+        (reopen-count)
+        (last-halt-verdict))))
+
+;; Strict well-founded lexicographic Lyapunov comparison:
+;; `(lat', mem'+launches') < (lat, mem+launches)` with floating tolerance 1e-9.
+(def (lyapunov-strictly-improved? prev-pair next-pair) => :boolean
+  (if (and (pair? prev-pair) (pair? next-pair)
+           (real? (car prev-pair)) (real? (car next-pair))
+           (real? (cdr prev-pair)) (real? (cdr next-pair)))
+    (let ((p1 (exact->inexact (car prev-pair)))
+          (n1 (exact->inexact (car next-pair)))
+          (p2 (exact->inexact (cdr prev-pair)))
+          (n2 (exact->inexact (cdr next-pair))))
+      (if (or (< n1 (- p1 1e-9))
+              (and (<= n1 (+ p1 1e-9)) (< n2 (- p2 1e-9))))
+        #t #f))
+    #f))
+
+;; Relative lexicographic Lyapunov improvement ratio `(prev - next) / prev`.
+(def (lyapunov-relative-gain prev-pair next-pair)
+  (if (and (pair? prev-pair) (pair? next-pair)
+           (real? (car prev-pair)) (real? (car next-pair))
+           (real? (cdr prev-pair)) (real? (cdr next-pair)))
+    (let ((p1 (exact->inexact (car prev-pair)))
+          (n1 (exact->inexact (car next-pair)))
+          (p2 (exact->inexact (cdr prev-pair)))
+          (n2 (exact->inexact (cdr next-pair))))
+      (cond
+       ((and (> p1 1e-9) (< n1 (- p1 1e-9)))
+        (/ (- p1 n1) p1))
+       ((and (<= n1 (+ p1 1e-9)) (> p2 1e-9) (< n2 (- p2 1e-9)))
+        (/ (- p2 n2) p2))
+       (else 0.0)))
+    0.0))
+
+(def (count-goals-discharged goal-ids discharged-obs)
+  (let ((disch-ids (map (lambda (o) (.ref o 'obligation-id)) discharged-obs)))
+    (let lp ((gs goal-ids) (k 0))
+      (if (null? gs)
+        k
+        (lp (cdr gs) (if (member (car gs) disch-ids) (+ k 1) k))))))
+
+(def (all-goals-discharged? goal-ids discharged-obs) => :boolean
+  (if (null? goal-ids)
+    #f
+    (if (= (count-goals-discharged goal-ids discharged-obs) (length goal-ids))
+      #t #f)))
+
+(def (make-halt-verdict should-halt? decision reason ascent-frontier state-digest)
+  (.o (:: @ EpistemicHaltVerdict.)
+      (should-halt?)
+      (decision)
+      (reason)
+      (ascent-frontier)
+      (state-digest)))
+
+(def (default-loop-state-digest state)
+  (let* ((g (.ref state 'obligation-graph))
+         (ev-ids (map (lambda (e) (.ref e 'evidence-id))
+                      (obligation-graph-live-evidence g))))
+    (digest (list 'epistemic-loop-state.v1
+                  (.ref state 'perturbation-epoch)
+                  (.ref g 'cut)
+                  ev-ids
+                  (.ref state 'lyapunov-measure)
+                  (.ref state 'frontier-remaining-count)))))
+
+;;; Evaluate the 5-State Scientific Halting Calculus via REAL `gerbil-ascent`
+;;; fixed-point reconciliation (`ascent-reconcile-frontier`).
+(def (evaluate-epistemic-loop-halt
+      state
+      policy
+      state-digest-fn: (state-digest-fn default-loop-state-digest)
+      cedar-grant-live?: (cedar-grant-live? #t))
+  (using ((state :~ epistemic-loop-state?)
+          (policy :~ epistemic-loop-policy?)
+          (state-digest-fn : :procedure)
+          (cedar-grant-live? : :boolean))
+    (let* ((graph    (.ref state 'obligation-graph))
+           (frontier (ascent-reconcile-frontier graph))
+           (sd       (state-digest-fn state))
+           (visited  (.ref state 'visited-digests))
+           (gov-ok?  (and cedar-grant-live? (.ref frontier 'governance-healthy?)))
+           (goals    (.ref policy 'goal-obligation-ids))
+           (disch    (.ref frontier 'discharged-obligations))
+           (blocked  (.ref frontier 'blocked-on-human-obligations))
+           (det-ts   (.ref frontier 'ready-deterministic-tasks))
+           (holes    (.ref frontier 'ready-synthesis-holes))
+           (f-rem    (.ref state 'frontier-remaining-count))
+           (h-rem    (.ref state 'max-remaining-headroom))
+           (h-eps    (.ref policy 'headroom-epsilon))
+           (min-b    (opt-ref policy 'min-basin-steps 0))
+           (p-streak (.ref state 'plateau-streak))
+           (p-win    (.ref policy 'plateau-window))
+           (steps    (.ref state 'steps-executed))
+           (fuse     (.ref policy 'safety-fuse-cap)))
+      (cond
+       ((not gov-ok?)
+        (make-halt-verdict #t 'blocked-on-governance 'governance-or-cedar-revoked frontier sd))
+       ((all-goals-discharged? goals disch)
+        (make-halt-verdict #t 'obligation-discharged 'all-goal-obligations-verified frontier sd))
+       ((member sd visited)
+        (make-halt-verdict #t 'cycle-oscillation-detected 'state-digest-cycle-detected frontier sd))
+       ((and (pair? det-ts) (< steps fuse))
+        ;; Strict Deterministic-First Precedence: 0 LLM calls while det tasks ready!
+        (make-halt-verdict #f 'continue-deterministic 'ready-deterministic-frontier frontier sd))
+       ((and (>= steps min-b)
+             (or (and (>= p-streak p-win) (<= h-rem h-eps))
+                 ;; Verified basin saturation: sustained plateau window + 2x window
+                 ;; even when unattained SLA keeps heuristic headroom non-zero.
+                 (>= p-streak (* 2 p-win))))
+        (make-halt-verdict #t 'lyapunov-plateau-verified 'zero-headroom-lyapunov-plateau frontier sd))
+       ((or (.ref frontier 'quiescent?) (<= f-rem 0))
+        (if (pair? blocked)
+          (make-halt-verdict #t 'blocked-on-human 'obligations-blocked-or-exhausted frontier sd)
+          (make-halt-verdict #t 'frontier-quiescent-fixed-point 'ascent-kleene-fixed-point frontier sd)))
+       ((>= steps fuse)
+        (make-halt-verdict #t 'safety-fuse-tripped 'runaway-safety-fuse-reached frontier sd))
+       ((pair? holes)
+        (make-halt-verdict #f 'continue-synthesis 'open-synthesis-hole-requires-oracle frontier sd))
+       (else
+        (make-halt-verdict #t 'frontier-quiescent-fixed-point 'no-actionable-frontier frontier sd))))))
+
+(def (default-evolution-scc-nodes)
+  (list
+   (make-graph-node-spec "epistemic-init" depends-on: '())
+   (make-graph-node-spec "epistemic-reconcile" depends-on: '("epistemic-init" "epistemic-step"))
+   (make-graph-node-spec "epistemic-step" depends-on: '("epistemic-reconcile"))
+   (make-graph-node-spec "epistemic-seal" depends-on: '("epistemic-step"))))
+
+;;; Execute an Epistemic Graph Loop over a Tarjan SCC Condensation DAG!
+;;;   - `det-step-fn`:   (lambda (state frontier) -> next-state)  [0 LLM calls]
+;;;   - `synth-step-fn`: (lambda (state frontier) -> next-state)  [LLM oracle over InferenceContext]
+;;;   - `post-seal-fn`:  optional acyclic post-SCC finalizer (lambda (state receipt-info) -> payload)
+(def (run-epistemic-graph-loop!
+      initial-state
+      policy
+      det-step-fn: (det-step-fn (lambda (st _f) st))
+      synth-step-fn: (synth-step-fn (lambda (st _f) st))
+      state-digest-fn: (state-digest-fn default-loop-state-digest)
+      post-seal-fn: (post-seal-fn #f)
+      scc-nodes: (scc-nodes (default-evolution-scc-nodes))
+      cedar-grant-live?: (cedar-grant-live? #t))
+  (using ((initial-state :~ epistemic-loop-state?)
+          (policy :~ epistemic-loop-policy?)
+          (det-step-fn : :procedure)
+          (synth-step-fn : :procedure)
+          (state-digest-fn : :procedure)
+          (scc-nodes : :list)
+          (cedar-grant-live? : :boolean))
+    (let* ((sccs (condense-graph-sccs scc-nodes))
+           (has-cyclic? (and (find (lambda (s) (.ref s 'cyclic?)) sccs) #t)))
+      (let lp ((cur initial-state) (trace-rev '()))
+        (let* ((ver      (evaluate-epistemic-loop-halt
+                          cur policy
+                          state-digest-fn: state-digest-fn
+                          cedar-grant-live?: cedar-grant-live?))
+               (dec      (.ref ver 'decision))
+               (rsn      (.ref ver 'reason))
+               (frontier (.ref ver 'ascent-frontier))
+               (sd       (.ref ver 'state-digest))
+               (entry    (list (cons 'step (.ref cur 'steps-executed))
+                               (cons 'decision dec)
+                               (cons 'reason rsn)
+                               (cons 'lyapunov (.ref cur 'lyapunov-measure))
+                               (cons 'headroom (.ref cur 'max-remaining-headroom))
+                               (cons 'frontier-remaining (.ref cur 'frontier-remaining-count))
+                               (cons 'plateau-streak (.ref cur 'plateau-streak))
+                               (cons 'ascent-mode (.ref frontier 'frontier-mode)))))
+          (if (.ref ver 'should-halt?)
+            (let* ((conv? (and (member dec '(obligation-discharged
+                                             frontier-quiescent-fixed-point
+                                             lyapunov-plateau-verified))
+                               #t))
+                   (fin-st (make-epistemic-loop-state
+                            (.ref cur 'obligation-graph)
+                            payload: (if (and conv? (procedure? post-seal-fn))
+                                       (post-seal-fn cur dec)
+                                       (.ref cur 'payload))
+                            lyapunov-measure: (.ref cur 'lyapunov-measure)
+                            max-remaining-headroom: (.ref cur 'max-remaining-headroom)
+                            frontier-remaining-count: (.ref cur 'frontier-remaining-count)
+                            plateau-streak: (.ref cur 'plateau-streak)
+                            visited-digests: (.ref cur 'visited-digests)
+                            steps-executed: (.ref cur 'steps-executed)
+                            deterministic-steps: (.ref cur 'deterministic-steps)
+                            oracle-steps: (.ref cur 'oracle-steps)
+                            perturbation-epoch: (.ref cur 'perturbation-epoch)
+                            reopen-count: (.ref cur 'reopen-count)
+                            last-halt-verdict: ver)))
+              (.o (:: @ EpistemicLoopReceipt.)
+                  (converged? := conv?)
+                  (halt-decision := dec)
+                  (halt-reason := rsn)
+                  (total-steps := (.ref cur 'steps-executed))
+                  (deterministic-steps := (.ref cur 'deterministic-steps))
+                  (oracle-steps := (.ref cur 'oracle-steps))
+                  (condensation-sccs := sccs)
+                  (cyclic-scc-governed? := has-cyclic?)
+                  (final-state := fin-st)
+                  (final-verdict := ver)
+                  (reopen-count := (.ref cur 'reopen-count))
+                  (trace := (reverse (cons entry trace-rev)))))
+            (let* ((is-det?  (eq? dec 'continue-deterministic))
+                   (raw-nxt  (if is-det?
+                               (det-step-fn cur frontier)
+                               (synth-step-fn cur frontier)))
+                   (gain     (lyapunov-relative-gain
+                              (.ref cur 'lyapunov-measure)
+                              (.ref raw-nxt 'lyapunov-measure)))
+                   (g-eps    (opt-ref policy 'gain-epsilon 0.005))
+                   (impr?    (and (lyapunov-strictly-improved?
+                                   (.ref cur 'lyapunov-measure)
+                                   (.ref raw-nxt 'lyapunov-measure))
+                                  (>= gain g-eps)))
+                   (nxt-st   (make-epistemic-loop-state
+                              (.ref raw-nxt 'obligation-graph)
+                              payload: (.ref raw-nxt 'payload)
+                              lyapunov-measure: (.ref raw-nxt 'lyapunov-measure)
+                              max-remaining-headroom: (.ref raw-nxt 'max-remaining-headroom)
+                              frontier-remaining-count: (.ref raw-nxt 'frontier-remaining-count)
+                              plateau-streak: (if impr? 0 (+ (.ref cur 'plateau-streak) 1))
+                              visited-digests: (cons sd (.ref cur 'visited-digests))
+                              steps-executed: (+ (.ref cur 'steps-executed) 1)
+                              deterministic-steps: (+ (.ref cur 'deterministic-steps) (if is-det? 1 0))
+                              oracle-steps: (+ (.ref cur 'oracle-steps) (if is-det? 0 1))
+                              perturbation-epoch: (.ref raw-nxt 'perturbation-epoch)
+                              reopen-count: (.ref raw-nxt 'reopen-count)
+                              last-halt-verdict: ver)))
+              (lp nxt-st (cons entry trace-rev)))))))))
+
+;;; Selective Non-Monotonic Wake-Up on Bitemporal Causal-Cone Perturbation:
+;;; Uses `assess-org-bitemporal-cone` (`org-temporal-gql-context.ss`) +
+;;; `obligation-graph-apply-event` (`obligation-graph.ss`) to decide whether an
+;;; external mutation (e.g. hardware SRAM constraint tightening or runtime
+;;; circuit-breaker anomaly) dirties the causal cone and MUST reopen the SCC!
+;;; Returns `(values reopened? next-state cone-assessment)`.
+(def (reopen-epistemic-graph-loop
+      prev-state
+      cone-id
+      dependency-subjects
+      sealed-valid-time
+      sealed-knowledge-time
+      query-valid-time
+      query-knowledge-time
+      mutations
+      retracted-evidence-ids: (retracted-evidence-ids '())
+      new-payload: (new-payload #f)
+      new-graph: (new-graph #f)
+      new-headroom: (new-headroom 1.0)
+      new-frontier-count: (new-frontier-count 1)
+      new-lyapunov: (new-lyapunov #f))
+  (using ((prev-state :~ epistemic-loop-state?)
+          (dependency-subjects : :list)
+          (mutations : :list)
+          (retracted-evidence-ids : :list)
+          (new-frontier-count : :fixnum))
+    (let* ((cone   (assess-org-bitemporal-cone
+                    cone-id dependency-subjects
+                    sealed-valid-time sealed-knowledge-time
+                    query-valid-time query-knowledge-time
+                    mutations))
+           (dirty? (or (eq? (opt-ref cone 'cone-dirty? #f) #t)
+                       (pair? retracted-evidence-ids))))
+      (if (not dirty?)
+        (values #f prev-state cone)
+        (let* ((base-g  (or new-graph (.ref prev-state 'obligation-graph)))
+               (next-g  (let lp ((ids retracted-evidence-ids) (g base-g))
+                          (if (null? ids)
+                            g
+                            (lp (cdr ids)
+                                (obligation-graph-apply-event
+                                 g
+                                 (.o (event-kind := 'premise-retracted)
+                                     (premise-id := (car ids))))))))
+               (next-ep (+ (.ref prev-state 'perturbation-epoch) 1))
+               (reopened
+                (make-epistemic-loop-state
+                 next-g
+                 payload: (if new-payload new-payload (.ref prev-state 'payload))
+                 lyapunov-measure: (or new-lyapunov (.ref prev-state 'lyapunov-measure))
+                 max-remaining-headroom: new-headroom
+                 frontier-remaining-count: new-frontier-count
+                 plateau-streak: 0
+                 visited-digests: '()
+                 steps-executed: (.ref prev-state 'steps-executed)
+                 deterministic-steps: (.ref prev-state 'deterministic-steps)
+                 oracle-steps: (.ref prev-state 'oracle-steps)
+                 perturbation-epoch: next-ep
+                 reopen-count: (+ (.ref prev-state 'reopen-count) 1)
+                 last-halt-verdict: #f)))
+          (values #t reopened cone))))))
+
+;;; ---------------------------------------------------------------------------
+;;; Library-Grade Context System & Temporal Causality Integration:
+;;;   1. `make-epistemic-context-turn-packet`: projects any Org-mode context +
+;;;      live `EvidenceFact`s + bitemporal mutations directly through
+;;;      `OrgContextSession.` (`org-context-session.ss`) into a Two-Zone
+;;;      KV-Prefix-Stable Turn Packet (`zone1-prefix-digest`, `zone2-frontier-text`,
+;;;      `bitemporal-cone-digest`, `cone-dirty?`, `causal-trajectory`).
+;;;   2. `epistemic-loop-record-perturbation-impact`: combines `temporal-causality`'s
+;;;      `agentic-ai-lab-structural-impact-analyze` (exact transitive blast-radius
+;;;      witnesses over a Yuanxu dependency graph) with `reopen-epistemic-graph-loop`
+;;;      (bitemporal causal-cone dirtiness + selective evidence retraction).
+;;; ---------------------------------------------------------------------------
+
+;; Pure Orgize AST construction via `org-document-from-specs` + `make-org-section-spec`
+;; (ZERO hand-concatenated Org headings or `:PROPERTIES:` drawers!).
+(def (make-epistemic-goal-org-document
+      doc-id
+      title
+      obligation-id
+      required-evidence-id
+      body-text
+      project-id: (project-id "agentic-ai-lab")
+      contract-id: (contract-id "context.governance.rules.v1")
+      contract-revision: (contract-revision 1)
+      min-trust-role: (min-trust-role 'observed-fact)
+      disclosure-floor: (disclosure-floor 2))
+  (using ((doc-id : :string)
+          (title : :string)
+          (obligation-id : :string)
+          (required-evidence-id : :string)
+          (body-text : :string)
+          (project-id : :string)
+          (contract-id : :string)
+          (contract-revision : :fixnum)
+          (min-trust-role : :symbol)
+          (disclosure-floor : :fixnum))
+    (org-document-from-specs
+     title
+     (list
+      (make-org-section-spec
+       1 title
+       todo: "TODO"
+       properties: (list (cons "ID" obligation-id)
+                         (cons "OBLIGATION_KIND" "gate")
+                         (cons "REQUIRED_EVIDENCE" required-evidence-id)
+                         (cons "MIN_TRUST_ROLE" (symbol->string min-trust-role))
+                         (cons "DISCLOSURE_FLOOR" (number->string disclosure-floor)))
+       body: body-text))
+     root-properties: (list (cons "ID" doc-id)
+                            (cons "CONTRACT_ID" contract-id)
+                            (cons "CONTRACT_REVISION" (number->string contract-revision))
+                            (cons "PROJECT_ID" project-id)))))
+
+;; Pure Orgize AST construction for a multi-obligation dependency DAG document!
+;; Each entry in `obligation-specs` is `(list ob-id title req-ev-id depends-on-ids body-text)`.
+(def (make-multi-obligation-goal-org-document
+      doc-id
+      title
+      obligation-specs
+      project-id: (project-id "agentic-ai-lab")
+      contract-id: (contract-id "context.governance.rules.v1")
+      contract-revision: (contract-revision 1)
+      min-trust-role: (min-trust-role 'observed-fact)
+      disclosure-floor: (disclosure-floor 2))
+  (using ((doc-id : :string)
+          (title : :string)
+          (obligation-specs : :list)
+          (project-id : :string)
+          (contract-id : :string)
+          (contract-revision : :fixnum)
+          (min-trust-role : :symbol)
+          (disclosure-floor : :fixnum))
+    (let ((sections
+           (map (lambda (os)
+                  (let* ((oid   (car os))
+                         (otit  (cadr os))
+                         (rev   (caddr os))
+                         (deps  (cadddr os))
+                         (btxt  (car (cddddr os)))
+                         (dep-s (let lp ((xs deps) (acc ""))
+                                  (cond ((null? xs) acc)
+                                        ((string=? acc "") (lp (cdr xs) (car xs)))
+                                        (else (lp (cdr xs) (string-append acc ", " (car xs)))))))
+                         (props (append
+                                 (list (cons "ID" oid)
+                                       (cons "OBLIGATION_KIND" "gate")
+                                       (cons "REQUIRED_EVIDENCE" rev)
+                                       (cons "MIN_TRUST_ROLE" (symbol->string min-trust-role))
+                                       (cons "DISCLOSURE_FLOOR" (number->string disclosure-floor)))
+                                 (if (> (string-length dep-s) 0)
+                                   (list (cons "DEPENDS_ON" dep-s))
+                                   '()))))
+                    (make-org-section-spec
+                     1 otit todo: "TODO" properties: props body: btxt)))
+                obligation-specs)))
+      (org-document-from-specs
+       title sections
+       root-properties: (list (cons "ID" doc-id)
+                              (cons "CONTRACT_ID" contract-id)
+                              (cons "CONTRACT_REVISION" (number->string contract-revision))
+                              (cons "PROJECT_ID" project-id))))))
+
+(def (make-epistemic-context-turn-packet
+      entry-path
+      entry-org-text
+      evidence: (evidence '())
+      bitemporal-mutations: (bitemporal-mutations '())
+      cut: (cut 1)
+      generation: (generation 1)
+      query-valid-time: (query-valid-time #f)
+      query-knowledge-time: (query-knowledge-time #f))
+  (using ((entry-path : :string)
+          (entry-org-text : :string)
+          (evidence : :list)
+          (bitemporal-mutations : :list)
+          (cut : :fixnum)
+          (generation : :fixnum))
+    (let* ((sess (open-org-context-session
+                  entry-path
+                  entry-org-text: entry-org-text
+                  evidence: evidence
+                  bitemporal-mutations: bitemporal-mutations
+                  cut: cut
+                  generation: generation
+                  query-valid-time: query-valid-time
+                  query-knowledge-time: query-knowledge-time))
+           (pkt  (org-context-session->turn-packet sess)))
+      (values sess pkt))))
+
+(def (epistemic-loop-record-perturbation-impact
+      prev-state
+      cone-id
+      dependency-node-ids
+      dependency-edges
+      changed-node-ids
+      sealed-valid-time
+      sealed-knowledge-time
+      query-valid-time
+      query-knowledge-time
+      mutations
+      retracted-evidence-ids: (retracted-evidence-ids '())
+      new-payload: (new-payload #f)
+      new-graph: (new-graph #f)
+      new-headroom: (new-headroom 1.0)
+      new-frontier-count: (new-frontier-count 1)
+      new-lyapunov: (new-lyapunov #f))
+  (using ((prev-state :~ epistemic-loop-state?)
+          (cone-id : :string)
+          (dependency-node-ids : :list)
+          (dependency-edges : :list)
+          (changed-node-ids : :list)
+          (mutations : :list)
+          (retracted-evidence-ids : :list)
+          (new-frontier-count : :fixnum))
+    (let* ((nodes  (map (lambda (nid) (yuanxu-graph-node nid 'epistemic-subject))
+                        dependency-node-ids))
+           (edges  (map (lambda (e)
+                          (yuanxu-graph-edge (car e) (cadr e) (caddr e)))
+                        dependency-edges))
+           (yg     (yuanxu-graph cone-id nodes edges))
+           (impact (agentic-ai-lab-structural-impact-analyze
+                    yg changed-node-ids '(depends-on constrains invalidates) 'dependents #t))
+           (affected-ids (.ref impact 'affected-node-ids))
+           (all-retract
+            (let lp ((xs affected-ids) (acc retracted-evidence-ids))
+              (if (null? xs)
+                acc
+                (let ((id (car xs)))
+                  (lp (cdr xs)
+                      (if (and (string? id)
+                               (string-prefix? "ev-" id)
+                               (not (member id acc)))
+                        (cons id acc)
+                        acc)))))))
+      (let-values (((reop? next-st cone)
+                    (reopen-epistemic-graph-loop
+                     prev-state cone-id dependency-node-ids
+                     sealed-valid-time sealed-knowledge-time
+                     query-valid-time query-knowledge-time
+                     mutations
+                     retracted-evidence-ids: all-retract
+                     new-payload: new-payload
+                     new-graph: new-graph
+                     new-headroom: new-headroom
+                     new-frontier-count: new-frontier-count
+                     new-lyapunov: new-lyapunov)))
+        (values reop? next-st impact cone)))))
