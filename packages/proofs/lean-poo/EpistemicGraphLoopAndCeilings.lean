@@ -824,6 +824,137 @@ theorem working_set_gated_roofline_monotone_and_dram_saturation_soundness
     have hL : decide (physBytes ≤ cacheCap) = true := decide_eq_true hLe
     simp [hC, hP, hL]
 
+-- =========================================================================
+-- Wave 7 — Attack 9 & Theorem 13:
+-- Ambiguity-Band Two-Window Tail-Jitter Discharge Soundness
+-- (Refutes live Wave 6 S7 single-window borderline discharge where Window 1
+-- landed at `1.42x <= 1.50x` inside `(1.325x, 1.50x]` while Window 2 measured
+-- `1.53x > 1.50x`!)
+-- =========================================================================
+
+structure TwoWindowTailJitterProbe where
+  w1P50          : Nat  -- Window 1 median3 latency (us)
+  w1P99          : Nat  -- Window 1 nearest-rank max3 tail latency (us)
+  w2P50          : Nat  -- Window 2 median3 latency (us)
+  w2P99          : Nat  -- Window 2 nearest-rank max3 tail latency (us)
+  maxJitterMilli : Nat  -- Allowed p99/p50 ratio * 1000 (e.g. 1500 = 1.50x)
+  deriving DecidableEq, Repr
+
+/-- Tail-jitter admissibility (`1000 * p99 <= maxJitterMilli * p50` with `p50 > 0`). -/
+def tailJitterWindowAdmissible (p50 p99 maxJitterMilli : Nat) : Bool :=
+  decide (p50 > 0) && decide (1000 * p99 ≤ maxJitterMilli * p50)
+
+/-- Ambiguity-band floor in milli-units:
+    `1000 + floor(65 * (maxJitterMilli - 1000) / 100)`.
+    For `maxJitterMilli = 1500` (`1.50x`), this yields `1325` (`1.325x`):
+    clean schedules (`<= 1.325x`) pay ZERO second-window overhead, while
+    borderline schedules in `(1.325x, 1.50x]` MUST survive Window 2! -/
+def tailJitterAmbiguityBandFloorMilli (maxJitterMilli : Nat) : Nat :=
+  1000 + (65 * (maxJitterMilli - 1000)) / 100
+
+def tailJitterInAmbiguityBand (p50 p99 maxJitterMilli : Nat) : Bool :=
+  tailJitterWindowAdmissible p50 p99 maxJitterMilli &&
+  decide (1000 * p99 > tailJitterAmbiguityBandFloorMilli maxJitterMilli * p50)
+
+/-- Naive single-window discharge (Wave 6): accepts any Window 1 `<= maxJitterMilli`
+    with zero margin, letting a borderline `1.42x` window certify a `1.53x` schedule! -/
+def naiveSingleWindowTailDischarge (p : TwoWindowTailJitterProbe) : Bool :=
+  tailJitterWindowAdmissible p.w1P50 p.w1P99 p.maxJitterMilli
+
+/-- Ambiguity-band two-window discharge (Wave 7):
+    - Window 1 fails `maxJitterMilli` => reject immediately (`false`).
+    - Window 1 is clearly calm (`<= ambiguityBandFloor`) => fast-path accept (`true`, 0 extra samples!).
+    - Window 1 lands in `(ambiguityBandFloor, maxJitterMilli]` => require Window 2 `<= maxJitterMilli`! -/
+def twoWindowAmbiguityBandTailDischarge (p : TwoWindowTailJitterProbe) : Bool :=
+  if !tailJitterWindowAdmissible p.w1P50 p.w1P99 p.maxJitterMilli then
+    false
+  else if tailJitterInAmbiguityBand p.w1P50 p.w1P99 p.maxJitterMilli then
+    tailJitterWindowAdmissible p.w2P50 p.w2P99 p.maxJitterMilli
+  else
+    true
+
+/-- Exact live Wave 6 S7 counterexample: Window 1 `104/148 (1.42x)` lands in
+    `(1.325x, 1.50x]`, while Window 2 measures `104/159 (1.53x > 1.50x)`! -/
+def liveS7BorderlineTailJitterWitness : TwoWindowTailJitterProbe :=
+  { w1P50 := 104, w1P99 := 148,
+    w2P50 := 104, w2P99 := 159,
+    maxJitterMilli := 1500 }
+
+/-- Attack 9 (Constructive Kernel Refutation via `refuteOptimization_disproves`):
+    Disproves single-window tail-jitter discharge using the exact live Wave 6 S7
+    borderline witness (`1.42x -> 1.53x > 1.50x`). -/
+theorem naive_single_window_tail_discharge_slips_borderline_jitter_refuted :
+    ¬ (∀ p : TwoWindowTailJitterProbe,
+      (twoWindowAmbiguityBandTailDischarge p == naiveSingleWindowTailDischarge p) = true) :=
+  LeanPoo.Verification.refuteOptimization_disproves
+    [liveS7BorderlineTailJitterWitness]
+    twoWindowAmbiguityBandTailDischarge
+    naiveSingleWindowTailDischarge
+    (fun _ a b => a == b)
+    liveS7BorderlineTailJitterWitness rfl
+
+/-- Theorem 13: Ambiguity-Band Two-Window Tail-Jitter Discharge Soundness.
+    Simultaneously guarantees:
+      (a) Fast-Path Zero Overhead: any calm schedule (`w1P50 > 0` and
+          `1000 * w1P99 <= ambigFloor * w1P50 <= maxJr * w1P50`) discharges on
+          Window 1 alone without inspecting Window 2,
+      (b) Borderline Veto: any schedule whose Window 1 lands in the ambiguity
+          band `(ambigFloor, maxJr]` and whose Window 2 breaches `maxJr` is
+          strictly rejected (`= false`),
+      (c) Two-Window Certification Invariant: whenever an ambiguity-band
+          schedule discharges (`= true`), BOTH Window 1 AND Window 2 satisfy
+          `1000 * p99 <= maxJr * p50`! -/
+theorem ambiguity_band_two_window_tail_discharge_soundness
+    (p : TwoWindowTailJitterProbe) :
+    (p.maxJitterMilli ≥ 1000 → p.w1P50 > 0 →
+      1000 * p.w1P99 ≤ tailJitterAmbiguityBandFloorMilli p.maxJitterMilli * p.w1P50 →
+      twoWindowAmbiguityBandTailDischarge p = true) ∧
+    (tailJitterInAmbiguityBand p.w1P50 p.w1P99 p.maxJitterMilli = true →
+      1000 * p.w2P99 > p.maxJitterMilli * p.w2P50 →
+      twoWindowAmbiguityBandTailDischarge p = false) ∧
+    (tailJitterInAmbiguityBand p.w1P50 p.w1P99 p.maxJitterMilli = true →
+      twoWindowAmbiguityBandTailDischarge p = true →
+      1000 * p.w1P99 ≤ p.maxJitterMilli * p.w1P50 ∧
+      1000 * p.w2P99 ≤ p.maxJitterMilli * p.w2P50) := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro hMaxGe hP50Pos hCalm
+    have hFloorLe : tailJitterAmbiguityBandFloorMilli p.maxJitterMilli ≤ p.maxJitterMilli := by
+      unfold tailJitterAmbiguityBandFloorMilli; omega
+    have hW1Le : 1000 * p.w1P99 ≤ p.maxJitterMilli * p.w1P50 :=
+      Nat.le_trans hCalm (Nat.mul_le_mul_right p.w1P50 hFloorLe)
+    have hAdm : tailJitterWindowAdmissible p.w1P50 p.w1P99 p.maxJitterMilli = true := by
+      unfold tailJitterWindowAdmissible
+      simp [decide_eq_true hP50Pos, decide_eq_true hW1Le]
+    have hNotAmb : tailJitterInAmbiguityBand p.w1P50 p.w1P99 p.maxJitterMilli = false := by
+      unfold tailJitterInAmbiguityBand
+      have hNotGt : decide (1000 * p.w1P99 > tailJitterAmbiguityBandFloorMilli p.maxJitterMilli * p.w1P50) = false :=
+        decide_eq_false (by omega)
+      simp [hAdm, hNotGt]
+    unfold twoWindowAmbiguityBandTailDischarge
+    simp [hAdm, hNotAmb]
+  · intro hAmb hW2Bad
+    have hW1Adm : tailJitterWindowAdmissible p.w1P50 p.w1P99 p.maxJitterMilli = true := by
+      unfold tailJitterInAmbiguityBand at hAmb
+      simp only [Bool.and_eq_true] at hAmb
+      exact hAmb.1
+    have hW2F : tailJitterWindowAdmissible p.w2P50 p.w2P99 p.maxJitterMilli = false := by
+      unfold tailJitterWindowAdmissible
+      have hNotLe : decide (1000 * p.w2P99 ≤ p.maxJitterMilli * p.w2P50) = false :=
+        decide_eq_false (by omega)
+      simp [hNotLe]
+    unfold twoWindowAmbiguityBandTailDischarge
+    simp [hW1Adm, hAmb, hW2F]
+  · intro hAmb hOk
+    have hW1Adm : tailJitterWindowAdmissible p.w1P50 p.w1P99 p.maxJitterMilli = true := by
+      unfold tailJitterInAmbiguityBand at hAmb
+      simp only [Bool.and_eq_true] at hAmb
+      exact hAmb.1
+    unfold twoWindowAmbiguityBandTailDischarge at hOk
+    simp [hW1Adm, hAmb] at hOk
+    unfold tailJitterWindowAdmissible at hW1Adm hOk
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hW1Adm hOk
+    exact ⟨hW1Adm.2, hOk.2⟩
+
 open LeanPoo.Object.CodeContractSyntax in
 open AgenticAILab.LiveRefutationReceipts in
 bind_code_contract epistemicLoopCodeContract
@@ -850,7 +981,9 @@ bind_code_contract epistemicLoopCodeContract
     headroom_stratified_plateau_soundness,
     naive_roofline_bw_cliff_violates_monotonicity_refuted,
     naive_bw_gated_cache_cliff_violates_monotonicity_refuted,
-    working_set_gated_roofline_monotone_and_dram_saturation_soundness
+    working_set_gated_roofline_monotone_and_dram_saturation_soundness,
+    naive_single_window_tail_discharge_slips_borderline_jitter_refuted,
+    ambiguity_band_two_window_tail_discharge_soundness
   ]
 
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings

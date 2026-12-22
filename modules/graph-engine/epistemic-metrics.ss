@@ -45,6 +45,9 @@
         make-shannon-channel-bound
         make-tail-stability-bound
         make-resource-envelope-bound
+        tail-jitter-ambiguity-band-floor
+        tail-jitter-in-ambiguity-band?
+        tail-jitter-two-window-admissible?
         assess-epistemic-ceilings
         evaluate-n-bound-circuit-breaker
         epistemic-snapshot-dominates?
@@ -653,3 +656,29 @@
           (cons 'binding-bound-id (.ref snap 'binding-bound-id))
           (cons 'recommended-action (.ref snap 'recommended-action))
           (cons 'all-bounds-admissible? (.ref snap 'all-bounds-admissible?)))))
+
+;;; Ambiguity-Band Two-Window Tail-Jitter Discharge (`EpistemicGraphLoopAndCeilings.lean`
+;;; Attack 9 & Theorem 13):
+;;;   - `tail-jitter-ambiguity-band-floor(max-jr) = 1.0 + 0.65 * max(0.0, max-jr - 1.0)`
+;;;     (for `max-jr = 1.50`, floor is `1.325x`: calm schedules pay ZERO second-window
+;;;      overhead, while borderline schedules in `(1.325x, 1.50x]` must survive Window 2!).
+(def (tail-jitter-ambiguity-band-floor max-jitter-ratio)
+  (let ((lim (exact->inexact max-jitter-ratio)))
+    (if (<= lim 1.0)
+      1.0
+      (+ 1.0 (* 0.65 (- lim 1.0))))))
+
+(def (tail-jitter-in-ambiguity-band? jitter-ratio max-jitter-ratio)
+  (let* ((jr  (exact->inexact jitter-ratio))
+         (lim (exact->inexact max-jitter-ratio))
+         (flr (tail-jitter-ambiguity-band-floor lim)))
+    (and (<= jr lim) (> jr flr))))
+
+(def (tail-jitter-two-window-admissible? w1-jitter-ratio w2-jitter-ratio max-jitter-ratio)
+  (let ((jr1 (exact->inexact w1-jitter-ratio))
+        (jr2 (exact->inexact w2-jitter-ratio))
+        (lim (exact->inexact max-jitter-ratio)))
+    (cond
+      ((> jr1 lim) #f)
+      ((tail-jitter-in-ambiguity-band? jr1 lim) (<= jr2 lim))
+      (else #t))))

@@ -529,4 +529,20 @@
         (check (< (.ref b-l2-low 'utilization-pct) (.ref b-l2-high 'utilization-pct)) => #t)
         (check (.ref snap-s4 'roofline-tier) => 'dram-memory-bound)
         (check (>= (.ref snap-s4 'hierarchical-roofline-pct) 99.99) => #t)
-        (check (.ref (.ref snap-s4 'ceiling-assessment) 'all-saturated?) => #t)))))
+        (check (.ref (.ref snap-s4 'ceiling-assessment) 'all-saturated?) => #t)))
+
+    (test-case "11. Ambiguity-Band Two-Window Tail-Jitter Discharge (Attack 9 / Thm 13 — Fixes Live S7)"
+      ;; Floor for max-jr=1.50 is 1.0 + 0.65 * 0.50 = 1.325
+      (check (< (abs (- (tail-jitter-ambiguity-band-floor 1.50) 1.325)) 1e-9) => #t)
+      (check (tail-jitter-ambiguity-band-floor 1.00) => 1.0)
+      ;; Calm schedule (1.12x <= 1.325x): NOT in ambiguity band, fast-path accepts on Window 1 alone!
+      (check (tail-jitter-in-ambiguity-band? 1.12 1.50) => #f)
+      (check (tail-jitter-two-window-admissible? 1.12 9.99 1.50) => #t)
+      ;; Exact live Wave 6 S7 counterexample (1.42x in (1.325x, 1.50x] -> Window 2 1.53x > 1.50x): VETOED!
+      (check (tail-jitter-in-ambiguity-band? 1.42 1.50) => #t)
+      (check (tail-jitter-two-window-admissible? 1.42 1.53 1.50) => #f)
+      ;; Genuine borderline schedule surviving BOTH windows (1.42x -> 1.44x <= 1.50x): ADMITTED!
+      (check (tail-jitter-two-window-admissible? 1.42 1.44 1.50) => #t)
+      ;; Hard Window-1 failure (1.60x > 1.50x): rejected immediately regardless of Window 2!
+      (check (tail-jitter-in-ambiguity-band? 1.60 1.50) => #f)
+      (check (tail-jitter-two-window-admissible? 1.60 1.05 1.50) => #f))))
