@@ -440,4 +440,53 @@
                                           frontier-remaining-count: 0)))))
             (check (.ref rcpt 'halt-decision) => 'obligation-discharged)
             (check (.ref rcpt 'total-steps) => 11)
-            (check (.ref (.ref rcpt 'final-state) 'epoch-steps-executed) => 1)))))))
+            (check (.ref (.ref rcpt 'final-state) 'epoch-steps-executed) => 1)))))
+
+    (test-case "9. Headroom-Stratified Plateau Soundness (Attack 7 / Thm 11 — Fixes Live S1 Premature Halt)"
+      (let* ((pol (make-epistemic-loop-policy
+                   goal-obligation-ids: '("ob-goal")
+                   headroom-epsilon: 0.02
+                   min-basin-steps: 1
+                   plateau-window: 2
+                   open-headroom-plateau-window: 6
+                   safety-fuse-cap: 16))
+             (g-open (make-obligation-graph "g-headroom-plateau"
+                       obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                       evidence: '()
+                       synthesis-holes: (list (make-synthesis-hole "h1" "ob-goal"))
+                       cut: 1))
+             ;; 9a. Live S1 witness: open headroom (0.286 > 0.02), streak=4 (< open-pw=6) MUST continue!
+             (st-open-4 (make-epistemic-loop-state g-open
+                          payload: 's1-open-4
+                          max-remaining-headroom: 0.286
+                          plateau-streak: 4
+                          steps-executed: 6
+                          epoch-steps-executed: 6
+                          frontier-remaining-count: 5))
+             ;; 9b. Open headroom exhausted at streak=6 (>= open-pw=6) halts with `open-headroom-basin-plateau`!
+             (st-open-6 (make-epistemic-loop-state g-open
+                          payload: 's1-open-6
+                          max-remaining-headroom: 0.286
+                          plateau-streak: 6
+                          steps-executed: 8
+                          epoch-steps-executed: 8
+                          frontier-remaining-count: 5))
+             ;; 9c. True zero headroom (0.01 <= 0.02) at streak=2 (>= p-win=2) halts with `zero-headroom-lyapunov-plateau`!
+             (st-zero-2 (make-epistemic-loop-state g-open
+                          payload: 's1-zero-2
+                          max-remaining-headroom: 0.01
+                          plateau-streak: 2
+                          steps-executed: 3
+                          epoch-steps-executed: 3
+                          frontier-remaining-count: 5))
+             (v-open-4 (evaluate-epistemic-loop-halt st-open-4 pol))
+             (v-open-6 (evaluate-epistemic-loop-halt st-open-6 pol))
+             (v-zero-2 (evaluate-epistemic-loop-halt st-zero-2 pol)))
+        (check (.ref v-open-4 'should-halt?) => #f)
+        (check (.ref v-open-4 'decision) => 'continue-synthesis)
+        (check (.ref v-open-6 'should-halt?) => #t)
+        (check (.ref v-open-6 'decision) => 'lyapunov-plateau-verified)
+        (check (.ref v-open-6 'reason) => 'open-headroom-basin-plateau)
+        (check (.ref v-zero-2 'should-halt?) => #t)
+        (check (.ref v-zero-2 'decision) => 'lyapunov-plateau-verified)
+        (check (.ref v-zero-2 'reason) => 'zero-headroom-lyapunov-plateau)))))

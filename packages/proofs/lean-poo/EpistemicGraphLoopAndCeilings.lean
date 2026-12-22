@@ -555,6 +555,126 @@ theorem epoch_scoped_fuse_and_basin_reopen_soundness
     unfold epochScopedFuseTrips
     exact decide_eq_true hGe
 
+-- =========================================================================
+-- Attack 7 & Theorem 11: Headroom-Stratified Plateau Halting Soundness
+-- (Refutes Live Wave 3b S1 Premature `zero-headroom-lyapunov-plateau` on
+-- Open Theoretical Ceiling Headroom `effH = 0.286 > hEps = 0.02`!)
+-- =========================================================================
+
+inductive PlateauHaltOutcome where
+  | continueExploring
+  | haltZeroHeadroomPlateau
+  | haltOpenHeadroomBasin
+  | haltInadmissibleBlocked
+  deriving DecidableEq, Repr
+
+structure PlateauEvalState where
+  allAdm          : Bool
+  effHeadroomMilli : Nat
+  headroomEpsMilli : Nat
+  plateauStreak   : Nat
+  plateauWindow   : Nat
+  openPlateauWin  : Nat
+  deriving DecidableEq, Repr
+
+/-- Naive headroom-blind `2 * pWin` plateau guard (old `epistemic-graph-loop.ss`):
+    conflates open-headroom basin stalls (`effH > hEps`) with
+    `.haltZeroHeadroomPlateau` and hardcodes `2 * pWin` regardless of `openPlateauWin`! -/
+def naiveHeadroomBlindPlateau (st : PlateauEvalState) : PlateauHaltOutcome :=
+  if st.allAdm &&
+     ((decide (st.plateauStreak ≥ st.plateauWindow) && decide (st.effHeadroomMilli ≤ st.headroomEpsMilli)) ||
+      decide (st.plateauStreak ≥ 2 * st.plateauWindow)) then
+    .haltZeroHeadroomPlateau
+  else if !st.allAdm && decide (st.plateauStreak ≥ 2 * st.plateauWindow) then
+    .haltInadmissibleBlocked
+  else
+    .continueExploring
+
+/-- Headroom-Stratified Plateau Guard (`epistemic-graph-loop.ss`):
+    - `.haltZeroHeadroomPlateau` ONLY when `allAdm ∧ effH ≤ hEps ∧ pStreak ≥ pWin`,
+    - `.haltOpenHeadroomBasin` ONLY when `allAdm ∧ effH > hEps ∧ pStreak ≥ openPlateauWin`,
+    - `.haltInadmissibleBlocked` when `¬allAdm ∧ pStreak ≥ openPlateauWin`,
+    - `.continueExploring` otherwise (never falsely certifying zero headroom!). -/
+def headroomStratifiedPlateau (st : PlateauEvalState) : PlateauHaltOutcome :=
+  if st.allAdm && decide (st.effHeadroomMilli ≤ st.headroomEpsMilli) &&
+     decide (st.plateauStreak ≥ st.plateauWindow) then
+    .haltZeroHeadroomPlateau
+  else if st.allAdm && decide (st.effHeadroomMilli > st.headroomEpsMilli) &&
+          decide (st.plateauStreak ≥ st.openPlateauWin) then
+    .haltOpenHeadroomBasin
+  else if !st.allAdm && decide (st.plateauStreak ≥ st.openPlateauWin) then
+    .haltInadmissibleBlocked
+  else
+    .continueExploring
+
+/-- Exact live Wave 3b S1 witness: `hier_roof = 71.36%` (`effH = 286m > hEps = 20m`),
+    `plateauStreak = 4`, `plateauWindow = 2`, `openPlateauWin = 6`! -/
+def liveS1OpenHeadroomPrematurePlateauWitness : PlateauEvalState :=
+  { allAdm := true, effHeadroomMilli := 286, headroomEpsMilli := 20,
+    plateauStreak := 4, plateauWindow := 2, openPlateauWin := 6 }
+
+/-- Attack 7 (Constructive Kernel Refutation via `refuteOptimization_disproves`):
+    Disproves naive headroom-blind `2 * pWin` plateau halting using the exact
+    live Wave 3b S1 counterexample where open headroom (`286m > 20m`) was falsely
+    certified as `.haltZeroHeadroomPlateau`! -/
+theorem naive_headroom_blind_plateau_falsely_certifies_zero_headroom_refuted :
+    ¬ (∀ st : PlateauEvalState,
+      (headroomStratifiedPlateau st == naiveHeadroomBlindPlateau st) = true) :=
+  LeanPoo.Verification.refuteOptimization_disproves
+    [liveS1OpenHeadroomPrematurePlateauWitness]
+    headroomStratifiedPlateau
+    naiveHeadroomBlindPlateau
+    (fun _ a b => a == b)
+    liveS1OpenHeadroomPrematurePlateauWitness rfl
+
+/-- Theorem 11: Headroom-Stratified Plateau Soundness.
+    Simultaneously guarantees:
+      (a) `.haltZeroHeadroomPlateau` is certified ONLY when `allAdm = true`,
+          `effHeadroomMilli ≤ headroomEpsMilli`, AND `plateauStreak ≥ plateauWindow`
+          (ZERO false zero-headroom certifications under open headroom!),
+      (b) Under open headroom (`effH > hEps`) with `plateauStreak < openPlateauWin`,
+          search strictly continues (`.continueExploring`),
+      (c) Under open headroom (`allAdm = true`, `effH > hEps`, `plateauStreak ≥ openPlateauWin`),
+          search halts cleanly with `.haltOpenHeadroomBasin` (zero runaway!),
+      (d) Whenever `allAdm = false`, NEVER certifies either plateau! -/
+theorem headroom_stratified_plateau_soundness
+    (st : PlateauEvalState) :
+    (headroomStratifiedPlateau st = .haltZeroHeadroomPlateau →
+      st.allAdm = true ∧ st.effHeadroomMilli ≤ st.headroomEpsMilli ∧
+      st.plateauStreak ≥ st.plateauWindow) ∧
+    (st.effHeadroomMilli > st.headroomEpsMilli → st.plateauStreak < st.openPlateauWin →
+      headroomStratifiedPlateau st = .continueExploring) ∧
+    (st.allAdm = true → st.effHeadroomMilli > st.headroomEpsMilli →
+      st.plateauStreak ≥ st.openPlateauWin →
+      headroomStratifiedPlateau st = .haltOpenHeadroomBasin) ∧
+    (st.allAdm = false →
+      headroomStratifiedPlateau st ≠ .haltZeroHeadroomPlateau ∧
+      headroomStratifiedPlateau st ≠ .haltOpenHeadroomBasin) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro hZ
+    unfold headroomStratifiedPlateau at hZ
+    split at hZ
+    · rename_i hCond
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hCond
+      exact ⟨hCond.1.1, hCond.1.2, hCond.2⟩
+    · split at hZ
+      · cases hZ
+      · split at hZ <;> cases hZ
+  · intro hGt hLt
+    unfold headroomStratifiedPlateau
+    have hLeF : decide (st.effHeadroomMilli ≤ st.headroomEpsMilli) = false := decide_eq_false (by omega)
+    have hOpF : decide (st.plateauStreak ≥ st.openPlateauWin) = false := decide_eq_false (by omega)
+    simp [hLeF, hOpF]
+  · intro hAdm hGt hGe
+    unfold headroomStratifiedPlateau
+    have hLeF : decide (st.effHeadroomMilli ≤ st.headroomEpsMilli) = false := decide_eq_false (by omega)
+    have hGtT : decide (st.effHeadroomMilli > st.headroomEpsMilli) = true := decide_eq_true hGt
+    have hOpT : decide (st.plateauStreak ≥ st.openPlateauWin) = true := decide_eq_true hGe
+    simp [hAdm, hLeF, hGtT, hOpT]
+  · intro hBad
+    unfold headroomStratifiedPlateau
+    cases decide (st.plateauStreak ≥ st.openPlateauWin) <;> simp [hBad]
+
 open LeanPoo.Object.CodeContractSyntax in
 open AgenticAILab.LiveRefutationReceipts in
 bind_code_contract epistemicLoopCodeContract
@@ -576,7 +696,9 @@ bind_code_contract epistemicLoopCodeContract
     naive_ignore_stutter_admits_livelock_refuted,
     bounded_stutter_and_strict_cycle_soundness,
     naive_cumulative_step_fuse_kills_reopened_epoch_refuted,
-    epoch_scoped_fuse_and_basin_reopen_soundness
+    epoch_scoped_fuse_and_basin_reopen_soundness,
+    naive_headroom_blind_plateau_falsely_certifies_zero_headroom_refuted,
+    headroom_stratified_plateau_soundness
   ]
 
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings

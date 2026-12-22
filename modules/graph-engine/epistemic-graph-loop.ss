@@ -94,6 +94,7 @@
       gain-epsilon: (gain-epsilon 0.005)
       min-basin-steps: (min-basin-steps 0)
       plateau-window: (plateau-window 2)
+      open-headroom-plateau-window: (open-headroom-plateau-window #f)
       safety-fuse-cap: (safety-fuse-cap 64)
       max-det-non-improving: (max-det-non-improving 1)
       max-stutter-steps: (max-stutter-steps 2)
@@ -112,6 +113,11 @@
         (gain-epsilon := (exact->inexact gain-epsilon))
         (min-basin-steps := (max 0 min-basin-steps))
         (plateau-window := (max 1 plateau-window))
+        (open-headroom-plateau-window
+         := (max (max 1 plateau-window)
+                 (if (fixnum? open-headroom-plateau-window)
+                   open-headroom-plateau-window
+                   (* 2 (max 1 plateau-window)))))
         (safety-fuse-cap := (max 1 safety-fuse-cap))
         (max-det-non-improving := (max 1 max-det-non-improving))
         (max-stutter-steps := (max 1 max-stutter-steps))
@@ -260,6 +266,7 @@
            (min-b    (opt-ref policy 'min-basin-steps 0))
            (p-streak (.ref state 'plateau-streak))
            (p-win    (.ref policy 'plateau-window))
+           (open-pw  (opt-ref policy 'open-headroom-plateau-window (* 2 p-win)))
            (det-fail (opt-ref state 'det-non-improving-streak 0))
            (max-df   (opt-ref policy 'max-det-non-improving 1))
            (s-streak (opt-ref state 'stutter-streak 0))
@@ -296,15 +303,12 @@
              (eq? (.ref ceil-as 'recommended-action) 'halt-theoretical-ceiling))
         (make-halt-verdict #t 'theoretical-ceiling-verified
                            'all-epistemic-bounds-saturated frontier sd))
-       ;; Admissibility-Guarded Plateau Halting (Theorem 6):
-       ((and (>= ep-steps min-b)
-             all-adm?
-             (or (and (>= p-streak p-win) (<= eff-h h-eps))
-                 (>= p-streak (* 2 p-win))))
+       ;; Headroom-Stratified & Admissibility-Guarded Plateau Halting (Theorems 6 & 11):
+       ((and (>= ep-steps min-b) all-adm? (<= eff-h h-eps) (>= p-streak p-win))
         (make-halt-verdict #t 'lyapunov-plateau-verified 'zero-headroom-lyapunov-plateau frontier sd))
-       ((and (>= ep-steps min-b)
-             (not all-adm?)
-             (>= p-streak (* 2 p-win)))
+       ((and (>= ep-steps min-b) all-adm? (> eff-h h-eps) (>= p-streak open-pw))
+        (make-halt-verdict #t 'lyapunov-plateau-verified 'open-headroom-basin-plateau frontier sd))
+       ((and (>= ep-steps min-b) (not all-adm?) (>= p-streak open-pw))
         (make-halt-verdict #t 'blocked-on-human 'inadmissible-incumbent-unrecoverable frontier sd))
        ;; Bounded Deterministic-First with Immediate Oracle Handoff (Theorem 7):
        ((and (pair? det-ts) (< ep-steps fuse) (or (< det-fail max-df) (null? holes)))
