@@ -1,6 +1,8 @@
 /- SPDX-FileCopyrightText: 2026 tao3k team and Contributors
    SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later -/
 import Lean
+import LeanPoo.Object.CodeContractSyntax
+import LiveRefutationReceipts
 namespace AgenticAILabOrgAnchorProof
 -- The parser owns rows; this law projects unique source lookup and selected ownership.
 -- Natural-number cuts/scopes abstract exact runtime binding records, not hash injectivity.
@@ -81,3 +83,21 @@ run_cmd do
       `AgenticAILabOrgAnchorProof.ambiguous_lookup_refused] do
     unless environment.contains required do throwError "Missing anchor theorem: {required}"
   logInfo m!"ORG-ANCHOR-AXIOM-AUDIT-OK: {count} theorems; standard Lean axioms only"
+
+section CodeBinding
+open AgenticAILabOrgAnchorProof
+open LeanPoo.Object.CodeContractSyntax
+open AgenticAILab.LiveRefutationReceipts
+
+bind_code_contract orgAnchorCodeContract
+  entry: orgAnchorEntry
+  proves: [
+    accepted_has_exact_source_lookup,
+    accepted_reconstructs_current_binding,
+    wrong_source_refused,
+    wrong_scope_refused,
+    unselected_owner_refused,
+    invalid_span_refused,
+    ambiguous_lookup_refused
+  ]
+end CodeBinding

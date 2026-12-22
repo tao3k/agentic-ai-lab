@@ -10,11 +10,53 @@
 (import (only-in :clan/poo/object .def .o)
         "types.ss"
         "objects.ss"
-        "func.ss")
+        "func.ss"
+        "obligation-graph.ss"
+        "dag-frontier-scheduler.ss"
+        "delegation-fence.ss"
+        "convergent-tree.ss"
+        "journal-handoff.ss"
+        "org-temporal-gql-context.ss"
+        "org-context-compiler.ss"
+        "org-context-writeback.ss"
+        "org-fleet-coordinator.ss"
+        "org-context-session.ss"
+        "org-hypothesis-turn-packet.ss"
+        "governed-context-bridge.ss"
+        "cyclic-subgraph.ss"
+        "epistemic-metrics.ss"
+        "epistemic-graph-loop.ss"
+        "epistemic-stratum-context.ss"
+        "task-actor.ss"
+        "marlin-handoff.ss"
+        "atomic-effect-orchestrator.ss"
+        "unified-effect-driver.ss"
+        "fleet-orchestrator.ss")
 (export GraphEngine
         (import: "types.ss")
         (import: "objects.ss")
-        (import: "func.ss"))
+        (import: "func.ss")
+        (import: "obligation-graph.ss")
+        (import: "dag-frontier-scheduler.ss")
+        (import: "delegation-fence.ss")
+        (import: "convergent-tree.ss")
+        (import: "journal-handoff.ss")
+        (import: "org-temporal-gql-context.ss")
+        (import: "org-context-compiler.ss")
+        (import: "org-context-writeback.ss")
+        (import: "org-fleet-coordinator.ss")
+        (import: "org-context-session.ss")
+        (import: "org-hypothesis-turn-packet.ss")
+        (import: "governed-context-bridge.ss")
+        (import: "cyclic-subgraph.ss")
+        (import: "epistemic-metrics.ss")
+        (import: "epistemic-graph-loop.ss")
+        (import: "epistemic-stratum-context.ss")
+        (import: "task-actor.ss")
+        (import: "marlin-handoff.ss")
+        (import: "atomic-effect-orchestrator.ss")
+        (import: "unified-effect-driver.ss")
+        (import: "fleet-orchestrator.ss"))
 
 (.def GraphEngine
   identity: 'graph-engine

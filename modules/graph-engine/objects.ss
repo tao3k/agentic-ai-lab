@@ -26,33 +26,14 @@
         "cyclic-subgraph.ss"
         "epistemic-metrics.ss"
         "epistemic-graph-loop.ss"
+        "epistemic-stratum-context.ss"
         "task-actor.ss"
         "marlin-handoff.ss"
         "atomic-effect-orchestrator.ss"
         "unified-effect-driver.ss"
         "fleet-orchestrator.ss")
 
-(export GraphEngineExports.
-        (import: "obligation-graph.ss")
-        (import: "dag-frontier-scheduler.ss")
-        (import: "delegation-fence.ss")
-        (import: "convergent-tree.ss")
-        (import: "journal-handoff.ss")
-        (import: "org-temporal-gql-context.ss")
-        (import: "org-context-compiler.ss")
-        (import: "org-context-writeback.ss")
-        (import: "org-fleet-coordinator.ss")
-        (import: "org-context-session.ss")
-        (import: "org-hypothesis-turn-packet.ss")
-        (import: "governed-context-bridge.ss")
-        (import: "cyclic-subgraph.ss")
-        (import: "epistemic-metrics.ss")
-        (import: "epistemic-graph-loop.ss")
-        (import: "task-actor.ss")
-        (import: "marlin-handoff.ss")
-        (import: "atomic-effect-orchestrator.ss")
-        (import: "unified-effect-driver.ss")
-        (import: "fleet-orchestrator.ss"))
+(export GraphEngineExports.)
 
 ;;; Idiomatic POO constant-slot export bundle (`(slot)` / `(slot := expr)`).
 (.def GraphEngineExports.
@@ -163,6 +144,7 @@
   (make-shannon-channel-bound)
   (make-tail-stability-bound)
   (assess-epistemic-ceilings)
+  (evaluate-n-bound-circuit-breaker)
   (make-epistemic-metric-snapshot)
   (epistemic-metric-snapshot?)
   (metric-snapshot->ceiling-alist)
@@ -171,16 +153,23 @@
   (evaluate-epistemic-loop-halt)
   (run-epistemic-graph-loop!)
   (reopen-epistemic-graph-loop)
+  (epistemic-loop-reopen-on-contract-tightening)
+  (epistemic-loop-reopen-on-circuit-breaker)
   (make-epistemic-goal-org-document)
   (make-multi-obligation-goal-org-document)
   (make-epistemic-context-turn-packet)
   (epistemic-loop-record-perturbation-impact)
+  (format-org-babel-block)
+  (make-stratum-org-section-spec)
+  (compile-stratum-org-document)
+  (compile-stratum-org-turn-packet)
   ;; Structured layered abstraction namespaces (aligned with `Std.Decoding` style):
   (bounds := (.o custom: make-epistemic-bound
                  roofline: make-roofline-bound
                  shannon: make-shannon-channel-bound
                  tail-stability: make-tail-stability-bound
-                 assess: assess-epistemic-ceilings))
+                 assess: assess-epistemic-ceilings
+                 circuit-breaker: evaluate-n-bound-circuit-breaker))
   (metrics := (.o snapshot: make-epistemic-metric-snapshot
                   assess-ceilings: assess-epistemic-ceilings
                   ->alist: metric-snapshot->ceiling-alist))
@@ -188,12 +177,19 @@
                state: make-epistemic-loop-state
                metrics: make-epistemic-metric-snapshot
                assess-ceilings: assess-epistemic-ceilings
+               circuit-breaker: evaluate-n-bound-circuit-breaker
                evaluate-halt: evaluate-epistemic-loop-halt
                run!: run-epistemic-graph-loop!
                reopen: reopen-epistemic-graph-loop
+               reopen-on-contract-tightening: epistemic-loop-reopen-on-contract-tightening
+               reopen-on-circuit-breaker: epistemic-loop-reopen-on-circuit-breaker
                perturbation-impact: epistemic-loop-record-perturbation-impact))
   (context := (.o goal-org-document: make-epistemic-goal-org-document
                   multi-obligation-org-document: make-multi-obligation-goal-org-document
+                  babel-block: format-org-babel-block
+                  stratum-section-spec: make-stratum-org-section-spec
+                  compile-stratum-document: compile-stratum-org-document
+                  compile-stratum-turn-packet: compile-stratum-org-turn-packet
                   turn-packet: make-epistemic-context-turn-packet
                   open-session: open-org-context-session
                   with-evidence: org-context-session-with-evidence

@@ -1,6 +1,8 @@
 -- SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 -- SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 import Lean
+import LeanPoo.Object.CodeContractSyntax
+import LiveRefutationReceipts
 namespace AgenticAILabContextTemporalPolicyProof
 -- Exact source metadata, not semantic refinement or an authenticated owner.
 def quintSourceDigest : String := "sha256:61a322e9ffa316c0d3371734bca70fb1f68d7e6b1f758579f10fd59906000708"
@@ -109,3 +111,25 @@ run_cmd do
       `AgenticAILabContextTemporalPolicyProof.unresolved_obligation_preserved] do
     unless environment.contains required do throwError "Missing temporal policy theorem: {required}"
   logInfo m!"CONTEXT-TEMPORAL-POLICY-AXIOM-AUDIT-OK: {count} theorems; standard Lean axioms only"
+
+section CodeBinding
+open AgenticAILabContextTemporalPolicyProof
+open LeanPoo.Object.CodeContractSyntax
+open AgenticAILab.LiveRefutationReceipts
+
+bind_code_contract contextTemporalPolicyCodeContract
+  entry: contextTemporalPolicyEntry
+  proves: [
+    accepted_has_whole_interval,
+    accepted_upper_is_strict,
+    foreign_domain_refused,
+    unobserved_clock_refused,
+    upper_boundary_refused,
+    lower_boundary_refused,
+    accepted_has_exact_current_vector,
+    stale_source_refused,
+    stale_temporal_refused,
+    stale_policy_refused,
+    refuted_evidence_refused
+  ]
+end CodeBinding

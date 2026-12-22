@@ -2,6 +2,8 @@
 -- SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 import Lean
 import Lean.Util.CollectAxioms
+import LeanPoo.Object.CodeContractSyntax
+import LiveRefutationReceipts
 namespace AgenticAILabContextProof
 
 -- Source freshness only; this metadata is not a semantic refinement proof.
@@ -151,3 +153,51 @@ run_cmd do
           throwError "{name} depends on disallowed axiom {axiomName}"
   if count < 16 then throwError "Delta theorem inventory is incomplete"
   logInfo m!"CONTEXT-DELTA-AXIOM-AUDIT-OK: {count} theorems; standard Lean axioms only"
+
+section CodeBinding
+open AgenticAILabContextProof
+open LeanPoo.Object.CodeContractSyntax
+open AgenticAILab.LiveRefutationReceipts
+
+private theorem context_delta_update_at_key_nat (u : Nat → Option Nat) (e : Edit Nat) :
+    update u e e.key = e.replacement := update_at_key u e
+private theorem context_delta_update_frame_nat (u : Nat → Option Nat) (e : Edit Nat) (k : Nat)
+    (outside : k ≠ e.key) : update u e k = u k := update_frame u e k outside
+private theorem context_delta_wrong_version_refused_nat (u : Nat → Option Nat) (e : Edit Nat)
+    (wrong : u e.key ≠ e.expected) : applyEdit u e = none := wrong_version_refused u e wrong
+private theorem context_delta_exact_version_applies_nat (u : Nat → Option Nat) (e : Edit Nat)
+    (exact : u e.key = e.expected) : applyEdit u e = some (update u e) := exact_version_applies u e exact
+private theorem context_delta_untouched_edits_frame_nat (es : List (Edit Nat))
+    (u result : Nat → Option Nat) (k : Nat)
+    (outside : ∀ e ∈ es, k ≠ e.key) (applied : applyEdits u es = some result) :
+    result k = u k := untouched_edits_frame es u result k outside applied
+private theorem context_delta_accepted_equals_full_nat (b a : Nat) (c : Bool)
+    (candidate full result : List Nat) (accepted : admit b a c candidate full = some result) :
+    result = full := accepted_equals_full b a c candidate full result accepted
+private theorem context_delta_wrong_base_refused_nat (b a : Nat) (c : Bool)
+    (candidate full : List Nat) (wrong : b ≠ a) :
+    admit b a c candidate full = none := wrong_base_refused b a c candidate full wrong
+private theorem context_delta_incompatible_refused_nat (b a : Nat) (candidate full : List Nat) :
+    admit b a false candidate full = none := incompatible_refused b a candidate full
+private theorem context_delta_missing_content_refused_nat (b a : Nat) (candidate full : List Nat)
+    (different : candidate ≠ full) :
+    admit b a true candidate full = none := missing_content_refused b a candidate full different
+private theorem context_delta_incremental_equals_full_nat (query : Nat → Option Nat)
+    (old new : Nat → Option Nat) :
+    incremental query old new = localProject query new := incremental_equals_full query old new
+
+bind_code_contract contextDeltaCodeContract
+  entry: contextDeltaEntry
+  proves: [
+    context_delta_update_at_key_nat,
+    context_delta_update_frame_nat,
+    context_delta_wrong_version_refused_nat,
+    context_delta_exact_version_applies_nat,
+    context_delta_untouched_edits_frame_nat,
+    context_delta_accepted_equals_full_nat,
+    context_delta_wrong_base_refused_nat,
+    context_delta_incompatible_refused_nat,
+    context_delta_missing_content_refused_nat,
+    context_delta_incremental_equals_full_nat
+  ]
+end CodeBinding

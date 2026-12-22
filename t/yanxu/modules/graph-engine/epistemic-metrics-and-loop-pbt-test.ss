@@ -10,7 +10,8 @@
         (only-in :clan/poo/object .ref)
         :tao3k/agentic-ai-lab/modules/graph-engine/obligation-graph
         :tao3k/agentic-ai-lab/modules/graph-engine/epistemic-metrics
-        :tao3k/agentic-ai-lab/modules/graph-engine/epistemic-graph-loop)
+        :tao3k/agentic-ai-lab/modules/graph-engine/epistemic-graph-loop
+        :tao3k/agentic-ai-lab/modules/graph-engine/epistemic-stratum-context)
 
 (export epistemic-metrics-and-loop-pbt-test)
 
@@ -138,4 +139,42 @@
                          st1 "cone-cb" 20 30
                          new-payload: 'v3 new-graph: g-open new-metric-snapshot: s-ok)))
             (check r2 => #t)
-            (check (.ref st2 'reopen-count) => 2)))))))
+            (check (.ref st2 'reopen-count) => 2)))))
+
+    (test-case "4. Multi-stratum Org-AST compiler & Zone-1 prefix invariance"
+      (let* ((s0 (make-stratum-org-section-spec
+                  1 "Domain Anchor" "DOM:0"
+                  stratum: 0 c4-rank: 0 priority: "A"
+                  tags: '("stratum0") witness-digest: "dig0"
+                  extra-properties: '(("DOMAIN" . "test"))
+                  body: (format-org-babel-block "gql" "MATCH (n) RETURN n")))
+             (s1 (make-stratum-org-section-spec
+                  1 "Trial Delta" "TR:1"
+                  stratum: 1 c4-rank: 1 todo: "DONE"
+                  depends-on: '("DOM:0") supersedes: '("TR:0") invalidates: '("TAB:0")
+                  witness-digest: "dig1"
+                  body: "Verified trial body.")))
+        (check-exception (make-stratum-org-section-spec 1 "Bad" "B:1" stratum: 3) true)
+        (check-exception (make-stratum-org-section-spec 1 "Bad" "B:2" c4-rank: -1) true)
+        (let-values (((doc1 _sess1 pkt1)
+                      (compile-stratum-org-turn-packet
+                       "stratum-test.org" "Stratum Doc" (list s0 s1)
+                       root-properties: '(("ID" . "DOC:1")
+                                          ("CONTRACT_ID" . "context.governance.rules.v1")
+                                          ("CONTRACT_REVISION" . "1")
+                                          ("PROJECT_ID" . "lab-pbt"))
+                       cut: 1 generation: 1))
+                     ((doc2 _sess2 pkt2)
+                      (compile-stratum-org-turn-packet
+                       "stratum-test.org" "Stratum Doc" (list s0 s1)
+                       root-properties: '(("ID" . "DOC:1")
+                                          ("CONTRACT_ID" . "context.governance.rules.v1")
+                                          ("CONTRACT_REVISION" . "1")
+                                          ("PROJECT_ID" . "lab-pbt"))
+                       cut: 2 generation: 2)))
+          (check (not (not (string-contains doc1 ":EMUU_STRATUM: 0"))) => #t)
+          (check (not (not (string-contains doc1 ":SUPERSEDES: TR:0"))) => #t)
+          (check (not (not (string-contains doc1 ":INVALIDATES: TAB:0"))) => #t)
+          (check (not (not (string-contains doc1 "#+BEGIN_SRC gql"))) => #t)
+          (check (equal? (.ref pkt1 'zone1-prefix-digest)
+                         (.ref pkt2 'zone1-prefix-digest)) => #t))))))
