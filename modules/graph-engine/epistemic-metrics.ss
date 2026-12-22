@@ -136,8 +136,10 @@
           (recommended-action)
           (metrics)))))
 
-;;; Built-in POO bound #1: 3-tier Hierarchical Roofline (`compute-ridge` /
-;;; `l2-cache-super-dram` / `dram-memory-bound`).
+;;; Built-in POO bound #1: Working-Set-Gated Monotone 3-tier Hierarchical Roofline
+;;; (`compute-ridge` / `l2-cache-super-dram` / `dram-memory-bound`, Theorem 12).
+;;; Tier depends ONLY on `(flops, physical-bytes, cache-capacity-bytes)`, never on
+;;; achieved `phys-bw`, guaranteeing universal monotonicity with zero cliffs!
 (def (make-roofline-bound
       latency-us: (latency-us 0.0)
       physical-bytes: (physical-bytes 0)
@@ -145,6 +147,7 @@
       flops: (flops 0)
       peak-dram-bw-gb-s: (peak-dram-bw-gb-s 150.0)
       peak-l2-bw-gb-s: (peak-l2-bw-gb-s #f)
+      cache-capacity-bytes: (cache-capacity-bytes #f)
       peak-tflops: (peak-tflops 10.0)
       headroom-eps: (headroom-eps 0.10))
   (let* ((lat     (exact->inexact latency-us))
@@ -153,6 +156,9 @@
          (pk-l2   (max pk-dram (if (real? peak-l2-bw-gb-s)
                                  (exact->inexact peak-l2-bw-gb-s)
                                  (* 3.0 pk-dram))))
+         (cap-b   (if (and (real? cache-capacity-bytes) (> cache-capacity-bytes 0))
+                    (exact->inexact cache-capacity-bytes)
+                    0.0))
          (pk-tf   (max 1e-6 (exact->inexact peak-tflops)))
          (phys-bw (let ((ach (exact->inexact achieved-gb-s)))
                     (if (> ach 0.0)
@@ -167,9 +173,10 @@
                     (/ fl-val (* lat 1.0e6))
                     0.0))
          (tier    (cond
-                   ((and (> fl-val 0.0) (>= ai ridge)) 'compute-ridge)
-                   ((> phys-bw pk-dram)                'l2-cache-super-dram)
-                   (else                               'dram-memory-bound)))
+                   ((and (> fl-val 0.0) (>= ai ridge))                     'compute-ridge)
+                   ((and (> cap-b 0.0) (> phys-b 0) (<= (exact->inexact phys-b) cap-b))
+                    'l2-cache-super-dram)
+                   (else                                                   'dram-memory-bound)))
          (hier-pct
           (min 100.0
                (case tier
@@ -191,11 +198,13 @@
         (saturated? := (<= hr eps))
         (recommended-action := action)
         (roofline-tier := tier)
+        (cache-capacity-bytes := cap-b)
         (arithmetic-intensity := ai)
         (hardware-ridge-point := ridge)
         (achieved-tflops := ach-tf)
         (achieved-gb-s := phys-bw)
         (metrics := (list (cons 'roofline-tier tier)
+                          (cons 'cache-capacity-bytes cap-b)
                           (cons 'arithmetic-intensity ai)
                           (cons 'hardware-ridge-point ridge)
                           (cons 'achieved-tflops ach-tf)
@@ -524,6 +533,7 @@
       logical-bits-per-elem: (logical-bits-per-elem 32.0)
       peak-dram-bw-gb-s: (peak-dram-bw-gb-s 150.0)
       peak-l2-bw-gb-s: (peak-l2-bw-gb-s #f)
+      cache-capacity-bytes: (cache-capacity-bytes #f)
       peak-tflops: (peak-tflops 10.0)
       distortion-budget: (distortion-budget 1.0e-3)
       max-tail-jitter-ratio: (max-tail-jitter-ratio 1.50)
@@ -540,6 +550,7 @@
                   achieved-gb-s: achieved-gb-s flops: flops
                   peak-dram-bw-gb-s: peak-dram-bw-gb-s
                   peak-l2-bw-gb-s: peak-l2-bw-gb-s
+                  cache-capacity-bytes: cache-capacity-bytes
                   peak-tflops: peak-tflops
                   headroom-eps: ceiling-headroom-eps))
          (phys-bw (.ref rf-b 'achieved-gb-s))

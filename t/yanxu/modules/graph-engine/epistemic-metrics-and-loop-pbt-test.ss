@@ -489,4 +489,44 @@
         (check (.ref v-open-6 'reason) => 'open-headroom-basin-plateau)
         (check (.ref v-zero-2 'should-halt?) => #t)
         (check (.ref v-zero-2 'decision) => 'lyapunov-plateau-verified)
-        (check (.ref v-zero-2 'reason) => 'zero-headroom-lyapunov-plateau)))))
+        (check (.ref v-zero-2 'reason) => 'zero-headroom-lyapunov-plateau)))
+
+    (test-case "10. Working-Set-Gated Monotone Hierarchical Roofline (Attacks 8a/8b / Thm 12 — Fixes Live S4 Cliff)"
+      ;; 10a. Streaming DRAM working set (67.1 MiB > 4 MiB cache cap):
+      ;;      149 GB/s -> 99.33%, 154.42 GB/s -> 100.0% (monotone, zero downward cliff!).
+      (let* ((b-s4-low  (make-roofline-bound
+                         physical-bytes: 67125248 achieved-gb-s: 149.0 flops: 58720256
+                         peak-dram-bw-gb-s: 150.0 peak-l2-bw-gb-s: 450.0
+                         cache-capacity-bytes: 4194304 peak-tflops: 10.0 headroom-eps: 0.10))
+             (b-s4-high (make-roofline-bound
+                         physical-bytes: 67125248 achieved-gb-s: 154.42 flops: 58720256
+                         peak-dram-bw-gb-s: 150.0 peak-l2-bw-gb-s: 450.0
+                         cache-capacity-bytes: 4194304 peak-tflops: 10.0 headroom-eps: 0.10))
+             ;; 10b. Cache-resident working set (2 MiB <= 4 MiB cache cap):
+             ;;      monotone across 149 -> 154.42 GB/s against peak-l2 (450 GB/s), zero cliff!
+             (b-l2-low  (make-roofline-bound
+                         physical-bytes: 2097152 achieved-gb-s: 149.0 flops: 1048576
+                         peak-dram-bw-gb-s: 150.0 peak-l2-bw-gb-s: 450.0
+                         cache-capacity-bytes: 4194304 peak-tflops: 10.0 headroom-eps: 0.10))
+             (b-l2-high (make-roofline-bound
+                         physical-bytes: 2097152 achieved-gb-s: 154.42 flops: 1048576
+                         peak-dram-bw-gb-s: 150.0 peak-l2-bw-gb-s: 450.0
+                         cache-capacity-bytes: 4194304 peak-tflops: 10.0 headroom-eps: 0.10))
+             ;; 10c. Snapshot propagation of `cache-capacity-bytes:` preserves monotonicity & saturation!
+             (snap-s4   (make-epistemic-metric-snapshot
+                         p50-us: 434.7 p99-us: 450.0 memory-bytes: 67125248
+                         achieved-gb-s: 154.42 flops: 58720256
+                         logical-unfused-bytes: 117456896 entropy-floor-bytes: 67125248
+                         peak-dram-bw-gb-s: 150.0 peak-l2-bw-gb-s: 450.0
+                         cache-capacity-bytes: 4194304 peak-tflops: 10.0)))
+        (check (.ref b-s4-low 'roofline-tier) => 'dram-memory-bound)
+        (check (.ref b-s4-high 'roofline-tier) => 'dram-memory-bound)
+        (check (<= (.ref b-s4-low 'utilization-pct) (.ref b-s4-high 'utilization-pct)) => #t)
+        (check (>= (.ref b-s4-high 'utilization-pct) 99.99) => #t)
+        (check (.ref b-s4-high 'saturated?) => #t)
+        (check (.ref b-l2-low 'roofline-tier) => 'l2-cache-super-dram)
+        (check (.ref b-l2-high 'roofline-tier) => 'l2-cache-super-dram)
+        (check (< (.ref b-l2-low 'utilization-pct) (.ref b-l2-high 'utilization-pct)) => #t)
+        (check (.ref snap-s4 'roofline-tier) => 'dram-memory-bound)
+        (check (>= (.ref snap-s4 'hierarchical-roofline-pct) 99.99) => #t)
+        (check (.ref (.ref snap-s4 'ceiling-assessment) 'all-saturated?) => #t)))))

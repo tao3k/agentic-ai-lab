@@ -675,6 +675,155 @@ theorem headroom_stratified_plateau_soundness
     unfold headroomStratifiedPlateau
     cases decide (st.plateauStreak ≥ st.openPlateauWin) <;> simp [hBad]
 
+-- =========================================================================
+-- Attacks 8a, 8b & Theorem 12: Working-Set-Gated Monotone Hierarchical
+-- Roofline (Refutes Live Wave 5 S4 Bandwidth Tier-Cliff Discontinuity:
+-- `149 GB/s -> 99%` collapsing to `154 GB/s -> 34%` on `67.1 MiB` DRAM!)
+-- =========================================================================
+
+structure RooflineBandwidthOrderPair where
+  physBytes     : Nat
+  cacheCapBytes : Nat
+  bwLow         : Nat
+  bwHigh        : Nat
+  peakDram      : Nat
+  peakL2        : Nat
+  deriving DecidableEq, Repr
+
+/-- Naive bandwidth-threshold tier switching (old `epistemic-metrics.ss` line 171):
+    discontinuously switches denominator from `peakDram` to `peakL2` at `bw > peakDram`,
+    causing a faster kernel to lose up to 65% utilization! -/
+def naiveCliffRooflineUtilPct (bw peakDram peakL2 : Nat) : Nat :=
+  if bw > peakDram then
+    min 100 ((100 * bw) / peakL2)
+  else
+    min 100 ((100 * bw) / peakDram)
+
+/-- Naive bandwidth-AND-capacity hybrid switching: fixes streaming DRAM (`physBytes > cacheCap`),
+    but STILL suffers a downward discontinuity cliff at `bw > peakDram` for cache-resident kernels! -/
+def naiveBwGatedCacheRooflineUtilPct
+    (physBytes cacheCap bw peakDram peakL2 : Nat) : Nat :=
+  if bw > peakDram && cacheCap > 0 && physBytes > 0 && physBytes ≤ cacheCap then
+    min 100 ((100 * bw) / peakL2)
+  else
+    min 100 ((100 * bw) / peakDram)
+
+/-- Working-Set-Gated Monotone Hierarchical Roofline (Wave 6):
+    tier depends ONLY on `(physBytes, cacheCapBytes)`, completely independent of
+    achieved `bw`, so utilization is universally non-decreasing in `bw` everywhere! -/
+def workingSetMonotoneRooflineUtilPct
+    (physBytes cacheCap bw peakDram peakL2 : Nat) : Nat :=
+  let denom := if cacheCap > 0 && physBytes > 0 && physBytes ≤ cacheCap then peakL2 else peakDram
+  min 100 ((100 * bw) / denom)
+
+/-- Exact live Wave 5 S4 counterexample (`67.1 MiB` FP32 working set >> `4 MiB` cache cap,
+    `bwLow = 149 GB/s` vs `bwHigh = 154 GB/s`, `peakDram = 150`, `peakL2 = 450`):
+    naive cliff drops `99% -> 34%`! -/
+def liveS4StreamingDramCliffWitness : RooflineBandwidthOrderPair :=
+  { physBytes     := 67125248
+    cacheCapBytes := 4194304
+    bwLow         := 149
+    bwHigh        := 154
+    peakDram      := 150
+    peakL2        := 450 }
+
+/-- Cache-resident counterexample (`2 MiB <= 4 MiB` cache cap, `bwLow = 149` vs `bwHigh = 154`):
+    even bandwidth-gated cache switching STILL drops `99% -> 34%`! -/
+def cacheResidentBwCliffWitness : RooflineBandwidthOrderPair :=
+  { physBytes     := 2097152
+    cacheCapBytes := 4194304
+    bwLow         := 149
+    bwHigh        := 154
+    peakDram      := 150
+    peakL2        := 450 }
+
+/-- Attack 8a (Constructive Kernel Refutation via `refuteOptimization_disproves`):
+    Disproves monotonicity of naive `bw > peakDram` tier switching using the exact
+    live Wave 5 S4 witness (`149 GB/s -> 99%`, `154 GB/s -> 34%`)! -/
+theorem naive_roofline_bw_cliff_violates_monotonicity_refuted :
+    ¬ (∀ p : RooflineBandwidthOrderPair,
+      ((!(decide (p.bwLow ≤ p.bwHigh)) ||
+        decide (workingSetMonotoneRooflineUtilPct p.physBytes p.cacheCapBytes p.bwLow p.peakDram p.peakL2 ≤
+                workingSetMonotoneRooflineUtilPct p.physBytes p.cacheCapBytes p.bwHigh p.peakDram p.peakL2)) ==
+       (!(decide (p.bwLow ≤ p.bwHigh)) ||
+        decide (naiveCliffRooflineUtilPct p.bwLow p.peakDram p.peakL2 ≤
+                naiveCliffRooflineUtilPct p.bwHigh p.peakDram p.peakL2))) = true) :=
+  LeanPoo.Verification.refuteOptimization_disproves
+    [liveS4StreamingDramCliffWitness]
+    (fun p => !(decide (p.bwLow ≤ p.bwHigh)) ||
+              decide (workingSetMonotoneRooflineUtilPct p.physBytes p.cacheCapBytes p.bwLow p.peakDram p.peakL2 ≤
+                      workingSetMonotoneRooflineUtilPct p.physBytes p.cacheCapBytes p.bwHigh p.peakDram p.peakL2))
+    (fun p => !(decide (p.bwLow ≤ p.bwHigh)) ||
+              decide (naiveCliffRooflineUtilPct p.bwLow p.peakDram p.peakL2 ≤
+                      naiveCliffRooflineUtilPct p.bwHigh p.peakDram p.peakL2))
+    (fun _ a b => a == b)
+    liveS4StreamingDramCliffWitness rfl
+
+/-- Attack 8b (Constructive Kernel Refutation via `refuteOptimization_disproves`):
+    Disproves monotonicity of hybrid `bw > peakDram && physBytes <= cacheCap` switching
+    on cache-resident workloads (`2 MiB <= 4 MiB`: `149 GB/s -> 99%`, `154 GB/s -> 34%`)! -/
+theorem naive_bw_gated_cache_cliff_violates_monotonicity_refuted :
+    ¬ (∀ p : RooflineBandwidthOrderPair,
+      ((!(decide (p.bwLow ≤ p.bwHigh)) ||
+        decide (workingSetMonotoneRooflineUtilPct p.physBytes p.cacheCapBytes p.bwLow p.peakDram p.peakL2 ≤
+                workingSetMonotoneRooflineUtilPct p.physBytes p.cacheCapBytes p.bwHigh p.peakDram p.peakL2)) ==
+       (!(decide (p.bwLow ≤ p.bwHigh)) ||
+        decide (naiveBwGatedCacheRooflineUtilPct p.physBytes p.cacheCapBytes p.bwLow p.peakDram p.peakL2 ≤
+                naiveBwGatedCacheRooflineUtilPct p.physBytes p.cacheCapBytes p.bwHigh p.peakDram p.peakL2))) = true) :=
+  LeanPoo.Verification.refuteOptimization_disproves
+    [cacheResidentBwCliffWitness]
+    (fun p => !(decide (p.bwLow ≤ p.bwHigh)) ||
+              decide (workingSetMonotoneRooflineUtilPct p.physBytes p.cacheCapBytes p.bwLow p.peakDram p.peakL2 ≤
+                      workingSetMonotoneRooflineUtilPct p.physBytes p.cacheCapBytes p.bwHigh p.peakDram p.peakL2))
+    (fun p => !(decide (p.bwLow ≤ p.bwHigh)) ||
+              decide (naiveBwGatedCacheRooflineUtilPct p.physBytes p.cacheCapBytes p.bwLow p.peakDram p.peakL2 ≤
+                      naiveBwGatedCacheRooflineUtilPct p.physBytes p.cacheCapBytes p.bwHigh p.peakDram p.peakL2))
+    (fun _ a b => a == b)
+    cacheResidentBwCliffWitness rfl
+
+/-- Theorem 12: Working-Set-Gated Monotone Hierarchical Roofline Soundness.
+    Simultaneously guarantees:
+      (a) Universal Monotonicity: for ANY workload `(physBytes, cacheCap)` and
+          ANY `bw1 ≤ bw2`, roofline utilization is strictly non-decreasing
+          (ZERO downward cliffs anywhere!),
+      (b) Streaming DRAM Saturation: whenever `physBytes > cacheCap` and
+          `bw ≥ peakDram > 0`, utilization saturates cleanly at `100%` (fixing S4!),
+      (c) Cache-Resident Tier Integrity: whenever `0 < physBytes ≤ cacheCap`,
+          utilization measures cleanly against `peakL2` without any cliff at `peakDram`! -/
+theorem working_set_gated_roofline_monotone_and_dram_saturation_soundness
+    (physBytes cacheCap bw1 bw2 peakDram peakL2 : Nat) :
+    (bw1 ≤ bw2 →
+      workingSetMonotoneRooflineUtilPct physBytes cacheCap bw1 peakDram peakL2 ≤
+      workingSetMonotoneRooflineUtilPct physBytes cacheCap bw2 peakDram peakL2) ∧
+    (peakDram > 0 → physBytes > cacheCap → bw1 ≥ peakDram →
+      workingSetMonotoneRooflineUtilPct physBytes cacheCap bw1 peakDram peakL2 = 100) ∧
+    (cacheCap > 0 → physBytes > 0 → physBytes ≤ cacheCap →
+      workingSetMonotoneRooflineUtilPct physBytes cacheCap bw1 peakDram peakL2 =
+      min 100 ((100 * bw1) / peakL2)) := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro hLe
+    unfold workingSetMonotoneRooflineUtilPct
+    dsimp only
+    have hMul : 100 * bw1 ≤ 100 * bw2 := Nat.mul_le_mul_left 100 hLe
+    have hDiv := Nat.div_le_div_right (c := if cacheCap > 0 && physBytes > 0 && physBytes ≤ cacheCap then peakL2 else peakDram) hMul
+    omega
+  · intro hPos hGt hGe
+    unfold workingSetMonotoneRooflineUtilPct
+    have hNotLe : decide (physBytes ≤ cacheCap) = false := decide_eq_false (by omega)
+    simp only [hNotLe, Bool.and_false, Bool.false_eq_true, ↓reduceIte]
+    have h100 : 100 * peakDram ≤ 100 * bw1 := Nat.mul_le_mul_left 100 hGe
+    have hQuot : 100 ≤ (100 * bw1) / peakDram := by
+      have hDiv := Nat.div_le_div_right (c := peakDram) h100
+      rw [Nat.mul_div_cancel 100 hPos] at hDiv
+      exact hDiv
+    exact Nat.min_eq_left hQuot
+  · intro hCapPos hPhysPos hLe
+    unfold workingSetMonotoneRooflineUtilPct
+    have hC : decide (cacheCap > 0) = true := decide_eq_true hCapPos
+    have hP : decide (physBytes > 0) = true := decide_eq_true hPhysPos
+    have hL : decide (physBytes ≤ cacheCap) = true := decide_eq_true hLe
+    simp [hC, hP, hL]
+
 open LeanPoo.Object.CodeContractSyntax in
 open AgenticAILab.LiveRefutationReceipts in
 bind_code_contract epistemicLoopCodeContract
@@ -698,7 +847,10 @@ bind_code_contract epistemicLoopCodeContract
     naive_cumulative_step_fuse_kills_reopened_epoch_refuted,
     epoch_scoped_fuse_and_basin_reopen_soundness,
     naive_headroom_blind_plateau_falsely_certifies_zero_headroom_refuted,
-    headroom_stratified_plateau_soundness
+    headroom_stratified_plateau_soundness,
+    naive_roofline_bw_cliff_violates_monotonicity_refuted,
+    naive_bw_gated_cache_cliff_violates_monotonicity_refuted,
+    working_set_gated_roofline_monotone_and_dram_saturation_soundness
   ]
 
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings
