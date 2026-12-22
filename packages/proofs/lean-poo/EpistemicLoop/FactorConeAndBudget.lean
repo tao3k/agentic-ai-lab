@@ -10,6 +10,10 @@
     - Attacks 15a & Theorem 19: Dynamic Shannon-Guarded Causal Factor-Cone
       Upper-Bound Refutation (`U_causal`, tightening unreachable speedup bounds
       without falsely pruning synergistic Shannon compression leaps).
+    - Attack 16 & Theorem 20: Informative Epistemic Boundary-Cut Exemption &
+      Anti-Starvation (preventing a constraint-discovery Rate-Distortion cut
+      from triggering a premature LLM handoff while preserving strict
+      consecutive-step starvation-freedom).
 -/
 import LeanPoo.Verification.AlgorithmicRefutation
 import EpistemicLoop.CeilingBounds
@@ -267,5 +271,145 @@ theorem causal_cone_halts_on_first_plateau_never_mid_ascent :
     have hB : decide (p ≥ 1) = true := decide_eq_true hP
     simp [hB]
   · intro b c d p; unfold decideHaltCausalCone; simp
+
+-- =========================================================================
+-- Attack 16 & Theorem 20:
+-- Informative Epistemic Boundary-Cut Exemption & Anti-Starvation
+-- (`run-epistemic-graph-loop!` in `epistemic-graph-loop.ss`)
+-- =========================================================================
+
+structure BoundaryCutDetStep where
+  isDet              : Bool
+  improved           : Bool
+  epistemicBoundCut  : Bool -- Brand-new constraint-scoped taboo (e.g. RD violation) shrunk domain
+  detFailStreak      : Nat
+  maxDetNonImproving : Nat
+  detConsecutive     : Nat
+  maxDetConsecutive  : Nat
+  hasHoles           : Bool
+  detReadyNext       : Bool
+  epStepsNext        : Nat
+  safetyFuseCap      : Nat
+  deriving DecidableEq, Repr
+
+/-- Stall-blind deterministic failure-streak update: treats an informative
+    Rate-Distortion boundary cut (`q4-block32` rejected -> permanently removes
+    an inadmissible rung) identically to a sterile performance plateau,
+    incrementing `detFailStreak` and prematurely triggering an LLM handoff
+    before the deterministic backoff (`int8-affine`) can execute. -/
+def naiveStallBlindNextDetFail (s : BoundaryCutDetStep) : Nat :=
+  if s.improved || !s.isDet then 0 else s.detFailStreak + 1
+
+/-- Boundary-cut-aware deterministic failure-streak update:
+    holds/resets `detFailStreak` to `0` when an informative constraint-scoped
+    boundary cut shrinks the feasible domain, while ALWAYS incrementing
+    `detConsecutive` so `maxDetConsecutive` strictly bounds consecutive
+    deterministic steps (preserving oracle starvation-freedom). -/
+def boundaryCutAwareNextDetFail (s : BoundaryCutDetStep) : Nat :=
+  if s.improved || !s.isDet || (s.isDet && s.epistemicBoundCut) then 0 else s.detFailStreak + 1
+
+def nextDetConsecutive (s : BoundaryCutDetStep) : Nat :=
+  if s.isDet then s.detConsecutive + 1 else 0
+
+def nextDetDispatchesAfter (failFn : BoundaryCutDetStep → Nat) (s : BoundaryCutDetStep) : Bool :=
+  boundedConsecutiveDetAllowed
+    { detReady := s.detReadyNext, hasHoles := s.hasHoles,
+      epSteps := s.epStepsNext, safetyFuseCap := s.safetyFuseCap,
+      detFailStreak := failFn s, maxDetNonImproving := s.maxDetNonImproving,
+      detConsecutive := nextDetConsecutive s, maxDetConsecutive := s.maxDetConsecutive,
+      shannonHrMilli := 750, detTouchesBinding := true }
+
+/-- Empirical Metal 3 Shannon-arena step-1 RD cut witness:
+    Step 1 tries `q4-block32`, discovers `D(q4) = 0.54 > 0.08` (`epistemicBoundCut = true`),
+    `detConsecutive = 0 -> 1 < 3`, `maxDetNonImproving = 1`.
+    - Stall-blind: `detFailStreak = 1 >= 1` -> blocks deterministic backoff to `int8-affine`.
+    - Boundary-cut-aware: `detFailStreak = 0 < 1` & `detConsecutive = 1 < 3` -> dispatches
+      `int8-affine` deterministically with 0 LLM calls. -/
+def liveS1RdBoundaryCutWitness : BoundaryCutDetStep :=
+  { isDet := true, improved := false, epistemicBoundCut := true,
+    detFailStreak := 0, maxDetNonImproving := 1,
+    detConsecutive := 0, maxDetConsecutive := 3,
+    hasHoles := true, detReadyNext := true,
+    epStepsNext := 1, safetyFuseCap := 12 }
+
+/-- Anti-starvation boundary-cut witness: even if 3 consecutive steps each cut a
+    constraint boundary (`detConsecutive = 2 -> 3 == maxDetConsecutive`),
+    `boundedConsecutiveDetAllowed` strictly yields to the synthesis oracle. -/
+def saturatedBoundaryCutYieldWitness : BoundaryCutDetStep :=
+  { isDet := true, improved := false, epistemicBoundCut := true,
+    detFailStreak := 0, maxDetNonImproving := 1,
+    detConsecutive := 2, maxDetConsecutive := 3,
+    hasHoles := true, detReadyNext := true,
+    epStepsNext := 3, safetyFuseCap := 12 }
+
+/-- Attack 16 (Constructive Kernel Refutation via `refuteBeq`):
+    A stall-blind `detFailStreak` update blocks zero-LLM deterministic Rate-Distortion
+    backoff after an informative boundary cut (`q4-block32 -> int8-affine`). -/
+theorem stall_blind_rd_cut_blocks_det_backoff_refuted :
+    ¬ (∀ s : BoundaryCutDetStep,
+        s.isDet = true → s.epistemicBoundCut = true → s.detReadyNext = true →
+        s.epStepsNext < s.safetyFuseCap → s.maxDetNonImproving > 0 →
+        s.detConsecutive + 1 < s.maxDetConsecutive →
+        nextDetDispatchesAfter naiveStallBlindNextDetFail s = true) := by
+  intro hAll
+  have hRef := refuteBeq liveS1RdBoundaryCutWitness
+    (fun s => if s.isDet && s.epistemicBoundCut && s.detReadyNext &&
+                 decide (s.epStepsNext < s.safetyFuseCap) &&
+                 decide (s.maxDetNonImproving > 0) &&
+                 decide (s.detConsecutive + 1 < s.maxDetConsecutive)
+              then true else nextDetDispatchesAfter naiveStallBlindNextDetFail s)
+    (nextDetDispatchesAfter naiveStallBlindNextDetFail) (by decide)
+  apply hRef; intro s
+  by_cases h1 : s.isDet = true
+  · by_cases h2 : s.epistemicBoundCut = true
+    · by_cases h3 : s.detReadyNext = true
+      · by_cases h4 : s.epStepsNext < s.safetyFuseCap
+        · by_cases h5 : s.maxDetNonImproving > 0
+          · by_cases h6 : s.detConsecutive + 1 < s.maxDetConsecutive
+            · have hEq := hAll s h1 h2 h3 h4 h5 h6
+              simp [h1, h2, h3, h4, h5, h6, hEq]
+            · simp [h1, h2, h3, h4, h5, h6]
+          · simp [h1, h2, h3, h4, h5]
+        · simp [h1, h2, h3, h4]
+      · simp [h1, h2, h3]
+    · simp [h1, h2]
+  · simp [h1]
+
+/-- Theorem 20 (Informative Boundary-Cut Zero-LLM Backoff & Strict Anti-Starvation):
+    (a) Whenever an informative constraint boundary cut occurs with remaining
+        consecutive budget (`detConsecutive + 1 < maxDetConsecutive`), deterministic
+        backoff executes immediately with 0 LLM calls;
+    (b) Whenever `detConsecutive + 1 >= maxDetConsecutive > 0` and an open synthesis
+        hole waits, `nextDetDispatchesAfter boundaryCutAwareNextDetFail` strictly
+        yields (`false`) EVEN ON repeated boundary cuts (zero oracle starvation);
+    (c) Confirmed on both the live S1 RD cut witness (`true`) and the saturated yield witness (`false`). -/
+theorem boundary_cut_aware_det_backoff_sound_and_starvation_free :
+    (∀ s : BoundaryCutDetStep,
+      s.isDet = true → s.epistemicBoundCut = true → s.detReadyNext = true →
+      s.epStepsNext < s.safetyFuseCap → s.maxDetNonImproving > 0 →
+      s.detConsecutive + 1 < s.maxDetConsecutive →
+      nextDetDispatchesAfter boundaryCutAwareNextDetFail s = true) ∧
+    (∀ s : BoundaryCutDetStep,
+      s.isDet = true → s.hasHoles = true → s.maxDetConsecutive > 0 →
+      s.detConsecutive + 1 ≥ s.maxDetConsecutive →
+      nextDetDispatchesAfter boundaryCutAwareNextDetFail s = false) ∧
+    nextDetDispatchesAfter boundaryCutAwareNextDetFail liveS1RdBoundaryCutWitness = true ∧
+    nextDetDispatchesAfter boundaryCutAwareNextDetFail saturatedBoundaryCutYieldWitness = false := by
+  refine ⟨?_, ?_, by decide, by decide⟩
+  · intro s hDet hCut hRdy hEp hMaxF hCon
+    unfold nextDetDispatchesAfter boundedConsecutiveDetAllowed boundaryCutAwareNextDetFail nextDetConsecutive
+    have hEpB : decide (s.epStepsNext < s.safetyFuseCap) = true := decide_eq_true hEp
+    have hFB : decide (0 < s.maxDetNonImproving) = true := decide_eq_true hMaxF
+    have hCB : decide (s.detConsecutive + 1 < s.maxDetConsecutive) = true := decide_eq_true hCon
+    cases hH : s.hasHoles <;> simp [hDet, hCut, hRdy, hEpB, hFB, hCB]
+  · intro s hDet hH hMaxC hGe
+    unfold nextDetDispatchesAfter boundedConsecutiveDetAllowed nextDetConsecutive
+    have hNotEq : (s.maxDetConsecutive == 0) = false := by
+      cases h : s.maxDetConsecutive with
+      | zero => omega
+      | succ _ => rfl
+    have hNotLt : decide (s.detConsecutive + 1 < s.maxDetConsecutive) = false := by
+      rw [decide_eq_false_iff_not]; omega
+    simp [hDet, hH, hNotEq, hNotLt]
 
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings

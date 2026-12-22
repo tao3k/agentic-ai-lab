@@ -164,7 +164,8 @@
       last-halt-verdict: (last-halt-verdict #f)
       metric-snapshot: (metric-snapshot #f)
       target-infeasibility: (target-infeasibility #f)
-      causal-cone-infeasibility: (causal-cone-infeasibility #f))
+      causal-cone-infeasibility: (causal-cone-infeasibility #f)
+      epistemic-boundary-cut?: (epistemic-boundary-cut? #f))
   (using ((obligation-graph :~ obligation-graph?)
           (frontier-remaining-count : :fixnum)
           (plateau-streak : :fixnum)
@@ -195,7 +196,8 @@
           (visited-digests) (steps-executed)
           (epoch-steps-executed := (if (fixnum? epoch-steps-executed) epoch-steps-executed steps-executed))
           (deterministic-steps) (oracle-steps) (perturbation-epoch) (reopen-count)
-          (last-halt-verdict) (metric-snapshot) (target-infeasibility) (causal-cone-infeasibility)))))
+          (last-halt-verdict) (metric-snapshot) (target-infeasibility) (causal-cone-infeasibility)
+          (epistemic-boundary-cut? := (and epistemic-boundary-cut? #t))))))
 
 (def (count-goals-discharged goal-ids discharged-obs)
   (let ((disch-ids (map (lambda (o) (.ref o 'obligation-id)) discharged-obs)))
@@ -420,6 +422,7 @@
                               nxt-lyap
                               max-len: hist-cap
                               feasibility-recovery?: feas-rec?))
+                   (bcut?    (and is-det? (opt-ref raw-nxt 'epistemic-boundary-cut? #f)))
                    (nxt-st   (make-epistemic-loop-state
                               (.ref raw-nxt 'obligation-graph)
                               payload: (.ref raw-nxt 'payload)
@@ -429,7 +432,7 @@
                               frontier-remaining-count: (.ref raw-nxt 'frontier-remaining-count)
                               max-frontier-voi: (opt-ref raw-nxt 'max-frontier-voi 1.0)
                               plateau-streak: (if impr? 0 (+ (.ref cur 'plateau-streak) 1))
-                              det-non-improving-streak: (if (or impr? (not is-det?)) 0 (+ (opt-ref cur 'det-non-improving-streak 0) 1))
+                              det-non-improving-streak: (if (or impr? (not is-det?) bcut?) 0 (+ (opt-ref cur 'det-non-improving-streak 0) 1))
                               det-consecutive-steps: (if is-det? (+ (opt-ref cur 'det-consecutive-steps 0) 1) 0)
                               stutter-streak: (if stutter? (+ (opt-ref cur 'stutter-streak 0) 1) 0)
                               visited-digests: (if stutter? prev-v (cons sd prev-v))

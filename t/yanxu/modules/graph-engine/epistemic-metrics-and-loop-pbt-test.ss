@@ -769,4 +769,79 @@
         (check d0 => 'continue-synthesis)
         (check h1 => #t)
         (check d1 => 'target-infeasible-verified)
-        (check r1 => 'causal-factor-cone-target-infeasible)))))
+        (check r1 => 'causal-factor-cone-target-infeasible)))
+
+    (test-case "18. Informative Epistemic Boundary-Cut Exemption & Anti-Starvation (Attack 16 / Thm 20)"
+      ;; 18a. Step 1 deterministic RD boundary cut (`epistemic-boundary-cut?: #t`) MUST NOT
+      ;; trip `det-non-improving-streak`, allowing Step 2 deterministic backoff with 0 LLM calls!
+      (let* ((pol (make-epistemic-loop-policy
+                   goal-obligation-ids: '("ob-goal")
+                   max-det-non-improving: 1 max-det-consecutive: 3
+                   plateau-window: 4 open-headroom-plateau-window: 8
+                   safety-fuse-cap: 10))
+             (g-open (make-obligation-graph "g-bcut"
+                       obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                       evidence: '()
+                       det-tasks: (list (make-deterministic-task-node "d1" "ob-goal" "ev-goal" 'rd '()))
+                       synthesis-holes: (list (make-synthesis-hole "h1" "ob-goal"))
+                       cut: 1))
+             (g-done (make-obligation-graph "g-bcut"
+                       obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                       evidence: (list (make-evidence-fact "ev-goal" '((ok . #t)) cut: 2 endorsed?: #t))
+                       cut: 2))
+             (st0 (make-epistemic-loop-state g-open
+                    payload: 0 lyapunov-measure: '(450.0 . 10)
+                    max-remaining-headroom: 0.75 frontier-remaining-count: 5))
+             (rcpt (run-epistemic-graph-loop!
+                    st0 pol
+                    state-digest-fn: (lambda (s) (.ref s 'payload))
+                    det-step-fn: (lambda (s _f)
+                                   (let ((n (.ref s 'payload)))
+                                     (if (= n 0)
+                                       ;; Step 1: informative RD boundary cut (latency unchanged, domain shrunk)
+                                       (make-epistemic-loop-state g-open
+                                         payload: 1 lyapunov-measure: '(450.0 . 10)
+                                         max-remaining-headroom: 0.75 frontier-remaining-count: 4
+                                         epistemic-boundary-cut?: #t)
+                                       ;; Step 2: backoff succeeds immediately!
+                                       (make-epistemic-loop-state g-done
+                                         payload: 2 lyapunov-measure: '(108.0 . 4)
+                                         max-remaining-headroom: 0.0 frontier-remaining-count: 0))))
+                    synth-step-fn: (lambda (s _f) s))))
+        (check (.ref rcpt 'halt-decision) => 'obligation-discharged)
+        (check (.ref rcpt 'deterministic-steps) => 2)
+        (check (.ref rcpt 'oracle-steps) => 0))
+      ;; 18b. Anti-starvation: 3 consecutive boundary cuts MUST STILL yield at max-det-consecutive=3!
+      (let* ((pol (make-epistemic-loop-policy
+                   goal-obligation-ids: '("ob-goal")
+                   max-det-non-improving: 1 max-det-consecutive: 3
+                   plateau-window: 6 open-headroom-plateau-window: 8
+                   safety-fuse-cap: 10))
+             (g-open (make-obligation-graph "g-bcut-starve"
+                       obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                       evidence: '()
+                       det-tasks: (list (make-deterministic-task-node "d1" "ob-goal" "ev-goal" 'rd '()))
+                       synthesis-holes: (list (make-synthesis-hole "h1" "ob-goal"))
+                       cut: 1))
+             (g-done (make-obligation-graph "g-bcut-starve"
+                       obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                       evidence: (list (make-evidence-fact "ev-goal" '((ok . #t)) cut: 4 endorsed?: #t))
+                       cut: 4))
+             (st0 (make-epistemic-loop-state g-open
+                    payload: 0 lyapunov-measure: '(450.0 . 10)
+                    max-remaining-headroom: 0.75 frontier-remaining-count: 5))
+             (rcpt (run-epistemic-graph-loop!
+                    st0 pol
+                    state-digest-fn: (lambda (s) (.ref s 'payload))
+                    det-step-fn: (lambda (s _f)
+                                   (make-epistemic-loop-state g-open
+                                     payload: (+ (.ref s 'payload) 1) lyapunov-measure: '(450.0 . 10)
+                                     max-remaining-headroom: 0.75 frontier-remaining-count: 4
+                                     epistemic-boundary-cut?: #t))
+                    synth-step-fn: (lambda (_s _f)
+                                     (make-epistemic-loop-state g-done
+                                       payload: 99 lyapunov-measure: '(108.0 . 4)
+                                       max-remaining-headroom: 0.0 frontier-remaining-count: 0)))))
+        (check (.ref rcpt 'halt-decision) => 'obligation-discharged)
+        (check (.ref rcpt 'deterministic-steps) => 3)
+        (check (.ref rcpt 'oracle-steps) => 1)))))
