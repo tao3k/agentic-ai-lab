@@ -1,0 +1,451 @@
+;;; -*- Gerbil -*-
+;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+;;; Composable Theoretical Ceiling & Epistemic Metric Calculus
+;;; (`modules/graph-engine/epistemic-metrics.ss`).
+;;;
+;;; Domain-agnostic, open N-bound POO ceiling engine for `GraphEngine` Epistemic
+;;; Graph Loops, formally aligned 1-to-1 with `EfficiencyCeilingHaltingSafety.lean`
+;;; (Theorems 1-5):
+;;;   - `EpistemicBound.`: open POO prototype for ANY theoretical ceiling
+;;;     (Roofline, Shannon Information-Theory, Energy/Thermal, Queueing, Stability,
+;;;     or caller-supplied domain bounds) with uniform slots:
+;;;     `bound-id`, `bound-kind`, `admissible?`, `utilization-pct`, `headroom`,
+;;;     `headroom-eps`, `saturated?`, `recommended-action`, `metrics`.
+;;;   - Built-in composable bound constructors:
+;;;       1. `make-roofline-bound`        — 3-tier Hierarchical Roofline
+;;;          (`compute-ridge` / `l2-cache-super-dram` / `dram-memory-bound`).
+;;;       2. `make-shannon-channel-bound` — Shannon Source-Channel Rate-Distortion
+;;;          (`G_code`, `G_arena`, `G_shannon`, `BW_eff`, `sigma_shannon`, `eta_shannon`).
+;;;       3. `make-epistemic-bound`       — Open constructor for ANY additional
+;;;          custom theoretical bound (energy, latency SLA, memory, etc.)!
+;;;   - `assess-epistemic-ceilings`: composes ANY list of N `EpistemicBound.`
+;;;     objects via fail-closed admissibility (`every admissible?`) and `max`
+;;;     remaining headroom across ALL bounds — halts with
+;;;     `'halt-theoretical-ceiling` ONLY when ALL N bounds are simultaneously
+;;;     admissible and saturated!
+;;;
+;;; Pure Typed Gerbil Scheme: ZERO SQLite, ZERO disk I/O, ZERO `eval`, ZERO C/FFI.
+
+(import (only-in :clan/poo/object .def .o .ref .slot? object?))
+
+(export EpistemicBound.
+        RooflineBound.
+        ShannonChannelBound.
+        CeilingAssessment.
+        EpistemicMetricSnapshot.
+        epistemic-bound?
+        ceiling-assessment?
+        epistemic-metric-snapshot?
+        make-epistemic-bound
+        make-roofline-bound
+        make-shannon-channel-bound
+        assess-epistemic-ceilings
+        make-epistemic-metric-snapshot
+        metric-snapshot->ceiling-alist)
+
+(def (%em-opt-ref obj key default)
+  (using (key : :symbol)
+    (if (and (object? obj) (.slot? obj key))
+      (.ref obj key)
+      default)))
+
+(def (%em-clamp01 x)
+  (let ((v (exact->inexact x)))
+    (cond ((< v 0.0) 0.0)
+          ((> v 1.0) 1.0)
+          (else v))))
+
+(.def EpistemicBound.
+  kind: 'agentic-ai-lab.graph-engine.epistemic-bound.v1
+  authorizes-effect?: #f)
+
+(.def (RooflineBound. self [EpistemicBound.])
+  bound-kind: 'roofline)
+
+(.def (ShannonChannelBound. self [EpistemicBound.])
+  bound-kind: 'shannon-channel)
+
+(.def CeilingAssessment.
+  kind: 'agentic-ai-lab.graph-engine.ceiling-assessment.v1
+  authorizes-effect?: #f)
+
+(.def EpistemicMetricSnapshot.
+  kind: 'agentic-ai-lab.graph-engine.epistemic-metric-snapshot.v2
+  authorizes-effect?: #f)
+
+(def (epistemic-bound? x) => :boolean
+  (if (and (object? x)
+           (eq? (%em-opt-ref x 'kind #f) 'agentic-ai-lab.graph-engine.epistemic-bound.v1))
+    #t #f))
+
+(def (ceiling-assessment? x) => :boolean
+  (if (and (object? x)
+           (eq? (%em-opt-ref x 'kind #f) 'agentic-ai-lab.graph-engine.ceiling-assessment.v1))
+    #t #f))
+
+(def (epistemic-metric-snapshot? x) => :boolean
+  (if (and (object? x)
+           (memq (%em-opt-ref x 'kind #f)
+                 '(agentic-ai-lab.graph-engine.epistemic-metric-snapshot.v2
+                   agentic-ai-lab.graph-engine.epistemic-metric-snapshot.v1)))
+    #t #f))
+
+;;; Open constructor for ANY custom theoretical bound (Energy, Queueing, Stability, etc.).
+(def (make-epistemic-bound
+      bound-id
+      bound-kind: (bound-kind 'custom)
+      admissible?: (admissible? #t)
+      utilization-pct: (utilization-pct 0.0)
+      headroom: (headroom #f)
+      headroom-eps: (headroom-eps 0.10)
+      recommended-action: (recommended-action 'optimize-bound)
+      metrics: (metrics '()))
+  (using ((bound-id : :symbol)
+          (bound-kind : :symbol)
+          (admissible? : :boolean)
+          (recommended-action : :symbol)
+          (metrics : :list))
+    (let* ((util (max 0.0 (min 100.0 (exact->inexact utilization-pct))))
+           (hr   (if (real? headroom)
+                   (%em-clamp01 headroom)
+                   (%em-clamp01 (- 1.0 (/ util 100.0)))))
+           (eps  (%em-clamp01 headroom-eps))
+           (sat? (and admissible? (<= hr eps))))
+      (.o (:: @ EpistemicBound.)
+          (bound-id)
+          (bound-kind)
+          (admissible?)
+          (utilization-pct := util)
+          (headroom := hr)
+          (headroom-eps := eps)
+          (saturated? := sat?)
+          (recommended-action)
+          (metrics)))))
+
+;;; Built-in POO bound #1: 3-tier Hierarchical Roofline (`compute-ridge` /
+;;; `l2-cache-super-dram` / `dram-memory-bound`).
+(def (make-roofline-bound
+      latency-us: (latency-us 0.0)
+      physical-bytes: (physical-bytes 0)
+      achieved-gb-s: (achieved-gb-s 0.0)
+      flops: (flops 0)
+      peak-dram-bw-gb-s: (peak-dram-bw-gb-s 150.0)
+      peak-l2-bw-gb-s: (peak-l2-bw-gb-s #f)
+      peak-tflops: (peak-tflops 10.0)
+      headroom-eps: (headroom-eps 0.10))
+  (let* ((lat     (exact->inexact latency-us))
+         (phys-b  (max 0 physical-bytes))
+         (pk-dram (max 1e-6 (exact->inexact peak-dram-bw-gb-s)))
+         (pk-l2   (max pk-dram (if (real? peak-l2-bw-gb-s)
+                                 (exact->inexact peak-l2-bw-gb-s)
+                                 (* 3.0 pk-dram))))
+         (pk-tf   (max 1e-6 (exact->inexact peak-tflops)))
+         (phys-bw (let ((ach (exact->inexact achieved-gb-s)))
+                    (if (> ach 0.0)
+                      ach
+                      (if (and (> lat 1e-6) (> phys-b 0))
+                        (/ (exact->inexact phys-b) (* lat 1000.0))
+                        0.0))))
+         (fl-val  (max 0.0 (exact->inexact flops)))
+         (ai      (if (> phys-b 0) (/ fl-val (exact->inexact phys-b)) 0.0))
+         (ridge   (/ (* pk-tf 1000.0) pk-dram))
+         (ach-tf  (if (and (> lat 1e-6) (> fl-val 0.0))
+                    (/ fl-val (* lat 1.0e6))
+                    0.0))
+         (tier    (cond
+                   ((and (> fl-val 0.0) (>= ai ridge)) 'compute-ridge)
+                   ((> phys-bw pk-dram)                'l2-cache-super-dram)
+                   (else                               'dram-memory-bound)))
+         (hier-pct
+          (min 100.0
+               (case tier
+                 ((compute-ridge)       (* 100.0 (/ ach-tf pk-tf)))
+                 ((l2-cache-super-dram) (* 100.0 (/ phys-bw pk-l2)))
+                 (else                  (* 100.0 (/ phys-bw pk-dram))))))
+         (hr      (%em-clamp01 (- 1.0 (/ hier-pct 100.0))))
+         (eps     (%em-clamp01 headroom-eps))
+         (action  (case tier
+                    ((compute-ridge)       'optimize-compute-roofline)
+                    ((l2-cache-super-dram) 'optimize-cache-roofline)
+                    (else                  'optimize-physical-roofline))))
+    (.o (:: @ RooflineBound.)
+        (bound-id := 'hierarchical-roofline)
+        (admissible? := #t)
+        (utilization-pct := hier-pct)
+        (headroom := hr)
+        (headroom-eps := eps)
+        (saturated? := (<= hr eps))
+        (recommended-action := action)
+        (roofline-tier := tier)
+        (arithmetic-intensity := ai)
+        (hardware-ridge-point := ridge)
+        (achieved-tflops := ach-tf)
+        (achieved-gb-s := phys-bw)
+        (metrics := (list (cons 'roofline-tier tier)
+                          (cons 'arithmetic-intensity ai)
+                          (cons 'hardware-ridge-point ridge)
+                          (cons 'achieved-tflops ach-tf)
+                          (cons 'hierarchical-roofline-pct hier-pct))))))
+
+;;; Built-in POO bound #2: Shannon Source-Channel Rate-Distortion Bound.
+(def (make-shannon-channel-bound
+      physical-bytes: (physical-bytes 0)
+      logical-unfused-bytes: (logical-unfused-bytes #f)
+      entropy-floor-bytes: (entropy-floor-bytes #f)
+      achieved-gb-s: (achieved-gb-s 0.0)
+      peak-dram-bw-gb-s: (peak-dram-bw-gb-s 150.0)
+      bits-per-elem: (bits-per-elem 32.0)
+      logical-bits-per-elem: (logical-bits-per-elem 32.0)
+      max-abs-err: (max-abs-err 0.0)
+      distortion-budget: (distortion-budget 1.0e-3)
+      nan-inf-count: (nan-inf-count 0)
+      headroom-eps: (headroom-eps 0.10))
+  (let* ((phys-b  (max 0 physical-bytes))
+         (unf-b   (max phys-b (if (real? logical-unfused-bytes)
+                                logical-unfused-bytes
+                                phys-b)))
+         (h-min   (let ((raw (if (real? entropy-floor-bytes)
+                               entropy-floor-bytes
+                               phys-b)))
+                    (max 0 (min phys-b raw))))
+         (pk-dram (max 1e-6 (exact->inexact peak-dram-bw-gb-s)))
+         (phys-bw (exact->inexact achieved-gb-s))
+         (b-eff   (max 1.0 (exact->inexact bits-per-elem)))
+         (b-ref   (max b-eff (exact->inexact logical-bits-per-elem)))
+         (g-code  (/ b-ref b-eff))
+         (g-shan  (if (> phys-b 0)
+                    (max 1.0 (/ (exact->inexact unf-b) (exact->inexact phys-b)))
+                    1.0))
+         (g-arena (max 1.0 (/ g-shan g-code)))
+         (bw-eff  (* g-shan phys-bw))
+         (sigma   (/ bw-eff pk-dram))
+         (eta-sh  (if (> phys-b 0)
+                    (min 100.0 (* 100.0 (/ (exact->inexact h-min) (exact->inexact phys-b))))
+                    100.0))
+         (h-shan  (if (> phys-b 0)
+                    (%em-clamp01 (/ (exact->inexact (- phys-b h-min)) (exact->inexact phys-b)))
+                    0.0))
+         (err-v   (exact->inexact max-abs-err))
+         (rd-bud  (exact->inexact distortion-budget))
+         (rd-ok?  (and (= nan-inf-count 0) (finite? err-v) (<= err-v rd-bud)))
+         (eps     (%em-clamp01 headroom-eps))
+         (sat?    (and rd-ok? (<= h-shan eps))))
+    (.o (:: @ ShannonChannelBound.)
+        (bound-id := 'shannon-channel)
+        (admissible? := rd-ok?)
+        (utilization-pct := eta-sh)
+        (headroom := h-shan)
+        (headroom-eps := eps)
+        (saturated? := sat?)
+        (recommended-action := (if rd-ok? 'activate-shannon-compression 'reject-rate-distortion))
+        (shannon-coding-gain := g-code)
+        (shannon-arena-gain := g-arena)
+        (shannon-compression-gain := g-shan)
+        (effective-semantic-bw-gb-s := bw-eff)
+        (shannon-super-roofline-mult := sigma)
+        (super-roofline-achieved? := (and rd-ok? (> sigma 1.0)))
+        (metrics := (list (cons 'shannon-coding-gain g-code)
+                          (cons 'shannon-arena-gain g-arena)
+                          (cons 'shannon-compression-gain g-shan)
+                          (cons 'effective-semantic-bw-gb-s bw-eff)
+                          (cons 'shannon-super-roofline-mult sigma)
+                          (cons 'shannon-channel-efficiency-pct eta-sh))))))
+
+;;; Open N-Bound Ceiling Assessor (`EfficiencyCeilingHaltingSafety.lean` Thms 4 & 5):
+;;; Composes ANY list of N `EpistemicBound.` objects (Roofline, Shannon, Energy,
+;;; Queueing, etc.) uniformly!
+(def (assess-epistemic-ceilings
+      bounds-or-snap
+      headroom-eps-override: (eps-override #f))
+  (let* ((bounds (cond
+                  ((epistemic-metric-snapshot? bounds-or-snap)
+                   (%em-opt-ref bounds-or-snap 'bounds '()))
+                  ((list? bounds-or-snap) bounds-or-snap)
+                  (else '())))
+         (valid-bs (let lp ((xs bounds) (acc '()))
+                     (cond ((null? xs) (reverse acc))
+                           ((epistemic-bound? (car xs)) (lp (cdr xs) (cons (car xs) acc)))
+                           (else (lp (cdr xs) acc)))))
+         (all-adm? (let lp ((xs valid-bs))
+                     (cond ((null? xs) #t)
+                           ((not (%em-opt-ref (car xs) 'admissible? #t)) #f)
+                           (else (lp (cdr xs))))))
+         (inadm-b  (let lp ((xs valid-bs))
+                     (cond ((null? xs) #f)
+                           ((not (%em-opt-ref (car xs) 'admissible? #t)) (car xs))
+                           (else (lp (cdr xs))))))
+         (bound-sat? (lambda (b)
+                       (let ((hr  (exact->inexact (%em-opt-ref b 'headroom 1.0)))
+                             (eps (exact->inexact (if (real? eps-override)
+                                                    eps-override
+                                                    (%em-opt-ref b 'headroom-eps 0.10)))))
+                         (and (%em-opt-ref b 'admissible? #t) (<= hr eps)))))
+         (all-sat? (and (pair? valid-bs)
+                        all-adm?
+                        (let lp ((xs valid-bs))
+                          (cond ((null? xs) #t)
+                                ((not (bound-sat? (car xs))) #f)
+                                (else (lp (cdr xs)))))))
+         (max-hr   (let lp ((xs valid-bs) (m 0.0))
+                     (if (null? xs) m
+                       (lp (cdr xs) (max m (exact->inexact (%em-opt-ref (car xs) 'headroom 0.0)))))))
+         ;; Highest-headroom unsaturated bound guides the next optimization step!
+         (binding  (let lp ((xs valid-bs) (best #f) (best-h -1.0))
+                     (if (null? xs)
+                       best
+                       (let* ((b (car xs))
+                              (h (exact->inexact (%em-opt-ref b 'headroom 0.0))))
+                         (if (and (not (bound-sat? b)) (> h best-h))
+                           (lp (cdr xs) b h)
+                           (lp (cdr xs) best best-h))))))
+         (action   (cond
+                    ((not all-adm?) 'reject-inadmissible)
+                    (all-sat?       'halt-theoretical-ceiling)
+                    (binding        (%em-opt-ref binding 'recommended-action 'optimize-bound))
+                    (else           'continue-optimize)))
+         (binding-id (cond
+                      (inadm-b (%em-opt-ref inadm-b 'bound-id 'inadmissible))
+                      (binding (%em-opt-ref binding 'bound-id 'none))
+                      (else 'all-saturated))))
+    (.o (:: @ CeilingAssessment.)
+        (bounds := valid-bs)
+        (bound-count := (length valid-bs))
+        (all-admissible? := all-adm?)
+        (all-saturated? := all-sat?)
+        (ceiling-verified? := all-sat?)
+        (max-remaining-headroom := max-hr)
+        (binding-bound := (or inadm-b binding))
+        (binding-bound-id := binding-id)
+        (recommended-action := action))))
+
+;;; Construct an extensible `EpistemicMetricSnapshot.` carrying N composable
+;;; `EpistemicBound.` objects (Roofline + Shannon + any caller `extra-bounds:`).
+(def (make-epistemic-metric-snapshot
+      p50-us: (p50-us 0.0)
+      p95-us: (p95-us 0.0)
+      p99-us: (p99-us 0.0)
+      speedup-vs-base: (speedup-vs-base 1.0)
+      achieved-gb-s: (achieved-gb-s 0.0)
+      roofline-util-pct: (roofline-util-pct 0.0)
+      memory-bytes: (memory-bytes 0)
+      hbm-reduction-pct: (hbm-reduction-pct 0.0)
+      launch-count: (launch-count 1)
+      sram-util-pct: (sram-util-pct 0.0)
+      max-abs-err: (max-abs-err 0.0)
+      nan-inf-count: (nan-inf-count 0)
+      pipe-bubble-pct: (pipe-bubble-pct 0.0)
+      sfu-op-count: (sfu-op-count 0)
+      reg-reread-count: (reg-reread-count 0)
+      discharged-obligations: (discharged-obligations 0)
+      total-obligations: (total-obligations 0)
+      ;; Composable theoretical bound inputs (open via `extra-bounds:`):
+      flops: (flops 0)
+      logical-unfused-bytes: (logical-unfused-bytes #f)
+      entropy-floor-bytes: (entropy-floor-bytes #f)
+      bits-per-elem: (bits-per-elem 32.0)
+      logical-bits-per-elem: (logical-bits-per-elem 32.0)
+      peak-dram-bw-gb-s: (peak-dram-bw-gb-s 150.0)
+      peak-l2-bw-gb-s: (peak-l2-bw-gb-s #f)
+      peak-tflops: (peak-tflops 10.0)
+      distortion-budget: (distortion-budget 1.0e-3)
+      ceiling-headroom-eps: (ceiling-headroom-eps 0.10)
+      extra-bounds: (extra-bounds '()))
+  (let* ((p50    (exact->inexact p50-us))
+         (p95    (exact->inexact p95-us))
+         (p99    (exact->inexact p99-us))
+         (tail-r (if (> p50 1e-6) (/ p99 p50) 1.0))
+         (rf-b   (make-roofline-bound
+                  latency-us: p50 physical-bytes: memory-bytes
+                  achieved-gb-s: achieved-gb-s flops: flops
+                  peak-dram-bw-gb-s: peak-dram-bw-gb-s
+                  peak-l2-bw-gb-s: peak-l2-bw-gb-s
+                  peak-tflops: peak-tflops
+                  headroom-eps: ceiling-headroom-eps))
+         (phys-bw (.ref rf-b 'achieved-gb-s))
+         (sh-b   (make-shannon-channel-bound
+                  physical-bytes: memory-bytes
+                  logical-unfused-bytes: logical-unfused-bytes
+                  entropy-floor-bytes: entropy-floor-bytes
+                  achieved-gb-s: phys-bw
+                  peak-dram-bw-gb-s: peak-dram-bw-gb-s
+                  bits-per-elem: bits-per-elem
+                  logical-bits-per-elem: logical-bits-per-elem
+                  max-abs-err: max-abs-err
+                  distortion-budget: distortion-budget
+                  nan-inf-count: nan-inf-count
+                  headroom-eps: ceiling-headroom-eps))
+         (bounds (append (list rf-b sh-b) extra-bounds))
+         (assess (assess-epistemic-ceilings bounds))
+         (pk-dram (max 1e-6 (exact->inexact peak-dram-bw-gb-s)))
+         (dram-pct (if (> (exact->inexact roofline-util-pct) 0.0)
+                     (exact->inexact roofline-util-pct)
+                     (* 100.0 (/ phys-bw pk-dram)))))
+    (.o (:: @ EpistemicMetricSnapshot.)
+        (p50-us := p50)
+        (p95-us := p95)
+        (p99-us := p99)
+        (tail-jitter-ratio := tail-r)
+        (speedup-vs-base := (exact->inexact speedup-vs-base))
+        (achieved-gb-s := phys-bw)
+        (roofline-util-pct := dram-pct)
+        (memory-bytes)
+        (hbm-reduction-pct := (exact->inexact hbm-reduction-pct))
+        (launch-count)
+        (sram-util-pct := (exact->inexact sram-util-pct))
+        (max-abs-err := (exact->inexact max-abs-err))
+        (nan-inf-count)
+        (pipe-bubble-pct := (exact->inexact pipe-bubble-pct))
+        (sfu-op-count)
+        (reg-reread-count)
+        (discharged-obligations)
+        (total-obligations)
+        ;; Open composable bounds & unified ceiling assessment:
+        (bounds)
+        (roofline-bound := rf-b)
+        (shannon-bound := sh-b)
+        (ceiling-assessment := assess)
+        (max-ceiling-headroom := (.ref assess 'max-remaining-headroom))
+        (binding-bound-id := (.ref assess 'binding-bound-id))
+        (recommended-action := (.ref assess 'recommended-action))
+        (all-bounds-admissible? := (.ref assess 'all-admissible?))
+        ;; Direct convenience projections from Roofline & Shannon bounds:
+        (roofline-tier := (.ref rf-b 'roofline-tier))
+        (arithmetic-intensity := (.ref rf-b 'arithmetic-intensity))
+        (hardware-ridge-point := (.ref rf-b 'hardware-ridge-point))
+        (achieved-tflops := (.ref rf-b 'achieved-tflops))
+        (hierarchical-roofline-pct := (.ref rf-b 'utilization-pct))
+        (roofline-headroom := (.ref rf-b 'headroom))
+        (shannon-coding-gain := (.ref sh-b 'shannon-coding-gain))
+        (shannon-arena-gain := (.ref sh-b 'shannon-arena-gain))
+        (shannon-compression-gain := (.ref sh-b 'shannon-compression-gain))
+        (effective-semantic-bw-gb-s := (.ref sh-b 'effective-semantic-bw-gb-s))
+        (shannon-super-roofline-mult := (.ref sh-b 'shannon-super-roofline-mult))
+        (shannon-channel-efficiency-pct := (.ref sh-b 'utilization-pct))
+        (shannon-headroom := (.ref sh-b 'headroom))
+        (rate-distortion-admissible? := (.ref sh-b 'admissible?))
+        (super-roofline-achieved? := (.ref sh-b 'super-roofline-achieved?)))))
+
+(def (metric-snapshot->ceiling-alist snap)
+  (using ((snap :~ epistemic-metric-snapshot?))
+    (list (cons 'p50-us (.ref snap 'p50-us))
+          (cons 'speedup-vs-base (.ref snap 'speedup-vs-base))
+          (cons 'roofline-tier (.ref snap 'roofline-tier))
+          (cons 'arithmetic-intensity (.ref snap 'arithmetic-intensity))
+          (cons 'hardware-ridge-point (.ref snap 'hardware-ridge-point))
+          (cons 'achieved-tflops (.ref snap 'achieved-tflops))
+          (cons 'achieved-gb-s (.ref snap 'achieved-gb-s))
+          (cons 'hierarchical-roofline-pct (.ref snap 'hierarchical-roofline-pct))
+          (cons 'roofline-headroom (.ref snap 'roofline-headroom))
+          (cons 'shannon-coding-gain (.ref snap 'shannon-coding-gain))
+          (cons 'shannon-arena-gain (.ref snap 'shannon-arena-gain))
+          (cons 'shannon-compression-gain (.ref snap 'shannon-compression-gain))
+          (cons 'effective-semantic-bw-gb-s (.ref snap 'effective-semantic-bw-gb-s))
+          (cons 'shannon-super-roofline-mult (.ref snap 'shannon-super-roofline-mult))
+          (cons 'shannon-channel-efficiency-pct (.ref snap 'shannon-channel-efficiency-pct))
+          (cons 'shannon-headroom (.ref snap 'shannon-headroom))
+          (cons 'max-ceiling-headroom (.ref snap 'max-ceiling-headroom))
+          (cons 'binding-bound-id (.ref snap 'binding-bound-id))
+          (cons 'recommended-action (.ref snap 'recommended-action))
+          (cons 'all-bounds-admissible? (.ref snap 'all-bounds-admissible?)))))

@@ -24,6 +24,7 @@
         "org-hypothesis-turn-packet.ss"
         "governed-context-bridge.ss"
         "cyclic-subgraph.ss"
+        "epistemic-metrics.ss"
         "epistemic-graph-loop.ss"
         "task-actor.ss"
         "marlin-handoff.ss"
@@ -45,6 +46,7 @@
         (import: "org-hypothesis-turn-packet.ss")
         (import: "governed-context-bridge.ss")
         (import: "cyclic-subgraph.ss")
+        (import: "epistemic-metrics.ss")
         (import: "epistemic-graph-loop.ss")
         (import: "task-actor.ss")
         (import: "marlin-handoff.ss")
@@ -147,13 +149,22 @@
   (epistemic-halt-verdict := EpistemicHaltVerdict.)
   (epistemic-loop-state := EpistemicLoopState.)
   (epistemic-loop-receipt := EpistemicLoopReceipt.)
+  (epistemic-bound := EpistemicBound.)
+  (roofline-bound := RooflineBound.)
+  (shannon-channel-bound := ShannonChannelBound.)
+  (ceiling-assessment := CeilingAssessment.)
   (epistemic-metric-snapshot := EpistemicMetricSnapshot.)
   (make-epistemic-loop-policy)
   (epistemic-loop-policy?)
   (make-epistemic-loop-state)
   (epistemic-loop-state?)
+  (make-epistemic-bound)
+  (make-roofline-bound)
+  (make-shannon-channel-bound)
+  (assess-epistemic-ceilings)
   (make-epistemic-metric-snapshot)
   (epistemic-metric-snapshot?)
+  (metric-snapshot->ceiling-alist)
   (lyapunov-strictly-improved?)
   (lyapunov-relative-gain)
   (evaluate-epistemic-loop-halt)
@@ -164,9 +175,17 @@
   (make-epistemic-context-turn-packet)
   (epistemic-loop-record-perturbation-impact)
   ;; Structured layered abstraction namespaces (aligned with `Std.Decoding` style):
+  (bounds := (.o custom: make-epistemic-bound
+                 roofline: make-roofline-bound
+                 shannon: make-shannon-channel-bound
+                 assess: assess-epistemic-ceilings))
+  (metrics := (.o snapshot: make-epistemic-metric-snapshot
+                  assess-ceilings: assess-epistemic-ceilings
+                  ->alist: metric-snapshot->ceiling-alist))
   (loop := (.o policy: make-epistemic-loop-policy
                state: make-epistemic-loop-state
                metrics: make-epistemic-metric-snapshot
+               assess-ceilings: assess-epistemic-ceilings
                evaluate-halt: evaluate-epistemic-loop-halt
                run!: run-epistemic-graph-loop!
                reopen: reopen-epistemic-graph-loop

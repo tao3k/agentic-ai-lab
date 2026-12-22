@@ -52,20 +52,19 @@
         "obligation-graph.ss"
         "ascent-reconciler.ss"
         "cyclic-subgraph.ss"
+        "epistemic-metrics.ss"
         "org-temporal-gql-context.ss"
         "org-context-session.ss")
 
-(export EpistemicLoopPolicy.
+(export (import: "epistemic-metrics.ss")
+        EpistemicLoopPolicy.
         EpistemicHaltVerdict.
         EpistemicLoopState.
         EpistemicLoopReceipt.
-        EpistemicMetricSnapshot.
         make-epistemic-loop-policy
         epistemic-loop-policy?
         make-epistemic-loop-state
         epistemic-loop-state?
-        make-epistemic-metric-snapshot
-        epistemic-metric-snapshot?
         lyapunov-strictly-improved?
         lyapunov-relative-gain
         evaluate-epistemic-loop-halt
@@ -100,56 +99,6 @@
   kind: 'agentic-ai-lab.graph-engine.epistemic-loop-receipt.v1
   authorizes-effect?: #f)
 
-(.def EpistemicMetricSnapshot.
-  kind: 'agentic-ai-lab.graph-engine.epistemic-metric-snapshot.v1
-  authorizes-effect?: #f)
-
-(def (epistemic-metric-snapshot? x) => :boolean
-  (if (and (object? x)
-           (eq? (opt-ref x 'kind #f) 'agentic-ai-lab.graph-engine.epistemic-metric-snapshot.v1))
-    #t #f))
-
-(def (make-epistemic-metric-snapshot
-      p50-us: (p50-us 0.0)
-      p95-us: (p95-us 0.0)
-      p99-us: (p99-us 0.0)
-      speedup-vs-base: (speedup-vs-base 1.0)
-      achieved-gb-s: (achieved-gb-s 0.0)
-      roofline-util-pct: (roofline-util-pct 0.0)
-      memory-bytes: (memory-bytes 0)
-      hbm-reduction-pct: (hbm-reduction-pct 0.0)
-      launch-count: (launch-count 1)
-      sram-util-pct: (sram-util-pct 0.0)
-      max-abs-err: (max-abs-err 0.0)
-      nan-inf-count: (nan-inf-count 0)
-      pipe-bubble-pct: (pipe-bubble-pct 0.0)
-      sfu-op-count: (sfu-op-count 0)
-      reg-reread-count: (reg-reread-count 0)
-      discharged-obligations: (discharged-obligations 0)
-      total-obligations: (total-obligations 0))
-  (let* ((p50 (exact->inexact p50-us))
-         (p99 (exact->inexact p99-us))
-         (tail-ratio (if (> p50 1e-6) (/ p99 p50) 1.0)))
-    (.o (:: @ EpistemicMetricSnapshot.)
-        (p50-us := p50)
-        (p95-us := (exact->inexact p95-us))
-        (p99-us := p99)
-        (tail-jitter-ratio := tail-ratio)
-        (speedup-vs-base := (exact->inexact speedup-vs-base))
-        (achieved-gb-s := (exact->inexact achieved-gb-s))
-        (roofline-util-pct := (exact->inexact roofline-util-pct))
-        (memory-bytes)
-        (hbm-reduction-pct := (exact->inexact hbm-reduction-pct))
-        (launch-count)
-        (sram-util-pct := (exact->inexact sram-util-pct))
-        (max-abs-err := (exact->inexact max-abs-err))
-        (nan-inf-count)
-        (pipe-bubble-pct := (exact->inexact pipe-bubble-pct))
-        (sfu-op-count)
-        (reg-reread-count)
-        (discharged-obligations)
-        (total-obligations))))
-
 (def (epistemic-loop-policy? x) => :boolean
   (if (and (object? x)
            (eq? (opt-ref x 'kind #f) 'agentic-ai-lab.graph-engine.epistemic-loop-policy.v1))
@@ -166,18 +115,25 @@
       gain-epsilon: (gain-epsilon 0.005)
       min-basin-steps: (min-basin-steps 0)
       plateau-window: (plateau-window 2)
-      safety-fuse-cap: (safety-fuse-cap 64))
+      safety-fuse-cap: (safety-fuse-cap 64)
+      ceiling-headroom-eps: (ceiling-headroom-eps #f)
+      enable-ceiling-halt?: (enable-ceiling-halt? #t))
   (using ((goal-obligation-ids : :list)
           (min-basin-steps : :fixnum)
           (plateau-window : :fixnum)
-          (safety-fuse-cap : :fixnum))
+          (safety-fuse-cap : :fixnum)
+          (enable-ceiling-halt? : :boolean))
     (.o (:: @ EpistemicLoopPolicy.)
         (goal-obligation-ids)
         (headroom-epsilon := (exact->inexact headroom-epsilon))
         (gain-epsilon := (exact->inexact gain-epsilon))
         (min-basin-steps := (max 0 min-basin-steps))
         (plateau-window := (max 1 plateau-window))
-        (safety-fuse-cap := (max 1 safety-fuse-cap)))))
+        (safety-fuse-cap := (max 1 safety-fuse-cap))
+        (ceiling-headroom-eps := (if (real? ceiling-headroom-eps)
+                                   (exact->inexact ceiling-headroom-eps)
+                                   #f))
+        (enable-ceiling-halt?))))
 
 (def (make-epistemic-loop-state
       obligation-graph
@@ -192,7 +148,8 @@
       oracle-steps: (oracle-steps 0)
       perturbation-epoch: (perturbation-epoch 0)
       reopen-count: (reopen-count 0)
-      last-halt-verdict: (last-halt-verdict #f))
+      last-halt-verdict: (last-halt-verdict #f)
+      metric-snapshot: (metric-snapshot #f))
   (using ((obligation-graph :~ obligation-graph?)
           (frontier-remaining-count : :fixnum)
           (plateau-streak : :fixnum)
@@ -215,7 +172,8 @@
         (oracle-steps)
         (perturbation-epoch)
         (reopen-count)
-        (last-halt-verdict))))
+        (last-halt-verdict)
+        (metric-snapshot))))
 
 ;; Strict well-founded lexicographic Lyapunov comparison:
 ;; `(lat', mem'+launches') < (lat, mem+launches)` with floating tolerance 1e-9.
@@ -309,7 +267,19 @@
            (p-streak (.ref state 'plateau-streak))
            (p-win    (.ref policy 'plateau-window))
            (steps    (.ref state 'steps-executed))
-           (fuse     (.ref policy 'safety-fuse-cap)))
+           (fuse     (.ref policy 'safety-fuse-cap))
+           (msnap    (opt-ref state 'metric-snapshot #f))
+           (ceil-on? (opt-ref policy 'enable-ceiling-halt? #t))
+           (ceil-eps (opt-ref policy 'ceiling-headroom-eps #f))
+           (ceil-as  (and ceil-on? (epistemic-metric-snapshot? msnap)
+                          (assess-epistemic-ceilings
+                           msnap
+                           headroom-eps-override: ceil-eps)))
+           ;; Composable N-Bound Theorem 4b: never let low heuristic headroom
+           ;; mask an unsaturated theoretical bound!
+           (eff-h    (if ceil-as
+                       (max h-rem (.ref ceil-as 'max-remaining-headroom))
+                       h-rem)))
       (cond
        ((not gov-ok?)
         (make-halt-verdict #t 'blocked-on-governance 'governance-or-cedar-revoked frontier sd))
@@ -320,8 +290,14 @@
        ((and (pair? det-ts) (< steps fuse))
         ;; Strict Deterministic-First Precedence: 0 LLM calls while det tasks ready!
         (make-halt-verdict #f 'continue-deterministic 'ready-deterministic-frontier frontier sd))
+       ;; Composable N-Bound Theorem 4a: ALL registered theoretical bounds saturated!
+       ((and ceil-as
+             (>= steps min-b)
+             (eq? (.ref ceil-as 'recommended-action) 'halt-theoretical-ceiling))
+        (make-halt-verdict #t 'theoretical-ceiling-verified
+                           'all-epistemic-bounds-saturated frontier sd))
        ((and (>= steps min-b)
-             (or (and (>= p-streak p-win) (<= h-rem h-eps))
+             (or (and (>= p-streak p-win) (<= eff-h h-eps))
                  ;; Verified basin saturation: sustained plateau window + 2x window
                  ;; even when unattained SLA keeps heuristic headroom non-zero.
                  (>= p-streak (* 2 p-win))))
@@ -385,6 +361,7 @@
                                (cons 'ascent-mode (.ref frontier 'frontier-mode)))))
           (if (.ref ver 'should-halt?)
             (let* ((conv? (and (member dec '(obligation-discharged
+                                             theoretical-ceiling-verified
                                              frontier-quiescent-fixed-point
                                              lyapunov-plateau-verified))
                                #t))
@@ -403,7 +380,8 @@
                             oracle-steps: (.ref cur 'oracle-steps)
                             perturbation-epoch: (.ref cur 'perturbation-epoch)
                             reopen-count: (.ref cur 'reopen-count)
-                            last-halt-verdict: ver)))
+                            last-halt-verdict: ver
+                            metric-snapshot: (opt-ref cur 'metric-snapshot #f))))
               (.o (:: @ EpistemicLoopReceipt.)
                   (converged? := conv?)
                   (halt-decision := dec)
@@ -442,7 +420,8 @@
                               oracle-steps: (+ (.ref cur 'oracle-steps) (if is-det? 0 1))
                               perturbation-epoch: (.ref raw-nxt 'perturbation-epoch)
                               reopen-count: (.ref raw-nxt 'reopen-count)
-                              last-halt-verdict: ver)))
+                              last-halt-verdict: ver
+                              metric-snapshot: (opt-ref raw-nxt 'metric-snapshot #f))))
               (lp nxt-st (cons entry trace-rev)))))))))
 
 ;;; Selective Non-Monotonic Wake-Up on Bitemporal Causal-Cone Perturbation:

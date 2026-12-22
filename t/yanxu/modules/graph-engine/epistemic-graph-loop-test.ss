@@ -277,4 +277,92 @@
         (check (.ref rcpt 'halt-decision) => 'lyapunov-plateau-verified)
         ;; Climbed 1000 -> 500 -> 385, then halted scientifically on 2*plateau-window=4 plateau (6 steps << 50 fuse!)
         (check (<= (car (.ref (.ref rcpt 'final-state) 'lyapunov-measure)) 385.0) => #t)
-        (check (< (.ref rcpt 'total-steps) 10) => #t))))))
+        (check (< (.ref rcpt 'total-steps) 10) => #t)))
+
+    (test-case "8. Composable N-Bound Metric Calculus (Roofline, Shannon, Custom 3rd Bound & Rate-Distortion Veto)"
+      ;; 8a. Metal 3 Shannon-compressed arena + custom 3rd Energy bound (proves open N-bound composition!)
+      (let* ((energy-b (ge.make-epistemic-bound 'thermal-energy bound-kind: 'energy
+                                                utilization-pct: 94.0 headroom-eps: 0.10
+                                                recommended-action: 'reduce-power))
+             (s-super  (ge.make-epistemic-metric-snapshot
+                        p50-us: 130.0 p95-us: 132.0 p99-us: 135.0
+                        speedup-vs-base: 6.5
+                        memory-bytes: 16777216
+                        logical-unfused-bytes: 117440512
+                        entropy-floor-bytes: 16777216
+                        bits-per-elem: 8.0 logical-bits-per-elem: 32.0
+                        flops: 67108864
+                        peak-dram-bw-gb-s: 150.0 peak-l2-bw-gb-s: 450.0 peak-tflops: 10.0
+                        max-abs-err: 0.008 distortion-budget: 0.02 nan-inf-count: 0
+                        extra-bounds: (list energy-b))))
+        (check (.ref s-super 'all-bounds-admissible?) => #t)
+        (check (.ref s-super 'super-roofline-achieved?) => #t)
+        (check (length (.ref s-super 'bounds)) => 3)
+        (check (> (.ref s-super 'shannon-compression-gain) 6.5) => #t)
+        (check (> (.ref s-super 'shannon-super-roofline-mult) 5.5) => #t)
+        (check (> (.ref s-super 'effective-semantic-bw-gb-s) 800.0) => #t)
+        (check (eq? (.ref s-super 'roofline-tier) 'dram-memory-bound) => #t))
+      ;; 8b. Compute-Ridge partition: high FLOPs / low compressed physical bytes shifts into `compute-ridge`!
+      (let ((s-comp (ge.make-epistemic-metric-snapshot
+                     p50-us: 120.62 memory-bytes: 7340032
+                     logical-unfused-bytes: 18874368 entropy-floor-bytes: 6500000
+                     bits-per-elem: 2.0 logical-bits-per-elem: 16.0
+                     flops: 4294967296
+                     peak-dram-bw-gb-s: 1600.0 peak-l2-bw-gb-s: 6400.0 peak-tflops: 400.0)))
+        (check (eq? (.ref s-comp 'roofline-tier) 'compute-ridge) => #t)
+        (check (> (.ref s-comp 'arithmetic-intensity) (.ref s-comp 'hardware-ridge-point)) => #t)
+        (check (> (.ref s-comp 'shannon-coding-gain) 7.5) => #t))
+      ;; 8c. Rate-Distortion fail-closed veto: high distortion rejects even with huge compression!
+      (let ((s-bad (ge.make-epistemic-metric-snapshot
+                    p50-us: 80.0 memory-bytes: 8388608 logical-unfused-bytes: 117440512
+                    entropy-floor-bytes: 8388608 peak-dram-bw-gb-s: 150.0
+                    max-abs-err: 0.25 distortion-budget: 0.02 nan-inf-count: 0)))
+        (check (.ref s-bad 'rate-distortion-admissible?) => #f)
+        (check (.ref s-bad 'all-bounds-admissible?) => #f)
+        (check (eq? (.ref s-bad 'recommended-action) 'reject-inadmissible) => #t)
+        (check (.ref s-bad 'super-roofline-achieved?) => #f)))
+
+    (test-case "9. Composable N-Bound Halting Soundness: Open Bound Forbids Halt; All Saturated Halts"
+      ;; 9a. Physical DRAM 96% saturated (`h_roof=0.04 <= 0.10`), BUT Shannon bound headroom = 0.75!
+      (let* ((g0     (make-test-graph #f #f #t 1))
+             (s-wall (ge.make-epistemic-metric-snapshot
+                      p50-us: 465.0 memory-bytes: 67108864
+                      logical-unfused-bytes: 117440512 entropy-floor-bytes: 16777216
+                      bits-per-elem: 32.0 logical-bits-per-elem: 32.0
+                      peak-dram-bw-gb-s: 150.0 max-abs-err: 1e-5 distortion-budget: 0.02))
+             (s-sat  (ge.make-epistemic-metric-snapshot
+                      p50-us: 115.0 memory-bytes: 16777216
+                      logical-unfused-bytes: 117440512 entropy-floor-bytes: 16777216
+                      bits-per-elem: 8.0 logical-bits-per-elem: 32.0
+                      peak-dram-bw-gb-s: 150.0 max-abs-err: 0.005 distortion-budget: 0.02))
+             (st0    (ge.make-epistemic-loop-state
+                      g0 payload: 'dram-wall
+                      lyapunov-measure: '(465.0 . 67108864)
+                      max-remaining-headroom: 0.01 ;; low heuristic headroom!
+                      plateau-streak: 2
+                      frontier-remaining-count: 6
+                      metric-snapshot: s-wall))
+             (pol    (ge.make-epistemic-loop-policy
+                      goal-obligation-ids: '("goal-opt")
+                      headroom-epsilon: 0.05 plateau-window: 2
+                      ceiling-headroom-eps: 0.10)))
+        ;; Even with plateau-streak=2 & heuristic headroom=0.01, MUST NOT halt while Shannon bound is open!
+        (check (eq? (.ref s-wall 'binding-bound-id) 'shannon-channel) => #t)
+        (check (eq? (.ref s-wall 'recommended-action) 'activate-shannon-compression) => #t)
+        (let ((v0 (ge.evaluate-epistemic-loop-halt st0 pol)))
+          (check (.ref v0 'should-halt?) => #f)
+          (check (.ref v0 'decision) => 'continue-synthesis))
+        ;; Once ALL registered theoretical bounds saturate, halts cleanly with `theoretical-ceiling-verified`!
+        (let ((rcpt (ge.run-epistemic-graph-loop!
+                     st0 pol
+                     state-digest-fn: (lambda (s) (.ref s 'payload))
+                     synth-step-fn: (lambda (st _f)
+                                      (ge.make-epistemic-loop-state
+                                       g0 payload: 'ceiling-saturated
+                                       lyapunov-measure: '(115.0 . 16777216)
+                                       max-remaining-headroom: 0.0
+                                       frontier-remaining-count: 4
+                                       metric-snapshot: s-sat)))))
+          (check (.ref rcpt 'converged?) => #t)
+          (check (.ref rcpt 'halt-decision) => 'theoretical-ceiling-verified)
+          (check (.ref rcpt 'oracle-steps) => 1)))))))
