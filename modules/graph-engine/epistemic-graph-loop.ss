@@ -442,7 +442,7 @@
                                                     (else (+ (.ref cur 'plateau-streak) 1)))
                               det-non-improving-streak: (if (or impr? (not is-det?) bcut?) 0 (+ (opt-ref cur 'det-non-improving-streak 0) 1))
                               det-consecutive-steps: (if is-det? (+ (opt-ref cur 'det-consecutive-steps 0) 1) 0)
-                              stutter-streak: (if stutter? (+ (opt-ref cur 'stutter-streak 0) 1) 0)
+                              stutter-streak: (if (and stutter? (not bcut?)) (+ (opt-ref cur 'stutter-streak 0) 1) 0)
                               visited-digests: (if stutter? prev-v (cons sd prev-v))
                               steps-executed: (+ (.ref cur 'steps-executed) 1)
                               epoch-steps-executed: (+ (opt-ref cur 'epoch-steps-executed (.ref cur 'steps-executed)) 1)

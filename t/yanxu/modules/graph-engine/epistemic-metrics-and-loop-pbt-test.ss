@@ -929,4 +929,59 @@
       (check (multi-metric-two-window-admissible?
                jr1: 1.15 jr2: 1.18 max-jr: 1.50
                sp1: 8.00 sp2: 7.90 target-speedup: 7.0
-               sigma1: 6.20 sigma2: 6.10 target-super-roofline-mult: 5.5) => #t))))
+               sigma1: 6.20 sigma2: 6.10 target-super-roofline-mult: 5.5) => #t))
+
+    (test-case "21. Boundary-Cut Stutter Immunity & Bounded Termination Soundness (Lab Thm 23)"
+      ;; 2 consecutive informative boundary cuts with an invariant state digest under
+      ;; `max-stutter-steps: 2` MUST NOT trip `'cycle-oscillation-detected`, reaching
+      ;; `'obligation-discharged` on step 3 with 0 LLM calls!
+      (let* ((pol (make-epistemic-loop-policy
+                   goal-obligation-ids: '("ob-goal")
+                   max-det-non-improving: 1 max-det-consecutive: 4
+                   max-stutter-steps: 2 min-basin-steps: 0
+                   plateau-window: 2 open-headroom-plateau-window: 4
+                   safety-fuse-cap: 8))
+             (g-open (make-obligation-graph "g-bcut-stutter"
+                       obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                       evidence: '()
+                       det-tasks: (list (make-deterministic-task-node "d1" "ob-goal" "ev-goal" 'rd-backoff '()))
+                       synthesis-holes: (list (make-synthesis-hole "h1" "ob-goal"))
+                       cut: 1))
+             (g-done (make-obligation-graph "g-bcut-stutter"
+                       obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                       evidence: (list (make-evidence-fact "ev-goal" '((ok . #t)) cut: 2 endorsed?: #t))
+                       cut: 2))
+             (st0 (make-epistemic-loop-state g-open
+                    payload: 0 lyapunov-measure: '(450.0 . 10)
+                    max-remaining-headroom: 0.75 frontier-remaining-count: 12))
+             (rcpt-bcut (run-epistemic-graph-loop!
+                          st0 pol
+                          state-digest-fn: (lambda (_s) 'capped-frontier-digest)
+                          det-step-fn: (lambda (s _f)
+                                         (let ((k (+ (.ref s 'payload) 1)))
+                                           (if (< k 3)
+                                             (make-epistemic-loop-state g-open
+                                               payload: k lyapunov-measure: '(450.0 . 10)
+                                               max-remaining-headroom: 0.75 frontier-remaining-count: 12
+                                               epistemic-boundary-cut?: #t)
+                                             (make-epistemic-loop-state g-done
+                                               payload: k lyapunov-measure: '(170.0 . 4)
+                                               max-remaining-headroom: 0.0 frontier-remaining-count: 0))))
+                          synth-step-fn: (lambda (s _f) s)))
+             ;; Non-boundary-cut identical digest stutters STILL halt cleanly at max-stutter=2!
+             (rcpt-stut (run-epistemic-graph-loop!
+                          st0 pol
+                          state-digest-fn: (lambda (_s) 'capped-frontier-digest)
+                          det-step-fn: (lambda (s _f)
+                                         (make-epistemic-loop-state g-open
+                                           payload: (+ (.ref s 'payload) 1) lyapunov-measure: '(450.0 . 10)
+                                           max-remaining-headroom: 0.75 frontier-remaining-count: 12))
+                          synth-step-fn: (lambda (s _f)
+                                           (make-epistemic-loop-state g-open
+                                             payload: (+ (.ref s 'payload) 1) lyapunov-measure: '(450.0 . 10)
+                                             max-remaining-headroom: 0.75 frontier-remaining-count: 12)))))
+        (check (.ref rcpt-bcut 'halt-decision) => 'obligation-discharged)
+        (check (.ref rcpt-bcut 'deterministic-steps) => 3)
+        (check (.ref rcpt-bcut 'oracle-steps) => 0)
+        (check (.ref rcpt-stut 'halt-decision) => 'cycle-oscillation-detected)
+        (check (.ref rcpt-stut 'halt-reason) => 'repeated-stutter-no-progress)))))

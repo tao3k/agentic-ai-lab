@@ -628,4 +628,106 @@ theorem unified_multi_metric_two_window_discharge_sound :
     unfold multiMetricAmbiguityTriggered
     simp [hJ, hSp, hSg, hRf]
 
+/-!
+## 19. Stutter-Invariant Informative Boundary Cut (Attack 19 & Theorem 23)
+
+When a deterministic move executes an informative boundary cut (`isBoundaryCut = true`,
+e.g., an RD-violating Shannon rung pruned into `opt_taboo`), the constraint lattice
+strictly shrinks even if a generic obligation-graph state digest (`cut`, evidence IDs,
+capped frontier count) remains unchanged (`digestRepeated = true`). Incrementing
+`stutterStreak` on informative boundary cuts misclassifies a monotonic multi-rung RD
+backoff (`q4 -> int8 -> fp16`) as `'cycle-oscillation-detected` when `maxStutter = 2`.
+Resetting `stutterStreak := 0` on informative boundary cuts eliminates false stutter
+aborts while keeping `epochSteps` and `detConsecutive` strictly increasing for bounded
+termination and oracle anti-starvation.
+-/
+
+structure BoundaryCutStutterState where
+  stutterStreak  : Nat
+  maxStutter     : Nat
+  detConsecutive : Nat
+  epochSteps     : Nat
+  digestRepeated : Bool
+  isBoundaryCut  : Bool
+  deriving DecidableEq, Repr
+
+/-- Naive stutter update: ignores `isBoundaryCut`, incrementing `stutterStreak`
+    whenever `digestRepeated = true`. -/
+def naiveStutterNextStreak (s : BoundaryCutStutterState) : Nat :=
+  if s.digestRepeated then s.stutterStreak + 1 else 0
+
+/-- Sound boundary-cut-aware stutter update: informative boundary cuts strictly shrink
+    the feasible constraint lattice and therefore reset `stutterStreak := 0`, while
+    still strictly incrementing `epochSteps` and `detConsecutive`. -/
+def soundStutterNextStreak (s : BoundaryCutStutterState) : Nat :=
+  if s.isBoundaryCut then 0
+  else if s.digestRepeated then s.stutterStreak + 1
+  else 0
+
+def soundBoundaryCutNextEpochSteps (s : BoundaryCutStutterState) : Nat :=
+  s.epochSteps + 1
+
+def soundBoundaryCutNextDetConsec (s : BoundaryCutStutterState) : Nat :=
+  s.detConsecutive + 1
+
+def naiveStutterHaltsOnCut (s : BoundaryCutStutterState) : Bool :=
+  s.digestRepeated && decide (naiveStutterNextStreak s ≥ s.maxStutter)
+
+def soundStutterHaltsOnCut (s : BoundaryCutStutterState) : Bool :=
+  s.digestRepeated && !s.isBoundaryCut && decide (soundStutterNextStreak s ≥ s.maxStutter)
+
+def rdBackoffStutterWitness : BoundaryCutStutterState :=
+  { stutterStreak := 1, maxStutter := 2, detConsecutive := 1, epochSteps := 1,
+    digestRepeated := true, isBoundaryCut := true }
+
+/-- Attack 19 (Constructive Kernel Refutation via `refuteBeq`):
+    A boundary-cut-blind stutter counter falsely triggers `'cycle-oscillation-detected`
+    on the second consecutive informative RD boundary cut when `maxStutter = 2`. -/
+theorem naive_stutter_counter_misclassifies_informative_boundary_cuts_refuted :
+    ¬ (∀ s : BoundaryCutStutterState,
+        s.isBoundaryCut = true → s.maxStutter ≥ 1 →
+        naiveStutterHaltsOnCut s = false) := by
+  intro hAll
+  have hRef := refuteBeq rdBackoffStutterWitness
+    (fun s => if s.isBoundaryCut && decide (s.maxStutter ≥ 1)
+              then false else naiveStutterHaltsOnCut s)
+    naiveStutterHaltsOnCut (by decide)
+  apply hRef; intro s
+  by_cases h1 : s.isBoundaryCut = true
+  · by_cases h2 : s.maxStutter ≥ 1
+    · have hEq := hAll s h1 h2
+      simp [h1, h2, hEq]
+    · simp [h1, h2]
+  · simp [h1]
+
+/-- Theorem 23 (Boundary-Cut Stutter Immunity & Bounded Termination Soundness):
+    (a) For every informative boundary cut (`isBoundaryCut = true`), `soundStutterNextStreak = 0`
+        and `soundStutterHaltsOnCut = false` (zero false cycle/stutter aborts);
+    (b) On non-boundary-cut repeated digests (`isBoundaryCut = false, digestRepeated = true`),
+        `soundStutterNextStreak = stutterStreak + 1` (true zero-progress livelocks still halt);
+    (c) Both `epochSteps` and `detConsecutive` strictly advance (`+ 1`), preserving bounded
+        termination and oracle anti-starvation;
+    (d) Confirmed on `rdBackoffStutterWitness` (`false`). -/
+theorem boundary_cut_stutter_immunity_and_termination_sound :
+    (∀ s : BoundaryCutStutterState,
+      s.isBoundaryCut = true →
+      soundStutterNextStreak s = 0 ∧ soundStutterHaltsOnCut s = false) ∧
+    (∀ s : BoundaryCutStutterState,
+      s.isBoundaryCut = false → s.digestRepeated = true →
+      soundStutterNextStreak s = s.stutterStreak + 1) ∧
+    (∀ s : BoundaryCutStutterState,
+      soundBoundaryCutNextEpochSteps s > s.epochSteps ∧
+      soundBoundaryCutNextDetConsec s > s.detConsecutive) ∧
+    soundStutterHaltsOnCut rdBackoffStutterWitness = false := by
+  refine ⟨?_, ?_, ?_, by decide⟩
+  · intro s hCut
+    unfold soundStutterNextStreak soundStutterHaltsOnCut
+    simp [hCut]
+  · intro s hNoCut hRep
+    unfold soundStutterNextStreak
+    simp [hNoCut, hRep]
+  · intro s
+    unfold soundBoundaryCutNextEpochSteps soundBoundaryCutNextDetConsec
+    omega
+
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings

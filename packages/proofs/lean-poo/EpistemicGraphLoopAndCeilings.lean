@@ -8,7 +8,7 @@
     - `EpistemicLoop.CeilingBounds`        (Theorems 1-6, 8, 12, 14)
     - `EpistemicLoop.HaltingAndStutter`    (Theorems 7, 9, 10, 11, 13)
     - `EpistemicLoop.HaltDecisionCalculus` (Theorems 15-17)
-    - `EpistemicLoop.FactorConeAndBudget`  (Theorems 18-21)
+    - `EpistemicLoop.FactorConeAndBudget`  (Theorems 18-23)
 -/
 import LeanPoo.Object.CodeContractSyntax
 import LeanPoo.Verification.AlgorithmicRefutation
@@ -69,7 +69,9 @@ bind_code_contract epistemicLoopCodeContract
     boundary_cut_poisons_lyapunov_plateau_refuted,
     boundary_cut_plateau_preserving_update_sound_and_terminating,
     jitter_only_two_window_slips_borderline_throughput_sla_refuted,
-    unified_multi_metric_two_window_discharge_sound
+    unified_multi_metric_two_window_discharge_sound,
+    naive_stutter_counter_misclassifies_informative_boundary_cuts_refuted,
+    boundary_cut_stutter_immunity_and_termination_sound
   ]
 
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings
