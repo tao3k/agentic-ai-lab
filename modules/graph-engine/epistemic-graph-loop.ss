@@ -444,7 +444,8 @@
       new-graph: (new-graph #f)
       new-headroom: (new-headroom 1.0)
       new-frontier-count: (new-frontier-count 1)
-      new-lyapunov: (new-lyapunov #f))
+      new-lyapunov: (new-lyapunov #f)
+      new-metric-snapshot: (new-metric-snapshot #f))
   (using ((prev-state :~ epistemic-loop-state?)
           (dependency-subjects : :list)
           (mutations : :list)
@@ -483,7 +484,8 @@
                  oracle-steps: (.ref prev-state 'oracle-steps)
                  perturbation-epoch: next-ep
                  reopen-count: (+ (.ref prev-state 'reopen-count) 1)
-                 last-halt-verdict: #f)))
+                 last-halt-verdict: #f
+                 metric-snapshot: (or new-metric-snapshot (opt-ref prev-state 'metric-snapshot #f)))))
           (values #t reopened cone))))))
 
 ;;; ---------------------------------------------------------------------------
@@ -631,7 +633,8 @@
       new-graph: (new-graph #f)
       new-headroom: (new-headroom 1.0)
       new-frontier-count: (new-frontier-count 1)
-      new-lyapunov: (new-lyapunov #f))
+      new-lyapunov: (new-lyapunov #f)
+      new-metric-snapshot: (new-metric-snapshot #f))
   (using ((prev-state :~ epistemic-loop-state?)
           (cone-id : :string)
           (dependency-node-ids : :list)
@@ -671,5 +674,6 @@
                      new-graph: new-graph
                      new-headroom: new-headroom
                      new-frontier-count: new-frontier-count
-                     new-lyapunov: new-lyapunov)))
+                     new-lyapunov: new-lyapunov
+                     new-metric-snapshot: new-metric-snapshot)))
         (values reop? next-st impact cone)))))
