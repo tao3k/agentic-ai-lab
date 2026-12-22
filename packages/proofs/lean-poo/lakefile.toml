@@ -43,6 +43,9 @@ roots = ["SessionAttempt"]
 [[lean_lib]]
 name = "AgenticAILabGraphEngineProof"
 roots = [
+  "EpistemicLoop.CeilingBounds",
+  "EpistemicLoop.HaltingAndStutter",
+  "EpistemicLoop.HaltDecisionCalculus",
   "EpistemicGraphLoopAndCeilings",
   "LiveRefutationReceipts",
   "CodeBoundEmpiricalProtocols",

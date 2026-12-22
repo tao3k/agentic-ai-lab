@@ -13,6 +13,7 @@
         "cyclic-subgraph"
         "delegation-fence"
         "epistemic-metrics"
+        "epistemic-halt-calculus"
         "obligation-graph"
         "ascent-reconciler"
         "dag-frontier-scheduler"

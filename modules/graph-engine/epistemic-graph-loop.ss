@@ -30,10 +30,12 @@
         "ascent-reconciler.ss"
         "cyclic-subgraph.ss"
         "epistemic-metrics.ss"
+        "epistemic-halt-calculus.ss"
         "org-temporal-gql-context.ss"
         "org-context-session.ss")
 
 (export (import: "epistemic-metrics.ss")
+        (import: "epistemic-halt-calculus.ss")
         EpistemicLoopPolicy.
         EpistemicHaltVerdict.
         EpistemicLoopState.
@@ -42,8 +44,6 @@
         epistemic-loop-policy?
         make-epistemic-loop-state
         epistemic-loop-state?
-        lyapunov-strictly-improved?
-        lyapunov-relative-gain
         evaluate-epistemic-loop-halt
         run-epistemic-graph-loop!
         reopen-epistemic-graph-loop
@@ -99,14 +99,19 @@
       max-det-non-improving: (max-det-non-improving 1)
       max-stutter-steps: (max-stutter-steps 2)
       ceiling-headroom-eps: (ceiling-headroom-eps #f)
-      enable-ceiling-halt?: (enable-ceiling-halt? #t))
+      enable-ceiling-halt?: (enable-ceiling-halt? #t)
+      infeasibility-mode: (infeasibility-mode 'after-basin)
+      infeasibility-boost-factor: (infeasibility-boost-factor 1.08)
+      telescoping-min-window-gain: (telescoping-min-window-gain #f)
+      voi-gain-threshold: (voi-gain-threshold #f))
   (using ((goal-obligation-ids : :list)
           (min-basin-steps : :fixnum)
           (plateau-window : :fixnum)
           (safety-fuse-cap : :fixnum)
           (max-det-non-improving : :fixnum)
           (max-stutter-steps : :fixnum)
-          (enable-ceiling-halt? : :boolean))
+          (enable-ceiling-halt? : :boolean)
+          (infeasibility-mode : :symbol))
     (.o (:: @ EpistemicLoopPolicy.)
         (goal-obligation-ids)
         (headroom-epsilon := (exact->inexact headroom-epsilon))
@@ -124,14 +129,24 @@
         (ceiling-headroom-eps := (if (real? ceiling-headroom-eps)
                                    (exact->inexact ceiling-headroom-eps)
                                    #f))
-        (enable-ceiling-halt?))))
+        (enable-ceiling-halt?)
+        (infeasibility-mode)
+        (infeasibility-boost-factor := (max 1.0 (exact->inexact infeasibility-boost-factor)))
+        (telescoping-min-window-gain := (if (real? telescoping-min-window-gain)
+                                          (exact->inexact telescoping-min-window-gain)
+                                          #f))
+        (voi-gain-threshold := (if (real? voi-gain-threshold)
+                                 (exact->inexact voi-gain-threshold)
+                                 #f)))))
 
 (def (make-epistemic-loop-state
       obligation-graph
       payload: (payload #f)
       lyapunov-measure: (lyapunov-measure '(0.0 . 0))
+      lyapunov-history: (lyapunov-history #f)
       max-remaining-headroom: (max-remaining-headroom 1.0)
       frontier-remaining-count: (frontier-remaining-count 1)
+      max-frontier-voi: (max-frontier-voi 1.0)
       plateau-streak: (plateau-streak 0)
       det-non-improving-streak: (det-non-improving-streak 0)
       stutter-streak: (stutter-streak 0)
@@ -143,7 +158,8 @@
       perturbation-epoch: (perturbation-epoch 0)
       reopen-count: (reopen-count 0)
       last-halt-verdict: (last-halt-verdict #f)
-      metric-snapshot: (metric-snapshot #f))
+      metric-snapshot: (metric-snapshot #f)
+      target-infeasibility: (target-infeasibility #f))
   (using ((obligation-graph :~ obligation-graph?)
           (frontier-remaining-count : :fixnum)
           (plateau-streak : :fixnum)
@@ -155,77 +171,46 @@
           (oracle-steps : :fixnum)
           (perturbation-epoch : :fixnum)
           (reopen-count : :fixnum))
-    (.o (:: @ EpistemicLoopState.)
-        (obligation-graph)
-        (payload)
-        (lyapunov-measure)
-        (max-remaining-headroom := (exact->inexact max-remaining-headroom))
-        (frontier-remaining-count)
-        (plateau-streak)
-        (det-non-improving-streak)
-        (stutter-streak)
-        (visited-digests)
-        (steps-executed)
-        (epoch-steps-executed := (if (fixnum? epoch-steps-executed) epoch-steps-executed steps-executed))
-        (deterministic-steps)
-        (oracle-steps)
-        (perturbation-epoch)
-        (reopen-count)
-        (last-halt-verdict)
-        (metric-snapshot))))
-
-;; Strict well-founded lexicographic Lyapunov comparison:
-;; `(lat', mem'+launches') < (lat, mem+launches)` with floating tolerance 1e-9.
-(def (lyapunov-strictly-improved? prev-pair next-pair) => :boolean
-  (if (and (pair? prev-pair) (pair? next-pair)
-           (real? (car prev-pair)) (real? (car next-pair))
-           (real? (cdr prev-pair)) (real? (cdr next-pair)))
-    (let ((p1 (exact->inexact (car prev-pair)))
-          (n1 (exact->inexact (car next-pair)))
-          (p2 (exact->inexact (cdr prev-pair)))
-          (n2 (exact->inexact (cdr next-pair))))
-      (if (or (< n1 (- p1 1e-9))
-              (and (<= n1 (+ p1 1e-9)) (< n2 (- p2 1e-9))))
-        #t #f))
-    #f))
-
-;; Relative lexicographic Lyapunov improvement ratio `(prev - next) / prev`.
-(def (lyapunov-relative-gain prev-pair next-pair)
-  (if (and (pair? prev-pair) (pair? next-pair)
-           (real? (car prev-pair)) (real? (car next-pair))
-           (real? (cdr prev-pair)) (real? (cdr next-pair)))
-    (let ((p1 (exact->inexact (car prev-pair)))
-          (n1 (exact->inexact (car next-pair)))
-          (p2 (exact->inexact (cdr prev-pair)))
-          (n2 (exact->inexact (cdr next-pair))))
-      (cond
-       ((and (> p1 1e-9) (< n1 (- p1 1e-9)))
-        (/ (- p1 n1) p1))
-       ((and (<= n1 (+ p1 1e-9)) (> p2 1e-9) (< n2 (- p2 1e-9)))
-        (/ (- p2 n2) p2))
-       (else 0.0)))
-    0.0))
+    (let ((init-hist (cond
+                      ((and (list? lyapunov-history) (pair? lyapunov-history)) lyapunov-history)
+                      ((and (pair? lyapunov-measure) (real? (car lyapunov-measure))
+                            (> (exact->inexact (car lyapunov-measure)) 0.0))
+                       (list lyapunov-measure))
+                      (else '()))))
+      (.o (:: @ EpistemicLoopState.)
+          (obligation-graph)
+          (payload)
+          (lyapunov-measure)
+          (lyapunov-history := init-hist)
+          (max-remaining-headroom := (exact->inexact max-remaining-headroom))
+          (frontier-remaining-count)
+          (max-frontier-voi := (exact->inexact max-frontier-voi))
+          (plateau-streak)
+          (det-non-improving-streak)
+          (stutter-streak)
+          (visited-digests)
+          (steps-executed)
+          (epoch-steps-executed := (if (fixnum? epoch-steps-executed) epoch-steps-executed steps-executed))
+          (deterministic-steps)
+          (oracle-steps)
+          (perturbation-epoch)
+          (reopen-count)
+          (last-halt-verdict)
+          (metric-snapshot)
+          (target-infeasibility)))))
 
 (def (count-goals-discharged goal-ids discharged-obs)
   (let ((disch-ids (map (lambda (o) (.ref o 'obligation-id)) discharged-obs)))
     (let lp ((gs goal-ids) (k 0))
-      (if (null? gs)
-        k
-        (lp (cdr gs) (if (member (car gs) disch-ids) (+ k 1) k))))))
+      (if (null? gs) k (lp (cdr gs) (if (member (car gs) disch-ids) (+ k 1) k))))))
 
 (def (all-goals-discharged? goal-ids discharged-obs) => :boolean
-  (if (null? goal-ids)
-    #f
-    (if (= (count-goals-discharged goal-ids discharged-obs) (length goal-ids))
-      #t #f)))
+  (and (pair? goal-ids)
+       (= (count-goals-discharged goal-ids discharged-obs) (length goal-ids))))
 
 (def (make-halt-verdict should-halt? decision reason ascent-frontier state-digest)
   (.o (:: @ EpistemicHaltVerdict.)
-      (should-halt?)
-      (decision)
-      (reason)
-      (ascent-frontier)
-      (state-digest)))
+      (should-halt?) (decision) (reason) (ascent-frontier) (state-digest)))
 
 (def (default-loop-state-digest state)
   (let* ((g (.ref state 'obligation-graph))
@@ -284,49 +269,48 @@
            (all-adm? (or (not ceil-as) (.ref ceil-as 'all-admissible?)))
            (eff-h    (if ceil-as
                        (max h-rem (.ref ceil-as 'max-remaining-headroom))
-                       h-rem)))
-      (cond
-       ((not gov-ok?)
-        (make-halt-verdict #t 'blocked-on-governance 'governance-or-cedar-revoked frontier sd))
-       ((all-goals-discharged? goals disch)
-        (make-halt-verdict #t 'obligation-discharged 'all-goal-obligations-verified frontier sd))
-       ;; Strict Non-Trivial Cycle (A -> B -> A) halts immediately (Theorem 9a).
-       ((and (pair? visited) (member sd (cdr visited)))
-        (make-halt-verdict #t 'cycle-oscillation-detected 'state-digest-cycle-detected frontier sd))
-       ;; Bounded Stutter Tolerance (A -> A): survives transient faults < max-st, halts at >= max-st (Theorem 9b).
-       ((and (pair? visited) (equal? sd (car visited)) (>= s-streak max-st))
-        (make-halt-verdict #t 'cycle-oscillation-detected 'repeated-stutter-no-progress frontier sd))
-       ;; Composable N-Bound Theorem 4a & Theorem 7(a): ceiling saturation
-       ;; strictly precedes deterministic dispatch!
-       ((and ceil-as
-             (>= ep-steps min-b)
-             (eq? (.ref ceil-as 'recommended-action) 'halt-theoretical-ceiling))
-        (make-halt-verdict #t 'theoretical-ceiling-verified
-                           'all-epistemic-bounds-saturated frontier sd))
-       ;; Headroom-Stratified & Admissibility-Guarded Plateau Halting (Theorems 6 & 11):
-       ((and (>= ep-steps min-b) all-adm? (<= eff-h h-eps) (>= p-streak p-win))
-        (make-halt-verdict #t 'lyapunov-plateau-verified 'zero-headroom-lyapunov-plateau frontier sd))
-       ((and (>= ep-steps min-b) all-adm? (> eff-h h-eps) (>= p-streak open-pw))
-        (make-halt-verdict #t 'lyapunov-plateau-verified 'open-headroom-basin-plateau frontier sd))
-       ((and (>= ep-steps min-b) (not all-adm?) (>= p-streak open-pw))
-        (make-halt-verdict #t 'blocked-on-human 'inadmissible-incumbent-unrecoverable frontier sd))
-       ;; Bounded Deterministic-First with Immediate Oracle Handoff (Theorem 7):
-       ((and (pair? det-ts) (< ep-steps fuse) (or (< det-fail max-df) (null? holes)))
-        (make-halt-verdict #f 'continue-deterministic 'ready-deterministic-frontier frontier sd))
-       ((or (.ref frontier 'quiescent?) (<= f-rem 0))
-        (if (pair? blocked)
-          (make-halt-verdict #t 'blocked-on-human 'obligations-blocked-or-exhausted frontier sd)
-          (make-halt-verdict #t 'frontier-quiescent-fixed-point 'ascent-kleene-fixed-point frontier sd)))
-       ((>= ep-steps fuse)
-        (make-halt-verdict #t 'safety-fuse-tripped 'runaway-safety-fuse-reached frontier sd))
-       ((pair? holes)
-        (make-halt-verdict #f 'continue-synthesis
-                           (if (pair? det-ts)
-                             'deterministic-non-improving-handoff-to-oracle
-                             'open-synthesis-hole-requires-oracle)
-                           frontier sd))
-       (else
-        (make-halt-verdict #t 'frontier-quiescent-fixed-point 'no-actionable-frontier frontier sd))))))
+                       h-rem))
+           (g-eps    (opt-ref policy 'gain-epsilon 0.005))
+           (l-hist   (opt-ref state 'lyapunov-history '()))
+           (tele-ov  (opt-ref policy 'telescoping-min-window-gain #f))
+           (tele-t?  (telescoping-lyapunov-plateau? l-hist p-win g-eps min-window-gain-override: tele-ov))
+           (tele-o?  (telescoping-lyapunov-plateau? l-hist open-pw g-eps min-window-gain-override: tele-ov))
+           (inf-cert (opt-ref state 'target-infeasibility #f))
+           (inf?     (and (target-infeasibility-certificate? inf-cert)
+                          (eq? (.ref inf-cert 'infeasible?) #t)))
+           (inf-mode (opt-ref policy 'infeasibility-mode 'after-basin))
+           (voi-dom? (voi-frontier-dominated?
+                      (opt-ref state 'max-frontier-voi 1.0)
+                      (opt-ref policy 'voi-gain-threshold #f))))
+      (let-values (((halt? dec rsn)
+                    (decide-epistemic-halt-lattice
+                     gov-ok?: gov-ok?
+                     goals-discharged?: (all-goals-discharged? goals disch)
+                     strict-cycle?: (and (pair? visited) (and (member sd (cdr visited)) #t))
+                     stutter-halted?: (and (pair? visited) (equal? sd (car visited)) (>= s-streak max-st))
+                     ep-steps: ep-steps
+                     min-basin-steps: min-b
+                     safety-fuse-cap: fuse
+                     all-admissible?: all-adm?
+                     ceiling-saturated?: (and ceil-as
+                                              (eq? (.ref ceil-as 'recommended-action) 'halt-theoretical-ceiling))
+                     eff-headroom: eff-h
+                     headroom-epsilon: h-eps
+                     plateau-streak: p-streak
+                     plateau-window: p-win
+                     open-plateau-window: open-pw
+                     telescoping-tight-stalled?: tele-t?
+                     telescoping-open-stalled?: tele-o?
+                     target-infeasible?: inf?
+                     infeasibility-mode: inf-mode
+                     det-ready?: (pair? det-ts)
+                     det-fail-streak: det-fail
+                     max-det-non-improving: max-df
+                     has-holes?: (pair? holes)
+                     voi-dominated?: voi-dom?
+                     frontier-quiescent?: (or (.ref frontier 'quiescent?) (<= f-rem 0))
+                     has-blocked-on-human?: (pair? blocked))))
+        (make-halt-verdict halt? dec rsn frontier sd)))))
 
 (def (default-evolution-scc-nodes)
   (list
@@ -377,8 +361,10 @@
           (if (.ref ver 'should-halt?)
             (let* ((conv? (and (member dec '(obligation-discharged
                                              theoretical-ceiling-verified
+                                             target-infeasible-verified
                                              frontier-quiescent-fixed-point
-                                             lyapunov-plateau-verified))
+                                             lyapunov-plateau-verified
+                                             voi-frontier-dominated))
                                #t))
                    (fin-st (make-epistemic-loop-state
                             (.ref cur 'obligation-graph)
@@ -386,8 +372,10 @@
                                        (post-seal-fn cur dec)
                                        (.ref cur 'payload))
                             lyapunov-measure: (.ref cur 'lyapunov-measure)
+                            lyapunov-history: (opt-ref cur 'lyapunov-history '())
                             max-remaining-headroom: (.ref cur 'max-remaining-headroom)
                             frontier-remaining-count: (.ref cur 'frontier-remaining-count)
+                            max-frontier-voi: (opt-ref cur 'max-frontier-voi 1.0)
                             plateau-streak: (.ref cur 'plateau-streak)
                             det-non-improving-streak: (opt-ref cur 'det-non-improving-streak 0)
                             stutter-streak: (opt-ref cur 'stutter-streak 0)
@@ -399,7 +387,8 @@
                             perturbation-epoch: (.ref cur 'perturbation-epoch)
                             reopen-count: (.ref cur 'reopen-count)
                             last-halt-verdict: ver
-                            metric-snapshot: (opt-ref cur 'metric-snapshot #f))))
+                            metric-snapshot: (opt-ref cur 'metric-snapshot #f)
+                            target-infeasibility: (opt-ref cur 'target-infeasibility #f))))
               (.o (:: @ EpistemicLoopReceipt.)
                   (converged? := conv?)
                   (halt-decision := dec)
@@ -434,12 +423,22 @@
                                       (>= gain g-eps))))
                    (prev-v   (.ref cur 'visited-digests))
                    (stutter? (and (pair? prev-v) (equal? sd (car prev-v))))
+                   (nxt-lyap (.ref raw-nxt 'lyapunov-measure))
+                   (hist-cap (+ 2 (max (opt-ref policy 'open-headroom-plateau-window 4)
+                                       (.ref policy 'plateau-window))))
+                   (nxt-hist (update-monotone-lyapunov-history
+                              (opt-ref cur 'lyapunov-history '())
+                              nxt-lyap
+                              max-len: hist-cap
+                              feasibility-recovery?: feas-rec?))
                    (nxt-st   (make-epistemic-loop-state
                               (.ref raw-nxt 'obligation-graph)
                               payload: (.ref raw-nxt 'payload)
-                              lyapunov-measure: (.ref raw-nxt 'lyapunov-measure)
+                              lyapunov-measure: nxt-lyap
+                              lyapunov-history: nxt-hist
                               max-remaining-headroom: (.ref raw-nxt 'max-remaining-headroom)
                               frontier-remaining-count: (.ref raw-nxt 'frontier-remaining-count)
+                              max-frontier-voi: (opt-ref raw-nxt 'max-frontier-voi 1.0)
                               plateau-streak: (if impr? 0 (+ (.ref cur 'plateau-streak) 1))
                               det-non-improving-streak: (if (or impr? (not is-det?))
                                                           0
@@ -453,7 +452,9 @@
                               perturbation-epoch: (.ref raw-nxt 'perturbation-epoch)
                               reopen-count: (.ref raw-nxt 'reopen-count)
                               last-halt-verdict: ver
-                              metric-snapshot: (opt-ref raw-nxt 'metric-snapshot #f))))
+                              metric-snapshot: (opt-ref raw-nxt 'metric-snapshot #f)
+                              target-infeasibility: (or (opt-ref raw-nxt 'target-infeasibility #f)
+                                                        (opt-ref cur 'target-infeasibility #f)))))
               (lp nxt-st (cons entry trace-rev)))))))))
 
 ;;; Selective Non-Monotonic Wake-Up on Bitemporal Causal-Cone Perturbation:
@@ -507,6 +508,7 @@
                  next-g
                  payload: (if new-payload new-payload (.ref prev-state 'payload))
                  lyapunov-measure: (or new-lyapunov (.ref prev-state 'lyapunov-measure))
+                 lyapunov-history: '()
                  max-remaining-headroom: new-headroom
                  frontier-remaining-count: new-frontier-count
                  plateau-streak: 0
@@ -520,7 +522,8 @@
                  perturbation-epoch: next-ep
                  reopen-count: (+ (.ref prev-state 'reopen-count) 1)
                  last-halt-verdict: #f
-                 metric-snapshot: (or new-metric-snapshot (opt-ref prev-state 'metric-snapshot #f)))))
+                 metric-snapshot: (or new-metric-snapshot (opt-ref prev-state 'metric-snapshot #f))
+                 target-infeasibility: #f)))
           (values #t reopened cone))))))
 
 ;;; ---------------------------------------------------------------------------

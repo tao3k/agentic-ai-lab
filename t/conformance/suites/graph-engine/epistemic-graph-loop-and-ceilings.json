@@ -8,6 +8,7 @@
   "spec": "packages/proofs/lean-poo/EpistemicGraphLoopAndCeilings.lean",
   "sources": [
     "modules/graph-engine/epistemic-metrics.ss",
+    "modules/graph-engine/epistemic-halt-calculus.ss",
     "modules/graph-engine/epistemic-graph-loop.ss",
     "modules/graph-engine/epistemic-stratum-context.ss"
   ],

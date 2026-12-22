@@ -569,4 +569,114 @@
         (check (.ref b-cal 'saturated?) => #f)
         (check (< (.ref b-cal 'utilization-pct) 55.0) => #t)
         (check (roofline-cache-capacity-inconsistent? (.ref b-cal 'roofline-tier) 224.05 150.0) => #f)
-        (check (< (.ref b-cal 'utilization-pct) (.ref b-cal2 'utilization-pct)) => #t)))))
+        (check (< (.ref b-cal 'utilization-pct) (.ref b-cal2 'utilization-pct)) => #t)))
+
+    (test-case "13. Entropy-Floor Reachable-Tier Physical Target Infeasibility (Attacks 11a/11b / Thm 15)"
+      ;; 13a. Live S2 Softmax (166us, H_min=8MiB <= 16MiB, peak_l2=450GB/s, boost=1.08, target=10x) -> INFEASIBLE!
+      ;; 13b. Live S1 Phase-1 FP32 (738us, H_min=16.8MiB, peak_dram=180GB/s, target=7.0x) -> FEASIBLE!
+      ;; 13c. Cache-promotion workload (H_min=8MiB <= 16MiB, base=200us, target=8.0x) -> FEASIBLE via L2 tier!
+      ;; 13d. Disjunctive OR-SLA (target-speedup=10x OR target-roofline-pct=85%) -> FEASIBLE!
+      (let ((c-s2 (assess-physical-target-infeasibility
+                   baseline-latency-us: 166.0 entropy-floor-bytes: 8388608
+                   logical-unfused-bytes: 8388608 flops: 5242880
+                   peak-dram-bw-gb-s: 150.0 peak-l2-bw-gb-s: 450.0
+                   cache-capacity-bytes: 16777216 peak-tflops: 10.0
+                   boost-factor: 1.08 target-speedup: 10.0))
+            (c-s1 (assess-physical-target-infeasibility
+                   baseline-latency-us: 738.0 entropy-floor-bytes: 16793600
+                   logical-unfused-bytes: 117456896 flops: 58720256
+                   peak-dram-bw-gb-s: 180.0 peak-l2-bw-gb-s: 450.0
+                   cache-capacity-bytes: 4194304 peak-tflops: 10.0
+                   boost-factor: 1.08 target-speedup: 7.0
+                   target-shannon-gain: 6.0 target-super-roofline-mult: 5.5))
+            (c-cp (assess-physical-target-infeasibility
+                   baseline-latency-us: 200.0 entropy-floor-bytes: 8388608
+                   logical-unfused-bytes: 33554432 flops: 5242880
+                   peak-dram-bw-gb-s: 150.0 peak-l2-bw-gb-s: 450.0
+                   cache-capacity-bytes: 16777216 peak-tflops: 10.0
+                   boost-factor: 1.08 target-speedup: 8.0))
+            (c-or (assess-physical-target-infeasibility
+                   baseline-latency-us: 166.0 entropy-floor-bytes: 8388608
+                   logical-unfused-bytes: 8388608 flops: 5242880
+                   peak-dram-bw-gb-s: 150.0 peak-l2-bw-gb-s: 450.0
+                   cache-capacity-bytes: 16777216 peak-tflops: 10.0
+                   boost-factor: 1.08 target-speedup: 10.0 target-roofline-pct: 85.0)))
+        (check (target-infeasibility-certificate? c-s2) => #t)
+        (check (.ref c-s2 'infeasible?) => #t)
+        (check (.ref c-s2 'reachable-tier) => 'l2-cache-super-dram)
+        (check (< (.ref c-s2 'speedup-upper-bound) 10.0) => #t)
+        (check (.ref c-s1 'infeasible?) => #f)
+        (check (> (.ref c-s1 'speedup-upper-bound) 7.0) => #t)
+        (check (.ref c-cp 'infeasible?) => #f)
+        (check (.ref c-cp 'reachable-tier) => 'l2-cache-super-dram)
+        (check (.ref c-or 'infeasible?) => #f)))
+
+    (test-case "14. Telescoping Monotone-Envelope Lyapunov Window Stopping (Attacks 12a/12b / Thm 16)"
+      ;; 14a. Noisy converged basin (185 -> 185 -> 185 -> 185 -> 183 = 1.08% < 2.0% over W=4) halts cleanly!
+      (let* ((h0 (update-monotone-lyapunov-history '() 185.0))
+             (h1 (update-monotone-lyapunov-history h0 185.0))
+             (h2 (update-monotone-lyapunov-history h1 185.0))
+             (h3 (update-monotone-lyapunov-history h2 185.0))
+             (h4 (update-monotone-lyapunov-history h3 183.0))
+             ;; 14b. Genuine steady compound climb (-2%/step over W=4 -> ~7.8% >= 2.0%) MUST NOT halt!
+             (c4 (foldl (lambda (v acc) (update-monotone-lyapunov-history acc v))
+                        '() '(185.0 181.3 177.7 174.1 170.6)))
+             ;; 14c. Feasibility-recovery reset (inadmissible 136.8 -> admissible 177.6) resets history to len 1!
+             (r1 (update-monotone-lyapunov-history h4 177.6 feasibility-recovery?: #t)))
+        (check (telescoping-lyapunov-plateau? h4 4 0.01) => #t)
+        (check (telescoping-lyapunov-plateau? c4 4 0.01) => #f)
+        (check (length r1) => 1)
+        (check (telescoping-lyapunov-plateau? r1 2 0.01) => #f)))
+
+    (test-case "15. Total Halt-Decision Priority Lattice & Cost-Aware VOI Dominance (Attack 13 / Thm 17)"
+      ;; 15a. Zero-cost deterministic move beats LLM-cost VOI pruning!
+      (let-values (((h1 d1 _r1)
+                    (decide-epistemic-halt-lattice
+                     ep-steps: 2 min-basin-steps: 1 all-admissible?: #t
+                     det-ready?: #t det-fail-streak: 0 max-det-non-improving: 1
+                     has-holes?: #t voi-dominated?: #t)))
+        (check h1 => #f)
+        (check d1 => 'continue-deterministic))
+      ;; 15b. When no det move is ready and VOI <= threshold on admissible state -> voi-frontier-dominated!
+      (let-values (((h2 d2 _r2)
+                    (decide-epistemic-halt-lattice
+                     ep-steps: 2 min-basin-steps: 1 all-admissible?: #t
+                     det-ready?: #f has-holes?: #t voi-dominated?: #t)))
+        (check h2 => #t)
+        (check d2 => 'voi-frontier-dominated))
+      ;; 15c. Ceiling saturation strictly beats target infeasibility (S4)!
+      (let-values (((h3 d3 _r3)
+                    (decide-epistemic-halt-lattice
+                     ep-steps: 1 min-basin-steps: 1 all-admissible?: #t
+                     ceiling-saturated?: #t target-infeasible?: #t infeasibility-mode: 'immediate)))
+        (check h3 => #t)
+        (check d3 => 'theoretical-ceiling-verified))
+      ;; 15d. Inadmissible incumbent NEVER halts target-infeasible-verified or voi-frontier-dominated!
+      (let-values (((h4 d4 _r4)
+                    (decide-epistemic-halt-lattice
+                     ep-steps: 2 min-basin-steps: 1 all-admissible?: #f
+                     target-infeasible?: #t infeasibility-mode: 'immediate
+                     voi-dominated?: #t has-holes?: #t)))
+        (check h4 => #f)
+        (check d4 => 'continue-synthesis))
+      ;; 15e. End-to-end loop with immediate infeasibility halts in 0 oracle steps on admissible state!
+      (let* ((g-open (make-obligation-graph "g-inf"
+                       obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                       evidence: '()
+                       synthesis-holes: (list (make-synthesis-hole "h1" "ob-goal"))
+                       cut: 1))
+             (cert   (assess-physical-target-infeasibility
+                      baseline-latency-us: 166.0 entropy-floor-bytes: 8388608
+                      peak-dram-bw-gb-s: 150.0 peak-l2-bw-gb-s: 450.0
+                      cache-capacity-bytes: 16777216 boost-factor: 1.08 target-speedup: 10.0))
+             (pol    (make-epistemic-loop-policy
+                      goal-obligation-ids: '("ob-goal")
+                      infeasibility-mode: 'immediate))
+             (st0    (make-epistemic-loop-state g-open
+                      lyapunov-measure: '(166.0 . 1)
+                      frontier-remaining-count: 5
+                      target-infeasibility: cert))
+             (rcpt   (run-epistemic-graph-loop! st0 pol)))
+        (check (.ref rcpt 'converged?) => #t)
+        (check (.ref rcpt 'halt-decision) => 'target-infeasible-verified)
+        (check (.ref rcpt 'oracle-steps) => 0)))))

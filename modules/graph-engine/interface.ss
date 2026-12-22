@@ -25,6 +25,7 @@
         "governed-context-bridge.ss"
         "cyclic-subgraph.ss"
         "epistemic-metrics.ss"
+        "epistemic-halt-calculus.ss"
         "epistemic-graph-loop.ss"
         "epistemic-stratum-context.ss"
         "task-actor.ss"
@@ -50,6 +51,7 @@
         (import: "governed-context-bridge.ss")
         (import: "cyclic-subgraph.ss")
         (import: "epistemic-metrics.ss")
+        (import: "epistemic-halt-calculus.ss")
         (import: "epistemic-graph-loop.ss")
         (import: "epistemic-stratum-context.ss")
         (import: "task-actor.ss")
