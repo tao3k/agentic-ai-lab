@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+name = "agentic-ai-lab-temporal-poo-proof"
+version = "0.1.0"
+defaultTargets = ["AgenticAILabTemporalPooProof", "AgenticAILabGraphEngineProof"]
+
+[[require]]
+name = "LeanPoo"
+git = "https://github.com/tao3k/lean-poo.git"
+rev = "71fdc06"
+
+[[lean_lib]]
+name = "AgenticAILabTemporalPooProof"
+roots = [
+  "AgenticAILabTemporalPooProof.TruthMaintenance",
+  "AgenticAILabTemporalPooProof.ConclusionSelection",
+]
+
+[[lean_lib]]
+name = "AgenticAILabSessionProof"
+roots = [
+  "AgenticAILabSessionProof.Lifecycle",
+  "AgenticAILabSessionProof.SharedContext",
+  "AgenticAILabSessionProof.OrgMemory",
+  "AgenticAILabSessionProof.PolicyC4",
+  "AgenticAILabSessionProof.AxiomAudit",
+]
+
+[[lean_lib]]
+name = "AgenticAILabContextProof"
+roots = [
+  "ContextDelta",
+  "OrgAnchor",
+  "ContextSessionClaim",
+  "ContextTemporalPolicy",
+]
+
+[[lean_lib]]
+name = "AgenticAILabAttemptProof"
+roots = ["SessionAttempt"]
+
+[[lean_lib]]
+name = "AgenticAILabGraphEngineProof"
+roots = [
+  "EpistemicGraphLoopAndCeilings",
+  "LiveRefutationReceipts",
+  "CodeBoundEmpiricalProtocols",
+]

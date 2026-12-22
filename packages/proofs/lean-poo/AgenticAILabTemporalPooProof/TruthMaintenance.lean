@@ -3,6 +3,8 @@
 -- SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
 import LeanPoo.Proof.Invalidation
+import LeanPoo.Object.CodeContractSyntax
+import LiveRefutationReceipts
 
 /-!
 The temporal module's proof-reuse boundary. A cut revision is a LeanPoo
@@ -77,5 +79,15 @@ theorem revisedCutCertified
         obligation.holds (append cut.object revision.patch).state) :
     Certificate (append cut.object revision.patch) := by
   exact closePending cut.object revision.patch cut.certificate discharged
+
+open LeanPoo.Object.CodeContractSyntax in
+open AgenticAILab.LiveRefutationReceipts in
+bind_code_contract truthMaintenanceCodeContract
+  entry: cyclicSubgraphCondensationEntry
+  proves: [
+    changedPremiseSchedules,
+    unaffectedPremiseNotScheduled,
+    revisedCutCertified
+  ]
 
 end AgenticAILabTemporalPooProof.TruthMaintenance

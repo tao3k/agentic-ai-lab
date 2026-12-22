@@ -14,6 +14,10 @@
 
 (import :std/test
         (only-in :clan/poo/object .ref)
+        (only-in :tao3k/agentic-ai-lab/modules/graph-engine/epistemic-metrics
+                 make-epistemic-bound assess-epistemic-ceilings)
+        (only-in :tao3k/agentic-ai-lab/modules/graph-engine/epistemic-graph-loop
+                 run-epistemic-graph-loop!)
         (prefix-in :tao3k/agentic-ai-lab/modules/graph-engine/interface ge.))
 
 (export graph-engine-epistemic-graph-loop-test)
@@ -197,7 +201,7 @@
             (let ((ver (ge.evaluate-epistemic-loop-halt
                         st2 (ge.make-epistemic-loop-policy goal-obligation-ids: '("goal-opt")))))
               (check (.ref ver 'should-halt?) => #f)
-              (check (.ref ver 'decision) => 'continue-synthesis)))))
+              (check (.ref ver 'decision) => 'continue-synthesis))))))
 
     (test-case "6. 4-Obligation Dependency DAG forbids premature partial halt until ALL obligations discharge"
       (let* ((mk-g (lambda (ev-ids cut)
@@ -383,4 +387,65 @@
                                        metric-snapshot: s-sat)))))
           (check (.ref rcpt 'converged?) => #t)
           (check (.ref rcpt 'halt-decision) => 'theoretical-ceiling-verified)
-          (check (.ref rcpt 'oracle-steps) => 1)))))))
+          (check (.ref rcpt 'oracle-steps) => 1))))
+
+    (test-case "10. Domain-Agnostic N-Bound Circuit-Breaker & Self-Healing Re-Opening"
+      (let* ((g0     (make-test-graph #t #f #f 1))
+             (s-ok   (ge.make-epistemic-metric-snapshot
+                      p50-us: 100.0 p99-us: 108.0 memory-bytes: 16793600
+                      logical-unfused-bytes: 117456896 entropy-floor-bytes: 16793600
+                      bits-per-elem: 8.0 logical-bits-per-elem: 32.0
+                      peak-dram-bw-gb-s: 180.0 max-abs-err: 0.05 distortion-budget: 0.12
+                      max-tail-jitter-ratio: 1.50))
+             (s-jit  (ge.make-epistemic-metric-snapshot
+                      p50-us: 100.0 p99-us: 195.0 memory-bytes: 16793600
+                      logical-unfused-bytes: 117456896 entropy-floor-bytes: 16793600
+                      bits-per-elem: 8.0 logical-bits-per-elem: 32.0
+                      peak-dram-bw-gb-s: 180.0 max-abs-err: 0.05 distortion-budget: 0.12
+                      max-tail-jitter-ratio: 1.50))
+             (s-rd   (ge.make-epistemic-metric-snapshot
+                      p50-us: 100.0 p99-us: 105.0 memory-bytes: 16793600
+                      logical-unfused-bytes: 117456896 entropy-floor-bytes: 16793600
+                      bits-per-elem: 4.5 logical-bits-per-elem: 32.0
+                      peak-dram-bw-gb-s: 180.0 max-abs-err: 0.54 distortion-budget: 0.02
+                      max-tail-jitter-ratio: 1.50))
+             (st0    (ge.make-epistemic-loop-state g0 payload: 'v1 metric-snapshot: s-ok)))
+        ;; Healthy N-bound snapshot does not trip circuit breaker
+        (let ((b-sat  (make-epistemic-bound 'thermal utilization-pct: 95.0 headroom-eps: 0.10))
+              (b-open (make-epistemic-bound 'thermal utilization-pct: 50.0 headroom-eps: 0.10)))
+          (check (eq? make-epistemic-bound ge.make-epistemic-bound) => #t)
+          (check (eq? run-epistemic-graph-loop! ge.run-epistemic-graph-loop!) => #t)
+          (check (.ref b-sat 'saturated?) => #t)
+          (check (.ref b-open 'saturated?) => #f)
+          (check (.ref (assess-epistemic-ceilings (list b-sat)) 'all-saturated?) => #t)
+          (check (.ref (assess-epistemic-ceilings (list b-sat b-open)) 'all-saturated?) => #f))
+        (let-values (((trip? rsn bid _a) (ge.evaluate-n-bound-circuit-breaker s-ok)))
+          (check trip? => #f)
+          (check (eq? rsn 'healthy) => #t))
+        ;; Tail-Stability jitter breach trips with exact bound attribution
+        (let-values (((trip? rsn bid _a) (ge.evaluate-n-bound-circuit-breaker s-jit)))
+          (check trip? => #t)
+          (check (eq? rsn 'runtime-tail-jitter-breach) => #t)
+          (check (eq? bid 'tail-stability) => #t))
+        ;; Rate-Distortion breach trips with exact bound attribution
+        (let-values (((trip? rsn bid _a) (ge.evaluate-n-bound-circuit-breaker s-rd)))
+          (check trip? => #t)
+          (check (eq? rsn 'runtime-rate-distortion-breach) => #t)
+          (check (eq? bid 'shannon-channel) => #t))
+        ;; Contract-tightening & circuit-breaker re-open forward tightened snapshots cleanly
+        (let-values (((reop1? st1 _imp1 _c1)
+                      (ge.epistemic-loop-reopen-on-contract-tightening
+                       st0 "cone-rd" "rate-distortion-contract" 10 20
+                       new-payload: 'v2-tight new-graph: (make-test-graph #f #f #t 2)
+                       new-metric-snapshot: s-rd)))
+          (check reop1? => #t)
+          (check (.ref st1 'reopen-count) => 1)
+          (check (.ref (.ref st1 'metric-snapshot) 'rate-distortion-admissible?) => #f)
+          (let-values (((reop2? st2 _imp2 _c2)
+                        (ge.epistemic-loop-reopen-on-circuit-breaker
+                         st1 "cone-cb" 20 30
+                         new-payload: 'v3-heal new-graph: (make-test-graph #f #f #t 3)
+                         new-metric-snapshot: s-jit)))
+            (check reop2? => #t)
+            (check (.ref st2 'reopen-count) => 2)
+            (check (.ref (.ref st2 'metric-snapshot) 'tail-stability-admissible?) => #f)))))))

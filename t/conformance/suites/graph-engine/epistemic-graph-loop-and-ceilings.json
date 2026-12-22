@@ -1,0 +1,16 @@
+{
+  "name": "epistemic-graph-loop-and-ceilings",
+  "extends": [
+    "native-gxtest",
+    "dom-bound",
+    "dom-conv"
+  ],
+  "spec": "packages/proofs/lean-poo/EpistemicGraphLoopAndCeilings.lean",
+  "sources": [
+    "modules/graph-engine/epistemic-metrics.ss",
+    "modules/graph-engine/epistemic-graph-loop.ss"
+  ],
+  "implArgs": [
+    "t/yanxu/modules/graph-engine/epistemic-metrics-and-loop-pbt-test.ss"
+  ]
+}

@@ -1,0 +1,141 @@
+;;; -*- Gerbil -*-
+;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+;;;
+;;; Focused Pure PBT & Source-Mutation Oracle for `epistemic-metrics.ss` and
+;;; `epistemic-graph-loop.ss` (bound via `t/conformance/suites/graph-engine/
+;;; epistemic-graph-loop-and-ceilings.json` to `EpistemicGraphLoopAndCeilings.lean`).
+
+(import :std/test
+        (only-in :clan/poo/object .ref)
+        :tao3k/agentic-ai-lab/modules/graph-engine/obligation-graph
+        :tao3k/agentic-ai-lab/modules/graph-engine/epistemic-metrics
+        :tao3k/agentic-ai-lab/modules/graph-engine/epistemic-graph-loop)
+
+(export epistemic-metrics-and-loop-pbt-test)
+
+(def (mk-graph discharged? det-ready? hole-open? cut)
+  (make-obligation-graph
+   "pbt-opt-graph"
+   obligations: (list (make-obligation "goal-opt" required-evidence-ids: '("ev-ok")))
+   evidence: (if discharged?
+               (list (make-evidence-fact "ev-ok" '((ok . #t)) origin-tier: 'observed-fact endorsed?: #t))
+               '())
+   det-tasks: (if det-ready?
+                (list (make-deterministic-task-node "d1" "goal-opt" "ev-ok" 'eval '() effect-class: 'pure-cas))
+                '())
+   synthesis-holes: (if hole-open?
+                      (list (make-synthesis-hole "h1" "goal-opt" description: "next"))
+                      '())
+   cut: cut))
+
+(def epistemic-metrics-and-loop-pbt-test
+  (test-suite "Epistemic Metrics & Graph Loop Pure PBT Oracle"
+
+    (test-case "1. Composable N-Bound saturation, veto, and circuit-breaker attribution"
+      (let* ((b-sat  (make-epistemic-bound 'thermal utilization-pct: 95.0 headroom-eps: 0.10))
+             (b-open (make-epistemic-bound 'thermal utilization-pct: 50.0 headroom-eps: 0.10))
+             (b-bad  (make-epistemic-bound 'thermal admissible?: #f utilization-pct: 99.0 headroom-eps: 0.10))
+             (a-sat  (assess-epistemic-ceilings (list b-sat)))
+             (a-open (assess-epistemic-ceilings (list b-sat b-open)))
+             (a-bad  (assess-epistemic-ceilings (list b-sat b-bad))))
+        (check (.ref b-sat 'saturated?) => #t)
+        (check (.ref b-open 'saturated?) => #f)
+        (check (.ref a-sat 'all-saturated?) => #t)
+        (check (.ref a-sat 'recommended-action) => 'halt-theoretical-ceiling)
+        (check (.ref a-open 'all-saturated?) => #f)
+        (check (not (eq? (.ref a-open 'recommended-action) 'halt-theoretical-ceiling)) => #t)
+        (check (.ref a-bad 'all-admissible?) => #f)
+        (check (.ref a-bad 'recommended-action) => 'reject-inadmissible))
+      (let ((s-ok  (make-epistemic-metric-snapshot
+                    p50-us: 100.0 p99-us: 108.0 memory-bytes: 16793600
+                    logical-unfused-bytes: 117456896 entropy-floor-bytes: 16793600
+                    bits-per-elem: 8.0 logical-bits-per-elem: 32.0
+                    peak-dram-bw-gb-s: 180.0 max-abs-err: 0.05 distortion-budget: 0.12
+                    max-tail-jitter-ratio: 1.50))
+            (s-jit (make-epistemic-metric-snapshot
+                    p50-us: 100.0 p99-us: 195.0 memory-bytes: 16793600
+                    logical-unfused-bytes: 117456896 entropy-floor-bytes: 16793600
+                    bits-per-elem: 8.0 logical-bits-per-elem: 32.0
+                    peak-dram-bw-gb-s: 180.0 max-abs-err: 0.05 distortion-budget: 0.12
+                    max-tail-jitter-ratio: 1.50))
+            (s-rd  (make-epistemic-metric-snapshot
+                    p50-us: 100.0 p99-us: 105.0 memory-bytes: 16793600
+                    logical-unfused-bytes: 117456896 entropy-floor-bytes: 16793600
+                    bits-per-elem: 4.5 logical-bits-per-elem: 32.0
+                    peak-dram-bw-gb-s: 180.0 max-abs-err: 0.54 distortion-budget: 0.02
+                    max-tail-jitter-ratio: 1.50)))
+        (let-values (((t0 r0 _b0 _a0) (evaluate-n-bound-circuit-breaker s-ok))
+                     ((t1 r1 b1  _a1) (evaluate-n-bound-circuit-breaker s-jit))
+                     ((t2 r2 b2  _a2) (evaluate-n-bound-circuit-breaker s-rd)))
+          (check t0 => #f)
+          (check r0 => 'healthy)
+          (check t1 => #t)
+          (check r1 => 'runtime-tail-jitter-breach)
+          (check b1 => 'tail-stability)
+          (check t2 => #t)
+          (check r2 => 'runtime-rate-distortion-breach)
+          (check b2 => 'shannon-channel))))
+
+    (test-case "2. Lexicographic Lyapunov strict decrease, gain-epsilon plateau & ceiling halt"
+      (let* ((g-open (mk-graph #f #f #t 1))
+             (pol    (make-epistemic-loop-policy
+                      goal-obligation-ids: '("goal-opt")
+                      headroom-epsilon: 0.05 gain-epsilon: 0.05
+                      min-basin-steps: 1 plateau-window: 2 safety-fuse-cap: 12))
+             ;; Tie on primary latency (100.0 == 100.0), strict improvement on secondary memory (500 -> 300)
+             (st0    (make-epistemic-loop-state
+                      g-open payload: 0 lyapunov-measure: '(100.0 . 500)
+                      max-remaining-headroom: 0.01 frontier-remaining-count: 4))
+             (rcpt   (run-epistemic-graph-loop!
+                      st0 pol
+                      state-digest-fn: (lambda (s) (.ref s 'payload))
+                      synth-step-fn:
+                      (lambda (st _f)
+                        (let ((k (.ref st 'payload)))
+                          (cond
+                            ((= k 0)
+                             (make-epistemic-loop-state
+                              g-open payload: 1 lyapunov-measure: '(100.0 . 300)
+                              max-remaining-headroom: 0.01 frontier-remaining-count: 4))
+                            ((= k 1)
+                             (make-epistemic-loop-state
+                              g-open payload: 2 lyapunov-measure: '(100.0 . 100)
+                              max-remaining-headroom: 0.01 frontier-remaining-count: 3))
+                            ((= k 2)
+                             (make-epistemic-loop-state
+                              g-open payload: 3 lyapunov-measure: '(70.0 . 100)
+                              max-remaining-headroom: 0.01 frontier-remaining-count: 2))
+                            (else
+                             (make-epistemic-loop-state
+                              g-open payload: (+ k 1) lyapunov-measure: '(70.0 . 100)
+                              max-remaining-headroom: 0.01 frontier-remaining-count: 1))))))))
+        ;; Steps 0->1->2 improve secondary tie-breaker (resetting streak twice), step 2->3 achieves
+        ;; 30% primary gain >= 5%, then steps 3->4->5 plateau cleanly at 70.0!
+        (check (.ref rcpt 'converged?) => #t)
+        (check (.ref rcpt 'halt-decision) => 'lyapunov-plateau-verified)
+        (check (.ref rcpt 'oracle-steps) => 5)))
+
+    (test-case "3. Bitemporal contract-tightening & circuit-breaker re-opening"
+      (let* ((g-done (mk-graph #t #f #f 1))
+             (g-open (mk-graph #f #f #t 2))
+             (s-ok   (make-epistemic-metric-snapshot p50-us: 100.0 p99-us: 105.0 memory-bytes: 16793600
+                                                     logical-unfused-bytes: 117456896 entropy-floor-bytes: 16793600
+                                                     peak-dram-bw-gb-s: 180.0 max-abs-err: 0.05 distortion-budget: 0.12))
+             (s-rd   (make-epistemic-metric-snapshot p50-us: 100.0 p99-us: 105.0 memory-bytes: 16793600
+                                                     logical-unfused-bytes: 117456896 entropy-floor-bytes: 16793600
+                                                     peak-dram-bw-gb-s: 180.0 max-abs-err: 0.54 distortion-budget: 0.02))
+             (st0    (make-epistemic-loop-state g-done payload: 'v1 metric-snapshot: s-ok)))
+        (let-values (((r1 st1 _i1 _c1)
+                      (epistemic-loop-reopen-on-contract-tightening
+                       st0 "cone-rd" "rate-distortion-contract" 10 20
+                       new-payload: 'v2 new-graph: g-open new-metric-snapshot: s-rd)))
+          (check r1 => #t)
+          (check (.ref st1 'reopen-count) => 1)
+          (check (.ref (.ref st1 'metric-snapshot) 'rate-distortion-admissible?) => #f)
+          (let-values (((r2 st2 _i2 _c2)
+                        (epistemic-loop-reopen-on-circuit-breaker
+                         st1 "cone-cb" 20 30
+                         new-payload: 'v3 new-graph: g-open new-metric-snapshot: s-ok)))
+            (check r2 => #t)
+            (check (.ref st2 'reopen-count) => 2)))))))

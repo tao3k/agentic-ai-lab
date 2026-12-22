@@ -44,6 +44,7 @@
         make-shannon-channel-bound
         make-tail-stability-bound
         assess-epistemic-ceilings
+        evaluate-n-bound-circuit-breaker
         make-epistemic-metric-snapshot
         metric-snapshot->ceiling-alist)
 
@@ -362,6 +363,25 @@
         (binding-bound := (or inadm-b binding))
         (binding-bound-id := binding-id)
         (recommended-action := action))))
+
+;;; Domain-agnostic N-Bound Runtime Telemetry Circuit-Breaker Evaluator
+;;; (`EfficiencyCeilingHaltingSafety.lean` Theorem 8):
+;;; Evaluates any N composable `EpistemicBound.` objects (Roofline, Shannon
+;;; Rate-Distortion, Tail-Stability, or any 4th+ custom bound) and fail-closed
+;;; trips whenever ANY bound is inadmissible, returning
+;;; `(values tripped? reason binding-bound-id assessment)`.
+(def (evaluate-n-bound-circuit-breaker bounds-or-snap)
+  (let* ((assess   (assess-epistemic-ceilings bounds-or-snap))
+         (all-adm? (.ref assess 'all-admissible?))
+         (bind-id  (.ref assess 'binding-bound-id))
+         (reason   (if all-adm?
+                     'healthy
+                     (case bind-id
+                       ((shannon-channel) 'runtime-rate-distortion-breach)
+                       ((tail-stability)  'runtime-tail-jitter-breach)
+                       ((hierarchical-roofline) 'runtime-roofline-regression)
+                       (else 'runtime-bound-inadmissible)))))
+    (values (not all-adm?) reason bind-id assess)))
 
 ;;; Construct an extensible `EpistemicMetricSnapshot.` carrying N composable
 ;;; `EpistemicBound.` objects (Roofline + Shannon + any caller `extra-bounds:`).

@@ -73,7 +73,9 @@
         make-epistemic-goal-org-document
         make-multi-obligation-goal-org-document
         make-epistemic-context-turn-packet
-        epistemic-loop-record-perturbation-impact)
+        epistemic-loop-record-perturbation-impact
+        epistemic-loop-reopen-on-contract-tightening
+        epistemic-loop-reopen-on-circuit-breaker)
 
 (def digest agentic-ai-lab-ai-agentic-context-digest)
 
@@ -677,3 +679,76 @@
                      new-lyapunov: new-lyapunov
                      new-metric-snapshot: new-metric-snapshot)))
         (values reop? next-st impact cone)))))
+
+;;; Domain-agnostic Bitemporal Contract-Tightening Re-Opening (`Lean` Thm 7):
+;;; Builds the canonical contract-tightening causal cone and selectively reopens
+;;; the Epistemic Graph Loop while carrying the tightened N-bound metric snapshot.
+(def (epistemic-loop-reopen-on-contract-tightening
+      prev-state
+      cone-id
+      contract-subject
+      sealed-valid-time
+      query-valid-time
+      dependency-subjects: (dependency-subjects '("rate-distortion-contract" "tail-stability-contract"))
+      retracted-evidence-ids: (retracted-evidence-ids '("ev-goal-certified"))
+      new-payload: (new-payload #f)
+      new-graph: (new-graph #f)
+      new-headroom: (new-headroom 1.0)
+      new-frontier-count: (new-frontier-count 1)
+      new-lyapunov: (new-lyapunov #f)
+      new-metric-snapshot: (new-metric-snapshot #f))
+  (let* ((base-subs (if (member contract-subject dependency-subjects)
+                      dependency-subjects
+                      (cons contract-subject dependency-subjects)))
+         (all-subs  (if (member "ev-goal-certified" base-subs)
+                      base-subs
+                      (append base-subs '("ev-goal-certified"))))
+         (edges     (map (lambda (s) (list "ev-goal-certified" s 'depends-on)) base-subs))
+         (mut       (make-org-bitemporal-mutation
+                     (string-append "mut:" contract-subject ":" (number->string query-valid-time))
+                     contract-subject query-valid-time query-valid-time)))
+    (epistemic-loop-record-perturbation-impact
+     prev-state cone-id all-subs edges (list contract-subject)
+     sealed-valid-time sealed-valid-time query-valid-time query-valid-time
+     (list mut)
+     retracted-evidence-ids: retracted-evidence-ids
+     new-payload: new-payload
+     new-graph: new-graph
+     new-headroom: new-headroom
+     new-frontier-count: new-frontier-count
+     new-lyapunov: new-lyapunov
+     new-metric-snapshot: new-metric-snapshot)))
+
+;;; Domain-agnostic Runtime Circuit-Breaker Self-Healing Re-Opening (`Lean` Thm 8):
+;;; Emits the canonical `("runtime-circuit-breaker" -> "active-champion" -> "ev-goal-certified")`
+;;; bitemporal perturbation cone and carries the refreshed N-bound metric snapshot.
+(def (epistemic-loop-reopen-on-circuit-breaker
+      prev-state
+      cone-id
+      sealed-valid-time
+      query-valid-time
+      retracted-evidence-ids: (retracted-evidence-ids '("ev-goal-certified"))
+      new-payload: (new-payload #f)
+      new-graph: (new-graph #f)
+      new-headroom: (new-headroom 1.0)
+      new-frontier-count: (new-frontier-count 1)
+      new-lyapunov: (new-lyapunov #f)
+      new-metric-snapshot: (new-metric-snapshot #f))
+  (let ((mut (make-org-bitemporal-mutation
+              (string-append "mut:circuit-breaker:" (number->string query-valid-time))
+              "runtime-circuit-breaker" query-valid-time query-valid-time)))
+    (epistemic-loop-record-perturbation-impact
+     prev-state cone-id
+     '("runtime-circuit-breaker" "active-champion" "ev-goal-certified")
+     '(("active-champion" "runtime-circuit-breaker" depends-on)
+       ("ev-goal-certified" "active-champion" depends-on))
+     '("runtime-circuit-breaker")
+     sealed-valid-time sealed-valid-time query-valid-time query-valid-time
+     (list mut)
+     retracted-evidence-ids: retracted-evidence-ids
+     new-payload: new-payload
+     new-graph: new-graph
+     new-headroom: new-headroom
+     new-frontier-count: new-frontier-count
+     new-lyapunov: new-lyapunov
+     new-metric-snapshot: new-metric-snapshot)))

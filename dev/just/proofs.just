@@ -1,6 +1,46 @@
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
+# Code-bound LeanPoo empirical refutation & source-mutation verification
+# (`t/conformance/refutation-suite.json` -> `packages/proofs/lean-poo/LiveRefutationReceipts.lean`).
+lean_poo_dir := env_var_or_default("AGENTIC_AI_LAB_LEAN_POO_DIR", "../lean-poo")
+
+[group('proof')]
+verify-leanpoo-conformance *args:
+    @set -euo pipefail; \
+    lp="{{ lean_poo_dir }}"; \
+    if [ ! -x "$lp/.lake/build/bin/leanpoo-verify" ]; then \
+      echo "ERROR: Set AGENTIC_AI_LAB_LEAN_POO_DIR to a built tao3k/lean-poo checkout" >&2; exit 1; \
+    fi; \
+    GAMBOPT="p1" "$lp/.lake/build/bin/leanpoo-verify" --refute-suite \
+      "{{ justfile_directory() }}/t/conformance/refutation-suite.json" \
+      --root "{{ justfile_directory() }}" \
+      --cache-dir "{{ justfile_directory() }}/.cache/refutation-receipts" \
+      --emit-receipts packages/proofs/lean-poo/LiveRefutationReceipts.lean \
+      --receipt-namespace AgenticAILab.LiveRefutationReceipts \
+      --spdx \
+      --audit-lean packages/proofs/lean-poo/LiveRefutationReceipts.lean \
+      --audit-proof-dir packages/proofs/lean-poo \
+      --exclude-proof packages/proofs/lean-poo/CodeBoundEmpiricalProtocols.lean \
+      --require-theorem-witness \
+      --source-mutation-cache-dir "{{ justfile_directory() }}/.cache/suite-source-mutations" \
+      --strict-source-mutations \
+      --workers 2 {{ args }}
+
+[group('proof')]
+verify-leanpoo-lean *args:
+    @set -euo pipefail; \
+    lp="{{ lean_poo_dir }}"; \
+    if [ ! -x "$lp/.lake/build/bin/leanpoo-verify" ] || [ ! -d "$lp/.lake/build/lib/lean" ]; then \
+      echo "ERROR: Set AGENTIC_AI_LAB_LEAN_POO_DIR to a built tao3k/lean-poo checkout" >&2; exit 1; \
+    fi; \
+    "$lp/.lake/build/bin/leanpoo-verify" \
+      --lean-scan "{{ justfile_directory() }}/packages/proofs/lean-poo" \
+      --lean-path "$lp/.lake/build/lib/lean" \
+      --olean-dir "{{ justfile_directory() }}/.cache/lean-olean" \
+      --cache-dir "{{ justfile_directory() }}/.cache/lean-verify" \
+      --workers 4 {{ args }}
+
 # The default workspace entry checks the complete Core-owned proof catalog.
 [group('proof')]
 proofs:
