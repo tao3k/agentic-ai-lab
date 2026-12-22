@@ -545,4 +545,28 @@
       (check (tail-jitter-two-window-admissible? 1.42 1.44 1.50) => #t)
       ;; Hard Window-1 failure (1.60x > 1.50x): rejected immediately regardless of Window 2!
       (check (tail-jitter-in-ambiguity-band? 1.60 1.50) => #f)
-      (check (tail-jitter-two-window-admissible? 1.60 1.05 1.50) => #f))))
+      (check (tail-jitter-two-window-admissible? 1.60 1.05 1.50) => #f))
+
+    (test-case "12. Calibrated On-Chip SLC Cache-Capacity Roofline & Miscalibration Detection (Attack 10 / Thm 14)"
+      ;; Live Wave 7 S2 Softmax witness: 8 MiB working set sustaining 224 GB/s (DRAM peak 150, L2/SLC 450).
+      (let* ((b-under (make-roofline-bound
+                       latency-us: 37.44 physical-bytes: 8388608 achieved-gb-s: 224.05
+                       flops: 5242880 peak-dram-bw-gb-s: 150.0 peak-l2-bw-gb-s: 450.0
+                       cache-capacity-bytes: 4194304 peak-tflops: 10.0 headroom-eps: 0.10))
+             (b-cal   (make-roofline-bound
+                       latency-us: 37.44 physical-bytes: 8388608 achieved-gb-s: 224.05
+                       flops: 5242880 peak-dram-bw-gb-s: 150.0 peak-l2-bw-gb-s: 450.0
+                       cache-capacity-bytes: 16777216 peak-tflops: 10.0 headroom-eps: 0.10))
+             (b-cal2  (make-roofline-bound
+                       latency-us: 25.0 physical-bytes: 8388608 achieved-gb-s: 335.5
+                       flops: 5242880 peak-dram-bw-gb-s: 150.0 peak-l2-bw-gb-s: 450.0
+                       cache-capacity-bytes: 16777216 peak-tflops: 10.0 headroom-eps: 0.10)))
+        ;; Understated 4 MiB cache cap triggers miscalibration diagnostic!
+        (check (.ref b-under 'roofline-tier) => 'dram-memory-bound)
+        (check (roofline-cache-capacity-inconsistent? (.ref b-under 'roofline-tier) 224.05 150.0) => #t)
+        ;; Calibrated 16 MiB SLC cap classifies l2-cache-super-dram (~49.8%), exposes headroom, preserves monotonicity!
+        (check (.ref b-cal 'roofline-tier) => 'l2-cache-super-dram)
+        (check (.ref b-cal 'saturated?) => #f)
+        (check (< (.ref b-cal 'utilization-pct) 55.0) => #t)
+        (check (roofline-cache-capacity-inconsistent? (.ref b-cal 'roofline-tier) 224.05 150.0) => #f)
+        (check (< (.ref b-cal 'utilization-pct) (.ref b-cal2 'utilization-pct)) => #t)))))

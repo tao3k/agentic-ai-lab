@@ -48,6 +48,7 @@
         tail-jitter-ambiguity-band-floor
         tail-jitter-in-ambiguity-band?
         tail-jitter-two-window-admissible?
+        roofline-cache-capacity-inconsistent?
         assess-epistemic-ceilings
         evaluate-n-bound-circuit-breaker
         epistemic-snapshot-dominates?
@@ -682,3 +683,13 @@
       ((> jr1 lim) #f)
       ((tail-jitter-in-ambiguity-band? jr1 lim) (<= jr2 lim))
       (else #t))))
+
+;;; Empirical On-Chip Cache-Capacity Calibration Diagnostic (`EpistemicGraphLoopAndCeilings.lean`
+;;; Attack 10 & Theorem 14): flags understated `cache-capacity-bytes` when a DRAM-classified
+;;; operator sustains `> 1.15x` peak DRAM bandwidth without breaking Roofline monotonicity!
+(def (roofline-cache-capacity-inconsistent? roofline-tier achieved-gb-s peak-dram-bw-gb-s)
+  (let ((ach (exact->inexact achieved-gb-s))
+        (pk  (exact->inexact peak-dram-bw-gb-s)))
+    (and (eq? roofline-tier 'dram-memory-bound)
+         (> pk 0.0)
+         (> ach (* 1.15 pk)))))

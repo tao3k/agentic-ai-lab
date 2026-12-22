@@ -955,6 +955,103 @@ theorem ambiguity_band_two_window_tail_discharge_soundness
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hW1Adm hOk
     exact ⟨hW1Adm.2, hOk.2⟩
 
+-- =========================================================================
+-- Wave 8 — Attack 10 & Theorem 14:
+-- Calibrated On-Chip Cache-Capacity Consistency & Monotone Super-DRAM
+-- Roofline Classification
+-- (Refutes live Wave 7 S2 Metal 3 Softmax where `workingSet = 8 MiB` ran at
+-- `224 GB/s > 150 GB/s` DRAM peak, yet understated `cacheCap = 4 MiB` forced
+-- `dram-memory-bound` and falsely clipped `hier_roof = 100%` (`hr = 0%`)!)
+-- =========================================================================
+
+structure CacheCalibrationProbe where
+  physBytes        : Nat  -- Operator working set (MiB, e.g. 8 for Softmax)
+  understatedCap   : Nat  -- Understated spec cache capacity (MiB, e.g. 4)
+  calibratedCap    : Nat  -- Hardware L2+SLC cache capacity (MiB, e.g. 16)
+  achievedBw       : Nat  -- Measured physical bandwidth (GB/s, e.g. 224)
+  peakDramBw       : Nat  -- Hardware DRAM peak bandwidth (GB/s, e.g. 150)
+  peakL2Bw         : Nat  -- Hardware L2/SLC peak bandwidth (GB/s, e.g. 450)
+  headroomEpsPct   : Nat  -- Ceiling saturation epsilon in percent (e.g. 10)
+  deriving DecidableEq, Repr
+
+/-- Saturation decision under working-set-gated roofline (`100 - util <= eps`). -/
+def workingSetRooflineSaturated (physBytes cacheCap bw peakDram peakL2 epsPct : Nat) : Bool :=
+  decide (100 - workingSetMonotoneRooflineUtilPct physBytes cacheCap bw peakDram peakL2 ≤ epsPct)
+
+/-- Diagnostic detector for understated cache capacity (`tier = DRAM` yet
+    measured physical bandwidth exceeds `1.15x` DRAM peak!). -/
+def rooflineCacheCapacityInconsistent (physBytes cacheCap bw peakDram : Nat) : Bool :=
+  decide (physBytes > cacheCap) && decide (100 * bw > 115 * peakDram)
+
+def naiveUnderstatedCacheSaturated (p : CacheCalibrationProbe) : Bool :=
+  workingSetRooflineSaturated p.physBytes p.understatedCap p.achievedBw p.peakDramBw p.peakL2Bw p.headroomEpsPct
+
+def calibratedSlcCacheSaturated (p : CacheCalibrationProbe) : Bool :=
+  workingSetRooflineSaturated p.physBytes p.calibratedCap p.achievedBw p.peakDramBw p.peakL2Bw p.headroomEpsPct
+
+/-- Exact live Wave 7 S2 Metal 3 Softmax counterexample (`8 MiB`, `224 GB/s`,
+    DRAM `150 GB/s`, L2/SLC `450 GB/s`, understated `4 MiB` vs true `16 MiB`). -/
+def liveS2SoftmaxUnderstatedCacheWitness : CacheCalibrationProbe :=
+  { physBytes      := 8
+    understatedCap := 4
+    calibratedCap  := 16
+    achievedBw     := 224
+    peakDramBw     := 150
+    peakL2Bw       := 450
+    headroomEpsPct := 10 }
+
+/-- Attack 10 (Constructive Kernel Refutation via `refuteOptimization_disproves`):
+    Disproves understated `4 MiB` cache-capacity specs on live Wave 7 S2 Softmax:
+    `understatedCap = 4 MiB` falsely saturates DRAM (`100%`, `saturated = true`)
+    when true SLC utilization is only `224/450 = 49%` (`saturated = false`)! -/
+theorem understated_cache_capacity_false_dram_saturation_refuted :
+    ¬ (∀ p : CacheCalibrationProbe,
+      (calibratedSlcCacheSaturated p == naiveUnderstatedCacheSaturated p) = true) :=
+  LeanPoo.Verification.refuteOptimization_disproves
+    [liveS2SoftmaxUnderstatedCacheWitness]
+    calibratedSlcCacheSaturated
+    naiveUnderstatedCacheSaturated
+    (fun _ a b => a == b)
+    liveS2SoftmaxUnderstatedCacheWitness rfl
+
+/-- Theorem 14: Calibrated SLC Working-Set Roofline Soundness & Diagnostic Completeness.
+    Simultaneously proves:
+      (a) Universal Monotonicity Preserved: for fixed `(physBytes, calibratedCap)`,
+          utilization is monotone non-decreasing in `bw` with zero cliffs,
+      (b) True Cache-Headroom Preservation: when `0 < physBytes <= calibratedCap`
+          and `100 * bw < (100 - eps) * peakL2`, calibrated roofline NEVER falsely
+          declares ceiling saturation (`= false`),
+      (c) Empirical Miscalibration Detection: whenever a DRAM-classified operator
+          sustains `> 1.15x` DRAM peak, `rooflineCacheCapacityInconsistent = true`! -/
+theorem calibrated_slc_roofline_monotone_and_cache_headroom_soundness
+    (physBytes cacheCap bw1 bw2 peakDram peakL2 epsPct : Nat) :
+    (bw1 ≤ bw2 →
+      workingSetMonotoneRooflineUtilPct physBytes cacheCap bw1 peakDram peakL2 ≤
+      workingSetMonotoneRooflineUtilPct physBytes cacheCap bw2 peakDram peakL2) ∧
+    (cacheCap > 0 → physBytes > 0 → physBytes ≤ cacheCap → peakL2 > 0 →
+      epsPct < 100 → 100 * bw1 < (100 - epsPct) * peakL2 →
+      workingSetRooflineSaturated physBytes cacheCap bw1 peakDram peakL2 epsPct = false) ∧
+    (physBytes > cacheCap → 100 * bw1 > 115 * peakDram →
+      rooflineCacheCapacityInconsistent physBytes cacheCap bw1 peakDram = true) := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro hLe
+    exact (working_set_gated_roofline_monotone_and_dram_saturation_soundness
+            physBytes cacheCap bw1 bw2 peakDram peakL2).1 hLe
+  · intro hCapPos hPhysPos hLe hL2Pos hEpsLt hBwLt
+    have hUtilEq :=
+      (working_set_gated_roofline_monotone_and_dram_saturation_soundness
+        physBytes cacheCap bw1 bw2 peakDram peakL2).2.2 hCapPos hPhysPos hLe
+    unfold workingSetRooflineSaturated
+    rw [hUtilEq]
+    have hDivLt : (100 * bw1) / peakL2 < 100 - epsPct :=
+      Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm peakL2 (100 - epsPct)]; exact hBwLt)
+    have hMinLt : min 100 ((100 * bw1) / peakL2) < 100 - epsPct :=
+      Nat.lt_of_le_of_lt (Nat.min_le_right _ _) hDivLt
+    exact decide_eq_false (by omega)
+  · intro hGt hBwHi
+    unfold rooflineCacheCapacityInconsistent
+    simp [decide_eq_true hGt, decide_eq_true hBwHi]
+
 open LeanPoo.Object.CodeContractSyntax in
 open AgenticAILab.LiveRefutationReceipts in
 bind_code_contract epistemicLoopCodeContract
@@ -983,7 +1080,9 @@ bind_code_contract epistemicLoopCodeContract
     naive_bw_gated_cache_cliff_violates_monotonicity_refuted,
     working_set_gated_roofline_monotone_and_dram_saturation_soundness,
     naive_single_window_tail_discharge_slips_borderline_jitter_refuted,
-    ambiguity_band_two_window_tail_discharge_soundness
+    ambiguity_band_two_window_tail_discharge_soundness,
+    understated_cache_capacity_false_dram_saturation_refuted,
+    calibrated_slc_roofline_monotone_and_cache_headroom_soundness
   ]
 
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings
