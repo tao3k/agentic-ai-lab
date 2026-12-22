@@ -2,39 +2,16 @@
 ;;; SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 ;;; SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 
-;;; Epistemic & Evidence-Driven Graph Loop Engine
-;;; (`modules/graph-engine/epistemic-graph-loop.ss`).
-;;;
-;;; Replaces hardcoded `max-turns` imperative loops with a mathematically
-;;; grounded, domain-agnostic Graph Loop control plane built directly atop:
-;;;   1. `obligation-graph.ss`        — immutable POO obligations/evidence/hypotheses,
-;;;   2. `ascent-reconciler.ss`       — `gerbil-ascent` Datalog fixed-point solver,
-;;;   3. `cyclic-subgraph.ss`         — Tarjan SCC Condensation DAG + oscillation guard,
-;;;   4. `org-temporal-gql-context.ss` — bitemporal `valid-time x knowledge-time`
-;;;                                      causal-cone dirtiness (`cone-dirty?`).
-;;;
-;;; Five-State Scientific Halting & Re-Opening Calculus:
-;;;   1. `'obligation-discharged`         — ASCENT proves all goal obligations
-;;;                                         satisfied by Rank >= `observed-fact`
-;;;                                         endorsed evidence (0 wasted LLM calls).
-;;;   2. `'frontier-quiescent-fixed-point` — ASCENT quiescent OR closed-set frontier
-;;;                                         exhausted (Kleene fixed point).
-;;;   3. `'lyapunov-plateau-verified`     — `plateau-streak >= plateau-window` AND
-;;;                                         remaining causal headroom `<= epsilon`.
-;;;   4. `'cycle-oscillation-detected`    — state digest repeated in `visited-digests`
-;;;      / `'blocked-on-governance`       — Cedar grant / governance unhealthy
-;;;      / `'blocked-on-human`            — defeated / exhausted obligations
-;;;      / `'safety-fuse-tripped`         — runaway DoS circuit-breaker ONLY.
-;;;   5. `reopen-epistemic-graph-loop`    — non-monotonic world change (bitemporal
-;;;                                         `cone-dirty? = #t` or evidence retraction)
-;;;                                         selectively wakes up the SCC at
-;;;                                         `perturbation-epoch + 1` without restart!
-;;;
-;;; Strict Deterministic-First Precedence:
-;;;   When ASCENT reports `ready-deterministic-tasks` non-empty, executes
-;;;   `det-step-fn` with ZERO LLM oracle calls; invokes `synth-step-fn` ONLY when
-;;;   the deterministic frontier is empty and `ready-synthesis-holes` is non-empty.
-;;;
+;;; Epistemic & Evidence-Driven Graph Loop Engine (`modules/graph-engine/epistemic-graph-loop.ss`).
+;;; Built atop `obligation-graph.ss`, `ascent-reconciler.ss`, `cyclic-subgraph.ss`,
+;;; `epistemic-metrics.ss`, `org-temporal-gql-context.ss`, and `org-context-session.ss`.
+;;; Scientific Halting & Re-Opening Calculus:
+;;;   1. `'obligation-discharged` | `'theoretical-ceiling-verified`
+;;;   2. `'frontier-quiescent-fixed-point` | `'lyapunov-plateau-verified` (admissibility-guarded)
+;;;   3. `'cycle-oscillation-detected` (strict non-trivial cycle + bounded stutter tolerance)
+;;;   4. `'blocked-on-governance` | `'blocked-on-human` | `'safety-fuse-tripped`
+;;;   5. `reopen-epistemic-graph-loop` (bitemporal causal-cone selective wake-up)
+;;; Bounded deterministic-first dispatch yields immediately to synthesis oracle on non-improvement.
 ;;; Pure Typed Gerbil Scheme: ZERO SQLite, ZERO disk I/O, ZERO `eval`, ZERO C/FFI.
 
 (import (only-in :clan/poo/object .def .o .ref .slot? object?)
@@ -119,6 +96,7 @@
       plateau-window: (plateau-window 2)
       safety-fuse-cap: (safety-fuse-cap 64)
       max-det-non-improving: (max-det-non-improving 1)
+      max-stutter-steps: (max-stutter-steps 2)
       ceiling-headroom-eps: (ceiling-headroom-eps #f)
       enable-ceiling-halt?: (enable-ceiling-halt? #t))
   (using ((goal-obligation-ids : :list)
@@ -126,6 +104,7 @@
           (plateau-window : :fixnum)
           (safety-fuse-cap : :fixnum)
           (max-det-non-improving : :fixnum)
+          (max-stutter-steps : :fixnum)
           (enable-ceiling-halt? : :boolean))
     (.o (:: @ EpistemicLoopPolicy.)
         (goal-obligation-ids)
@@ -135,6 +114,7 @@
         (plateau-window := (max 1 plateau-window))
         (safety-fuse-cap := (max 1 safety-fuse-cap))
         (max-det-non-improving := (max 1 max-det-non-improving))
+        (max-stutter-steps := (max 1 max-stutter-steps))
         (ceiling-headroom-eps := (if (real? ceiling-headroom-eps)
                                    (exact->inexact ceiling-headroom-eps)
                                    #f))
@@ -148,8 +128,10 @@
       frontier-remaining-count: (frontier-remaining-count 1)
       plateau-streak: (plateau-streak 0)
       det-non-improving-streak: (det-non-improving-streak 0)
+      stutter-streak: (stutter-streak 0)
       visited-digests: (visited-digests '())
       steps-executed: (steps-executed 0)
+      epoch-steps-executed: (epoch-steps-executed #f)
       deterministic-steps: (deterministic-steps 0)
       oracle-steps: (oracle-steps 0)
       perturbation-epoch: (perturbation-epoch 0)
@@ -160,6 +142,7 @@
           (frontier-remaining-count : :fixnum)
           (plateau-streak : :fixnum)
           (det-non-improving-streak : :fixnum)
+          (stutter-streak : :fixnum)
           (visited-digests : :list)
           (steps-executed : :fixnum)
           (deterministic-steps : :fixnum)
@@ -174,8 +157,10 @@
         (frontier-remaining-count)
         (plateau-streak)
         (det-non-improving-streak)
+        (stutter-streak)
         (visited-digests)
         (steps-executed)
+        (epoch-steps-executed := (if (fixnum? epoch-steps-executed) epoch-steps-executed steps-executed))
         (deterministic-steps)
         (oracle-steps)
         (perturbation-epoch)
@@ -277,7 +262,10 @@
            (p-win    (.ref policy 'plateau-window))
            (det-fail (opt-ref state 'det-non-improving-streak 0))
            (max-df   (opt-ref policy 'max-det-non-improving 1))
+           (s-streak (opt-ref state 'stutter-streak 0))
+           (max-st   (opt-ref policy 'max-stutter-steps 2))
            (steps    (.ref state 'steps-executed))
+           (ep-steps (opt-ref state 'epoch-steps-executed steps))
            (fuse     (.ref policy 'safety-fuse-cap))
            (msnap    (opt-ref state 'metric-snapshot #f))
            (ceil-on? (opt-ref policy 'enable-ceiling-halt? #t))
@@ -286,8 +274,6 @@
                           (assess-epistemic-ceilings
                            msnap
                            headroom-eps-override: ceil-eps)))
-           ;; Composable N-Bound Theorem 4b: never let low heuristic headroom
-           ;; mask an unsaturated theoretical bound!
            (all-adm? (or (not ceil-as) (.ref ceil-as 'all-admissible?)))
            (eff-h    (if ceil-as
                        (max h-rem (.ref ceil-as 'max-remaining-headroom))
@@ -297,37 +283,37 @@
         (make-halt-verdict #t 'blocked-on-governance 'governance-or-cedar-revoked frontier sd))
        ((all-goals-discharged? goals disch)
         (make-halt-verdict #t 'obligation-discharged 'all-goal-obligations-verified frontier sd))
-       ((member sd visited)
+       ;; Strict Non-Trivial Cycle (A -> B -> A) halts immediately (Theorem 9a).
+       ((and (pair? visited) (member sd (cdr visited)))
         (make-halt-verdict #t 'cycle-oscillation-detected 'state-digest-cycle-detected frontier sd))
+       ;; Bounded Stutter Tolerance (A -> A): survives transient faults < max-st, halts at >= max-st (Theorem 9b).
+       ((and (pair? visited) (equal? sd (car visited)) (>= s-streak max-st))
+        (make-halt-verdict #t 'cycle-oscillation-detected 'repeated-stutter-no-progress frontier sd))
        ;; Composable N-Bound Theorem 4a & Theorem 7(a): ceiling saturation
        ;; strictly precedes deterministic dispatch!
        ((and ceil-as
-             (>= steps min-b)
+             (>= ep-steps min-b)
              (eq? (.ref ceil-as 'recommended-action) 'halt-theoretical-ceiling))
         (make-halt-verdict #t 'theoretical-ceiling-verified
                            'all-epistemic-bounds-saturated frontier sd))
        ;; Admissibility-Guarded Plateau Halting (Theorem 6):
-       ;; NEVER declare `lyapunov-plateau-verified` on an inadmissible incumbent!
-       ((and (>= steps min-b)
+       ((and (>= ep-steps min-b)
              all-adm?
              (or (and (>= p-streak p-win) (<= eff-h h-eps))
-                 ;; Verified basin saturation: sustained plateau window + 2x window
-                 ;; even when unattained SLA keeps heuristic headroom non-zero.
                  (>= p-streak (* 2 p-win))))
         (make-halt-verdict #t 'lyapunov-plateau-verified 'zero-headroom-lyapunov-plateau frontier sd))
-       ((and (>= steps min-b)
+       ((and (>= ep-steps min-b)
              (not all-adm?)
              (>= p-streak (* 2 p-win)))
         (make-halt-verdict #t 'blocked-on-human 'inadmissible-incumbent-unrecoverable frontier sd))
        ;; Bounded Deterministic-First with Immediate Oracle Handoff (Theorem 7):
-       ;; 0 LLM calls while det tasks improve; yields to synthesis oracle on non-improvement!
-       ((and (pair? det-ts) (< steps fuse) (or (< det-fail max-df) (null? holes)))
+       ((and (pair? det-ts) (< ep-steps fuse) (or (< det-fail max-df) (null? holes)))
         (make-halt-verdict #f 'continue-deterministic 'ready-deterministic-frontier frontier sd))
        ((or (.ref frontier 'quiescent?) (<= f-rem 0))
         (if (pair? blocked)
           (make-halt-verdict #t 'blocked-on-human 'obligations-blocked-or-exhausted frontier sd)
           (make-halt-verdict #t 'frontier-quiescent-fixed-point 'ascent-kleene-fixed-point frontier sd)))
-       ((>= steps fuse)
+       ((>= ep-steps fuse)
         (make-halt-verdict #t 'safety-fuse-tripped 'runaway-safety-fuse-reached frontier sd))
        ((pair? holes)
         (make-halt-verdict #f 'continue-synthesis
@@ -400,8 +386,10 @@
                             frontier-remaining-count: (.ref cur 'frontier-remaining-count)
                             plateau-streak: (.ref cur 'plateau-streak)
                             det-non-improving-streak: (opt-ref cur 'det-non-improving-streak 0)
+                            stutter-streak: (opt-ref cur 'stutter-streak 0)
                             visited-digests: (.ref cur 'visited-digests)
                             steps-executed: (.ref cur 'steps-executed)
+                            epoch-steps-executed: (opt-ref cur 'epoch-steps-executed (.ref cur 'steps-executed))
                             deterministic-steps: (.ref cur 'deterministic-steps)
                             oracle-steps: (.ref cur 'oracle-steps)
                             perturbation-epoch: (.ref cur 'perturbation-epoch)
@@ -440,6 +428,8 @@
                                        (.ref cur 'lyapunov-measure)
                                        (.ref raw-nxt 'lyapunov-measure))
                                       (>= gain g-eps))))
+                   (prev-v   (.ref cur 'visited-digests))
+                   (stutter? (and (pair? prev-v) (equal? sd (car prev-v))))
                    (nxt-st   (make-epistemic-loop-state
                               (.ref raw-nxt 'obligation-graph)
                               payload: (.ref raw-nxt 'payload)
@@ -450,8 +440,10 @@
                               det-non-improving-streak: (if (or impr? (not is-det?))
                                                           0
                                                           (+ (opt-ref cur 'det-non-improving-streak 0) 1))
-                              visited-digests: (cons sd (.ref cur 'visited-digests))
+                              stutter-streak: (if stutter? (+ (opt-ref cur 'stutter-streak 0) 1) 0)
+                              visited-digests: (if stutter? prev-v (cons sd prev-v))
                               steps-executed: (+ (.ref cur 'steps-executed) 1)
+                              epoch-steps-executed: (+ (opt-ref cur 'epoch-steps-executed (.ref cur 'steps-executed)) 1)
                               deterministic-steps: (+ (.ref cur 'deterministic-steps) (if is-det? 1 0))
                               oracle-steps: (+ (.ref cur 'oracle-steps) (if is-det? 0 1))
                               perturbation-epoch: (.ref raw-nxt 'perturbation-epoch)
@@ -515,8 +507,10 @@
                  frontier-remaining-count: new-frontier-count
                  plateau-streak: 0
                  det-non-improving-streak: 0
+                 stutter-streak: 0
                  visited-digests: '()
                  steps-executed: (.ref prev-state 'steps-executed)
+                 epoch-steps-executed: 0
                  deterministic-steps: (.ref prev-state 'deterministic-steps)
                  oracle-steps: (.ref prev-state 'oracle-steps)
                  perturbation-epoch: next-ep

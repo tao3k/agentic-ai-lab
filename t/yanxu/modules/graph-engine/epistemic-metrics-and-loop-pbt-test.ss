@@ -336,4 +336,108 @@
           (check d-col? => #t)
           (check r-col => 'pareto-structural-collapse)
           (check d-reg? => #f))
-        (check (assoc "WITNESS_DIGEST" (.ref sec 'properties)) => '("WITNESS_DIGEST" . "deadbeef"))))))
+        (check (assoc "WITNESS_DIGEST" (.ref sec 'properties)) => '("WITNESS_DIGEST" . "deadbeef"))))
+
+    (test-case "7. Bounded Stutter Tolerance & Strict Non-Trivial Cycle Soundness (Thm 9)"
+      (let* ((pol (make-epistemic-loop-policy
+                   goal-obligation-ids: '("ob-goal")
+                   min-basin-steps: 0 plateau-window: 4
+                   max-stutter-steps: 2
+                   safety-fuse-cap: 12))
+             (g-open (make-obligation-graph "g-stutter"
+                       obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                       evidence: '()
+                       synthesis-holes: (list (make-synthesis-hole "h1" "ob-goal"))
+                       cut: 1))
+             (g-done (make-obligation-graph "g-stutter"
+                       obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                       evidence: (list (make-evidence-fact "ev-goal" '((ok . #t)) cut: 4 endorsed?: #t))
+                       cut: 4))
+             ;; 7a. Single transient stutter (A -> A -> B(done)) MUST survive and converge!
+             (st-rec (make-epistemic-loop-state g-open
+                       payload: 'state-A
+                       lyapunov-measure: '(100.0 . 10)
+                       frontier-remaining-count: 3))
+             (rcpt-rec (run-epistemic-graph-loop!
+                        st-rec pol
+                        state-digest-fn: (lambda (s) (.ref s 'payload))
+                        synth-step-fn: (lambda (s _f)
+                                         (if (= (.ref s 'steps-executed) 0)
+                                           ;; Transient fault: state digest stays 'state-A (1st stutter)
+                                           (make-epistemic-loop-state g-open
+                                             payload: 'state-A
+                                             lyapunov-measure: '(100.0 . 10)
+                                             frontier-remaining-count: 3)
+                                           ;; Recovery on next step -> 'state-B & obligation discharged!
+                                           (make-epistemic-loop-state g-done
+                                             payload: 'state-B
+                                             lyapunov-measure: '(50.0 . 5)
+                                             frontier-remaining-count: 0)))))
+             ;; 7b. Exhausted consecutive stutter (A -> A -> A -> A) MUST halt at max-stutter=2!
+             (rcpt-liv (run-epistemic-graph-loop!
+                        st-rec pol
+                        state-digest-fn: (lambda (s) (.ref s 'payload))
+                        synth-step-fn: (lambda (_s _f)
+                                         (make-epistemic-loop-state g-open
+                                           payload: 'state-A
+                                           lyapunov-measure: '(100.0 . 10)
+                                           frontier-remaining-count: 3))))
+             ;; 7c. True non-trivial cycle (A -> B -> A) MUST halt IMMEDIATELY as state-digest-cycle-detected!
+             (rcpt-cyc (run-epistemic-graph-loop!
+                        st-rec pol
+                        state-digest-fn: (lambda (s) (.ref s 'payload))
+                        synth-step-fn: (lambda (s _f)
+                                         (let ((nxt (if (eq? (.ref s 'payload) 'state-A) 'state-B 'state-A)))
+                                           (make-epistemic-loop-state g-open
+                                             payload: nxt
+                                             lyapunov-measure: '(100.0 . 10)
+                                             frontier-remaining-count: 3))))))
+        (check (.ref rcpt-rec 'halt-decision) => 'obligation-discharged)
+        (check (.ref rcpt-rec 'oracle-steps) => 2)
+        (check (.ref rcpt-liv 'halt-decision) => 'cycle-oscillation-detected)
+        (check (.ref rcpt-liv 'halt-reason) => 'repeated-stutter-no-progress)
+        (check (.ref rcpt-liv 'oracle-steps) => 3)
+        (check (.ref rcpt-cyc 'halt-decision) => 'cycle-oscillation-detected)
+        (check (.ref rcpt-cyc 'halt-reason) => 'state-digest-cycle-detected)
+        (check (.ref rcpt-cyc 'oracle-steps) => 2)))
+
+    (test-case "8. Epoch-Scoped Safety Fuse & Basin Reset on Reopen (Thm 10 — Fixes Live S7 Reopen DOA)"
+      (let* ((pol (make-epistemic-loop-policy
+                   goal-obligation-ids: '("ob-goal")
+                   min-basin-steps: 1 plateau-window: 2
+                   safety-fuse-cap: 4))
+             (g-open (make-obligation-graph "g-reopen-fuse"
+                       obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                       evidence: '()
+                       synthesis-holes: (list (make-synthesis-hole "h1" "ob-goal"))
+                       cut: 10))
+             (g-done (make-obligation-graph "g-reopen-fuse"
+                       obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                       evidence: (list (make-evidence-fact "ev-goal" '((ok . #t)) cut: 11 endorsed?: #t))
+                       cut: 11))
+             ;; Prior Epoch 0 ran 10 cumulative steps (> safety-fuse-cap=4)!
+             (prev-st (make-epistemic-loop-state g-open
+                        payload: 'ep0
+                        steps-executed: 10
+                        oracle-steps: 5
+                        deterministic-steps: 5)))
+        (let-values (((reop? st1 _cone)
+                      (reopen-epistemic-graph-loop
+                       prev-st "cone-s7" '("subj-1") 100 100 110 110 '()
+                       retracted-evidence-ids: '("ev-goal")
+                       new-graph: g-open new-frontier-count: 3)))
+          (check reop? => #t)
+          (check (.ref st1 'steps-executed) => 10)
+          (check (.ref st1 'epoch-steps-executed) => 0)
+          ;; Must NOT trip DOA safety-fuse-tripped at 0 epoch steps!
+          (let ((rcpt (run-epistemic-graph-loop!
+                       st1 pol
+                       state-digest-fn: (lambda (s) (.ref s 'payload))
+                       synth-step-fn: (lambda (_s _f)
+                                        (make-epistemic-loop-state g-done
+                                          payload: 'ep1-done
+                                          lyapunov-measure: '(40.0 . 10)
+                                          frontier-remaining-count: 0)))))
+            (check (.ref rcpt 'halt-decision) => 'obligation-discharged)
+            (check (.ref rcpt 'total-steps) => 11)
+            (check (.ref (.ref rcpt 'final-state) 'epoch-steps-executed) => 1)))))))

@@ -392,6 +392,169 @@ theorem open_n_bound_extension_monotone_soundness
     exact ⟨fun b hM => hSat b (List.mem_append.mpr (Or.inl hM)),
            fun b hM => hSat b (List.mem_append.mpr (Or.inr hM))⟩
 
+-- =========================================================================
+-- Attack 5 & Theorem 9: Bounded Stutter Tolerance & Strict Non-Trivial Cycle
+-- Soundness (Refutes BOTH false-cycle brittleness on single transient oracle
+-- faults AND infinite stutter livelock when self-loops are blindly ignored!)
+-- =========================================================================
+
+inductive CycleCheckOutcome where
+  | continueSearch
+  | haltNonTrivialCycle
+  | haltRepeatedStutter
+  deriving DecidableEq, Repr
+
+structure CycleGuardState where
+  inPriorVisited : Bool
+  sameAsLast     : Bool
+  stutterStreak  : Nat
+  maxStutter     : Nat
+  deriving DecidableEq, Repr
+
+/-- Naive immediate-member cycle check (`(member sd visited)`): conflates a
+    single transient stutter (`A -> A`, `stutterStreak = 0 < maxStutter`) with
+    a genuine oscillation cycle (`A -> B -> A`), aborting on 1 oracle glitch! -/
+def naiveImmediateCycleCheck (st : CycleGuardState) : CycleCheckOutcome :=
+  if st.inPriorVisited || st.sameAsLast then .haltNonTrivialCycle
+  else .continueSearch
+
+/-- Naive ignore-stutter check (`(member sd (cdr visited))`): survives single
+    glitches, but admits infinite stutter livelock (`A -> A -> A -> ...`)! -/
+def naiveIgnoreStutterCheck (st : CycleGuardState) : CycleCheckOutcome :=
+  if st.inPriorVisited then .haltNonTrivialCycle
+  else .continueSearch
+
+/-- Bounded Stutter Tolerance + Strict Non-Trivial Cycle Guard (`epistemic-graph-loop.ss`):
+    - Any return to a strictly earlier distinct state (`inPriorVisited = true`)
+      halts IMMEDIATELY as `.haltNonTrivialCycle`,
+    - A transient self-loop (`sameAsLast = true`, `stutterStreak < maxStutter`)
+      continues cleanly to recover from single oracle/transport faults,
+    - Exhausted consecutive stutter (`sameAsLast = true`, `stutterStreak >= maxStutter`)
+      halts cleanly as `.haltRepeatedStutter` (zero livelock!). -/
+def boundedStutterCycleCheck (st : CycleGuardState) : CycleCheckOutcome :=
+  if st.inPriorVisited then .haltNonTrivialCycle
+  else if st.sameAsLast && decide (st.stutterStreak ≥ st.maxStutter) then .haltRepeatedStutter
+  else .continueSearch
+
+def transientStutterWitness : CycleGuardState :=
+  { inPriorVisited := false, sameAsLast := true, stutterStreak := 0, maxStutter := 2 }
+
+def stutterLivelockWitness : CycleGuardState :=
+  { inPriorVisited := false, sameAsLast := true, stutterStreak := 2, maxStutter := 2 }
+
+/-- Attack 5a (Constructive Kernel Refutation via `refuteOptimization_disproves`):
+    Disproves naive `(member sd visited)` cycle checks by exhibiting the exact
+    live S4 single transient stutter witness (`stutterStreak=0 < maxStutter=2`). -/
+theorem naive_stutter_as_cycle_aborts_on_single_transient_fault_refuted :
+    ¬ (∀ st : CycleGuardState,
+      (boundedStutterCycleCheck st == naiveImmediateCycleCheck st) = true) :=
+  LeanPoo.Verification.refuteOptimization_disproves
+    [transientStutterWitness]
+    boundedStutterCycleCheck
+    naiveImmediateCycleCheck
+    (fun _ a b => a == b)
+    transientStutterWitness rfl
+
+/-- Attack 5b (Constructive Kernel Refutation via `refuteOptimization_disproves`):
+    Disproves naive ignore-stutter checks by exhibiting an exhausted stutter
+    livelock witness (`stutterStreak=2 >= maxStutter=2`) where ignoring self-loops
+    never halts while bounded stutter halts cleanly with `.haltRepeatedStutter`. -/
+theorem naive_ignore_stutter_admits_livelock_refuted :
+    ¬ (∀ st : CycleGuardState,
+      (boundedStutterCycleCheck st == naiveIgnoreStutterCheck st) = true) :=
+  LeanPoo.Verification.refuteOptimization_disproves
+    [stutterLivelockWitness]
+    boundedStutterCycleCheck
+    naiveIgnoreStutterCheck
+    (fun _ a b => a == b)
+    stutterLivelockWitness rfl
+
+/-- Theorem 9: Bounded Stutter Tolerance & Strict Non-Trivial Cycle Soundness.
+    Simultaneously guarantees:
+      (a) Every true non-trivial cycle (`A -> B -> A`, `inPriorVisited = true`)
+          halts immediately as `.haltNonTrivialCycle`,
+      (b) Every bounded transient stutter (`stutterStreak < maxStutter`, not prior)
+          continues cleanly (survives single transient oracle faults!),
+      (c) Every exhausted stutter streak (`stutterStreak >= maxStutter`, `sameAsLast`)
+          halts cleanly as `.haltRepeatedStutter` (zero stutter livelock!). -/
+theorem bounded_stutter_and_strict_cycle_soundness
+    (st : CycleGuardState) :
+    (st.inPriorVisited = true →
+      boundedStutterCycleCheck st = .haltNonTrivialCycle) ∧
+    (st.inPriorVisited = false → st.sameAsLast = true → st.stutterStreak < st.maxStutter →
+      boundedStutterCycleCheck st = .continueSearch) ∧
+    (st.inPriorVisited = false → st.sameAsLast = true → st.stutterStreak ≥ st.maxStutter →
+      boundedStutterCycleCheck st = .haltRepeatedStutter) := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro hPrior
+    unfold boundedStutterCycleCheck
+    simp [hPrior]
+  · intro hNoPrior hSame hLt
+    unfold boundedStutterCycleCheck
+    have hDec : decide (st.stutterStreak ≥ st.maxStutter) = false := decide_eq_false (by omega)
+    simp [hNoPrior, hSame, hDec]
+  · intro hNoPrior hSame hGe
+    unfold boundedStutterCycleCheck
+    have hDec : decide (st.stutterStreak ≥ st.maxStutter) = true := decide_eq_true hGe
+    simp [hNoPrior, hSame, hDec]
+
+-- =========================================================================
+-- Attack 6 & Theorem 10: Epoch-Scoped Safety Fuse & Basin Exploration on
+-- Bitemporal / Circuit-Breaker Reopen (Refutes Live S7 DOA `safety-fuse-tripped`!)
+-- =========================================================================
+
+structure ReopenBudgetState where
+  cumulativeSteps : Nat
+  epochSteps      : Nat
+  safetyFuseCap   : Nat
+  deriving DecidableEq, Repr
+
+/-- Naive cumulative safety-fuse guard (old `epistemic-graph-loop.ss`): compares
+    lifetime `cumulativeSteps` against `safetyFuseCap`, killing a reopened epoch
+    at `epochSteps = 0` (`safety-fuse-tripped` DOA) whenever prior epochs used `>= fuse`! -/
+def naiveCumulativeFuseTrips (st : ReopenBudgetState) : Bool :=
+  decide (st.cumulativeSteps ≥ st.safetyFuseCap)
+
+/-- Epoch-scoped safety-fuse guard: compares `epochSteps` (reset to `0` by
+    `reopen-epistemic-graph-loop`) against `safetyFuseCap`. -/
+def epochScopedFuseTrips (st : ReopenBudgetState) : Bool :=
+  decide (st.epochSteps ≥ st.safetyFuseCap)
+
+/-- Exact live S7 witness: Epoch 0 (S1) completed in 10 steps (`cumulativeSteps=10`),
+    S7 reopened Epoch 1 (`epochSteps=0`) with `safetyFuseCap=8`! -/
+def s7ReopenDoaWitness : ReopenBudgetState :=
+  { cumulativeSteps := 10, epochSteps := 0, safetyFuseCap := 8 }
+
+/-- Attack 6 (Constructive Kernel Refutation via `refuteOptimization_disproves`):
+    Disproves naive cumulative safety-fuse checks using the exact live S7 reopen witness. -/
+theorem naive_cumulative_step_fuse_kills_reopened_epoch_refuted :
+    ¬ (∀ st : ReopenBudgetState,
+      (epochScopedFuseTrips st == naiveCumulativeFuseTrips st) = true) :=
+  LeanPoo.Verification.refuteOptimization_disproves
+    [s7ReopenDoaWitness]
+    epochScopedFuseTrips
+    naiveCumulativeFuseTrips
+    (fun _ a b => a == b)
+    s7ReopenDoaWitness rfl
+
+/-- Theorem 10: Epoch-Scoped Safety Fuse Reopen Soundness.
+    For any positive `safetyFuseCap > 0`:
+      (a) A freshly reopened epoch (`epochSteps = 0`) NEVER trips the safety fuse
+          regardless of how many lifetime `cumulativeSteps` prior epochs executed,
+      (b) Any runaway reopened epoch (`epochSteps ≥ safetyFuseCap`) STILL trips the
+          safety fuse fail-closed! -/
+theorem epoch_scoped_fuse_and_basin_reopen_soundness
+    (st : ReopenBudgetState) :
+    (st.epochSteps = 0 → st.safetyFuseCap > 0 → epochScopedFuseTrips st = false) ∧
+    (st.epochSteps ≥ st.safetyFuseCap → epochScopedFuseTrips st = true) := by
+  refine ⟨?_, ?_⟩
+  · intro hZero hPos
+    unfold epochScopedFuseTrips
+    exact decide_eq_false (by omega)
+  · intro hGe
+    unfold epochScopedFuseTrips
+    exact decide_eq_true hGe
+
 open LeanPoo.Object.CodeContractSyntax in
 open AgenticAILab.LiveRefutationReceipts in
 bind_code_contract epistemicLoopCodeContract
@@ -408,7 +571,12 @@ bind_code_contract epistemicLoopCodeContract
     naive_unbounded_det_first_starves_oracle_refuted,
     bounded_det_first_handoff_starvation_free_and_zero_oracle_when_improving,
     three_bound_controller_admits_fourth_bound_overflow_refuted,
-    open_n_bound_extension_monotone_soundness
+    open_n_bound_extension_monotone_soundness,
+    naive_stutter_as_cycle_aborts_on_single_transient_fault_refuted,
+    naive_ignore_stutter_admits_livelock_refuted,
+    bounded_stutter_and_strict_cycle_soundness,
+    naive_cumulative_step_fuse_kills_reopened_epoch_refuted,
+    epoch_scoped_fuse_and_basin_reopen_soundness
   ]
 
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings
