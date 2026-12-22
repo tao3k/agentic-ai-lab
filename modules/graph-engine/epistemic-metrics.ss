@@ -34,6 +34,7 @@
         RooflineBound.
         ShannonChannelBound.
         TailStabilityBound.
+        ResourceEnvelopeBound.
         CeilingAssessment.
         EpistemicMetricSnapshot.
         epistemic-bound?
@@ -43,6 +44,7 @@
         make-roofline-bound
         make-shannon-channel-bound
         make-tail-stability-bound
+        make-resource-envelope-bound
         assess-epistemic-ceilings
         evaluate-n-bound-circuit-breaker
         epistemic-snapshot-dominates?
@@ -73,6 +75,9 @@
 
 (.def (TailStabilityBound. self [EpistemicBound.])
   bound-kind: 'tail-stability)
+
+(.def (ResourceEnvelopeBound. self [EpistemicBound.])
+  bound-kind: 'resource-envelope)
 
 (.def CeilingAssessment.
   kind: 'agentic-ai-lab.graph-engine.ceiling-assessment.v1
@@ -298,6 +303,53 @@
                           (cons 'max-jitter-ratio m-jr)
                           (cons 'target-jitter-ratio t-jr))))))
 
+;;; Built-in POO bound #4: On-Chip Memory / Working-Set & Pipeline Resource
+;;; Envelope Bound (`EpistemicGraphLoopAndCeilings.lean` Theorem 8 &
+;;; `EfficiencyCeilingHaltingSafety.lean` Theorem 13).
+;;; Proves open N>=4 bound composition with zero changes to `assess-epistemic-ceilings`!
+(def (make-resource-envelope-bound
+      working-set-bytes: (working-set-bytes 0)
+      max-working-set-bytes: (max-working-set-bytes 67108864)
+      target-working-set-bytes: (target-working-set-bytes 8388608)
+      pipe-bubble-pct: (pipe-bubble-pct 0.0)
+      max-pipe-bubble-pct: (max-pipe-bubble-pct 25.0)
+      target-pipe-bubble-pct: (target-pipe-bubble-pct 5.0)
+      headroom-eps: (headroom-eps 0.10))
+  (let* ((ws      (max 0.0 (exact->inexact working-set-bytes)))
+         (t-ws    (max 1.0 (exact->inexact target-working-set-bytes)))
+         (m-ws    (max (+ t-ws 1.0) (exact->inexact max-working-set-bytes)))
+         (bub     (max 0.0 (exact->inexact pipe-bubble-pct)))
+         (t-bub   (max 0.0 (exact->inexact target-pipe-bubble-pct)))
+         (m-bub   (max (+ t-bub 1e-3) (exact->inexact max-pipe-bubble-pct)))
+         (adm?    (and (finite? ws) (finite? bub) (<= ws m-ws) (<= bub m-bub)))
+         (ws-hr   (if (<= ws m-ws)
+                    (%em-clamp01 (/ (max 0.0 (- ws t-ws)) (max 1.0 (- m-ws t-ws))))
+                    1.0))
+         (bub-hr  (if (<= bub m-bub)
+                    (%em-clamp01 (/ (max 0.0 (- bub t-bub)) (max 1e-6 (- m-bub t-bub))))
+                    1.0))
+         (hr      (if adm? (max ws-hr bub-hr) 1.0))
+         (util    (* 100.0 (- 1.0 hr)))
+         (eps     (%em-clamp01 headroom-eps))
+         (sat?    (and adm? (<= hr eps))))
+    (.o (:: @ ResourceEnvelopeBound.)
+        (bound-id := 'resource-envelope)
+        (admissible? := adm?)
+        (utilization-pct := util)
+        (headroom := hr)
+        (headroom-eps := eps)
+        (saturated? := sat?)
+        (recommended-action := (if adm? 'compact-resource-envelope 'reject-resource-envelope-overflow))
+        (working-set-bytes := ws)
+        (max-working-set-bytes := m-ws)
+        (pipe-bubble-pct := bub)
+        (max-pipe-bubble-pct := m-bub)
+        (metrics := (list (cons 'working-set-bytes ws)
+                          (cons 'max-working-set-bytes m-ws)
+                          (cons 'pipe-bubble-pct bub)
+                          (cons 'max-pipe-bubble-pct m-bub)
+                          (cons 'resource-envelope-pct util))))))
+
 ;;; Open N-Bound Ceiling Assessor (`EfficiencyCeilingHaltingSafety.lean` Thms 4 & 5):
 ;;; Composes ANY list of N `EpistemicBound.` objects (Roofline, Shannon, Energy,
 ;;; Queueing, etc.) uniformly!
@@ -380,6 +432,7 @@
                      (case bind-id
                        ((shannon-channel) 'runtime-rate-distortion-breach)
                        ((tail-stability)  'runtime-tail-jitter-breach)
+                       ((resource-envelope) 'runtime-resource-envelope-breach)
                        ((hierarchical-roofline) 'runtime-roofline-regression)
                        (else 'runtime-bound-inadmissible)))))
     (values (not all-adm?) reason bind-id assess)))

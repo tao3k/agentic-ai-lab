@@ -118,12 +118,14 @@
       min-basin-steps: (min-basin-steps 0)
       plateau-window: (plateau-window 2)
       safety-fuse-cap: (safety-fuse-cap 64)
+      max-det-non-improving: (max-det-non-improving 1)
       ceiling-headroom-eps: (ceiling-headroom-eps #f)
       enable-ceiling-halt?: (enable-ceiling-halt? #t))
   (using ((goal-obligation-ids : :list)
           (min-basin-steps : :fixnum)
           (plateau-window : :fixnum)
           (safety-fuse-cap : :fixnum)
+          (max-det-non-improving : :fixnum)
           (enable-ceiling-halt? : :boolean))
     (.o (:: @ EpistemicLoopPolicy.)
         (goal-obligation-ids)
@@ -132,6 +134,7 @@
         (min-basin-steps := (max 0 min-basin-steps))
         (plateau-window := (max 1 plateau-window))
         (safety-fuse-cap := (max 1 safety-fuse-cap))
+        (max-det-non-improving := (max 1 max-det-non-improving))
         (ceiling-headroom-eps := (if (real? ceiling-headroom-eps)
                                    (exact->inexact ceiling-headroom-eps)
                                    #f))
@@ -144,6 +147,7 @@
       max-remaining-headroom: (max-remaining-headroom 1.0)
       frontier-remaining-count: (frontier-remaining-count 1)
       plateau-streak: (plateau-streak 0)
+      det-non-improving-streak: (det-non-improving-streak 0)
       visited-digests: (visited-digests '())
       steps-executed: (steps-executed 0)
       deterministic-steps: (deterministic-steps 0)
@@ -155,6 +159,7 @@
   (using ((obligation-graph :~ obligation-graph?)
           (frontier-remaining-count : :fixnum)
           (plateau-streak : :fixnum)
+          (det-non-improving-streak : :fixnum)
           (visited-digests : :list)
           (steps-executed : :fixnum)
           (deterministic-steps : :fixnum)
@@ -168,6 +173,7 @@
         (max-remaining-headroom := (exact->inexact max-remaining-headroom))
         (frontier-remaining-count)
         (plateau-streak)
+        (det-non-improving-streak)
         (visited-digests)
         (steps-executed)
         (deterministic-steps)
@@ -261,13 +267,16 @@
            (disch    (.ref frontier 'discharged-obligations))
            (blocked  (.ref frontier 'blocked-on-human-obligations))
            (det-ts   (.ref frontier 'ready-deterministic-tasks))
-           (holes    (.ref frontier 'ready-synthesis-holes))
+           (holes    (let ((rh (.ref frontier 'ready-synthesis-holes)))
+                       (if (pair? rh) rh (opt-ref graph 'synthesis-holes '()))))
            (f-rem    (.ref state 'frontier-remaining-count))
            (h-rem    (.ref state 'max-remaining-headroom))
            (h-eps    (.ref policy 'headroom-epsilon))
            (min-b    (opt-ref policy 'min-basin-steps 0))
            (p-streak (.ref state 'plateau-streak))
            (p-win    (.ref policy 'plateau-window))
+           (det-fail (opt-ref state 'det-non-improving-streak 0))
+           (max-df   (opt-ref policy 'max-det-non-improving 1))
            (steps    (.ref state 'steps-executed))
            (fuse     (.ref policy 'safety-fuse-cap))
            (msnap    (opt-ref state 'metric-snapshot #f))
@@ -290,10 +299,8 @@
         (make-halt-verdict #t 'obligation-discharged 'all-goal-obligations-verified frontier sd))
        ((member sd visited)
         (make-halt-verdict #t 'cycle-oscillation-detected 'state-digest-cycle-detected frontier sd))
-       ((and (pair? det-ts) (< steps fuse))
-        ;; Strict Deterministic-First Precedence: 0 LLM calls while det tasks ready!
-        (make-halt-verdict #f 'continue-deterministic 'ready-deterministic-frontier frontier sd))
-       ;; Composable N-Bound Theorem 4a: ALL registered theoretical bounds saturated!
+       ;; Composable N-Bound Theorem 4a & Theorem 7(a): ceiling saturation
+       ;; strictly precedes deterministic dispatch!
        ((and ceil-as
              (>= steps min-b)
              (eq? (.ref ceil-as 'recommended-action) 'halt-theoretical-ceiling))
@@ -312,6 +319,10 @@
              (not all-adm?)
              (>= p-streak (* 2 p-win)))
         (make-halt-verdict #t 'blocked-on-human 'inadmissible-incumbent-unrecoverable frontier sd))
+       ;; Bounded Deterministic-First with Immediate Oracle Handoff (Theorem 7):
+       ;; 0 LLM calls while det tasks improve; yields to synthesis oracle on non-improvement!
+       ((and (pair? det-ts) (< steps fuse) (or (< det-fail max-df) (null? holes)))
+        (make-halt-verdict #f 'continue-deterministic 'ready-deterministic-frontier frontier sd))
        ((or (.ref frontier 'quiescent?) (<= f-rem 0))
         (if (pair? blocked)
           (make-halt-verdict #t 'blocked-on-human 'obligations-blocked-or-exhausted frontier sd)
@@ -319,7 +330,11 @@
        ((>= steps fuse)
         (make-halt-verdict #t 'safety-fuse-tripped 'runaway-safety-fuse-reached frontier sd))
        ((pair? holes)
-        (make-halt-verdict #f 'continue-synthesis 'open-synthesis-hole-requires-oracle frontier sd))
+        (make-halt-verdict #f 'continue-synthesis
+                           (if (pair? det-ts)
+                             'deterministic-non-improving-handoff-to-oracle
+                             'open-synthesis-hole-requires-oracle)
+                           frontier sd))
        (else
         (make-halt-verdict #t 'frontier-quiescent-fixed-point 'no-actionable-frontier frontier sd))))))
 
@@ -384,6 +399,7 @@
                             max-remaining-headroom: (.ref cur 'max-remaining-headroom)
                             frontier-remaining-count: (.ref cur 'frontier-remaining-count)
                             plateau-streak: (.ref cur 'plateau-streak)
+                            det-non-improving-streak: (opt-ref cur 'det-non-improving-streak 0)
                             visited-digests: (.ref cur 'visited-digests)
                             steps-executed: (.ref cur 'steps-executed)
                             deterministic-steps: (.ref cur 'deterministic-steps)
@@ -431,6 +447,9 @@
                               max-remaining-headroom: (.ref raw-nxt 'max-remaining-headroom)
                               frontier-remaining-count: (.ref raw-nxt 'frontier-remaining-count)
                               plateau-streak: (if impr? 0 (+ (.ref cur 'plateau-streak) 1))
+                              det-non-improving-streak: (if (or impr? (not is-det?))
+                                                          0
+                                                          (+ (opt-ref cur 'det-non-improving-streak 0) 1))
                               visited-digests: (cons sd (.ref cur 'visited-digests))
                               steps-executed: (+ (.ref cur 'steps-executed) 1)
                               deterministic-steps: (+ (.ref cur 'deterministic-steps) (if is-det? 1 0))
@@ -495,6 +514,7 @@
                  max-remaining-headroom: new-headroom
                  frontier-remaining-count: new-frontier-count
                  plateau-streak: 0
+                 det-non-improving-streak: 0
                  visited-digests: '()
                  steps-executed: (.ref prev-state 'steps-executed)
                  deterministic-steps: (.ref prev-state 'deterministic-steps)

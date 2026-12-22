@@ -143,6 +143,7 @@
   (make-roofline-bound)
   (make-shannon-channel-bound)
   (make-tail-stability-bound)
+  (make-resource-envelope-bound)
   (assess-epistemic-ceilings)
   (evaluate-n-bound-circuit-breaker)
   (epistemic-snapshot-dominates?)
@@ -169,6 +170,7 @@
                  roofline: make-roofline-bound
                  shannon: make-shannon-channel-bound
                  tail-stability: make-tail-stability-bound
+                 resource-envelope: make-resource-envelope-bound
                  assess: assess-epistemic-ceilings
                  circuit-breaker: evaluate-n-bound-circuit-breaker))
   (metrics := (.o snapshot: make-epistemic-metric-snapshot

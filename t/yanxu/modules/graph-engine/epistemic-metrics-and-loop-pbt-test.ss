@@ -233,4 +233,107 @@
                (ver (evaluate-epistemic-loop-halt st pol)))
           (check (.ref ver 'should-halt?) => #t)
           (check (.ref ver 'decision) => 'blocked-on-human)
-          (check (.ref ver 'reason) => 'inadmissible-incumbent-unrecoverable))))))
+          (check (.ref ver 'reason) => 'inadmissible-incumbent-unrecoverable))))
+
+    (test-case "6. Bounded Deterministic-First Oracle Handoff (Thm 7) & 4th ResourceEnvelopeBound Veto (Thm 8)"
+      (let* ((pol (make-epistemic-loop-policy
+                   goal-obligation-ids: '("ob-goal")
+                   min-basin-steps: 0 plateau-window: 2
+                   max-det-non-improving: 1
+                   enable-ceiling-halt?: #t))
+             (g   (make-obligation-graph "g-bounded-det"
+                   obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                   evidence: '()
+                   det-tasks: (list (make-deterministic-task-node
+                                     "det-1" "ob-goal" "ev-goal" 'attr-composite '((k . 1))))
+                   synthesis-holes: (list (make-synthesis-hole "h-oracle" "ob-goal"))
+                   cut: 1))
+             (st0 (make-epistemic-loop-state g
+                   lyapunov-measure: '(100.0 . 100)
+                   frontier-remaining-count: 4
+                   det-non-improving-streak: 0))
+             (v0  (evaluate-epistemic-loop-halt st0 pol))
+             (st1 (make-epistemic-loop-state g
+                   lyapunov-measure: '(100.0 . 100)
+                   frontier-remaining-count: 4
+                   det-non-improving-streak: 1))
+             (v1  (evaluate-epistemic-loop-halt st1 pol)))
+        (check (.ref v0 'decision) => 'continue-deterministic)
+        (check (.ref v1 'decision) => 'continue-synthesis)
+        (check (.ref v1 'reason) => 'deterministic-non-improving-handoff-to-oracle)
+        (let* ((rcpt (run-epistemic-graph-loop!
+                      st0 pol
+                      det-step-fn: (lambda (s _f)
+                                     (make-epistemic-loop-state
+                                      (make-obligation-graph "g-bounded-det"
+                                        obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                                        evidence: '()
+                                        det-tasks: (list (make-deterministic-task-node
+                                                          "det-2" "ob-goal" "ev-goal" 'attr-composite '((k . 2))))
+                                        synthesis-holes: (list (make-synthesis-hole "h-oracle" "ob-goal"))
+                                        cut: 2)
+                                      lyapunov-measure: '(100.0 . 100)
+                                      frontier-remaining-count: 3))
+                      synth-step-fn: (lambda (s _f)
+                                       (make-epistemic-loop-state
+                                        (make-obligation-graph "g-bounded-det"
+                                          obligations: (list (make-obligation "ob-goal" required-evidence-ids: '("ev-goal")))
+                                          evidence: (list (make-evidence-fact "ev-goal" '((ok . #t)) cut: 3 endorsed?: #t))
+                                          cut: 3)
+                                        lyapunov-measure: '(40.0 . 50)
+                                        frontier-remaining-count: 0)))))
+          (check (.ref rcpt 'halt-decision) => 'obligation-discharged)
+          (check (.ref rcpt 'deterministic-steps) => 1)
+          (check (.ref rcpt 'oracle-steps) => 1)))
+      (let* ((b4-bad  (make-resource-envelope-bound
+                       working-set-bytes: 134217728
+                       max-working-set-bytes: 67108864
+                       pipe-bubble-pct: 4.0))
+             (b4-ok   (make-resource-envelope-bound
+                       working-set-bytes: 8388608
+                       max-working-set-bytes: 67108864
+                       target-working-set-bytes: 8388608
+                       pipe-bubble-pct: 4.0))
+             (snap4-bad (make-epistemic-metric-snapshot
+                         p50-us: 100.0 p99-us: 105.0
+                         achieved-gb-s: 146.0 peak-dram-bw-gb-s: 150.0
+                         memory-bytes: 16777216 logical-unfused-bytes: 16777216
+                         entropy-floor-bytes: 16777216
+                         max-abs-err: 0.0 distortion-budget: 1.0e-3
+                         extra-bounds: (list b4-bad)))
+             (snap4-ok  (make-epistemic-metric-snapshot
+                         p50-us: 100.0 p99-us: 105.0
+                         achieved-gb-s: 146.0 peak-dram-bw-gb-s: 150.0
+                         memory-bytes: 16777216 logical-unfused-bytes: 16777216
+                         entropy-floor-bytes: 16777216
+                         max-abs-err: 0.0 distortion-budget: 1.0e-3
+                         extra-bounds: (list b4-ok))))
+        (check (length (.ref snap4-bad 'bounds)) => 4)
+        (check (.ref snap4-bad 'all-bounds-admissible?) => #f)
+        (check (.ref snap4-bad 'binding-bound-id) => 'resource-envelope)
+        (check (.ref snap4-bad 'recommended-action) => 'reject-inadmissible)
+        (let-values (((tripped? reason bind-id _a) (evaluate-n-bound-circuit-breaker snap4-bad)))
+          (check tripped? => #t)
+          (check reason => 'runtime-resource-envelope-breach)
+          (check bind-id => 'resource-envelope))
+        (check (length (.ref snap4-ok 'bounds)) => 4)
+        (check (.ref snap4-ok 'all-bounds-admissible?) => #t)
+        (check (.ref snap4-ok 'recommended-action) => 'halt-theoretical-ceiling))
+      ;; 6c. Mutation-hardening witnesses:
+      ;;     (1) `make-epistemic-bound` `saturated?` polarity (`<= hr eps`),
+      ;;     (2) `epistemic-snapshot-dominates?` `pareto-structural-collapse` launch guard (`<= c-lch i-lch`),
+      ;;     (3) `make-stratum-org-section-spec` `witness-digest` projection (`WITNESS_DIGEST`).
+      (let* ((b-sat   (make-epistemic-bound 'b-sat utilization-pct: 95.0 headroom-eps: 0.10))
+             (b-unsat (make-epistemic-bound 'b-unsat utilization-pct: 50.0 headroom-eps: 0.10))
+             (s-base  (make-epistemic-metric-snapshot p50-us: 100.0 p99-us: 105.0 memory-bytes: 32000000 launch-count: 2))
+             (s-col   (make-epistemic-metric-snapshot p50-us: 100.0 p99-us: 105.0 memory-bytes: 16000000 launch-count: 1))
+             (s-lreg  (make-epistemic-metric-snapshot p50-us: 100.0 p99-us: 105.0 memory-bytes: 16000000 launch-count: 4))
+             (sec     (make-stratum-org-section-spec 1 "S0" "SEC:0" stratum: 0 witness-digest: "deadbeef" body: "ok")))
+        (check (.ref b-sat 'saturated?) => #t)
+        (check (.ref b-unsat 'saturated?) => #f)
+        (let-values (((d-col? r-col) (epistemic-snapshot-dominates? s-col s-base))
+                     ((d-reg? _rreg) (epistemic-snapshot-dominates? s-lreg s-base)))
+          (check d-col? => #t)
+          (check r-col => 'pareto-structural-collapse)
+          (check d-reg? => #f))
+        (check (assoc "WITNESS_DIGEST" (.ref sec 'properties)) => '("WITNESS_DIGEST" . "deadbeef"))))))
