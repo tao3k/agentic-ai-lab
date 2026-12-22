@@ -506,4 +506,126 @@ theorem boundary_cut_plateau_preserving_update_sound_and_terminating :
   · intro s
     exact ⟨Nat.lt_succ_self s.epSteps, fun _ => Nat.lt_succ_self s.detConsecutive⟩
 
+/-!
+## 18. Unified Multi-Metric Ambiguity-Band Two-Window SLA Discharge
+    (Attack 18 & Theorem 22)
+
+Tail-jitter-only two-window confirmation skips Window 2 whenever `jr1 <= ambigFloor`
+even if `speedup1`, `sigma1`, or `hierRoof1` barely cleared its target within a
+transient GPU lull (`[target, target * (1 + delta))`), admitting false apex discharge
+when steady-state Window 2 violates the throughput or super-roofline SLA. Extending
+ambiguity-band confirmation across all active apex SLAs eliminates borderline false
+discharges while preserving zero second-window overhead on clear-margin schedules.
+-/
+
+structure MultiMetricConfirmSample where
+  w1JitterMilli      : Nat -- Window 1 p99/p50 jitter in milli-ratio (e.g. 1200 = 1.20x)
+  w2JitterMilli      : Nat -- Window 2 p99/p50 jitter in milli-ratio
+  maxJitterMilli     : Nat -- Upper SLA limit (0 = disabled, e.g. 1500 = 1.50x)
+  w1SpeedupMilli     : Nat -- Window 1 speedup in milli-x (e.g. 7050 = 7.05x)
+  w2SpeedupMilli     : Nat -- Window 2 speedup in milli-x
+  targetSpeedupMilli : Nat -- Lower SLA target (0 = disabled, e.g. 7000 = 7.00x)
+  w1SigmaMilli       : Nat -- Window 1 super-roofline mult in milli-x
+  w2SigmaMilli       : Nat -- Window 2 super-roofline mult in milli-x
+  targetSigmaMilli   : Nat -- Lower SLA target (0 = disabled, e.g. 5500 = 5.50x)
+  w1RoofMilli        : Nat -- Window 1 hierarchical roofline pct in milli-pct (e.g. 85000 = 85%)
+  w2RoofMilli        : Nat -- Window 2 hierarchical roofline pct in milli-pct
+  targetRoofMilli    : Nat -- Lower SLA target (0 = disabled)
+  slaMarginMilli     : Nat -- Relative ambiguity band width (e.g. 80 = +8%)
+  deriving DecidableEq, Repr
+
+def tailJitterAmbiguityFloorMilli (maxJr : Nat) : Nat :=
+  if maxJr ≤ 1000 then 1000 else 1000 + (650 * (maxJr - 1000)) / 1000
+
+def tailJitterInAmbiguityMilli (jr maxJr : Nat) : Bool :=
+  decide (maxJr > 0) && decide (jr ≤ maxJr) && decide (jr > tailJitterAmbiguityFloorMilli maxJr)
+
+def slaLowerBoundInAmbiguityMilli (val tgt marginMilli : Nat) : Bool :=
+  decide (tgt > 0) && decide (val ≥ tgt) && decide (val * 1000 < tgt * (1000 + marginMilli))
+
+def window1AllSlasMet (s : MultiMetricConfirmSample) : Bool :=
+  (decide (s.maxJitterMilli = 0) || decide (s.w1JitterMilli ≤ s.maxJitterMilli)) &&
+  (decide (s.targetSpeedupMilli = 0) || decide (s.w1SpeedupMilli ≥ s.targetSpeedupMilli)) &&
+  (decide (s.targetSigmaMilli = 0) || decide (s.w1SigmaMilli ≥ s.targetSigmaMilli)) &&
+  (decide (s.targetRoofMilli = 0) || decide (s.w1RoofMilli ≥ s.targetRoofMilli))
+
+def window2AllSlasMet (s : MultiMetricConfirmSample) : Bool :=
+  (decide (s.maxJitterMilli = 0) || decide (s.w2JitterMilli ≤ s.maxJitterMilli)) &&
+  (decide (s.targetSpeedupMilli = 0) || decide (s.w2SpeedupMilli ≥ s.targetSpeedupMilli)) &&
+  (decide (s.targetSigmaMilli = 0) || decide (s.w2SigmaMilli ≥ s.targetSigmaMilli)) &&
+  (decide (s.targetRoofMilli = 0) || decide (s.w2RoofMilli ≥ s.targetRoofMilli))
+
+def multiMetricAmbiguityTriggered (s : MultiMetricConfirmSample) : Bool :=
+  tailJitterInAmbiguityMilli s.w1JitterMilli s.maxJitterMilli ||
+  slaLowerBoundInAmbiguityMilli s.w1SpeedupMilli s.targetSpeedupMilli s.slaMarginMilli ||
+  slaLowerBoundInAmbiguityMilli s.w1SigmaMilli s.targetSigmaMilli s.slaMarginMilli ||
+  slaLowerBoundInAmbiguityMilli s.w1RoofMilli s.targetRoofMilli s.slaMarginMilli
+
+/-- Naive jitter-only confirmation: skips Window 2 whenever `jr1 <= ambigFloor`,
+    even when Window 1 speedup/sigma barely cleared its SLA target. -/
+def jitterOnlyTwoWindowAdmissible (s : MultiMetricConfirmSample) : Bool :=
+  window1AllSlasMet s &&
+  (!tailJitterInAmbiguityMilli s.w1JitterMilli s.maxJitterMilli || window2AllSlasMet s)
+
+/-- Unified multi-metric two-window confirmation: requires Window 2 whenever ANY
+    active apex SLA (`jitter`, `speedup`, `sigma`, `roofline`) falls inside its
+    ambiguity band, while remaining zero-overhead when all active SLAs clear with margin. -/
+def unifiedTwoWindowAdmissible (s : MultiMetricConfirmSample) : Bool :=
+  window1AllSlasMet s &&
+  (!multiMetricAmbiguityTriggered s || window2AllSlasMet s)
+
+/-- Borderline Metal 3 witness: calm jitter (`1.20x <= 1.325x`), Window 1 speedup
+    `7.05x` barely clears `7.00x` (`+0.7% < +8%`), Window 2 drops to `6.52x < 7.00x`. -/
+def borderlineSpeedupCalmJitterWitness : MultiMetricConfirmSample :=
+  { w1JitterMilli := 1200, w2JitterMilli := 1220, maxJitterMilli := 1500,
+    w1SpeedupMilli := 7050, w2SpeedupMilli := 6520, targetSpeedupMilli := 7000,
+    w1SigmaMilli := 5530, w2SigmaMilli := 5110, targetSigmaMilli := 5500,
+    w1RoofMilli := 73000, w2RoofMilli := 73000, targetRoofMilli := 0,
+    slaMarginMilli := 80 }
+
+/-- Attack 18 (Constructive Kernel Refutation via `refuteBeq`):
+    Jitter-only two-window confirmation admits false apex discharge on borderline
+    throughput/super-roofline schedules whose jitter is calm on Window 1. -/
+theorem jitter_only_two_window_slips_borderline_throughput_sla_refuted :
+    ¬ (∀ s : MultiMetricConfirmSample,
+        multiMetricAmbiguityTriggered s = true → window2AllSlasMet s = false →
+        jitterOnlyTwoWindowAdmissible s = false) := by
+  intro hAll
+  have hRef := refuteBeq borderlineSpeedupCalmJitterWitness
+    (fun s => if multiMetricAmbiguityTriggered s && !window2AllSlasMet s
+              then false else jitterOnlyTwoWindowAdmissible s)
+    jitterOnlyTwoWindowAdmissible (by decide)
+  apply hRef; intro s
+  by_cases h1 : multiMetricAmbiguityTriggered s = true
+  · by_cases h2 : window2AllSlasMet s = false
+    · have hEq := hAll s h1 h2
+      simp [h1, h2, hEq]
+    · cases hW2 : window2AllSlasMet s <;> simp [h1, hW2] at h2 ⊢
+  · simp [h1]
+
+/-- Theorem 22 (Unified Multi-Metric Ambiguity-Band Two-Window Discharge Soundness):
+    (a) Whenever ANY active apex SLA lies in its ambiguity band and Window 2 fails
+        any active SLA, `unifiedTwoWindowAdmissible` strictly returns `false`;
+    (b) Whenever Window 1 clears every active SLA with full margin outside its
+        ambiguity band, `multiMetricAmbiguityTriggered = false` (zero Window 2 cost);
+    (c) Confirmed on `borderlineSpeedupCalmJitterWitness` (`false`). -/
+theorem unified_multi_metric_two_window_discharge_sound :
+    (∀ s : MultiMetricConfirmSample,
+      multiMetricAmbiguityTriggered s = true → window2AllSlasMet s = false →
+      unifiedTwoWindowAdmissible s = false) ∧
+    (∀ s : MultiMetricConfirmSample,
+      tailJitterInAmbiguityMilli s.w1JitterMilli s.maxJitterMilli = false →
+      slaLowerBoundInAmbiguityMilli s.w1SpeedupMilli s.targetSpeedupMilli s.slaMarginMilli = false →
+      slaLowerBoundInAmbiguityMilli s.w1SigmaMilli s.targetSigmaMilli s.slaMarginMilli = false →
+      slaLowerBoundInAmbiguityMilli s.w1RoofMilli s.targetRoofMilli s.slaMarginMilli = false →
+      multiMetricAmbiguityTriggered s = false) ∧
+    unifiedTwoWindowAdmissible borderlineSpeedupCalmJitterWitness = false := by
+  refine ⟨?_, ?_, by decide⟩
+  · intro s hTrig hFail
+    unfold unifiedTwoWindowAdmissible
+    simp [hTrig, hFail]
+  · intro s hJ hSp hSg hRf
+    unfold multiMetricAmbiguityTriggered
+    simp [hJ, hSp, hSg, hRf]
+
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings

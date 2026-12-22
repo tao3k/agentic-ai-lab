@@ -48,6 +48,9 @@
         tail-jitter-ambiguity-band-floor
         tail-jitter-in-ambiguity-band?
         tail-jitter-two-window-admissible?
+        sla-margin-in-ambiguity-band?
+        multi-metric-ambiguity-band-triggered?
+        multi-metric-two-window-admissible?
         roofline-cache-capacity-inconsistent?
         assess-epistemic-ceilings
         evaluate-n-bound-circuit-breaker
@@ -683,6 +686,51 @@
       ((> jr1 lim) #f)
       ((tail-jitter-in-ambiguity-band? jr1 lim) (<= jr2 lim))
       (else #t))))
+
+;;; Unified Multi-Metric Ambiguity-Band Two-Window SLA Discharge
+;;; (`EpistemicLoop/FactorConeAndBudget.lean` Attack 18 & Theorem 22):
+;;;   - Lower-bound SLA (`speedup`, `super-roofline`, `hierarchical-roofline`) lies in
+;;;     its ambiguity band iff `target <= val < target * (1 + margin-ratio)` (default +8%).
+;;;   - Window 2 is triggered whenever ANY active apex SLA lies in its ambiguity band;
+;;;     clear-margin schedules pay ZERO second-window overhead.
+(def (sla-margin-in-ambiguity-band? val target margin-ratio: (margin-ratio 0.08)) => :boolean
+  (if (and (real? val) (real? target) (> (exact->inexact target) 0.0))
+    (let ((v (exact->inexact val))
+          (t (exact->inexact target))
+          (m (max 0.0 (exact->inexact margin-ratio))))
+      (and (>= v t) (< v (* t (+ 1.0 m)))))
+    #f))
+
+(def (multi-metric-ambiguity-band-triggered?
+       jr1: (jr1 #f) max-jr: (max-jr #f)
+       sp1: (sp1 #f) target-speedup: (target-speedup #f)
+       sigma1: (sigma1 #f) target-super-roofline-mult: (target-super-rf #f)
+       hier1: (hier1 #f) target-roofline-pct: (target-roofline-pct #f)
+       sla-margin: (sla-margin 0.08)) => :boolean
+  (or (and (real? jr1) (real? max-jr) (tail-jitter-in-ambiguity-band? jr1 max-jr))
+      (sla-margin-in-ambiguity-band? sp1 target-speedup margin-ratio: sla-margin)
+      (sla-margin-in-ambiguity-band? sigma1 target-super-rf margin-ratio: sla-margin)
+      (sla-margin-in-ambiguity-band? hier1 target-roofline-pct margin-ratio: sla-margin)))
+
+(def (multi-metric-two-window-admissible?
+       jr1: (jr1 #f) jr2: (jr2 #f) max-jr: (max-jr #f)
+       sp1: (sp1 #f) sp2: (sp2 #f) target-speedup: (target-speedup #f)
+       sigma1: (sigma1 #f) sigma2: (sigma2 #f) target-super-roofline-mult: (target-super-rf #f)
+       hier1: (hier1 #f) hier2: (hier2 #f) target-roofline-pct: (target-roofline-pct #f)
+       sla-margin: (sla-margin 0.08)) => :boolean
+  (let ((w-ok? (lambda (jr sp sg rf)
+                 (and (or (not (real? max-jr)) (and (real? jr) (<= (exact->inexact jr) (exact->inexact max-jr))))
+                      (or (not (real? target-speedup)) (and (real? sp) (>= (exact->inexact sp) (exact->inexact target-speedup))))
+                      (or (not (real? target-super-rf)) (and (real? sg) (>= (exact->inexact sg) (exact->inexact target-super-rf))))
+                      (or (not (real? target-roofline-pct)) (and (real? rf) (>= (exact->inexact rf) (exact->inexact target-roofline-pct))))))))
+    (and (w-ok? jr1 sp1 sigma1 hier1)
+         (or (not (multi-metric-ambiguity-band-triggered?
+                   jr1: jr1 max-jr: max-jr
+                   sp1: sp1 target-speedup: target-speedup
+                   sigma1: sigma1 target-super-roofline-mult: target-super-rf
+                   hier1: hier1 target-roofline-pct: target-roofline-pct
+                   sla-margin: sla-margin))
+             (w-ok? jr2 sp2 sigma2 hier2)))))
 
 ;;; Empirical On-Chip Cache-Capacity Calibration Diagnostic (`EpistemicGraphLoopAndCeilings.lean`
 ;;; Attack 10 & Theorem 14): flags understated `cache-capacity-bytes` when a DRAM-classified

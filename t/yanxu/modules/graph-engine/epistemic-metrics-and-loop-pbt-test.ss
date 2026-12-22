@@ -907,4 +907,26 @@
                                        payload: (+ (.ref s 'payload) 1) lyapunov-measure: '(450.0 . 10)
                                        max-remaining-headroom: 0.01 frontier-remaining-count: 4)))))
         (check (.ref rcpt 'halt-decision) => 'lyapunov-plateau-verified)
-        (check (.ref rcpt 'total-steps) => 2)))))
+        (check (.ref rcpt 'total-steps) => 2)))
+
+    (test-case "20. Unified Multi-Metric Ambiguity-Band Two-Window SLA Discharge (Lab Thm 22)"
+      ;; Borderline speedup (`7.05x >= 7.0x`, `+0.7% < +8%`) with calm jitter (`1.20x <= 1.325x`)
+      ;; MUST trigger Window 2 and REJECT when Window 2 regresses to `6.52x < 7.0x`!
+      (check (sla-margin-in-ambiguity-band? 7.05 7.0) => #t)
+      (check (sla-margin-in-ambiguity-band? 8.00 7.0) => #f)
+      (check (multi-metric-ambiguity-band-triggered?
+               jr1: 1.20 max-jr: 1.50 sp1: 7.05 target-speedup: 7.0
+               sigma1: 5.53 target-super-roofline-mult: 5.5) => #t)
+      (check (multi-metric-two-window-admissible?
+               jr1: 1.20 jr2: 1.22 max-jr: 1.50
+               sp1: 7.05 sp2: 6.52 target-speedup: 7.0
+               sigma1: 5.53 sigma2: 5.11 target-super-roofline-mult: 5.5) => #f)
+      ;; Clear-margin schedule (`8.00x >= 7.56x`, `6.20x >= 5.94x`, calm jitter `1.15x <= 1.325x`)
+      ;; skips Window 2 (`multi-metric-ambiguity-band-triggered? = #f`)!
+      (check (multi-metric-ambiguity-band-triggered?
+               jr1: 1.15 max-jr: 1.50 sp1: 8.00 target-speedup: 7.0
+               sigma1: 6.20 target-super-roofline-mult: 5.5) => #f)
+      (check (multi-metric-two-window-admissible?
+               jr1: 1.15 jr2: 1.18 max-jr: 1.50
+               sp1: 8.00 sp2: 7.90 target-speedup: 7.0
+               sigma1: 6.20 sigma2: 6.10 target-super-roofline-mult: 5.5) => #t))))

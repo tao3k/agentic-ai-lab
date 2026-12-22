@@ -67,7 +67,9 @@ bind_code_contract epistemicLoopCodeContract
     stall_blind_rd_cut_blocks_det_backoff_refuted,
     boundary_cut_aware_det_backoff_sound_and_starvation_free,
     boundary_cut_poisons_lyapunov_plateau_refuted,
-    boundary_cut_plateau_preserving_update_sound_and_terminating
+    boundary_cut_plateau_preserving_update_sound_and_terminating,
+    jitter_only_two_window_slips_borderline_throughput_sla_refuted,
+    unified_multi_metric_two_window_discharge_sound
   ]
 
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings
