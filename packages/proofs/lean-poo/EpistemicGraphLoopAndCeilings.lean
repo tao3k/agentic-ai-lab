@@ -87,7 +87,11 @@ bind_code_contract epistemicLoopCodeContract
     naive_first_clause_pushdown_scans_full_corpus_refuted,
     cardinality_ordered_inverted_index_pushdown_sound,
     unkeyed_plan_cache_serves_stale_revision_refuted,
-    revision_keyed_plan_cache_referential_transparency_sound
+    revision_keyed_plan_cache_referential_transparency_sound,
+    unclamped_cached_tokens_negative_cost_exploit_refuted,
+    clamped_kv_marginal_cost_monotone_and_positive_sound,
+    unfiltered_edge_scan_wasted_work_witness,
+    indexed_outgoing_adj_exact_equivalence_sound
   ]
 
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings

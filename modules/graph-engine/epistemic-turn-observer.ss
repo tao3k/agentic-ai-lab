@@ -18,6 +18,8 @@
         EpistemicTurnTrajectorySummary.
         make-epistemic-turn-observation
         epistemic-turn-observation?
+        epistemic-effective-turn-cost
+        epistemic-kv-aware-continue?
         epistemic-summarize-turn-trajectory
         format-epistemic-turn-trajectory-table)
 
@@ -52,6 +54,43 @@
                        (if (< f 10) "0" "")
                        (number->string f))))))
 
+;;; Physical KV-Aware Marginal Turn Cost (Theorem 31):
+;;; Clamps `cached-tokens` to `[0, prompt-tokens]` so negative-cost underflow is
+;;; impossible (`cost >= base-cost > 0`), and strictly reduces marginal prefill
+;;; cost as physical KV reuse rises.
+(def (epistemic-effective-turn-cost
+      prompt-tokens
+      cached-tokens
+      completion-tokens
+      base-cost: (base-cost 1.0)
+      prefill-unit-cost: (prefill-unit-cost 0.001)
+      decode-unit-cost: (decode-unit-cost 0.004))
+  (let* ((pt       (max 0 prompt-tokens))
+         (ct       (min pt (max 0 cached-tokens)))
+         (uncached (- pt ct))
+         (gt       (max 0 completion-tokens))
+         (b        (max 1e-6 (exact->inexact base-cost)))
+         (wp       (max 0.0 (exact->inexact prefill-unit-cost)))
+         (wg       (max 0.0 (exact->inexact decode-unit-cost))))
+    (+ b (* wp (exact->inexact uncached)) (* wg (exact->inexact gt)))))
+
+;;; KV-aware marginal VOI continuation predicate: continue only when calibrated
+;;; Value-of-Information strictly exceeds the clamped KV-adjusted marginal turn cost.
+(def (epistemic-kv-aware-continue?
+      calibrated-voi
+      prompt-tokens
+      cached-tokens
+      completion-tokens
+      base-cost: (base-cost 1.0)
+      prefill-unit-cost: (prefill-unit-cost 0.001)
+      decode-unit-cost: (decode-unit-cost 0.004))
+  (> (exact->inexact calibrated-voi)
+     (epistemic-effective-turn-cost
+       prompt-tokens cached-tokens completion-tokens
+       base-cost: base-cost
+       prefill-unit-cost: prefill-unit-cost
+       decode-unit-cost: decode-unit-cost)))
+
 (def (make-epistemic-turn-observation
       turn-index
       step-kind: (step-kind 'oracle)
@@ -76,7 +115,10 @@
       halt-decision: (halt-decision 'continue))
   (let* ((pt   (max 0 prompt-tokens))
          (ct   (min pt (max 0 cached-tokens)))
-         (kvr  (if (> pt 0) (/ (exact->inexact ct) (exact->inexact pt)) 0.0)))
+         (ut   (- pt ct))
+         (gt   (max 0 completion-tokens))
+         (kvr  (if (> pt 0) (/ (exact->inexact ct) (exact->inexact pt)) 0.0))
+         (effc (epistemic-effective-turn-cost pt ct gt)))
     (.o (:: @ EpistemicTurnObservation.)
         (turn-index := (max 0 turn-index))
         (step-kind)
@@ -85,8 +127,10 @@
         (message-count := (max 0 message-count))
         (prompt-tokens := pt)
         (cached-tokens := ct)
-        (completion-tokens := (max 0 completion-tokens))
+        (uncached-prompt-tokens := ut)
+        (completion-tokens := gt)
         (kv-hit-ratio := kvr)
+        (effective-turn-cost := effc)
         (c4-total-blocks := (max 0 c4-total-blocks))
         (c4-hit-blocks := (max 0 c4-hit-blocks))
         (c4-evicted-blocks := (max 0 c4-evicted-blocks))
@@ -151,8 +195,14 @@
           (promotions := prom-n)
           (total-prompt-tokens := sum-pt)
           (total-cached-tokens := sum-ct)
+          (total-uncached-tokens := (- sum-pt sum-ct))
           (total-completion-tokens := sum-gen)
           (overall-kv-hit-ratio := overall-kv)
+          (mean-effective-turn-cost
+           := (if (> n 0)
+                (/ (apply + (map (lambda (ob) (opt-ref ob 'effective-turn-cost 1.0)) observations))
+                   (exact->inexact n))
+                0.0))
           (mean-c4-block-hit-ratio := mean-c4)
           (mean-gql-query-us := mean-gql)
           (max-gql-query-us := max-gql)

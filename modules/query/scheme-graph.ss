@@ -18,7 +18,8 @@
         (only-in "func.ss" agentic-ai-lab-query-admit)
         (only-in "contracts.ss" agentic-ai-lab-query-source-content-identity))
 (export agentic-ai-lab-query-select-scheme-graph
-        agentic-ai-lab-query-scheme-graph-payload-index)
+        agentic-ai-lab-query-scheme-graph-payload-index
+        agentic-ai-lab-query-scheme-graph-compiled-index)
 
 ;; Bounded eq?-keyed compiled index cache (immutable YuanxuGraph -> compiled index)
 ;; Entry: `#(rev index adjacency by-label prop-indexes)`
@@ -90,6 +91,10 @@
 
 (def (agentic-ai-lab-query-scheme-graph-payload-index element-space graph)
   (vector-ref (get-or-compile-graph-index graph element-space) 1))
+
+(def (agentic-ai-lab-query-scheme-graph-compiled-index element-space graph)
+  (let ((compiled (get-or-compile-graph-index graph element-space)))
+    (values (vector-ref compiled 1) (vector-ref compiled 2))))
 
 ;; Lazy O(|V_label|) once-per-(label, prop) inverted property index -> O(1) bucket lookup.
 (def (get-or-build-prop-bucket compiled label prop val)
