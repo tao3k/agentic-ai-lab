@@ -1,0 +1,166 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: ai-agentic-context
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: AI Agentic Context Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =ai-agentic-context= | *Tags*: =context org-backed= | *Features*: =+memory=, =+worktree=, =+work=, =+worktrunk=, =+durable=, =+document=
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/ai-agentic-context=
+- *Scope Contract*: =ContextScopeContract= | *Admissions*: none
+- *Boundary*: Org-backed agentic context graphs, progressive disclosure, Org Element GQL queries, governance topology, and higher-order Org Document Contracts (+document). Pure library; durable WAL/CAS workspace ops stay behind explicit host boundaries.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =disclosure-mode= | ='(progressive detour-blocker)= | default: 'progressive ('runtime, 'exclusive) | =interface.ss= |
+| =AiAgenticContextScopeType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextDeltaType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextOrgAnchorType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextOrgPropertyType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextTemporalPolicyType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextGovernanceGraphType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextOrgElementGraphType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextOrgFacetSpecType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextProgressiveRuleConfigType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextAgentAffinityType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextSubtreeProposalType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextSubtreeCommitReceiptType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextTrustRoleType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextEndorsementReceiptType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextRestrictionEnvelopeType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextOmittedAlternativesReceiptType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextEpistemicProjectionType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextDeclassificationCertType= | =Type= | contract | =types.ss= |
+| =AiAgenticContextConsolidationReceiptType= | =Type= | contract | =types.ss= |
+| =OrgDocRepoGovernanceConfig.owner-repo= | =Symbol= | required | =features/document/types.ss= |
+| =OrgDocRepoGovernanceConfig.repo-root= | =String= | optional (default: "") | =features/document/types.ss= |
+| =OrgDocRepoGovernanceConfig.roots= | =(List String)= | required | =features/document/types.ss= |
+| =OrgDocRepoGovernanceConfig.filename-filter= | =(OrFalse String)= | optional (default: #f) | =features/document/types.ss= |
+| =OrgDocRepoGovernanceConfig.exclude-prefixes= | =(List String)= | optional (default: '()) | =features/document/types.ss= |
+| =OrgDocRepoGovernanceConfig.mode= | =Symbol= | required | =features/document/types.ss= |
+| =OrgDocRepoGovernanceConfig.allow-link-escape?= | =Bool= | optional (default: #f) | =features/document/types.ss= |
+| =OrgDocRepoGovernanceConfig.allowed-link-prefixes= | =(List String)= | optional (default: '()) | =features/document/types.ss= |
+| =OrgDocRepoGovernanceConfig.allowed-doc-kinds= | =(List String)= | optional (default: '()) | =features/document/types.ss= |
+| =OrgDocRepoGovernanceConfig.allowed-statuses= | =(List String)= | optional (default: '()) | =features/document/types.ss= |
+| =OrgDocRepoGovernanceConfig.required-keywords= | =(List String)= | optional (default: '()) | =features/document/types.ss= |
+| =OrgDocRepoGovernanceConfig.required-root-properties= | =(List String)= | optional (default: '()) | =features/document/types.ss= |
+| =OrgDocRepoGovernanceConfig.required-sections-by-kind= | =(MonomorphicObject (List String))= | optional | =features/document/types.ss= |
+| =OrgDocRepoGovernanceConfig.forbidden-terms= | =(List String)= | optional (default: '()) | =features/document/types.ss= |
+| =OrgDocRepoGovernanceConfig.exempt-doc-kinds= | =(List String)= | optional (default: '()) | =features/document/types.ss= |
+| =OrgDocRepoGovernanceConfig.forbidden-filenames= | =(List String)= | optional (default: '()) | =features/document/types.ss= |
+| =OrgDocGovernanceConfigContract.repo-order= | =(List Symbol)= | required | =features/document/types.ss= |
+| =OrgDocGovernanceConfigContract.repos= | =(MonomorphicObject OrgDocRepoGovernanceConfig)= | required | =features/document/types.ss= |
+| =OrgDocRuleType= | =Type= | 'ai-agentic-context/org-doc-rule | =features/document/types.ss= |
+| =OrgDocDiagnosticType= | =Type= | 'ai-agentic-context/org-doc-diagnostic | =features/document/types.ss= |
+| _(+66 more in types.ss)_ | - | - | - |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =admit-scope= | =freeze-context-scope : AiAgenticContextAdmissionType= | function |
+| =admission-type= | =(Fun AiAgenticContextScopeType <- AiAgenticContextScopeType)= | contract |
+| =scope-prototype= | =POO (kind, bundle, organization, epoch, project, worktree, ...)= | prototype |
+| =scope-shape?= | ~(spec) => :boolean~ | predicate |
+| =org-source= | =(identity generation source (active? #t) (catalog DefaultOrgContractCatalog))= | function |
+| =org-context-layer-prototype= | =POO (kind, role, source-path, source-text, extends, rules, ...)= | prototype |
+| =org-context-layer?= | ~(v) => :boolean~ | predicate |
+| =make-org-context-layer= | ~((layer-id : :string) role: (role : :symbol := 'document) source-path: (source-path #f) source-text: (source-text #f) extends: (extends : :list := '()) rules: (rules : :list := '()))~ | function |
+| =extend-org-context-layer= | ~((base-layer :~ org-context-layer?) (layer-id : :string) role: (role : :symbol := 'document) source-path: (source-path #f) source-text: (source-text #f) extra-extends: (extra-extends : :list := '()) rules: (rules : :list := '()))~ | function |
+| =org-context-layer<-json= | ~(jspec (base-path : :string := ""))~ | function |
+| =org-context-layer-from-json-string= | ~((json-str : :string) (base-dir : :string := ""))~ | function |
+| =org-context-layer-graph-prototype= | =POO (kind, action-authorized?)= | prototype |
+| =org-context-layer-graph?= | ~(v) => :boolean~ | predicate |
+| =normalize-confined-org-path= | =((base-path : :string) (raw-ref : :string))= | function |
+| =evaluate-org-document-rules= | ~((source-path : :string) source-or-ctx (external-contract-defs : :list := '()) (strict-contract-ref? : :boolean := #t) (evaluate-local-definitions? : :boolean := #t))~ | function |
+| =make-memory-org-source-resolver= | ~(sources) => :procedure~ | function |
+| =resolve-org-context-layers= | ~(entry-spec (read-source-fn #f) catalog: (catalog DefaultOrgContractCatalog) generation: (generation : :fixnum := 1) max-layers: (max-layers : :fixnum := 64) max-depth: (max-depth : :fixnum := 16) unique-global-ids?: (unique-global-ids? : :boolean := #t) extra-rules: (extra-rules : :list := '()))~ | function |
+| =org-contract-schema-prototype= | =(let ...)= | value |
+| =org-contract-catalog= | =(let ...)= | value |
+| =contract-schema-resolver= | ~((contract-identity :~ text?) (catalog :~ object? := DefaultOrgContractCatalog))~ | function |
+| =org-properties= | ~(source) => :list~ | function |
+| =org-property-disjoint?= | ~(left right) => :boolean~ | predicate |
+| =org-property-contains?= | ~(outer inner) => :boolean~ | predicate |
+| =governance-graph= | =(identity sources (complete? #t))= | function |
+| =topology-entries= | =(gov-graph component-id (bound 16))= | function |
+| =agent-affinities= | =(gov-graph agent-id expected-project expected-worktree (bound 32))= | function |
+| =governance-conflicts= | ~(gov-graph) => :list~ | function |
+| =org-element-graph= | =(identity sources (complete? #t) (tz-offset 0) (prescanned #f))= | function |
+| =org-element->gql-query= | =(elem-graph selector (query-id 'org-elements-gql) (bound 128))= | function |
+| =org-elements-select= | =(elem-graph selector (query-id 'org-elements-gql) (bound 128))= | function |
+| =ready-task-slices= | =(elem-graph (tier-filter #f))= | function |
+| =babel-upsert-results= | =(source-text block-name body-text (thinking-text #f))= | function |
+| =checklist-set= | =(source-text headline-property-id item-index checked?)= | function |
+| =headline-set-todo= | =(source-text headline-property-id new-keyword)= | function |
+| =fission-subtree= | =(scratch-cut target-org-text target-property-id (origin-module "context.org-babel-fission"))= | function |
+| =org-facet-spec-prototype= | =POO (kind, facet-id, triggers, implies, instruction)= | prototype |
+| =default-org-facet-specs= | =(list ...)= | value |
+| =make-org-facet-spec= | =(facet-id instruction triggers: (triggers '()) implies: (implies '()))= | function |
+| =make-progressive-disclosure-bundle= | ~((elem-graph :~ agentic-ai-lab-ai-agentic-context-org... (options : :t := #f))~ | function |
+| =extract-disclosure-graph-from-solution= | =((bundle :~ object?) solution)= | function |
+| =progressive-rule-config-prototype= | =POO (kind, split-line-watermark, default-focus-depth, require-sod-reviewer?, fold-thinking-by-default?, allow-agent-drill-down?, ...)= | prototype |
+| =parse-rule-overrides= | =((org-text : :string) (base-config :~ agentic-ai-lab-ai-agentic-context-pr...)= | function |
+| =ascent-disclosure-graph= | ~((elem-graph :~ agentic-ai-lab-ai-agentic-context-org... (options : :t := #f))~ | function |
+| =render-progressive-org= | ~((elem-graph :~ agentic-ai-lab-ai-agentic-context-org... disclosure-graph (source-filter :? :string := #f) (max-disclosed-bytes :? :fixnum := #f))~ | function |
+| =ast-auto-repair= | =(raw-org-text (defaults #f))= | function |
+| _(+34 more in interface.ss)_ | - | - |
+
+** Opt-in Features
+
+| Feature | Requires | Implied Modules | Contract | Refines |
+|---------+----------+-----------------+----------+---------|
+| =+document= | =-= | =-= | =ContextDocumentFeatureContract= | =EnableContextDocument= |
+| =+durable= | =-= | =durable= | =ContextDurableFeatureContract= | =EnableContextDurable= |
+| =+memory= | =-= | =-= | =ContextMemoryScopeContract= | =EnableMemory= |
+| =+work= | =gitops/work, ai-agentic-context/worktree= | =-= | =-= | =EnableContextWork= |
+| =+worktree= | =gitops/worktree= | =-= | =-= | =EnableContextWorktree= |
+| =+worktrunk= | =gitops/worktrunk, ai-agentic-context/worktree= | =-= | =-= | =EnableContextWorkTrunk= |
+
+* Hygienic Macros
+
+| Macro | Syntax Form | Expands To | Source |
+|-------+-------------+------------+--------|
+| =forall-org-elements= | =(forall-org-elements rule-id selector-expr body-rule-expr)= | =(org-rule-forall rule-id selector-expr body-rule-expr)= | =features/document/syntax.ss= |
+| =when-org-doc= | =(when-org-doc rule-id guard-expr consequent-rule-expr)= | =(org-rule-when rule-id guard-expr consequent-rule-expr)= | =features/document/syntax.ss= |
+| =define-org-doc-contract= | =(define-org-doc-contract (name @ parent) slot ...)= | =(.def (name @ parent) slot ...)= | =features/document/syntax.ss= |
+| =artifact-profile= | =(artifact-profile name section ... :with (hook ...))= | =POO / functional expansion= | =features/memory/durable/artifact-policy.ss= |
+| =database-profile= | =(database-profile name section ...)= | =POO / functional expansion= | =features/memory/durable/artifact-policy.ss= |
+| =durable-artifact= | =(durable-artifact artifact-id section ...)= | =POO / functional expansion= | =features/memory/durable/artifact-policy.ss= |
+| =artifact-module= | =(artifact-module (_ name section ...) ...)= | =POO / functional expansion= | =features/memory/durable/artifact-policy.ss= |
+| =database-module= | =(database-module (_ name section ...) ...)= | =POO / functional expansion= | =features/memory/durable/artifact-policy.ss= |
+| =agentic-ai-lab-memory-configs= | =(agentic-ai-lab-memory-configs config-form ...)= | =POO / functional expansion= | =features/memory/spec.ss= |
+| =memory-catalog-validation= | =(memory-catalog-validation validation-id catalog (intent ...) (metadata ...= | =(agentic-ai-lab-memory-policy-catalog-validation-receipt 'validation-id ...= | =features/memory/syntax.ss= |
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def ai-agentic-context (.get tao3k/agentic-ai-lab.init.exports modules modules ai-agentic-context))
+(.get ai-agentic-context admit-scope) ;; function: freeze-context-scope : AiAgenticContextAdmissionType
+(.get ai-agentic-context admission-type) ;; contract: (Fun AiAgenticContextScopeType <- AiAgenticContextScopeType)
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/ai-agentic-context/ai-agentic-context-delta-test.ss=
+- =just test-file t/yanxu/modules/ai-agentic-context/ai-agentic-context-org-anchors-test.ss=
+- =just test-file t/yanxu/modules/ai-agentic-context/ai-agentic-context-session-host-test.ss=
+- =just test-file t/yanxu/modules/ai-agentic-context/ai-agentic-context-temporal-test.ss=
+- =just test-file t/yanxu/modules/ai-agentic-context/clue-exchange-test.ss=
+- =just test-file t/yanxu/modules/ai-agentic-context/clue-query-test.ss=
+- =just test-file t/yanxu/modules/ai-agentic-context/context-anti-contamination-and-kv-prefix-test.ss=
+- =just test-file t/yanxu/modules/ai-agentic-context/context-assembly-pipeline-test.ss=
+- _(+30 additional owner suites under =t/yanxu/modules/ai-agentic-context/=)_
+- =just check-module-architecture=
+- =just org-context-audit-docs=

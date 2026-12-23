@@ -1,0 +1,65 @@
+{
+  "schema": "lean-poo.refutation-suite.v1",
+  "defaultProfile": "balanced",
+  "requirePremises": false,
+  "$sealed": [
+    "overlayAdapters",
+    "commandAdapters"
+  ],
+  "overlayAdapters": {
+    ".ss": {
+      "buildCmd": "gxc",
+      "buildArgs": [
+        "-S",
+        "-d",
+        "{lib}",
+        "{shadow}"
+      ],
+      "envPrepend": {
+        "GERBIL_LOADPATH": "{lib}"
+      }
+    }
+  },
+  "commandAdapters": {
+    "gxtest": {
+      "oraclePrefixArgs": [
+        "--cache-dir",
+        "{case}/gxtest-cache",
+        "--cas-dir",
+        "{case}/gxtest-cas",
+        "--no-daemon",
+        "--no-zygote"
+      ]
+    }
+  },
+  "targetTemplates": {
+    "native-gxtest": {
+      "kind": "native-test",
+      "implCmd": "gxtest",
+      "domains": [
+        "safety"
+      ],
+      "$required": [
+        "name",
+        "sources",
+        "implArgs"
+      ],
+      "$appendOnly": [
+        "domains"
+      ]
+    },
+    "dom-bound": {
+      "domains+": [
+        "theoretical-bound"
+      ]
+    },
+    "dom-conv": {
+      "domains+": [
+        "algorithmic-convergence"
+      ]
+    }
+  },
+  "includes": [
+    "t/conformance/suites"
+  ]
+}

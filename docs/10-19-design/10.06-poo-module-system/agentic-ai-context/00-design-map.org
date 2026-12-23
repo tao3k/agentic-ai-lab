@@ -1,0 +1,220 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: design-spec
+:END:
+#+title: Agentic AI Context: Org-as-Context × GraphEngine × ASCENT × Lean 4 Architecture Map
+#+date: [2026-12-02]
+#+language: en
+#+PROPERTY: STATUS active
+#+PROPERTY: STATUS_NOTE authoritative-architecture-map
+#+begin_comment
+SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+end_comment
+
+* Scope and reading rule
+
+This map indexes the authoritative *Agentic AI Context* architecture in
+Agentic AI Lab. Legacy SysML v2 allocation models (=*.sysml=), SysML scenario
+runners, and SysML-bound lockfiles have been superseded and removed from the
+active tree (their full history remains preserved in Git).
+
+The authoritative design spine is:
+
+1. *Versioned Org documents as Context* (=Org-as-Context=), parsed and edited
+   strictly through the official Orgize parser and editor.
+2. *Single-pass fused ASCENT Datalog compilation* over =ObligationGraph= ×
+   =OrgHeadline= implementing Frontier-Aware Progressive Disclosure
+   (=L0= discharged collapse, =L1= horizon-blocked stub + =WAITING_ON:=,
+   =L2= active frontier with Orgize AST =THINKING= span folding, =L3=
+   defeater / human-blocker / on-demand drill-down), autonomous active-frontier
+   =:RULE_FACET:= activation, complete =OmissionReceipt=, and Two-Zone
+   KV-Prefix-Stable rendering.
+3. *Typed Gerbil v0.19 Scheme* runtime modules with Journal-First SQLite WAL +
+   Marlin CAS atomic writeback, multi-worktree fleet rebase, and a two-tier
+   content-verified persistent =serve-stdio= JSON-Lines host consumed by a
+   zero-=ctypes= typed Python client.
+4. *Mechanized Lean 4 formal proofs* under
+   [[file:../../../../proofs/ContextGovernance/lakefile.lean][proofs/ContextGovernance]]
+   (Slices =40=–=70= closed by capstone =47=, audited via
+   =just check-context-governance-lake= with 0 =sorry= and 0 custom axioms).
+
+* Primary architectural entry points
+
+| Document | Role |
+|----------+------|
+| [[file:70-frontier-progressive-org-context-amplification.org][70: Frontier-Aware Natural-Language Progressive Disclosure]] | Authoritative first-principles scientific grounding, comparison vs. raw prompts & community Skills, Stages 1–11 architecture, Typed Gerbil v0.19 standard, and Lean 4 Slices 61–70 atlas |
+| [[file:index.org][Repository Index]] & [[file:topology.org][Topology]] | Repository-level Org entry point and cross-document Git provenance discovery |
+| [[file:35-org-context-modules.org][35: Org Context Modules]] | Confined Org document modules, property drawers, and contract selection |
+| [[file:48-progressive-disclosure-and-two-stage-org-repair.org][48: Progressive Disclosure & Two-Stage Org Repair]] | Original =L0..L3= join-semilattice and Org AST auto-repair foundation (extended by Slice 70) |
+| [[file:51-memory-poisoning-quarantine-and-kv-prefix-serialization.org][51: Memory Quarantine & KV-Prefix Serialization]] | Quarantine-before-recall epistemic defense and Two-Zone KV-prefix foundation |
+| [[file:57-obligation-fixpoint-reconciler.org][57: Obligation-Fixpoint Reconciler]] | Declarative ASCENT Datalog obligation reconciliation replacing imperative ReAct loops |
+| [[file:59-graph-engine-convergent-tree-and-apex-join.org][59: GraphEngine Convergent Tree & Apex Join]] | Unified GraphEngine disjoint DAG frontier and Trunk-anchored branch convergence |
+| [[file:60-unified-cyclic-scc-and-durable-tree-recovery.org][60: Tarjan SCC Cyclic Feedback & Durable WAL Recovery]] | Mixed acyclic/cyclic SCC governance and crash-safe SQLite WAL journal recovery |
+| [[file:47-end-to-end-context-governance-assurance-closure.org][47: End-to-End Context Governance Assurance Closure]] | Capstone closure linking all upstream Lean 4 proof planes (=40=–=70=) |
+
+* Core runtime and feature ownership
+
+Yuanxu owns Feature composition under =module-system/feature=. Optional
+capabilities (=+memory=, =+sqlite-turso=) compose cleanly without leaking
+durable hosts or mutable singletons into pure core modules:
+
+- *Pure Context & Progressive Rules*:
+  [[file:../../../../modules/ai-agentic-context/interface.ss][modules/ai-agentic-context/interface.ss]],
+  [[file:../../../../modules/ai-agentic-context/funs-org-progressive-rules.ss][funs-org-progressive-rules.ss]],
+  [[file:../../../../modules/ai-agentic-context/org-contract/doc-ast.ss][org-contract/doc-ast.ss]],
+  [[file:../../../../modules/ai-agentic-context/org-contract/inline-rules.ss][org-contract/inline-rules.ss]],
+  [[file:../../../../modules/ai-agentic-context/org-contract/layers.ss][org-contract/layers.ss]],
+  [[file:../../../../modules/ai-agentic-context/org-contract/workspace-runtime.ss][org-contract/workspace-runtime.ss]].
+- *Pure Evidence-Chain Frontier & Competing-Hypotheses Matrix*:
+  [[file:../../../../modules/evidence-assessment/evidence-chain-frontier.ss][evidence-chain-frontier.ss]],
+  [[file:../../../../modules/evidence-assessment/hypothesis-governance-base.ss][hypothesis-governance-base.ss]],
+  [[file:../../../../modules/evidence-assessment/hypothesis-branch-matrix.ss][hypothesis-branch-matrix.ss]],
+  [[file:../../../../modules/evidence-assessment/hypothesis-journal-projection.ss][hypothesis-journal-projection.ss]],
+  [[file:../../../../modules/evidence-assessment/hypothesis-observation-reseal.ss][hypothesis-observation-reseal.ss]],
+  [[file:../../../../modules/evidence-assessment/hypothesis-counterfactual-fork.ss][hypothesis-counterfactual-fork.ss]],
+  [[file:../../../../modules/evidence-assessment/hypothesis-decision-tree.ss][hypothesis-decision-tree.ss]],
+  [[file:../../../../modules/evidence-assessment/hypothesis-tree-cursor.ss][hypothesis-tree-cursor.ss]],
+  [[file:../../../../modules/evidence-assessment/hypothesis-handover-envelope.ss][hypothesis-handover-envelope.ss]],
+  [[file:../../../../modules/evidence-assessment/hypothesis-audit-certificate.ss][hypothesis-audit-certificate.ss]],
+  [[file:../../../../modules/evidence-assessment/hypothesis-audit-crl.ss][hypothesis-audit-crl.ss]].
+- *Pure GraphEngine & Org-Context Pipeline*:
+  [[file:../../../../modules/graph-engine/ascent-reconciler.ss][ascent-reconciler.ss]],
+  [[file:../../../../modules/graph-engine/org-temporal-gql-context.ss][org-temporal-gql-context.ss]],
+  [[file:../../../../modules/graph-engine/org-context-compiler.ss][org-context-compiler.ss]],
+  [[file:../../../../modules/graph-engine/org-context-writeback.ss][org-context-writeback.ss]],
+  [[file:../../../../modules/graph-engine/org-fleet-coordinator.ss][org-fleet-coordinator.ss]],
+  [[file:../../../../modules/graph-engine/org-context-session.ss][org-context-session.ss]],
+  [[file:../../../../modules/graph-engine/org-hypothesis-turn-packet.ss][org-hypothesis-turn-packet.ss]].
+- *Optional =+sqlite-turso= Durable Workspace Host*:
+  [[file:../../../../modules/graph-engine/features/sqlite-turso/adapter.ss][adapter.ss]],
+  [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-evidence-rpc.ss][org-workspace-evidence-rpc.ss]],
+  [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-observation-rpc.ss][org-workspace-observation-rpc.ss]],
+  [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-hypothesis-rpc.ss][org-workspace-hypothesis-rpc.ss]],
+  [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-json-codec.ss][org-workspace-json-codec.ss]],
+  [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-fork-rpc.ss][org-workspace-fork-rpc.ss]],
+  [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-cursor-rpc.ss][org-workspace-cursor-rpc.ss]],
+  [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-crl-rpc.ss][org-workspace-crl-rpc.ss]],
+  [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-handover-rpc.ss][org-workspace-handover-rpc.ss]],
+  [[file:../../../../modules/graph-engine/features/sqlite-turso/org-workspace-host.ss][org-workspace-host.ss]],
+  [[file:../../../../dev/durable/org-context-host.ss][dev/durable/org-context-host.ss]].
+- *Zero-=ctypes= Typed Python Client*:
+  [[file:../../../../packages/python-runtime/src/agentic_ai_lab_runtime/_org_context_host.py][_org_context_host.py]],
+  [[file:../../../../packages/python-runtime/src/agentic_ai_lab_runtime/graph_engine.py][graph_engine.py]].
+
+* Lean 4 formal proof slices (Slices 40–90)
+
+All 52 Lean 4 namespaces build together under
+[[file:../../../../proofs/ContextGovernance/lakefile.lean][proofs/ContextGovernance/lakefile.lean]]
+and are checked axiom-clean by
+[[file:../../../../proofs/ContextGovernance/ContextGovernanceAxioms.lean][ContextGovernanceAxioms.lean]]:
+
+- *Foundational governance planes (Slices 40–46, 48–60)*:
+  [[file:40-context-governance-boundary.lean][40]],
+  [[file:41-epistemic-consolidation-governance.lean][41]],
+  [[file:42-multi-repo-multi-agent-declassification.lean][42]],
+  [[file:43-ascent-security-branch-omission-refinement.lean][43]],
+  [[file:44-temporal-causal-survival-and-memory-quotient.lean][44]],
+  [[file:45-org-sexpr-gql-candidate-exchange-search.lean][45]],
+  [[file:46-durable-agenda-session-sandbox-governance.lean][46]],
+  [[file:48-progressive-disclosure-and-two-stage-org-repair.lean][48]],
+  [[file:49-scoped-detour-funflow-concurrent-shared-context.lean][49]],
+  [[file:50-literature-frontier-detour-confinement-and-causal-audit.lean][50]],
+  [[file:51-memory-poisoning-quarantine-and-kv-prefix-serialization.lean][51]],
+  [[file:52-funflow-cas-singleflight-and-external-sandbox-binding.lean][52]],
+  [[file:53-yuanxu-c4-profile-convergence-and-interface-slots.lean][53]],
+  [[file:54-durable-work-engine-core-challenge.lean][54]],
+  [[file:55-mcp-tool-poisoning-and-camel-capability-flow.lean][55]],
+  [[file:56-ascent-governed-loop-termination.lean][56]],
+  [[file:57-obligation-fixpoint-reconciler.lean][57]],
+  [[file:58-delegation-attenuation-and-cedar-toctou-fence.lean][58]],
+  [[file:59-graph-engine-convergent-tree-and-apex-join.lean][59]],
+  [[file:60-unified-cyclic-scc-and-durable-tree-recovery.lean][60]].
+- *Org-as-Context × GraphEngine × Frontier Progressive Disclosure (Slices 61–90)*:
+  [[file:61-org-context-obligation-fusion-and-authority-floor.lean][61: Obligation Fusion & Authority Floor]],
+  [[file:62-org-import-dag-contract-closure-and-agent-mutation.lean][62: Import DAG & Contract Closure]],
+  [[file:63-org-edit-writeback-and-discharge-backed-transitions.lean][63: Orgize Edit Writeback & Discharge Gating]],
+  [[file:64-concurrent-worktree-org-writeback-and-import-epoch-consistency.lean][64: Concurrent Fleet Rebase & Lease Exclusivity]],
+  [[file:65-journal-org-atomic-writeback-and-cold-recovery.lean][65: Journal-First SQLite WAL & Cold Recovery]],
+  [[file:66-org-context-session-fleet-workspace-host.lean][66: OrgContextSession & Workspace Host]],
+  [[file:67-json-wire-decoder-and-cross-language-host-boundary.lean][67: Fail-Closed JSON Wire & Python Boundary]],
+  [[file:68-persistent-jsonl-host-session-isolation.lean][68: Persistent JSONL Host & Fault Isolation]],
+  [[file:69-incremental-subtree-contract-and-session-cache.lean][69: Subtree Contract Memo & Two-Tier Session Cache]],
+  [[file:70-frontier-progressive-disclosure-and-omission-completeness.lean][70: Frontier Progressive Disclosure & Omission Completeness]],
+  [[file:71-attested-durable-discharge-actor-scope-and-budget-shedding.lean][71: Attested Durable Discharge, Actor-Scoped Views & Budget Shedding]],
+  [[file:72-consumer-local-imported-attestation-and-turn-packet-soundness.lean][72: Consumer-Local Imported Attestation Ledger & Two-Zone Turn Packet]],
+  [[file:73-clean-org-journal-ledger-and-bitemporal-cone-reopening.lean][73: Clean Org, External Journal Ledger, Soft/Hard Contracts & Bitemporal Cone]],
+  [[file:74-durable-bitemporal-log-temporal-lens-replay-and-reseal-soundness.lean][74: Durable Bitemporal Log, Auto-Recovery Re-Sealing & Temporal Lens Replay]],
+  [[file:75-transitive-bitemporal-cascade-and-counterfactual-fork-soundness.lean][75: Transitive Bitemporal Cascade, Root-Focused L3/L1 Disclosure & Counterfactual Fork]],
+  [[file:76-poo-layer-dag-and-evidence-chain-frontier-soundness.lean][76: Converged POO + L1 JSON Layer DAG & ASCENT Evidence-Chain Frontier]],
+  [[file:77-competing-hypotheses-branch-matrix-and-lineage-soundness.lean][77: Competing-Hypotheses Branch Matrix & Transitive Evidence-Lineage Soundness]],
+  [[file:78-journal-projected-hypothesis-closure-and-discriminator-soundness.lean][78: Journal-Projected Workspace Competing-Hypotheses Closure & Read-Only Discriminator Ranking]],
+  [[file:79-two-zone-hypothesis-turn-packet-and-l3-escalation-soundness.lean][79: Two-Zone KV-Prefix-Stable Hypothesis Turn Packet & Selective Zone-2 L3 Escalation]],
+  [[file:80-discriminator-observation-ingestion-reseal-and-convergence-soundness.lean][80: Read-Discriminator Observation Ingestion, Monotone Bitemporal Evidence Re-Seal & Convergence]],
+  [[file:81-counterfactual-discriminator-fork-and-concurrent-observation-conflict-soundness.lean][81: Counterfactual Read-Discriminator What-If Fork Simulation & Multi-Investigator Concurrent Observation/Re-Seal Conflict Governance]],
+  [[file:82-bounded-decision-tree-and-conflict-adjudication-soundness.lean][82: Bounded-Horizon Sequential Read-Discriminator Decision Tree & Trust-Floor Gated Multi-Investigator Conflict Adjudication Ceremony]],
+  [[file:83-decision-tree-cursor-advancement-and-bitemporal-replan-soundness.lean][83: Adaptive Multi-Step Decision Tree Cursor Advancement, Fail-Closed Bitemporal / Unexpected-Outcome / Conflict Re-Planning, & Non-Authoritative Convergence Soundness]],
+  [[file:84-converged-handover-envelope-and-approval-boundary-soundness.lean][84: Converged Investigation Handover Envelope & External Signed-Attestation / Cedar Approval Boundary Soundness]],
+  [[file:85-handoff-ticket-redemption-and-post-execution-verification-soundness.lean][85: Idempotent One-Shot External Handoff Ticket Redemption & Post-Execution Bitemporal Verification Closure Soundness]],
+  [[file:86-ticket-revocation-expiry-and-audit-archive-closure-soundness.lean][86: Signed-Attestation Handoff Ticket Revocation, TTL Expiry Fence, & Immutable Cross-Session Audit Archive Closure Soundness]],
+  [[file:87-audit-archive-offline-verification-and-custody-diff-soundness.lean][87: Offline Deterministic Cross-Session Audit Archive Verification, Chain-of-Custody Replay Attestation, & Multi-Archive Compliance Diff Soundness]],
+  [[file:88-chained-audit-archive-seal-and-auditor-quorum-soundness.lean][88: Chained Cross-Session Audit Archive Seal Ledger & Multi-Auditor Independent Attestation Quorum Soundness]],
+  [[file:89-portable-audit-quorum-certificate-and-federated-verification-soundness.lean][89: Portable Cross-Workspace Audit Quorum Certificate Bundle, Zero-WAL Offline Verifier & Federated Multi-Workspace Portfolio Soundness]],
+  [[file:90-audit-certificate-crl-key-epoch-and-offline-revocation-soundness.lean][90: Cross-Workspace Audit Certificate Revocation List (CRL), Auditor Key-Rotation Epoch Fence & Zero-WAL Offline Revocation Soundness]],
+  [[file:91-signed-crl-snapshot-chain-and-freshness-monotonicity-soundness.lean][91: Signed CRL Snapshot Chain, Monotonic Revocation Continuity & Anti-Rollback Freshness Fence for Zero-WAL Offline Verification]],
+  [[file:92-crl-checkpoint-anchoring-and-bounded-window-compaction-soundness.lean][92: CRL Checkpoint Anchoring & Bounded-Window Snapshot Compaction (`O(window)` Zero-WAL Verification with Transitive Monotonicity)]],
+  [[file:93-chained-checkpoint-relay-and-crl-issuer-key-epoch-soundness.lean][93: Chained Checkpoint Relay & CRL-Issuer Key-Rotation Epoch Fence (`O(checkpoints + window)` Zero-WAL Verification across Multi-Epoch Key Rotations)]].
+- *Capstone closure*:
+  [[file:47-end-to-end-context-governance-assurance-closure.lean][47: End-to-End Context Governance Closure]].
+
+* Authoritative verification commands
+
+#+begin_src sh
+# 1. Lean 4 proof build + full 54-namespace axiom audit (0 sorry, 0 extra axioms)
+just check-context-governance-lake
+
+# 2. Org & Scheme modularity, SPDX license, and namespace hygiene contracts
+just ci-contracts
+just check-module-architecture
+just org-context-audit-docs
+
+# 3. Serial Fail-Closed Gerbil v0.19 Scheme suites (unset GERBIL_LOADPATH)
+just test-file t/yanxu/modules/ai-agentic-context/org-elements-gql-progressive-test.ss
+just test-file t/yanxu/modules/graph-engine/org-context-fusion-test.ss
+just test-file t/yanxu/modules/graph-engine/org-json-wire-mutation-cli-test.ss
+just test-file t/yanxu/modules/graph-engine/org-temporal-gql-journal-test.ss
+just test-file t/yanxu/modules/graph-engine/org-evidence-frontier-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-turn-packet-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-branch-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-cursor-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-handover-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-redemption-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-archive-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-verifier-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-seal-quorum-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-certificate-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-crl-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-crl-chain-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-crl-checkpoint-rpc-test.ss
+just test-file t/yanxu/modules/graph-engine/org-hypothesis-audit-crl-relay-rpc-test.ss
+just test-file t/library/evidence-assessment/evidence-chain-frontier-test.ss
+just test-file t/library/evidence-assessment/hypothesis-branch-matrix-test.ss
+just test-file t/library/evidence-assessment/hypothesis-journal-projection-test.ss
+just test-file t/library/evidence-assessment/hypothesis-observation-reseal-test.ss
+just test-file t/library/evidence-assessment/hypothesis-counterfactual-fork-test.ss
+just test-file t/library/evidence-assessment/hypothesis-decision-tree-test.ss
+just test-file t/library/evidence-assessment/hypothesis-tree-cursor-test.ss
+just test-file t/library/evidence-assessment/hypothesis-handover-envelope-test.ss
+just test-file t/library/evidence-assessment/hypothesis-handoff-redemption-test.ss
+just test-file t/library/evidence-assessment/hypothesis-audit-archive-test.ss
+just test-file t/library/evidence-assessment/hypothesis-audit-verifier-test.ss
+just test-file t/library/evidence-assessment/hypothesis-audit-seal-quorum-test.ss
+just test-file t/library/evidence-assessment/hypothesis-audit-certificate-test.ss
+just test-file t/library/evidence-assessment/hypothesis-audit-crl-test.ss
+just test-file t/library/evidence-assessment/hypothesis-audit-crl-chain-test.ss
+just test-file t/library/evidence-assessment/hypothesis-audit-crl-checkpoint-test.ss
+just test-file t/library/evidence-assessment/hypothesis-audit-crl-relay-test.ss
+
+# 4. Python zero-ctypes end-to-end warm/cold Org-Context host suite
+packages/python-runtime/.venv/bin/pytest -o addopts="" packages/python-runtime/tests/unit/test_org_context_host.py
+#+end_src

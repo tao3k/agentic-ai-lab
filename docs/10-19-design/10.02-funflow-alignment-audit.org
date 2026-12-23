@@ -1,3 +1,8 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: research-note
+:END:
+#+TITLE: 10.02 Funflow Alignment Audit
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 #
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
@@ -47,7 +52,7 @@ The package dependencies confirm the heavy runtime boundary: =cas-store=,
 =cas-hashable=, =docker-client=, and =kernmantle= are implementation-heavy
 dependencies that should stay outside the Scheme control plane for this repo.
 
-** 10.02.20 Current Poo-Flow Surface
+** 10.02.20 Current Agentic AI Lab Surface
 The current Gerbil implementation has a useful first control-plane slice:
 - =roles.ss= declares POO role descriptors for flow, task, strategy, runner,
   runtime adapter, and receipt.

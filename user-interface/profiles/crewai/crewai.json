@@ -1,0 +1,92 @@
+{
+  "agent": {
+    "identity": "agent",
+    "name": "crewai-agent",
+    "contract": "role-goal-tool-memory-agent",
+    "policy": "agent-tool-scope-contained"
+  },
+  "task": {
+    "identity": "task",
+    "name": "crewai-task",
+    "contract": "expected-output-task",
+    "policy": "task-dependencies-closed"
+  },
+  "crew": {
+    "identity": "crew",
+    "name": "crewai-crew",
+    "contract": "agent-task-team",
+    "policy": "crew-members-declared"
+  },
+  "planning": {
+    "identity": "planning",
+    "name": "crewai-planning",
+    "contract": "crew-planning-steps",
+    "policy": "planning-before-task-dispatch"
+  },
+  "memory": {
+    "identity": "memory",
+    "name": "crewai-memory",
+    "contract": "crew-memory-scope",
+    "policy": "memory-scope-contained"
+  },
+  "knowledge": {
+    "identity": "knowledge",
+    "name": "crewai-knowledge",
+    "contract": "crew-knowledge-source",
+    "policy": "knowledge-sources-declared"
+  },
+  "sequential-process": {
+    "identity": "sequential-process",
+    "name": "crewai-sequential-process",
+    "contract": "ordered-task-process",
+    "policy": "task-order-respects-dependencies"
+  },
+  "hierarchical-process": {
+    "identity": "hierarchical-process",
+    "name": "crewai-hierarchical-process",
+    "contract": "manager-delegates-to-agents",
+    "policy": "delegation-targets-declared"
+  },
+  "flow-state": {
+    "identity": "flow-state",
+    "name": "crewai-flow-state",
+    "contract": "shared-flow-state",
+    "policy": "state-updates-owned-by-step"
+  },
+  "flow-router": {
+    "identity": "flow-router",
+    "name": "crewai-flow-router",
+    "contract": "start-listen-router-control",
+    "policy": "router-targets-declared"
+  },
+  "flow-persist": {
+    "identity": "flow-persist",
+    "name": "crewai-flow-persist",
+    "contract": "persist-resume-flow-state",
+    "policy": "checkpoint-before-resume"
+  },
+  "guardrail": {
+    "identity": "guardrail",
+    "name": "crewai-guardrail",
+    "contract": "task-output-guardrail",
+    "policy": "guardrail-before-downstream-task"
+  },
+  "human-input": {
+    "identity": "human-input",
+    "name": "crewai-human-input",
+    "contract": "human-review-trigger",
+    "policy": "human-review-before-final-output"
+  },
+  "observability": {
+    "identity": "observability",
+    "name": "crewai-observability",
+    "contract": "flow-usage-and-trace",
+    "policy": "trace-covers-agent-task-flow"
+  },
+  "runtime-handoff": {
+    "identity": "runtime-handoff",
+    "name": "crewai-runtime-handoff",
+    "contract": "external-runtime-execution",
+    "policy": "handoff-after-proof-gate"
+  }
+}

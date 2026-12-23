@@ -1,0 +1,71 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: workflow
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Workflow Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =workflow= | *Tags*: =workflow orchestration= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/workflow=
+- *Scope Contract*: =WorkflowScope= | *Admissions*: none
+- *Boundary*: Funflow alignment specs and reusable JSON-decodable Scenario Contracts (LoopSpecContract, StageSpecContract, ScenarioSpecContract, ScenarioScopeContract) consumed natively by user-interface/scenarios/* via json-proto.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =WorkflowScope= | =Type= | 'workflow/scope | =types.ss= |
+| =LoopSpecContract.fuel= | =UInt= | required | =types.ss= |
+| =LoopSpecContract.exit= | =Symbol= | required | =types.ss= |
+| =StageSpecContract.graph= | =Symbol= | required | =types.ss= |
+| =StageSpecContract.loop= | =LoopSpecContract= | required | =types.ss= |
+| =StageSpecContract.proofs= | =(MonomorphicObject Bool)= | required | =types.ss= |
+| =StageSpecContract.handoff= | =Symbol= | optional | =types.ss= |
+| =ScenarioSpecContract.name= | =Symbol= | required | =types.ss= |
+| =ScenarioSpecContract.identity= | =Symbol= | required | =types.ss= |
+| =ScenarioSpecContract.stages= | =(MonomorphicObject StageSpecContract)= | required | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =contracts.LoopSpec= | =Record (2 fields)= | contract |
+| =contracts.StageSpec= | =Record (4 fields)= | contract |
+| =contracts.ScenarioSpec= | =Record (3 fields)= | contract |
+| =contracts.ScenarioScope= | =(.cc ScenarioSpecContract identity: 'workflow/scenario-scope)= | contract |
+| =alignment-schema= | ~() => :symbol~ | function |
+| =alignment-spec= | =((id : :symbol) (source : :string) (observable : :string) (status : :symbol) (coverage : :list) (proofs : :list) (runtime-owned : :list) (deferred : :list))= | function |
+| =alignment-spec?= | ~(value) => :boolean~ | predicate |
+| =alignment-specs= | ~() => :list~ | function |
+| =alignment-gate-proofs= | ~() => :list~ | function |
+| =alignment-gate-ids= | =()= | function |
+
+* Hygienic Macros
+
+| Macro | Syntax Form | Expands To | Source |
+|-------+-------------+------------+--------|
+| =agentic-ai-lab-module-configs= | =(agentic-ai-lab-module-configs module-key config-flags (quoted quoted-fo...= | =POO / functional expansion= | =scenario/configuration/selection-policy.ss= |
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def workflow (.get tao3k/agentic-ai-lab.init.exports modules modules workflow))
+(.get workflow contracts LoopSpec) ;; contract: Record (2 fields)
+(.get workflow contracts StageSpec) ;; contract: Record (4 fields)
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/workflow/module-test.ss=
+- =just check-module-architecture=
+- =just org-context-audit-docs=

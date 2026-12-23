@@ -1,0 +1,31 @@
+{
+  "name": "default-agent-control-plane",
+  "identity": "default-agent-control-plane",
+  "stages": {
+    "development": {
+      "graph": "pull-request-agent-loop",
+      "loop": { "fuel": 8, "exit": "tested-change" },
+      "proofs": {
+        "typed-state-merge": true,
+        "tool-arguments-match-schema": true
+      }
+    },
+    "staging": {
+      "graph": "release-candidate-agent-loop",
+      "loop": { "fuel": 5, "exit": "qualified-candidate" },
+      "proofs": {
+        "tool-permission-before-call": true,
+        "runtime-receipt-matches-tool-plan": true
+      }
+    },
+    "production": {
+      "graph": "production-agent-loop",
+      "loop": { "fuel": 3, "exit": "accepted-result" },
+      "proofs": {
+        "explicit-runtime-handoff": true,
+        "trace-covers-tool-request-call-result": true
+      },
+      "handoff": "marlin-control-plane"
+    }
+  }
+}

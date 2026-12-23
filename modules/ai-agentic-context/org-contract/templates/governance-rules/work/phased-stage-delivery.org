@@ -1,0 +1,53 @@
+:PROPERTIES:
+:ID: phased-stage-delivery-root
+:CONTRACT_ID: context.governance.rules.v1
+:CONTRACT_REVISION: 1
+:PROJECT_ID: agentic-ai-lab
+:TASK_OWNER: agent/stage-delivery-owner
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Self-Hosting Phased Stage Delivery Work Graph
+#+language: en
+
+* TODO Stage Architecture & Leverage Approval
+:PROPERTIES:
+:ID: gate-stage-architecture
+:CONTRACT_REF: contract.engineering-gate.v1
+:OBLIGATION_KIND: gate
+:DEPENDS_ON: gate-root-audit,gate-adversarial-anti-defensive
+:REQUIRED_EVIDENCE: ev:stage-arch-design-ok
+:MIN_TRUST_ROLE: observed-fact
+:DISCLOSURE_FLOOR: 2
+:PREMISE_IDS: premise:repo-head,ev:root-audit-receipt
+:END:
+Verify that the phased stage targets root architectural leverage with zero
+symptom patches and recorded adversarial objections.
+
+* TODO Stage Typed Gerbil Implementation & Zero-Sorry Proofs
+:PROPERTIES:
+:ID: gate-stage-implementation
+:CONTRACT_REF: contract.engineering-gate.v1
+:OBLIGATION_KIND: gate
+:DEPENDS_ON: gate-stage-architecture,gate-native-clean-impl,gate-formal-verification
+:REQUIRED_EVIDENCE: ev:stage-impl-verified
+:MIN_TRUST_ROLE: observed-fact
+:DISCLOSURE_FLOOR: 2
+:PREMISE_IDS: premise:repo-head,ev:lean-axiom-audit-ok,ev:scheme-regression-ok
+:END:
+Verify clean Typed Gerbil v0.19 compilation, Fail-Closed regression checks,
+and Lean 4 Lake axiom audit closure.
+
+* TODO Stage Ship & GitHub Push Approval
+:PROPERTIES:
+:ID: gate-stage-ship-approval
+:CONTRACT_REF: contract.engineering-gate.v1
+:OBLIGATION_KIND: gate
+:DEPENDS_ON: gate-stage-implementation,gate-human-push-auth
+:REQUIRED_EVIDENCE: ev:human-stage-ship-ok
+:MIN_TRUST_ROLE: user-intent
+:DISCLOSURE_FLOOR: 3
+:PREMISE_IDS: premise:repo-head,ev:human-git-push-auth
+:END:
+Requires explicit human authorization at `user-intent` authority tier before
+marking DONE or pushing to GitHub.

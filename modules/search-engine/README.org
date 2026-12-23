@@ -1,0 +1,63 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: search-engine
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Search Engine Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =search-engine= | *Tags*: =search engine= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/search-engine=
+- *Scope Contract*: =SearchEngineScope= | *Admissions*: none
+- *Boundary*: Hybrid search pipeline combinators (stage, chain, parallel, merge, strategy, frontier, evidence). Pure immutable search plans without external index I/O.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =SearchEngineScope= | =Type= | 'search-engine/scope | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =stage= | =(name operation arguments input-domain output-domain role . maybe-metadata)= | function |
+| =chain= | =(name children . maybe-metadata)= | function |
+| =parallel= | =(name children . maybe-metadata)= | function |
+| =merge= | =(name parallel merge-stage . maybe-metadata)= | function |
+| =strategy= | =(name root policy . maybe-metadata)= | function |
+| =factor-observation= | =((identity : :string) subject factor candidate-identity logical-position provenance-identity causal-parent-identities modality committed?)= | function |
+| =stage?= | ~(value) => :boolean~ | predicate |
+| =composition?= | ~(value) => :boolean~ | predicate |
+| =strategy?= | ~(value) => :boolean~ | predicate |
+| =node-flow= | =(node)= | function |
+| =engine= | =(strategy generation configuration source-cut)= | function |
+| =frontier= | ~(engine) => :list~ | function |
+| =evidence= | =(engine name)= | function |
+
+* Hygienic Macros
+
+None (100% POO + functional surface).
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def search-engine (.get tao3k/agentic-ai-lab.init.exports modules modules search-engine))
+(.get search-engine stage) ;; function: (name operation arguments input-domain output-domain role . maybe-metadata)
+(.get search-engine chain) ;; function: (name children . maybe-metadata)
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/search-engine/module-test.ss=
+- =just check-module-architecture=
+- =just org-context-audit-docs=

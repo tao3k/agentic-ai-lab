@@ -1,0 +1,111 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: graph-engine
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Graph Engine Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =graph-engine= | *Tags*: =graph-engine control ascent-reconciler funflow-dag convergent-tree cyclic-scc= | *Features*: =+sqlite-turso=
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/graph-engine=
+- *Scope Contract*: =GraphEngineScope= | *Admissions*: none
+- *Boundary*: Unified pure POO + ASCENT reconciler and Funflow DAG/Tree/Cyclic-SCC engine (obligation graphs, frontiers, task actors, Marlin envelopes, Org context compiler/fleet). Persistence lives in +sqlite-turso.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =GraphEngineScope= | =Type= | 'graph-engine/scope | =types.ss= |
+| =GraphEngineSqliteTursoContract= | =Type= | 'graph-engine/sqlite-turso-feature | =features/sqlite-turso/types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =obligation-graph= | =POO (kind)= | prototype |
+| =frontier-plan= | =POO (kind)= | prototype |
+| =context-trunk= | =POO (kind)= | prototype |
+| =task-actor= | =POO (kind, actor-kind, scope-mode, session-free?, llm-sessions-spawned, fencing-epoch, ...)= | prototype |
+| =steering-message= | =POO (kind, c4-priority, target)= | prototype |
+| =task-actor-index= | =POO (kind, session-free?, entries)= | prototype |
+| =marlin-dispatch= | =POO (kind, schema, runtime-owner, handoff-required?, runtime-executed?, runtime-parses-scheme-source?, ...)= | prototype |
+| =marlin-receipt= | =POO (kind, schema, runtime-owner)= | prototype |
+| =reconcile-frontier= | =((graph :~ obligation-graph?))= | function |
+| =plan-funflow-c4-frontier= | =((graph : obligation-graph?) (ready-tasks : :list) strategy: (strategy ParallelFrontierStrategy.) completed-cas: (completed-cas #f))= | function |
+| =reconcile-to-fixed-point= | =((graph : obligation-graph?) oracle-fn: (oracle-fn #f) funflow-runner: (funflow-runner #f) context-spec: (context-spec #f) dag-strategy: (dag-strategy ParallelFrontierStrategy.) completed-cas: (completed-cas #f))= | function |
+| =reconcile-event-stream= | =((initial-graph : obligation-graph?) (events : :list) oracle-fn: (oracle-fn #f) funflow-runner: (funflow-runner #f) context-spec: (context-spec #f) dag-strategy: (dag-strategy ParallelFrontierStrategy.) completed-cas: (completed-cas #f))= | function |
+| =work-snapshot->obligation-graph= | =(snapshot journal-state det-tasks: (det-tasks '()) synthesis-holes: (synthesis-holes '()) hypotheses: (hypotheses '()) cut: (cut 1))= | function |
+| =attenuate-delegation-envelope= | =(parent-env (child-id : :string) (requested-caps : :list) extra-denied-caps: (extra-denied-caps '()) requested-egress?: (requested-egress? #f))= | function |
+| =admit-delegated-execution-fence= | =(token requested-cap live-cut: (live-cut 1) live-grant-epoch: (live-grant-epoch 1) parent-grant-live?: (parent-grant-live? #t) child-grant-live?: (child-grant-live? #t))= | function |
+| =make-context-trunk= | =((trunk-id : :string) (apex-obligation-id : :string) (obligation-graph : obligation-graph?) capability-envelope shared-context-cut: (shared-context-cut #f) kv-prefix-digest: (kv-prefix-digest #f) live-grant-epoch: (live-grant-epoch 1) trunk-grant-live?: (trunk-grant-live? #t))= | function |
+| =spawn-trunk-branch= | =(trunk (branch-id : :string) branch-kind (requested-caps : :list) (target-obligation-id : :string) c4-priority: (c4-priority 10) required-for-apex?: (required-for-apex? #t) requested-shared-cut: (requested-shared-cut #f) requested-kv-prefix: (requested-kv-prefix #f) requested-apex-id: (requested-apex-id #f))= | function |
+| =execute-branch-funflow-dag= | =(trunk branch (branch-tasks : :list) required-cap funflow-runner strategy: (strategy ParallelFrontierStrategy.))= | function |
+| =absorb-branch-contribution= | =((trunk :~ context-trunk?) (contribution :~ object?))= | function |
+| =converge-trunk-to-apex= | =((trunk : context-trunk?) funflow-runner: (funflow-runner #f) oracle-fn: (oracle-fn #f) dag-strategy: (dag-strategy ParallelFrontierStrategy.))= | function |
+| =plan-trunk-journal-handoff= | =((event-id : :string) event-payload (trunk :~ object?))= | function |
+| =project-recovered-trunk-receipt= | =(snap journal-epoch: (journal-epoch 1) chain-head-hash: (chain-head-hash "root") task-flow-registry: (task-flow-registry '()))= | function |
+| =make-graph-cedar-handoff= | =(policy-id (policy-source : :string) (trunk-id : :string) bound-cut: (bound-cut 1) grant-epoch: (grant-epoch 1))= | function |
+| =admit-graph-nono-sandbox= | =(profile: (profile GraphDefaultNonoProfile.) env-digest: (env-digest "sha256:nono-default-env") has-untrusted-input?: (has-untrusted-input? #f) has-private-data?: (has-private-data? #f) egress-endorsed?: (egress-endorsed? #f) lease-valid?: (lease-valid? #t))= | function |
+| =org-compiled-context-graph= | =POO (kind, action-authorized?)= | prototype |
+| =org-gql-result= | =POO (kind, action-authorized?)= | prototype |
+| =make-org-bitemporal-axes= | =(id valid-time knowledge-time clock-domain: (clock-domain +default-org-bitemporal-clock-domain+) provenance: (provenance "graph-engine:org-context"))= | function |
+| =make-org-bitemporal-mutation= | =(id subject valid-time knowledge-time clock-domain: (clock-domain +default-org-bitemporal-clock-domain+) provenance: (provenance "graph-engine:bitemporal-mutation"))= | function |
+| =assess-org-bitemporal-cone= | =(cone-id dependency-subjects sealed-valid-time sealed-knowledge-time query-valid-time query-knowledge-time mutations sealed-clock-domain: (sealed-clock-domain +default-org-bitemporal-clock-d... query-clock-domain: (query-clock-domain +default-org-bitemporal-clock-do...)= | function |
+| =assess-org-headline-temporal-schedule= | ~((headline-id : :string) (scheduled-epoch : :fixnum) (deadline-epoch : :fixnum) (query-valid-time :? :fixnum) (discharged? : :boolean)) => :symbol~ | function |
+| =graph-org-gql-query= | =(elem-graph element-kind: (element-kind "headline") relation: (relation #f) where-field: (where-field #f) where-op: (where-op "exact") where-value: (where-value #f) query-id: (query-id 'graph-engine-org-gql) bound: (bound 128))= | function |
+| =graph-org-gql-result->wire-alist= | ~((res :~ graph-org-gql-result?)) => :list~ | function |
+| =org-structural-impact-result= | =POO (kind, action-authorized?)= | prototype |
+| =graph-org-structural-impact= | =(elem-graph changed-ids relations: (relations '(DEPENDS_ON PARENT_OF EVOLVED_FROM)) direction: (direction 'dependents))= | function |
+| =graph-org-structural-impact->wire-alist= | ~((res :~ graph-org-structural-impact-result?)) => :list~ | function |
+| =org-temporal-replay-result= | =POO (kind, action-authorized?)= | prototype |
+| =graph-org-temporal-lens-replay= | =(entry-path causal-event-records root-event-id start-valid-time end-valid-time as-of-knowledge-time horizon: (horizon 16) closed?: (closed? #t) generation: (generation 1))= | function |
+| =graph-org-temporal-replay->wire-alist= | ~((res :~ graph-org-temporal-replay-result?)) => :list~ | function |
+| =org-temporal-fork-result= | =POO (kind, action-authorized?)= | prototype |
+| =graph-org-temporal-what-if-fork= | =(entry-path base-causal-events hypothetical-events fork-name root-event-id start-valid-time end-valid-time as-of-knowledge-time horizon: (horizon 16) closed?: (closed? #t) generation: (generation 1))= | function |
+| =graph-org-temporal-fork->wire-alist= | ~((res :~ graph-org-temporal-fork-result?)) => :list~ | function |
+| =org-temporal-compare-result= | =POO (kind, action-authorized?)= | prototype |
+| =graph-org-temporal-compare-generations= | =(entry-path causal-event-records root-event-id before-event-count after-event-count start-valid-time end-valid-time as-of-knowledge-time horizon: (horizon 16) closed?: (closed? #t))= | function |
+| =graph-org-temporal-compare->wire-alist= | ~((res :~ graph-org-temporal-compare-result?)) => :list~ | function |
+| =fused-reconcile-disclosure= | =POO (kind, action-authorized?)= | prototype |
+| _(+98 more in interface.ss)_ | - | - |
+
+** Opt-in Features
+
+| Feature | Requires | Implied Modules | Contract | Refines |
+|---------+----------+-----------------+----------+---------|
+| =+sqlite-turso= | =-= | =-= | =GraphEngineSqliteTursoContract= | =EnableGraphEngineSqliteTurso= |
+
+* Hygienic Macros
+
+None (100% POO + functional surface).
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def graph-engine (.get tao3k/agentic-ai-lab.init.exports modules modules graph-engine))
+(.get graph-engine obligation-graph) ;; prototype: POO (kind)
+(.get graph-engine frontier-plan) ;; prototype: POO (kind)
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/graph-engine/atomic-effect-orchestrator-test.ss=
+- =just test-file t/yanxu/modules/graph-engine/convergent-tree-e2e-test.ss=
+- =just test-file t/yanxu/modules/graph-engine/cyclic-subgraph-test.ss=
+- =just test-file t/yanxu/modules/graph-engine/durable-tree-crash-recovery-test.ss=
+- =just test-file t/yanxu/modules/graph-engine/fleet-orchestrator-test.ss=
+- =just test-file t/yanxu/modules/graph-engine/governed-context-bridge-test.ss=
+- =just test-file t/yanxu/modules/graph-engine/marlin-handoff-test.ss=
+- =just test-file t/yanxu/modules/graph-engine/module-test.ss=
+- _(+27 additional owner suites under =t/yanxu/modules/graph-engine/=)_
+- =just check-module-architecture=
+- =just org-context-audit-docs=
