@@ -176,4 +176,35 @@
         (check (.ref sum 'total-cached-tokens) => 320)
         (check (> (.ref sum 'overall-kv-hit-ratio) 0.45) => #t)
         (check (<= (.ref sum 'overall-kv-hit-ratio) 1.0) => #t)
-        (check (string? tbl) => #t)))))
+        (check (string? tbl) => #t)))
+
+    (yuanxu-test-case "4. Cardinality-ordered inverted-index pushdown & revision-keyed plan cache (Thms 29-30)"
+      (let* ((org200 (make-large-org 200))
+             (cut1   (context-org-source "work/pushdown-200.org" 1 org200 #t))
+             (eg1    (agentic-ai-lab-ai-agentic-context-org-element-graph
+                      'test/pushdown-200 (list cut1) #t))
+             ;; First clause matches ALL 200 nodes, second clause matches only 3 ("opus");
+             ;; tight bound=16 MUST succeed via smallest-first inverted-index pushdown (Thm 29)!
+             (sel-q  '(org-elements headline
+                        (all-of (property todo-type "todo")
+                                (property agent-tier "opus"))))
+             (s1     (agentic-ai-lab-ai-agentic-context-org-elements-select eg1 sel-q 'pd-q 16))
+             ;; Cached repeat MUST return exact same rows and nodes
+             (s2     (agentic-ai-lab-ai-agentic-context-org-elements-select eg1 sel-q 'pd-q 16))
+             ;; Certified acyclic edge (`H-10 -> H-0`, respecting DAG order) bumps semantic-revision;
+             ;; reverse cycle edge (`H-0 -> H-10`) MUST be rejected (`SCC = 0`)!
+             (cy-res (agentic-ai-lab-ai-agentic-context-org-graph-add-certified-edge
+                      eg1 "H-0" "H-10" 'SUPPORTS))
+             (ed-res (agentic-ai-lab-ai-agentic-context-org-graph-add-certified-edge
+                      eg1 "H-10" "H-0" 'SUPPORTS))
+             (eg2    (.ref ed-res 'graph))
+             (s3     (agentic-ai-lab-ai-agentic-context-org-elements-select eg2 sel-q 'pd-q 16)))
+        (check (length (.ref s1 'rows)) => 3)
+        (check (length (.ref s1 'nodes)) => 3)
+        (check (length (.ref s2 'rows)) => 3)
+        (check (.ref cy-res 'admitted?) => #f)
+        (check (.ref ed-res 'admitted?) => #t)
+        (check (not (equal? (.ref eg1 'semantic-revision) (.ref eg2 'semantic-revision))) => #t)
+        (check (equal? (.ref (.ref s3 'selection) 'semantic-revision)
+                       (.ref eg2 'semantic-revision)) => #t)
+        (check (length (.ref s3 'rows)) => 3)))))

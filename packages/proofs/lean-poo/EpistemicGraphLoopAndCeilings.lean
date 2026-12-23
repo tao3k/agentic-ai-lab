@@ -9,7 +9,7 @@
     - `EpistemicLoop.HaltingAndStutter`    (Theorems 7, 9, 10, 11, 13)
     - `EpistemicLoop.HaltDecisionCalculus` (Theorems 15-17, 24-25)
     - `EpistemicLoop.FactorConeAndBudget`  (Theorems 18-23)
-    - `EpistemicLoop.ContextKvGqlNoRerank` (Theorems 26-28)
+    - `EpistemicLoop.ContextKvGqlNoRerank` (Theorems 26-30)
 -/
 import LeanPoo.Object.CodeContractSyntax
 import LeanPoo.Verification.AlgorithmicRefutation
@@ -83,7 +83,11 @@ bind_code_contract epistemicLoopCodeContract
     naive_late_bound_gql_rejects_small_conjunction_refuted,
     indexed_gql_pushdown_and_bound_sound,
     score_based_rerank_leaks_and_thrashes_kv_refuted,
-    no_rerank_structural_dominance_sound
+    no_rerank_structural_dominance_sound,
+    naive_first_clause_pushdown_scans_full_corpus_refuted,
+    cardinality_ordered_inverted_index_pushdown_sound,
+    unkeyed_plan_cache_serves_stale_revision_refuted,
+    revision_keyed_plan_cache_referential_transparency_sound
   ]
 
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings

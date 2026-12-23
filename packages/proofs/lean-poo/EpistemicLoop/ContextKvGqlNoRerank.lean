@@ -261,4 +261,180 @@ theorem no_rerank_structural_dominance_sound
       · exact absurd (eq_of_beq hb) hneq
     simp [kvPrefixHitCount, hbid]
 
+-- =============================================================================
+-- Section 4: Attack 25 & Theorem 29 — Cardinality-Ordered Multi-Clause
+--            Inverted-Index GQL Pushdown Soundness
+-- =============================================================================
+
+/-- Cardinality-ordered intersection of two exact inverted-index buckets:
+    scans the smaller bucket first instead of blindly pushing down clause 1. -/
+def smallestFirstIntersect (u : List Nat) (p1 p2 : Nat -> Bool) : List Nat :=
+  let b1 := u.filter p1
+  let b2 := u.filter p2
+  if b1.length ≤ b2.length then b1.filter p2 else b2.filter p1
+
+def smallestFirstScanWork (u : List Nat) (p1 p2 : Nat -> Bool) : Nat :=
+  let b1 := u.filter p1
+  let b2 := u.filter p2
+  if b1.length ≤ b2.length then b1.length else b2.length
+
+/-- Attack 25 (Refutation): Blindly pushing down the first exact clause (`p1`)
+    scans the entire corpus (`6` > `bound = 3`) even when the second clause (`p2`)
+    matches only `1` element, whereas smallest-first inverted-index pushdown
+    scans only `1 ≤ bound` element. -/
+theorem naive_first_clause_pushdown_scans_full_corpus_refuted :
+    ∃ (u : List Nat) (p1 p2 : Nat -> Bool) (bound : Nat),
+      (u.filter p1).length > bound ∧
+      smallestFirstScanWork u p1 p2 ≤ bound ∧
+      (smallestFirstIntersect u p1 p2).length ≤ bound := by
+  let u : List Nat := [0, 1, 2, 3, 4, 5]
+  let p1 : Nat -> Bool := fun _ => true
+  let p2 : Nat -> Bool := fun n => n == 0
+  refine ⟨u, p1, p2, 3, by decide, by decide, by decide⟩
+
+private theorem list_length_filter_le {α : Type} (p : α -> Bool) (xs : List α) :
+    (xs.filter p).length ≤ xs.length := by
+  induction xs with
+  | nil => simp
+  | cons x rest ih =>
+    cases hp : p x <;> simp [List.filter, hp]
+    · exact Nat.le_succ_of_le ih
+    · exact ih
+
+/-- Theorem 29: Cardinality-Ordered Inverted-Index Pushdown Soundness:
+    For ANY finite graph node list `u` and exact predicates `p1, p2`:
+    1. Exactness: `x ∈ smallestFirstIntersect u p1 p2` iff `x ∈ u ∧ p1 x ∧ p2 x`.
+    2. Work optimality: `smallestFirstScanWork u p1 p2 = min |b1| |b2| ≤ |u|`.
+    3. Result bound: `|smallestFirstIntersect u p1 p2| ≤ min |b1| |b2|`. -/
+theorem cardinality_ordered_inverted_index_pushdown_sound
+    (u : List Nat) (p1 p2 : Nat -> Bool) :
+    (∀ x : Nat,
+      x ∈ smallestFirstIntersect u p1 p2 ↔
+      (x ∈ u ∧ p1 x = true ∧ p2 x = true)) ∧
+    smallestFirstScanWork u p1 p2 = min (u.filter p1).length (u.filter p2).length ∧
+    smallestFirstScanWork u p1 p2 ≤ u.length ∧
+    (smallestFirstIntersect u p1 p2).length ≤ min (u.filter p1).length (u.filter p2).length := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro x
+    unfold smallestFirstIntersect
+    by_cases hle : (u.filter p1).length ≤ (u.filter p2).length
+    · simp only [hle, ↓reduceIte, List.mem_filter]
+      constructor
+      · rintro ⟨⟨hx, hp1⟩, hp2⟩; exact ⟨hx, hp1, hp2⟩
+      · rintro ⟨hx, hp1, hp2⟩; exact ⟨⟨hx, hp1⟩, hp2⟩
+    · simp only [hle, ↓reduceIte, List.mem_filter]
+      constructor
+      · rintro ⟨⟨hx, hp2⟩, hp1⟩; exact ⟨hx, hp1, hp2⟩
+      · rintro ⟨hx, hp1, hp2⟩; exact ⟨⟨hx, hp2⟩, hp1⟩
+  · unfold smallestFirstScanWork
+    by_cases hle : (u.filter p1).length ≤ (u.filter p2).length
+    · simp [hle, Nat.min_eq_left hle]
+    · have hlt : (u.filter p2).length ≤ (u.filter p1).length := Nat.le_of_not_le hle
+      simp [hle, Nat.min_eq_right hlt]
+  · unfold smallestFirstScanWork
+    by_cases hle : (u.filter p1).length ≤ (u.filter p2).length
+    · simp only [hle, ↓reduceIte]; exact list_length_filter_le p1 u
+    · simp only [hle, ↓reduceIte]; exact list_length_filter_le p2 u
+  · unfold smallestFirstIntersect
+    by_cases hle : (u.filter p1).length ≤ (u.filter p2).length
+    · simp only [hle, ↓reduceIte]
+      rw [Nat.min_eq_left hle]
+      exact list_length_filter_le p2 (u.filter p1)
+    · have hlt : (u.filter p2).length ≤ (u.filter p1).length := Nat.le_of_not_le hle
+      simp only [hle, ↓reduceIte]
+      rw [Nat.min_eq_right hlt]
+      exact list_length_filter_le p1 (u.filter p2)
+
+-- =============================================================================
+-- Section 5: Attack 26 & Theorem 30 — Revision-Keyed Compiled Plan Cache
+--            Referential Transparency & Bounded Eviction
+-- =============================================================================
+
+structure PlanCacheKey where
+  semanticRev : Nat
+  selectorId  : Nat
+  queryId     : Nat
+  resultBound : Nat
+  deriving DecidableEq, Repr
+
+/-- Attack 26 (Refutation): Caching a compiled GQL plan by `selectorId` alone
+    (ignoring `semanticRev`) serves a stale plan after a graph revision bump. -/
+theorem unkeyed_plan_cache_serves_stale_revision_refuted :
+    ∃ (k1 k2 : PlanCacheKey) (compile : PlanCacheKey -> Nat),
+      k1.selectorId = k2.selectorId ∧
+      k1.semanticRev ≠ k2.semanticRev ∧
+      compile k1 ≠ compile k2 := by
+  let k1 : PlanCacheKey := { semanticRev := 1, selectorId := 7, queryId := 1, resultBound := 64 }
+  let k2 : PlanCacheKey := { semanticRev := 2, selectorId := 7, queryId := 1, resultBound := 64 }
+  refine ⟨k1, k2, fun k => k.semanticRev * 100 + k.selectorId, by decide, by decide, by decide⟩
+
+def planCacheLookup (entries : List (PlanCacheKey × Nat)) (k : PlanCacheKey) : Option Nat :=
+  match entries with
+  | [] => none
+  | (ek, ev) :: rest => if ek == k then some ev else planCacheLookup rest k
+
+def planCacheInsert (cap : Nat) (entries : List (PlanCacheKey × Nat))
+    (k : PlanCacheKey) (v : Nat) : List (PlanCacheKey × Nat) :=
+  if cap == 0 then []
+  else if entries.length ≥ cap then [(k, v)]
+  else (k, v) :: entries
+
+def planCacheSound (compile : PlanCacheKey -> Nat) (entries : List (PlanCacheKey × Nat)) : Prop :=
+  ∀ e ∈ entries, e.2 = compile e.1
+
+/-- Theorem 30: Revision-Keyed Plan Cache Referential Transparency & Boundedness:
+    1. Any cache hit on a sound revision-keyed cache equals `compile k` exactly
+       (zero stale hits across any revision bump `k1.semanticRev ≠ k2.semanticRev`).
+    2. Inserting `(k, compile k)` with bounded reset at `cap ≥ 1` preserves both
+       cache soundness and `length ≤ cap`. -/
+theorem revision_keyed_plan_cache_referential_transparency_sound
+    (cap : Nat) (hcap : cap ≥ 1)
+    (compile : PlanCacheKey -> Nat)
+    (entries : List (PlanCacheKey × Nat))
+    (hsound : planCacheSound compile entries)
+    (hlen : entries.length ≤ cap)
+    (k : PlanCacheKey) :
+    (∀ v, planCacheLookup entries k = some v -> v = compile k) ∧
+    planCacheSound compile (planCacheInsert cap entries k (compile k)) ∧
+    (planCacheInsert cap entries k (compile k)).length ≤ cap := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro v hlook
+    induction entries with
+    | nil => simp [planCacheLookup] at hlook
+    | cons hd tl ih =>
+      rcases hd with ⟨ek, ev⟩
+      simp only [planCacheLookup] at hlook
+      cases heq : (ek == k)
+      · rw [heq] at hlook
+        have htl : planCacheSound compile tl := fun e hm => hsound e (List.mem_cons_of_mem _ hm)
+        exact ih htl (Nat.le_trans (Nat.le_succ _) hlen) hlook
+      · rw [heq] at hlook
+        have hk : ek = k := eq_of_beq heq
+        have hv : ev = v := Option.some.inj hlook
+        have h0 : ev = compile ek := hsound (ek, ev) (List.mem_cons_self ..)
+        rw [← hv, h0, hk]
+  · intro e hmem
+    unfold planCacheInsert at hmem
+    have hcz : (cap == 0) = false := by
+      cases h : (cap == 0)
+      · rfl
+      · have : cap = 0 := eq_of_beq h; omega
+    simp only [hcz, Bool.false_eq_true, ↓reduceIte] at hmem
+    by_cases hge : entries.length ≥ cap
+    · simp only [hge, ↓reduceIte, List.mem_singleton] at hmem
+      subst hmem; rfl
+    · simp only [hge, ↓reduceIte, List.mem_cons] at hmem
+      rcases hmem with rfl | htl
+      · rfl
+      · exact hsound e htl
+  · unfold planCacheInsert
+    have hcz : (cap == 0) = false := by
+      cases h : (cap == 0)
+      · rfl
+      · have : cap = 0 := eq_of_beq h; omega
+    simp only [hcz, Bool.false_eq_true, ↓reduceIte]
+    by_cases hge : entries.length ≥ cap
+    · simp only [hge, ↓reduceIte, List.length_singleton]; exact hcap
+    · simp only [hge, ↓reduceIte, List.length_cons]; omega
+
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings

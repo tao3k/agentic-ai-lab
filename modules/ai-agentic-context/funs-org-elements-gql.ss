@@ -24,7 +24,8 @@
                  agentic-ai-lab-query-result-contract)
         (only-in :tao3k/agentic-ai-lab/modules/query/gql agentic-ai-lab-query->gql)
         (only-in :tao3k/agentic-ai-lab/modules/query/scheme-graph
-                 agentic-ai-lab-query-select-scheme-graph)
+                 agentic-ai-lab-query-select-scheme-graph
+                 agentic-ai-lab-query-scheme-graph-payload-index)
         "types.ss" "prototypes.ss" "funs-scope.ss" "funs-org-properties.ss"
         "funs-org-elements-projection.ss")
 (export agentic-ai-lab-ai-agentic-context-org-element-graph
@@ -366,51 +367,69 @@
                                   groups)))))))))
    (else (error "Expected Orgize OrgElementQuery or `(org-elements ...)` S-expression" selector))))
 
+;; Bounded revision-keyed compiled GQL plan cache (Theorem 30: referential transparency).
+(def *org-element-gql-plan-cache* (make-hash-table))
+(def +org-element-gql-plan-cache-max+ 128)
+
 (def (agentic-ai-lab-ai-agentic-context-org-element->gql-query
       elem-graph selector (query-id 'org-elements-gql) (bound 128))
   (unless (and (agentic-ai-lab-ai-agentic-context-org-element-graph-shape? elem-graph)
                (symbol? query-id) (exact-integer? bound) (>= bound 1))
     (error "Invalid Org Element -> GQL compilation inputs"))
-  (let-values (((start-bind start-label steps target-bind _target-label proj-pairs groups)
-                (normalize-selector selector)))
-    (let* ((single-group? (= (length groups) 1))
-           (primary-exact
-            (and single-group?
-                 (find (lambda (cl) (eq? (cadr cl) 'exact)) (car groups))))
-           (where-ast
-            (and primary-exact
-                 (gql-equals target-bind (car primary-exact) (caddr primary-exact))))
-           (residual-groups
-            (if primary-exact
-              (let (rest (filter (lambda (cl) (not (equal? cl primary-exact))) (car groups)))
-                (if (null? rest) '() (list rest)))
-              (if (equal? groups (list '())) '() groups)))
-           (field-names
-            (let loop ((ps proj-pairs) (seen '()) (out '()))
-              (if (null? ps) (reverse out)
-                (let* ((p (car ps))
-                       (base (cdr p))
-                       (fname (if (memq base seen)
-                                (string->symbol (string-append (symbol->string (car p)) "_"
-                                                               (symbol->string base)))
-                                base)))
-                  (loop (cdr ps) (cons fname seen) (cons fname out))))))
-           (query
-            (make-element-gql-query
-             elem-graph query-id field-names bound
-             (gql-path start-bind start-label steps)
-             where-ast
-             (gql-projections proj-pairs)))
-           (gql (agentic-ai-lab-query->gql query))
-           (kind 'agentic-ai-lab.ai-agentic-context.org-element-gql-plan.v1)
-           (target-binding target-bind)
-           (target-index
-            (let loop ((ps proj-pairs) (idx 0))
-              (cond
-               ((null? ps) #f)
-               ((and (eq? (caar ps) target-bind) (eq? (cdar ps) 'identity)) idx)
-               (else (loop (cdr ps) (+ idx 1)))))))
-      (.o kind query gql target-binding target-index residual-groups))))
+  (let* ((cacheable? (pair? selector))
+         (ckey (and cacheable? (list (.ref elem-graph 'semantic-revision) selector query-id bound)))
+         (cached (and ckey (hash-get *org-element-gql-plan-cache* ckey))))
+    (or cached
+        (let-values (((start-bind start-label steps target-bind _target-label proj-pairs groups)
+                      (normalize-selector selector)))
+          (let* ((single-group? (= (length groups) 1))
+                 (all-exact (if single-group?
+                              (filter (lambda (cl) (eq? (cadr cl) 'exact)) (car groups))
+                              '()))
+                 (primary-exact (and (pair? all-exact) (car all-exact)))
+                 (extra-exact (if (pair? all-exact)
+                                (map (lambda (cl) (list target-bind (car cl) (caddr cl)))
+                                     (cdr all-exact))
+                                '()))
+                 (where-ast
+                  (and primary-exact
+                       (gql-equals target-bind (car primary-exact) (caddr primary-exact))))
+                 (residual-groups
+                  (if primary-exact
+                    (let (rest (filter (lambda (cl) (not (eq? (cadr cl) 'exact))) (car groups)))
+                      (if (null? rest) '() (list rest)))
+                    (if (equal? groups (list '())) '() groups)))
+                 (field-names
+                  (let loop ((ps proj-pairs) (seen '()) (out '()))
+                    (if (null? ps) (reverse out)
+                      (let* ((p (car ps))
+                             (base (cdr p))
+                             (fname (if (memq base seen)
+                                      (string->symbol (string-append (symbol->string (car p)) "_"
+                                                                     (symbol->string base)))
+                                      base)))
+                        (loop (cdr ps) (cons fname seen) (cons fname out))))))
+                 (query
+                  (make-element-gql-query
+                   elem-graph query-id field-names bound
+                   (gql-path start-bind start-label steps)
+                   where-ast
+                   (gql-projections proj-pairs)))
+                 (gql (agentic-ai-lab-query->gql query))
+                 (kind 'agentic-ai-lab.ai-agentic-context.org-element-gql-plan.v1)
+                 (target-binding target-bind)
+                 (target-index
+                  (let loop ((ps proj-pairs) (idx 0))
+                    (cond
+                     ((null? ps) #f)
+                     ((and (eq? (caar ps) target-bind) (eq? (cdar ps) 'identity)) idx)
+                     (else (loop (cdr ps) (+ idx 1))))))
+                 (plan (.o kind query gql target-binding target-index residual-groups extra-exact)))
+            (when ckey
+              (when (>= (hash-length *org-element-gql-plan-cache*) +org-element-gql-plan-cache-max+)
+                (hash-clear! *org-element-gql-plan-cache*))
+              (hash-put! *org-element-gql-plan-cache* ckey plan))
+            plan)))))
 
 (def (node-matches-residual-groups? node residual-groups)
   (using (residual-groups : :list)
@@ -439,8 +458,8 @@
          (query (.ref plan 'query))
          (gql (.ref plan 'gql))
          (residuals (.ref plan 'residual-groups))
+         (extra-exact (if (.slot? plan 'extra-exact) (.ref plan 'extra-exact) '()))
          (t-idx (.ref plan 'target-index))
-         ;; Evaluate conjunctive residual predicates BEFORE enforcing `result-bound` (Thm 27)!
          (pfilt (and (pair? residuals)
                      (lambda (row idx-ht)
                        (and t-idx (< t-idx (length row))
@@ -449,22 +468,20 @@
                              residuals)))))
          (selection (agentic-ai-lab-query-select-scheme-graph
                      query (.ref elem-graph 'element-space) (.ref elem-graph 'graph)
-                     post-filter: pfilt))
+                     post-filter: pfilt extra-where-exact: extra-exact))
          (rows (.ref selection 'rows))
-         (payload-by-id (make-hash-table)))
-    (when (and t-idx (pair? rows))
-      (for-each (lambda (n) (hash-put! payload-by-id (yuanxu-graph-node-id n) (yuanxu-graph-node-payload n)))
-                (yuanxu-graph-nodes (.ref elem-graph 'graph))))
-    (let* ((nodes
-            (if (and t-idx (pair? rows))
-              (filter-map (lambda (row)
-                            (and (< t-idx (length row))
-                                 (hash-get payload-by-id (list-ref row t-idx))))
-                          rows)
-              '()))
-           (kind 'agentic-ai-lab.ai-agentic-context.org-elements-selection.v1)
-           (action-authorized? #f))
-      (.o kind plan query gql selection rows nodes action-authorized?))))
+         (payload-by-id (and t-idx (pair? rows)
+                             (agentic-ai-lab-query-scheme-graph-payload-index
+                              (.ref elem-graph 'element-space) (.ref elem-graph 'graph))))
+         (nodes (if payload-by-id
+                  (filter-map (lambda (row)
+                                (and (< t-idx (length row))
+                                     (hash-get payload-by-id (list-ref row t-idx))))
+                              rows)
+                  '()))
+         (kind 'agentic-ai-lab.ai-agentic-context.org-elements-selection.v1)
+         (action-authorized? #f))
+    (.o kind plan query gql selection rows nodes action-authorized?)))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Pillar 3: Ready-Task Context Slice Resolver
