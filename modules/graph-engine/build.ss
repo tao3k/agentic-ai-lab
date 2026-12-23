@@ -14,6 +14,7 @@
         "delegation-fence"
         "epistemic-metrics"
         "epistemic-halt-calculus"
+        "epistemic-turn-observer"
         "obligation-graph"
         "ascent-reconciler"
         "dag-frontier-scheduler"

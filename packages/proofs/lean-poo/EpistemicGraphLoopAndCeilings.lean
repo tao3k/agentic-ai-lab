@@ -9,6 +9,7 @@
     - `EpistemicLoop.HaltingAndStutter`    (Theorems 7, 9, 10, 11, 13)
     - `EpistemicLoop.HaltDecisionCalculus` (Theorems 15-17, 24-25)
     - `EpistemicLoop.FactorConeAndBudget`  (Theorems 18-23)
+    - `EpistemicLoop.ContextKvGqlNoRerank` (Theorems 26-28)
 -/
 import LeanPoo.Object.CodeContractSyntax
 import LeanPoo.Verification.AlgorithmicRefutation
@@ -17,6 +18,7 @@ import EpistemicLoop.CeilingBounds
 import EpistemicLoop.HaltingAndStutter
 import EpistemicLoop.HaltDecisionCalculus
 import EpistemicLoop.FactorConeAndBudget
+import EpistemicLoop.ContextKvGqlNoRerank
 
 namespace AgenticAILab.GraphEngine.EpistemicLoopAndCeilings
 
@@ -75,7 +77,13 @@ bind_code_contract epistemicLoopCodeContract
     naive_ceiling_toggle_drops_admissibility_guard_refuted,
     ceiling_toggle_independent_admissibility_guard_sound,
     naive_lex_relative_gain_non_monotonic_paradox_refuted,
-    pareto_monotone_lyapunov_gain_and_calibrated_voi_sound
+    pareto_monotone_lyapunov_gain_and_calibrated_voi_sound,
+    naive_monolithic_kv_loses_all_prefix_on_tail_edit_refuted,
+    c4_kv_block_buffer_append_and_surgical_excision_sound,
+    naive_late_bound_gql_rejects_small_conjunction_refuted,
+    indexed_gql_pushdown_and_bound_sound,
+    score_based_rerank_leaks_and_thrashes_kv_refuted,
+    no_rerank_structural_dominance_sound
   ]
 
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings

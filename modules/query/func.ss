@@ -138,9 +138,12 @@
     index)))
 
 (def (query-missing-selected-elements query element-space)
-  (let (index (query-element-index (.ref element-space 'element-identities)))
-    (filter (lambda (identity) (not (hash-get index identity)))
-            (.ref query 'selected-element-identities))))
+  (let ((space-ids (.ref element-space 'element-identities))
+        (sel-ids (.ref query 'selected-element-identities)))
+    (if (eq? sel-ids space-ids)
+      '()
+      (let (index (query-element-index space-ids))
+        (filter (lambda (identity) (not (hash-get index identity))) sel-ids)))))
 
 (def (query-admission-diagnostics query element-space) => :list
   (let ((diagnostics '()))

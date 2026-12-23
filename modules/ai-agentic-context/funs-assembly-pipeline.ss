@@ -20,7 +20,8 @@
         "funs-scope.ss"
         "funs-epistemic-consolidation.ss"
         "funs-trust-lattice.ss"
-        "funs-org-progressive-rules.ss")
+        "funs-org-progressive-rules.ss"
+        "funs-kv-buffer.ss")
 
 (export agentic-ai-lab-ai-agentic-context-assemble-governed-turn)
 
@@ -62,7 +63,9 @@
       stage-one-repair-fn: (stage-one-repair-fn : :t := #f)
       rendered-org-text: (rendered-org-text :? :string := #f)
       disclosure-graph: (disclosure-graph : :t := #f)
-      org-element-graph: (org-element-graph : :t := #f))
+      org-element-graph: (org-element-graph : :t := #f)
+      kv-buffer: (kv-buffer : :t := #f)
+      kv-doc-key: (kv-doc-key : :string := "default"))
   ;; Stage 1 (Slice 48): Zero-token Orgize-verified Stage-1 AST auto-repair + real L0..L3 disclosure
   (let* ((repaired (if (procedure? stage-one-repair-fn)
                      (stage-one-repair-fn org-text)
@@ -135,6 +138,13 @@
          (dynamic-suffix (append org-suffix facet-frames recalled-frames detour-frames extra-suffix-frames))
          (two-zone (agentic-ai-lab-ai-agentic-context-serialize-two-zone-prompt
                     epoch frozen-entries dynamic-suffix))
+         ;; C4-Linear Block KV Buffer synchronization (Thm 26: preserves unchanged P1..P4 on P5->P5')
+         (base-kv-buf (or kv-buffer (agentic-ai-lab-ai-agentic-context-kv-buffer-create)))
+         (kv-pair (let-values (((nb rc) (agentic-ai-lab-ai-agentic-context-kv-buffer-sync
+                                         base-kv-buf disclosed-org-text doc-key: kv-doc-key)))
+                    (cons nb rc)))
+         (next-kv-buffer (car kv-pair))
+         (kv-buffer-receipt (cdr kv-pair))
          ;; Stage 5 (Capstone 47): Zero-LLM DeterministicAuditCapsule sealing & verification
          (capsule-journal (append journal-entries
                                   (list (list 'kv-prefix (.ref two-zone 'frozen-prefix-digest))
@@ -163,6 +173,8 @@
         (tool-decisions)
         (stall-advisory)
         (two-zone-prompt := two-zone)
+        (kv-buffer-receipt)
+        (next-kv-buffer)
         (audit-capsule := (.o (bound-cut)
                               (live-cut)
                               (repaired-bytes := disclosed-org-text)

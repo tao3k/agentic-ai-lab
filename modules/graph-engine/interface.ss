@@ -26,8 +26,19 @@
         "cyclic-subgraph.ss"
         "epistemic-metrics.ss"
         "epistemic-halt-calculus.ss"
+        "epistemic-turn-observer.ss"
         "epistemic-graph-loop.ss"
         "epistemic-stratum-context.ss"
+        (only-in :tao3k/agentic-ai-lab/modules/ai-agentic-context/funs-kv-buffer
+                 OrgKvBufferBlock.
+                 OrgKvBuffer.
+                 OrgKvBufferSyncReceipt.
+                 OrgKvRerankAudit.
+                 agentic-ai-lab-ai-agentic-context-kv-buffer-block
+                 agentic-ai-lab-ai-agentic-context-org-extract-c4-blocks
+                 agentic-ai-lab-ai-agentic-context-kv-buffer-create
+                 agentic-ai-lab-ai-agentic-context-kv-buffer-sync
+                 agentic-ai-lab-ai-agentic-context-kv-buffer-audit-rerank)
         "task-actor.ss"
         "marlin-handoff.ss"
         "atomic-effect-orchestrator.ss"
@@ -52,13 +63,29 @@
         (import: "cyclic-subgraph.ss")
         (import: "epistemic-metrics.ss")
         (import: "epistemic-halt-calculus.ss")
+        (import: "epistemic-turn-observer.ss")
         (import: "epistemic-graph-loop.ss")
         (import: "epistemic-stratum-context.ss")
+        OrgKvBufferBlock.
+        OrgKvBuffer.
+        OrgKvBufferSyncReceipt.
+        OrgKvRerankAudit.
+        kv-buffer-block
+        org-extract-c4-blocks
+        kv-buffer-create
+        kv-buffer-sync
+        kv-buffer-audit-rerank
         (import: "task-actor.ss")
         (import: "marlin-handoff.ss")
         (import: "atomic-effect-orchestrator.ss")
         (import: "unified-effect-driver.ss")
         (import: "fleet-orchestrator.ss"))
+
+(def kv-buffer-block agentic-ai-lab-ai-agentic-context-kv-buffer-block)
+(def org-extract-c4-blocks agentic-ai-lab-ai-agentic-context-org-extract-c4-blocks)
+(def kv-buffer-create agentic-ai-lab-ai-agentic-context-kv-buffer-create)
+(def kv-buffer-sync agentic-ai-lab-ai-agentic-context-kv-buffer-sync)
+(def kv-buffer-audit-rerank agentic-ai-lab-ai-agentic-context-kv-buffer-audit-rerank)
 
 (.def GraphEngine
   identity: 'graph-engine

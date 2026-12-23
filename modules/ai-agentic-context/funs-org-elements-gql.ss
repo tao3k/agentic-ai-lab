@@ -228,6 +228,34 @@
     #t
     #f))
 
+(def (relation-clause->step-spec cl label step-idx)
+  (let ((mk-bind (lambda (base)
+                   (if (= step-idx 0) base
+                     (string->symbol (string-append (symbol->string base) (number->string step-idx)))))))
+    (match cl
+      (['depends-on _target-sym]
+       (unless (eq? label 'OrgHeadline) (error "depends-on relation requires headline Org Element"))
+       (list 'DEPENDS_ON (mk-bind 'dep) 'OrgHeadline))
+      (['resonated-with _target-sym]
+       (unless (eq? label 'OrgHeadline) (error "resonated-with relation requires headline Org Element"))
+       (list 'RESONATED_WITH (mk-bind 'res) 'OrgHeadline))
+      (['answers _target-sym]
+       (unless (eq? label 'OrgHeadline) (error "answers relation requires headline Org Element"))
+       (list 'ANSWERS (mk-bind 'ans) 'OrgHeadline))
+      (['follows _target-sym]
+       (unless (eq? label 'OrgHeadline) (error "follows relation requires headline Org Element"))
+       (list 'FOLLOWS (mk-bind 'nxt) 'OrgHeadline))
+      (['supports _target-sym]
+       (unless (eq? label 'OrgHeadline) (error "supports relation requires headline Org Element"))
+       (list 'SUPPORTS (mk-bind 'sup) 'OrgHeadline))
+      (['evolved-from _origin-sym]
+       (unless (eq? label 'OrgHeadline) (error "evolved-from relation requires headline Org Element"))
+       (list 'EVOLVED_FROM (mk-bind 'orig) 'OrgHeadline))
+      (['produces-results _drawer-sym]
+       (unless (eq? label 'OrgSrcBlock) (error "produces-results relation requires src-block Org Element"))
+       (list 'PRODUCES_RESULTS (mk-bind 'dr) 'OrgDrawer))
+      (_ (error "Unsupported relation clause in Org Element selector" cl)))))
+
 (def (normalize-selector selector)
   (cond
    ((poo-element-query? selector)
@@ -263,107 +291,77 @@
     (let-values (((binding label default-proj)
                   (org-element-kind->gql-spec (cadr selector))))
       (let loop ((clauses (cddr selector))
-                 (rel #f)
+                 (rels-rev '())
                  (groups (list '())))
         (if (null? clauses)
-          (match rel
-            (#f (values binding label '() binding label default-proj groups))
-            (['child-of parent-sym]
-             (if (memq parent-sym '(org-data document source))
-               (let (edge (case label
-                            ((OrgHeadline) 'HAS_HEADLINE)
-                            ((OrgSrcBlock) 'HAS_SRC_BLOCK)
-                            ((OrgLink) 'HAS_LINK)
-                            (else (error "Unsupported source child-of relation" label))))
-                 (values 's 'OrgSource (list (list edge binding label))
-                         binding label (cons '(s . sourceId) default-proj) groups))
-               (let ((pbind (if (eq? binding 'h) 'ph 'h))
-                     (edge (case label
-                             ((OrgListItem) 'HAS_ITEM)
-                             ((OrgSrcBlock) 'HAS_SRC_BLOCK)
-                             ((OrgDrawer) 'HAS_DRAWER)
-                             ((OrgLink) 'HAS_LINK)
-                             ((OrgHeadline) 'PARENT_OF)
-                             (else (error "Unsupported headline child-of relation" label)))))
-                 (values pbind 'OrgHeadline (list (list edge binding label))
-                         binding label
-                         (append (list (cons pbind 'propertyId) (cons pbind 'title))
-                                 (filter (lambda (pr) (not (eq? (cdr pr) 'headlinePropertyId)))
-                                         default-proj))
-                         groups))))
-            (['depends-on _target-sym]
-             (unless (eq? label 'OrgHeadline)
-               (error "depends-on relation requires headline Org Element"))
-             (values 'h 'OrgHeadline '((DEPENDS_ON dep OrgHeadline))
-                     'h 'OrgHeadline
-                     '((h . identity) (h . sourceId) (h . propertyId) (h . title)
-                       (h . todoKeyword) (h . todoType)
-                       (dep . propertyId) (dep . title) (dep . todoType)
-                       (h . byteStart) (h . byteEnd))
-                     groups))
-            (['resonated-with _target-sym]
-             (unless (eq? label 'OrgHeadline)
-               (error "resonated-with relation requires headline Org Element"))
-             (values 'h 'OrgHeadline '((RESONATED_WITH res OrgHeadline))
-                     'h 'OrgHeadline
-                     '((h . identity) (h . sourceId) (h . propertyId) (h . title)
-                       (res . identity) (res . propertyId) (res . title)
-                       (h . byteStart) (h . byteEnd))
-                     groups))
-            (['answers _target-sym]
-             (unless (eq? label 'OrgHeadline)
-               (error "answers relation requires headline Org Element"))
-             (values 'h 'OrgHeadline '((ANSWERS ans OrgHeadline))
-                     'h 'OrgHeadline
-                     '((h . identity) (h . sourceId) (h . propertyId) (h . title)
-                       (ans . identity) (ans . propertyId) (ans . title)
-                       (h . byteStart) (h . byteEnd))
-                     groups))
-            (['follows _target-sym]
-             (unless (eq? label 'OrgHeadline)
-               (error "follows relation requires headline Org Element"))
-             (values 'h 'OrgHeadline '((FOLLOWS nxt OrgHeadline))
-                     'h 'OrgHeadline
-                     '((h . identity) (h . sourceId) (h . propertyId) (h . title)
-                       (nxt . identity) (nxt . propertyId) (nxt . title)
-                       (h . byteStart) (h . byteEnd))
-                     groups))
-            (['supports _target-sym]
-             (unless (eq? label 'OrgHeadline)
-               (error "supports relation requires headline Org Element"))
-             (values 'h 'OrgHeadline '((SUPPORTS sup OrgHeadline))
-                     'h 'OrgHeadline
-                     '((h . identity) (h . sourceId) (h . propertyId) (h . title)
-                       (sup . identity) (sup . propertyId) (sup . title)
-                       (h . byteStart) (h . byteEnd))
-                     groups))
-            (['evolved-from _origin-sym]
-             (unless (eq? label 'OrgHeadline)
-               (error "evolved-from relation requires headline Org Element"))
-             (values 'h 'OrgHeadline '((EVOLVED_FROM orig OrgHeadline))
-                     'h 'OrgHeadline
-                     '((h . identity) (h . sourceId) (h . propertyId) (h . title)
-                       (h . originModule) (orig . sourceId) (orig . propertyId) (orig . title)
-                       (h . byteStart) (h . byteEnd))
-                     groups))
-            (['produces-results _drawer-sym]
-             (unless (eq? label 'OrgSrcBlock)
-               (error "produces-results relation requires src-block Org Element"))
-             (values 'b 'OrgSrcBlock '((PRODUCES_RESULTS dr OrgDrawer))
-                     'b 'OrgSrcBlock
-                     '((b . identity) (b . sourceId) (b . blockName) (b . language)
-                       (b . model) (dr . drawerName) (dr . bodyText)
-                       (b . byteStart) (dr . byteEnd))
-                     groups)))
+          (let ((rels (reverse rels-rev)))
+            (cond
+             ((null? rels) (values binding label '() binding label default-proj groups))
+             ((and (= (length rels) 1) (eq? (caar rels) 'child-of))
+              (let ((parent-sym (cadar rels)))
+                (if (memq parent-sym '(org-data document source))
+                  (let (edge (case label
+                               ((OrgHeadline) 'HAS_HEADLINE)
+                               ((OrgSrcBlock) 'HAS_SRC_BLOCK)
+                               ((OrgLink) 'HAS_LINK)
+                               (else (error "Unsupported source child-of relation" label))))
+                    (values 's 'OrgSource (list (list edge binding label))
+                            binding label (cons '(s . sourceId) default-proj) groups))
+                  (let ((pbind (if (eq? binding 'h) 'ph 'h))
+                        (edge (case label
+                                ((OrgListItem) 'HAS_ITEM)
+                                ((OrgSrcBlock) 'HAS_SRC_BLOCK)
+                                ((OrgDrawer) 'HAS_DRAWER)
+                                ((OrgLink) 'HAS_LINK)
+                                ((OrgHeadline) 'PARENT_OF)
+                                (else (error "Unsupported headline child-of relation" label)))))
+                    (values pbind 'OrgHeadline (list (list edge binding label))
+                            binding label
+                            (append (list (cons pbind 'propertyId) (cons pbind 'title))
+                                    (filter (lambda (pr) (not (eq? (cdr pr) 'headlinePropertyId)))
+                                            default-proj))
+                            groups)))))
+             ((= (length rels) 1)
+              (let* ((st (relation-clause->step-spec (car rels) label 0))
+                     (edge (car st)) (tb (cadr st)) (tlbl (caddr st))
+                     (proj (case edge
+                             ((DEPENDS_ON)
+                              '((h . identity) (h . sourceId) (h . propertyId) (h . title)
+                                (h . todoKeyword) (h . todoType)
+                                (dep . propertyId) (dep . title) (dep . todoType)
+                                (h . byteStart) (h . byteEnd)))
+                             ((EVOLVED_FROM)
+                              '((h . identity) (h . sourceId) (h . propertyId) (h . title)
+                                (h . originModule) (orig . sourceId) (orig . propertyId) (orig . title)
+                                (h . byteStart) (h . byteEnd)))
+                             ((PRODUCES_RESULTS)
+                              '((b . identity) (b . sourceId) (b . blockName) (b . language)
+                                (b . model) (dr . drawerName) (dr . bodyText)
+                                (b . byteStart) (dr . byteEnd)))
+                             (else
+                              (list '(h . identity) '(h . sourceId) '(h . propertyId) '(h . title)
+                                    (cons tb 'identity) (cons tb 'propertyId) (cons tb 'title)
+                                    '(h . byteStart) '(h . byteEnd))))))
+                (values binding label (list (list edge tb tlbl)) binding label proj groups)))
+             (else
+              ;; Multi-hop relational GQL chain: `(depends-on headline) (supports headline) ...`
+              (let* ((steps (let lp ((rs rels) (idx 0) (cur-lbl label) (acc '()))
+                              (if (null? rs) (reverse acc)
+                                (let ((st (relation-clause->step-spec (car rs) cur-lbl idx)))
+                                  (lp (cdr rs) (+ idx 1) (caddr st) (cons st acc))))))
+                     (last-b (cadr (car (reverse steps))))
+                     (proj (list (cons binding 'identity) (cons binding 'sourceId)
+                                 (cons binding 'propertyId) (cons binding 'title)
+                                 (cons last-b 'identity) (cons last-b 'propertyId)
+                                 (cons last-b 'title) (cons binding 'byteStart) (cons binding 'byteEnd))))
+                (values binding label steps binding label proj groups)))))
           (let (cl (car clauses))
             (if (and (pair? cl)
                      (memq (car cl) '(child-of depends-on evolved-from produces-results
                                       resonated-with answers follows supports)))
-              (begin
-                (when rel (error "Duplicate relation clause in Org Element selector" cl))
-                (loop (cdr clauses) cl groups))
+              (loop (cdr clauses) (cons cl rels-rev) groups)
               (let (rhs (parse-sexp-predicate-groups cl label))
-                (loop (cdr clauses) rel
+                (loop (cdr clauses) rels-rev
                       (append-map (lambda (g) (map (lambda (r) (append g r)) rhs))
                                   groups)))))))))
    (else (error "Expected Orgize OrgElementQuery or `(org-elements ...)` S-expression" selector))))
@@ -440,25 +438,25 @@
                 elem-graph selector query-id bound))
          (query (.ref plan 'query))
          (gql (.ref plan 'gql))
-         (selection (agentic-ai-lab-query-select-scheme-graph
-                     query (.ref elem-graph 'element-space) (.ref elem-graph 'graph)))
          (residuals (.ref plan 'residual-groups))
          (t-idx (.ref plan 'target-index))
+         ;; Evaluate conjunctive residual predicates BEFORE enforcing `result-bound` (Thm 27)!
+         (pfilt (and (pair? residuals)
+                     (lambda (row idx-ht)
+                       (and t-idx (< t-idx (length row))
+                            (node-matches-residual-groups?
+                             (hash-get idx-ht (list-ref row t-idx))
+                             residuals)))))
+         (selection (agentic-ai-lab-query-select-scheme-graph
+                     query (.ref elem-graph 'element-space) (.ref elem-graph 'graph)
+                     post-filter: pfilt))
+         (rows (.ref selection 'rows))
          (payload-by-id (make-hash-table)))
-    (for-each (lambda (n) (hash-put! payload-by-id (yuanxu-graph-node-id n) (yuanxu-graph-node-payload n)))
-              (yuanxu-graph-nodes (.ref elem-graph 'graph)))
-    (let* ((raw-rows (.ref selection 'rows))
-           (rows
-            (if (null? residuals)
-              raw-rows
-              (filter (lambda (row)
-                        (and t-idx (< t-idx (length row))
-                             (node-matches-residual-groups?
-                              (hash-get payload-by-id (list-ref row t-idx))
-                              residuals)))
-                      raw-rows)))
-           (nodes
-            (if t-idx
+    (when (and t-idx (pair? rows))
+      (for-each (lambda (n) (hash-put! payload-by-id (yuanxu-graph-node-id n) (yuanxu-graph-node-payload n)))
+                (yuanxu-graph-nodes (.ref elem-graph 'graph))))
+    (let* ((nodes
+            (if (and t-idx (pair? rows))
               (filter-map (lambda (row)
                             (and (< t-idx (length row))
                                  (hash-get payload-by-id (list-ref row t-idx))))
@@ -645,7 +643,14 @@
     (error "Invalid Org graph hop traversal inputs"))
   (let* ((graph (.ref elem-graph 'graph))
          (edges (yuanxu-graph-edges graph))
+         (adj (make-hash-table))
          (visited (make-hash-table)))
+    (for-each
+     (lambda (e)
+       (when (org-graph-edge-matches-filter? e allowed-relations)
+         (let ((u (yuanxu-graph-edge-from e)))
+           (hash-put! adj u (cons (yuanxu-graph-edge-to e) (or (hash-get adj u) '()))))))
+     edges)
     (let-values (((by-id by-prop) (org-graph-index-nodes graph)))
       (let ((start-frontier
              (filter-map (lambda (s) (org-graph-resolve-node-id by-id by-prop s))
@@ -658,14 +663,11 @@
               (for-each
                (lambda (u)
                  (for-each
-                  (lambda (e)
-                    (when (and (equal? (yuanxu-graph-edge-from e) u)
-                               (org-graph-edge-matches-filter? e allowed-relations))
-                      (let ((v (yuanxu-graph-edge-to e)))
-                        (when (and (hash-get by-id v) (not (hash-get visited v)))
-                          (hash-put! visited v #t)
-                          (set! next-f (cons v next-f))))))
-                  edges))
+                  (lambda (v)
+                    (when (and (hash-get by-id v) (not (hash-get visited v)))
+                      (hash-put! visited v #t)
+                      (set! next-f (cons v next-f))))
+                  (or (hash-get adj u) '())))
                frontier)
               (loop next-f (+ hop 1)))))))))
 

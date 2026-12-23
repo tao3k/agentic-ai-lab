@@ -15,10 +15,13 @@
                  agentic-ai-lab-ai-agentic-context-org-properties-from-entries
                  agentic-ai-lab-ai-agentic-context-org-property-key?)
         "schemas.ss")
-(export context-org-source
+(export +org-contract-max-local-ids+
+        context-org-source
         context-org-source/scanned
         context-org-document
         (import: "schemas.ss"))
+
+(def +org-contract-max-local-ids+ 4096)
 
 (def (text? v) => :boolean (if (and (string? v) (< 0 (string-length v) 257)) #t #f))
 
@@ -52,7 +55,7 @@
            (id-props (filter (cut agentic-ai-lab-ai-agentic-context-org-property-key? <> "ID") props))
            (ids (map (cut .ref <> 'value) id-props)))
       (unless (and (text? (at-root "ID")) (text? contract-identity) (text? contract-revision)
-                   (<= 1 (length ids) 32) (andmap text? ids)
+                   (<= 1 (length ids) +org-contract-max-local-ids+) (andmap text? ids)
                    (= (length ids) (length (delete-duplicates/hash ids)))
                    (= (length props) (length (delete-duplicates/hash (map property-slot props)))))
         (error "Org Contract requires unique local IDs and root contract revision"))

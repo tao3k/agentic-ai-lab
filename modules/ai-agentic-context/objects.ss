@@ -20,6 +20,7 @@
         "funs-subtree-mediation.ss"
         "funs-trust-lattice.ss"
         "funs-epistemic-consolidation.ss"
+        "funs-kv-buffer.ss"
         "funs-assembly-pipeline.ss"
         "org-contract/elements.ss"
         "org-contract/layers.ss")
@@ -116,4 +117,9 @@
       admit-camel-sensitive-sink: agentic-ai-lab-ai-agentic-context-admit-camel-sensitive-sink
       audit-tool-metadata-decision-dependence: agentic-ai-lab-ai-agentic-context-audit-tool-metadata-decision-dependence
       replay-audit-capsule: agentic-ai-lab-ai-agentic-context-replay-audit-capsule
+      kv-buffer-block: agentic-ai-lab-ai-agentic-context-kv-buffer-block
+      org-extract-c4-blocks: agentic-ai-lab-ai-agentic-context-org-extract-c4-blocks
+      kv-buffer-create: agentic-ai-lab-ai-agentic-context-kv-buffer-create
+      kv-buffer-sync: agentic-ai-lab-ai-agentic-context-kv-buffer-sync
+      kv-buffer-audit-rerank: agentic-ai-lab-ai-agentic-context-kv-buffer-audit-rerank
       assemble-governed-turn: agentic-ai-lab-ai-agentic-context-assemble-governed-turn))
