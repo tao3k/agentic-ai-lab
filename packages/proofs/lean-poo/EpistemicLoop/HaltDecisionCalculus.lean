@@ -509,5 +509,122 @@ theorem total_halt_decision_priority_lattice_soundness
       unfold decideEpistemicHaltLattice at hFuse
       simp [hGovF] at hFuse
 
+-- =========================================================================
+-- Attack 20 & Theorem 24:
+-- Ceiling-Toggle-Independent Admissibility Guard
+-- (`evaluate-epistemic-loop-halt` in `epistemic-graph-loop.ss`)
+-- =========================================================================
+
+structure CeilingToggleAdmissibilityInput where
+  enableCeilingHalt : Bool
+  hasSnapshot       : Bool
+  snapAllAdm        : Bool
+  ceilAllAdm        : Bool
+  ceilSat           : Bool
+  epSteps           : Nat
+  minBasin          : Nat
+  openBasinPlateau  : Bool
+  targetInfeasible  : Bool
+  voiDominated      : Bool
+  deriving DecidableEq, Repr
+
+/-- Naive admissibility extraction coupled to `enableCeilingHalt`:
+    when `enableCeilingHalt = false`, `ceilAssessment` is absent so `allAdm`
+    defaults to `true`, silently disabling the admissibility guard across
+    `targetInfeasible`, `lyapunovPlateau`, `voiFrontierDominated`, and
+    `blockedOnHuman` (`inadmissible-incumbent-unrecoverable`). -/
+def naiveCoupledAllAdm (c : CeilingToggleAdmissibilityInput) : Bool :=
+  if c.enableCeilingHalt && c.hasSnapshot then c.ceilAllAdm else true
+
+/-- Sound toggle-independent admissibility extraction:
+    uses `ceilAllAdm` when ceiling assessment runs, otherwise reads
+    `snapAllAdm` (`all-bounds-admissible?`) directly from the snapshot. -/
+def soundToggleIndependentAllAdm (c : CeilingToggleAdmissibilityInput) : Bool :=
+  if !c.hasSnapshot then true
+  else if c.enableCeilingHalt then c.ceilAllAdm
+  else c.snapAllAdm
+
+def evalLatticeWithAdm (admFn : CeilingToggleAdmissibilityInput → Bool)
+    (c : CeilingToggleAdmissibilityInput) : HaltLatticeVerdict :=
+  decideEpistemicHaltLattice
+    { govOk := true, goalsDischarged := false, strictCycle := false, stutterHalted := false,
+      epSteps := c.epSteps, minBasin := c.minBasin, fuseCap := c.epSteps + 8,
+      allAdm := admFn c,
+      allSat := c.enableCeilingHalt && c.hasSnapshot && c.ceilSat,
+      targetInfeasible := c.targetInfeasible,
+      infeasibleImmediate := false,
+      basinPlateau := false, openBasinPlateau := c.openBasinPlateau,
+      detReady := false, detFailStreak := 0, maxDetFail := 1,
+      hasHoles := true, voiEnabled := c.voiDominated,
+      maxFrontierVoiMilli := 1, voiThresholdMilli := 50,
+      frontierQuiescent := false, hasBlockedOnHuman := false }
+
+/-- Concrete witness: `enableCeilingHalt = false`, `snapAllAdm = false` (RD + jitter
+    breach), `openBasinPlateau = true`, `epSteps = 4 >= minBasin = 0`.
+    - Naive: forces `allAdm = true` -> falsely halts `lyapunovPlateau` (`converged? = true`).
+    - Sound: preserves `allAdm = false` -> escalates to `blockedOnHuman`. -/
+def ceilingToggleDisabledInadmWitness : CeilingToggleAdmissibilityInput :=
+  { enableCeilingHalt := false, hasSnapshot := true, snapAllAdm := false,
+    ceilAllAdm := false, ceilSat := false, epSteps := 4, minBasin := 0,
+    openBasinPlateau := true, targetInfeasible := false, voiDominated := false }
+
+/-- Attack 20 (Constructive Kernel Refutation via `refuteOptimization_disproves`):
+    Coupling `allAdm` to `enableCeilingHalt` falsely converges on an inadmissible
+    snapshot whenever ceiling-saturation halting is disabled. -/
+theorem naive_ceiling_toggle_drops_admissibility_guard_refuted :
+    ¬ (∀ c : CeilingToggleAdmissibilityInput,
+      (evalLatticeWithAdm soundToggleIndependentAllAdm c ==
+       evalLatticeWithAdm naiveCoupledAllAdm c) = true) :=
+  LeanPoo.Verification.refuteOptimization_disproves
+    [ceilingToggleDisabledInadmWitness]
+    (evalLatticeWithAdm soundToggleIndependentAllAdm)
+    (evalLatticeWithAdm naiveCoupledAllAdm)
+    (fun _ a b => a == b)
+    ceilingToggleDisabledInadmWitness rfl
+
+/-- Theorem 24 (Ceiling-Toggle-Independent Admissibility Guard Soundness):
+    (a) Whenever a snapshot exists and `snapAllAdm = false` (and `ceilAllAdm = false`),
+        NONE of the 4 scientific convergent halts (`theoreticalCeiling`, `targetInfeasible`,
+        `lyapunovPlateau`, `voiFrontierDominated`) can EVER fire regardless of
+        `enableCeilingHalt`;
+    (b) On an unrecoverable open-headroom plateau (`epSteps >= minBasin`,
+        `openBasinPlateau = true`) with `enableCeilingHalt = false` and `snapAllAdm = false`,
+        the sound lattice strictly escalates to `blockedOnHuman`;
+    (c) Confirmed on `ceilingToggleDisabledInadmWitness` (`sound = blockedOnHuman`,
+        `naive = lyapunovPlateau`). -/
+theorem ceiling_toggle_independent_admissibility_guard_sound :
+    (∀ c : CeilingToggleAdmissibilityInput,
+      c.hasSnapshot = true → c.snapAllAdm = false → c.ceilAllAdm = false →
+      evalLatticeWithAdm soundToggleIndependentAllAdm c ≠ .theoreticalCeiling ∧
+      evalLatticeWithAdm soundToggleIndependentAllAdm c ≠ .targetInfeasible ∧
+      evalLatticeWithAdm soundToggleIndependentAllAdm c ≠ .lyapunovPlateau ∧
+      evalLatticeWithAdm soundToggleIndependentAllAdm c ≠ .voiFrontierDominated) ∧
+    (∀ c : CeilingToggleAdmissibilityInput,
+      c.enableCeilingHalt = false → c.hasSnapshot = true → c.snapAllAdm = false →
+      c.epSteps ≥ c.minBasin → c.openBasinPlateau = true →
+      evalLatticeWithAdm soundToggleIndependentAllAdm c = .blockedOnHuman) ∧
+    evalLatticeWithAdm soundToggleIndependentAllAdm ceilingToggleDisabledInadmWitness = .blockedOnHuman ∧
+    evalLatticeWithAdm naiveCoupledAllAdm ceilingToggleDisabledInadmWitness = .lyapunovPlateau := by
+  refine ⟨?_, ?_, by decide, by decide⟩
+  · intro c hHas hSnap hCeil
+    have hAdmFalse : soundToggleIndependentAllAdm c = false := by
+      unfold soundToggleIndependentAllAdm
+      cases c.enableCeilingHalt <;> simp [hHas, hSnap, hCeil]
+    have hTot := (total_halt_decision_priority_lattice_soundness
+      { govOk := true, goalsDischarged := false, strictCycle := false, stutterHalted := false,
+        epSteps := c.epSteps, minBasin := c.minBasin, fuseCap := c.epSteps + 8,
+        allAdm := soundToggleIndependentAllAdm c,
+        allSat := c.enableCeilingHalt && c.hasSnapshot && c.ceilSat,
+        targetInfeasible := c.targetInfeasible,
+        infeasibleImmediate := false,
+        basinPlateau := false, openBasinPlateau := c.openBasinPlateau,
+        detReady := false, detFailStreak := 0, maxDetFail := 1,
+        hasHoles := true, voiEnabled := c.voiDominated,
+        maxFrontierVoiMilli := 1, voiThresholdMilli := 50,
+        frontierQuiescent := false, hasBlockedOnHuman := false }).2.2.1 hAdmFalse
+    exact hTot
+  · intro c hDis hHas hSnap hEp hOpen
+    unfold evalLatticeWithAdm decideEpistemicHaltLattice soundToggleIndependentAllAdm
+    simp [hDis, hHas, hSnap, decide_eq_true hEp, hOpen]
 
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings

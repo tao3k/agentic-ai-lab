@@ -266,7 +266,14 @@
                           (assess-epistemic-ceilings
                            msnap
                            headroom-eps-override: ceil-eps)))
-           (all-adm? (or (not ceil-as) (.ref ceil-as 'all-admissible?)))
+           ;; Ceiling-Toggle-Independent Admissibility Guard (Theorem 24):
+           ;; Disabling ceiling-saturation halting (`enable-ceiling-halt?: #f`) MUST NOT
+           ;; bypass physical/RD/tail/resource admissibility on plateau/infeasibility/VOI!
+           (all-adm? (cond
+                      (ceil-as (.ref ceil-as 'all-admissible?))
+                      ((epistemic-metric-snapshot? msnap)
+                       (opt-ref msnap 'all-bounds-admissible? #t))
+                      (else #t)))
            (eff-h    (if ceil-as
                        (max h-rem (.ref ceil-as 'max-remaining-headroom))
                        h-rem))

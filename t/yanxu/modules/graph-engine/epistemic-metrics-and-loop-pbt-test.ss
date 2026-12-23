@@ -984,4 +984,69 @@
         (check (.ref rcpt-bcut 'deterministic-steps) => 3)
         (check (.ref rcpt-bcut 'oracle-steps) => 0)
         (check (.ref rcpt-stut 'halt-decision) => 'cycle-oscillation-detected)
-        (check (.ref rcpt-stut 'halt-reason) => 'repeated-stutter-no-progress)))))
+        (check (.ref rcpt-stut 'halt-reason) => 'repeated-stutter-no-progress)))
+
+    (test-case "22. Ceiling-Toggle-Independent Admissibility Guard Soundness (Lab Thm 24)"
+      ;; When `enable-ceiling-halt?: #f`, an inadmissible `metric-snapshot` (RD + tail-jitter
+      ;; violation -> `all-bounds-admissible? = #f`) MUST NOT falsely converge to
+      ;; `'lyapunov-plateau-verified`, `'target-infeasible-verified`, or `'voi-frontier-dominated`!
+      ;; On an unrecoverable open-headroom plateau it MUST escalate to `'blocked-on-human`!
+      (let* ((bad-snap (make-epistemic-metric-snapshot
+                        p50-us: 50.0 p95-us: 80.0 p99-us: 80.0
+                        speedup-vs-base: 2.0 achieved-gb-s: 120.0
+                        memory-bytes: 1000000 logical-unfused-bytes: 1000000 entropy-floor-bytes: 1000000
+                        max-abs-err: 0.50 distortion-budget: 0.01
+                        max-tail-jitter-ratio: 1.15 target-tail-jitter-ratio: 1.05
+                        peak-dram-bw-gb-s: 200.0))
+             (inf-cert (assess-physical-target-infeasibility
+                        baseline-latency-us: 100.0 entropy-floor-bytes: 1000000
+                        logical-unfused-bytes: 1000000 flops: 1000000
+                        peak-dram-bw-gb-s: 200.0 boost-factor: 1.08 target-speedup: 100.0))
+             (g   (make-obligation-graph "g-toggle-adm"
+                    obligations: (list (make-obligation "ob-1" required-evidence-ids: '("ev-1")))
+                    evidence: '()
+                    synthesis-holes: (list (make-synthesis-hole "h1" "ob-1"))
+                    cut: 1))
+             (st  (make-epistemic-loop-state g
+                    lyapunov-measure: '(50.0 . 1000000)
+                    max-remaining-headroom: 0.5
+                    frontier-remaining-count: 1
+                    max-frontier-voi: 0.001
+                    plateau-streak: 4
+                    steps-executed: 4
+                    epoch-steps-executed: 4
+                    metric-snapshot: bad-snap
+                    target-infeasibility: inf-cert))
+             (pol (make-epistemic-loop-policy
+                   goal-obligation-ids: '("ob-1")
+                   enable-ceiling-halt?: #f
+                   infeasibility-mode: 'immediate
+                   voi-gain-threshold: 0.05
+                   plateau-window: 2
+                   open-headroom-plateau-window: 4))
+             (ver (evaluate-epistemic-loop-halt st pol)))
+        (check (.ref bad-snap 'all-bounds-admissible?) => #f)
+        (check (.ref inf-cert 'infeasible?) => #t)
+        (check (.ref ver 'decision) => 'blocked-on-human)
+        (check (.ref ver 'reason) => 'inadmissible-incumbent-unrecoverable)
+        ;; Admissible snapshot with `enable-ceiling-halt?: #f` still halts cleanly!
+        (let* ((ok-snap (make-epistemic-metric-snapshot
+                         p50-us: 50.0 p95-us: 52.0 p99-us: 52.0
+                         speedup-vs-base: 2.0 achieved-gb-s: 120.0
+                         memory-bytes: 1000000 logical-unfused-bytes: 1000000 entropy-floor-bytes: 1000000
+                         max-abs-err: 0.001 distortion-budget: 0.01
+                         max-tail-jitter-ratio: 1.15 target-tail-jitter-ratio: 1.05
+                         peak-dram-bw-gb-s: 200.0))
+               (st-ok   (make-epistemic-loop-state g
+                          lyapunov-measure: '(50.0 . 1000000)
+                          max-remaining-headroom: 0.5
+                          frontier-remaining-count: 1
+                          plateau-streak: 4 steps-executed: 4 epoch-steps-executed: 4
+                          metric-snapshot: ok-snap))
+               (pol-ok  (make-epistemic-loop-policy
+                         goal-obligation-ids: '("ob-1")
+                         enable-ceiling-halt?: #f
+                         plateau-window: 2 open-headroom-plateau-window: 4))
+               (ver-ok  (evaluate-epistemic-loop-halt st-ok pol-ok)))
+          (check (.ref ok-snap 'all-bounds-admissible?) => #t)
+          (check (.ref ver-ok 'decision) => 'lyapunov-plateau-verified))))))

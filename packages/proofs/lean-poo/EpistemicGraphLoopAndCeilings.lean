@@ -71,7 +71,9 @@ bind_code_contract epistemicLoopCodeContract
     jitter_only_two_window_slips_borderline_throughput_sla_refuted,
     unified_multi_metric_two_window_discharge_sound,
     naive_stutter_counter_misclassifies_informative_boundary_cuts_refuted,
-    boundary_cut_stutter_immunity_and_termination_sound
+    boundary_cut_stutter_immunity_and_termination_sound,
+    naive_ceiling_toggle_drops_admissibility_guard_refuted,
+    ceiling_toggle_independent_admissibility_guard_sound
   ]
 
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings
