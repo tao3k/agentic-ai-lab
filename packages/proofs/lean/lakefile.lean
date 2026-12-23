@@ -12,7 +12,7 @@ package «agentic-ai-lab-proof» where
 -- This revision is identical to the root repository's Core gitlink.
 require YuanxuProof from git
   "https://github.com/tao3k/gebril-yuanxu.git"
-  @ "c8ba6ac36a0ebd9013235f693f0d58d827d18328"
+  @ "7d24d926c2554977b9bbe63a75d99b7634378de3"
   / "dev/proofs/lean"
 
 require Cedar from git
