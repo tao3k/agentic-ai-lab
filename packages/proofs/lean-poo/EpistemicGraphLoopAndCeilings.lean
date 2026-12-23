@@ -7,7 +7,7 @@
   Modularized into three cohesive submodules (< 560 LOC each):
     - `EpistemicLoop.CeilingBounds`        (Theorems 1-6, 8, 12, 14)
     - `EpistemicLoop.HaltingAndStutter`    (Theorems 7, 9, 10, 11, 13)
-    - `EpistemicLoop.HaltDecisionCalculus` (Theorems 15-17)
+    - `EpistemicLoop.HaltDecisionCalculus` (Theorems 15-17, 24-25)
     - `EpistemicLoop.FactorConeAndBudget`  (Theorems 18-23)
 -/
 import LeanPoo.Object.CodeContractSyntax
@@ -73,7 +73,9 @@ bind_code_contract epistemicLoopCodeContract
     naive_stutter_counter_misclassifies_informative_boundary_cuts_refuted,
     boundary_cut_stutter_immunity_and_termination_sound,
     naive_ceiling_toggle_drops_admissibility_guard_refuted,
-    ceiling_toggle_independent_admissibility_guard_sound
+    ceiling_toggle_independent_admissibility_guard_sound,
+    naive_lex_relative_gain_non_monotonic_paradox_refuted,
+    pareto_monotone_lyapunov_gain_and_calibrated_voi_sound
   ]
 
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings

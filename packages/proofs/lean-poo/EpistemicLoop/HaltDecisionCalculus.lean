@@ -627,4 +627,143 @@ theorem ceiling_toggle_independent_admissibility_guard_sound :
     unfold evalLatticeWithAdm decideEpistemicHaltLattice soundToggleIndependentAllAdm
     simp [hDis, hHas, hSnap, decide_eq_true hEp, hOpen]
 
+-- =========================================================================
+-- Attack 21 & Theorem 25:
+-- Pareto-Monotone Multi-Objective Lyapunov Gain & Calibrated Physical x
+-- Causal-Cone Upper-Bound VOI Soundness
+-- (`lyapunov-relative-gain`, `assess-calibrated-frontier-voi`)
+-- =========================================================================
+
+structure ParetoLyapunovStep where
+  pLat    : Nat
+  pStruct : Nat
+  nLat    : Nat
+  nStruct : Nat
+  deriving DecidableEq, Repr
+
+/-- Naive lexicographic branch gain (in basis points 0..10000):
+    when `nLat < pLat` (strictly faster!), takes ONLY the latency branch and
+    silently discards massive structural/memory/launch reductions (`nStruct << pStruct`),
+    creating a non-monotonic paradox where getting 0.2% faster drops gain from 5000 bps to 20 bps! -/
+def naiveLexRelativeGainBps (s : ParetoLyapunovStep) : Nat :=
+  if s.pLat > 0 && s.nLat < s.pLat then
+    ((s.pLat - s.nLat) * 10000) / s.pLat
+  else if s.nLat ≤ s.pLat && s.pStruct > 0 && s.nStruct < s.pStruct then
+    ((s.pStruct - s.nStruct) * 10000) / s.pStruct
+  else 0
+
+/-- Sound Pareto-monotone relative Lyapunov gain (in basis points 0..10000):
+    whenever primary latency is non-regressing (`nLat <= pLat`), takes the
+    coordinate-wise maximum of primary latency gain and secondary structural gain! -/
+def soundParetoRelativeGainBps (s : ParetoLyapunovStep) : Nat :=
+  if s.nLat ≤ s.pLat then
+    let gLat := if s.pLat > 0 && s.nLat < s.pLat then ((s.pLat - s.nLat) * 10000) / s.pLat else 0
+    let gStr := if s.pStruct > 0 && s.nStruct < s.pStruct then ((s.pStruct - s.nStruct) * 10000) / s.pStruct else 0
+    Nat.max gLat gStr
+  else 0
+
+/-- Calibrated upper-bound frontier VOI (in basis points 0..10000):
+    - `10000` when inadmissible or non-latency SLAs remain open (never prunes recovery!),
+    - `0` when frontier is empty and all admissibility/non-latency gates pass,
+    - `min(physHeadroomBps, coneHeadroomBps)` bounded to `[0, 10000]` otherwise. -/
+def calibratedFrontierVoiBps
+    (allAdm nonLatSlasMet frontierEmpty : Bool)
+    (physHeadroomBps coneHeadroomBps : Nat) : Nat :=
+  if !allAdm || !nonLatSlasMet then 10000
+  else if frontierEmpty then 0
+  else Nat.min 10000 (Nat.min physHeadroomBps coneHeadroomBps)
+
+/-- Exact live witness: `50.0us -> 49.9us` (`500 -> 499`) with 50% HBM collapse (`64 -> 32`):
+    - Naive returns `20 bps` (`0.2% < 0.5% gain-epsilon` -> FALSE plateau!),
+    - Sound returns `5000 bps` (`50.0% >= 0.5%` -> preserves Pareto structural progress!). -/
+def paretoNonMonotonicityWitness : ParetoLyapunovStep :=
+  { pLat := 500, pStruct := 64, nLat := 499, nStruct := 32 }
+
+/-- Attack 21 (Constructive Kernel Refutation via `refuteOptimization_disproves`):
+    Disproves naive branch-exclusive lexicographic gain on simultaneous
+    latency + memory/launch improvement! -/
+theorem naive_lex_relative_gain_non_monotonic_paradox_refuted :
+    ¬ (∀ s : ParetoLyapunovStep,
+      (soundParetoRelativeGainBps s == naiveLexRelativeGainBps s) = true) :=
+  LeanPoo.Verification.refuteOptimization_disproves
+    [paretoNonMonotonicityWitness]
+    soundParetoRelativeGainBps
+    naiveLexRelativeGainBps
+    (fun _ a b => a == b)
+    paretoNonMonotonicityWitness rfl
+
+/-- Theorem 25 (Pareto-Monotone Lyapunov Gain & Calibrated Upper-Bound VOI Soundness):
+    (a) Exact Monotonicity in Primary Latency: improving latency (`n1 <= n2 <= pLat`)
+        can NEVER decrease `soundParetoRelativeGainBps` (eliminating the discontinuity!);
+    (b) Exact Monotonicity in Secondary Structure: reducing memory/launches (`s1 <= s2 <= pStruct`)
+        at non-regressing latency (`nLat <= pLat`) can NEVER decrease `soundParetoRelativeGainBps`;
+    (c) Calibrated VOI Safety & Tightness:
+        * inadmissible or open non-latency SLAs ALWAYS yield maximal VOI (`10000`),
+        * admissible non-empty frontier VOI is bounded above by BOTH physical headroom
+          AND causal factor-cone headroom (`<= phys` and `<= cone`);
+    (d) Confirmed on `paretoNonMonotonicityWitness` (`sound = 5000 > naive = 20`). -/
+theorem pareto_monotone_lyapunov_gain_and_calibrated_voi_sound :
+    (∀ pLat pStruct n1 n2 nStruct : Nat,
+      n1 ≤ n2 → n2 ≤ pLat →
+      soundParetoRelativeGainBps { pLat := pLat, pStruct := pStruct, nLat := n1, nStruct := nStruct } ≥
+      soundParetoRelativeGainBps { pLat := pLat, pStruct := pStruct, nLat := n2, nStruct := nStruct }) ∧
+    (∀ pLat pStruct nLat s1 s2 : Nat,
+      nLat ≤ pLat → s1 ≤ s2 → s2 ≤ pStruct →
+      soundParetoRelativeGainBps { pLat := pLat, pStruct := pStruct, nLat := nLat, nStruct := s1 } ≥
+      soundParetoRelativeGainBps { pLat := pLat, pStruct := pStruct, nLat := nLat, nStruct := s2 }) ∧
+    (∀ physBps coneBps : Nat,
+      calibratedFrontierVoiBps false true false physBps coneBps = 10000 ∧
+      calibratedFrontierVoiBps true false false physBps coneBps = 10000) ∧
+    (∀ physBps coneBps : Nat,
+      calibratedFrontierVoiBps true true false physBps coneBps ≤ physBps ∧
+      calibratedFrontierVoiBps true true false physBps coneBps ≤ coneBps) ∧
+    soundParetoRelativeGainBps paretoNonMonotonicityWitness = 5000 ∧
+    naiveLexRelativeGainBps paretoNonMonotonicityWitness = 20 := by
+  refine ⟨?_, ?_, ?_, ?_, by decide, by decide⟩
+  · intro pLat pStruct n1 n2 nStruct h12 h2p
+    have h1p : n1 ≤ pLat := Nat.le_trans h12 h2p
+    unfold soundParetoRelativeGainBps
+    simp only [h1p, h2p, ↓reduceIte]
+    have hLatMono :
+        (if pLat > 0 && n2 < pLat then (pLat - n2) * 10000 / pLat else 0) ≤
+        (if pLat > 0 && n1 < pLat then (pLat - n1) * 10000 / pLat else 0) := by
+      by_cases hPos : pLat > 0
+      · by_cases h2Lt : n2 < pLat
+        · have h1Lt : n1 < pLat := Nat.lt_of_le_of_lt h12 h2Lt
+          simp only [decide_eq_true hPos, decide_eq_true h1Lt, decide_eq_true h2Lt, Bool.and_self, ↓reduceIte]
+          apply Nat.div_le_div_right
+          apply Nat.mul_le_mul_right
+          omega
+        · simp only [decide_eq_true hPos, decide_eq_false h2Lt, Bool.and_false]
+          exact Nat.zero_le _
+      · simp only [decide_eq_false hPos, Bool.false_and]
+        exact Nat.zero_le _
+    exact Nat.max_le.mpr ⟨Nat.le_trans hLatMono (Nat.le_max_left _ _), Nat.le_max_right _ _⟩
+  · intro pLat pStruct nLat s1 s2 hnp h12 h2p
+    unfold soundParetoRelativeGainBps
+    simp only [hnp, ↓reduceIte]
+    have hStrMono :
+        (if pStruct > 0 && s2 < pStruct then (pStruct - s2) * 10000 / pStruct else 0) ≤
+        (if pStruct > 0 && s1 < pStruct then (pStruct - s1) * 10000 / pStruct else 0) := by
+      by_cases hPos : pStruct > 0
+      · by_cases h2Lt : s2 < pStruct
+        · have h1Lt : s1 < pStruct := Nat.lt_of_le_of_lt h12 h2Lt
+          simp only [decide_eq_true hPos, decide_eq_true h1Lt, decide_eq_true h2Lt, Bool.and_self, ↓reduceIte]
+          apply Nat.div_le_div_right
+          apply Nat.mul_le_mul_right
+          omega
+        · simp only [decide_eq_true hPos, decide_eq_false h2Lt, Bool.and_false]
+          exact Nat.zero_le _
+      · simp only [decide_eq_false hPos, Bool.false_and]
+        exact Nat.zero_le _
+    exact Nat.max_le.mpr ⟨Nat.le_max_left _ _, Nat.le_trans hStrMono (Nat.le_max_right _ _)⟩
+  · intro physBps coneBps
+    constructor <;> rfl
+  · intro physBps coneBps
+    unfold calibratedFrontierVoiBps
+    simp only [Bool.not_true, Bool.or_self, Bool.false_eq_true, ↓reduceIte]
+    constructor
+    · exact Nat.le_trans (Nat.min_le_right _ _) (Nat.min_le_left _ _)
+    · exact Nat.le_trans (Nat.min_le_right _ _) (Nat.min_le_right _ _)
+
 end AgenticAILab.GraphEngine.EpistemicLoopAndCeilings

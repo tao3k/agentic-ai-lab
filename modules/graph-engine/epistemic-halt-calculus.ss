@@ -33,6 +33,7 @@
         update-monotone-lyapunov-history
         telescoping-lyapunov-window-gain
         telescoping-lyapunov-plateau?
+        assess-calibrated-frontier-voi
         voi-frontier-dominated?
         decide-epistemic-halt-lattice)
 
@@ -67,7 +68,10 @@
         #t #f))
     #f))
 
-;; Relative lexicographic Lyapunov improvement ratio `(prev - next) / prev`.
+;; Pareto-monotone relative Lyapunov improvement ratio (`HaltDecisionCalculus.lean` Thm 25):
+;; whenever primary latency is non-regressing (`n1 <= p1 + 1e-9`), takes
+;; `max((p1 - n1) / p1, (p2 - n2) / p2)` so simultaneous latency + memory/launch
+;; compression NEVER loses secondary structural progress when `n1 < p1`!
 (def (lyapunov-relative-gain prev-pair next-pair)
   (if (and (pair? prev-pair) (pair? next-pair)
            (real? (car prev-pair)) (real? (car next-pair))
@@ -76,12 +80,11 @@
           (n1 (exact->inexact (car next-pair)))
           (p2 (exact->inexact (cdr prev-pair)))
           (n2 (exact->inexact (cdr next-pair))))
-      (cond
-       ((and (> p1 1e-9) (< n1 (- p1 1e-9)))
-        (/ (- p1 n1) p1))
-       ((and (<= n1 (+ p1 1e-9)) (> p2 1e-9) (< n2 (- p2 1e-9)))
-        (/ (- p2 n2) p2))
-       (else 0.0)))
+      (if (<= n1 (+ p1 1e-9))
+        (let ((g1 (if (and (> p1 1e-9) (< n1 (- p1 1e-9))) (/ (- p1 n1) p1) 0.0))
+              (g2 (if (and (> p2 1e-9) (< n2 (- p2 1e-9))) (/ (- p2 n2) p2) 0.0)))
+          (max g1 g2))
+        0.0))
     0.0))
 
 ;;; Reachable peak memory-tier bandwidth (GB/s) evaluated at `bytes`
@@ -295,6 +298,30 @@
                          (max 0.0 (min 0.95 (exact->inexact min-gain-override)))
                          (min 0.95 (max g-eps (* 0.5 (exact->inexact window-len) g-eps))))))
           (if (< cum-gain thresh) #t #f))))))
+
+;;; Calibrated Physical x Causal-Cone Upper-Bound Frontier VOI (`HaltDecisionCalculus.lean` Thm 25):
+;;; Returns a sound `[0.0, 1.0]` upper bound on maximum fractional improvement achievable by
+;;; any remaining frontier move:
+;;;   - `1.0` when incumbent is inadmissible or non-latency SLAs remain open (never prunes recovery),
+;;;   - `0.0` when frontier is empty and admissible/non-latency gates are satisfied,
+;;;   - `min(physical-headroom, causal-cone-headroom)` clamped to `[0.0, 1.0]` otherwise.
+(def (assess-calibrated-frontier-voi
+      all-admissible?: (all-adm? #t)
+      non-latency-slas-met?: (non-lat-met? #t)
+      frontier-empty?: (f-empty? #f)
+      physical-headroom: (phys-hr 1.0)
+      causal-cone-headroom: (cone-hr 1.0))
+  (cond
+   ((or (not all-adm?) (not non-lat-met?)) 1.0)
+   (f-empty? 0.0)
+   (else
+    (let ((ph (if (and (real? phys-hr) (finite? phys-hr))
+                (max 0.0 (min 1.0 (exact->inexact phys-hr)))
+                1.0))
+          (ch (if (and (real? cone-hr) (finite? cone-hr))
+                (max 0.0 (min 1.0 (exact->inexact cone-hr)))
+                1.0)))
+      (min ph ch)))))
 
 ;;; Cost-Aware Value-of-Information (VOI) Frontier Dominance predicate (Theorem 17):
 ;;; Fires ONLY when enabled (`real? voi-gain-threshold > 0`) AND best remaining

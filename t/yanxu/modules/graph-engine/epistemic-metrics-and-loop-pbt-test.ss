@@ -1049,4 +1049,36 @@
                          plateau-window: 2 open-headroom-plateau-window: 4))
                (ver-ok  (evaluate-epistemic-loop-halt st-ok pol-ok)))
           (check (.ref ok-snap 'all-bounds-admissible?) => #t)
-          (check (.ref ver-ok 'decision) => 'lyapunov-plateau-verified))))))
+          (check (.ref ver-ok 'decision) => 'lyapunov-plateau-verified))))
+
+    (test-case "23. Pareto-Monotone Lyapunov Gain & Calibrated Upper-Bound VOI (Lab Thm 25)"
+      ;; 23a. Simultaneous latency (-0.2%) + 50% structural/memory collapse MUST preserve
+      ;;      50% Pareto gain (strictly eliminating the lexicographic non-monotonicity paradox!).
+      (let ((g-tie  (lyapunov-relative-gain '(50.0 . 67108866) '(50.0 . 33554433)))
+            (g-fast (lyapunov-relative-gain '(50.0 . 67108866) '(49.9 . 33554433)))
+            (g-lat  (lyapunov-relative-gain '(50.0 . 67108866) '(25.0 . 67108866)))
+            (g-reg  (lyapunov-relative-gain '(50.0 . 67108866) '(51.0 . 33554433))))
+        (check (>= g-tie 0.499) => #t)
+        (check (>= g-fast g-tie) => #t)
+        (check (>= g-fast 0.499) => #t)
+        (check (>= g-lat 0.499) => #t)
+        (check (= g-reg 0.0) => #t))
+      ;; 23b. Calibrated frontier VOI respects admissibility + open non-latency SLAs and
+      ;;      tightly bounds admissible non-empty frontiers by `min(phys-hr, cone-hr)`.
+      (check (assess-calibrated-frontier-voi
+              all-admissible?: #f non-latency-slas-met?: #t frontier-empty?: #f
+              physical-headroom: 0.005 causal-cone-headroom: 0.005) => 1.0)
+      (check (assess-calibrated-frontier-voi
+              all-admissible?: #t non-latency-slas-met?: #f frontier-empty?: #f
+              physical-headroom: 0.005 causal-cone-headroom: 0.005) => 1.0)
+      (check (assess-calibrated-frontier-voi
+              all-admissible?: #t non-latency-slas-met?: #t frontier-empty?: #t
+              physical-headroom: 0.80 causal-cone-headroom: 0.80) => 0.0)
+      (check (assess-calibrated-frontier-voi
+              all-admissible?: #t non-latency-slas-met?: #t frontier-empty?: #f
+              physical-headroom: 0.005 causal-cone-headroom: 0.40) => 0.005)
+      (check (voi-frontier-dominated?
+              (assess-calibrated-frontier-voi
+               all-admissible?: #t non-latency-slas-met?: #t frontier-empty?: #f
+               physical-headroom: 0.005 causal-cone-headroom: 0.40)
+              0.02) => #t))))
