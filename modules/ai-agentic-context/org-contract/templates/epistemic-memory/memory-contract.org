@@ -16,18 +16,18 @@
 :END:
 
 #+begin_src scheme :org-contract
-(assert-org-element "epistemic-memory.advise-gql-relations-slot" warning
+(assert-org-element "epistemic-memory.advise-gql-babel-eval-slot" warning
   (bindings)
   (org-elements src-block (descendant-of scope)
                 (property language "gql"))
   (expect at-least 1)
-  (message "Advisory: declare a `#+BEGIN_SRC gql` block so the model can populate ISO GQL relationships directly instead of hardcoding relationship properties")
-  (fix "Attach or extend `epistemic-memory/memory-relations.org` with a `#+BEGIN_SRC gql` placeholder"))
+  (message "Contract: natural-language paragraphs remain pure context prose; explicit memory mutations and causal rules must be evaluated via Org-Babel `#+BEGIN_SRC gql :eval yes :results drawer` (ISO/IEC 39075:2024) or `#+BEGIN_SRC ascent` blocks")
+  (fix "Attach or extend `epistemic-memory/memory-relations.org` with an executable Org-Babel `#+BEGIN_SRC gql :eval yes :results drawer` block"))
 
 (assert-org-element "epistemic-memory.advise-custom-evolution" warning
   (bindings)
   (org-elements headline (descendant-of scope))
   (expect at-least 1)
-  (message "Advisory: organize temporal sedimentation with native Org headlines, `[#A..#D]` priorities, `:tags:`, `SCHEDULED:`/`CLOSED:` planning, and `:LOGBOOK:`")
-  (fix "Extend this memory layer via child `OrgContextLayer.` documents or custom `#+TODO:`/`#+TAGS:` syntax"))
+  (message "Advisory: organize temporal sedimentation with native Org headlines, `[#A..#D]` priorities, `:tags:`, `SCHEDULED:`/`CLOSED:` planning, `:LOGBOOK:`, and Org-Babel `#+RESULTS:` drawers")
+  (fix "Extend this memory layer via child `OrgContextLayer.` documents or custom `#+TODO:`/`#+TAGS:`/`#+BEGIN_SRC ascent` blocks"))
 #+end_src

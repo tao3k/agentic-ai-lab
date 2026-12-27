@@ -12,45 +12,30 @@
 #+TODO: ACTIVE UPDATED HYPOTHESIS | SUPERSEDED RETRACTED UNCERTAIN
 #+TAGS: { @sediment(s) @tombstone(t) } causal(c) verbatim(v)
 
-* Blind Epistemic Delta Extraction                                   :@working:
+* Blind Epistemic Org-Babel Evaluation                               :@working:
 :PROPERTIES:
 :ID: epistemic_ingest_anchor
 :EMUU_STRATUM: 0
 :EMUU_VERIFY_TRACK: measure-conserving-splice
 :TENANT_DOMAIN: epistemic-memory-ingest
 :END:
-Extract persistent deltas from EVERY numbered USER turn below.
-Emit native Org headlines and `#+BEGIN_SRC gql` (no markdown fences), or ONLY `NONE`.
+Paragraphs under Org headings are pure context prose and NEVER mutate state.
+For persistent user/project state in the USER turns below, emit ONE executable Org-Babel ISO GQL block (`#+BEGIN_SRC gql :dialect iso-39075 :eval yes :results drawer`) for deterministic `EVAL` into `#+RESULTS:`, or ONLY `NONE`.
 
 #+BEGIN_EXAMPLE
-* ACTIVE [#A] <attribute name> :@sediment:
-<current concrete value>
-
-* UPDATED [#A] <attribute name> :@sediment:
-:PROPERTIES:
-:OLD_VALUE: <prior value>
-:END:
-<new value already active>
-
-* RETRACTED [#A] <attribute name> :@tombstone:
-<deleted value>
-
-* ACTIVE [#A] <quote topic> :verbatim:
-<exact quoted sentence>
-
-* HYPOTHESIS [#D] <dependent attribute> :causal:
-#+BEGIN_SRC gql :slot relations :dialect iso-39075
-INSERT (:Entity {id: '<dependent attribute>'})-[:DEPENDS_ON]->(:Entity {id: '<upstream attribute>'});
-INSERT (:Entity {id: '<dependent attribute>'})-[:DEPENDS_ON {on_change: '<conditional future value>'}]->(:Entity {id: '<upstream attribute>'});
+#+NAME: mem_eval_delta
+#+BEGIN_SRC gql :dialect iso-39075 :eval yes :results drawer
+INSERT (:Entity {id: '<attr>', value: '<bare concrete value>'});
+INSERT (:Entity {id: '<upstream>'})-[:CASCADES_TO {new_value: '<future dep value>'}]->(:Entity {id: '<dependent>'});
+INSERT (:Entity {id: '<dependent>'})-[:DEPENDS_ON]->(:Entity {id: '<upstream>'});
+MATCH (n:Entity {id: '<attr>'}) SET n.value = '<new active value>';
+MATCH (s:Entity {id: '<attr>'}) DETACH DELETE s;
+INSERT (:Quote {id: '<topic>', text: '<exact quote>'});
 #+END_SRC
 #+END_EXAMPLE
 
 Rules:
-1. Check EVERY turn; headline title is the attribute name, body is ONLY the bare concrete value.
-2. Reuse KNOWN ENTITIES names verbatim; never re-emit unchanged attributes.
-3. Keep spelling, URLs, case, and pluralization verbatim.
-4. Conditional future statements use ONLY `* HYPOTHESIS [#D]` + `INSERT (:Entity {id: '<dep>'})-[:DEPENDS_ON {on_change: '<val>'}]->(:Entity {id: '<up>'});` — NEVER `* ACTIVE`/`* UPDATED`.
-5. `:verbatim:` is ONLY for explicit word-for-word quotes.
-6. `* UPDATED` is ONLY for changes that ALREADY happened.
-7. Non-persistent Q&A/code/essays: reply ONLY `NONE`.
-8. Preserve the user's native language (Chinese, English, Japanese, or any mixed script) verbatim in entity names, values, and ISO GQL IDs — NEVER translate user facts into another language; custom `:PROPERTIES:` and tags are allowed when helpful.
+1. Emit ONLY the Org-Babel `#+NAME:` + `#+BEGIN_SRC gql :dialect iso-39075 :eval yes :results drawer ... #+END_SRC` block (NO markdown fences, NO `MERGE`).
+2. Reuse KNOWN ENTITIES names verbatim in `{id: '...'}`; preserve the user's native language (Chinese/English/Japanese/mixed), spelling, URLs, and case verbatim — NEVER translate or invent slugs.
+3. Future conditional rules use ONLY `CASCADES_TO {new_value: '...'}` or `DEPENDS_ON` (never `INSERT`/`SET` unhappened values).
+4. Non-persistent Q&A, code, translations, or essays: reply ONLY `NONE`.
