@@ -1,0 +1,27 @@
+:PROPERTIES:
+:ID: epistemic-memory-relations-root
+:CONTRACT_ID: context.epistemic.memory.v1
+:CONTRACT_REVISION: 1
+:EMUU_VERIFY_TRACK: measure-conserving-splice
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Epistemic Memory ISO GQL Relational & Causal Graph Layer
+#+language: en
+#+EMUU_VERIFY_TRACK: measure-conserving-splice
+
+* ACTIVE [#B] Relational & Causal Graph (ISO GQL Slot)                :causal:
+:PROPERTIES:
+:ID: epistemic_gql_relations
+:EMUU_STRATUM: 1
+:C4_RANK: 20
+:END:
+First-class ISO/IEC 39075:2024 GQL placeholder enriched automatically by Org Elements AST (`:ID:`, `[#priority]`, `:tags:`, `SCHEDULED:`/`DEADLINE:`/`CLOSED:`, `:LOGBOOK:`).
+The model populates and queries arbitrary domain/causal/evidence/lineage relationships directly in ISO GQL without hardcoding relationship properties.
+
+#+NAME: epistemic-relations-gql
+#+BEGIN_SRC gql :slot relations :dialect iso-39075
+-- Model-authored ISO GQL relationship placeholder (AST-validated via gql-ast-contract-validator):
+-- INSERT (src:Entity {id: '...'})-[:CAUSES {rule: '...'}]->(dst:Entity {id: '...'})
+-- MATCH (a)-[r]->(b) RETURN a, r, b
+#+END_SRC

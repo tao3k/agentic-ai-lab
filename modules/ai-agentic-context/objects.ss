@@ -23,7 +23,8 @@
         "funs-kv-buffer.ss"
         "funs-assembly-pipeline.ss"
         "org-contract/elements.ss"
-        "org-contract/layers.ss")
+        "org-contract/layers.ss"
+        "org-contract/epistemic-memory-templates.ss")
 
 (export (import: "prototypes.ss")
         ContextCoreProfile
@@ -53,6 +54,13 @@
       (evaluate-org-document-rules)
       (make-memory-org-source-resolver)
       (resolve-org-context-layers)
+      epistemic-memory-template-catalog: EpistemicMemoryTemplateCatalog.
+      (epistemic-memory-base-contract-org)
+      (epistemic-memory-seed-template-org)
+      (epistemic-memory-ingest-template-org)
+      (make-epistemic-memory-base-layers)
+      (make-epistemic-memory-diamond-dag-layers)
+      (extend-epistemic-memory-template-layer)
       org-contract-schema-prototype: OrgContractSchema.
       org-contract-catalog: DefaultOrgContractCatalog
       contract-schema-resolver: resolve-org-contract-schema

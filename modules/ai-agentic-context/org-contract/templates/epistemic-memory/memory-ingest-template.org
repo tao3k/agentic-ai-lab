@@ -1,0 +1,55 @@
+:PROPERTIES:
+:ID: epistemic-memory-ingest-template-root
+:CONTRACT_ID: context.epistemic.memory.ingest.v1
+:CONTRACT_REVISION: 1
+:EMUU_VERIFY_TRACK: measure-conserving-splice
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Epistemic Memory Org-Agenda & ISO GQL Ingest Template
+#+language: en
+#+EMUU_VERIFY_TRACK: measure-conserving-splice
+#+TODO: ACTIVE UPDATED HYPOTHESIS | SUPERSEDED RETRACTED UNCERTAIN
+#+TAGS: { @sediment(s) @tombstone(t) } causal(c) verbatim(v)
+
+* Blind Epistemic Delta Extraction                                   :@working:
+:PROPERTIES:
+:ID: epistemic_ingest_anchor
+:EMUU_STRATUM: 0
+:EMUU_VERIFY_TRACK: measure-conserving-splice
+:TENANT_DOMAIN: epistemic-memory-ingest
+:END:
+Extract persistent deltas from EVERY numbered USER turn below.
+Emit native Org headlines and `#+BEGIN_SRC gql` (no markdown fences), or ONLY `NONE`.
+
+#+BEGIN_EXAMPLE
+* ACTIVE [#A] <attribute name> :@sediment:
+<current concrete value>
+
+* UPDATED [#A] <attribute name> :@sediment:
+:PROPERTIES:
+:OLD_VALUE: <prior value>
+:END:
+<new value already active>
+
+* RETRACTED [#A] <attribute name> :@tombstone:
+<deleted value>
+
+* ACTIVE [#A] <quote topic> :verbatim:
+<exact quoted sentence>
+
+* HYPOTHESIS [#D] <dependent attribute> :causal:
+#+BEGIN_SRC gql :slot relations :dialect iso-39075
+INSERT (:Entity {id: '<dependent attribute>'})-[:DEPENDS_ON]->(:Entity {id: '<upstream attribute>'});
+INSERT (:Entity {id: '<dependent attribute>'})-[:DEPENDS_ON {on_change: '<conditional future value>'}]->(:Entity {id: '<upstream attribute>'});
+#+END_SRC
+#+END_EXAMPLE
+
+Rules:
+1. Check EVERY turn; headline title is the attribute name, body is ONLY the bare concrete value.
+2. Reuse KNOWN ENTITIES names verbatim; never re-emit unchanged attributes.
+3. Keep spelling, URLs, case, and pluralization verbatim.
+4. Conditional future statements use ONLY `* HYPOTHESIS [#D]` + `INSERT (:Entity {id: '<dep>'})-[:DEPENDS_ON {on_change: '<val>'}]->(:Entity {id: '<up>'});` — NEVER `* ACTIVE`/`* UPDATED`.
+5. `:verbatim:` is ONLY for explicit word-for-word quotes.
+6. `* UPDATED` is ONLY for changes that ALREADY happened.
+7. Non-persistent Q&A/code/essays: reply ONLY `NONE`.

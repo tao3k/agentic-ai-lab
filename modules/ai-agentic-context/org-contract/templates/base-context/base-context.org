@@ -1,0 +1,26 @@
+:PROPERTIES:
+:ID: base-context-root
+:CONTRACT_ID: context.base.v1
+:CONTRACT_REVISION: 1
+:EMUU_VERIFY_TRACK: measure-conserving-splice
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Base Reasoning Context (Org Elements, Agenda, ISO GQL & EMUU-KV)
+#+language: en
+#+EMUU_VERIFY_TRACK: measure-conserving-splice
+#+TODO: ACTIVE HYPOTHESIS SCHEDULED_FACT | SUPERSEDED RETRACTED UNCERTAIN
+#+TAGS: { @sediment(s) @working(w) @tombstone(t) } causal(c) verbatim(v) gotcha(g)
+#+COLUMNS: %ITEM %TODO %PRIORITY %TAGS %SCHEDULED %DEADLINE %CLOSED
+
+* Reasoning Context Anchor                                         :@sediment:
+:PROPERTIES:
+:ID: base_reasoning_context_anchor
+:EMUU_STRATUM: 0
+:EMUU_VERIFY_TRACK: measure-conserving-splice
+:TENANT_DOMAIN: base-reasoning-context
+:END:
+Shared Stratum-0 Org Context Anchor for Kontinuum Reasoning (temporal-causality, evidence, lineage, evolution) and EMUU-KV residency.
+- Use native Org Agenda planning (`SCHEDULED:`, `DEADLINE:`, `CLOSED:`), `:LOGBOOK:` transitions, `[#A/#B/#C/#D]` authority cookies, and hierarchical `:tags:` for temporal knowledge sedimentation.
+- Use first-class `#+BEGIN_SRC gql` placeholders for relational/causal edges (enriched by Org Elements AST, validated via `gql-iso`), rather than hardcoding ad-hoc relationship keys into `:PROPERTIES:`.
+- Extend this base context monotonically via POO `OrgContextLayer.` child documents, custom `#+TODO:`/`#+TAGS:`/`#+COLUMNS:`, custom `:DRAWER:` blocks, `#+BEGIN_SRC ascent` rules, and child `:org-contract` policies.

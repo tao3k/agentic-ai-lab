@@ -1,0 +1,30 @@
+:PROPERTIES:
+:ID: epistemic-memory-temporal-root
+:CONTRACT_ID: context.epistemic.memory.v1
+:CONTRACT_REVISION: 1
+:EMUU_VERIFY_TRACK: measure-conserving-splice
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Epistemic Memory Temporal & Agenda Sedimentation Layer
+#+language: en
+#+EMUU_VERIFY_TRACK: measure-conserving-splice
+#+TODO: ACTIVE HYPOTHESIS SCHEDULED_FACT | SUPERSEDED RETRACTED UNCERTAIN
+#+TAGS: { @sediment(s) @working(w) @tombstone(t) } causal(c) verbatim(v) gotcha(g)
+
+* RETRACTED [#A] Retracted Memory Horizon                :@tombstone:noexport:
+:PROPERTIES:
+:ID: epistemic_tombstone_horizon
+:EMUU_STRATUM: 1
+:C4_RANK: 1
+:END:
+First-class AGM tombstones carry `CLOSED: [ts]` and inherited `:@tombstone:` tags.
+Retracted predicates here MUST NOT be revealed or substituted by related active facts.
+
+* ACTIVE [#A] Temporal Knowledge Sediment                           :@sediment:
+:PROPERTIES:
+:ID: epistemic_temporal_sediment
+:EMUU_STRATUM: 1
+:C4_RANK: 10
+:END:
+Native Org Agenda knowledge sedimentation layer (`SCHEDULED:` valid-from / repeater, `DEADLINE:` valid-until, `CLOSED:` superseded time, `[#A/#B/#C/#D]` authority, `:LOGBOOK:` state transitions).

@@ -1,0 +1,44 @@
+:PROPERTIES:
+:ID: base-context-contract-root
+:CONTRACT_ID: context.org.v1
+:CONTRACT_REVISION: 1
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Base Reasoning Context Org Contract (Universal Physical Boundaries)
+#+language: en
+
+* Base Context Contract: Universal Structural & EMUU-KV Boundaries
+:PROPERTIES:
+:ID: contract-base-context-doc
+:CONTRACT_ID: contract.base-context.v1
+:CONTRACT_SCOPE: document
+:END:
+
+#+begin_src scheme :org-contract
+(assert-org-element "base-context.require-contract-id" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "CONTRACT_ID"))
+  (expect exactly 1)
+  (message "Base Org context document must declare root :CONTRACT_ID:")
+  (fix "Add :CONTRACT_ID: to the document root :PROPERTIES: drawer"))
+
+(assert-org-element "base-context.require-verify-track" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "EMUU_VERIFY_TRACK"))
+  (expect exactly 1)
+  (message "Base Org context document must declare root :EMUU_VERIFY_TRACK:")
+  (fix "Add :EMUU_VERIFY_TRACK: measure-conserving-splice (or strict-bit-zero-ulp) to the root drawer"))
+
+(assert-org-element "base-context.require-anchored-sections" error
+  (bindings)
+  (org-elements node-property (descendant-of scope)
+                (property key "ID"))
+  (expect at-least 1)
+  (message "Base Org context document must anchor sections with unique local :ID: properties")
+  (fix "Ensure at least one section defines an :ID: property in its :PROPERTIES: drawer"))
+#+end_src

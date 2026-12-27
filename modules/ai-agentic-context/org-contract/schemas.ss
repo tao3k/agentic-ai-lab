@@ -24,6 +24,9 @@
         DesignOrgContractSchema.
         ReferenceOrgContractSchema.
         GovernedRulesOrgContractSchema.
+        BaseContextOrgContractSchema.
+        EpistemicMemoryOrgContractSchema.
+        EpistemicMemoryIngestOrgContractSchema.
         DefaultOrgContractCatalog
         resolve-org-contract-schema
         admit-org-contract-properties!)
@@ -240,6 +243,21 @@
            sections)
           #t))))
 
+(def BaseContextOrgContractSchema.
+  (let ((family "context.base"))
+    (.o (:: @ OrgContractSchema. identity required-root-any .admit-properties)
+        family)))
+
+(def EpistemicMemoryOrgContractSchema.
+  (let ((family "context.epistemic.memory"))
+    (.o (:: @ OrgContractSchema. identity required-root-any .admit-properties)
+        family)))
+
+(def EpistemicMemoryIngestOrgContractSchema.
+  (let ((family "context.epistemic.memory.ingest"))
+    (.o (:: @ OrgContractSchema. identity required-root-any .admit-properties)
+        family)))
+
 (def DefaultOrgContractCatalog
   (let ((org OrgContractSchema.)
         (consumer ConsumerOrgContractSchema.)
@@ -253,10 +271,14 @@
         (worktrunk-worktree WorktrunkWorktreeOrgContractSchema.)
         (design DesignOrgContractSchema.)
         (reference ReferenceOrgContractSchema.)
-        (governed-rules GovernedRulesOrgContractSchema.))
+        (governed-rules GovernedRulesOrgContractSchema.)
+        (base-context BaseContextOrgContractSchema.)
+        (epistemic-memory EpistemicMemoryOrgContractSchema.)
+        (epistemic-memory-ingest EpistemicMemoryIngestOrgContractSchema.))
     (.o (org) (consumer) (session-seed) (topology) (governed-work) (governed-task)
         (cross-repo) (evidence-source) (gitops-worktree) (worktrunk-worktree)
-        (design) (reference) (governed-rules))))
+        (design) (reference) (governed-rules)
+        (base-context) (epistemic-memory) (epistemic-memory-ingest))))
 
 (def (org-contract-schema? v) => :boolean
   (if (and (object? v) (.slot? v 'kind)

@@ -1,0 +1,33 @@
+:PROPERTIES:
+:ID: epistemic-memory-contract-root
+:CONTRACT_ID: context.org.v1
+:CONTRACT_REVISION: 1
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Epistemic Memory POO Extension Contract (Temporal Agenda + ISO GQL + Open Evolution)
+#+language: en
+
+* Epistemic Memory Contract: POO Extension Over Base Context
+:PROPERTIES:
+:ID: contract-epistemic-memory-doc
+:CONTRACT_ID: contract.epistemic-memory.v1
+:CONTRACT_SCOPE: document
+:END:
+
+#+begin_src scheme :org-contract
+(assert-org-element "epistemic-memory.advise-gql-relations-slot" warning
+  (bindings)
+  (org-elements src-block (descendant-of scope)
+                (property language "gql"))
+  (expect at-least 1)
+  (message "Advisory: declare a `#+BEGIN_SRC gql` block so the model can populate ISO GQL relationships directly instead of hardcoding relationship properties")
+  (fix "Attach or extend `epistemic-memory/memory-relations.org` with a `#+BEGIN_SRC gql` placeholder"))
+
+(assert-org-element "epistemic-memory.advise-custom-evolution" warning
+  (bindings)
+  (org-elements headline (descendant-of scope))
+  (expect at-least 1)
+  (message "Advisory: organize temporal sedimentation with native Org headlines, `[#A..#D]` priorities, `:tags:`, `SCHEDULED:`/`CLOSED:` planning, and `:LOGBOOK:`")
+  (fix "Extend this memory layer via child `OrgContextLayer.` documents or custom `#+TODO:`/`#+TAGS:` syntax"))
+#+end_src
