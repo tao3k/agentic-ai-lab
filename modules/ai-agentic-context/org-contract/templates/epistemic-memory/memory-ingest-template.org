@@ -7,7 +7,7 @@
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
 #+title: Epistemic Memory Org-Agenda & ISO GQL Ingest Template
-#+language: en
+#+language: multilingual
 #+EMUU_VERIFY_TRACK: measure-conserving-splice
 #+TODO: ACTIVE UPDATED HYPOTHESIS | SUPERSEDED RETRACTED UNCERTAIN
 #+TAGS: { @sediment(s) @tombstone(t) } causal(c) verbatim(v)
@@ -53,3 +53,4 @@ Rules:
 5. `:verbatim:` is ONLY for explicit word-for-word quotes.
 6. `* UPDATED` is ONLY for changes that ALREADY happened.
 7. Non-persistent Q&A/code/essays: reply ONLY `NONE`.
+8. Preserve the user's native language (Chinese, English, Japanese, or any mixed script) verbatim in entity names, values, and ISO GQL IDs — NEVER translate user facts into another language; custom `:PROPERTIES:` and tags are allowed when helpful.

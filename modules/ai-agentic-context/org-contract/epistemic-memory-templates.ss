@@ -147,7 +147,7 @@
 (def +epistemic-memory-ingest-template-org+
   (string-append
     ":PROPERTIES:\n:ID: epistemic-memory-ingest-template-root\n:CONTRACT_ID: context.epistemic.memory.ingest.v1\n:CONTRACT_REVISION: 1\n:EMUU_VERIFY_TRACK: measure-conserving-splice\n:END:\n"
-    "#+title: Epistemic Memory Org-Agenda & ISO GQL Ingest Template\n#+language: en\n"
+    "#+title: Epistemic Memory Org-Agenda & ISO GQL Ingest Template\n#+language: multilingual\n"
     "#+EMUU_VERIFY_TRACK: measure-conserving-splice\n"
     "#+TODO: ACTIVE UPDATED HYPOTHESIS | SUPERSEDED RETRACTED UNCERTAIN\n"
     "#+TAGS: { @sediment(s) @tombstone(t) } causal(c) verbatim(v)\n\n"
@@ -178,7 +178,8 @@
     "4. Conditional future statements use ONLY `* HYPOTHESIS [#D]` + `INSERT (:Entity {id: '<dep>'})-[:DEPENDS_ON {on_change: '<val>'}]->(:Entity {id: '<up>'});` — NEVER `* ACTIVE`/`* UPDATED`.\n"
     "5. `:verbatim:` is ONLY for explicit word-for-word quotes.\n"
     "6. `* UPDATED` is ONLY for changes that ALREADY happened.\n"
-    "7. Non-persistent Q&A/code/essays: reply ONLY `NONE`.\n"))
+    "7. Non-persistent Q&A/code/essays: reply ONLY `NONE`.\n"
+    "8. Preserve the user's native language (Chinese, English, Japanese, or any mixed script) verbatim in entity names, values, and ISO GQL IDs — NEVER translate user facts into another language; custom `:PROPERTIES:` and tags are allowed when helpful.\n"))
 
 (def (base-context-contract-org) => :string +base-context-contract-org+)
 (def (base-context-root-org) => :string +base-context-root-org+)
