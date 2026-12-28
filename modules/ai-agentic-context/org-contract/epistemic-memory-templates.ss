@@ -92,6 +92,19 @@
     "  (org-elements headline (descendant-of scope))\n"
     "  (expect at-least 1)\n"
     "  (message \"Advisory: organize temporal sedimentation with native Org headlines, [#A..#D] priorities, :tags:, SCHEDULED:/CLOSED: planning, and :LOGBOOK:\"))\n"
+    "#+end_src\n\n"
+    "* Open-Ontology Algebraic Role Contract (Zero Closed Schema)\n"
+    ":PROPERTIES:\n:ID: contract-epistemic-memory-open-ontology\n:CONTRACT_ID: contract.epistemic-memory.open-ontology.v1\n:CONTRACT_SCOPE: document\n:END:\n"
+    "#+begin_src scheme :org-ontology\n"
+    "(ontology-node-role \"Quote\" quote)\n"
+    "(ontology-edge-role \"DEPENDS_ON\" invalidate reverse)\n"
+    "(ontology-edge-role \"DETERMINED_BY\" invalidate reverse)\n"
+    "(ontology-edge-role \"DERIVED_FROM\" invalidate reverse)\n"
+    "(ontology-edge-role \"CASCADES_TO\" propagate forward)\n"
+    "(ontology-edge-role \"CAUSES\" propagate forward)\n"
+    "(ontology-edge-role \"AFFECTS\" propagate forward)\n"
+    "(ontology-edge-role \"DRIVES\" propagate forward)\n"
+    "(ontology-edge-role \"INVALIDATES\" propagate forward)\n"
     "#+end_src\n"))
 
 (def +epistemic-memory-temporal-org+

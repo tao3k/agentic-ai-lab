@@ -31,3 +31,28 @@
   (message "Advisory: organize temporal sedimentation with native Org headlines, `[#A..#D]` priorities, `:tags:`, `SCHEDULED:`/`CLOSED:` planning, `:LOGBOOK:`, and Org-Babel `#+RESULTS:` drawers")
   (fix "Extend this memory layer via child `OrgContextLayer.` documents or custom `#+TODO:`/`#+TAGS:`/`#+BEGIN_SRC ascent` blocks"))
 #+end_src
+
+* Open-Ontology Algebraic Role Contract (Zero Closed Schema)
+:PROPERTIES:
+:ID: contract-epistemic-memory-open-ontology
+:CONTRACT_ID: contract.epistemic-memory.open-ontology.v1
+:CONTRACT_SCOPE: document
+:END:
+Core Reasoning is strictly parametric over arbitrary entity keys, values, and
+custom domain/language labels (`Equivariance: F(pi(G)) = pi(F(G))`).
+Models and users may freely declare ANY node label (all non-quote labels default
+to `assert`) and bind ANY custom edge label to pure algebraic roles (`propagate`,
+`invalidate`, `ignore`) via `#+BEGIN_SRC scheme :org-ontology`, and issue
+`MATCH ... RETURN` queries inside `#+BEGIN_SRC gql :eval yes` to unfold memory:
+
+#+begin_src scheme :org-ontology
+(ontology-node-role "Quote" quote)
+(ontology-edge-role "DEPENDS_ON" invalidate reverse)
+(ontology-edge-role "DETERMINED_BY" invalidate reverse)
+(ontology-edge-role "DERIVED_FROM" invalidate reverse)
+(ontology-edge-role "CASCADES_TO" propagate forward)
+(ontology-edge-role "CAUSES" propagate forward)
+(ontology-edge-role "AFFECTS" propagate forward)
+(ontology-edge-role "DRIVES" propagate forward)
+(ontology-edge-role "INVALIDATES" propagate forward)
+#+end_src
