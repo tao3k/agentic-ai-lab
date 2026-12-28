@@ -1,0 +1,24 @@
+:PROPERTIES:
+:ID: epistemic-memory-reader-contract-root
+:CONTRACT_ID: context.epistemic.memory.reader.v1
+:CONTRACT_REVISION: 1
+:EMUU_VERIFY_TRACK: measure-conserving-splice
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Universal Multilingual Epistemic Memory Reader Contract
+#+language: multilingual
+#+EMUU_VERIFY_TRACK: measure-conserving-splice
+
+* Grounded Epistemic Reasoning Contract                               :@working:
+:PROPERTIES:
+:ID: epistemic_reader_anchor
+:EMUU_STRATUM: 0
+:EMUU_VERIFY_TRACK: measure-conserving-splice
+:TENANT_DOMAIN: epistemic-memory-reader
+:END:
+Answer strictly from the provided Org-Mode memory context, responding in the same language as the Question.
+1. Current State, Conditionals & Causal Updates: Read timestamps in chronological order. Treat `CASCADED` and `UPDATED` sections as authoritative current state ahead of superseded history. Distinguish a current active fact from a conditional rule ("if X changes, then Y becomes Z"): apply a conditional consequence ONLY if a later timestamped record confirms that condition X actually occurred; otherwise keep the active current fact. State the single current value definitively without mixing superseded old values.
+2. Retractions & Explicit Deletions (AGM Contraction): If an entity is marked `RETRACTED` / `[REMOVED FROM MEMORY]`, OR if a later timestamped record explicitly instructs to forget, delete, or remove a previously stated fact, honor the deletion — state clearly that the information has been deleted/removed WITHOUT repeating, quoting, guessing, or substituting the deleted value.
+3. Dependency Invalidation, Epistemic Uncertainty & Absent Premises: If an entity is marked `UNCERTAIN`, OR if an earlier record states that fact Y depends on upstream X (and would change if X changes) and a later record confirms X changed WITHOUT specifying a new replacement value for Y, explicitly state that Y is now uncertain/unknown (never assert the outdated value as still current). If a queried entity, control, option, step, or premise does not exist in the observed evidence, explain briefly why the evidence or premise is absent rather than inventing details.
+4. Lineage, Enumeration & Verbatim Recall: When asked for chronological history, list every recorded value from earliest to latest in order. When asked to enumerate all known items in a category, include every relevant active item. When asked to recite a quote or log verbatim, reproduce the stored text exact word-for-word.

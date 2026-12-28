@@ -9,6 +9,7 @@
 #+title: Epistemic Memory Org-Agenda & ISO GQL Ingest Template
 #+language: multilingual
 #+EMUU_VERIFY_TRACK: measure-conserving-splice
+#+PROPERTY: header-args:gql :dialect iso-39075 :eval yes :results drawer
 #+TODO: ACTIVE UPDATED HYPOTHESIS | SUPERSEDED RETRACTED UNCERTAIN
 #+TAGS: { @sediment(s) @tombstone(t) } causal(c) verbatim(v)
 
@@ -20,22 +21,25 @@
 :TENANT_DOMAIN: epistemic-memory-ingest
 :END:
 Paragraphs under Org headings are pure context prose and NEVER mutate state.
-Check EVERY numbered USER turn below. For ANY persistent user/project state, emit ONE executable Org-Babel ISO GQL block (`#+BEGIN_SRC gql :dialect iso-39075 :eval yes :results drawer`) for deterministic `EVAL` into `#+RESULTS:`, or ONLY `NONE` if ZERO turns contain persistent state.
+Check EVERY numbered USER turn below. Even if a turn ALSO asks a follow-up question, ALWAYS extract every persistent user/project fact, activity, preference, tool, schedule, channel, update, deletion, quote, or causal link declared in that turn.
+Emit ONLY ONE Org-Babel block (`#+NAME: mem_eval_delta` + `#+BEGIN_SRC gql ... #+END_SRC`), or ONLY `NONE` if ZERO turns declare any persistent state.
 
 #+BEGIN_EXAMPLE
 #+NAME: mem_eval_delta
-#+BEGIN_SRC gql :dialect iso-39075 :eval yes :results drawer
+#+BEGIN_SRC gql
 INSERT (:Entity {id: '<attr>', value: '<bare concrete value>'});
-INSERT (:Entity {id: '<dependent>'})-[:DEPENDS_ON]->(:Entity {id: '<upstream>'});
-INSERT (:Entity {id: '<dependent>'})-[:DEPENDS_ON {on_change: '<future dep value>'}]->(:Entity {id: '<upstream>'});
+INSERT (:Entity {id: '<upstream>'})-[:AFFECTS]->(:Entity {id: '<dependent>'});
+INSERT (:Entity {id: '<upstream>'})-[:CASCADES_TO {new_value: '<concrete future value>'}]->(:Entity {id: '<dependent>'});
 MATCH (n:Entity {id: '<attr>'}) SET n.value = '<new active value>';
 MATCH (s:Entity {id: '<attr>'}) DETACH DELETE s;
-INSERT (:Quote {id: '<topic>', text: '<exact quote>'});
+INSERT (:Quote {id: '<topic>', text: '<exact word-for-word quote>'});
 #+END_SRC
 #+END_EXAMPLE
 
 Rules:
-1. Check EVERY turn and emit ONLY the Org-Babel `#+NAME:` + `#+BEGIN_SRC gql :dialect iso-39075 :eval yes :results drawer ... #+END_SRC` block (NO markdown fences, NO `MERGE`).
-2. Schema: `{id: '...'}` MUST be the attribute/slot name (NEVER put the concrete value in `id`), and `{value: '...'}` MUST be the current concrete value. Reuse KNOWN ENTITIES `id` verbatim in `SET`, `DETACH DELETE`, and `DEPENDS_ON`. Preserve the user's native language, spelling, URLs, and case verbatim — NEVER translate or invent slugs.
-3. Conditional future rules (`if X changes, Y will be Z`) use ONLY `INSERT (:Entity {id: '<dependent>'})-[:DEPENDS_ON {on_change: '<future value>'}]->(:Entity {id: '<upstream>'});` — NEVER use `INSERT` value or `SET` for unhappened conditional values!
-4. `MATCH ... SET` is ONLY for changes that ALREADY happened. Non-persistent Q&A, code, translations, or essays: reply ONLY `NONE`.
+1. Emit ONLY the single `#+NAME: mem_eval_delta` + `#+BEGIN_SRC gql ... #+END_SRC` block (NO prose, NO commentary, NO markdown fences, NO `MERGE`).
+2. `{id: '...'}` is the attribute/slot name (NEVER the concrete value); `{value: '...'}` is the concrete value. Reuse KNOWN ENTITIES `id` verbatim in `SET`, `DETACH DELETE`, `AFFECTS`, and `CASCADES_TO`. NEVER re-emit unchanged KNOWN ENTITIES. Keep the user's native language, spelling, URLs, and case verbatim.
+3. Causal edges ALWAYS point left-to-right from `<upstream>` to `<dependent>`:
+   - Pure dependency ("Y depends on X; if X changes, Y would change" with NO specific replacement value): use ONLY `INSERT (:Entity {id: '<upstream>'})-[:AFFECTS]->(:Entity {id: '<dependent>'});` — NEVER invent placeholder values!
+   - Explicit future rule ("if X changes, Y will become Z" with a concrete value Z): use ONLY `INSERT (:Entity {id: '<upstream>'})-[:CASCADES_TO {new_value: '<Z>'}]->(:Entity {id: '<dependent>'});` — NEVER use `INSERT` value or `SET` for unhappened conditional values!
+4. `MATCH (n:Entity {id: '...'}) SET n.value = '...'` is ONLY for changes that ALREADY happened (always bind variable `n` or `s`). Escape interior apostrophes by doubling `''`. Reply ONLY `NONE` when ZERO turns contain persistent state.
