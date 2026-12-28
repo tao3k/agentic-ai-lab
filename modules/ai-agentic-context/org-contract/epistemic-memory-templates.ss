@@ -169,23 +169,23 @@
     "* Blind Epistemic Org-Babel Evaluation                               :@working:\n"
     ":PROPERTIES:\n:ID: epistemic_ingest_anchor\n:EMUU_STRATUM: 0\n:EMUU_VERIFY_TRACK: measure-conserving-splice\n:TENANT_DOMAIN: epistemic-memory-ingest\n:END:\n"
     "Paragraphs under Org headings are pure context prose and NEVER mutate state.\n"
-    "For persistent user/project state in the USER turns below, emit ONE executable Org-Babel ISO GQL block (`#+BEGIN_SRC gql :dialect iso-39075 :eval yes :results drawer`) for deterministic `EVAL` into `#+RESULTS:`, or ONLY `NONE`.\n\n"
+    "Check EVERY numbered USER turn below. For ANY persistent user/project state, emit ONE executable Org-Babel ISO GQL block (`#+BEGIN_SRC gql :dialect iso-39075 :eval yes :results drawer`) for deterministic `EVAL` into `#+RESULTS:`, or ONLY `NONE` if ZERO turns contain persistent state.\n\n"
     "#+BEGIN_EXAMPLE\n"
     "#+NAME: mem_eval_delta\n"
     "#+BEGIN_SRC gql :dialect iso-39075 :eval yes :results drawer\n"
     "INSERT (:Entity {id: '<attr>', value: '<bare concrete value>'});\n"
-    "INSERT (:Entity {id: '<upstream>'})-[:CASCADES_TO {new_value: '<future dep value>'}]->(:Entity {id: '<dependent>'});\n"
     "INSERT (:Entity {id: '<dependent>'})-[:DEPENDS_ON]->(:Entity {id: '<upstream>'});\n"
+    "INSERT (:Entity {id: '<dependent>'})-[:DEPENDS_ON {on_change: '<future dep value>'}]->(:Entity {id: '<upstream>'});\n"
     "MATCH (n:Entity {id: '<attr>'}) SET n.value = '<new active value>';\n"
     "MATCH (s:Entity {id: '<attr>'}) DETACH DELETE s;\n"
     "INSERT (:Quote {id: '<topic>', text: '<exact quote>'});\n"
     "#+END_SRC\n"
     "#+END_EXAMPLE\n\n"
     "Rules:\n"
-    "1. Emit ONLY the Org-Babel `#+NAME:` + `#+BEGIN_SRC gql :dialect iso-39075 :eval yes :results drawer ... #+END_SRC` block (NO markdown fences, NO `MERGE`).\n"
-    "2. Schema: `{id: '...'}` MUST be the attribute/slot name (NEVER put the concrete value in `id`), and `{value: '...'}` MUST be the current concrete value. Reuse KNOWN ENTITIES `id` verbatim in `SET`, `DETACH DELETE`, and `CASCADES_TO`. Preserve the user's native language, spelling, URLs, and case verbatim — NEVER translate or invent slugs.\n"
-    "3. Future conditional rules use ONLY `CASCADES_TO {new_value: '...'}` or `DEPENDS_ON` (never `INSERT`/`SET` unhappened values).\n"
-    "4. Non-persistent Q&A, code, translations, or essays: reply ONLY `NONE`.\n"))
+    "1. Check EVERY turn and emit ONLY the Org-Babel `#+NAME:` + `#+BEGIN_SRC gql :dialect iso-39075 :eval yes :results drawer ... #+END_SRC` block (NO markdown fences, NO `MERGE`).\n"
+    "2. Schema: `{id: '...'}` MUST be the attribute/slot name (NEVER put the concrete value in `id`), and `{value: '...'}` MUST be the current concrete value. Reuse KNOWN ENTITIES `id` verbatim in `SET`, `DETACH DELETE`, and `DEPENDS_ON`. Preserve the user's native language, spelling, URLs, and case verbatim — NEVER translate or invent slugs.\n"
+    "3. Conditional future rules (`if X changes, Y will be Z`) use ONLY `INSERT (:Entity {id: '<dependent>'})-[:DEPENDS_ON {on_change: '<future value>'}]->(:Entity {id: '<upstream>'});` — NEVER use `INSERT` value or `SET` for unhappened conditional values!\n"
+    "4. `MATCH ... SET` is ONLY for changes that ALREADY happened. Non-persistent Q&A, code, translations, or essays: reply ONLY `NONE`.\n"))
 
 (def +epistemic-memory-gate-template-org+
   (string-append
@@ -203,13 +203,13 @@
     "#+EMUU_VERIFY_TRACK: measure-conserving-splice\n\n"
     "* Interactive ISO GQL Unfold Protocol\n"
     ":PROPERTIES:\n:ID: epistemic_unfold_anchor\n:EMUU_STRATUM: 0\n:END:\n"
-    "If the provided Org-Mode context already contains enough evidence to answer the question, output your final concise answer directly.\n"
-    "ONLY if a specific needed detail is truncated or folded in a referenced entity or trajectory ID visible in the catalog/context, emit ONLY ONE executable ISO/IEC 39075:2024 Org-Babel GQL block to unfold it (at most 1 unfold hop):\n\n"
+    "If the provided Org-Mode context already contains complete evidence to answer the question, output your final concise answer directly.\n"
+    "HOWEVER, if a specific detail, UI control, step, or status banner needed to answer the question is missing or truncated from the shown slice, DO NOT guess or abstain yet — instead emit ONLY ONE executable ISO/IEC 39075:2024 Org-Babel GQL block (with NO \\boxed{...} on this turn) using an exact `id` or `traj_id` from a `GQL_HANDLE` visible in the context (at most 1 unfold hop):\n\n"
     "#+NAME: unfold_step_1\n"
     "#+BEGIN_SRC gql :dialect iso-39075 :eval yes :results drawer\n"
     "MATCH (n:Entity {id: '<exact-entity-or-slice-id>'}) RETURN n;\n"
     "#+END_SRC\n\n"
-    "To unfold all slices of a trajectory by trajectory ID, use `{traj_id: '<exact-traj-id>'}` instead of `{id: '...'}`. Do NOT invent IDs that do not appear in the context. After the unfolded `#+RESULTS:` drawer is appended, output your final grounded answer directly without another GQL block.\n"))
+    "To unfold sibling states of a trajectory by trajectory ID, use `{traj_id: '<exact-traj-id>'}` instead of `{id: '...'}`. Do NOT invent IDs that do not appear in the context. Once the unfolded `#+RESULTS:` drawer is appended on Turn 2, output your final grounded answer directly without another GQL block.\n"))
 
 (def (base-context-contract-org) => :string +base-context-contract-org+)
 (def (base-context-root-org) => :string +base-context-root-org+)

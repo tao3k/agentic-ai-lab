@@ -13,12 +13,12 @@
 :ID: epistemic_unfold_anchor
 :EMUU_STRATUM: 0
 :END:
-If the provided Org-Mode context already contains enough evidence to answer the question, output your final concise answer directly.
-ONLY if a specific needed detail is truncated or folded in a referenced entity or trajectory ID visible in the catalog/context, emit ONLY ONE executable ISO/IEC 39075:2024 Org-Babel GQL block to unfold it (at most 1 unfold hop):
+If the provided Org-Mode context already contains complete evidence to answer the question, output your final concise answer directly.
+HOWEVER, if a specific detail, UI control, step, or status banner needed to answer the question is missing or truncated from the shown slice, DO NOT guess or abstain yet — instead emit ONLY ONE executable ISO/IEC 39075:2024 Org-Babel GQL block (with NO \boxed{...} on this turn) using an exact `id` or `traj_id` from a `GQL_HANDLE` visible in the context (at most 1 unfold hop):
 
 #+NAME: unfold_step_1
 #+BEGIN_SRC gql :dialect iso-39075 :eval yes :results drawer
 MATCH (n:Entity {id: '<exact-entity-or-slice-id>'}) RETURN n;
 #+END_SRC
 
-To unfold all slices of a trajectory by trajectory ID, use `{traj_id: '<exact-traj-id>'}` instead of `{id: '...'}`. Do NOT invent IDs that do not appear in the context. After the unfolded `#+RESULTS:` drawer is appended, output your final grounded answer directly without another GQL block.
+To unfold sibling states of a trajectory by trajectory ID, use `{traj_id: '<exact-traj-id>'}` instead of `{id: '...'}`. Do NOT invent IDs that do not appear in the context. Once the unfolded `#+RESULTS:` drawer is appended on Turn 2, output your final grounded answer directly without another GQL block.
