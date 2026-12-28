@@ -1,0 +1,16 @@
+:PROPERTIES:
+:ID: epistemic-memory-gate-template-root
+:CONTRACT_ID: context.epistemic.memory.ingest.v1
+:CONTRACT_REVISION: 1
+:EMUU_VERIFY_TRACK: measure-conserving-splice
+:END:
+#+title: Declarative Persistent State Gate Template (Multilingual POO Extensible)
+#+language: en
+#+EMUU_VERIFY_TRACK: measure-conserving-splice
+
+* Persistent State Gate
+:PROPERTIES:
+:ID: epistemic_gate_anchor
+:EMUU_STRATUM: 0
+:END:
+Determine whether ANY user turn below declares persistent state (concrete fact, identity, attribute, preference, schedule, update, causal dependency, verbatim quote, or deletion request) in ANY language or domain. Reply NO only for transient Q&A, standalone code/translation/essay tasks, or general knowledge with zero persistent state. Reply ONLY YES or NO.

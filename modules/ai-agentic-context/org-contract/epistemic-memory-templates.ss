@@ -30,6 +30,7 @@
   epistemic-memory-evolution-org
   epistemic-memory-seed-template-org
   epistemic-memory-ingest-template-org
+  epistemic-memory-gate-template-org
   make-epistemic-memory-base-layers
   make-epistemic-memory-diamond-dag-layers
   extend-epistemic-memory-template-layer)
@@ -185,6 +186,15 @@
     "3. Future conditional rules use ONLY `CASCADES_TO {new_value: '...'}` or `DEPENDS_ON` (never `INSERT`/`SET` unhappened values).\n"
     "4. Non-persistent Q&A, code, translations, or essays: reply ONLY `NONE`.\n"))
 
+(def +epistemic-memory-gate-template-org+
+  (string-append
+    ":PROPERTIES:\n:ID: epistemic-memory-gate-template-root\n:CONTRACT_ID: context.epistemic.memory.ingest.v1\n:CONTRACT_REVISION: 1\n:EMUU_VERIFY_TRACK: measure-conserving-splice\n:END:\n"
+    "#+title: Declarative Persistent State Gate Template (Multilingual POO Extensible)\n#+language: en\n"
+    "#+EMUU_VERIFY_TRACK: measure-conserving-splice\n\n"
+    "* Persistent State Gate\n"
+    ":PROPERTIES:\n:ID: epistemic_gate_anchor\n:EMUU_STRATUM: 0\n:END:\n"
+    "Determine whether ANY user turn below declares persistent state (concrete fact, identity, attribute, preference, schedule, update, causal dependency, verbatim quote, or deletion request) in ANY language or domain. Reply NO only for transient Q&A, standalone code/translation/essay tasks, or general knowledge with zero persistent state. Reply ONLY YES or NO.\n"))
+
 (def (base-context-contract-org) => :string +base-context-contract-org+)
 (def (base-context-root-org) => :string +base-context-root-org+)
 (def (epistemic-memory-base-contract-org) => :string +epistemic-memory-contract-org+)
@@ -193,6 +203,7 @@
 (def (epistemic-memory-evolution-org) => :string +epistemic-memory-evolution-org+)
 (def (epistemic-memory-seed-template-org) => :string +base-context-root-org+)
 (def (epistemic-memory-ingest-template-org) => :string +epistemic-memory-ingest-template-org+)
+(def (epistemic-memory-gate-template-org) => :string +epistemic-memory-gate-template-org+)
 
 (.def EpistemicMemoryTemplateCatalog.
   catalog-id:                  'epistemic-memory-multi-file-poo-catalog
@@ -214,7 +225,8 @@
   memory-relations-org:        epistemic-memory-relations-org
   memory-evolution-org:        epistemic-memory-evolution-org
   seed-template-org:           epistemic-memory-seed-template-org
-  ingest-template-org:         epistemic-memory-ingest-template-org)
+  ingest-template-org:         epistemic-memory-ingest-template-org
+  gate-template-org:           epistemic-memory-gate-template-org)
 
 ;;; Builds the multi-file POO diamond DAG composing Base Context (Stratum-0 Anchor)
 ;;; and Epistemic Memory Extension (Temporal Agenda + ISO GQL Relations + Custom Evolution).
@@ -293,15 +305,16 @@
          (doc-org (cond
                     ((string? custom-seed) custom-seed)
                     ((eq? kind 'ingest) +epistemic-memory-ingest-template-org+)
+                    ((eq? kind 'gate) +epistemic-memory-gate-template-org+)
                     (else +base-context-root-org+)))
          (doc-layer (make-org-context-layer
-                      (if (eq? kind 'ingest)
-                        "epistemic-memory/memory-ingest-template"
-                        "base-context/root")
+                      (cond ((eq? kind 'ingest) "epistemic-memory/memory-ingest-template")
+                            ((eq? kind 'gate)   "epistemic-memory/memory-gate-template")
+                            (else "base-context/root"))
                       role: 'document
-                      source-path: (if (eq? kind 'ingest)
-                                     "epistemic-memory/memory-ingest-template.org"
-                                     "base-context/base-context.org")
+                      source-path: (cond ((eq? kind 'ingest) "epistemic-memory/memory-ingest-template.org")
+                                         ((eq? kind 'gate)   "epistemic-memory/memory-gate-template.org")
+                                         (else "base-context/base-context.org"))
                       source-text: doc-org
                       extends: (list pol-layer))))
     (values pol-layer doc-layer)))
@@ -319,8 +332,8 @@
        child-contract-id:  (child-pol-id : :string := "model-ext/child-contract")
        auto-repair?:       (repair? : :boolean := #t))
   (let-values (((parent-entry base-sources)
-                (if (eq? kind 'ingest)
-                  (let-values (((pol doc) (make-epistemic-memory-base-layers template-kind: 'ingest)))
+                (if (or (eq? kind 'ingest) (eq? kind 'gate))
+                  (let-values (((pol doc) (make-epistemic-memory-base-layers template-kind: kind)))
                     (values doc
                             (list (cons "base-context/base-context-contract.org" +base-context-contract-org+)
                                   (cons (.ref pol 'source-path) (.ref pol 'source-text))
