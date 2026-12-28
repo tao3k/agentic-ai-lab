@@ -168,7 +168,7 @@
     "#+END_EXAMPLE\n\n"
     "Rules:\n"
     "1. Emit ONLY the Org-Babel `#+NAME:` + `#+BEGIN_SRC gql :dialect iso-39075 :eval yes :results drawer ... #+END_SRC` block (NO markdown fences, NO `MERGE`).\n"
-    "2. Reuse KNOWN ENTITIES names verbatim in `{id: '...'}`; preserve the user's native language (Chinese/English/Japanese/mixed), spelling, URLs, and case verbatim — NEVER translate or invent slugs.\n"
+    "2. Schema: `{id: '...'}` MUST be the attribute/slot name (NEVER put the concrete value in `id`), and `{value: '...'}` MUST be the current concrete value. Reuse KNOWN ENTITIES `id` verbatim in `SET`, `DETACH DELETE`, and `CASCADES_TO`. Preserve the user's native language, spelling, URLs, and case verbatim — NEVER translate or invent slugs.\n"
     "3. Future conditional rules use ONLY `CASCADES_TO {new_value: '...'}` or `DEPENDS_ON` (never `INSERT`/`SET` unhappened values).\n"
     "4. Non-persistent Q&A, code, translations, or essays: reply ONLY `NONE`.\n"))
 
