@@ -31,6 +31,7 @@
   epistemic-memory-seed-template-org
   epistemic-memory-ingest-template-org
   epistemic-memory-gate-template-org
+  epistemic-memory-unfold-template-org
   make-epistemic-memory-base-layers
   make-epistemic-memory-diamond-dag-layers
   extend-epistemic-memory-template-layer)
@@ -195,6 +196,21 @@
     ":PROPERTIES:\n:ID: epistemic_gate_anchor\n:EMUU_STRATUM: 0\n:END:\n"
     "Determine whether ANY user turn below declares persistent state (concrete fact, identity, attribute, preference, schedule, update, causal dependency, verbatim quote, or deletion request) in ANY language or domain. Reply NO only for transient Q&A, standalone code/translation/essay tasks, or general knowledge with zero persistent state. Reply ONLY YES or NO.\n"))
 
+(def +epistemic-memory-unfold-template-org+
+  (string-append
+    ":PROPERTIES:\n:ID: epistemic-memory-unfold-template-root\n:CONTRACT_ID: context.epistemic.memory.ingest.v1\n:CONTRACT_REVISION: 1\n:EMUU_VERIFY_TRACK: measure-conserving-splice\n:END:\n"
+    "#+title: Declarative Interactive ISO GQL Unfold Protocol Template (Multilingual POO Extensible)\n#+language: multilingual\n"
+    "#+EMUU_VERIFY_TRACK: measure-conserving-splice\n\n"
+    "* Interactive ISO GQL Unfold Protocol\n"
+    ":PROPERTIES:\n:ID: epistemic_unfold_anchor\n:EMUU_STRATUM: 0\n:END:\n"
+    "If the provided Org-Mode context already contains enough evidence to answer the question, output your final concise answer directly.\n"
+    "ONLY if a specific needed detail is truncated or folded in a referenced entity or trajectory ID visible in the catalog/context, emit ONLY ONE executable ISO/IEC 39075:2024 Org-Babel GQL block to unfold it (at most 1 unfold hop):\n\n"
+    "#+NAME: unfold_step_1\n"
+    "#+BEGIN_SRC gql :dialect iso-39075 :eval yes :results drawer\n"
+    "MATCH (n:Entity {id: '<exact-entity-or-slice-id>'}) RETURN n;\n"
+    "#+END_SRC\n\n"
+    "To unfold all slices of a trajectory by trajectory ID, use `{traj_id: '<exact-traj-id>'}` instead of `{id: '...'}`. Do NOT invent IDs that do not appear in the context. After the unfolded `#+RESULTS:` drawer is appended, output your final grounded answer directly without another GQL block.\n"))
+
 (def (base-context-contract-org) => :string +base-context-contract-org+)
 (def (base-context-root-org) => :string +base-context-root-org+)
 (def (epistemic-memory-base-contract-org) => :string +epistemic-memory-contract-org+)
@@ -204,6 +220,7 @@
 (def (epistemic-memory-seed-template-org) => :string +base-context-root-org+)
 (def (epistemic-memory-ingest-template-org) => :string +epistemic-memory-ingest-template-org+)
 (def (epistemic-memory-gate-template-org) => :string +epistemic-memory-gate-template-org+)
+(def (epistemic-memory-unfold-template-org) => :string +epistemic-memory-unfold-template-org+)
 
 (.def EpistemicMemoryTemplateCatalog.
   catalog-id:                  'epistemic-memory-multi-file-poo-catalog
@@ -226,7 +243,8 @@
   memory-evolution-org:        epistemic-memory-evolution-org
   seed-template-org:           epistemic-memory-seed-template-org
   ingest-template-org:         epistemic-memory-ingest-template-org
-  gate-template-org:           epistemic-memory-gate-template-org)
+  gate-template-org:           epistemic-memory-gate-template-org
+  unfold-template-org:         epistemic-memory-unfold-template-org)
 
 ;;; Builds the multi-file POO diamond DAG composing Base Context (Stratum-0 Anchor)
 ;;; and Epistemic Memory Extension (Temporal Agenda + ISO GQL Relations + Custom Evolution).
@@ -306,14 +324,17 @@
                     ((string? custom-seed) custom-seed)
                     ((eq? kind 'ingest) +epistemic-memory-ingest-template-org+)
                     ((eq? kind 'gate) +epistemic-memory-gate-template-org+)
+                    ((eq? kind 'unfold) +epistemic-memory-unfold-template-org+)
                     (else +base-context-root-org+)))
          (doc-layer (make-org-context-layer
                       (cond ((eq? kind 'ingest) "epistemic-memory/memory-ingest-template")
                             ((eq? kind 'gate)   "epistemic-memory/memory-gate-template")
+                            ((eq? kind 'unfold) "epistemic-memory/memory-unfold-template")
                             (else "base-context/root"))
                       role: 'document
                       source-path: (cond ((eq? kind 'ingest) "epistemic-memory/memory-ingest-template.org")
                                          ((eq? kind 'gate)   "epistemic-memory/memory-gate-template.org")
+                                         ((eq? kind 'unfold) "epistemic-memory/memory-unfold-template.org")
                                          (else "base-context/base-context.org"))
                       source-text: doc-org
                       extends: (list pol-layer))))
@@ -332,7 +353,7 @@
        child-contract-id:  (child-pol-id : :string := "model-ext/child-contract")
        auto-repair?:       (repair? : :boolean := #t))
   (let-values (((parent-entry base-sources)
-                (if (or (eq? kind 'ingest) (eq? kind 'gate))
+                (if (or (eq? kind 'ingest) (eq? kind 'gate) (eq? kind 'unfold))
                   (let-values (((pol doc) (make-epistemic-memory-base-layers template-kind: kind)))
                     (values doc
                             (list (cons "base-context/base-context-contract.org" +base-context-contract-org+)
