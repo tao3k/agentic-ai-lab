@@ -196,7 +196,7 @@
 (def (make-base-ascent-ontology-spec) => ascent-ontology-spec
   (let ((org-txt (epistemic-memory-ontology-org)))
     (if (and (pair? *cached-ssot-base-ontology*) (string=? (car *cached-ssot-base-ontology*) org-txt))
-      (cdr *cached-ssot-base-ontology*)
+      (:- (cdr *cached-ssot-base-ontology*) ascent-ontology-spec)
       (let ((spec (parse-org-ascent-ontology-spec org-txt identity: 'BaseEpistemicAscentDusaOntology base: (%empty-seed))))
         (set! *cached-ssot-base-ontology* (cons org-txt spec)) spec))))
 
@@ -263,26 +263,25 @@
         cur))))
 
 (def (ascent-ontology-spec->sexprs (spec : ascent-ontology-spec) compact?: (compact? : :boolean := #f)) => :list
-  (let* ((laws (map (lambda (ul) (list 'use-law (append (cons (car ul) (cadr ul)) (if (pair? (caddr ul)) (cons '=> (caddr ul)) '()))))
-                    (ascent-ontology-spec-law-uses spec)))
-         (lats (map (lambda (lt) (list 'lattice (car lt) (cadr lt) (caddr lt))) (ascent-ontology-spec-lattices spec)))
+  (let* ((laws (if compact? '()
+                 (map (lambda (ul) (list 'use-law (append (cons (car ul) (cadr ul)) (if (pair? (caddr ul)) (cons '=> (caddr ul)) '()))))
+                      (ascent-ontology-spec-law-uses spec))))
+         (lats (if compact? '() (map (lambda (lt) (list 'lattice (car lt) (cadr lt) (caddr lt))) (ascent-ontology-spec-lattices spec))))
          (rels (if compact? '() (map (lambda (r) (list 'relation (car r) (cadr r))) (ascent-ontology-spec-relations spec))))
          (chs  (map (lambda (c) (list 'choice (car c) (cadr c))) (ascent-ontology-spec-choices spec)))
-         (fcts (map (lambda (f) (cons 'fact f))
-                    (if compact?
-                      (filter (lambda (f) (or (not (memq (car f) '(role_binding cardinality_binding)))
-                                              (member (cadr f) '("Entity" "MultiFact" "Quote" "DEPENDS_ON" "CASCADES_TO" "ALIASES"))))
-                              (ascent-ontology-spec-facts spec))
-                      (ascent-ontology-spec-facts spec))))
-         (rls  (let ((all (ascent-ontology-spec-rules spec)))
-                 (map (lambda (r) (cons 'rule (cdr r))) (if (and compact? (fx> (length all) 2)) (list (car all) (car (reverse all))) all))))
+         (fcts (if compact? '() (map (lambda (f) (cons 'fact f)) (ascent-ontology-spec-facts spec))))
+         (rls  (if compact? '() (map (lambda (r) (cons 'rule (cdr r))) (ascent-ontology-spec-rules spec))))
          (crls (map (lambda (cr)
                       (let ((knd (dusa-choice-rule-spec-kind cr))
                             (hd  (cons (dusa-choice-rule-spec-choice-attr cr) (dusa-choice-rule-spec-key-terms cr)))
                             (ofs (dusa-choice-rule-spec-offer-terms cr)))
                         (cons 'rule (cons (if (eq? knd 'closed) (list 'closed hd ofs) (list 'open hd (if (pair? ofs) (car ofs) '?_)))
                                           (dusa-choice-rule-spec-body-forms cr)))))
-                    (ascent-ontology-spec-choice-rules spec)))
+                    (if compact?
+                      (filter (lambda (cr) (or (eq? (dusa-choice-rule-spec-kind cr) 'open)
+                                               (null? (dusa-choice-rule-spec-offer-terms cr))))
+                              (ascent-ontology-spec-choice-rules spec))
+                      (ascent-ontology-spec-choice-rules spec))))
          (lims (list (cons 'limits (ascent-ontology-spec-limits spec)))))
     (list (cons 'ontology (cons (ascent-ontology-spec-identity spec) (append laws lats rels chs fcts rls crls lims))))))
 
