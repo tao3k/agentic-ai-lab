@@ -1,11 +1,11 @@
 :PROPERTIES:
 :ID: epistemic-memory-contract-root
 :CONTRACT_ID: context.org.v1
-:CONTRACT_REVISION: 1
+:CONTRACT_REVISION: 2
 :END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
-#+title: Epistemic Memory POO Extension Contract (Temporal Agenda + ISO GQL + Open Evolution)
+#+title: Epistemic Memory POO Extension Contract (Org Elements, OrgTable, ISO GQL & Native Ascent/Dusa/Why-Not)
 #+language: en
 
 * Epistemic Memory Contract: POO Extension Over Base Context
@@ -21,38 +21,57 @@
   (org-elements src-block (descendant-of scope)
                 (property language "gql"))
   (expect at-least 1)
-  (message "Contract: natural-language paragraphs remain pure context prose; explicit memory mutations and causal rules must be evaluated via Org-Babel `#+BEGIN_SRC gql :eval yes :results drawer` (ISO/IEC 39075:2024) or `#+BEGIN_SRC ascent` blocks")
-  (fix "Attach or extend `epistemic-memory/memory-relations.org` with an executable Org-Babel `#+BEGIN_SRC gql :eval yes :results drawer` block"))
+  (message "Contract: natural-language paragraphs remain pure context prose; explicit memory mutations and unfold queries are evaluated via Org-Babel `#+BEGIN_SRC gql :eval yes :results table` (ISO/IEC 39075:2024)")
+  (fix "Attach or extend `epistemic-memory/memory-relations.org` with an executable Org-Babel `#+BEGIN_SRC gql` block"))
+
+(assert-org-element "epistemic-memory.advise-ascent-dusa-ontology-slot" warning
+  (bindings)
+  (org-elements src-block (descendant-of scope)
+                (all-of (property language "scheme")
+                        (property dialect "gerbil")
+                        (property dsl "ascent")))
+  (expect at-least 1)
+  (message "Contract: Semilattice rules, Dusa Finite-Choice `closed`/`open`/`()` rules, and Closed-AST `Why-Not` proofs should be declared via `#+BEGIN_SRC scheme :dialect gerbil :dsl ascent :var ... :results table` blocks")
+  (fix "Attach `epistemic-memory/memory-ontology.org` or extend via a child `#+BEGIN_SRC scheme :dialect gerbil :dsl ascent` block"))
 
 (assert-org-element "epistemic-memory.advise-custom-evolution" warning
   (bindings)
   (org-elements headline (descendant-of scope))
   (expect at-least 1)
-  (message "Advisory: organize temporal sedimentation with native Org headlines, `[#A..#D]` priorities, `:tags:`, `SCHEDULED:`/`CLOSED:` planning, `:LOGBOOK:`, and Org-Babel `#+RESULTS:` drawers")
-  (fix "Extend this memory layer via child `OrgContextLayer.` documents or custom `#+TODO:`/`#+TAGS:`/`#+BEGIN_SRC ascent` blocks"))
+  (message "Advisory: track unfold and temporal lifecycle via native Org headline states (`TODO`/`DONE`, `ACTIVE`/`RETRACTED`/`UNCERTAIN`), `:unfold:` tags, `CLOSED:` planning, and native `OrgTable` `:results table`")
+  (fix "Extend this memory layer via child `OrgContextLayer.` documents, `OrgTable` relations, and `#+BEGIN_SRC scheme :dialect gerbil :dsl ascent` blocks"))
 #+end_src
 
-* Open-Ontology Algebraic Role Contract (Zero Closed Schema)
+* Native Ascent, Dusa Finite-Choice & OrgTable Relational View Contract
 :PROPERTIES:
 :ID: contract-epistemic-memory-open-ontology
-:CONTRACT_ID: contract.epistemic-memory.open-ontology.v1
+:CONTRACT_ID: contract.epistemic-memory.open-ontology.v2
 :CONTRACT_SCOPE: document
 :END:
 Core Reasoning is strictly parametric over arbitrary entity keys, values, and
-custom domain/language labels (`Equivariance: F(pi(G)) = pi(F(G))`).
-Models and users may freely declare ANY node label (all non-quote labels default
-to `assert`) and bind ANY custom edge label to pure algebraic roles (`propagate`,
-`invalidate`, `ignore`) via `#+BEGIN_SRC scheme :org-ontology`, and issue
-`MATCH ... RETURN` queries inside `#+BEGIN_SRC gql :eval yes` to unfold memory:
+custom multilingual/domain labels (`Equivariance: F(pi(G)) = pi(F(G))`).
+Extensional label-to-role bindings live in native `OrgTable`s bound via
+`:var role_binding=...` into `#+BEGIN_SRC scheme :dialect gerbil :dsl ascent` (`0` closed noun dictionaries,
+`0` `eval`):
 
-#+begin_src scheme :org-ontology
-(ontology-node-role "Quote" quote)
-(ontology-edge-role "DEPENDS_ON" invalidate reverse)
-(ontology-edge-role "DETERMINED_BY" invalidate reverse)
-(ontology-edge-role "DERIVED_FROM" invalidate reverse)
-(ontology-edge-role "CASCADES_TO" propagate forward)
-(ontology-edge-role "CAUSES" propagate forward)
-(ontology-edge-role "AFFECTS" propagate forward)
-(ontology-edge-role "DRIVES" propagate forward)
-(ontology-edge-role "INVALIDATES" propagate forward)
+#+NAME: contract_role_table
+| edge_label     | algebraic_role | direction     |
+|----------------+----------------+---------------|
+| DEPENDS_ON     | invalidate     | reverse       |
+| DETERMINED_BY  | invalidate     | reverse       |
+| DERIVED_FROM   | invalidate     | reverse       |
+| CASCADES_TO    | propagate      | forward       |
+| CAUSES         | propagate      | forward       |
+| AFFECTS        | propagate      | forward       |
+| DRIVES         | propagate      | forward       |
+| INVALIDATES    | propagate      | forward       |
+| ALIASES        | aliases        | bidirectional |
+| SUBSUMES       | subsumes       | forward       |
+| TRANSITIONS_TO | transitions    | forward       |
+
+#+NAME: contract_base_ascent
+#+begin_src scheme :dialect gerbil :dsl ascent :var role_binding=contract_role_table :eval yes :results table
+(ontology EpistemicContractSeed
+  (fact cardinality_binding "Quote" verbatim)
+  (limits 4096 16384 16384))
 #+end_src

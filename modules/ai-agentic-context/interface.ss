@@ -24,4 +24,4 @@
   core:
   (.o scope-contract: ContextScopeContract
       exports: (.o (:: @ ContextOperations) config: Config profile: ContextCoreProfile))
-  features: '(memory worktree work worktrunk durable document))
+  features: '(memory ontology worktree work worktrunk durable document))

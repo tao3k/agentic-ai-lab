@@ -1,12 +1,12 @@
 :PROPERTIES:
 :ID: epistemic-memory-ingest-template-root
 :CONTRACT_ID: context.epistemic.memory.ingest.v1
-:CONTRACT_REVISION: 1
+:CONTRACT_REVISION: 3
 :EMUU_VERIFY_TRACK: measure-conserving-splice
 :END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
-#+title: Epistemic Memory Org-Agenda & ISO GQL Ingest Template
+#+title: Epistemic Memory Org-Babel ISO GQL Ingest Template
 #+language: multilingual
 #+EMUU_VERIFY_TRACK: measure-conserving-splice
 #+PROPERTY: header-args:gql :dialect iso-39075 :eval yes :results drawer
@@ -17,29 +17,32 @@
 :PROPERTIES:
 :ID: epistemic_ingest_anchor
 :EMUU_STRATUM: 0
+:EMUU_PREFIX_LEVEL: 1
 :EMUU_VERIFY_TRACK: measure-conserving-splice
 :TENANT_DOMAIN: epistemic-memory-ingest
 :END:
 Paragraphs under Org headings are pure context prose and NEVER mutate state.
-Check EVERY numbered USER turn below. Even if a turn ALSO asks a follow-up question, ALWAYS extract every persistent user/project fact, activity, preference, tool, schedule, channel, update, deletion, quote, or causal link declared in that turn.
-Emit ONLY ONE Org-Babel block (`#+NAME: mem_eval_delta` + `#+BEGIN_SRC gql ... #+END_SRC`), or ONLY `NONE` if ZERO turns declare any persistent state.
+Inspect EVERY numbered USER turn below. Extract ONLY durable personal, team, or ongoing project facts, updates, causal dependencies, conditional rules, verbatim quotes/logs to remember, or explicit deletion requests.
+Reply ONLY `NONE` for general-knowledge Q&A, standalone coding/math/writing exercises, translations, or hypothetical tasks with zero durable user or team/project state.
+
+Emit ONLY ONE Org-Babel block using ONLY these single-line ISO/IEC 39075:2024 GQL statement forms governed by the 3-Plane `:gerbil-ascent` + Dusa Finite-Choice Ontology contract (use `:MultiFact` for `multi-set` attributes that accumulate multiple items across turns such as hobbies/clubs/channels/policies, `:Entity` for `functional` single-valued attributes that update over time, `:Quote` for `verbatim-quote` exact quotes/logs; custom domain ontology relations/choices/rules may also be declared in a companion `#+BEGIN_SRC scheme :dialect gerbil :dsl ascent` block when needed; NEVER combine `{id, value}` and `-[:DEPENDS_ON]->` on the same line, NEVER use Neo4j Cypher `CREATE`, `WITH`, `MERGE`, `RETURN`, `u.prop = ...`, NEVER write comments inside the GQL block, and STOP immediately after `#+END_SRC` with zero prose):
 
 #+BEGIN_EXAMPLE
 #+NAME: mem_eval_delta
 #+BEGIN_SRC gql
-INSERT (:Entity {id: '<attr>', value: '<bare concrete value>'});
-INSERT (:Entity {id: '<upstream>'})-[:AFFECTS]->(:Entity {id: '<dependent>'});
-INSERT (:Entity {id: '<upstream>'})-[:CASCADES_TO {new_value: '<concrete future value>'}]->(:Entity {id: '<dependent>'});
-MATCH (n:Entity {id: '<attr>'}) SET n.value = '<new active value>';
-MATCH (s:Entity {id: '<attr>'}) DETACH DELETE s;
-INSERT (:Quote {id: '<topic>', text: '<exact word-for-word quote>'});
+INSERT (:Entity {id: '<slot_id>', value: '<bare concrete value>'});
+INSERT (:MultiFact {id: '<collection_slot_id>', value: '<one concrete member item>'});
+INSERT (:Entity {id: '<alias_slot_id>'})-[:ALIASES]->(:Entity {id: '<canonical_known_slot_id>'});
+INSERT (:Entity {id: '<dependent_slot_id>'})-[:DEPENDS_ON]->(:Entity {id: '<upstream_slot_id>'});
+INSERT (:Entity {id: '<upstream_slot_id>'})-[:CASCADES_TO {new_value: '<concrete future value>'}]->(:Entity {id: '<dependent_slot_id>'});
+MATCH (n:Entity {id: '<known_slot_id>'}) SET n.value = '<new active value>';
+MATCH (s:Entity {id: '<known_slot_id>'}) DETACH DELETE s;
+INSERT (:Quote {id: '<topic_id>', text: '<exact word-for-word multi-line quote or log>'});
 #+END_SRC
 #+END_EXAMPLE
 
 Rules:
-1. Emit ONLY the single `#+NAME: mem_eval_delta` + `#+BEGIN_SRC gql ... #+END_SRC` block (NO prose, NO commentary, NO markdown fences, NO `MERGE`).
-2. `{id: '...'}` is the attribute/slot name (NEVER the concrete value); `{value: '...'}` is the concrete value. Reuse KNOWN ENTITIES `id` verbatim in `SET`, `DETACH DELETE`, `AFFECTS`, and `CASCADES_TO`. NEVER re-emit unchanged KNOWN ENTITIES. Keep the user's native language, spelling, URLs, and case verbatim.
-3. Causal edges ALWAYS point left-to-right from `<upstream>` to `<dependent>`:
-   - Pure dependency ("Y depends on X; if X changes, Y would change" with NO specific replacement value): use ONLY `INSERT (:Entity {id: '<upstream>'})-[:AFFECTS]->(:Entity {id: '<dependent>'});` — NEVER invent placeholder values!
-   - Explicit future rule ("if X changes, Y will become Z" with a concrete value Z): use ONLY `INSERT (:Entity {id: '<upstream>'})-[:CASCADES_TO {new_value: '<Z>'}]->(:Entity {id: '<dependent>'});` — NEVER use `INSERT` value or `SET` for unhappened conditional values!
-4. `MATCH (n:Entity {id: '...'}) SET n.value = '...'` is ONLY for changes that ALREADY happened (always bind variable `n` or `s`). Escape interior apostrophes by doubling `''`. Reply ONLY `NONE` when ZERO turns contain persistent state.
+1. Check EVERY numbered Turn 1..N and do NOT skip any turn that declares a durable personal, hobby, sport, club, appointment, team communication/standup/meeting, policy, tool, command, URL, or deadline fact. `{id: '<slot_id>'}` is ALWAYS the attribute/role name (NEVER the concrete value); `{value: '<exact bare value>'}` MUST keep modifiers, schedules, parentheticals, numbers, and dates verbatim (e.g., `'every Monday at 11am'`, `'tutoring session (weekly)'`, `'2025 June 20'`, `'pottery'`, `'rock climbing'`), while NEVER including surrounding predicate verbs like `'is'`, `'will be'`, `'will switch to'`, or `'work out at'`. Use `:MultiFact` whenever a turn adds an item to a multi-item collection (e.g., hobbies/interests/activities/team channels) so every item coexists without overwriting earlier items. Escape interior single quotes by doubling `''`.
+2. Check `KNOWN ENTITIES` first: whenever a turn updates, resolves, migrates, switches, reschedules, or links an existing concept in `KNOWN ENTITIES` to a new state/diagnosis/tool/value, ALWAYS reuse that EXACT `KNOWN ENTITIES` `id` via `MATCH (n:Entity {id: '<known_id>'}) SET n.value = '<new active value>';` (for example, if `KNOWN ENTITIES` already contains the previous place, deployment target, or vehicle, match that exact `<known_id>` instead of inventing a synonym slot name, and NEVER emit `DETACH DELETE` when a condition or state is replaced by a new state!). When the user explicitly asks to delete, remove, or forget a fact ("Please remove that from your memory"), ALWAYS emit `MATCH (s:Entity {id: '<known_id>'}) DETACH DELETE s;` using the matching slot `id` from `KNOWN ENTITIES` (or the attribute's slot name if new). NEVER re-insert unchanged `KNOWN ENTITIES`.
+3. If a turn states BOTH a current value for `Y` AND that `Y` depends on upstream `X` ("Y is V — determined by X (we deploy on / live in ...); if X changes, Y would change"), emit `INSERT (:Entity {id: '<Y>', value: '<V>'});` (if `<Y>` is new) AND ONLY `INSERT (:Entity {id: '<Y>'})-[:DEPENDS_ON]->(:Entity {id: '<X>'});` (ALWAYS look up `<X>`'s exact slot `id` in `KNOWN ENTITIES` by matching the parenthetical value, e.g. if `KNOWN ENTITIES` has `residence_location = Pyresta Meadow` or `deploy_target = Velturis Edge`, use `'residence_location'` or `'deploy_target'`). NEVER emit `CASCADES_TO` with `'unknown'`, `'TBD'`, `'uncertain'`, or `<Y>`'s own slot name — when no concrete replacement value is stated, emit ONLY `-[:DEPENDS_ON]->`! Do NOT re-insert `<X>` if `<X>` is already in `KNOWN ENTITIES`.
+4. For conditional future rules ("if X changes/switches, Y will be/switch to Z"), ALWAYS match BOTH `<X>` and `<Y>` to their exact existing slot IDs in `KNOWN ENTITIES` (or in earlier lines of this same block) and emit ONLY `INSERT (:Entity {id: '<X>'})-[:CASCADES_TO {new_value: '<bare concrete value Z>'}]->(:Entity {id: '<Y>'});` (put ONLY the bare replacement noun/command/path `<Z>` in `new_value`, e.g. `'korinth-deploy.yaml'`, `'narvex deploy --env prod'`, or `'Velthari Studio'`, and NEVER emit `SET` or `INSERT (:Entity {id: '<Y>', value: '<Z>'})` before `<X>` actually changes!). If a new turn introduces an additional date/version/vehicle/partner for an existing slot in `KNOWN ENTITIES`, emit `MATCH (n:Entity {id: '<known_id>'}) SET n.value = '<new value>';` so the chronological version spine records every step. For word-for-word quotes or multi-line error logs, emit `INSERT (:Quote {id: '<topic_id>', text: '<complete verbatim text without extra outer quotes>'});`.

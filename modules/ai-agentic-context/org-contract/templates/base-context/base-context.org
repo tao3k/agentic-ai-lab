@@ -23,4 +23,4 @@
 Shared Stratum-0 Org Context Anchor for Kontinuum Reasoning (temporal-causality, evidence, lineage, evolution) and EMUU-KV residency.
 - Use native Org Agenda planning (`SCHEDULED:`, `DEADLINE:`, `CLOSED:`), `:LOGBOOK:` transitions, `[#A/#B/#C/#D]` authority cookies, and hierarchical `:tags:` for temporal knowledge sedimentation.
 - Use first-class `#+BEGIN_SRC gql` placeholders for relational/causal edges (enriched by Org Elements AST, validated via `gql-iso`), rather than hardcoding ad-hoc relationship keys into `:PROPERTIES:`.
-- Extend this base context monotonically via POO `OrgContextLayer.` child documents, custom `#+TODO:`/`#+TAGS:`/`#+COLUMNS:`, custom `:DRAWER:` blocks, `#+BEGIN_SRC ascent` rules, and child `:org-contract` policies.
+- Extend this base context monotonically via POO `OrgContextLayer.` child documents, `OrgTable` (`#+NAME:` / `:var` / `:results table`) relational views, `#+BEGIN_SRC scheme :dialect gerbil :dsl ascent` Semilattice + Dusa Finite-Choice + Why-Not Ontology blocks, custom `#+TODO:`/`#+TAGS:`/`#+COLUMNS:`, and child `:org-contract` policies.

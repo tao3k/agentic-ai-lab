@@ -51,3 +51,12 @@ roots = [
   "LiveRefutationReceipts",
   "CodeBoundEmpiricalProtocols",
 ]
+
+[[lean_lib]]
+name = "AgenticAILabOntologyProof"
+roots = [
+  "AgenticAILabOntologyProof.CompetingPathsRefutation",
+  "AgenticAILabOntologyProof.WhyNotAndDusaChoiceCalculus",
+  "AgenticAILabOntologyProof.FragmentLawsAndParetoOptimality",
+  "AgenticAILabOntologyProof.AxiomAudit",
+]

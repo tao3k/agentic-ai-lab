@@ -1,22 +1,29 @@
 :PROPERTIES:
 :ID: epistemic-memory-evolution-root
 :CONTRACT_ID: context.epistemic.memory.v1
-:CONTRACT_REVISION: 1
+:CONTRACT_REVISION: 2
 :EMUU_VERIFY_TRACK: measure-conserving-splice
 :END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
-#+title: Epistemic Memory Custom Org Syntax & Self-Evolution Layer
+#+title: Epistemic Memory Custom Org Syntax, OrgTable & Native Ascent/Dusa Self-Evolution Layer
 #+language: en
 #+EMUU_VERIFY_TRACK: measure-conserving-splice
 
-* HYPOTHESIS [#D] Custom Syntax & Evolution Slot                     :@working:
+* HYPOTHESIS [#D] Custom Syntax & Native Ascent/Dusa Evolution Slot  :@working:
 :PROPERTIES:
 :ID: epistemic_custom_evolution
 :EMUU_STRATUM: 1
 :C4_RANK: 30
 :END:
-Open extension slot for model-authored Org syntax and reasoning evolution:
-- Custom `#+TODO:` state machines, `#+TAGS:` hierarchies, `#+COLUMNS:` agenda views, and custom `:DRAWER:` blocks (e.g. `:LOGBOOK:`, `:EVIDENCE:`, `:COUNTEREXAMPLE:`).
-- `#+BEGIN_SRC ascent` deductive rules (certified via `StrictFourGateCompiler.` with `Proposer != Endorser`).
+Open extension slot for model-authored Org syntax, `OrgTable` relational views, and `gerbil-ascent` + Dusa + Why-Not evolution:
+- Custom `#+TODO:` state machines (`TODO` -> `DONE :unfold:`), `#+TAGS:` hierarchies, `#+COLUMNS:` agenda views, `OrgTable` (`#+NAME:` + `#+TBLFM:`), and custom `:DRAWER:` blocks.
+- Native `#+BEGIN_SRC scheme :dialect gerbil :dsl ascent :var ... :results table` ontologies (`use-law`, `lattice ... min/max`, `choice`, `(rule (closed ...))`, empty-offer `(rule (closed (attr ?k) ()) ...)`, `(rule (open ...))`, fail-closed admitted via `relational-admit/report`, `0` `eval`).
 - `#+BEGIN_SRC scheme :org-contract` child constraints extending `contract.epistemic-memory.v1` monotonically via `OrgContextLayer.`.
+
+#+NAME: epistemic_dynamic_ontology_slot
+#+BEGIN_SRC scheme :dialect gerbil :dsl ascent :eval yes :results table
+(ontology DynamicModelEvolutionSlot
+  (extends BaseEpistemicAscentDusaOntology)
+  (limits 8192 32768 32768))
+#+END_SRC

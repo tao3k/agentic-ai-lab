@@ -20,6 +20,11 @@
       "source_path": "epistemic-memory/memory-temporal.org",
       "extends": ["base-context/root", "epistemic-memory/contract"]
     },
+    "epistemic-memory/ontology": {
+      "role": "document",
+      "source_path": "epistemic-memory/memory-ontology.org",
+      "extends": ["base-context/root", "epistemic-memory/contract"]
+    },
     "epistemic-memory/relations": {
       "role": "document",
       "source_path": "epistemic-memory/memory-relations.org",
@@ -35,6 +40,7 @@
       "source_path": "epistemic-memory/memory-template.org",
       "extends": [
         "epistemic-memory/temporal",
+        "epistemic-memory/ontology",
         "epistemic-memory/relations",
         "epistemic-memory/evolution"
       ]

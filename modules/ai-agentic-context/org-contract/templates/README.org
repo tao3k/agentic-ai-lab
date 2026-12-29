@@ -134,5 +134,5 @@ so each stratum resides in its own orthogonal =EMUU-KV= Stratum-1 file:
 - [[file:epistemic-memory/memory-contract.org][epistemic-memory/memory-contract.org]] (=contract.epistemic-memory.v1=): POO policy extension with soft advisories for ISO GQL blocks and Org Agenda sedimentation;
 - [[file:epistemic-memory/memory-temporal.org][epistemic-memory/memory-temporal.org]]: AGM =RETRACTED [#A]= Tombstone Horizon (=:@tombstone:noexport:=) and =ACTIVE [#A]= Temporal Knowledge Sediment (=SCHEDULED:= / =DEADLINE:= / =CLOSED:= / =:LOGBOOK:=);
 - [[file:epistemic-memory/memory-relations.org][epistemic-memory/memory-relations.org]]: first-class =#+BEGIN_SRC gql :slot relations :dialect iso-39075= placeholder enriched by =Org Elements= AST;
-- [[file:epistemic-memory/memory-evolution.org][epistemic-memory/memory-evolution.org]]: open model slot for custom =#+TODO:= / =#+TAGS:= / =:DRAWER:= / =#+BEGIN_SRC ascent= / child =:org-contract= rules;
+- [[file:epistemic-memory/memory-evolution.org][epistemic-memory/memory-evolution.org]]: open model slot for custom =#+TODO:= / =#+TAGS:= / =:DRAWER:= / =#+BEGIN_SRC scheme :dialect gerbil :dsl ascent= / child =:org-contract= rules;
 - [[file:epistemic-memory/memory-ingest-template.org][epistemic-memory/memory-ingest-template.org]] (=context.epistemic.memory.ingest.v1=): model-native delta extraction seed.

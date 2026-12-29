@@ -21,5 +21,5 @@
 :END:
 Entry leaf of the multi-file POO `OrgContextLayer.` diamond DAG composing:
 - Base Context (`base-context/base-context.org` + `base-context-contract.org`) -> shared Stratum-0 `EMUU-KV` Anchor;
-- Epistemic Memory Extension (`memory-contract.org` + `memory-temporal.org` + `memory-relations.org` + `memory-evolution.org`) -> independent Stratum-1 slabs;
-- Runtime Model Child Layers -> arbitrary model-authored Org templates, GQL relations, custom `#+TODO:`/`#+TAGS:`/`:DRAWER:` syntax, and child `:org-contract` policies.
+- Epistemic Memory Extension (`memory-contract.org` + `memory-temporal.org` + `memory-ontology.org` + `memory-relations.org` + `memory-evolution.org`) -> independent Stratum-1 slabs including `OrgTable` relational views and the native `#+BEGIN_SRC scheme :dialect gerbil :dsl ascent` Semilattice + Dusa Finite-Choice + Why-Not Ontology;
+- Runtime Model Child Layers -> arbitrary model-authored Org templates, `OrgTable` `:var` tables, `#+BEGIN_SRC scheme :dialect gerbil :dsl ascent` ontologies, `* TODO / * DONE ... :unfold:` subtrees, GQL relations, and child `:org-contract` policies.

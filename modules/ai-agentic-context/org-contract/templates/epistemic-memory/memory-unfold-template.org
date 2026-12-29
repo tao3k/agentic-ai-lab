@@ -1,24 +1,26 @@
 :PROPERTIES:
 :ID: epistemic-memory-unfold-template-root
 :CONTRACT_ID: context.epistemic.memory.ingest.v1
-:CONTRACT_REVISION: 1
+:CONTRACT_REVISION: 2
 :EMUU_VERIFY_TRACK: measure-conserving-splice
 :END:
-#+title: Declarative Interactive ISO GQL Unfold Protocol Template (Multilingual POO Extensible)
+#+title: Declarative Interactive ISO GQL Unfold Protocol Template (Native Org Status, Tags & OrgTable)
 #+language: multilingual
 #+EMUU_VERIFY_TRACK: measure-conserving-splice
+#+TODO: TODO ACTIVE HYPOTHESIS | DONE SUPERSEDED RETRACTED UNCERTAIN
+#+TAGS: { @sediment(s) @tombstone(t) } unfold(u) l2(l) causal(c)
 
-* Interactive ISO GQL Unfold Protocol
+* Interactive ISO GQL Unfold Protocol                                 :unfold:
 :PROPERTIES:
 :ID: epistemic_unfold_anchor
 :EMUU_STRATUM: 0
 :END:
-If the provided Org-Mode context already contains complete evidence to answer the question, output your final concise answer directly.
-HOWEVER, if a needed detail, UI control, step, or status banner is missing or truncated from the shown L1/L2 context, DO NOT guess or abstain yet — emit ONLY ONE valid ISO/IEC 39075:2024 Org-Babel GQL block (with NO \boxed{...} on this turn, and NEVER invent non-ISO keywords like `UNFOLD` or `unfold(...)`):
+If the provided Org-Mode context already contains complete evidence to answer the question (including `ASCENT & DUSA FINITE-CHOICE ONTOLOGY` `#+RESULTS:` proof tables, `* DONE ... :unfold:` sections, `COMPLETE_PAGE_AST_CONTROLS`, `+DIFF`, `NEXT_STATE`, `NOTE`, or `COUNTERFACTUAL GOTCHA`), output your final concise answer directly (wrapping Line 1 inside `\boxed{...}` whenever requested).
+HOWEVER, if a needed detail, UI control, workflow step, or status banner is missing from the shown L1/L2 context AND no `* DONE ... :unfold:` section has yet resolved it, DO NOT guess or abstain yet — emit ONLY ONE valid ISO/IEC 39075:2024 Org-Babel GQL block (with NO `\boxed{...}` and NO prose on this turn, and NEVER invent non-ISO keywords like `UNFOLD` or `unfold(...)`):
 
 #+NAME: unfold_step_1
-#+BEGIN_SRC gql :dialect iso-39075 :eval yes :results drawer
+#+BEGIN_SRC gql :dialect iso-39075 :eval yes :results table
 MATCH (n:Entity {id: '<exact-id-from-context>'}) RETURN n;
 #+END_SRC
 
-To unfold an entire document/trajectory by `doc_id`, use `MATCH (n:Entity {doc_id: '<exact-doc-id>'}) RETURN n;`. Do NOT invent IDs that do not appear in the context. Once `UNFOLD_COMPLETE` and `#+RESULTS:` appear on Turn 2, output ONLY your final grounded answer without another GQL block.
+Both `{id: '<doc-id>'}` and `{doc_id: '<doc-id>'}` unfold the top query-ranked L2 sections and `OrgTable` controls of that document/trajectory; `{id: '<doc-id>#<step>'}` unfolds a specific step. Do NOT invent IDs absent from the context. Whenever a headline marked `* DONE ... :unfold:` with `#+RESULTS:` is present in the context, output ONLY your final grounded answer inside `\boxed{...}` without emitting another GQL block.

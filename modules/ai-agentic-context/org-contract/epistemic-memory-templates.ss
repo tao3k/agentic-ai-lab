@@ -35,9 +35,11 @@
   base-context-root-org
   epistemic-memory-base-contract-org
   epistemic-memory-temporal-org
+  epistemic-memory-ontology-org
   epistemic-memory-relations-org
   epistemic-memory-evolution-org
   epistemic-memory-entry-org
+  epistemic-memory-aria-trajectory-ast-contract-org
   epistemic-memory-seed-template-org
   epistemic-memory-ingest-template-org
   epistemic-memory-gate-template-org
@@ -136,6 +138,9 @@
 (def (epistemic-memory-temporal-org) => :string
   (%load-ssot-org-template "epistemic-memory/memory-temporal.org"))
 
+(def (epistemic-memory-ontology-org) => :string
+  (%load-ssot-org-template "epistemic-memory/memory-ontology.org"))
+
 (def (epistemic-memory-relations-org) => :string
   (%load-ssot-org-template "epistemic-memory/memory-relations.org"))
 
@@ -144,6 +149,9 @@
 
 (def (epistemic-memory-entry-org) => :string
   (%load-ssot-org-template "epistemic-memory/memory-template.org"))
+
+(def (epistemic-memory-aria-trajectory-ast-contract-org) => :string
+  (%load-ssot-org-template "epistemic-memory/aria-trajectory-ast-contract.org"))
 
 (def (epistemic-memory-seed-template-org) => :string
   (base-context-root-org))
@@ -175,6 +183,7 @@
   zero-inline-org-templates?:  #t
   multi-file-diamond-dag?:     #t
   org-agenda-temporal-native?: #t
+  ascent-dusa-ontology-native?: #t
   iso-gql-placeholder-native?: #t
   model-extensible?:           #t
   hard-vs-soft-contracts?:     #t
@@ -185,9 +194,11 @@
   base-root-org:               base-context-root-org
   memory-contract-org:         epistemic-memory-base-contract-org
   memory-temporal-org:         epistemic-memory-temporal-org
+  memory-ontology-org:         epistemic-memory-ontology-org
   memory-relations-org:        epistemic-memory-relations-org
   memory-evolution-org:        epistemic-memory-evolution-org
   memory-entry-org:            epistemic-memory-entry-org
+  aria-trajectory-ast-contract-org: epistemic-memory-aria-trajectory-ast-contract-org
   seed-template-org:           epistemic-memory-seed-template-org
   ingest-template-org:         epistemic-memory-ingest-template-org
   gate-template-org:           epistemic-memory-gate-template-org
@@ -199,6 +210,7 @@
 ;;; Returns `(values entry-layer source-alist)`.
 (def (make-epistemic-memory-diamond-dag-layers
        temporal-org:  (temp-org : :t := #f)
+       ontology-org:  (ont-org  : :t := #f)
        relations-org: (rel-org  : :t := #f)
        evolution-org: (evo-org  : :t := #f))
   (let* ((bc-pol-txt (base-context-contract-org))
@@ -206,6 +218,7 @@
          (em-pol-txt (epistemic-memory-base-contract-org))
          (em-ent-txt (epistemic-memory-entry-org))
          (t-txt (if (string? temp-org) temp-org (epistemic-memory-temporal-org)))
+         (o-txt (if (string? ont-org)  ont-org  (epistemic-memory-ontology-org)))
          (r-txt (if (string? rel-org)  rel-org  (epistemic-memory-relations-org)))
          (e-txt (if (string? evo-org)  evo-org  (epistemic-memory-evolution-org)))
          (base-pol (make-org-context-layer
@@ -230,6 +243,12 @@
                      source-path: "epistemic-memory/memory-temporal.org"
                      source-text: t-txt
                      extra-extends: (list mem-pol)))
+         (mem-ont  (extend-org-context-layer
+                     base-doc "epistemic-memory/ontology"
+                     role: 'document
+                     source-path: "epistemic-memory/memory-ontology.org"
+                     source-text: o-txt
+                     extra-extends: (list mem-pol)))
          (mem-rels (extend-org-context-layer
                      base-doc "epistemic-memory/relations"
                      role: 'document
@@ -247,11 +266,12 @@
                      role: 'document
                      source-path: "epistemic-memory/memory-template.org"
                      source-text: em-ent-txt
-                     extra-extends: (list mem-rels mem-evo)))
+                     extra-extends: (list mem-ont mem-rels mem-evo)))
          (src-alist (list (cons "base-context/base-context-contract.org" bc-pol-txt)
                           (cons "base-context/base-context.org"          bc-doc-txt)
                           (cons "epistemic-memory/memory-contract.org"   em-pol-txt)
                           (cons "epistemic-memory/memory-temporal.org"   t-txt)
+                          (cons "epistemic-memory/memory-ontology.org"   o-txt)
                           (cons "epistemic-memory/memory-relations.org"  r-txt)
                           (cons "epistemic-memory/memory-evolution.org"  e-txt)
                           (cons "epistemic-memory/memory-template.org"   em-ent-txt))))
@@ -297,7 +317,7 @@
 ;;; Runtime Model-Evolution Entrypoint over the Multi-File Diamond DAG:
 ;;; Allows the model to author a child `.org` template (with custom `#+TODO:`,
 ;;; `#+TAGS:`, `SCHEDULED:`/`DEADLINE:`/`CLOSED:`, `:LOGBOOK:`, `#+BEGIN_SRC gql`,
-;;; `#+BEGIN_SRC ascent`) and optional child `:org-contract` policy extending the
+;;; `#+BEGIN_SRC scheme :dialect gerbil :dsl ascent`) and optional child `:org-contract` policy extending the
 ;;; full `base-context -> epistemic-memory` diamond DAG.
 (def (extend-epistemic-memory-template-layer
        (child-layer-id : :string)

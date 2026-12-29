@@ -1,0 +1,96 @@
+:PROPERTIES:
+:ID: epistemic-memory-aria-trajectory-ast-contract-root
+:CONTRACT_ID: context.epistemic.memory.aria-trajectory-ast.v2
+:CONTRACT_REVISION: 2
+:EMUU_VERIFY_TRACK: measure-conserving-splice
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Declarative W3C-ARIA UI & State-Action Trajectory AST + Ascent/Dusa/Why-Not Ontology
+#+language: multilingual
+#+EMUU_VERIFY_TRACK: measure-conserving-splice
+
+* W3C-ARIA & Action-Trajectory Structural Grammar                :@contract:
+:PROPERTIES:
+:ID: aria_trajectory_ast_anchor
+:EMUU_STRATUM: 0
+:EMUU_PREFIX_LEVEL: 1
+:TENANT_DOMAIN: epistemic-aria-trajectory-ast
+:END:
+Language-agnostic, domain-agnostic `:gerbil-parser` (`bnf`) grammar and
+AST projection preserving complete sibling control ordinals, headings, choice
+options/prices, form fields, grid columns, status banners, and
+`(PreState, Action) -> (PostState, +Diff)` transitions.
+
+#+NAME: aria_trajectory_bnf_grammar
+#+BEGIN_SRC bnf :gerbil-parser-grammar aria-trajectory-ast
+<trajectory_slice> ::= <slice_header> | <control_node> | <discourse_node>
+<slice_header>     ::= "RootWebArea" | "toolbar"
+<control_node>     ::= "heading" | "button" | "link" | "combobox" | "listbox" | "menu" | "option" | "menuitem" | "radiogroup" | "radio" | "checkbox" | "textbox" | "searchbox" | "tablist" | "tab" | "columnheader" | "alert" | "status"
+<discourse_node>   ::= "StaticText" | "+DIFF"
+#+END_SRC
+
+#+NAME: aria_trajectory_ast_projection
+#+BEGIN_SRC scheme :ast-ontology-projection
+(ast-projection-rule "RootWebArea" subsumes ordered-children: #t)
+(ast-projection-rule "toolbar" subsumes ordered-children: #t)
+(ast-projection-rule "heading" subsumes ordered-children: #t)
+(ast-projection-rule "combobox" subsumes ordered-children: #t atomic: #t)
+(ast-projection-rule "option" assert parent: "combobox" ordered-children: #t atomic: #t)
+(ast-projection-rule "radiogroup" subsumes ordered-children: #t atomic: #t)
+(ast-projection-rule "radio" assert parent: "radiogroup" ordered-children: #t atomic: #t)
+(ast-projection-rule "checkbox" assert ordered-children: #t)
+(ast-projection-rule "button" assert ordered-children: #t)
+(ast-projection-rule "link" assert ordered-children: #t)
+(ast-projection-rule "textbox" assert ordered-children: #t)
+(ast-projection-rule "tab" assert ordered-children: #t atomic: #t)
+(ast-projection-rule "columnheader" assert ordered-children: #t atomic: #t)
+(ast-projection-rule "alert" quote ordered-children: #t atomic: #t)
+(ast-projection-rule "status" quote ordered-children: #t atomic: #t)
+(ast-projection-rule "VerbatimBlock" quote atomic: #t)
+#+END_SRC
+
+* W3C-ARIA & Action-Trajectory Native Ascent + Dusa + Why-Not Ontology :@contract:
+:PROPERTIES:
+:ID: aria_trajectory_ascent_dusa_anchor
+:EMUU_STRATUM: 1
+:EMUU_PREFIX_LEVEL: 1
+:TENANT_DOMAIN: epistemic-aria-trajectory-ast
+:END:
+
+#+NAME: aria_role_table
+| edge_label       | algebraic_role | direction     |
+|------------------+----------------+---------------|
+| CONTAINS_CONTROL | subsumes       | forward       |
+| NEXT_SIBLING     | transitions    | forward       |
+| EMITS_DIFF       | transitions    | forward       |
+| CONTRASTS_WITH   | contrasts      | bidirectional |
+| RECOVERS_FROM    | contrasts      | forward       |
+
+#+NAME: aria_trajectory_ascent_ontology
+#+BEGIN_SRC scheme :dialect gerbil :dsl ascent :var role_binding=aria_role_table :eval yes :results table
+(ontology AriaTrajectoryOntology
+  (extends BaseEpistemicAscentDusaOntology)
+
+  (relation refuted_ui_premise       (scope ctrl))
+  (relation ungrounded_ui_premise    (scope ctrl))
+  (relation directly_adjacent_ui     (scope left_ctrl right_ctrl))
+  (relation trajectory_remediation   (anchor failed_act working_act))
+
+  (rule (refuted_ui_premise ?sc ?ctrl)       (ast_premise_refuted ?sc ?ctrl))
+  (rule (ungrounded_ui_premise ?sc ?ctrl)    (ast_premise_ungrounded ?sc ?ctrl))
+  (rule (directly_adjacent_ui ?sc ?l ?r)     (adjacent_no_mid ?sc ?l ?r))
+  (rule (trajectory_remediation ?anc ?fa ?pa) (gotcha_contrast ?_ ?_ ?anc ?fa ?pa))
+
+  (choice ui_control_choice (query control))
+  (choice workflow_world    (query traj_id))
+
+  (rule (closed (ui_control_choice ?q) (?c1 ?c2)) (dom_lex_candidates ?q ?c1 ?c2))
+  (rule (closed (ui_control_choice ?q) (?c2 ?c3)) (dom_role_candidates ?q ?c2 ?c3))
+  (rule (open   (workflow_world ?q) ?tid)         (candidate_workflow ?q ?tid))
+  (rule (closed (workflow_world ?q) ())
+        (workflow_world ?q ?tid)
+        (disqualified_workflow ?q ?tid))
+
+  (limits 16384 65536 65536))
+#+END_SRC

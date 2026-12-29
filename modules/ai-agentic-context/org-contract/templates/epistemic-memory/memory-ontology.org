@@ -1,0 +1,84 @@
+:PROPERTIES:
+:ID: epistemic-memory-ontology-root
+:CONTRACT_ID: context.epistemic.memory.v1
+:CONTRACT_REVISION: 2
+:EMUU_VERIFY_TRACK: measure-conserving-splice
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Epistemic Memory Native Ascent Semilattice, Dusa Choice & Why-Not Ontology
+#+language: multilingual
+#+EMUU_VERIFY_TRACK: measure-conserving-splice
+
+* ACTIVE [#A] Native Ascent Semilattice, Dusa Choice & Why-Not Ontology :@sediment:causal:
+:PROPERTIES:
+:ID: epistemic_ascent_dusa_ontology
+:EMUU_STRATUM: 1
+:EMUU_PREFIX_LEVEL: 1
+:C4_RANK: 15
+:END:
+Single-Source-of-Truth (SSOT) `LeanPoo`-certified `:gerbil-ascent` + Dusa Finite-Choice (`arXiv:2405.19040v3`) + Closed-AST `Why-Not` Nonmembership Ontology layer (`0` Palantir CRUD noun tables, `0` `eval`).
+Extensional cardinality and algebraic role bindings are maintained as native `OrgTable` relations and bound into `gerbil-ascent` via standard Org-Babel `:var`:
+
+#+NAME: epistemic_cardinality_table
+| node_label | cardinality_mode |
+|------------+------------------|
+| Entity     | functional       |
+| MultiFact  | multiset         |
+| Collection | multiset         |
+| Quote      | verbatim         |
+| Verbatim   | verbatim         |
+| Facet      | multiset         |
+| Alias      | functional       |
+
+#+NAME: epistemic_role_table
+| edge_label            | algebraic_role | direction     |
+|-----------------------+----------------+---------------|
+| DEPENDS_ON            | invalidate     | reverse       |
+| DETERMINED_BY         | invalidate     | reverse       |
+| DERIVED_FROM          | invalidate     | reverse       |
+| CASCADES_TO           | propagate      | forward       |
+| AFFECTS               | propagate      | forward       |
+| ALIASES               | aliases        | bidirectional |
+| SAME_ENTITY_AS        | aliases        | bidirectional |
+| SUBSUMES              | subsumes       | forward       |
+| IN_FACET              | subsumes       | reverse       |
+| TRANSITIONS_TO        | transitions    | forward       |
+| NEXT_SIBLING          | transitions    | forward       |
+| CONTRASTS_WITH        | contrasts      | bidirectional |
+| GOTCHA_COUNTERFACTUAL | contrasts      | forward       |
+
+#+NAME: epistemic_ascent_dusa_ontology
+#+BEGIN_SRC scheme :dialect gerbil :dsl ascent :var cardinality_binding=epistemic_cardinality_table :var role_binding=epistemic_role_table :eval yes :results table
+(ontology BaseEpistemicAscentDusaOntology
+  (use-law (equivalence-closure          alias_link entity_seed => canon_entity))
+  (use-law (bitemporal-functional-spine  functional_obs affected tombstoned => base_functional))
+  (use-law (causal-cone-dred             dep_edge cond_rule root_mut_latest tombstoned => cascaded_fact uncertain_by affected))
+  (use-law (closed-world-ast-whynot      ast_closed_scope ast_scope_child ast_required_premise => ast_premise_present ast_premise_refuted ast_premise_ungrounded))
+
+  (relation open_defeater_alert  (entity root))
+  (relation facet_entity_value   (facet entity value))
+  (relation verified_remediation (anchor failed_act working_act))
+
+  (rule (open_defeater_alert ?ent ?root)
+        (uncertain_by ?ent ?root)
+        (not (tombstoned ?ent)))
+  (rule (facet_entity_value ?facet ?ent ?val)
+        (active_facet_member ?facet ?ent)
+        (active_functional ?ent ?val))
+  (rule (verified_remediation ?anchor ?failed_act ?working_act)
+        (gotcha_contrast ?_ ?_ ?anchor ?failed_act ?working_act))
+
+  (choice resolved_slot (mention canonical))
+  (choice valid_action  (anchor action))
+  (choice unfold_focus  (query section))
+
+  (rule (closed (resolved_slot ?m) (?s1 ?s2)) (structural_offer ?m ?s1 ?s2))
+  (rule (closed (resolved_slot ?m) (?s2 ?s3)) (contextual_offer ?m ?s2 ?s3))
+  (rule (closed (resolved_slot ?m) ())        (resolved_slot ?m ?s) (tombstoned_slot ?s))
+  (rule (closed (valid_action ?anc) ())       (valid_action ?anc ?act) (traj_failed_action ?anc ?act))
+  (rule (open   (valid_action ?anc) ?act)     (traj_succeeded_action ?anc ?act))
+  (rule (open   (unfold_focus ?q) ?sec)       (unresolved_premise ?q ?atom) (l1_atom_index ?atom ?sec))
+
+  (limits 16384 65536 65536))
+#+END_SRC
