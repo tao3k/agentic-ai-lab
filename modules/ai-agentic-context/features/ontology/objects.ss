@@ -6,10 +6,12 @@
 
 (import (only-in :clan/poo/object .o)
         "types.ss"
-        "func.ss")
+        "func.ss"
+        "ast-grammar-parser.ss")
 
 (export (import: "types.ss")
         (import: "func.ss")
+        (import: "ast-grammar-parser.ss")
         ContextOntologyExports
         EnableContextOntology)
 
@@ -20,9 +22,17 @@
       contract-bound-edge-roles?: #t
       model-extensible-at-runtime?: #t
       parametric-equivariant?: #t
+      gerbil-parser-ast-owned?: #t
       make-default-contract: make-default-context-ontology-contract
       extend-contract: context-ontology-contract-extend
       parse-org-contract: parse-org-context-ontology-contract
+      parse-org-ast-projection-rules: parse-org-ast-ontology-projection-rules
+      quarantine-dynamic-grammar: quarantine-org-dynamic-grammar
+      parse-stream-to-ast: parse-stream-to-ontology-ast
+      ast-between-siblings: ontology-ast-between-siblings
+      ast-verify-closed-world: ontology-ast-verify-closed-world-children
+      valid-algebraic-role?: context-ontology-valid-algebraic-role?
+      role-plane: context-ontology-role-plane
       resolve-node-role: context-ontology-resolve-node-role
       resolve-edge-role: context-ontology-resolve-edge-role
       resolve-node-props: context-ontology-resolve-node-props

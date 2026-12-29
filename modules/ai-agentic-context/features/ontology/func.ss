@@ -17,6 +17,9 @@
   make-default-context-ontology-contract
   context-ontology-contract-extend
   parse-org-context-ontology-contract
+  parse-org-ast-ontology-projection-rules
+  context-ontology-valid-algebraic-role?
+  context-ontology-role-plane
   context-ontology-resolve-node-role
   context-ontology-resolve-edge-role
   context-ontology-resolve-node-props
@@ -43,13 +46,39 @@
       (append base extra))
     (reverse out)))
 
-;;; Default open-world base contract seeding the standard ISO GQL algebraic
+;;; Verifies membership in the 8 universal algebraic roles (`Theorem 164b`).
+(def (context-ontology-valid-algebraic-role? (r : :t)) => :boolean
+  (and (symbol? r) (and (memq r +context-ontology-eight-roles+) #t)))
+
+;;; Classifies any algebraic role into `'semantic`, `'kinetic`, or `'dynamic`.
+(def (context-ontology-role-plane (r : :symbol)) => :symbol
+  (case r
+    ((assert quote subsumes aliases) 'semantic)
+    ((transitions)                   'kinetic)
+    ((contrasts propagate invalidate) 'dynamic)
+    (else                            'semantic)))
+
+;;; Default open-world base contract seeding the 8-role 3-Plane ISO GQL algebraic
 ;;; roles while remaining 100% open to arbitrary custom node/edge labels and
-;;; monotonic runtime contract extension (`Theorem 136a`).
+;;; monotonic runtime contract extension (`Theorems 136a, 164b`).
 (def (make-default-context-ontology-contract) => context-ontology-contract
   (let ((nht (make-hash-table))
         (eht (make-hash-table)))
     (hash-put! nht "quote" 'quote)
+    (hash-put! nht "verbatim" 'quote)
+    (hash-put! nht "facet" 'subsumes)
+    (hash-put! nht "category" 'subsumes)
+    (hash-put! nht "alias" 'aliases)
+    (for-each (lambda (k) (hash-put! eht k '(subsumes . forward)))
+              '("SUBSUMES" "HAS_INSTANCE" "CONTAINS_OPTION" "HAS_CHILD"))
+    (for-each (lambda (k) (hash-put! eht k '(subsumes . reverse)))
+              '("IN_FACET" "BELONGS_TO_FACET" "IS_A" "INSTANCE_OF"))
+    (for-each (lambda (k) (hash-put! eht k '(aliases . forward)))
+              '("ALIASES" "CANONICAL_OF" "SAME_ENTITY_AS" "SUPERSEDES_VERSION"))
+    (for-each (lambda (k) (hash-put! eht k '(transitions . forward)))
+              '("TRANSITIONS_TO" "LEADS_TO" "EMITS_DIFF" "NEXT_SIBLING" "STEP_NEXT"))
+    (for-each (lambda (k) (hash-put! eht k '(contrasts . forward)))
+              '("CONTRASTS_WITH" "GOTCHA_COUNTERFACTUAL" "RECOVERS_FROM"))
     (for-each (lambda (k) (hash-put! eht k '(invalidate . reverse)))
               '("DEPENDS_ON" "DETERMINED_BY" "DERIVED_FROM"))
     (for-each (lambda (k) (hash-put! eht k '(propagate . forward)))
@@ -62,9 +91,8 @@
       '("new_value" "on_change" "on_change_value" "target_value" "then" "value" "replacement")
       0)))
 
-;;; Monotonically extends a base `context-ontology-contract` (`Theorem 136a`)
-;;; with arbitrary model- or user-declared node labels, edge labels, and
-;;; property-role slots WITHOUT mutating the base contract.
+;;; Monotonically extends a base `context-ontology-contract` (`Theorems 136a, 164b`)
+;;; across all 8 algebraic roles WITHOUT mutating the base contract.
 (def (context-ontology-contract-extend
        (base : context-ontology-contract)
        node-roles:        (nrs : :list := '())
@@ -78,7 +106,8 @@
         (added 0))
     (for-each
       (lambda (nr)
-        (when (and (pair? nr) (string? (car nr)) (memq (cdr nr) '(assert quote)))
+        (when (and (pair? nr) (string? (car nr))
+                   (memq (cdr nr) '(assert quote subsumes aliases transitions contrasts)))
           (hash-put! nht (string-downcase (string-trim (car nr))) (cdr nr))
           (set! added (fx+ added 1))))
       nrs)
@@ -90,7 +119,7 @@
                  (dir  (if (and (pair? (cddr er)) (memq (caddr er) '(forward reverse)))
                          (caddr er)
                          (if (eq? role 'invalidate) 'reverse 'forward))))
-            (when (memq role '(propagate invalidate ignore))
+            (when (memq role '(propagate invalidate subsumes aliases transitions contrasts ignore))
               (hash-put! eht lbl (cons role dir))
               (set! added (fx+ added 1))))))
       ers)
@@ -215,6 +244,72 @@
 (def (context-ontology-resolve-cascade-value (c : context-ontology-contract) (eprops : :list))
   (or (%lookup-prop-ci eprops (context-ontology-contract-cascade-prop-keys c))
       (and (pair? eprops) (null? (cdr eprops)) (cdr (car eprops)))))
+
+(def (%kw-arg-ref (kvs : :list) (kw-sym : :symbol) (default-val : :t))
+  (let lp ((xs kvs))
+    (cond
+      ((or (null? xs) (null? (cdr xs))) default-val)
+      ((let ((k (car xs)))
+         (or (eq? k kw-sym)
+             (and (keyword? k) (string-ci=? (keyword->string k) (symbol->string kw-sym)))))
+       (cadr xs))
+      (else (lp (cdr (cdr xs)))))))
+
+;;; Parses declarative `#+BEGIN_SRC scheme :ast-ontology-projection` (or `:org-ontology`)
+;;; blocks strictly via `org-scan-projection-document` + `(read port)` (ZERO `eval`, ZERO regex!):
+;;;   `(ast-projection-rule "DropdownControl" subsumes parent: "PageState" ordered-children: #t atomic: #f id-slot: "id" value-slot: "label")`
+(def (parse-org-ast-ontology-projection-rules (org-text : :string)) => :list
+  (let ((doc (with-catch (lambda (_e) #f)
+               (lambda () (org-scan-projection-document org-text '("ACTIVE" "HYPOTHESIS") '("RETRACTED"))))))
+    (if (not doc)
+      '()
+      (let ((rules '()))
+        (for-each
+          (lambda (sb)
+            (let* ((lang (or (.ref sb 'language) ""))
+                   (args (or (.ref sb 'argument-raws) '()))
+                   (body (or (.ref sb 'raw-body) ""))
+                   (hit? (and (string-ci=? lang "scheme")
+                              (let lp ((xs args))
+                                (and (pair? xs)
+                                     (let ((a (string-trim (car xs))))
+                                       (or (string-ci=? a ":ast-ontology-projection")
+                                           (string-ci=? a ":org-ontology")
+                                           (string-ci=? a ":org-contract")
+                                           (lp (cdr xs)))))))))
+              (when hit?
+                (with-catch
+                  (lambda (_e) (void))
+                  (lambda ()
+                    (let ((p (open-input-string body)))
+                      (let lp ()
+                        (let ((form (read p)))
+                          (unless (eof-object? form)
+                            (when (and (pair? form)
+                                       (eq? (car form) 'ast-projection-rule)
+                                       (fx>= (length form) 3)
+                                       (string? (cadr form))
+                                       (context-ontology-valid-algebraic-role? (caddr form)))
+                              (let* ((sk   (string-trim (cadr form)))
+                                     (role (caddr form))
+                                     (rest (cdddr form))
+                                     (p-k  (%kw-arg-ref rest 'parent ""))
+                                     (ord? (and (%kw-arg-ref rest 'ordered-children #f) #t))
+                                     (atm? (or (eq? role 'quote)
+                                               (and (%kw-arg-ref rest 'atomic #f) #t)))
+                                     (idk  (%kw-arg-ref rest 'id-slot "id"))
+                                     (vlk  (%kw-arg-ref rest 'value-slot "value")))
+                                (set! rules
+                                  (cons (make-ast-ontology-projection-rule
+                                          sk role (context-ontology-role-plane role)
+                                          (if (string? p-k) p-k "")
+                                          ord? atm?
+                                          (if (string? idk) idk "id")
+                                          (if (string? vlk) vlk "value"))
+                                        rules))))
+                            (lp))))))))))
+          (or (.ref doc 'src-blocks) '()))
+        (reverse rules)))))
 
 ;;; Yuanxu POO refinement attaching `.ontology` onto an `ai-agentic-context` scope.
 (def (make-context-ontology-refinement exports-obj)
