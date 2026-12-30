@@ -105,7 +105,7 @@
 (def (rebuild-core-dependents!)
   ;; Build the installed sources against the vendored Core and its POO ABI.
   ;; An ancestor has strictly more transitive dependents than its descendants.
-  (def packages (pkg-dependents* "github.com/tao3k/gebril-yuanxu"))
+  (def packages (pkg-dependents* "github.com/tao3k/gerbil-yuanxu"))
   (def ranked
     (map (lambda (package)
            (cons (length (pkg-dependents* package packages)) package))

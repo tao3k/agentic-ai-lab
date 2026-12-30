@@ -11,8 +11,8 @@ package «agentic-ai-lab-proof» where
 -- Published consumers must not depend on an uninitialized sibling submodule.
 -- This revision is identical to the root repository's Core gitlink.
 require YuanxuProof from git
-  "https://github.com/tao3k/gebril-yuanxu.git"
-  @ "7d24d926c2554977b9bbe63a75d99b7634378de3"
+  "https://github.com/tao3k/gerbil-yuanxu.git"
+  @ "60ad102e858e991d830f0097ff1962478892194f"
   / "dev/proofs/lean"
 
 require Cedar from git

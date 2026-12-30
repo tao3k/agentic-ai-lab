@@ -78,7 +78,7 @@
   "proof-pin-submodule": "core",
   "proof-pin-lakefile": "packages/proofs/lean/lakefile.lean",
   "proof-pin-manifest": "packages/proofs/lean/lake-manifest.json",
-  "proof-pin-url": "https://github.com/tao3k/gebril-yuanxu.git",
+  "proof-pin-url": "https://github.com/tao3k/gerbil-yuanxu.git",
   "proof-pin-package": "YuanxuProof",
   "proof-pin-subdir": "dev/proofs/lean",
   "scheme-modularity-roots": ["modules", "dev", "t"],

@@ -110,10 +110,10 @@
 
       (def good-rev "c4e2c5ff1b09c41bafc10d2fead2d642493a1f67")
       (def bad-rev  "0000000000000000000000000000000000000000")
-      (def sample-lf (string-append "require YuanxuProof from git \"https://github.com/tao3k/gebril-yuanxu.git\" @ \"" good-rev "\" / \"dev/proofs/lean\"\n"))
-      (def sample-mf (string-append "{\"packages\":[{\"name\":\"YuanxuProof\",\"type\":\"git\",\"url\":\"https://github.com/tao3k/gebril-yuanxu.git\",\"rev\":\"" good-rev "\",\"subDir\":\"dev/proofs/lean\"}]}"))
-      (check-equal? (null? (audit-proof-pin-texts good-rev "https://github.com/tao3k/gebril-yuanxu.git" "YuanxuProof" "dev/proofs/lean" sample-lf sample-mf)) #t)
-      (check-equal? (pair? (audit-proof-pin-texts bad-rev "https://github.com/tao3k/gebril-yuanxu.git" "YuanxuProof" "dev/proofs/lean" sample-lf sample-mf)) #t)
+      (def sample-lf (string-append "require YuanxuProof from git \"https://github.com/tao3k/gerbil-yuanxu.git\" @ \"" good-rev "\" / \"dev/proofs/lean\"\n"))
+      (def sample-mf (string-append "{\"packages\":[{\"name\":\"YuanxuProof\",\"type\":\"git\",\"url\":\"https://github.com/tao3k/gerbil-yuanxu.git\",\"rev\":\"" good-rev "\",\"subDir\":\"dev/proofs/lean\"}]}"))
+      (check-equal? (null? (audit-proof-pin-texts good-rev "https://github.com/tao3k/gerbil-yuanxu.git" "YuanxuProof" "dev/proofs/lean" sample-lf sample-mf)) #t)
+      (check-equal? (pair? (audit-proof-pin-texts bad-rev "https://github.com/tao3k/gerbil-yuanxu.git" "YuanxuProof" "dev/proofs/lean" sample-lf sample-mf)) #t)
 
       ;; Line counter parity with splitlines()
       (check-equal? (count-source-lines "") 0)
