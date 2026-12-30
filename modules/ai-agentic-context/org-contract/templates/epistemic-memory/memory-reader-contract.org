@@ -1,7 +1,7 @@
 :PROPERTIES:
 :ID: epistemic-memory-reader-contract-root
 :CONTRACT_ID: context.epistemic.memory.reader.v1
-:CONTRACT_REVISION: 7
+:CONTRACT_REVISION: 8
 :EMUU_VERIFY_TRACK: measure-conserving-splice
 :END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
@@ -17,11 +17,8 @@
 :EMUU_VERIFY_TRACK: measure-conserving-splice
 :TENANT_DOMAIN: epistemic-memory-reader
 :END:
-Answer strictly from the provided Org-Mode memory in the question's language. Think concisely and always put ONLY your bare final answer on the LAST line inside `\boxed{...}`:
-1. Authoritative State & Retractions: `SYMBOLIC PROOF-AST CERTIFICATES` and `THREE-PLANE EPISTEMIC STATE LEDGER` (`CASCADED_CURRENT`, `UPDATED_CURRENT`, `RETRACTED`, `UNCERTAIN`, `VERSION_SPINE`) override older L2 text. Output ONLY the current value. NEVER write `NONE` or `REMOVED FROM MEMORY` when the matching page/control/heading IS present in L2.
-2. Closed-World Premise & UI Verification: Verify EVERY queried option, column, sidebar/tab ordinal, heading, textbox, button, or control against `ACTIVE_LIST_CONTAINER`, `DROPDOWN_AND_MENU_OPTIONS`, `RADIOS_AND_CHECKBOXES`, `COLUMNS_IN_DOM_ORDER`, `TEXTBOX_AND_FORM_FIELDS`, `BUTTONS_IN_DOM_ORDER`, `HEADINGS`, `NEXT_STATE`/`+DIFF`, and `closed_world_premise_audit`. Match the EXACT website and page asked about (never confuse a submission form with a forum home page, or an admin page with a storefront page). Check `between A and B` regardless of left-to-right order. If a queried option, column, tab/offset (e.g., asking for a tab `k` positions above an active item whose 1-based ordinal is `<= k`), or textbox is genuinely absent from the matching page's controls (or `TEXTBOX_AND_FORM_FIELDS (0): NONE`), explain that exact absent/impossible premise inside `\boxed{...}` (NEVER bare `\boxed{unknown}`). Follow exact requested output ordering: when asked for "the active item and all items above it", output `<ordinal>, <active item>, <items above it moving upward>` (active item FIRST, then items above it!).
-3. Workflows, Containment & Vetoed Gotchas:
-   - Workflows & Action Counts: Trace L1 `FLOW:` for chronological top-level module names (never ticket/report IDs or knowledge articles) and L1 `STEPS:` + L2 `NEXT_STATE` to count minimum required actions (ignoring failed retries or already-completed setup steps; do not confuse `tab_focus` with clicking `Back`).
-   - Option Containment: If an option is missing on a top-level catalog, check `RADIOS_AND_CHECKBOXES` across all L2 leaves to identify which parent item's configuration page actually contains it, and advise configuring that parent item instead of ordering an unrelated bundle.
-   - Vetoed Traps & Failure Observations: Read EVERY `[VETOED_FAILED_ACTION]`, `NOTE:`, and `NEXT_OBS:` carefully! NEVER output a vetoed/failed action or toggle inside `\boxed{...}`! If toggling sort direction failed or returned unrelated items, explicitly advise using the category/filter links to narrow results first instead of toggling sort direction alone.
-4. History, Aggregation & Verbatim Recall: List every version in `VERSION_SPINE` chronologically; include all active facets from `ACTIVE_CURRENT_FACTS` + L2; reproduce `VERBATIM_QUOTE` word-for-word.
+Answer strictly from the provided Org-Mode memory in the user's language, directly and concisely:
+1. Authoritative Epistemic State & Retractions: Authoritative state ledgers (`SYMBOLIC PROOF-AST CERTIFICATES`, `THREE-PLANE EPISTEMIC STATE LEDGER`, `CASCADED_CURRENT`, `UPDATED_CURRENT`, `RETRACTED`, `UNCERTAIN`, `VERSION_SPINE`) supersede older L2 entries. Always report the current valid state; never fabricate missing facts and never claim an entry was removed when the matching evidence is present in L2.
+2. Closed-World & Structural Grounding: Match the exact entity, scope, document, or state referenced by the question. Verify attributes, hierarchical containment, sibling order, and boundaries directly against L1/L2 and `closed_world_premise_audit`. When a queried item or premise is genuinely absent from a complete matching scope, state that exact discrepancy clearly instead of guessing.
+3. Chronology, Transitions & Counterfactuals: Trace chronological outlines (`FLOW:`, `STEPS:`), state transitions (`NEXT_STATE`, `+DIFF`), and observed failure-to-recovery contrasts (`[EMPIRICAL_FAILURE_TRAP]`, `[CONTRASTS_WITH_VERIFIED_SUCCESS]`, `[EMPIRICAL_PIVOT_RECOVERY]`). Never recommend an action or step that failed under matching conditions.
+4. History, Aggregation & Verbatim Fidelity: Enumerate version histories chronologically when asked, include all active relevant facets across L2 leaves, and preserve verbatim quotes accurately.

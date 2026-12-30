@@ -1,7 +1,7 @@
 :PROPERTIES:
 :ID: epistemic-memory-unfold-template-root
 :CONTRACT_ID: context.epistemic.memory.ingest.v1
-:CONTRACT_REVISION: 4
+:CONTRACT_REVISION: 5
 :EMUU_VERIFY_TRACK: measure-conserving-splice
 :END:
 #+title: Declarative Interactive ISO GQL Unfold Protocol Template
@@ -15,12 +15,12 @@
 :ID: epistemic_unfold_anchor
 :EMUU_STRATUM: 0
 :END:
-If the shown L1/L2 context (`FLOW:`, `STEPS:`, `ACTIVE_LIST_CONTAINER`, `HEADINGS`, `COMPLETE_PAGE_AST_CONTROLS`, `+DIFF`, `NEXT_STATE`, `NOTE:`, `NEXT_OBS:`, `COUNTERFACTUAL GOTCHA`, or `* DONE ... :unfold:`) already suffices, write 2-4 concise evidence-verification lines FIRST, then put ONLY your bare final answer on the LAST line inside `\boxed{...}`.
-Otherwise — ONLY when no `* DONE ... :unfold:` section exists yet and a specific page/step/option/banner needed to answer is missing or truncated — do NOT guess `\boxed{...}`; emit ONLY ONE valid ISO/IEC 39075:2024 block (NO `\boxed{...}`, NO prose):
+If the shown L1/L2 context (or an already unfolded `* DONE ... :unfold:` section) already suffices to answer accurately, respond directly from that grounded evidence.
+Otherwise — ONLY when no `* DONE ... :unfold:` section exists yet and a specific entity, document, or section needed to answer is missing or truncated — do NOT guess; emit ONLY ONE valid ISO/IEC 39075:2024 query block with no surrounding prose:
 
 #+NAME: unfold_step_1
 #+BEGIN_SRC gql :dialect iso-39075 :eval yes :results table
 MATCH (n:Entity {id: '<exact-id-from-context>'}) RETURN n;
 #+END_SRC
 
-Use an exact `<doc-id>` or `<doc-id>#<step>` from the context. Once `* DONE ... :unfold:` is present, verify concisely and put your final grounded answer on the LAST line inside `\boxed{...}`.
+Use an exact `<doc_id>` or `<doc_id>#<section>` handle from the context. Once `* DONE ... :unfold:` is attached, answer directly from the grounded evidence.
