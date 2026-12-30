@@ -98,14 +98,15 @@
 
 ;;; Resolves the canonical `.org` templates directory root on disk (`Theorem 152b`).
 (def (epistemic-memory-templates-root) => :string
-  (let lp ((cs (%candidate-template-roots)))
-    (cond
-      ((null? cs)
-       (error "Unable to locate canonical .org templates directory (set AGENTIC_AI_LAB_ORG_TEMPLATES_ROOT)"
-              +template-marker-rel+))
-      ((%has-template-dir? (car cs))
-       (path-normalize (car cs)))
-      (else (lp (cdr cs))))))
+  (:- (let lp ((cs (%candidate-template-roots)))
+        (cond
+          ((null? cs)
+           (error "Unable to locate canonical .org templates directory (set AGENTIC_AI_LAB_ORG_TEMPLATES_ROOT)"
+                  +template-marker-rel+))
+          ((%has-template-dir? (car cs))
+           (path-normalize (car cs)))
+          (else (lp (cdr cs)))))
+      :string))
 
 ;;; Clears the in-memory `.org` template cache so edits or model-evolved `.org`
 ;;; files on disk are re-read cleanly on next access.
@@ -122,7 +123,7 @@
     (if (string? hit)
       hit
       (let* ((reader (make-confined-org-file-reader root))
-             (txt    (reader rel-path)))
+             (txt    (:- (reader rel-path) :string)))
         (hash-put! *org-template-cache* ckey txt)
         txt))))
 

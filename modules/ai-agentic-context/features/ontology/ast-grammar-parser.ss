@@ -31,6 +31,7 @@
   verify-ontology-contiguous-byte-spans
   complete-ontology-contiguous-byte-spans
   ontology-bpe-seam-newline-safe?
+  ontology-line-is-code-signature-spec?
   quarantine-org-dynamic-grammar
   parse-stream-to-ontology-ast
   ontology-ast-between-siblings
@@ -107,6 +108,27 @@
                     (else (scan (fx+ j 1)))))
             (lp (fx+ i 1))))))))
 
+(def (ontology-line-is-code-signature-spec? (ln : :string)) => :boolean
+  (let* ((s (string-trim ln)) (n (string-length s)))
+    (if (fx< n 12) #f
+      (if (let lp ((i 0) (calls 0) (cov 0))
+            (cond
+              ((fx>= i n) (and (fx>= calls 2) (fx>= (fx* cov 100) (fx* n 55))))
+              ((or (char-alphabetic? (string-ref s i)) (char=? (string-ref s i) #\_))
+               (let wid ((j (fx+ i 1)))
+                 (if (and (fx< j n) (let ((c (string-ref s j))) (or (char-alphabetic? c) (char-numeric? c) (char=? c #\_))))
+                   (wid (fx+ j 1))
+                   (if (and (fx>= (fx- j i) 2) (fx< j n) (char=? (string-ref s j) #\())
+                     (let par ((k (fx+ j 1)) (dep 1))
+                       (cond ((fx>= k n) (lp j calls cov))
+                             ((char=? (string-ref s k) #\() (par (fx+ k 1) (fx+ dep 1)))
+                             ((char=? (string-ref s k) #\))
+                              (if (fx= dep 1) (lp (fx+ k 1) (fx+ calls 1) (fx+ cov (fx- (fx+ k 1) i))) (par (fx+ k 1) (fx- dep 1))))
+                             (else (par (fx+ k 1) dep))))
+                     (lp j calls cov)))))
+              (else (lp (fx+ i 1) calls cov))))
+        #t #f))))
+
 (def (%classify-ast-line (trimmed : :string) (rule-ht : :t))
   (let ((n (string-length trimmed)))
     (cond
@@ -114,6 +136,8 @@
       ((or (and (fx>= n 3) (string=? (substring trimmed 0 3) "```"))
            (and (fx>= n 8) (string-ci=? (substring trimmed 0 8) "#+begin_")))
        (values "VerbatimBlock" trimmed trimmed #t))
+      ((ontology-line-is-code-signature-spec? trimmed)
+       (values "CodeSignatureSpec" trimmed trimmed #f))
       ((char=? (string-ref trimmed 0) #\[)
        (let close ((i 1))
          (if (fx>= i n)
@@ -186,38 +210,40 @@
     (let* ((bv (string->utf8 text)) (len (u8vector-length bv)))
       (if (fx= len 0)
         '()
-        (let lp ((i 0) (seg-s 0) (idx 0) (in-f? #f) (in-q? #f) (acc '()))
-          (cond
-            ((fx>= i len)
-             (complete-ontology-contiguous-byte-spans
-               (reverse (if (fx> len seg-s)
-                          (cons (make-ontology-byte-span
-                                  (string-append (symbol->string gsym) "-" (number->string idx))
-                                  'ast-span seg-s len)
-                                acc)
-                          acc))
-               len))
-            ((fx= (u8vector-ref bv i) 10)
-             (let* ((ln-end (fx+ i 1))
-                    (ln-raw (utf8-byte-slice bv seg-s ln-end))
-                    (ln-str (string-trim (if (u8vector? ln-raw) (utf8->string ln-raw) ln-raw)))
-                    (ln-n   (string-length ln-str))
-                    (f-tog? (or (and (fx>= ln-n 3) (string=? (substring ln-str 0 3) "```"))
-                                (and (fx>= ln-n 8) (string-ci=? (substring ln-str 0 8) "#+begin_"))
-                                (and (fx>= ln-n 6) (string-ci=? (substring ln-str 0 6) "#+end_"))))
-                    (q-odd? (let cq ((k 0) (c 0))
-                              (if (fx>= k ln-n) (fx= (fxand c 1) 1)
-                                  (cq (fx+ k 1) (if (char=? (string-ref ln-str k) #\") (fx+ c 1) c)))))
-                    (nf?    (if f-tog? (not in-f?) in-f?))
-                    (nq?    (if q-odd? (not in-q?) in-q?)))
-               (if (or nf? nq?)
-                 (lp ln-end seg-s idx nf? nq? acc)
-                 (lp ln-end ln-end (fx+ idx 1) #f #f
-                     (cons (make-ontology-byte-span
-                             (string-append (symbol->string gsym) "-" (number->string idx))
-                             'ast-span seg-s ln-end)
-                           acc)))))
-            (else (lp (fx+ i 1) seg-s idx in-f? in-q? acc))))))))
+        (:-
+          (let lp ((i 0) (seg-s 0) (idx 0) (in-f? #f) (in-q? #f) (acc '()))
+            (cond
+              ((fx>= i len)
+               (complete-ontology-contiguous-byte-spans
+                 (reverse (if (fx> len seg-s)
+                            (cons (make-ontology-byte-span
+                                    (string-append (symbol->string gsym) "-" (number->string idx))
+                                    'ast-span seg-s len)
+                                  acc)
+                            acc))
+                 len))
+              ((fx= (u8vector-ref bv i) 10)
+               (let* ((ln-end (fx+ i 1))
+                      (ln-raw (utf8-byte-slice bv seg-s ln-end))
+                      (ln-str (string-trim (if (u8vector? ln-raw) (utf8->string ln-raw) ln-raw)))
+                      (ln-n   (string-length ln-str))
+                      (f-tog? (or (and (fx>= ln-n 3) (string=? (substring ln-str 0 3) "```"))
+                                  (and (fx>= ln-n 8) (string-ci=? (substring ln-str 0 8) "#+begin_"))
+                                  (and (fx>= ln-n 6) (string-ci=? (substring ln-str 0 6) "#+end_"))))
+                      (q-odd? (let cq ((k 0) (c 0))
+                                (if (fx>= k ln-n) (fx= (fxand c 1) 1)
+                                    (cq (fx+ k 1) (if (char=? (string-ref ln-str k) #\") (fx+ c 1) c)))))
+                      (nf?    (if f-tog? (not in-f?) in-f?))
+                      (nq?    (if q-odd? (not in-q?) in-q?)))
+                 (if (or nf? nq?)
+                   (lp ln-end seg-s idx nf? nq? acc)
+                   (lp ln-end ln-end (fx+ idx 1) #f #f
+                       (cons (make-ontology-byte-span
+                               (string-append (symbol->string gsym) "-" (number->string idx))
+                               'ast-span seg-s ln-end)
+                             acc)))))
+              (else (lp (fx+ i 1) seg-s idx in-f? in-q? acc))))
+          :list)))))
 
 ;;; 4-Gate Static Quarantine of a Model-Synthesized `:gerbil-parser` Org Grammar (`Theorem 164a`).
 (def (quarantine-org-dynamic-grammar
@@ -335,43 +361,29 @@
                          all-raw)))
       (make-ontology-ast-projection stream-id nodes node-ht (reverse edges) spans tlen ok-b?))))
 
-;;; Exact AST Sibling-Ordinal Query (`Theorem 164c`, owned by `agentic-ai-lab`).
 (def (ontology-ast-between-siblings
-       (proj : ontology-ast-projection) (container-id : :string)
-       (left-label : :string) (right-label : :string))
-  (let* ((nht  (ontology-ast-projection-node-by-id proj))
-         (cont (hash-ref nht container-id #f)))
-    (if (not (ontology-ast-node? cont))
-      #f
-      (let* ((chs (filter ontology-ast-node?
-                          (map (lambda (cid) (hash-ref nht cid #f))
-                               (ontology-ast-node-child-ids cont))))
-             (vec (list->vector chs))
-             (n   (vector-length vec)))
+       (proj : ontology-ast-projection) (container-id : :string) (left-label : :string) (right-label : :string))
+  (let* ((nht (ontology-ast-projection-node-by-id proj)) (cont (hash-ref nht container-id #f)))
+    (if (not (ontology-ast-node? cont)) #f
+      (let* ((chs (filter ontology-ast-node? (map (lambda (cid) (hash-ref nht cid #f)) (ontology-ast-node-child-ids cont))))
+             (vec (list->vector chs)) (n (vector-length vec)))
         (let lp ((i 1))
-          (if (fx>= (fx+ i 1) n)
-            #f
+          (if (fx>= (fx+ i 1) n) #f
             (let ((prev (ontology-ast-node-label (vector-ref vec (fx- i 1))))
                   (cur  (ontology-ast-node-label (vector-ref vec i)))
                   (nxt  (ontology-ast-node-label (vector-ref vec (fx+ i 1)))))
               (if (or (and (string-ci=? prev left-label) (string-ci=? nxt right-label))
                       (and (string-ci=? prev right-label) (string-ci=? nxt left-label)))
-                cur
-                (lp (fx+ i 1))))))))))
+                cur (lp (fx+ i 1))))))))))
 
-;;; Complete-AST Closed-World Container Premise Check (`Theorem 164c`, owned by `agentic-ai-lab`).
 (def (ontology-ast-verify-closed-world-children
        (proj : ontology-ast-projection) (container-id : :string) (target-label : :string)) => :symbol
-  (let* ((nht  (ontology-ast-projection-node-by-id proj))
-         (cont (hash-ref nht container-id #f)))
-    (if (or (not (ontology-ast-node? cont))
-            (not (ontology-ast-projection-lossless-verified? proj)))
+  (let* ((nht (ontology-ast-projection-node-by-id proj)) (cont (hash-ref nht container-id #f)))
+    (if (or (not (ontology-ast-node? cont)) (not (ontology-ast-projection-lossless-verified? proj)))
       'insufficient-scope
       (let lp ((cids (ontology-ast-node-child-ids cont)))
-        (cond
-          ((null? cids) 'premise-refuted)
-          ((let ((ch (hash-ref nht (car cids) #f)))
-             (and (ontology-ast-node? ch)
-                  (string-ci=? (ontology-ast-node-label ch) target-label)))
-           'supported)
-          (else (lp (cdr cids))))))))
+        (cond ((null? cids) 'premise-refuted)
+              ((let ((ch (hash-ref nht (car cids) #f)))
+                 (and (ontology-ast-node? ch) (string-ci=? (ontology-ast-node-label ch) target-label)))
+               'supported)
+              (else (lp (cdr cids))))))))
