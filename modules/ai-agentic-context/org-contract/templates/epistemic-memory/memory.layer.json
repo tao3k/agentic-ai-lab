@@ -1,0 +1,49 @@
+{
+  "entry": "epistemic-memory/entry",
+  "layers": {
+    "base-context/contract": {
+      "role": "policy",
+      "source_path": "base-context/base-context-contract.org"
+    },
+    "base-context/root": {
+      "role": "document",
+      "source_path": "base-context/base-context.org",
+      "extends": ["base-context/contract"]
+    },
+    "epistemic-memory/contract": {
+      "role": "policy",
+      "source_path": "epistemic-memory/memory-contract.org",
+      "extends": ["base-context/contract"]
+    },
+    "epistemic-memory/temporal": {
+      "role": "document",
+      "source_path": "epistemic-memory/memory-temporal.org",
+      "extends": ["base-context/root", "epistemic-memory/contract"]
+    },
+    "epistemic-memory/ontology": {
+      "role": "document",
+      "source_path": "epistemic-memory/memory-ontology.org",
+      "extends": ["base-context/root", "epistemic-memory/contract"]
+    },
+    "epistemic-memory/relations": {
+      "role": "document",
+      "source_path": "epistemic-memory/memory-relations.org",
+      "extends": ["base-context/root", "epistemic-memory/contract"]
+    },
+    "epistemic-memory/evolution": {
+      "role": "document",
+      "source_path": "epistemic-memory/memory-evolution.org",
+      "extends": ["base-context/root", "epistemic-memory/contract"]
+    },
+    "epistemic-memory/entry": {
+      "role": "document",
+      "source_path": "epistemic-memory/memory-template.org",
+      "extends": [
+        "epistemic-memory/temporal",
+        "epistemic-memory/ontology",
+        "epistemic-memory/relations",
+        "epistemic-memory/evolution"
+      ]
+    }
+  }
+}

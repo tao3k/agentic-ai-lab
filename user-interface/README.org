@@ -1,50 +1,45 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: index
+:STATUS: active
+:END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
-#
 # SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+TITLE: User Module, Profile and Scenario Library
+#+LANGUAGE: en
 
-* User Interface Contribution Library
+The root [[file:../init.ss][init.ss]] selects these sources through =yuanxu!=.
+Profiles and Scenarios are ordinary Yuanxu modules whose =config.ss= decodes L1
+JSON layers through Yuanxu's built-in =config= =role-prelude= (=json-proto= +
+=.def=). See [[file:CONTRACT.org][the source-role contract]].
 
-This directory models the downstream surface that users and agents read before writing POO Flow configuration. Stable policy objects live in =profiles/=, and reusable workflow compositions live in =scenarios/<name>/scenario.ss=.
+* Profiles
 
-* Reusable Profiles
+- [[file:profiles/sandbox/interface.ss][Sandbox]]: L1 JSON agent sandbox profile catalog (=sandbox.json=).
+- [[file:profiles/document/interface.ss][Document]]: multi-repo Org Document Contract governance (=document.json=).
+- [[file:profiles/module-readme/interface.ss][Module README]]: Real-Case NixOS-style Org-Contract module README projector (=module-readme.json=).
+- [[file:profiles/module-architecture/interface.ss][Module Architecture]]: Real-Case pure Scheme AST + Orgize Gate 2 architecture auditor (=module-architecture.json=).
+- [[file:profiles/repo-contracts/interface.ss][Repo Contracts]]: Real-Case pure Scheme license/REUSE, version/ABI, namespace/proof-pin, and Scheme/Org modularity contracts (=repo-contracts.json=).
+- [[file:profiles/langchain/interface.ss][LangChain]]: linear memory, prompt, model and parser policies (=langchain.json=).
+- [[file:profiles/langgraph/interface.ss][LangGraph]]: typed state, routing, bounded loops and explicit handoff (=langgraph.json=).
+- [[file:profiles/crewai/interface.ss][CrewAI]]: agent/task/crew/flow relationships and guardrails (=crewai.json=).
+- [[file:profiles/tool-calling/interface.ss][Tool calling]]: permission, arguments, cooldown and receipt boundaries (=tool-calling.json=).
 
-- =profiles/langchain.ss=: linear chain profile slots for memory, prompt, model, parser, and no-tool policy.
-- =profiles/langgraph.ss=: guarded graph profile slots for session, state, router, agent/tool nodes, bounded loop, and runtime handoff.
-- =profiles/crewai.ss=: CrewAI-style profile slots for agents, tasks, crews, processes, flow state/router/persist, guardrails, human input, observability, and runtime handoff.
-- =profiles/tool-calling.ss=: framework-neutral tool calling profile slots for tool request, schema, permission, sandbox scope, cooldown, runtime binding, receipts, and observability.
+Each Profile has =types.ss=, L1 JSON data decoded in =config.ss=, POO prototypes
+in =objects.ss=, and one thin declarative =interface.ss=.
 
-* Reusable Scenarios
+* Scenarios and ordinary configuration
 
-- =scenarios/langchain/scenario.ss=: LangChain-style composition.
-- =scenarios/langgraph/scenario.ss=: LangGraph-style guarded state graph composition.
-- =scenarios/crewai/scenario.ss=: CrewAI-style crew/flow composition that reuses profile slots instead of cloning CrewAI's Python runtime surface.
-- =scenarios/tool-calling-agent-loop/scenario.ss=: framework-neutral tool calling control-plane composition for agent loop/tool/state runtime handoff.
+- [[file:scenarios/control-plane/interface.ss][Control Plane]], [[file:scenarios/langchain/interface.ss][LangChain]], [[file:scenarios/langgraph/interface.ss][LangGraph]], [[file:scenarios/crewai/interface.ss][CrewAI]], [[file:scenarios/tool-calling-agent-loop/interface.ss][Tool-Calling Agent Loop]]: native Yuanxu scenario modules (=scenario.json= validated by =ScenarioSpecContract= via =json-proto=).
+- [[file:scenarios/developer/interface.ss][Developer]] and [[file:custom/my-module/interface.ss][Custom Module]]: developer configuration and declaration-case fixtures.
+- [[file:config.ss][Control-plane root composition]]: pure POO composition over =tao3k/agentic-ai-lab.init.exports=.
 
-* Rule
+* Reproduce
 
-Object-level Case extension uses native =gerbil-poo= noun slots:
-
-#+begin_src scheme
-(.def OntologyCase
-  (events ? (.o)))
-
-(.def (PrescriptionCase @ OntologyCase)
-  (events =>.+
-    (.o prescription: PrescriptionEvent)))
-
-(.def (ReviewedPrescriptionCase @ PrescriptionCase)
-  (events =>.+
-    (.o prescription: ReviewedPrescriptionEvent
-        review: ClinicalReviewEvent)))
-#+end_src
-
-The root config only composes prepared Profiles and Standards:
-
-#+begin_src scheme
-(user-composition my-composition
-  (compose profiles
-    (use-module crewai production)))
-#+end_src
-
-Do not add a parallel JSON/alist language, action evaluator, stage grammar, or
-framework-specific DSL for these scenarios.
+- =just test-file t/yanxu/Profiles/document/profile-module-test.ss=
+- =just test-file t/yanxu/Profiles/module-readme/profile-module-test.ss=
+- =just test-file t/yanxu/Profiles/module-architecture/profile-module-test.ss=
+- =just test-file t/yanxu/Profiles/repo-contracts/profile-module-test.ss=
+- =just test-file t/yanxu/Profiles/sandbox/profile-module-test.ss=
+- =just test-file t/yanxu/scenarios/control-plane/scenario-test.ss=
+- =just org-context-audit-docs=

@@ -1,0 +1,25 @@
+:PROPERTIES:
+:ID: epistemic-memory-template-root
+:CONTRACT_ID: context.epistemic.memory.v1
+:CONTRACT_REVISION: 1
+:EMUU_VERIFY_TRACK: measure-conserving-splice
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Epistemic Memory Composed Multi-File Entry Layer
+#+language: en
+#+EMUU_VERIFY_TRACK: measure-conserving-splice
+#+TODO: ACTIVE HYPOTHESIS SCHEDULED_FACT | SUPERSEDED RETRACTED UNCERTAIN
+#+TAGS: { @sediment(s) @working(w) @tombstone(t) } causal(c) verbatim(v) gotcha(g)
+#+COLUMNS: %ITEM %TODO %PRIORITY %TAGS %SCHEDULED %DEADLINE %CLOSED
+
+* ACTIVE [#B] Composed Epistemic Memory Entry                        :@working:
+:PROPERTIES:
+:ID: epistemic_memory_entry
+:EMUU_STRATUM: 1
+:C4_RANK: 40
+:END:
+Entry leaf of the multi-file POO `OrgContextLayer.` diamond DAG composing:
+- Base Context (`base-context/base-context.org` + `base-context-contract.org`) -> shared Stratum-0 `EMUU-KV` Anchor;
+- Epistemic Memory Extension (`memory-contract.org` + `memory-temporal.org` + `memory-ontology.org` + `memory-relations.org` + `memory-evolution.org`) -> independent Stratum-1 slabs including `OrgTable` relational views and the native `#+BEGIN_SRC scheme :dialect gerbil :dsl ascent` Semilattice + Dusa Finite-Choice + Why-Not Ontology;
+- Runtime Model Child Layers -> arbitrary model-authored Org templates, `OrgTable` `:var` tables, `#+BEGIN_SRC scheme :dialect gerbil :dsl ascent` ontologies, `* TODO / * DONE ... :unfold:` subtrees, GQL relations, and child `:org-contract` policies.

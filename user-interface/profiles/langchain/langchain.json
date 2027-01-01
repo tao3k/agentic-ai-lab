@@ -1,0 +1,32 @@
+{
+  "memory": {
+    "identity": "memory",
+    "name": "langchain-stateless-memory",
+    "contract": "no-cross-turn-state",
+    "policy": "memory-is-optional"
+  },
+  "prompt": {
+    "identity": "prompt",
+    "name": "langchain-prompt-template",
+    "contract": "input-to-prompt",
+    "policy": "prompt-before-model"
+  },
+  "model": {
+    "identity": "model",
+    "name": "langchain-chat-model",
+    "contract": "single-turn-input-output",
+    "policy": "model-call-is-terminal"
+  },
+  "parser": {
+    "identity": "parser",
+    "name": "langchain-output-parser",
+    "contract": "model-output-to-value",
+    "policy": "parser-after-model"
+  },
+  "no-tool": {
+    "identity": "no-tool",
+    "name": "langchain-no-tool",
+    "contract": "model-only-chain",
+    "policy": "no-tool-call-branch"
+  }
+}

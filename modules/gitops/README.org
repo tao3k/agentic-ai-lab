@@ -1,0 +1,75 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: gitops
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Gitops Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =gitops= | *Tags*: =software-engineering policy= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/gitops=
+- *Scope Contract*: =GitOpsScopeContract= | *Admissions*: none
+- *Boundary*: Working-copy selection policy and worktree/worktrunk refinement rules. Never invokes git subprocesses or mutates repository state.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =NonemptyString= | =Type= | contract | =types.ss= |
+| =PositiveRevision= | =Type= | contract | =types.ss= |
+| =Callable= | =Type= | contract | =types.ss= |
+| =WorkingCopyBinding.path= | =[String]= | required | =types.ss= |
+| =WorkingCopyBinding.branch= | =[(OrFalse String) optional: #t]= | required | =types.ss= |
+| =CreateContract.identity= | =[Symbol]= | required | =types.ss= |
+| =CreateContract.effects-owner= | =[Symbol]= | required | =types.ss= |
+| =CreateContract.revision= | =[PositiveRevision]= | required | =types.ss= |
+| =CreateContract.inputs= | =[Object]= | required | =types.ss= |
+| =CreateContract.predicates= | =[Object]= | required | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =create-contract= | =POO (identity, revision, operations, provider-extension, source, effects-owner, ...)= | prototype |
+| =working-copy-policy= | =POO (select-provider, allowed, preferred, source, anchor, revision)= | prototype |
+| =bind-working-copy-policy= | =(parent source-value anchor-value revision-value)= | function |
+| =select-working-copy= | =(policy availability)= | function |
+| =working-copy-evidence= | =()= | function |
+| =refresh-working-copy-evidence= | =(policy state current)= | function |
+| =admit-working-copy-receipt= | =(policy state receipt current)= | function |
+
+** Opt-in Features
+
+| Feature | Requires | Implied Modules | Contract | Refines |
+|---------+----------+-----------------+----------+---------|
+| =+work= | =-= | =-= | =GitOpsWorkScope= | =EnableGitOpsWork= |
+| =+worktree= | =-= | =-= | =GitOpsWorktreeScope= | =EnableGitOpsWorktree= |
+| =+worktrunk= | =-= | =-= | =GitOpsWorkTrunkScope= | =EnableGitOpsWorkTrunk= |
+
+* Hygienic Macros
+
+None (100% POO + functional surface).
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def gitops (.get tao3k/agentic-ai-lab.init.exports modules modules gitops))
+(.get gitops create-contract) ;; prototype: POO (identity, revision, operations, provider-extension, source, effects-owner, ...)
+(.get gitops working-copy-policy) ;; prototype: POO (select-provider, allowed, preferred, source, anchor, revision)
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/gitops/refinement-test.ss=
+- =just test-file t/yanxu/modules/gitops/working-copy-test.ss=
+- =just check-module-architecture=
+- =just org-context-audit-docs=

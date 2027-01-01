@@ -1,0 +1,18 @@
+{
+  "name": "context-kv-gql-no-rerank",
+  "extends": [
+    "native-gxtest",
+    "dom-bound"
+  ],
+  "spec": "packages/proofs/lean-poo/EpistemicLoop/ContextKvGqlNoRerank.lean",
+  "sources": [
+    "modules/ai-agentic-context/funs-kv-buffer.ss",
+    "modules/query/scheme-graph.ss",
+    "modules/ai-agentic-context/funs-org-elements-gql.ss",
+    "modules/ai-agentic-context/funs-org-graph-ops.ss",
+    "modules/graph-engine/epistemic-turn-observer.ss"
+  ],
+  "implArgs": [
+    "t/yanxu/modules/ai-agentic-context/context-kv-gql-no-rerank-comprehensive-test.ss"
+  ]
+}

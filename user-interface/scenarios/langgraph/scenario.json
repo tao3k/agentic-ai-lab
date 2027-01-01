@@ -1,0 +1,17 @@
+{
+  "name": "langgraph-scenario",
+  "identity": "langgraph-production",
+  "stages": {
+    "production": {
+      "graph": "langgraph-state-graph",
+      "loop": { "fuel": 8, "exit": "terminal-edge" },
+      "proofs": {
+        "declared-branch-targets": true,
+        "typed-state-merge": true,
+        "bounded-loop-progress": true,
+        "explicit-runtime-handoff": true
+      },
+      "handoff": "marlin-control-plane"
+    }
+  }
+}

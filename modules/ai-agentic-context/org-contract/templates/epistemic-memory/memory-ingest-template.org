@@ -1,0 +1,55 @@
+:PROPERTIES:
+:ID: epistemic-memory-ingest-template-root
+:CONTRACT_ID: context.epistemic.memory.ingest.v1
+:CONTRACT_REVISION: 7
+:EMUU_VERIFY_TRACK: measure-conserving-splice
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Epistemic Memory Org-Babel ISO GQL Ingest Template
+#+language: multilingual
+#+EMUU_VERIFY_TRACK: measure-conserving-splice
+#+PROPERTY: header-args:gql :dialect iso-39075 :eval yes :results drawer
+#+TODO: ACTIVE UPDATED HYPOTHESIS | SUPERSEDED RETRACTED UNCERTAIN
+#+TAGS: { @sediment(s) @tombstone(t) } causal(c) verbatim(v)
+
+* Blind Epistemic Org-Babel Evaluation                               :@working:
+:PROPERTIES:
+:ID: epistemic_ingest_anchor
+:EMUU_STRATUM: 0
+:EMUU_PREFIX_LEVEL: 1
+:EMUU_VERIFY_TRACK: measure-conserving-splice
+:TENANT_DOMAIN: epistemic-memory-ingest
+:END:
+Paragraphs under Org headings are pure context prose and NEVER mutate state.
+Inspect ALL numbered turns `1..N` in any language from start to finish without skipping ANY turn (including turns that appear AFTER a verbatim quote). Extract EVERY durable fact, update, causal dependency, conditional cascade rule, explicit verbatim retention request, or deletion/retraction about the user, team, workspace, or ongoing world state. A single turn may require multiple statements.
+Reply ONLY `NONE` for transient general-knowledge Q&A, standalone coding/math/writing exercises, translations, or hypotheticals with zero durable state.
+
+Output Structure (zero prose outside blocks; STOP only after ALL turns `1..N` are emitted):
+1. First emit `#+NAME: mem_eval_delta` + `#+BEGIN_SRC gql ... #+END_SRC` containing ALL single-line ISO/IEC 39075:2024 GQL mutations across ALL turns `1..N` (including turns after any verbatim quote!). Use `:Entity` for single-valued slots, `:MultiFact` for multi-member collections; NEVER combine `{id, value}` and `-[:DEPENDS_ON]->` on one line; NEVER use Cypher `CREATE`/`WITH`/`MERGE`/`RETURN`/comments; NEVER wrap values in markdown backticks.
+2. After `#+END_SRC`, for each explicit verbatim retention request emit a native escape-free `#+NAME: <topic_id>` + `#+BEGIN_QUOTE ... #+END_QUOTE` block containing ONLY the exact inner payload text (preserve internal quotes/newlines/final punctuation verbatim; omit surrounding conversational lead-in and outer framing quotation marks added by the user's request sentence).
+
+#+BEGIN_EXAMPLE
+#+NAME: mem_eval_delta
+#+BEGIN_SRC gql
+INSERT (:Entity {id: '<slot_id>', value: '<bare concrete value>'});
+INSERT (:MultiFact {id: '<collection_slot_id>', value: '<one concrete member item>'});
+INSERT (:Entity {id: '<alias_slot_id>'})-[:ALIASES]->(:Entity {id: '<canonical_known_slot_id>'});
+INSERT (:Entity {id: '<dependent_slot_id>'})-[:DEPENDS_ON]->(:Entity {id: '<upstream_slot_id>'});
+INSERT (:Entity {id: '<upstream_slot_id>'})-[:CASCADES_TO {new_value: '<concrete future value>'}]->(:Entity {id: '<dependent_slot_id>'});
+MATCH (n:Entity {id: '<known_slot_id>'}) SET n.value = '<new active value>';
+MATCH (s:Entity {id: '<known_slot_id>'}) DETACH DELETE s;
+#+END_SRC
+
+#+NAME: <topic_id>
+#+BEGIN_QUOTE
+<exact inner verbatim payload without outer request-sentence quotes or conversational wrapper>
+#+END_QUOTE
+#+END_EXAMPLE
+
+Algebraic Extraction Invariants:
+1. Completeness & Canonical Values: Never skip turns `1..N`. `{id: '<slot_id>'}` is the abstract slot name (consistent across all statements in this batch and matching `KNOWN ENTITIES`); `{value: '<bare concrete value>'}` preserves every concrete modifier, frequency, qualifier, scope, and date verbatim without surrounding verbs or markdown backticks. Double interior single quotes (`''`).
+2. Identity, Supersession & Retraction: Consult `KNOWN ENTITIES` first. Reuse the EXACT canonical `<known_id>` for updates (`MATCH ... SET`), cross-script synonyms (`ALIASES`), and explicit user deletions (`MATCH ... DETACH DELETE`) — never invent `_v1`/`_v2` splits or delete on upgrades, and never re-insert unchanged `KNOWN ENTITIES`.
+3. Dependencies (`DEPENDS_ON`) vs Conditional Cascades (`CASCADES_TO`):
+   - Open dependency (no concrete future value given): assert `<dependent>`'s current value (if new) and emit `INSERT (:Entity {id: '<dependent>'})-[:DEPENDS_ON]->(:Entity {id: '<upstream>'});` using the exact canonical slot IDs (never invent placeholder `new_value` like `'unknown'`/`'uncertain'`).
+   - Conditional rule ("if `<upstream>` changes, `<dependent>` will be `<Z>`"): ALWAYS emit `INSERT (:Entity {id: '<upstream>'})-[:CASCADES_TO {new_value: '<Z>'}]->(:Entity {id: '<dependent>'});` matching BOTH `<upstream>` and `<dependent>` to their exact canonical slot IDs (including 2-hop chains `A -> B -> C`) — NEVER omit this rule, NEVER downgrade it to bare `DEPENDS_ON`, and NEVER pre-apply `SET` before `<upstream>` actually changes.

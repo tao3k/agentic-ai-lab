@@ -18,9 +18,8 @@
 
 ;;; The nested build.ss owns only the declarative package projection and its
 ;;; script entrypoint.  This runtime boundary owns the temporary Cargo stage,
-;;; Gerbil load path, std/make execution, and native program materialization.
-;; : (-> BuildSpec Path Void)
-(def (cedar-conformance-build! build-spec output-dir)
+;;; Gerbil load path, std/make execution, and runtime program materialization.
+(def (cedar-conformance-build! (build-spec : :list) (output-dir : :string))
   (let* ((root (path-normalize
                 (path-expand "../../../../../" +cedar-build-directory+)))
          (stage (path-expand "gerbil" output-dir))

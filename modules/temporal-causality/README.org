@@ -1,0 +1,94 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: temporal-causality
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Temporal Causality Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =temporal-causality= | *Tags*: =temporal causality= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/temporal-causality=
+- *Scope Contract*: =TemporalCausalityScopeContract= | *Admissions*: none
+- *Boundary*: Pure POO + ASCENT bitemporal evidence reasoning, causal event graphs, trajectory assessment, structural impact, calibration, and causal-tier solving.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =AgenticAILabRelationTrajectoryWitness= | =Type= | contract | =types.ss= |
+| =AgenticAILabStructuralImpactReceipt= | =Type= | contract | =types.ss= |
+| =AgenticAILabTemporalObservation= | =Type= | contract | =types.ss= |
+| =AgenticAILabCausalEvent= | =Type= | contract | =types.ss= |
+| =AgenticAILabCausalEventGraph= | =Type= | contract | =types.ss= |
+| =AgenticAILabCausalTrajectoryContract= | =Type= | contract | =types.ss= |
+| =AgenticAILabCausalTrajectoryAssessment= | =Type= | contract | =types.ss= |
+| =AgenticAILabCausalCut= | =Type= | contract | =types.ss= |
+| =AgenticAILabTemporalClassificationReceipt= | =Type= | contract | =types.ss= |
+| =AgenticAILabTemporalClockDomain= | =Type= | contract | =types.ss= |
+| =AgenticAILabTemporalModelObservation= | =Type= | contract | =types.ss= |
+| =AgenticAILabTemporalConstraint= | =Type= | contract | =types.ss= |
+| =AgenticAILabTemporalHypothesis= | =Type= | contract | =types.ss= |
+| =AgenticAILabTemporalModel= | =Type= | contract | =types.ss= |
+| =AgenticAILabTemporalQuery= | =Type= | contract | =types.ss= |
+| =AgenticAILabTemporalModelReceipt= | =Type= | contract | =types.ss= |
+| =TemporalCausalityScopeContract= | =Type= | 'temporal-causality/scope | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =ascent-exchange= | =(graph cut bindings source-name generation clock valid-domain knowledge-domain cut-name start end as-of horizon closed?)= | function |
+| =ascent-event-binding= | =(event-id runtime-id valid-value knowledge-value)= | function |
+| =ascent-exchange-solve= | =(exchange root)= | function |
+| =ascent-exchange-verify= | =(exchange root answer)= | function |
+| =structural-impact-analyze= | =(graph changed-node-ids selected-relations direction inventory-complete?)= | function |
+| =causal-event-graph= | =(subject events)= | function |
+| =causal-trajectory-assess= | =(contract event-graph)= | function |
+| =causal-trajectory-assessment-digest= | ~(assessment) => :string~ | function |
+| =causal-cut= | =(event-graph as-of-position)= | function |
+| =temporal-causal-classify= | =(event-graph cut trigger-event-id horizon)= | function |
+| =temporal-model= | =(identity domains observations hypotheses family-complete?)= | function |
+| =temporal-overlapping-model= | =(identity domains observations hypotheses family-complete?)= | function |
+| =temporal-model-replay= | =(model)= | function |
+| =temporal-model-classify= | =(model query)= | function |
+| =bitemporal-mutation= | =(id subj ax)= | function |
+| =bitemporal-cone-assess= | =(id dependency-subjects s-axes q-axes mutations)= | function |
+| =evidence-calibration-spec= | =(id cid exp-art rec-art exp-prod rec-prod cmd-ok? hw-ok? spec-ok? bt-ok? taint-ok?)= | function |
+| =evidence-calibrate= | =(id spec llm-claimed-pass? raw-score)= | function |
+| =evidence-rank-candidates= | =(entries)= | function |
+| =solve-causal-tiers= | =(id policy-authorized? taint-clean? dirty? verified-provenance? query-match? producer-match? kv-prefix-clean?)= | function |
+
+* Hygienic Macros
+
+None (100% POO + functional surface).
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def temporal-causality (.get tao3k/agentic-ai-lab.init.exports modules modules temporal-causality))
+(.get temporal-causality ascent-exchange) ;; function: (graph cut bindings source-name generation clock valid-domain knowledge-domain cut-name start end as-of horizon closed?)
+(.get temporal-causality ascent-event-binding) ;; function: (event-id runtime-id valid-value knowledge-value)
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/temporal-causality/core-test.ss=
+- =just test-file t/yanxu/modules/temporal-causality/temporal-applicability-test.ss=
+- =just test-file t/yanxu/modules/temporal-causality/temporal-bitemporal-calibration-test.ss=
+- =just test-file t/yanxu/modules/temporal-causality/temporal-candidate-exchange-test.ss=
+- =just test-file t/yanxu/modules/temporal-causality/temporal-conclusions-test.ss=
+- =just test-file t/yanxu/modules/temporal-causality/temporal-evaluator-test.ss=
+- =just test-file t/yanxu/modules/temporal-causality/temporal-evidence-test.ss=
+- =just test-file t/yanxu/modules/temporal-causality/temporal-impact-test.ss=
+- _(+9 additional owner suites under =t/yanxu/modules/temporal-causality/=)_
+- =just check-module-architecture=
+- =just org-context-audit-docs=

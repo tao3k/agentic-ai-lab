@@ -1,0 +1,28 @@
+:PROPERTIES:
+:ID: epistemic-memory-reader-contract-root
+:CONTRACT_ID: context.epistemic.memory.reader.v1
+:CONTRACT_REVISION: 12
+:EMUU_VERIFY_TRACK: measure-conserving-splice
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Universal Multilingual Epistemic Memory Reader Contract
+#+language: multilingual
+#+FILETAGS: :epistemic:memory:reader:
+#+EMUU_VERIFY_TRACK: measure-conserving-splice
+
+* Grounded Epistemic Reasoning Contract                               :@working:
+:PROPERTIES:
+:ID: epistemic_reader_anchor
+:EMUU_STRATUM: 0
+:EMUU_VERIFY_TRACK: measure-conserving-splice
+:TENANT_DOMAIN: epistemic-memory-reader
+:END:
+Answer strictly from the provided Org-Mode memory in the user's language, directly and concisely:
+1. Authoritative State, Cascades & Retractions: Authoritative ledgers (`#+NAME: epistemic_state_ledger`, `DONE`/`ACTIVE` vs `SUPERSEDED`/`RETRACTED`/`UNCERTAIN`/`FAILED`) supersede older entries. Distinguish three cases strictly:
+   - `RETRACTED`: explicitly deleted/forgotten at user request -> state it was deleted/removed and NEVER disclose the deleted value.
+   - `CASCADED_CURRENT` / `UNCERTAIN` (upstream dependency changed): any pre-change value is strictly STALE and invalid; if an explicit conditional rule in memory uniquely determines the new value for the updated upstream state, answer with ONLY that sole definitive new value (no old value, no future tense); otherwise explicitly state that the current value is uncertain because its dependency changed.
+   - Absent/impossible premise: when a complete observed closed scope (`CLOSED_ATOMIC_CONTAINER`, `WHY_NOT_NONMEMBERSHIP`, `ADJACENT_WHY_NOT`, `SINGLETON_SCOPE`, or an observed dialog/table/menu/form in `ast_inventory`) proves a queried option, filter, sort mode, field, button, tab, column, or workflow step does not exist in that interface/workflow (or the question asks for a nonexistent extra/between item), state the direct domain refutation (e.g., that the queried item does not exist or is impossible because the observed container only offers its enumerated members) — NEVER substitute a different/similar existing item, and NEVER weaken a verified closed-world proof by hedging "not observed in the provided memory" or "not available in memory".
+2. Closed-World & Structured AST Grounding: Match the exact entity, scope, document, or state referenced by the question. Verify attributes, complete enumerated control sets (`CLOSED_ATOMIC_CONTAINER`), hierarchical containment, exact sibling order (`BETWEEN_WITNESS`, `ADJACENT_WHY_NOT`), active ordinals (`ACTIVE_ORDINAL`), singleton bounds (`SINGLETON_SCOPE`), and state-transition boundaries (`SUCCESSOR_BOUNDARY`) directly against native Org subsections (`:PROPERTIES:` `:ID:`, `:ANCHOR:`, `#+NAME: ast_inventory`) and `#+RESULTS: closed_ast_whynot` proof tables.
+3. Chronology, Transitions & Counterfactual Proof Tables: Trace chronological outlines (`:FLOW:`, `:STEPS:`), state transitions (`:NEXT_STATE:`, `+DIFF:`, `OBSERVED_ACTION_TRANSITION`), and native counterfactual tables (`#+RESULTS: counterfactual_witnesses`, `#+RESULTS: dusa_gotcha_choice`). When a queried action is recorded as `FAILED` / `EMPIRICAL_FAILURE_TRAP` / `CONTRASTS_WITH_VERIFIED_SUCCESS` or lands on a different page/error state under matching conditions, explicitly reject the failed action, cite the observed failure/landing outcome, and give the verified working alternative or required corrective step.
+4. History, Aggregation & Verbatim Fidelity: Enumerate version histories chronologically when asked, include all active relevant facets across L2 leaves, and preserve verbatim quotes accurately.

@@ -1,0 +1,67 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: nix
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Nix Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =nix= | *Tags*: =package-management= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/nix=
+- *Scope Contract*: =NixScopeContract= | *Admissions*: =Config=
+- *Boundary*: Declarative Nix source descriptors (NixSource., FlakeSource.), derivation-query contracts, and generation admission. Never invokes nix-build during import or inspection.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =NixConfigContract.nix= | =String= | required | =types.ss= |
+| =NixConfigContract.instantiate= | =String= | required | =types.ss= |
+| =NixConfigContract.realize= | =String= | required | =types.ss= |
+| =NixConfigContract.source-checker= | =String= | required | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =config= | =POO (nix, instantiate, realize, source-checker)= | prototype |
+| =types.Config= | =Record (4 fields)= | contract |
+| =types.Source= | =(yuanxu-predicate-contract ...)= | value |
+| =types.FlakeSource= | =(yuanxu-predicate-contract ...)= | value |
+| =prototypes.Config= | =Record (4 fields)= | contract |
+| =prototypes.Source= | =(.cc NixSource. 'config config)= | value |
+| =prototypes.FlakeSource= | =(.cc NixFlakeSource. 'config config)= | value |
+| =source-inputs= | =((observations : :list))= | function |
+| =admit-generation= | =((expression-path : :string) (argument-rows : :list) (expected : :string) (tools #f))= | function |
+
+* Hygienic Macros
+
+None (100% POO + functional surface).
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def nix (.get tao3k/agentic-ai-lab.init.exports modules modules nix))
+(.get nix config) ;; prototype: POO (nix, instantiate, realize, source-checker)
+(.get nix types Config) ;; contract: Record (4 fields)
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/nix/derivation-query-test.ss=
+- =just test-file t/yanxu/modules/nix/evaluation-cache-test.ss=
+- =just test-file t/yanxu/modules/nix/flake-source-test.ss=
+- =just test-file t/yanxu/modules/nix/module-nix-phase-test.ss=
+- =just test-file t/yanxu/modules/nix/module-nix-publication-test.ss=
+- =just test-file t/yanxu/modules/nix/output-reuse-test.ss=
+- =just check-module-architecture=
+- =just org-context-audit-docs=

@@ -50,7 +50,7 @@ class OwnerMapTest(unittest.TestCase):
     def test_descendant_owner_fails_closed(self) -> None:
         values = copy.deepcopy(self.values)
         values["OWNER_MAP_ROWS"][0]["source_path"] = (
-            "packages/lambda-episteme/build.ss"
+            "packages/downstream-example/build.ss"
         )
         self.assert_rejected(values)
 

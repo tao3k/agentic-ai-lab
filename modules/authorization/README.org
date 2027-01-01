@@ -1,0 +1,56 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: authorization
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Authorization Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =authorization= | *Tags*: =authorization policy= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/authorization=
+- *Scope Contract*: =AuthorizationScope= | *Admissions*: none
+- *Boundary*: Authorization provider/capability POO contracts and Cedar authority snapshot constructors. Pure library; policy enforcement executes at the external Cedar host boundary.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =AuthorizationScope= | =Type= | 'authorization/scope | =types.ss= |
+| =AgenticAILabAuthorizationProvider= | =Type= | contract | =types.ss= |
+| =AgenticAILabAuthorizationCapability= | =Type= | contract | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =provider?= | ~(value) => :boolean~ | predicate |
+| =capability?= | ~(value) => :boolean~ | predicate |
+| =cedar.policy= | =(identity-value source-value)= | function |
+| =cedar.authority-snapshot= | =(context-value proof-value policy-values schema-value entities-value capability-values)= | function |
+
+* Hygienic Macros
+
+None (100% POO + functional surface).
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def authorization (.get tao3k/agentic-ai-lab.init.exports modules modules authorization))
+(.get authorization provider?) ;; predicate: (value) => :boolean
+(.get authorization capability?) ;; predicate: (value) => :boolean
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/authorization/module-test.ss=
+- =just check-module-architecture=
+- =just org-context-audit-docs=

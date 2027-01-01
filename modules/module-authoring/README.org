@@ -1,0 +1,62 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: module-readme
+:STATUS: active
+:MODULE_IDENTITY: module-authoring
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Module Authoring Module Reference
+#+LANGUAGE: en
+
+* Module Identity and Boundary
+
+- *Identity*: =module-authoring= | *Tags*: =module-system authoring= | *Features*: none
+- *Mount*: [[file:../../init.ss][init.ss]] -> =modules/module-authoring=
+- *Scope Contract*: =ModuleAuthoringScope= | *Admissions*: none
+- *Boundary*: Product module authoring policy, user-root config source-role restrictions (UserConfigSourceRole.), module-closure inspection, and validation receipts.
+
+* Options and Types
+
+| Option / Contract | Type | Default / Constraint | Source |
+|-------------------+------+----------------------+--------|
+| =ModuleAuthoringScope= | =Type= | 'module-authoring/scope | =types.ss= |
+
+* Public POO Interface and Functions
+
+| POO Slot | Signature (Params -> Return) | Kind |
+|----------+------------------------------+------|
+| =modules= | =(interface module-config)= | function |
+| =closure= | =((modules : :list))= | function |
+| =names= | ~((modules : :list)) => :list~ | function |
+| =option-schemas= | ~((module :~ object?)) => :list~ | function |
+| =validation-receipts= | ~((module :~ object?)) => :list~ | function |
+
+* Hygienic Macros
+
+| Macro | Syntax Form | Expands To | Source |
+|-------+-------------+------------+--------|
+| =defpoo-module-config-prototype= | =(defpoo-module-config-prototype binding (slots ((slot-key slot-value) .....= | =(def binding (object<-alist (list (cons 'slot-key slot-value) ...)))= | =module-config-syntax.ss= |
+| =defpoo-module-config-kind-predicate= | =(defpoo-module-config-kind-predicate predicate kind-expr)= | ~(def (predicate value) => :boolean (if (and (object? value) (.slot? valu...~ | =module-config-syntax.ss= |
+| =defpoo-module-config-converter= | =(defpoo-module-config-converter converter (prototype argument ...) (cons...= | =(def (converter prototype argument ...) (constructor-expr (defpoo-module...= | =module-config-syntax.ss= |
+| =defagentic-ai-lab-module= | =(defagentic-ai-lab-module binding interface (id module-id) (imports impo...= | =(def binding (agenticAiLabModules interface (.o id: module-id imports: (...= | =module-descriptor.ss= |
+| =agentic-ai-lab-module= | =(agentic-ai-lab-module module-name (imports import ...) (tasks task-desc...= | =(make-agentic-ai-lab-module-descriptor 'module-name '(import ...) (make-...= | =module-descriptor.ss= |
+
+* Downstream Usage
+
+#+begin_src scheme
+(import (only-in :clan/poo/object .get)
+        (only-in :tao3k/agentic-ai-lab/init tao3k/agentic-ai-lab.init.exports))
+
+(def module-authoring (.get tao3k/agentic-ai-lab.init.exports modules modules module-authoring))
+(.get module-authoring modules) ;; function: (interface module-config)
+(.get module-authoring closure) ;; function: ((modules : :list))
+#+end_src
+
+* Verification
+
+- =just test-file t/yanxu/modules/module-authoring/module-test.ss=
+- =just test-file t/yanxu/modules/module-authoring/poo-facades-test.ss=
+- =just check-module-architecture=
+- =just org-context-audit-docs=

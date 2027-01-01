@@ -1,0 +1,822 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: reference
+:STATUS: active
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: Funflow CI/CD User Authoring — Complete Upstream Defaults and Migration
+#+LANGUAGE: en
+
+Parent document: [[file:164-funflow-cicd-user-authoring-design.org][164-funflow-cicd-user-authoring-design.org]].
+
+* Complete upstream Gerbil CI/CD defaults and downstream migration
+
+This section designs the upstream objects themselves, not just the downstream
+surface. The source of truth for the migration is the complete existing
+[[file:../../../user-interface/custom/my-module/cases/funflow-cicd.ss][Funflow CI/CD declaration]]. Every explicit Check/Pipeline assignment is preserved
+below. The existing source is not changed by this document. The package command
+really is the same unit-test command as test in that source; preserving it is
+not a claim that it performs packaging. A real packaging command is an explicit
+user refinement below, not a silent correction to the historical default.
+
+** Prototype defaults, owned by Funflow
+
+The actual runtime prototypes in [[file:../../../modules/funflow/config-prototypes.ss][config-prototypes.ss]] already supply these
+complete baseline slots. This table is the design's inherited foundation; it is
+not another user-facing component declaration list.
+
+| Prototype | Slot | Existing default |
+|-----------+------+------------------|
+| Check | kind | yuanxu.funflow.check.prototype |
+| Check | check-name, profile-ref, durable-task-id | #f |
+| Check | command-vector, input-bindings, config-sources | '() |
+| Check | artifact-outputs, cache-intents, secret-requirements | '() |
+| Check | result-protocol, dependency-refs, compensation-refs | '() |
+| Check | runtime-mode | 'manifest-handoff |
+| Check | action-class | 'idempotent |
+| Check | artifact-retention | 'workflow-retained |
+| Check | observability, report | #f |
+| Check | observes, guards, metadata | '() |
+| Check | runtime-executed | #f |
+| Pipeline | kind | yuanxu.funflow.pipeline.prototype |
+| Pipeline | pipeline-name | #f |
+| Pipeline | checks, metadata | '() |
+| Pipeline | runtime-executed | #f |
+
+** Complete upstream Profile object (future source-owner presentation)
+
+Upstream Profile authors and downstream Scenario authors use the same bounded
+Module scope. Neither author imports config-prototypes.ss or expects an
+unqualified funflow-check binding. The prototype lookup is explicitly
+(.get ff prototypes check), from the admitted funflow source, and the Pipeline
+prototype comes from the same scope. The low-level runtime prototype declarations
+remain in the existing Funflow bootstrap owner; that owner alone uses ordinary
+Gerbil imports to implement the module system's foundation.
+
+The bounded body is ordinary Scheme and may return a newly authored Profile,
+not only a configured Module. Source binding/prototype capability admission is
+common to both routes; result admission follows the authoring context. This
+upstream result must satisfy its published Profile Contract, while a downstream
+funflow placement must satisfy its configured Module Contract. Do not force a
+Profile to inherit a Module prototype merely to pass a generic scope-result
+check. The alias and source evidence are lexical dependencies, not proof that
+all returned objects have Module identity. This result-aware admission is part
+of the new adapter, not today's Bundle behavior.
+
+The compound-body grammar is now implemented for an already bound runtime
+Funflow scope. Capability-aware source resolution and actual Funflow publication
+remain proposed. The complete object below replaces the earlier direct-constructor
+Profile recipe; it is not yet a complete Loader integration. Check/Pipeline runtime
+prototypes and attributes already exist. The primitive .o/.get/def language
+bindings are supplied by the authoring environment; this surface does not require
+handwritten imports of Funflow implementation identifiers.
+
+#+begin_src scheme
+(def GerbilSchemeCIProfile
+  (use-module Funflow as ff
+    (.o (:: @ [])
+      build:
+      (.o (:: @ (.get ff prototypes check))
+        check-name: 'build
+        profile-ref: 'ci/build
+        command-vector: '("gerbil" "build")
+        artifact-outputs: '(build-log)
+        cache-intents: '(gerbil-build-cache)
+        result-protocol: '(read :lines)
+        runtime-mode: 'manifest-handoff
+        durable-task-id: 'task/build
+        action-class: 'idempotent
+        artifact-retention: 'project-retained)
+
+      test:
+      (.o (:: @ (.get ff prototypes check))
+        check-name: 'test
+        profile-ref: 'ci/check
+        command-vector: '("gerbil" "env" "./unit-tests.ss")
+        artifact-outputs: '(test-receipt)
+        result-protocol: '(read :lines)
+        runtime-mode: 'manifest-handoff
+        dependency-refs: '(build)
+        durable-task-id: 'task/test
+        action-class: 'idempotent)
+
+      package:
+      (.o (:: @ (.get ff prototypes check))
+        check-name: 'package
+        profile-ref: 'ci/check
+        command-vector: '("gerbil" "env" "./unit-tests.ss")
+        artifact-outputs: '(dependency-graph-receipt)
+        result-protocol: '(read :lines)
+        runtime-mode: 'manifest-handoff
+        dependency-refs: '(test)
+        durable-task-id: 'task/package
+        action-class: 'compensatable
+        compensation-refs: '(cleanup/package-artifacts)
+        artifact-retention: 'release-retained)
+
+      pipeline:
+      (.o (:: @ (.get ff prototypes pipeline))
+        pipeline-name: 'default
+        checks: (list build test package)
+        metadata: '((scenario . funflow-cicd)
+                    (authoring-style . gerbil-poo))))))
+#+end_src
+
+*** Core rule: preserve runtime outer-slot lexical binding
+
+POO's runtime outer-slot lexical binding is a required authoring rule, not a new
+module-system feature. build/test/package above are slot identifiers introduced
+by the enclosing .o. In the nested Pipeline body they continue to read
+the effective enclosing Profile. They are not copies of already-forced parent
+Check values, fields of the inner Pipeline, or unbound symbols to be injected
+by use-module. Therefore checks can directly be (list build test package).
+
+Do not replace those slot identifiers with a fixed parent list, eager def-slots
+extraction, a global prototype reference, or an ad hoc lambda (self super) hook.
+No manual let-bound Profile and repeated .get chain is needed for this ordinary
+lexical relationship. Where a nested object deliberately declares a same-named
+slot, runtime lexical shadowing applies; an unrelated helper must not rewrite
+identifier scope or capture a same-spelled binding. Moving this code into a
+helper/macro requires preserving syntax bindings or passing the effective
+receiver explicitly; mere textual substitution is not equivalent.
+
+The pinned object.ss uses %with-shared-slot-bindings and syntax parameters to
+retain receiver-aware lexical slot access, including nested objects. Its runtime
+test "nested object methods retain the outer lexical slot scope" covers outer
+capture and inner shadowing. The executed 32-assertion lexical-slot probe below
+also verifies parent-first caching, child refinement and sibling isolation for
+this Pipeline use. The direct lexical form is canonical; the earlier explicit
+receiver form remains a preserved comparison/control, not a mandatory wrapper.
+Reading pipeline-name does not require forcing checks; demanding checks reads
+all three selected effective Check slots. No parent mutation/backpatching occurs.
+
+** Future Loader publication and upstream Contract responsibilities
+
+The module itself is now explicitly defined below. There is no undefined
+FunflowModule. parent supplying hidden behavior. The complete Gerbil scope has
+two focused owner declarations and runtime computed export slots. The module
+bootstrap publishes this structure without evaluating the Gerbil Profile.
+These paths are source-relative owner facts, not absolute imports or a new
+public module-role selector.
+
+#+begin_src scheme
+(.def FunflowOwners
+  prototypes:
+  (.o (:: @ PrototypePublication.)
+      role: 'objects
+      relative-path: "config-prototypes.ss"
+      exports: '(funflow-check funflow-pipeline))
+
+  gerbil-scheme:
+  (.o (:: @ ProfilePublication.)
+      role: 'config
+      relative-path: "profiles/gerbil-scheme.ss"
+      exports: '(GerbilSchemeCIProfile)))
+
+(.def (FunflowModule. @ [])
+  source: #f
+  owners: FunflowOwners
+
+  prototypes:
+  (.o check:
+      (module-owner-export source (.get owners prototypes) 'funflow-check)
+      pipeline:
+      (module-owner-export source (.get owners prototypes) 'funflow-pipeline))
+
+  profiles:
+  (.o gerbil-scheme:
+      (module-owner-export
+        source (.get owners gerbil-scheme) 'GerbilSchemeCIProfile))
+
+  contracts:
+  (.o gerbil-scheme:
+      (funflow-profile-contract
+        (.get prototypes check)
+        (.get prototypes pipeline)
+        (.get profiles gerbil-scheme))))
+
+;; Internal binding design, not a public constructor requirement.
+(def (funflow-scope admitted-source)
+  (.o (:: @ FunflowModule.)
+    source: admitted-source))
+#+end_src
+
+The existing config-prototypes.ss is the runtime Check/Pipeline owner; the new
+profiles/gerbil-scheme.ss would contain the complete scoped Profile definition
+above. role objects/config states existing ownership roles; it does not rename
+these focused files into mandatory objects.ss/config.ss shell entrypoints or
+introduce a public profiles role. Source-to-owner resolution needs an admitted
+bridge compatible with the existing shell/authoring rules.
+
+The old FunflowCICDDefaults wrapper that directly referenced an already-bound
+GerbilSchemeCIProfile is superseded: publication is now the lazy
+profiles.gerbil-scheme getter on the fully defined FunflowModule. Runtime catalog
+extension can still refine profiles with =>.+; no second registry is introduced.
+The source descriptor binds funflow to this lightweight scope construction
+protocol and its inert owner metadata, not to a module that eagerly imports
+profiles/gerbil-scheme.ss. FunflowModule.'s own declaration dependencies must
+contain only bootstrap/language facilities and its owner declarations.
+
+source is an abstract required slot, not a writable string proving origin.
+funflow-scope must receive a validated source handle from the binding adapter.
+Admission rechecks that handle and the expected Module/source relationship;
+copying a same-shaped object or overriding owners to a different source cannot
+manufacture provenance. ff is local naming, not source authentication. The
+runtime source field and owners are configuration values; authority remains with
+the actual admitted source owner and its publication policy.
+
+The source/owner export crossing and Contract factory are expanded as concrete
+runtime declarations in [[file:164-funflow-contract-and-dispatch-design.org][the Contract and Generic method-bundle design]]. Its publication
+prototypes are defined before FunflowOwners; its functions accept runtime values
+rather than import the complete Profile during bootstrap. Prototype-specializer
+declarations, Generic protocol clauses and deferred method-bundle declarations
+are now implemented in Core's working tree. The actual source/Loader adapters
+still require implementation. Upstream authoring uses .defgeneric/.defmethod and a private defrules frame; low-level specializer
+lists/lambdas are retained only as expansion references, not the normal recipe. source/owners/prototypes/profiles in the nested views are runtime enclosing Module slot identifiers, just as build/test/package
+are enclosing Profile slot identifiers in Pipeline.
+
+contracts.gerbil-scheme is demanded only for selected Profile admission, after
+that Profile value exists. It constructs a descriptor against the actual
+admitted Check/Pipeline/Profile ancestry; it is not a parent of those values.
+The upstream Profile body reads prototypes only and never contracts/profiles,
+so Contract construction does not participate in Profile initialization reentry.
+Creating the scope does not force this contract getter or admit every Profile.
+
+** Exact module-owner-export boundary and Loader integration
+
+module-owner-export is a proposed internal function, not an existing Core API:
+
+#+begin_src scheme
+;; Contract illustration only; no function implementation is supplied here.
+;; (module-owner-export admitted-source owner export-name)
+;;   -> admitted runtime export value, or typed load/admission failure
+#+end_src
+
+| Stage | Required behavior and existing boundary |
+|-------+-----------------------------------------|
+| validate request | verify handle/source revision/currentness, publication membership, supported role, export allowlist and ownership; strings/alias labels alone are insufficient |
+| locate focused owner | resolve relative-path inside the admitted source root, reject traversal/escape and wrong-source substitutions; retain the owning Module identity alongside the focused owner reference |
+| construct demand | use existing source-ref and make-lazy-load-plan data; retain a precise owner demand rather than replace it with the coarse import-all interface |
+| guard reentry | record canonical source/revision + owner/capability and current demand path before entering resolution/evaluation; reject a repeated active dependency with its path |
+| force when needed | delegate to existing force-lazy-load-plan / load-source-receipt backend ordering; absent backend or failed owner remains a typed failure |
+| obtain export | through a product-owned descriptor/activation bridge, obtain the named runtime value and validate export shape/ancestry/provenance; a Core load receipt alone does not evaluate a Gerbil file or retrieve its export |
+| complete | preserve actual load/source evidence, return the admitted value, and release active state on success/failure/cancellation according to owner lifecycle rules |
+
+The precise source-ref mapping and descriptor/activation bridge are new
+adaptation; the current static backend only returns already-built descriptors.
+Do not claim it is already a per-file evaluator or bypass public role validation
+to load arbitrary internal paths. The existing product activation boundary must
+be extended/reused under source policy rather than introducing another evaluator,
+Loader, registry or cache. Low-level bootstrap imports remain implementation
+bindings, not an authoring task for Profile/Scenario users.
+
+Core source-ref equality currently uses kind plus value, not version metadata.
+Scope reuse/cycle admission must therefore carry and validate the actual admitted
+revision/owner context; merely putting a version in metadata does not change
+existing equality. Repeated force is not automatic once-only initialization.
+Reuse, concurrent requests, failures and currentness must be integrated with
+existing owners and produce distinct loading/admission evidence as appropriate.
+
+The two prototype exports share one physical owner today. Demanding check can
+load the runtime declarations for both check and pipeline in that owner. It must
+not load Gerbil/Rust Profiles or runtime implementations. Further splitting this
+owner is an optional measured optimization, not an existing per-export loading
+guarantee. Constructing prototypes/profiles view objects does not read their
+export getters; mandatory selected admission may demand the required getters.
+
+When evaluating the Gerbil Profile owner, its use-module funflow as ff is resolved
+against that owner's admitted source context. It must not select a same-named
+Module from a newly shadowing global load path. It creates/obtains the same
+source's lightweight scope protocol, without demanding its Profile catalog.
+Source identity can be reused while lexical occurrence identities remain distinct;
+this is not a promise of one global mutable Module singleton.
+
+| Upstream responsibility | Required design / admission |
+|-------------------------+-----------------------------|
+| Module scope | real admitted source/revision, compatible Funflow base and prototype exports; no source identity inferred from alias ff |
+| profiles.gerbil-scheme | runtime reusable Profile with named build/test/package and pipeline; applicable domain Contract associated by the publication owner |
+| build/test/package | runtime Check classification, required business fields and existing attribute admission; unchanged baseline slots inherited from funflow-check |
+| pipeline | runtime Pipeline classification; checks is the ordered list of the effective selected Check objects, metadata retains the original pair values |
+| dependencies | build -> test -> package dependency closure, unique selected qualified identities, no missing or cyclic local references |
+| profile-ref | resolve ci/build and ci/check through admitted Scenario/Profile bindings; these are original binding references, not a claim of literal catalog paths |
+| compensation | cleanup/package-artifacts must resolve to an admitted supported compensation owner before runnable admission; naming it alone does not supply that implementation |
+| durable-task-id | preserve the original configured task keys; qualify occurrences for composition, and keep runtime Session/attempt identity separate |
+| Scenario selection | upstream CICDScenario selects this Profile and its pipeline; catalog availability alone is not execution selection |
+
+These are concrete responsibilities for the proposed Profile/publication and
+Scenario adapters. They are not already guaranteed by runtime ancestry or the
+current generic composition Contract. This document does not invent a successful
+cleanup implementation, missing profile binding or runtime receipt to make the
+example pass. Unresolved required references reject runnable admission.
+
+** Loader audit: existing boundaries and the missing scope adapter
+
+This audit is source inspection, not a new runtime receipt or a successful
+execution of the scoped syntax.
+
+| Existing owner | Verified behavior | Boundary still missing |
+|----------------+-------------------+------------------------|
+| [[file:../loader/objects.ss][Core Loader objects]] | make-lazy-load-plan retains source/backends without invoking handlers; force delegates to ordered receipt loading and returns a new plan | no prototype/Profile capability selection or automatic source-demand cycle guard in this path |
+| Core static backend in the same owner | matches source refs to already-built descriptors; stops at the first supported successful backend | not a file evaluator, export-level lazy module initializer, or proof of small descriptor construction cost |
+| [[file:../loader/load-path.ss][Core load path]] | ordered collections, default locate asks for interface; duplicate collection identities rejected | no public prototype-versus-Profile role selector; do not expose topology selection to users |
+| [[file:../../../modules/module-authoring/module-source-collection.ss][Product source collection]] | public load-modules resolves interface; accepted shell roles are types/objects/funs/config/interface/syntax; source validation reads role data | role/authoring validation may inspect multiple files; no per-Profile evaluation split guaranteed, and no new profiles role should be invented |
+| [[file:../../../modules/user-interface/module-source-tree.ss][Product source tree]] | produces lazy plans over selected sources, strict receipt loading and auto-import extension nodes | entrypoint identity does not by itself split prototype, config and runtime import closure |
+| [[file:../../profile-composition/selection-syntax.ss][Current Core use-module]] | selects named exports into a Bundle; as specifies occurrence identity | no lexical ff body, no no-selection runtime scope, no prototypes/Profile getter protocol |
+| [[file:../../../modules/module-authoring/module-source-admission.ss][Product source admission]] | validates inert source datums against authoring roles without running/expanding them | cannot certify absence of dynamic owner-demand cycles or prove runtime source provenance by syntax alone |
+
+force-lazy-load-plan is functional: it leaves the deferred input intact. It does
+not implement a shared once-only cache or a loading-state machine. Repeated
+force calls must not be advertised as automatically deduplicated. Scope demand
+must integrate any valid owner reuse with existing source/currentness rules,
+without creating a competing Loader, global registry or cache.
+
+Current shell validation also expects interface import/re-export relationships
+for public role files. Loading an interface with an eager transitive import
+closure may therefore load more than the requested prototype owner. The new
+bridge needs a reviewed metadata/publication boundary and compatibility with
+those shell rules; it cannot bypass validation, quietly change interface
+semantics, or claim that wrapping the existing import-all path makes it lazy.
+Internal focused owner files may live under existing roles. Bootstrap retains
+normal precise Gerbil dependencies; Profile/Scenario authors use module scope.
+
+** Non-circular publication and demand graph
+
+The following are owner/capability dependencies, not a new public module tree:
+
+#+begin_example
+funflow source/interface metadata (no Profile evaluation)
+  -> lightweight runtime Module scope
+       prototypes.check / prototypes.pipeline
+         -> existing focused runtime prototype owner
+       profiles.gerbil-scheme
+         -> focused Gerbil Profile owner
+              -> use-module funflow as ff
+                   -> same admitted source's prototypes capability only
+              -> complete GerbilSchemeCIProfile value
+       execution capability
+         -> selected runtime owner, at explicit Session/handoff only
+#+end_example
+
+The bootstrap scope/descriptor must be independently available before any
+Profile is evaluated. Reentering the same Module identity for an independent
+ready prototype capability is allowed; re-demanding an active Profile or a
+bootstrap owner that depends on that Profile is a cycle. Thus banning every
+same-Module request would reject valid authoring, while allowing all same-Module
+requests would hide a recursion bug.
+
+The proposed resolver records active demand by canonical admitted
+source/revision + capability/owner identity, not alias or user-supplied label.
+It checks the owner dependency path, including cross-Module edges. If resolving
+profiles.gerbil-scheme requires that active Profile again, reject with a typed
+cycle diagnostic containing the owner path before calling its evaluator again.
+Never return a half-initialized Profile, silently fall back to another source,
+wait on itself, or force the full catalog to break the cycle. Failed/cancelled
+resolution must clear active state under the existing owner lifecycle, retain
+failure evidence, and admit any later retry explicitly. Concurrent independent
+requests need owner-consistent reuse/wait behavior; no deadlock or implicit
+cross-task authority sharing is acceptable. These are required adapter semantics,
+not existing Core lazy-plan guarantees or POO prototype-cycle checks.
+
+Scope bootstrap admission checks source/descriptor/prototype capability facts
+without demanding all Profile values. Profile admission then checks the requested
+Profile and its references. Whole selected Scenario admission validates all
+participating effective values. None can claim runtime success. The Profile body
+above does not read ff.profiles, enumerate exports or request full Scenario
+admission; .get ff prototypes check/pipeline must not trigger those operations.
+If a prototype owner itself depends on config/Profile publication, reject that
+owner dependency rather than relying on delayed evaluation to conceal it.
+
+| Actual use order | Allowed demand | Must remain undemanded |
+|------------------+----------------+------------------------|
+| upstream requests funflow scope | admitted source metadata and bounded bootstrap scope | all Profile values and runtime consumers |
+| upstream demands prototype parents | required check/pipeline runtime owners and source/Contract facts | gerbil/rust Profile catalog evaluation |
+| publish Profile reference | focused owner identity and required inert publication metadata | evaluating that Profile just to discover it |
+| downstream binds funflow as ff | same protocol; local occurrence and bounded configuration expression | eagerly materializing every inherited Profile |
+| downstream reads/refines Gerbil build | requested Profile, Check parents and required inheritance dependencies | Rust/other Profile owners, Pipeline checks and runtime invocation |
+| demand effective pipeline.checks | final build/test/package and required dependencies | unrelated Profiles |
+| selected plan/admission | required profile/compensation/source and qualified identity facts | commands, Sessions and unselected runtime owners |
+| explicit Session | selected runtime implementation, live permissions, runtime receipts | unrelated catalog owners |
+
+The complete Profile object owns its three default declarations, so requesting
+one of them may construct its bounded sibling slot methods. This is not a claim
+of zero sibling metadata work. It must not force sibling Check bodies or all
+Module Profiles. Definition evaluation, prototype resolution and effective slot
+reads need separate measurements; POO laziness is not an automatic cost bound.
+
+** Required new adaptation and acceptance controls
+
+Reuse existing load-path source ordering, source receipts, deferred plans,
+authoring admission, runtime slot inheritance and existing list adapters. Add the
+authenticated descriptor-to-runtime-scope bridge (the bounded scope grammar is implemented),
+independent prototype/bootstrap owner mapping, lazy per-Profile publication,
+capability/owner demand-cycle diagnostics, and effective selected Profile/plan
+admission. Integrate lifecycle/currentness with existing owners; no duplicate
+registry, loader or scheduler. The complete public authoring path must not emit
+manual Funflow imports or hide an eager whole-module import in its lowering.
+
+Before implementation can be accepted, require controls for bootstrap without
+Profile loading; upstream Profile -> same-source prototype lookup; forbidden
+self-Profile and cross-Module cycles; no partially published Profile after
+failure; parent-first then child projection; source substitution/conflicts;
+unchanged default objects; and selected dependency/compensation failures. Count
+backend invocations and loaded owners independently from runtime getter calls.
+Measure source discovery/role validation, scope construction, first prototype,
+first Profile attribute, pipeline list, selected admission and warm repeats.
+Report cold costs and required work honestly; natural laziness must bound or
+eliminate unnecessary work rather than move a monolithic cost to first access.
+No runtime, cycle-test or latency claim follows from this document's reader check.
+
+** Every original definition and assignment has a destination
+
+| Original definition | New upstream destination | Assignments retained |
+|---------------------+--------------------------+----------------------|
+| funflow/build | profiles.gerbil-scheme.build | check-name, profile-ref, command-vector, artifact-outputs, cache-intents, result-protocol, runtime-mode, durable-task-id, action-class, artifact-retention |
+| funflow/test | profiles.gerbil-scheme.test | check-name, profile-ref, command-vector, artifact-outputs, result-protocol, runtime-mode, dependency-refs, durable-task-id, action-class |
+| funflow/package | profiles.gerbil-scheme.package | check-name, profile-ref, command-vector, artifact-outputs, result-protocol, runtime-mode, dependency-refs, durable-task-id, action-class, compensation-refs, artifact-retention |
+| funflow/default | profiles.gerbil-scheme.pipeline | pipeline-name default; ordered checks build/test/package; both original metadata pairs |
+| header identifiers after funflow-check / funflow-pipeline | upstream constructor-local binding details | no business value removed; no requirement to repeat those lexical bindings in downstream config |
+| Case binding and config collector | Scenario root plus selected runtime Profile/Pipeline projection | no user wrapper; existing list consumer receives the final checks list through its adapter |
+
+** Complete downstream Scenario: bind once, refine only the target paths
+
+The proposed maintained CICDScenario selects gerbil-scheme and its pipeline and
+owns the required runtime/profile bindings. In this example it does not bind
+funflow itself; ProjectGerbilCI binds it once. ReleaseGerbilCI inherits that
+binding and refines all four existing objects. These are alternative effective
+Scenario configurations, not two pipeline execution steps.
+
+The following uses the implemented =:yuanxu/syntax/path-slots= authoring
+bindings =.def=, =.o= and braces. Raw gerbil-poo remains unchanged and does not
+interpret dotted keywords as paths. The bounded use-module body is implemented over an existing runtime scope;
+Scenario/Funflow publication still require Loader/domain adaptation. All ordinary downstream deep refinements use this
+concise surface; nested scaffolding is shown only as the runtime expansion.
+
+#+begin_src scheme
+(.def (ProjectGerbilCI @ CICDScenario)
+  funflow:
+  (use-module Funflow as ff
+    (.o (:: @ ff))))
+
+;; Implemented bounded body/path syntax; publication/source resolution remain proposed.
+(.def (ReleaseGerbilCI @ ProjectGerbilCI)
+  funflow.profiles.gerbil-scheme.build: =>.+
+  {cache-intents: '(project-gerbil-cache)
+   artifact-outputs: '(release-build-log)}
+
+  funflow.profiles.gerbil-scheme.test: =>.+
+  {command-vector: '("gerbil" "env" "./project-tests.ss")
+   artifact-outputs: '(release-test-receipt)}
+
+  funflow.profiles.gerbil-scheme.package: =>.+
+  {command-vector: '("gerbil" "build" "release")
+   artifact-outputs: '(release-bundle)
+   artifact-retention: 'release-retained}
+
+  funflow.profiles.gerbil-scheme.pipeline: =>.+
+  {pipeline-name: 'release-ci})
+#+end_src
+
+The release command is illustrative user configuration, not a verified project
+packaging target. No raw Check is reconstructed, no internal component list is
+repeated and no Check proto lookup is needed downstream. If an upstream Scenario
+already supplies the desired configured Module, inherit it directly rather than
+replace it with a fresh use-module binding.
+
+** Path depth follows the actual modification; runtime lowering supplies ancestors
+
+If only a depth-four object changes, name that target path. Do not make the user
+write unchanged depth-one/two/three containers. If a depth-one object changes,
+write a normal depth-one slot. There is no mandatory path length or mandatory
+wrapper depth. A body updating attributes of one object can group those local
+attributes naturally. For example, these are separate illustrative alternatives:
+
+#+begin_src scheme
+;; Depth one: user actually refines the Module at this level.
+(.def (ModuleTunedCI @ ProjectGerbilCI)
+  funflow: =>.+
+  {profiles.gerbil-scheme.build: =>.+
+   {artifact-outputs: '(release-build-log)}})
+
+;; Depth four from the Scenario: only build needs refinement.
+(.def (BuildTunedCI @ ProjectGerbilCI)
+  funflow.profiles.gerbil-scheme.build: =>.+
+  {artifact-outputs: '(release-build-log)})
+#+end_src
+
+Both alternative examples have the same intended build refinement. The first
+illustrates relative paths in a Module object body; it is not a reason to require
+that extra body when no Module-level expression is needed. The preferred concise
+form for this particular change is the second. In an object body, each path is
+relative to that body's receiver; do not add global implicit scope lookup.
+
+The implemented syntax adaptation covers explicit authoring .def and its object bodies
+while preserving primitive .def/.o behavior outside that authoring binding.
+It is one bounded lowering to runtime slots, not a new patch runtime. The complete
+runtime expansion of the main downstream example is:
+
+#+begin_src scheme
+(.def (ProjectGerbilCI @ CICDScenario)
+  funflow:
+  (use-module Funflow as ff
+    (.o (:: @ ff))))
+
+(.def (ReleaseGerbilCI @ ProjectGerbilCI)
+  funflow: =>.+
+  {profiles: =>.+
+   {gerbil-scheme: =>.+
+    {build: =>.+
+     {cache-intents: '(project-gerbil-cache)
+      artifact-outputs: '(release-build-log)}
+
+     test: =>.+
+     {command-vector: '("gerbil" "env" "./project-tests.ss")
+      artifact-outputs: '(release-test-receipt)}
+
+     package: =>.+
+     {command-vector: '("gerbil" "build" "release")
+      artifact-outputs: '(release-bundle)
+      artifact-retention: 'release-retained}
+
+     pipeline: =>.+
+     {pipeline-name: 'release-ci}}}})
+#+end_src
+
+The parent slots are still derived even though their unchanged contents need
+not be written. This preserves the root -> Module -> Profile receiver chain,
+so the Pipeline getter observes the final build/test/package. Merely editing or returning
+the leaf would not update the Scenario's effective Profile. Existing source,
+contract, identity and lazy-demand boundaries stay identical to the lowering.
+
+The pinned gerbil-poo normalizer converts a keyword to a single symbol using
+keyword->string/string->symbol; it does not split dots into slot traversal.
+Therefore raw .def still treats a dotted keyword as one literal slot.
+Core now provides an explicit authoring binding at
+[[file:../../syntax/path-slots.ss][syntax/path-slots.ss]], with its boundary and usage in the
+[[file:../../syntax/README.org][Core path-slot reference]]. Import this binding instead of primitive .def/.o/brace
+bindings for path authoring; do not import competing bindings under the same name.
+No global primitive or Loader behavior changes. Runtime expansion above remains
+the semantic reference; .get's multi-slot access is an existing separate feature.
+
+The implementation is deliberately limited to existing-object =>.+ paths. No eager
+source lookup, Contract inference, new object construction or execution occurs
+at expansion time. Preserve lexical contexts/source spans for every generated
+slot/operator. Parse/group the paths once; shared prefixes lower to one runtime
+slot method (runtime duplicate slot methods are invalid). Reject duplicate leaf
+paths and ancestor/descendant overlaps with diagnostics rather than inventing an
+order-dependent merge; keep literal dotted slot authoring separate from this
+candidate binding. Missing intermediate values or non-object parents are typed
+refinement/admission failures; the sugar must not manufacture empty parents or
+rebind a Module. Expression effects, if explicitly present, follow the runtime
+lowering's demand order; the syntax promises no independent evaluation ordering.
+Required controls include shared-prefix grouping, alias hygiene, diagnostics,
+parent-first then child projection, sibling preservation and equal owner demand.
+The actual adapter and eleven-case regression suite now implement and validate
+this syntax/lowering boundary. Product source-role admission and Loader wiring
+remain separate work; this does not widen user-root authority.
+
+** Effective Pipeline reads and existing-list consumer boundary
+
+The reads below document observability and the internal consumer boundary;
+they are not a user authoring sequence. A normal user finishes configuration
+with the path refinements above. The selected-plan owner reads the effective
+Pipeline and its existing computed checks slot on the user's behalf. It must
+not ask the user to extract Check objects or rebuild a list to make those
+refinements visible.
+
+#+begin_src scheme
+(.get ReleaseGerbilCI funflow profiles gerbil-scheme build command-vector)
+;; ("gerbil" "build")
+(.get ReleaseGerbilCI funflow profiles gerbil-scheme build cache-intents)
+;; (project-gerbil-cache)
+(.get ReleaseGerbilCI funflow profiles gerbil-scheme build artifact-outputs)
+;; (release-build-log)
+(.get ReleaseGerbilCI funflow profiles gerbil-scheme test command-vector)
+;; ("gerbil" "env" "./project-tests.ss")
+(.get ReleaseGerbilCI funflow profiles gerbil-scheme test dependency-refs)
+;; (build)
+(.get ReleaseGerbilCI funflow profiles gerbil-scheme package command-vector)
+;; ("gerbil" "build" "release")
+(.get ReleaseGerbilCI funflow profiles gerbil-scheme package compensation-refs)
+;; (cleanup/package-artifacts)
+(.get ReleaseGerbilCI funflow profiles gerbil-scheme pipeline pipeline-name)
+;; release-ci
+
+;; Internal adapter boundary, not another public config wrapper.
+(let ((effective-pipeline
+       (.get ReleaseGerbilCI funflow profiles gerbil-scheme pipeline)))
+  (.get effective-pipeline checks)
+  ;; Ordered final build, test, package objects, including all overrides.
+  (yuanxu-funflow-poo-pipeline->check-map effective-pipeline))
+#+end_src
+
+The last function already exists in [[file:../../../modules/funflow/config-adapter.ss][config-adapter.ss]] and consumes the runtime
+Pipeline's checks list and metadata. The new Scenario adapter must select the
+final receiver's pipeline before calling it. Existing conversion is not whole
+Scenario admission or runtime execution. Qualified occurrence/source maps must
+travel with the projection; existing local names/dependencies can remain build,
+test, package inside this one selected Profile. Multiple selected Profiles need
+the proposed qualified identity adapter to avoid collisions.
+
+The effective checks list is therefore build with the inherited command and
+project cache plus release log; test with the project command and release
+receipt; package with the explicit release command/output and inherited
+compensation/runtime/action settings. Pipeline name is release-ci; its metadata
+still has both original pairs. No default list is flattened early and reused
+after the Profile changes. Admission validates these effective values, required
+references and compensation support before the selected plan is runnable.
+
+** Verified runtime receiver and lazy-cache behavior (2026-10-15)
+
+The parent-first receiver/cache property is now runtime-verified, not merely
+reader-accepted. The isolated probe used the exact gerbil.pkg pin
+099b381588360a8a49fd772f666a1a00351366f5. It forced the parent's Pipeline AND
+checks before declaring the derived Scenario, then checked the effective child
+objects and both receiver-local caches. It did not run use-module, a path macro,
+Funflow's actual Module publication, Loader activation or any build command.
+
+The [[file:164-pipeline-receiver-cache-validation.org][full source/version, reproduction instructions and 32-assertion probe]] preserve
+the complete validation, including Pipeline refinement, sibling isolation,
+identity/order and counter checks. Its runtime object/support sources were loaded
+directly from a temporary directory: the default installed compiled POO failed
+import because of compiler/options incompatibility. No package was repaired,
+installed, rebuilt or uninstalled. The result qualifies this isolated pinned
+source on the recorded interpreter, not the installed package/build environment.
+
+*** Proposed paths and the executed runtime expansion
+
+These path slots describe the three mutations tested below. They are syntax
+specification only; the runtime expansion is what was executed:
+
+#+begin_src scheme
+;; Historical probe specification: not executed in that original probe.
+;; Actual syntax is now covered by core/t/path-slots-test.ss.
+(.def (ChildScenario @ ParentScenario)
+  funflow.profiles.gerbil-scheme.build: =>.+
+  {value: 'child-build}
+  funflow.profiles.gerbil-scheme.test: =>.+
+  {value: 'child-test}
+  funflow.profiles.gerbil-scheme.package: =>.+
+  {value: 'child-package})
+#+end_src
+
+value is an intentionally small Check payload that isolates receiver semantics;
+this is not a full Funflow Check Contract or Loader test. The parent-pipeline/parent-checks and child-pipeline/child-checks variables below
+are test instrumentation only. They force demand and let assertions inspect
+cache identities; they are not a proposed user API or extra assembly layer.
+The complete minimal program, including shared-prefix runtime lowering and
+assertions, is:
+
+#+name: runtime-pipeline-receiver-minimal
+#+begin_src scheme
+(import "/tmp/agenticailab-pipeline-receiver-pin/object")
+
+(.def (Profile @ [])
+  build: (.o value: 'parent-build)
+  test: (.o value: 'parent-test)
+  package: (.o value: 'parent-package)
+  pipeline:
+  (.o checks: (list build test package)))
+
+(.def ParentScenario
+  funflow: (.o profiles: (.o gerbil-scheme: Profile)))
+
+;; Fully force the parent before declaring the child.
+(def parent-pipeline
+  (.get ParentScenario funflow profiles gerbil-scheme pipeline))
+(def parent-checks (.get parent-pipeline checks))
+
+;; Runtime expansion of the three proposed dotted paths.
+(.def (ChildScenario @ ParentScenario)
+  funflow: =>.+
+  (.o profiles: =>.+
+      (.o gerbil-scheme: =>.+
+          (.o build: =>.+ (.o value: 'child-build)
+              test: =>.+ (.o value: 'child-test)
+              package: =>.+ (.o value: 'child-package)))))
+
+(def child-pipeline
+  (.get ChildScenario funflow profiles gerbil-scheme pipeline))
+(def child-checks (.get child-pipeline checks))
+(def (values-of checks)
+  (map (lambda (check) (.get check value)) checks))
+
+(unless (and
+         (equal? (values-of parent-checks)
+                 '(parent-build parent-test parent-package))
+         (equal? (values-of child-checks)
+                 '(child-build child-test child-package))
+         (not (eq? parent-pipeline child-pipeline))
+         (eq? child-checks (.get child-pipeline checks))
+         (eq? parent-checks (.get parent-pipeline checks)))
+  (error "receiver/cache regression"))
+(displayln "PASS: forced parent, effective child, separate Pipeline, stable caches")
+(displayln (values-of parent-checks))
+(displayln (values-of child-checks))
+#+end_src
+
+Observed output:
+
+#+begin_example
+PASS: forced parent, effective child, separate Pipeline, stable caches
+(parent-build parent-test parent-package)
+(child-build child-test child-package)
+#+end_example
+
+*** Negative control: fixing the parent list really is stale
+
+This runnable continuation deliberately captures an already-forced parent list.
+The direct build slot changes, but Pipeline checks still contains the parent's
+objects. The negative control passes by detecting that stale result; it is not
+an acceptable configuration implementation.
+
+#+name: runtime-pipeline-receiver-frozen-control
+#+begin_src scheme
+;; Continue after the minimal validation above, using its forced parent-checks.
+(.def (FrozenProfile @ Profile)
+  build: =>.+ (.o value: 'should-be-new)
+  pipeline: (.o checks: parent-checks))
+
+(unless (and
+         (equal? (.get FrozenProfile build value) 'should-be-new)
+         (equal? (values-of (.get FrozenProfile pipeline checks))
+                 '(parent-build parent-test parent-package)))
+  (error "negative control did not retain the frozen parent list"))
+(displayln "PASS: negative control detects frozen-parent-list staleness")
+#+end_src
+
+Observed continuation output:
+
+#+begin_example
+PASS: negative control detects frozen-parent-list staleness
+#+end_example
+
+*** Why it works and what has actually been verified
+
+In the pinned object.ss, apply-slot-spec binds slot methods to the effective
+self; .ref consults and fills that object's own instance cache. Deriving a new
+Profile through nested =>.+ does not copy the parent's cached Pipeline into the
+child. The inherited Pipeline getter runs against the child Profile, creates a separate
+Pipeline, and its runtime outer-slot bindings preserve that effective receiver.
+The earlier explicit-receiver variant records it in a let-bound profile; the
+canonical lexical variant directly refers to build/test/package.
+Each Pipeline's checks is then cached on that Pipeline object. The parent's
+cached Pipeline/list remains unchanged. This is functional derivation of new
+objects, not a claim that mutating a cached parent invalidates dependencies.
+
+| Verified by executed runtime probe | Concrete observation |
+|----------------------------------+----------------------|
+| parent-first forcing | parent Pipeline and list fully forced before child declaration |
+| demand separation | Pipeline construction count increases without evaluating checks; checks count increases only when the list is demanded |
+| final child receiver | all three child values observed; list entries are eq? to the effective child Profile's Check slots |
+| receiver-local cache | parent/child Pipelines differ; repeated list/Pipeline reads preserve each receiver's identities and counters |
+| further Pipeline refinement | after child caching, a release Scenario refines pipeline-name and still reads child build/test/package |
+| isolation | sibling-only build change retains inherited test/package; prior parent and child values remain unchanged |
+| negative control | frozen parent list remains stale despite the new direct build value |
+
+The original explicit-receiver probe and each of the two lexical variants
+(automatic outer-slot bindings and explicit header slot bindings) separately
+passed the same 32 assertions. Its final counters were four Pipeline
+constructions and four list computations across parent, child, release and
+sibling; the frozen control intentionally uses the saved parent list. Counters
+are test instrumentation, not public compute hooks or performance measurements.
+
+| Still requires new adaptation / separate validation | Why this probe does not establish it |
+|----------------------------------------------------+--------------------------------------|
+| dotted-path hygiene/lowering | the historical 32-assertion probe tested only runtime expansion; the new eleven-case Core suite now tests actual grouping, diagnostics, aliases and parent-cached effective Check reads |
+| bounded use-module aliases/result admission | the runtime probe has no module scope or source lookup |
+| FunflowModule. / module-owner-export | no real owner publication, prototype lookup, source/version authentication or backend activation was exercised |
+| load-cycle handling | no Loader reentry, same-source/cross-owner cycle, concurrency or failed owner lifecycle was exercised |
+| real domain/Scenario admission and qualified projection | value is a minimal payload; required profile/compensation bindings and actual Check Contracts were not admitted |
+| natural-lazy performance guarantees | slot counters prove this probe's demand behavior, not startup/first-access latency, memory, owner load counts or installed/AOT behavior |
+
+Keep the exact runtime receiver pattern in the Module/Scenario adaptation and
+validate it again through real source owners. No adapter may materialize a fixed
+parent list or memoize a plan solely by upstream prototype identity. Integration
+controls still need source/currentness identity, admission, cycles and qualified
+references. There is no implementation change from recording these results.
+
+** Demand, compatibility and validation obligations
+
+Declaration and runtime inheritance do not execute commands. Profile/catalog
+publication must not enumerate all module exports. Reading one Check attribute
+may demand its runtime/source owner; it must not force unrelated Profiles or the
+Pipeline list. Reading pipeline.checks intentionally demands the three selected
+Checks. Selected plan conversion/admission demands required bindings, policy,
+dependency and compensation checks; actual work and fresh evidence remain with
+an explicit Session/runtime handoff. Static owner imports retain their normal
+load closure, so precise owner packaging is necessary in addition to lazy slots.
+
+Existing: Check/Pipeline prototypes and default attributes; runtime objects,
+inheritance, slot computation and =>.+; Pipeline-to-list/check-map conversion.
+Proposed: complete published Gerbil Profile/default catalog, bounded use-module
+scope, Scenario selection/Contract association, final-receiver/qualified adapter
+and measured natural-lazy cost guarantees. Reader checks cannot establish those
+adapters or performance. Runtime parent-first/child projection and sibling/cache
+isolation now have the executed evidence above; repeat those controls through the
+actual Module/Scenario integration. Remaining controls include complete attribute
+parity, source/currentness and missing compensation/profile bindings, qualified
+identity collisions, cycles/concurrency and owner-load counts/cold-warm timings
+at each demand boundary.
+

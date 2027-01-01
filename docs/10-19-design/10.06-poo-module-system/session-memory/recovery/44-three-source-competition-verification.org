@@ -1,0 +1,279 @@
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: 10.06.43.44 Three-source Competition Verification
+:PROPERTIES:
+:ID: agentic-ai-lab-context-three-source-competition-verification
+:STATUS: draft
+:STATUS_NOTE: formal-pass-scheme-natural-exit-open
+:DATE: 2026-10-15
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:END:
+
+* Focused evidence and retained failures
+
+[[file:43-three-source-competition.org][43]] closes the earlier design-only A -> B / A -> C illustration with actual
+Module calls and per-item D2/Quint/LeanPOO/Scheme correspondence. The existing
+Module semantics already handled different targets, so no runtime semantic
+patch or proof-side arbitrator was added.
+
+Real Scheme replay naturally exited 0 with 786 assertions: the prior 702 plus
+84 new observations across B-first and C-first execution. Both use actual ORG
+Elements/Contract, Session, Assurance/Governance and Core receipts. The new proof
+consumer and its existing admission caller were compiled using the current
+Scheme package and dependency pool; no temporary SDK was used.
+
+The first focused Quint cut passed 15 Cases, with 109 distinct safe states.
+After explicit swapped-receipt and missing-approval refusal witnesses were
+added, that focused cut passed all 17 Cases, 301 generated / 149 distinct
+safe states. Expected negative results required actual invariant traces, not
+parse, compile or timeout failures.
+
+The first complete cut naturally exited 0 with twenty compiler controls, 208
+Quint Cases, all nineteen Lean roots, ASCENT 23, historical ORG 90 and Scheme 786.
+Its 138 source inputs and 31,948 compiled inputs were stable. Correspondence
+review then separated not-yet-issued approval from an already-issued receipt
+omitted at submission. The final focused model passes 18 Cases, 461 generated /
+229 distinct safe states. Scheme adds both the before-issuance refusal and an
+exact revision/status/epoch/cursor preservation check for invalid submissions:
+44 observations per order, 88 total. Those additions require a new complete
+cut; they are not retroactively attributed to the 786-assertion receipt.
+
+The earlier 208-Case / 786-assertion cut is retained distinctly:
+
+#+begin_src text
+CONTEXT-INPUT-SHA256 eda07ba8fc5f265c87f7c8725816d637c95bd4f4910f1494387c453b4342114a packages/proofs/context-lifecycle/check_quint.py
+CONTEXT-INPUT-SHA256 625df18abad256891cbc705b08300d9266e4579c0ced90bc94280e05f8e4c60f packages/proofs/context-lifecycle/verify.py
+CONTEXT-INPUT-SHA256 497bf9933691c0b0cc69a77847ab8a623898014450657a5a6a363fef7cc7501d packages/proofs/context-lifecycle/provider-competition-controls.ss
+CONTEXT-INPUT-SHA256 aa1b878805cfac3aace99e3e4438ae7e212a2f915c2a2b65dde49154dbbf9f39 packages/proofs/context-lifecycle/ContextProviderCompetition.qnt
+CONTEXT-INPUT-SHA256 689b4f24694c911dbe5c350dffb7718c82c17f2718c48a04c5cff0a57dc1db5c docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change.d2
+CONTEXT-SCHEME-CUT inputs=31948 sha256=a6d4a339ce093fbef9781427672b50741190671ad45d446fb33ba3b588fc6e3e
+CONTEXT-PROOF-PASS source-stable=true storage-bindings=not-executed
+#+end_src
+
+The first Lean draft failed because the record update continuation was outside
+the parser's required layout. Adding parentheses around its function field was
+insufficient; placing the small update expression together corrected parsing.
+Those failed elaborations and their =sorryAx= diagnostics are not accepted
+evidence. The final root builds seventeen theorems and thirteen guards with
+no =sorry= or disabled lint. Knowledge preservation has no axioms; the printed
+competing-ticket theorem uses standard =propext=, =Classical.choice= and =Quot.sound=.
+The complete Context target builds nineteen roots in 90 jobs.
+
+Four standalone D2 views and fifteen composed boards render with installed D2
+v0.9.0 / Dagre. B-first, C-first and receipt-substitution Scenarios were also
+visually checked; they inherit the same A/B/C/registry/ticket objects.
+
+* Joint reproduction and unchanged policy
+
+Select the existing ASCENT package with =CONTEXT_ASCENT_GERBIL_PATH=; from the
+repository root:
+
+#+begin_src sh
+  python3 packages/proofs/context-lifecycle/verify.py
+#+end_src
+
+The gate retains twenty compiler-lifecycle controls, one owned compiler and all
+209 Quint Cases. TLC remains 60 seconds total / 12 seconds useful-output silence,
+one worker and 512 MiB. Lean and Scheme remain 120 seconds; Scheme retains five
+seconds silence and 1 GiB. Existing joins and compiler cleanup remain unchanged.
+No fake progress, forced successful Scheme exit or Case removal is permitted.
+
+* Complete stable-input receipt
+
+The latest full gate did NOT close. It passed all fifteen-board/four-view D2
+render/link controls, twenty compiler-lifecycle controls, all 209 Quint Cases,
+nineteen Lean roots in 90 jobs (199 theorems / 158 guards), ASCENT 23 and historical
+ORG 90. Fresh Scheme completed all 790 assertions, including both three-source
+orders and the additional four refusal/cut-preservation observations. It then
+remained alive without output; the unchanged five-second watchdog failed with
+exit 70. The final combined before/after input audit was not reached.
+
+#+begin_src text
+CONTEXT-D2-BOARDS-PASS boards=15 rendered-source-parity=true
+CONTEXT-QUINT-PASS cases=209 source-stable=true models=all
+Build completed successfully (90 jobs).
+CONTEXT-ASCENT-PASS checks=23
+CONTEXT-ORG-PASS checks=90
+CONTEXT-HANDOFF-PASS checks=790
+PROGRESS-GATE-FAILED: timeout or five seconds without output; child-status=None
+joint-exit=1 scheme-watchdog-exit=70 final-combined-input-audit=not-reached
+#+end_src
+
+The handoff's assertion marker is not admitted as process or joint success.
+No Case, timeout, heap cap or watchdog was changed to reclassify that failure.
+
+* Exit diagnosis and scope boundary
+
+A separate bounded replay retained the identical 120-second total / five-second
+silence watchdog. An external observer started one read-only, one-second stack
+sample only after the real 790-assertion marker. Observer output did not renew
+the inner watchdog. This replay also failed with exit 70 after all assertions.
+The sampled main thread had all 867 samples under =___cleanup_dyn_module= and
+=dyld4::APIs::dlclose=. Of these, 818 traversed =notifyDebuggerUnload=; 427
+traversed synchronous remote notification / =mach_msg2_trap= paths. This locates
+the sampled shutdown work, not a Session mutex or proof assertion failure.
+
+#+begin_src text
+867 ___cleanup_dyn_module
+867 dyld4::APIs::dlclose
+818 dyld4::RuntimeState::notifyDebuggerUnload
+427 synchronous remote notification / mach_msg2_trap
+sample-sha256=9248c6b826d60997d490a38ed2840d2668085e756bd60ad4bfbf07407112d075
+#+end_src
+
+The corresponding historical diagnosis in [[file:22-source-binding-natural-exit-receipt.org][22]] already identified this Darwin
+unload phase; that run's natural success was not a permanent latency fix.
+The current observer can perturb timing and does not identify the remote
+notification responder or prove a unique cause for every shutdown outlier.
+The original complete failure occurred without sampling as well.
+
+A separate import-only control loaded the same canonical modules and exited
+naturally 0 under the same gate. It is diagnosis only: it did not execute the
+Cases and cannot replace the required full replay. These observations justify
+neither weakening the watchdog nor deleting the new checks, suppressing dynamic
+module cleanup, forcing a successful exit or changing storage/bindings/old Memory.
+
+Further repair of the observed Gerbil/Darwin dynamic-unload path is outside this
+Module/model Case. The existing implementation and all failed receipts are kept;
+full qualification remains open pending that repair or an independently qualified
+natural full replay. No producer CI, deployment or permanent runtime fix is claimed.
+
+* Post-failure identity inventory
+
+The inventory below is taken after the failed runs. It identifies current
+sources and loaded-library candidates, NOT a completed before/after stability
+audit and NOT a successful joint receipt.
+
+#+begin_src text
+POST-FAILURE-INPUT-SHA256 1acb82ae629e00291ce8d723ea186838b672570c2c38b130202eea2cb17d6e46 packages/proofs/context-lifecycle/ContextLifecycle.qnt
+POST-FAILURE-INPUT-SHA256 18917b00885b0cedf4a50e0359553edf2f613af1624eac3a9d110ec8ca6a9503 packages/proofs/context-lifecycle/ContextComposition.qnt
+POST-FAILURE-INPUT-SHA256 cd6353cb8204494b637765bd121583861a8e37bf2a24f2036efeb68d41e45195 packages/proofs/context-lifecycle/GraphContext.qnt
+POST-FAILURE-INPUT-SHA256 a8cfb43931ba6051409d512b1964aa31a4796016ce7e6781dfa42ba03bd8a963 packages/proofs/context-lifecycle/GitContext.qnt
+POST-FAILURE-INPUT-SHA256 412111ba64a26348c8754a571ba155dd4723fb9aa716080d0d0381e312d265eb packages/proofs/context-lifecycle/ContextHandoff.qnt
+POST-FAILURE-INPUT-SHA256 81feee5206c0f8f667c86865fc7aa3ed9726b5873a297482ebd1b753e44b3b3f packages/proofs/context-lifecycle/relations.ss
+POST-FAILURE-INPUT-SHA256 e66b79c4b095ce88a6f37422c09452d3642c3375d4ac1984002762b20a139d42 packages/proofs/context-lifecycle/check_quint.py
+POST-FAILURE-INPUT-SHA256 8374b8dffc71d185f9e1b791ed54ce9ebf2e17cff9dd5a570338bb99891a3952 packages/proofs/context-lifecycle/verify.py
+POST-FAILURE-INPUT-SHA256 080c5753f5321f32cd29cc140144a2d659b3dc6b7b1950c23a2ad59e981764b1 packages/proofs/context-lifecycle/tlc-config.json
+POST-FAILURE-INPUT-SHA256 0b927daa45aa1e2661bec9b8e45d25a24476dd999e54434bb91221258163057f packages/proofs/lean-poo/lakefile.lean
+POST-FAILURE-INPUT-SHA256 56538fae427d7c81fc6ae7812e3c12c43a9232af15eb6129a4f0b1a9a35f09fc packages/proofs/lean-poo/lake-manifest.json
+POST-FAILURE-INPUT-SHA256 8733782dc070a99b312039cda424f601b80f3be6f6f512627da5ba25adc27632 packages/proofs/lean-poo/lean-toolchain
+POST-FAILURE-INPUT-SHA256 2814d15e106b066ebc32fda370b94648d8ea6b39338e2bf72c0cd3dd56ad536b packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/Lifecycle.lean
+POST-FAILURE-INPUT-SHA256 434aa485fedcb059cd928b69a724b4befba1bcc76662f290461d345bbe232793 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/FunctionalComposition.lean
+POST-FAILURE-INPUT-SHA256 ae9a12e947a85801c628559728727687742ebc9bd885e65b0868cc4d135a6785 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/GraphContext.lean
+POST-FAILURE-INPUT-SHA256 708948b0ff7a4aec56de1dfc49a03d3f67e2a052a0ff1c1b4e28cc786a0d1630 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/GitContext.lean
+POST-FAILURE-INPUT-SHA256 4bc0f3062529655354fe3c7af26f59d784317f4a64746477cf881696bf798f43 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/Handoff.lean
+POST-FAILURE-INPUT-SHA256 07c9c99d89825a5e22af1fabe28402f61c8f20a2c99cc1c824a5505195ca5611 scripts/temporal/run_with_progress.py
+POST-FAILURE-INPUT-SHA256 b0d65d51ed0690021c9b3d96a72298a4b38a69309d51db51e9e1c00ff089c3e2 gerbil.pkg
+POST-FAILURE-INPUT-SHA256 701c5fd545816c0309c250aef2db30d83730a1fc8cb6fa631f8c1e4f6e85bc9c modules/ai-agentic-context/admission.ss
+POST-FAILURE-INPUT-SHA256 d01f46c1a83603c5d5ac2aa7a8e4d115f88d616112b025e63d1bdc579b532b4c modules/ai-agentic-context/consumers.ss
+POST-FAILURE-INPUT-SHA256 b262609280ef8865afc478ca74e2e9821c64cafeead97b4e6dbc3fcc1d4cc072 modules/ai-agentic-context/contracts.ss
+POST-FAILURE-INPUT-SHA256 e8f954fe78172af4bb1271bfca6f47bc876cbaefd6754a71373b8ae866a6d1c9 modules/ai-agentic-context/funs.ss
+POST-FAILURE-INPUT-SHA256 e304431646ceb760aa0f0f77794e6826c074445ca8e3ee30e6e8b228fc92c26c modules/ai-agentic-context/human-decision.ss
+POST-FAILURE-INPUT-SHA256 290c1693d22b3300028c55c752e6c7aae2dd4b088b92842912b2794e36402440 modules/ai-agentic-context/installation.ss
+POST-FAILURE-INPUT-SHA256 d1297a8d33bb048c5bdfbc5347a861933ae03af96419c4c1a2b35d9930fb654e modules/ai-agentic-context/interface.ss
+POST-FAILURE-INPUT-SHA256 c68c1256ea302d75cae17f4d3fd9489836517829000237baec4f22f4caf6c19d modules/ai-agentic-context/objects.ss
+POST-FAILURE-INPUT-SHA256 3a9c844fba1fd2724260e85a2d638fbb9198521af2fd9282bf201f4ce9c26312 modules/ai-agentic-context/reasoning.ss
+POST-FAILURE-INPUT-SHA256 e842ba2407a0bc835ab7295d05a2cbfd1f7661a5fa09f3a565085bb49aad254c modules/ai-agentic-context/session-source-change.ss
+POST-FAILURE-INPUT-SHA256 6275fc418f427f0b2b58f14f5e583d27b8afd87e09945d776a2bb3304ca380da modules/ai-agentic-context/session-source.ss
+POST-FAILURE-INPUT-SHA256 298390a718dac282599afe5380c8e141347bb5e1c7f2cf5791a4b58736cd4037 modules/ai-agentic-context/source-control.ss
+POST-FAILURE-INPUT-SHA256 56c0a64f92d2b113d43b708f484e247116d3181bfd843a0e055a3c8a44dd1ad3 modules/ai-agentic-context/source.ss
+POST-FAILURE-INPUT-SHA256 a69cacd52b1f0cc95eb34847facf5e02d0abfbeb0cdb4afd04dc6b446cb9b629 packages/proofs/context-lifecycle/org-context.ss
+POST-FAILURE-INPUT-SHA256 b11cfcb19cec1efcfa85b44b233ed4447ceb75c8cc4e83b2504354bbd49e18a1 packages/proofs/context-lifecycle/context-source.org
+POST-FAILURE-INPUT-SHA256 9c4c6d09ef369e6cb0be65d1c89591cbf28d8db38c76e9dd23a0af54167ac600 packages/proofs/context-lifecycle/handoff-controls.ss
+POST-FAILURE-INPUT-SHA256 90764746b7b448d5c92e468c032d9b208b9c6ab50270c9e36001e9ba8d4ecfda packages/proofs/context-lifecycle/run_handoff.py
+POST-FAILURE-INPUT-SHA256 ef9abd5335f478d15b5b5a782be5ece07380995b009f504c3d5ae41a618281fb src/policy/authorized-effect-token.ss
+POST-FAILURE-INPUT-SHA256 316e922bcb1cdd1ffcb30b2fb20f168938b65c0574c9ec6d27950d0eaff15a00 src/graph/types-core.ss
+POST-FAILURE-INPUT-SHA256 b3468ae088a7b2a330ac77a4052e53af7d31977f1c20d0417cc5373c32cb1e73 packages/proofs/context-lifecycle/admission-controls.ss
+POST-FAILURE-INPUT-SHA256 e190bcb2d426f9d730d172facd417011b669c0c647e15b7db3056bf0b5b8456c core/contribution/verification.ss
+POST-FAILURE-INPUT-SHA256 633dd24e50ea80662d7a26e15d98f9419e3e79a867a4b5c2328009191548c5b1 modules/governance/types.ss
+POST-FAILURE-INPUT-SHA256 c81773a19f1248f081a80c39a00618908cd71e8ffaf785d4f787b6893368cba7 modules/governance/objects.ss
+POST-FAILURE-INPUT-SHA256 c549a62b7d5d164ffea0a97bae9d4824e9197c29ce7a4d545f6d08b3ae7a0b9b src/graph/algorithms-list-support.ss
+POST-FAILURE-INPUT-SHA256 7dbcabe5d125ff292ae3cf709e3b5519c06ee35e0f5082b2533bac8d4df75f6a src/graph/algorithms.ss
+POST-FAILURE-INPUT-SHA256 25c7d63a39a9ce4372213fea7d9d249c3061bf4035631e0ff4a3ee02be6e3af5 src/graph/types-contracts.ss
+POST-FAILURE-INPUT-SHA256 70f2e2fc5dba0250ebf533b2cc356877a2db18e2655249442b810a45a4f765db modules/temporal-causality/types.ss
+POST-FAILURE-INPUT-SHA256 8dabf9c3655aa2ce59fb92d8a7dfbfb1ac2ea1ee16ea52d09d6898b986f35c63 modules/temporal-causality/objects.ss
+POST-FAILURE-INPUT-SHA256 42a16245370476cef379c85805320384831b379cf9068c0b5fdd394af45004f4 modules/temporal-causality/funs.ss
+POST-FAILURE-INPUT-SHA256 f2cbe4e4c7aa60f7a4ec9953b185e74db835fbc8a2f9d337edcb4d746b4846d0 src/core/roles.ss
+POST-FAILURE-INPUT-SHA256 c6d7c71cadaa1fe54efe211d5d0b93e7fe7203c1060696c2116443dee0d3e8d1 src/utilities/functional.ss
+POST-FAILURE-INPUT-SHA256 44d4b37e5baf1eda31af58b74629964b4039b7a9dffc40538e5b21ee2f04deb8 src/feature-system/model.ss
+POST-FAILURE-INPUT-SHA256 3b480b232c28ac9ef1932fe66115841e3eb82f26174dd31927014d6dbaeb62bd src/feature-system/source-lock-feature.ss
+POST-FAILURE-INPUT-SHA256 4f157fc03c7ca233bc566c44fd76b25130251d3ff783d46805998c70f1aee24d modules/authorization/providers/cedar/objects.ss
+POST-FAILURE-INPUT-SHA256 34416b636b699e75a5e99ff54e91ea3edb737d378e5f455ae23989cbc6b3f7d6 modules/authorization/types.ss
+POST-FAILURE-INPUT-SHA256 421c3dcec6c22419fc1ff65a7bea6fbc2ad8e909ebfdf0f879e12fefb6a05b43 modules/authorization/objects.ss
+POST-FAILURE-INPUT-SHA256 7617f1219f9ffc3e5a25b9a6273aceeeee26b1a591db83a54ce73477618ab77c modules/authorization/providers/cedar/config.ss
+POST-FAILURE-INPUT-SHA256 d878cb9c5e954074db574a777e04263f5692e1341e165a7442a1b5a308003039 modules/authorization/contracts.ss
+POST-FAILURE-INPUT-SHA256 1dc971992ebc7fe767c7af65bce98dd99b83347ad787c21c2f3d896be2dfda18 modules/authorization/providers/cedar/contracts.ss
+POST-FAILURE-INPUT-SHA256 1a84b41c34b8914321098d5bd544cd8b3cffab62a8bdb281845e021ba13a2bdd modules/authorization/providers/cedar/funs.ss
+POST-FAILURE-INPUT-SHA256 30a79e4c41df665c41e9db52617364d77ba8476da1ef7d1f1dccbd5815c5b29c modules/authorization/providers/cedar/decision.ss
+POST-FAILURE-INPUT-SHA256 faa99e7356b6c3f164ae1f224637c540c6e449bab5854212c58789be4dd6d1c3 packages/proofs/context-lifecycle/ContextRegistry.qnt
+POST-FAILURE-INPUT-SHA256 4595145078bb104a1c95bd192f76a7bc781ebd15cea6258feae0787ba9cab6e1 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/Registry.lean
+POST-FAILURE-INPUT-SHA256 ef4023bb3079bdaeea18a70524350b16e8003de75f6c634f7e78a716dcf63062 packages/proofs/context-lifecycle/concurrency-controls.ss
+POST-FAILURE-INPUT-SHA256 a55788e4d93adc2aa6c95bb9614401f221343c428091956d2bbd0b2942e06904 packages/proofs/context-lifecycle/ContextConcurrent.qnt
+POST-FAILURE-INPUT-SHA256 385e94606bba3bed0c4b5009e5cc99dfdccd28b466e2d5bd0877df6c1ecb75a4 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/Concurrency.lean
+POST-FAILURE-INPUT-SHA256 17df31a69307c4a53a9383ecacf97041c339476f4a0e75f0444c7869a0026ef9 packages/proofs/context-lifecycle/source-binding-controls.ss
+POST-FAILURE-INPUT-SHA256 f522a6be177a495bfe4b2898daf47d33e9901f57cdd01ee4cf02c4f0228c039c packages/proofs/context-lifecycle/ContextSourceBinding.qnt
+POST-FAILURE-INPUT-SHA256 6c6852741419137af76285b52adf12aa783e5ef40990428ff5e3116eabb63aea packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/SourceBinding.lean
+POST-FAILURE-INPUT-SHA256 790e9c415c15df913516978d81a8368e6a15a6014f42a80337ee279b6009699b packages/proofs/context-lifecycle/run_relations.py
+POST-FAILURE-INPUT-SHA256 c487b940bb09e2e623897b03df5e0d790ca09398ff2f4c6b867a35268e84b5a2 packages/proofs/context-lifecycle/bootstrap-controls.ss
+POST-FAILURE-INPUT-SHA256 9d830b5b77ace5792aa4cdf2480fe29d8899dbaf5c6b5d6d144b4d32770afc59 packages/proofs/context-lifecycle/ContextBootstrap.qnt
+POST-FAILURE-INPUT-SHA256 98dd3dbb4e6bc67580f39c3afeb6448b815a0ca5edbe198149b4179abba3d849 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/Bootstrap.lean
+POST-FAILURE-INPUT-SHA256 f4cf609af6dd898e0478818a62d946a0842136348630d65858d18134e216ba51 packages/proofs/context-lifecycle/installation-fixture.ss
+POST-FAILURE-INPUT-SHA256 d693a49fea7c32cbc16fcabde43f5d9cdeabb935ff62054fbcbd4aea476d9e87 packages/proofs/context-lifecycle/installation-controls.ss
+POST-FAILURE-INPUT-SHA256 b3451081cb2afa72bb0d15032e863739d54161074306134a7459f0e6673e24c7 packages/proofs/context-lifecycle/ContextInstallation.qnt
+POST-FAILURE-INPUT-SHA256 b8977b023329c24f75e37175c454d7904ff301befa4fc3a300aad8483ac3cbd7 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/Installation.lean
+POST-FAILURE-INPUT-SHA256 e490d849853a3c114a8e1c0463963b1db4fa9b1298dfd9bc93e75aa8dc682627 packages/proofs/context-lifecycle/recovery-controls.ss
+POST-FAILURE-INPUT-SHA256 f7a3dcee22129749750d1bda5aabe68f1f69854d1b7e26a3f4f6ddb115ef6c4f packages/proofs/context-lifecycle/ContextRecovery.qnt
+POST-FAILURE-INPUT-SHA256 3ac2b9ec5acae5e0482dc5ead7e6db2c705e522999e34e1e778eee7afdc4c6d2 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/Recovery.lean
+POST-FAILURE-INPUT-SHA256 a85e1f712bc6cd169f5d54c17d82d025fecce8b6cae77dc0bdae06409e6ccd7d packages/proofs/context-lifecycle/ContextHumanDecision.qnt
+POST-FAILURE-INPUT-SHA256 1f8fc574d3c640ef002cb5db6ab17ef2afe1ced9b2ebc7eb40b9e5667dc75202 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/HumanDecision.lean
+POST-FAILURE-INPUT-SHA256 66d177caae5e2445cfedafdac47609d64a760ab7113768f81edd4f4bfc4f28ce packages/proofs/context-lifecycle/source-change-controls.ss
+POST-FAILURE-INPUT-SHA256 7d9e2664a46ad2d604a7e6d9324050c5b7c7d18282d4fc504edbea8688fd29c5 packages/proofs/context-lifecycle/ContextHumanSourceChange.qnt
+POST-FAILURE-INPUT-SHA256 d6765988e0db86a9408333722eb2a80f20af7609bd295a3fb90d5362dae7929b packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/HumanSourceChange.lean
+POST-FAILURE-INPUT-SHA256 82e907ebd18e4aec0ee86bd422d0c014befbcfcc8b0254a51826b9e4289b056d packages/proofs/context-lifecycle/source-recovery-race-controls.ss
+POST-FAILURE-INPUT-SHA256 ffe2dd6293ffba777d2072274cfa73942317ed138e1e1999c4a007cd31b6f0a6 packages/proofs/context-lifecycle/ContextSourceRecoveryRace.qnt
+POST-FAILURE-INPUT-SHA256 98aa2f6f84982f6e2631ce755d1bc561589b72cf82fadfacd238b686f83299db packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/SourceRecoveryRace.lean
+POST-FAILURE-INPUT-SHA256 af577c17539ec87c2ea33724564465b33df6e7f6fa7d25f6d8b6674d9736773f packages/proofs/context-lifecycle/reactivation-controls.ss
+POST-FAILURE-INPUT-SHA256 664fb3e6e845692bba09142cc1ce8c1b56a9737de8a3fe3949437f01e09400fa packages/proofs/context-lifecycle/ContextReactivation.qnt
+POST-FAILURE-INPUT-SHA256 dbd134b219e5018785396146529bdf1034d8b435e33f49f2a91735d9f0060198 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/Reactivation.lean
+POST-FAILURE-INPUT-SHA256 9d529628c44ea2662fbc02d701a2683f78b7d72b1b664119e3b725708bfca49c packages/proofs/context-lifecycle/rebinding-concurrency-controls.ss
+POST-FAILURE-INPUT-SHA256 383c206fa15be4a7daf908624d91b85aeea35da8ee55f817404104474dc9b6fc packages/proofs/context-lifecycle/ContextRebindingRace.qnt
+POST-FAILURE-INPUT-SHA256 a1a498a4cfe359bf23001f5588bae66f973cb149064f734dd6e0fafc81be4a09 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/RebindingConcurrency.lean
+POST-FAILURE-INPUT-SHA256 1c22c268f1f9d45d7058c570c4ff69b7e498018666eb018d915742c19db7e309 packages/proofs/context-lifecycle/session-source-controls.ss
+POST-FAILURE-INPUT-SHA256 3143ad7e365a10d3ecae0945a4fcdb322e77a73b35c6bc22b2f58b8c4f8edec1 packages/proofs/context-lifecycle/ContextSessionSourceAuth.qnt
+POST-FAILURE-INPUT-SHA256 b61ea72b6c3e9c183ec70986581fe37136773b623a3360d57e6a7cf363fb8b35 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/SessionSourceAuth.lean
+POST-FAILURE-INPUT-SHA256 897803cabaa137ed1946852b6c952aa5be6d9559fd6bad4306a7bcf6f5a1aec8 packages/proofs/context-lifecycle/compiler_service.py
+POST-FAILURE-INPUT-SHA256 6e24568d75dbeaa82e8b09717f02bf9eda127d3bd4454b647f3239e2992f292b packages/proofs/context-lifecycle/test_compiler_service.py
+POST-FAILURE-INPUT-SHA256 cc7f61ef533c60c139c3e613e3b8a6a00f2bd92cc92dc7b128efaaa8dd9b0233 packages/proofs/context-lifecycle/session-source-change-controls.ss
+POST-FAILURE-INPUT-SHA256 14ea83e97dae0fbc46d8ba4e29b6028fdc26b402137cfd10d88fe78c726f781c packages/proofs/context-lifecycle/ContextProviderChange.qnt
+POST-FAILURE-INPUT-SHA256 cba786457e294bd98fa06ab1bc5fe65fdf205bbc9af1a0c39b13ec4a4182bc10 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/ProviderChange.lean
+POST-FAILURE-INPUT-SHA256 a5c2a4f20713fcd029c084cc146c3f2ff3a4791a1cb056eda5cd5fb02e8c12df packages/proofs/context-lifecycle/provider-competition-controls.ss
+POST-FAILURE-INPUT-SHA256 8791338fe2de02576e9470b3163fb0b6db91ea611a2212f30f137a78e23cd428 packages/proofs/context-lifecycle/ContextProviderCompetition.qnt
+POST-FAILURE-INPUT-SHA256 d2e6b33a0da1db4b8dc7e0fa3ef4c01df1a7e827298149de73dcae71c00ab935 packages/proofs/lean-poo/AgenticAILabContextLifecycleProof/ProviderCompetition.lean
+POST-FAILURE-INPUT-SHA256 f8fd1484b4dc79e6659377e7728da24cddf5f58d5dc339c980a1b0da3cd633b1 docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change-topology.d2
+POST-FAILURE-INPUT-SHA256 8f8b6b4f0b1ea02a1cb2ff5dc366b8877ce943e13772ed32a3e113b0a3c9492c docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change-lifecycle.d2
+POST-FAILURE-INPUT-SHA256 3e564070bdd2c85634df3b91b6cf6943d0b61c1c661de0a94eba9e6a24a545b4 docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change-sequence.d2
+POST-FAILURE-INPUT-SHA256 1f9133a23b31cf744ebffe6ac69eb5cf4305b57058e362c555cbd0e45e7a2f42 docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change-race.d2
+POST-FAILURE-INPUT-SHA256 f80baf41ec38dffd8068d8e360ba27c6112976f6c43eb94c372f70b4dac873eb docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change-topology.svg
+POST-FAILURE-INPUT-SHA256 4c124a4b797d8fdc1e78d58c7991bbf887eaee5ce885e3763b5278da614a7759 docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change-lifecycle.svg
+POST-FAILURE-INPUT-SHA256 770d3d510190b00a75d5aeff902e60be3ec3ee758bb73752d072f3778a7264d2 docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change-sequence.svg
+POST-FAILURE-INPUT-SHA256 f28ba257c03dc749ee252ff793d9de99f4e9b9b81ab5b16ad8ea4ef90866ca0a docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change-race.svg
+POST-FAILURE-INPUT-SHA256 5e4c084551a549cdec4e943556b4b89e7e827b1c817a64611a06893ccb4ce512 docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change.d2
+POST-FAILURE-INPUT-SHA256 ca942bc6e5179f92d7d74c54db2f632547ca7613c43b4df4c749e5a46b15370a docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change/index.svg
+POST-FAILURE-INPUT-SHA256 2d83026300fa8955fb4508c7fb450859adbd42a14192a4ce477891b2899a1212 docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change/architecture.svg
+POST-FAILURE-INPUT-SHA256 bf3bf27deadc17fccd7a9069a967a08a2c38fefb9200aa131288a96139dadae7 docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change/lifecycle.svg
+POST-FAILURE-INPUT-SHA256 9fa4c4ee0c87b4d936ada3f2083ae1fc5f15d0c6ab87f0e5f77dad2dbba98547 docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change/accepted_trace.svg
+POST-FAILURE-INPUT-SHA256 3093a161c394d3f3a246464ddeee909d35907494eb8411d5ae56c8fc5b0f830c docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change/competing_trace.svg
+POST-FAILURE-INPUT-SHA256 0dc5cbbeba21e2aed4296316f92a82b807a92d7f3ad091a008b4fee1404e41bd docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change/source_cuts/index.svg
+POST-FAILURE-INPUT-SHA256 ee6fea45bbfa9cf4634ee6346692c574f4243410c143f115d002b5e563573534 docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change/source_cuts/replaced.svg
+POST-FAILURE-INPUT-SHA256 fb2fc243652d164d900776724f64f4cf168d6e03136e66087d4fee6e5e499820 docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change/source_cuts/forged_name.svg
+POST-FAILURE-INPUT-SHA256 333d615ba074b9e374ec3a1f75b2e1da97a974971a4177cdd5482431c82ffa5f docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change/source_cuts/retired.svg
+POST-FAILURE-INPUT-SHA256 a3397e166e85ab6c643021eaa9ad7243c9745e61aca1680121c7f57069059a2a docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change/competition_cuts/index.svg
+POST-FAILURE-INPUT-SHA256 939163e52877c2cdc2ee9aae1c3ca1108a751512b0a6d364a6d3bb6001c248c9 docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change/competition_cuts/b_first.svg
+POST-FAILURE-INPUT-SHA256 a6392dbd73dd214dd0db5ce5b47e1a40c936b866756249d2cb06b48289db3d32 docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change/competition_cuts/c_first.svg
+POST-FAILURE-INPUT-SHA256 e0f8bec3623578a354198f29d6fb6aa99b14783b87af849306caaee8e9813506 docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change/competition_cuts/swapped_receipt.svg
+POST-FAILURE-INPUT-SHA256 4db93e6a660a2297c587ac2bb31a5160340af164e64eb4b6a0647be94f816684 docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change/competition_cuts/missing_receipt.svg
+POST-FAILURE-INPUT-SHA256 716685680b04eca2a368aaf78ab31298f395b53b9f858d53e683c6733014342e docs/10-19-design/10.06-poo-module-system/43-session-memory-recovery/41-session-source-change/competition_cuts/unapproved.svg
+POST-FAILURE-SCHEME-CUT inputs=31954 sha256=c13bf04e83adba01c3591075534901f5edc0a3114727260af59929dc30e9f0a1 stability-audit=not-completed
+POST-FAILURE-INVENTORY sources=139 qualification=not-joint-pass
+#+end_src

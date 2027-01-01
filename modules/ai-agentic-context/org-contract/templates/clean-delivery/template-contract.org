@@ -1,0 +1,35 @@
+:PROPERTIES:
+:ID: clean-delivery-template-contract-root
+:CONTRACT_ID: context.org.v1
+:CONTRACT_REVISION: 1
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Clean Delivery Org Contract Template (Hard Boundary + Soft Advisory)
+#+language: en
+
+* Document Contract: Hard Boundary + Soft Advisory Guidance
+:PROPERTIES:
+:ID: contract-clean-delivery-doc
+:CONTRACT_ID: contract.clean-delivery.v1
+:CONTRACT_SCOPE: document
+:END:
+
+#+begin_src scheme :org-contract
+(assert-org-element "clean-delivery.require-project-id" error
+  (bindings
+   (bind file-properties (org-elements property-drawer (child-of scope))))
+  (org-elements node-property (child-of file-properties)
+                (property key "PROJECT_ID"))
+  (expect exactly 1)
+  (message "Clean delivery Org document must declare root :PROJECT_ID:")
+  (fix "Add :PROJECT_ID: to the document root :PROPERTIES: drawer"))
+
+(assert-org-element "clean-delivery.advise-notes-section" warning
+  (bindings)
+  (org-elements headline (descendant-of scope)
+                (property title "Notes"))
+  (expect at-least 1)
+  (message "Advisory: consider adding a freeform '* Notes' section for open exploration and rationale")
+  (fix "Optionally add a '* Notes' headline without restricting divergent reasoning"))
+#+end_src

@@ -1,0 +1,13 @@
+{
+  "name": "context-delta",
+  "extends": [
+    "native-gxtest"
+  ],
+  "spec": "packages/proofs/lean-poo/ContextDelta.lean",
+  "sources": [
+    "modules/ai-agentic-context/funs-delta.ss"
+  ],
+  "implArgs": [
+    "t/yanxu/modules/ai-agentic-context/ai-agentic-context-delta-test.ss"
+  ]
+}

@@ -1,0 +1,545 @@
+:PROPERTIES:
+:OWNER_REPO: agentic-ai-lab
+:DOC_KIND: architecture
+:STATUS: active
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+
+#+TITLE: RFC 149-07 — Corrected Closure, Mathematical Model, and Verification Receipt
+#+LANGUAGE: en
+
+Parent document: [[file:149-07-fixed-point-closure-termination-and-cycle-observation-refinement.org][149-07-fixed-point-closure-termination-and-cycle-observation-refinement.org]].
+
+* Corrected closure
+
+The proof transport for this refinement stabilizes
+=agentic-ai-lab.lean-declaration-closure.v1=.  Source ranges, generated-declaration
+normalization, phase timing, and bounded root sharding are v1 implementation
+refinements only.  This RFC does not authorize a v2 declaration-closure
+schema, a second closure identity, or a competing proof path.
+
+The completed v1 proof run did not admit root sharding.  All four root
+theorems, including =completeFixedPointEvidenceCloses=, close within the
+30-second per-operation AXLE budget after correcting two defects in the
+original proof transport:
+
+1. Environment constant closure alone omitted constructor-carried source
+   dependencies such as reducible field aliases.
+2. AXLE document reserialization was incorrectly treated as canonical source,
+   expanding the largest canonical payload from 16606 bytes to 24568 bytes.
+
+The repaired fixed point alternates environment dependency closure with
+Lean-owned source-family expansion.  Only inductive or structure anchors and
+constructors act as additional dependency carriers; recursors,
+=noConfusion= declarations, derived instances, and declarations without a
+source range remain traversal evidence rather than independent source assets.
+Canonical source is the deterministic projection of Lean-owned ranges and
+owner-source digests.  AXLE validates that source and its quotient identity.
+
+The proof is formalized by:
+
+- =environmentClosureAloneDoesNotImplySourceReplayClosure=, which preserves the
+  concrete counterexample;
+- =sourceFamilyAndEnvironmentClosureImplyReplayClosure=, which proves the
+  repaired sufficiency condition;
+- =nonSourceBearingTraversalNodeIsAbsentFromReceiptProjection=, which separates
+  internal traversal constants from receipt declarations.
+
+All three theorems live in
+=AgenticAILabProof/Export/DeclarationClosureModel.lean=.  The four AXLE receipts are
+green with empty Lean errors, Lean warnings, and failed-declaration sets.
+
+=FixedPointEvidenceClosed= requires:
+
+- the effect witness plan and roots match the promotion request;
+- the composition registry and effect witness are owner-valid;
+- the fixed-point receipt is owner-valid;
+- receipt registry, roots, and effect universe match the witness;
+- the receipt is stable and has no pending work;
+- every root is visited;
+- the visited set is closed under composition links;
+- every visited node is reachable from the roots;
+- every visited identity is registered in the exact registry;
+- the progress receipt and pure domain Contract are independently
+  owner-valid;
+- progress binds the same registry, generation, exact cycle-observation
+  identity, and duplicate-free complete SCC subject sequence;
+- every accepted progress classification has before/after fingerprint and
+  obligation evidence sufficient under that Contract;
+- every cycle observation is owner-valid, binds the same registry, and
+  does not name a future generation.
+
+Lean then proves:
+
+#+begin_src text
+closedReceiptContainsEveryReachableNode
+closedReceiptIsLeastFixedPoint
+completeFixedPointEvidenceCloses
+#+end_src
+
+The least-fixed-point theorem is the correction to the weaker
+=stable=true= design.
+
+The source-bound refinement strengthens that theorem with:
+
+- complete subject roots, visited entries, pending entries, and links;
+- unique complete subjects in the registry;
+- explicit visited-subject registry membership;
+- owner-valid whole-object binding evidence for each visited subject;
+- a matching owner-valid package, revision, and source-tree resolution
+  receipt for each visited subject.
+
+Lean proves:
+
+#+begin_src text
+sourceBoundClosedReceiptContainsEveryReachableSubject
+sourceBoundClosedReceiptIsLeastFixedPoint
+sourceBoundClosedVisitedSubjectHasUniqueObject
+sourceBoundClosedVisitedSubjectHasBindingAndResolution
+completeSourceBoundFixedPointEvidenceCloses
+#+end_src
+
+The source-bound proof is a refinement of the existing receipt semantics,
+not a new fixed-point engine or a public =use-composition= form.
+
+* Mathematical model
+
+The derived mathematical presentation is Typst:
+
+#+begin_src typst
+$ sigma(M) =
+  (M_"package", M_"revision", M_"source-tree",
+   M_"content", M_"effect-contract") $
+
+$ "Subject"(M) = (M_"identity", sigma(M)) $
+
+$ N(G) = {"Subject"(M) | M in G} $
+
+$ "LinkClosed"(V, G) =
+  forall x in V:
+  forall y:
+  "Link"(x, y, G) => y in V $
+
+$ "RootsIncluded"(R, V) =
+  forall r in R: r in V $
+
+$ "Minimal"(V, R, G) =
+  forall x in V: x in "Reach"(R, G) $
+
+$ "Registered"(V, G) =
+  forall x in V: x in N(G) $
+
+$ "FixedPoint"(V, R, G) =
+  "RootsIncluded"(R, V)
+  and "LinkClosed"(V, G)
+  and "Minimal"(V, R, G)
+  and "Registered"(V, G) $
+
+$ "FixedPoint"(V, R, G)
+  => (forall x: x in V => x in "Reach"(R, G)) $
+
+$ "FixedPoint"(V, R, G)
+  => (forall x: x in "Reach"(R, G) => x in V) $
+
+$ "Fresh"(x, V, V', G) =
+  x in N(G)
+  and not (x in V)
+  and V' = (x,) + V
+  and "Subperm"(V', N(G)) $
+
+$ "Fresh"(x, V, V', G)
+  => "size"(V) < "size"(V')
+  and "size"(V') <= "size"(N(G)) $
+
+$ exists M_a, M_b:
+  M_a_"identity" = M_b_"identity"
+  and "Subject"(M_a) != "Subject"(M_b) $
+
+$ "Fresh"("Subject"(M_a), ("Subject"(M_b),),
+  ("Subject"(M_a), "Subject"(M_b)), G) $
+
+$ B =
+  (B_"semantic", B_"scheduling", B_"watchdog") $
+
+$ B_"semantic" != B_"scheduling"
+  and B_"scheduling" != B_"watchdog" $
+
+$ C =
+  (d_G, g, e_"closing", "scc", "path", d_P,
+    b_"semantic-used", b_"scheduling-used", k_"continuation") $
+
+$ "PathWithin"(p, S, G) =
+  (forall x in p: x in S)
+  and "PathFollowsLinks"(p, G) $
+
+$ "StrongScc"(S, G) =
+  forall x in S:
+  forall y in S:
+  exists p:
+    "PathWithin"(p, S, G)
+    and "First"(p) = x
+    and "Last"(p) = y $
+
+$ exists z:
+  z in F_"visited"
+  and z in C_"scc"
+  and not "ReachWithin"(z, C_"path", C_"scc", G) $
+
+$ "CycleSubjectClosed"(C, F, G) =
+  C_"scc" != ()
+  and "Nodup"(C_"scc")
+  and (forall x in C_"scc": x in F_"visited")
+  and (forall x in C_"path":
+    x in C_"scc" and x in F_"visited")
+  and "PathFollowsLinks"(C_"path", G)
+  and "PathClosed"(C_"path")
+  and "PathEndsWith"(C_"path", C_"closing")
+  and "Link"(C_"closing-source", C_"closing-target", G)
+  and "StrongScc"(C_"scc", G) $
+
+$ "CycleValid"(C)
+  and C_"registry" = F_"registry"
+  and C_"generation" <= F_"generation"
+  and "CycleSubjectClosed"(C, F, G)
+  => "CycleObserved"(C) $
+
+$ "CycleObserved"(C)
+  => not "RetryAuthorizedByObservation"(C) $
+
+$ E_x =
+  (x, f_"before", f_"after", h_f,
+    o_"before", o_"after") $
+
+$ "ProgressScopeClosed"(P, C) =
+  "Subjects"(P_"evidence") = C_"scc"
+  and "Nodup"("Subjects"(P_"evidence"))
+  and P_"cycle-id" = C_"observation-id"
+  and P_"registry" = C_"registry"
+  and P_"generation" = C_"generation" $
+
+$ "AdvancingSupported"(K, P) =
+  (forall E in P_"evidence":
+    K_"equivalent"(E) or K_"improves"(E))
+  and (exists E in P_"evidence": K_"improves"(E)) $
+
+$ "ConvergedSupported"(K, P) =
+  forall E in P_"evidence":
+    K_"equivalent"(E) and K_"obligations-complete"(E) $
+
+$ "StalledSupported"(K, P) =
+  (forall E in P_"evidence": K_"equivalent"(E))
+  and (exists E in P_"evidence": K_"obligations-remain"(E)) $
+
+$ "ProgressClosed"(K, P, C)
+  => "ProgressScopeClosed"(P, C)
+  and "ClassificationSupported"(K, P) $
+
+$ W =
+  (id_W, d_G, g, id_C, k_"continuation",
+    o_"runtime", p_"phase", m_"metric", u_"unit",
+    v_"observed", v_"threshold", A_"metric", d_P) $
+
+$ "WatchdogBindingClosed"(P, C, W) =
+  P_"watchdog-id" = W_"id"
+  and W_"registry" = P_"registry"
+  and W_"generation" = P_"generation"
+  and W_"cycle-id" = C_"observation-id"
+  and W_"continuation" = C_"continuation"
+  and "UnitMatches"(W_"metric", W_"unit")
+  and W_"threshold" < W_"observed"
+  and "MetricAttributionClosed"(W) $
+
+$ "MemoryAttributionClosed"(W) =
+  W_"tree-rss" = W_"observed"
+  and W_"largest-process-rss" <= W_"tree-rss"
+  and (W_"pss" != ∅ or W_"footprint" != ∅) $
+
+$ "ProgressClosed"(K, P, C)
+  and "WatchdogBindingClosed"(P, C, W)
+  => "ClassificationSupported"(K, P)
+  and "RuntimeAnomalyObserved"(W) $
+
+$ "RuntimeAnomalyObserved"(W)
+  => not "SemanticClassDeterminedByWatchdog"(W)
+  and not "RetryAuthorizedByWatchdog"(W) $
+
+$ "Closed"(Q, G, H, F, P, C^*) =
+  "RegistryValid"(H_"registry", G)
+  and "WitnessValid"(H)
+  and "FixedPointReceiptValid"(F)
+  and "ProgressReceiptValid"(P)
+  and (forall C in C^*: "CycleValid"(C))
+  and F_"registry" = H_"registry"
+  and F_"roots" = H_"roots"
+  and F_"effects" = H_"effects"
+  and F_"stable" = "True"
+  and F_"pending" = ()
+  and "UniqueSubject"(G)
+  and "FixedPoint"(F_"visited", F_"roots", G)
+  and (forall x in F_"visited":
+    "ObjectBindingValid"(x)
+    and "SourceResolutionReceiptValid"(x)) $
+#+end_src
+
+The finite-capacity statement is conditional on an owner-valid
+sub-permutation witness over complete subjects.  A raw list with
+duplicate string identities does not establish termination and can
+collapse distinct revisions.  =Registered= is independent from
+=Minimal=: a selected root is reachable even when no registry object
+materializes it.
+
+* Evidence state machine
+
+#+begin_src mermaid
+stateDiagram-v2
+  [*] --> RootsSelected: "state=roots-selected / shallow use-composition"
+  RootsSelected --> RegistryBound: "evidence=registry-valid / digest + finite complete subjects"
+  RegistryBound --> SubjectsPinned: "evidence=subject-unique / source + content + contract identities"
+  SubjectsPinned --> WorklistActive: "state=worklist-active / exact-subject roots enqueued"
+  SubjectsPinned --> ClosureRejected: "check=unregistered|duplicate|unbound subject / fail closed"
+  WorklistActive --> SemanticProgress: "edge=fresh-registered-subject / semantic budget consumed"
+  SemanticProgress --> WorklistActive: "evidence=subject-added / visited remains registry-subperm"
+  WorklistActive --> CycleObserved: "edge=closing source-bound link / emit before another scheduling step"
+  CycleObserved --> CyclePathChecked: "check=visited SCC + linked closed path + explicit closing edge"
+  CyclePathChecked --> CycleStructurallyChecked: "check=all SCC pairs mutually reachable + canonical Nodup members"
+  CyclePathChecked --> ClosureRejected: "check=ghost|unlinked|open path / fail closed"
+  CycleStructurallyChecked --> ProgressScopeBound: "evidence=exact SCC subjects + before/after fingerprints + obligations"
+  ProgressScopeBound --> ProgressClassified: "contract=owner-valid domain relation / classification supported"
+  ProgressScopeBound --> ClosureRejected: "check=wrong cycle|revision|duplicate|missing subject / fail closed"
+  ProgressClassified --> WorklistActive: "state=continue / observation only, no retry authority"
+  ProgressClassified --> ClosureRejected: "check=unsupported label or contradictory evidence / fail closed"
+  CycleStructurallyChecked --> ClosureRejected: "check=disconnected SCC member / fail closed"
+  WorklistActive --> StableCandidate: "state=pending-empty / candidate stable"
+  StableCandidate --> ClosureRejected: "check=root-or-link-missing / forged stable"
+  StableCandidate --> ClosureRejected: "check=nonminimal / unreachable node included"
+  StableCandidate --> ClosureRejected: "check=unregistered / reachable ghost root"
+  StableCandidate --> ClosureAccepted: "check=roots + link-closed + minimal + registered + source-bound"
+  WorklistActive --> ProgressStalled: "class=stalled|oscillating|regressing"
+  WorklistActive --> BudgetExhausted: "owner=semantic|scheduling / separate receipt"
+  WorklistActive --> WatchdogObserved: "owner=runtime / wall-clock, CPU, scheduling silence, or memory threshold"
+  WatchdogObserved --> WatchdogReferenceBound: "bind=id + registry + generation + cycle + continuation + owner phase"
+  WatchdogReferenceBound --> RuntimeMetricAttributed: "check=unit + threshold + metric-specific attribution"
+  WatchdogReferenceBound --> ClosureRejected: "check=dangling|wrong generation|wrong continuation / fail closed"
+  RuntimeMetricAttributed --> RecoveryEvidence: "evidence=runtime anomaly only / no semantic or retry authority"
+  RuntimeMetricAttributed --> ClosureRejected: "check=bare RSS or missing PSS|footprint / fail closed"
+  ProgressStalled --> RecoveryEvidence: "evidence=progress receipt + continuation identity"
+  BudgetExhausted --> RecoveryEvidence: "evidence=budget-owner receipt"
+  RecoveryEvidence --> RetryBoundary: "authority=runtime-local RetryCapability required"
+  RetryBoundary --> WorklistActive: "admission=single-use capability consumed"
+  RetryBoundary --> ClosureRejected: "admission=missing|stale|replayed capability"
+  ClosureAccepted --> [*]: "terminal=least fixed-point receipt"
+  ClosureRejected --> [*]: "terminal=actionable rejection receipt"
+#+end_src
+
+The observation is emitted before the next scheduling step so the
+offending SCC, causal path, budgets, and continuation identity remain
+available even if later recovery fails.
+
+* Owner boundaries
+
+- =gerbil-poo= remains the unique Scheme POO implementation and the
+  implementation substrate for pure objects and prototype composition.
+- Agentic AI Lab defines the mix-module evidence contract and composes
+  owner-valid objects; it does not reimplement a generic fixed-point
+  library.
+- The composition owner binds the finite registry, worklist state, and
+  least-closure receipt.
+- The progress owner classifies convergence, advance, stall,
+  incomparability, regression, oscillation, and budget exhaustion.
+- The scheduling owner settles dequeue and dispatch work.
+- The runtime watchdog owns time and runtime-anomaly observations.
+- The recovery coordinator consumes evidence but cannot resume without
+  the runtime-local =RetryCapability=.
+- Lean owns countermodels and abstract implications, not runtime
+  authenticity.
+
+* Implementation checklist
+
+- [X] Move enterprise proofs to the top-level
+  =AgenticAILabProof.Enterprise= namespace.
+- [X] Prove =stable=true= plus empty pending work is insufficient.
+- [X] Prove a link-closed superset need not be least.
+- [X] Prove root inclusion, link closure, and minimality do not imply
+  visited registry membership.
+- [X] Require every visited entry to be registered.
+- [X] Prove string visited identity cannot distinguish same-name object
+  revisions.
+- [X] Count fresh discovery over complete source-bound subjects.
+- [X] Prove source-bound least-fixed-point equivalence.
+- [X] Prove every visited subject resolves to one unique registry object
+  with independent binding and source-resolution evidence.
+- [X] Prove fresh discovery consumes finite registry capacity.
+- [X] Separate semantic, scheduling, and watchdog budget owners.
+- [X] Model the accepted progress classifications.
+- [X] Bind SCC, path, provenance, budgets, and continuation identity in
+  cycle observations.
+- [X] Prove identity-only SCC members collapse same-name revisions.
+- [X] Add an explicit source-bound closing edge.
+- [X] Prove every SCC/path subject is visited and every path transition
+  is an exact composition link.
+- [X] Prove the causal path closes and ends with the named closing edge.
+- [X] Prove the original path-closed predicate admits a disconnected,
+  separately reachable root as a false SCC member.
+- [X] Require pairwise SCC-internal reachability for every named SCC
+  member.
+- [X] Prove the positive same-name/different-revision SCC is strongly
+  connected through exact source-bound links.
+- [X] Prove strong connectivity alone accepts duplicate SCC members.
+- [X] Require canonical SCC membership to be duplicate-free.
+- [X] Prove registry/generation progress coordinates cannot bind an exact
+  source revision.
+- [X] Prove one aggregate progress payload can carry contradictory
+  classifications.
+- [X] Bind progress evidence one-to-one to complete canonical SCC subjects.
+- [X] Require before/after fingerprints, obligation states, and an
+  owner-valid pure progress Contract.
+- [X] Prove an accepted classification has sufficient contract evidence.
+- [X] Prove an optional watchdog identifier can reference no observation.
+- [X] Prove matching watchdog identity does not bind runtime coordinates.
+- [X] Separate semantic progress closure from runtime watchdog binding.
+- [X] Require metric/unit compatibility and strict threshold exceedance.
+- [X] Require tree RSS, largest-process attribution, and PSS or footprint
+  for memory watchdog evidence.
+- [X] Prove watchdog evidence determines neither semantic class nor retry
+  authority.
+- [X] Verify independent owner roots and consequence-level composition.
+- [X] Derive SCC-member reachability from cycle closure plus the
+  source-bound least fixed point.
+- [X] Prove cycle observation does not authorize retry.
+- [X] Prove root inclusion plus link closure contains every reachable
+  node.
+- [X] Add minimality and prove exact least-fixed-point equivalence.
+- [X] Preserve owner validity as an independent relation.
+- [X] Add Typst mathematics.
+- [X] Add a state- and edge-labeled Mermaid diagram.
+- [ ] Implement the owner-valid fixed-point closure receipt in the
+  profile-composition/runtime handoff.
+- [ ] Emit complete source/content/contract subjects for every runtime
+  visited and pending entry.
+- [ ] Emit the cycle observation before another scheduling step.
+- [ ] Settle semantic, scheduling, and watchdog budgets independently.
+- [ ] Connect stalled/budget/watchdog evidence to the existing
+  single-use =RetryCapability= admission.
+- [ ] Stress-test hundreds and thousands of profiles, nested modules,
+  workflows, cycles, and delegated providers.
+
+* Verification receipt
+
+The proof is admitted only when these project-toolchain commands pass:
+
+#+begin_src text
+lake build \
+  AgenticAILabProof.Enterprise.CompositionalFixedPointClosure
+
+lake build \
+  AgenticAILabProof.Enterprise.SourceBoundCompositionalFixedPointClosure
+
+lake build \
+  AgenticAILabProof.Enterprise.SourceBoundCycleObservationClosure
+
+lake build \
+  AgenticAILabProof.Enterprise.SourceBoundProgressEvidenceClosure
+
+lake build \
+  AgenticAILabProof.Enterprise.SourceBoundRuntimeWatchdogClosure
+
+lake build
+#+end_src
+
+The Typst block must compile with the =typst= package supplied by
+=devenv.nix=.  Org parsing, Python/AXLE regression, Ruff, and
+=git diff --check= are independent gates.
+
+The final source-bound AXLE v1 receipts are:
+
+| Root theorem | Lean closure declarations | Exact source declarations | Canonical bytes | Owner extract | AXLE proof verify |
+|--------------+---------------------------+---------------------------+-----------------+---------------+-------------------|
+| =rootLinkMinimalityDoNotProveVisitedRegistration= | 39 | 20 | 5224 | 4522 ms | 5285 ms |
+| =identityOnlyVisitedCannotDistinguishSourceRevision= | 28 | 18 | 5074 | 3310 ms | 5237 ms |
+| =sameNameDifferentRevisionIsFreshSubjectDiscovery= | 42 | 24 | 6804 | 6073 ms | 7217 ms |
+| =sourceBoundClosedReceiptIsLeastFixedPoint= | 92 | 44 | 13705 | 15352 ms | 14728 ms |
+| =sourceBoundClosedVisitedSubjectHasBindingAndResolution= | 90 | 43 | 12801 | 15078 ms | 14813 ms |
+| =completeSourceBoundFixedPointEvidenceCloses= | 115 | 65 | 17303 | 27136 ms | 21806 ms |
+
+Every receipt reports =verification.okay=true=, an empty
+=failed_declarations= array, and empty Lean error and warning arrays.
+The largest owner-extraction and proof-verification phases remain below
+the unchanged 30-second v1 operation budget.  No timeout inflation,
+whole-file fallback, theorem sharding, or declaration-closure schema
+change was used.
+
+The source-bound cycle-observation receipts are:
+
+| Root theorem | Lean closure declarations | Exact source declarations | Canonical bytes | Owner extract | AXLE proof verify |
+|--------------+---------------------------+---------------------------+-----------------+---------------+-------------------|
+| =identityOnlyCycleCannotDistinguishSourceRevision= | 26 | 16 | 4704 | 351 ms | 55 ms, cached |
+| =matchingCycleFieldsDoNotProveVisitedSubjectClosure= | 23 | 15 | 4221 | 256 ms | 57 ms, cached |
+| =sourceBoundCycleFixedPointEvidenceCloses= | 111 | 58 | 20003 | 20975 ms | 14934 ms |
+| =pathClosedCycleCanIncludeDisconnectedSccMember= | 89 | 49 | 24522 | 14942 ms | 10248 ms |
+| =sourceBoundCycleSccStronglyConnected= | 74 | 43 | 12993 | 12947 ms | 13467 ms |
+| =strongConnectivityDoesNotProveCanonicalSccMembership= | 91 | 45 | 15051 | 14501 ms | 13304 ms |
+| =completeSourceBoundCycleEvidenceCloses= | 97 | 53 | 18424 | 17750 ms | 13327 ms |
+| =closedSourceBoundCycleMemberIsReachable= | 114 | 56 | 19466 | 434 ms | 95 ms, cached |
+| =sourceBoundCycleObservationDoesNotAuthorizeRetry= | 40 | 29 | 8424 | 6301 ms | 11797 ms |
+
+The source-bound progress-evidence v1 receipts are:
+
+| Root theorem | Lean closure declarations | Exact source declarations | Canonical bytes | Owner extract | AXLE proof verify |
+|--------------+---------------------------+---------------------------+-----------------+---------------+-------------------|
+| =progressCoordinatesCannotBindCompleteCycleSubject= | 44 | 23 | 7301 | 5407 ms | 7529 ms |
+| =identicalProgressPayloadCanCarryContradictoryClassifications= | 29 | 10 | 3114 | 2959 ms | 3195 ms |
+| =closedProgressEvidenceSubjectIsVisited= | 107 | 45 | 16048 | 18490 ms | 14774 ms |
+| =closedProgressClassificationHasOwnerEvidence= | 105 | 45 | 15543 | 18957 ms | 14423 ms |
+| =completeSourceBoundProgressEvidenceCloses= | 126 | 55 | 21818 | 23087 ms | 14284 ms |
+
+The first concrete progress proof reused the complete two-subject cycle
+example and failed closed during owner extraction at 30345 ms with 146 Lean
+declarations and 26842 canonical bytes.  The correction did not raise the
+timeout or alter the v1 schema.  It gave the progress layer its own minimal,
+complete source-bound self-cycle, while the two-subject cycle remains
+independently proved by its existing roots.  The corrected concrete progress
+root closes at 23087 ms for owner extraction and 14284 ms for strict proof
+verification.
+
+The source-bound runtime-watchdog v1 receipts are:
+
+| Root theorem | Lean closure declarations | Exact source declarations | Canonical bytes | Owner extract | AXLE proof verify |
+|--------------+---------------------------+---------------------------+-----------------+---------------+-------------------|
+| =watchdogObservationIdDoesNotProveObservationExists= | 69 | 34 | 11100 | 16460 ms | 16594 ms |
+| =matchingWatchdogIdDoesNotProveCoordinateBinding= | 76 | 36 | 12581 | 18128 ms | 15207 ms |
+| =scalarTreeRssExceedanceDoesNotProveMemoryAttribution= | 57 | 28 | 10837 | 10258 ms | 10969 ms |
+| =matchingWatchdogObservationDoesNotDetermineSemanticClass= | 75 | 38 | 12866 | 18582 ms | 15785 ms |
+| =closedWatchdogReferenceBindsRuntimeCoordinates= | 76 | 28 | 9564 | 13657 ms | 12855 ms |
+| =completeSourceBoundRuntimeWatchdogBindingCloses= | 92 | 40 | 14343 | 19992 ms | 15607 ms |
+| =independentlyClosedProgressAndWatchdogEvidenceCompose= | 92 | 30 | 11702 | 14351 ms | 13201 ms |
+| =runtimeWatchdogObservationDoesNotAuthorizeRetry= | 72 | 35 | 11941 | 17433 ms | 15901 ms |
+
+Before the owner boundary was corrected, the generic combined root failed
+closed at 30336 ms with 148 Lean declarations and 20737 canonical bytes; the
+concrete combined root failed at 30332 ms with 167 declarations and 28572
+bytes.  A first composition theorem still carried both complete structure
+types and failed at 30296 ms with 143 declarations and 20655 bytes.
+
+The repair did not raise the operation budget or change the v1 schema.
+Progress semantics and runtime watchdog binding are verified independently,
+then AXLE verifies their 92-declaration consequence-level composition.  Lean
+additionally builds the full =SourceBoundRuntimeWatchdogEvidenceClosed=
+structure and its concrete composition.
+
+The parameterized reachability bridge was also measured uncached at
+22489 ms for owner extraction and 17788 ms for AXLE proof verification
+with the same 19466-byte canonical source.  Its concrete predecessor
+initially pulled both complete example proofs into one root and failed
+closed at 30393 ms with 161 Lean declarations and a 32712-byte owner
+source.  The repair extracted the general implication and gave the
+cyclic example its own narrow request subject; it did not increase the
+timeout, shard the theorem, or change the v1 receipt schema.
+
+All final cycle roots report =verification.okay=true= with empty failed
+declarations and empty Lean errors and warnings.  Cached status is named
+explicitly because a cached response is correctness evidence but not a
+cold performance measurement.  The new disconnected-member counterexample,
+the pairwise strong-SCC proof, and the strengthened complete cycle closure
+were all measured uncached and remain below the unchanged 30-second v1
+operation budget.

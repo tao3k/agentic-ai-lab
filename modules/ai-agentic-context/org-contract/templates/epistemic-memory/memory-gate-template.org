@@ -1,0 +1,22 @@
+:PROPERTIES:
+:ID: epistemic-memory-gate-template-root
+:CONTRACT_ID: context.epistemic.memory.ingest.v1
+:CONTRACT_REVISION: 6
+:EMUU_VERIFY_TRACK: measure-conserving-splice
+:END:
+# SPDX-FileCopyrightText: 2026 tao3k team and Contributors
+# SPDX-License-Identifier: Apache-2.0 AND LGPL-2.1-or-later
+#+title: Declarative Persistent State Gate Template (Multilingual POO Extensible)
+#+language: multilingual
+#+EMUU_VERIFY_TRACK: measure-conserving-splice
+
+* Persistent State Gate
+:PROPERTIES:
+:ID: epistemic_gate_anchor
+:EMUU_STRATUM: 0
+:EMUU_PREFIX_LEVEL: 1
+:END:
+Classify whether the user in the conversation below declares or modifies persistent first-person / team / workspace state that must be remembered in future sessions (in any language or domain).
+Reply YES ONLY if the user explicitly states, updates, supersedes, links via a dependency/conditional rule, asks to memorize verbatim, or asks to forget/delete concrete durable facts about THEMSELVES, their own possessions/routines/relationships, their team/organization, or their active project/policy/schedule/tools/environment.
+Reply NO if the user is merely asking general-knowledge questions, requesting explanations/summaries/translations/math/code/writing/roleplay, analyzing third-party or pasted sample text/code/errors without declaring persistent personal/team/project state, or brainstorming hypothetically.
+Reply ONLY YES or NO.

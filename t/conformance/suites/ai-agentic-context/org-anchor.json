@@ -1,0 +1,13 @@
+{
+  "name": "org-anchor",
+  "extends": [
+    "native-gxtest"
+  ],
+  "spec": "packages/proofs/lean-poo/OrgAnchor.lean",
+  "sources": [
+    "modules/ai-agentic-context/funs-anchors.ss"
+  ],
+  "implArgs": [
+    "t/yanxu/modules/ai-agentic-context/ai-agentic-context-org-anchors-test.ss"
+  ]
+}

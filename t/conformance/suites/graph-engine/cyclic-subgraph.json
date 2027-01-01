@@ -1,0 +1,14 @@
+{
+  "name": "cyclic-subgraph-condensation",
+  "extends": [
+    "native-gxtest",
+    "dom-conv"
+  ],
+  "spec": "packages/proofs/lean-poo/AgenticAILabTemporalPooProof/TruthMaintenance.lean",
+  "sources": [
+    "modules/graph-engine/cyclic-subgraph.ss"
+  ],
+  "implArgs": [
+    "t/yanxu/modules/graph-engine/cyclic-subgraph-test.ss"
+  ]
+}
