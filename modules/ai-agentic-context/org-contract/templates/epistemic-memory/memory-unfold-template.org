@@ -1,7 +1,7 @@
 :PROPERTIES:
 :ID: epistemic-memory-unfold-template-root
 :CONTRACT_ID: context.epistemic.memory.ingest.v1
-:CONTRACT_REVISION: 5
+:CONTRACT_REVISION: 6
 :EMUU_VERIFY_TRACK: measure-conserving-splice
 :END:
 #+title: Declarative Interactive ISO GQL Unfold Protocol Template
@@ -15,12 +15,12 @@
 :ID: epistemic_unfold_anchor
 :EMUU_STRATUM: 0
 :END:
-If the shown L1/L2 context (or an already unfolded `* DONE ... :unfold:` section) already suffices to answer accurately, respond directly from that grounded evidence.
-Otherwise — ONLY when no `* DONE ... :unfold:` section exists yet and a specific entity, document, or section needed to answer is missing or truncated — do NOT guess; emit ONLY ONE valid ISO/IEC 39075:2024 query block with no surrounding prose:
+If the shown L1/L2 context (or already attached `* DONE ... :unfold:` sections) contains complete grounded evidence to answer accurately, respond directly from that evidence.
+Otherwise — when a specific document's full chronological `:STEPS:` outline (`<doc_id>`), a truncated section's complete AST inventory (`<doc_id>#<section>`), or a second comparison page/trajectory needed to verify an answer is missing or truncated — do NOT guess; emit ONLY ONE valid ISO/IEC 39075:2024 query block with no surrounding prose:
 
 #+NAME: unfold_step_1
 #+BEGIN_SRC gql :dialect iso-39075 :eval yes :results table
 MATCH (n:Entity {id: '<exact-id-from-context>'}) RETURN n;
 #+END_SRC
 
-Use an exact `<doc_id>` or `<doc_id>#<section>` handle from the context. Once `* DONE ... :unfold:` is attached, answer directly from the grounded evidence.
+Use an exact `<doc_id>` (unfolds the complete chronological step sequence + key sections) or `<doc_id>#<section>` (unfolds the complete AST inventory and immediate post-action state) from the context. You may also query two handles with `WHERE n.id IN ['<id1>', '<id2>']`. Once sufficient `* DONE ... :unfold:` evidence is attached, answer directly.

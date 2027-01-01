@@ -483,7 +483,26 @@
                                 (set! amems (cons (list sc-id ck ord cl) amems)))
                               (when (and (string? prev-l) (not (string-ci=? prev-l cl)))
                                 (set! nsibs (cons (list sc-id prev-l cl) nsibs)))
-                              (lp (cdr xs) (fx+ ord 1) cl)))))))))))
+                              (lp (cdr xs) (fx+ ord 1) cl))))
+                        ;; Role-filtered sibling chain (`transitions` / `subsumes` grammar roles):
+                        ;; preserves direct adjacency across interactive/structural peers when passive
+                        ;; `assert` annotation nodes sit between them (strictly grammar-role driven).
+                        (let ((act-chs (filter (lambda (c)
+                                                 (memq (ontology-ast-node-algebraic-role c) '(transitions subsumes)))
+                                               chs)))
+                          (when (and (pair? act-chs) (pair? (cdr act-chs))
+                                     (fx< (length act-chs) (length chs)))
+                            (let ((asc-id (string-append sc-id "/active_peers")))
+                              (reg-sc! asc-id)
+                              (let lp-a ((xs act-chs) (ord 1) (prev-l #f))
+                                (unless (null? xs)
+                                  (let* ((c (car xs))
+                                         (ck (string-downcase (ontology-ast-node-syntax-kind c)))
+                                         (cl (string-trim (ontology-ast-node-label c))))
+                                    (set! smems (cons (list asc-id ck ord cl) smems))
+                                    (when (and (string? prev-l) (not (string-ci=? prev-l cl)))
+                                      (set! nsibs (cons (list asc-id prev-l cl) nsibs)))
+                                    (lp-a (cdr xs) (fx+ ord 1) cl))))))))))))))
           (ontology-ast-projection-nodes proj))
         ;; Emit kind-grouped stream scopes (`base-sc/<kind>`) + ordered sibling chains.
         ;; A solitary container node that already spawned its own child scope is a scope

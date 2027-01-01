@@ -1,7 +1,7 @@
 :PROPERTIES:
 :ID: epistemic-memory-gate-template-root
 :CONTRACT_ID: context.epistemic.memory.ingest.v1
-:CONTRACT_REVISION: 5
+:CONTRACT_REVISION: 6
 :EMUU_VERIFY_TRACK: measure-conserving-splice
 :END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
@@ -16,7 +16,7 @@
 :EMUU_STRATUM: 0
 :EMUU_PREFIX_LEVEL: 1
 :END:
-Classify whether the conversation below contains durable state declarations that must persist across future sessions (in any language or domain).
-Reply YES if at least one turn declares, updates, supersedes, links via a dependency or conditional rule, asks to retain verbatim, or asks to delete/forget durable facts about the user, their life/possessions/activities/routines/relationships, their organization/team, ongoing projects, policies, schedules, dates/milestones, versions, tools, or active environments/systems.
-Reply NO ONLY if the conversation consists solely of transient general-knowledge questions, explanations, one-off how-to/debugging/review tasks on ephemeral inputs, creative writing, roleplay, translation, math, or brainstorming with no persistent state change.
+Classify whether the user in the conversation below declares or modifies persistent first-person / team / workspace state that must be remembered in future sessions (in any language or domain).
+Reply YES ONLY if the user explicitly states, updates, supersedes, links via a dependency/conditional rule, asks to memorize verbatim, or asks to forget/delete concrete durable facts about THEMSELVES, their own possessions/routines/relationships, their team/organization, or their active project/policy/schedule/tools/environment.
+Reply NO if the user is merely asking general-knowledge questions, requesting explanations/summaries/translations/math/code/writing/roleplay, analyzing third-party or pasted sample text/code/errors without declaring persistent personal/team/project state, or brainstorming hypothetically.
 Reply ONLY YES or NO.

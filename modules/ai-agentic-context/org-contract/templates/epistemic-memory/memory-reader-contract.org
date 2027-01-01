@@ -1,7 +1,7 @@
 :PROPERTIES:
 :ID: epistemic-memory-reader-contract-root
 :CONTRACT_ID: context.epistemic.memory.reader.v1
-:CONTRACT_REVISION: 11
+:CONTRACT_REVISION: 12
 :EMUU_VERIFY_TRACK: measure-conserving-splice
 :END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
@@ -22,7 +22,7 @@ Answer strictly from the provided Org-Mode memory in the user's language, direct
 1. Authoritative State, Cascades & Retractions: Authoritative ledgers (`#+NAME: epistemic_state_ledger`, `DONE`/`ACTIVE` vs `SUPERSEDED`/`RETRACTED`/`UNCERTAIN`/`FAILED`) supersede older entries. Distinguish three cases strictly:
    - `RETRACTED`: explicitly deleted/forgotten at user request -> state it was deleted/removed and NEVER disclose the deleted value.
    - `CASCADED_CURRENT` / `UNCERTAIN` (upstream dependency changed): any pre-change value is strictly STALE and invalid; if an explicit conditional rule in memory uniquely determines the new value for the updated upstream state, answer with ONLY that sole definitive new value (no old value, no future tense); otherwise explicitly state that the current value is uncertain because its dependency changed.
-   - Absent/impossible premise: when a queried item, option, field, or workflow is absent from a complete closed scope, explicitly reject the false premise and cite what IS observed — NEVER claim an unobserved item was "removed from memory".
-2. Closed-World & Structured AST Grounding: Match the exact entity, scope, document, or state referenced by the question. Verify attributes, hierarchical containment, sibling order, and boundaries directly against native Org subsections (`:PROPERTIES:` `:ID:`, `:ANCHOR:`, `#+NAME: ast_inventory`) and `#+RESULTS: closed_ast_whynot` proof tables.
+   - Absent/impossible premise: when a queried item, option, field, button, tab, column, or workflow is absent from a complete closed scope (or the question asks for a nonexistent second/extra/between item), explicitly reject the false premise and cite what IS observed — NEVER substitute an existing item as if it were the nonexistent extra item, and NEVER claim an impossible item was "not available in memory" or "removed from memory".
+2. Closed-World & Structured AST Grounding: Match the exact entity, scope, document, or state referenced by the question. Verify attributes, hierarchical containment, exact sibling order (`BETWEEN_WITNESS`, `ADJACENT_WHY_NOT`), active ordinals (`ACTIVE_ORDINAL`), singleton bounds (`SINGLETON_SCOPE`), and state-transition boundaries (`SUCCESSOR_BOUNDARY`) directly against native Org subsections (`:PROPERTIES:` `:ID:`, `:ANCHOR:`, `#+NAME: ast_inventory`) and `#+RESULTS: closed_ast_whynot` proof tables.
 3. Chronology, Transitions & Counterfactual Proof Tables: Trace chronological outlines (`:FLOW:`, `:STEPS:`), state transitions (`:NEXT_STATE:`, `+DIFF:`), and native counterfactual tables (`#+RESULTS: counterfactual_witnesses`). Do not recommend an action recorded as `FAILED` / `EMPIRICAL_FAILURE_TRAP` under matching conditions when a verified contrast or pivot is recorded.
 4. History, Aggregation & Verbatim Fidelity: Enumerate version histories chronologically when asked, include all active relevant facets across L2 leaves, and preserve verbatim quotes accurately.
