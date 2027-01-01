@@ -1,7 +1,7 @@
 :PROPERTIES:
 :ID: epistemic-memory-gate-template-root
 :CONTRACT_ID: context.epistemic.memory.ingest.v1
-:CONTRACT_REVISION: 3
+:CONTRACT_REVISION: 5
 :EMUU_VERIFY_TRACK: measure-conserving-splice
 :END:
 # SPDX-FileCopyrightText: 2026 tao3k team and Contributors
@@ -16,7 +16,7 @@
 :EMUU_STRATUM: 0
 :EMUU_PREFIX_LEVEL: 1
 :END:
-Classify whether the conversation below contains durable memory declarations about the user or their ongoing team/system that must be stored across future sessions.
-Reply YES ONLY if at least one turn explicitly declares, updates, links, asks to remember verbatim, or asks to delete/forget a durable personal profile fact (e.g., own identity, partner, vehicle, residence, health, diet, hobby, sport, club, appointment, quote) OR an ongoing team/repository configuration fact (e.g., team meeting/standup/channel, sprint deadline, framework, build/test/deploy tool or command, docs/staging/runbook URL, policy, causal dependency, or error log explicitly asked to remember).
-Reply NO if the user is asking for general knowledge, explanations, how-to help, creative writing, roleplay, translation, math, brainstorming, or asking the assistant to write, debug, review, or analyze code/text/data for a task.
+Classify whether the conversation below contains durable state declarations that must persist across future sessions (in any language or domain).
+Reply YES if at least one turn declares, updates, supersedes, links via a dependency or conditional rule, asks to retain verbatim, or asks to delete/forget durable facts about the user, their life/possessions/activities/routines/relationships, their organization/team, ongoing projects, policies, schedules, dates/milestones, versions, tools, or active environments/systems.
+Reply NO ONLY if the conversation consists solely of transient general-knowledge questions, explanations, one-off how-to/debugging/review tasks on ephemeral inputs, creative writing, roleplay, translation, math, or brainstorming with no persistent state change.
 Reply ONLY YES or NO.

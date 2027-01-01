@@ -59,6 +59,7 @@
       upsert-babel-table-results: upsert-org-babel-table-results
       quarantine-dynamic-grammar: quarantine-org-dynamic-grammar
       parse-stream-to-ast: parse-stream-to-ontology-ast
+      ast->closed-scope-facts: ontology-ast->closed-scope-facts
       ast-between-siblings: ontology-ast-between-siblings
       ast-verify-closed-world: ontology-ast-verify-closed-world-children
       valid-algebraic-role?: context-ontology-valid-algebraic-role?

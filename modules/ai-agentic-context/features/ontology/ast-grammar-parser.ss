@@ -34,6 +34,7 @@
   ontology-line-is-code-signature-spec?
   quarantine-org-dynamic-grammar
   parse-stream-to-ontology-ast
+  ontology-ast->closed-scope-facts
   ontology-ast-between-siblings
   ontology-ast-verify-closed-world-children)
 
@@ -90,10 +91,28 @@
 
 (def (%leading-indent (ln : :string)) => :fixnum
   (let ((n (string-length ln)))
+    (let lp ((i 0) (d 0))
+      (if (fx>= i n)
+        d
+        (case (string-ref ln i)
+          ((#\tab)   (lp (fx+ i 1) (fx+ d 4)))
+          ((#\space) (lp (fx+ i 1) (fx+ d 1)))
+          (else d))))))
+
+;; Standard Unicode Private Use Area (`Co`, U+E000..U+F8FF) & escaped `\ue...`/`\uf...` sanitizer.
+(def (%strip-pua-glyphs (s : :string)) => :string
+  (let ((n (string-length s)) (os (open-output-string)))
     (let lp ((i 0))
-      (if (and (fx< i n) (or (char=? (string-ref ln i) #\space) (char=? (string-ref ln i) #\tab)))
-        (lp (fx+ i 1))
-        i))))
+      (cond
+        ((fx>= i n) (string-trim (get-output-string os)))
+        ((and (fx<= (fx+ i 6) n)
+              (char=? (string-ref s i) #\\)
+              (char-ci=? (string-ref s (fx+ i 1)) #\u)
+              (memv (char-downcase (string-ref s (fx+ i 2))) '(#\e #\f)))
+         (lp (fx+ i 6)))
+        ((let ((cp (char->integer (string-ref s i)))) (and (fx>= cp #xe000) (fx<= cp #xf8ff)))
+         (lp (fx+ i 1)))
+        (else (write-char (string-ref s i) os) (lp (fx+ i 1)))))))
 
 (def (%first-quoted (s : :string)) => :string
   (let ((n (string-length s)))
@@ -104,7 +123,7 @@
           (if (or (char=? q #\') (char=? q #\"))
             (let scan ((j (fx+ i 1)))
               (cond ((fx>= j n) "")
-                    ((char=? (string-ref s j) q) (substring s (fx+ i 1) j))
+                    ((char=? (string-ref s j) q) (%strip-pua-glyphs (substring s (fx+ i 1) j)))
                     (else (scan (fx+ j 1)))))
             (lp (fx+ i 1))))))))
 
@@ -157,13 +176,12 @@
       (else
        (let* ((sp (let fsp ((k 0))
                     (cond ((fx>= k n) n)
-                          ((or (char=? (string-ref trimmed k) #\space)
-                               (char=? (string-ref trimmed k) #\:)) k)
+                          ((memv (string-ref trimmed k) '(#\space #\: #\, #\' #\" #\tab)) k)
                           (else (fsp (fx+ k 1))))))
               (tok (substring trimmed 0 sp)))
          (if (hash-key? rule-ht (string-downcase tok))
            (let ((q (%first-quoted trimmed)))
-             (values tok (if (fx> (string-length q) 0) q (string-trim (substring trimmed sp n))) trimmed #f))
+             (values tok (if (fx> (string-length q) 0) q "") trimmed #f))
            (values "DiscourseLine" trimmed trimmed #f)))))))
 
 (def (%extract-org-grammar-src (org-text : :string))
@@ -360,6 +378,135 @@
                              nd))
                          all-raw)))
       (make-ontology-ast-projection stream-id nodes node-ht (reverse edges) spans tlen ok-b?))))
+
+(def (%ci-sub? (hay : :string) (nd : :string)) => :boolean
+  (let ((hl (string-length hay)) (nl (string-length nd)))
+    (and (fx> nl 0) (fx<= nl hl)
+         (let ((h (string-downcase hay)) (n (string-downcase nd)))
+           (let lp ((i 0))
+             (cond ((fx> (fx+ i nl) hl) #f)
+                   ((string=? (substring h i (fx+ i nl)) n) #t)
+                   (else (lp (fx+ i 1)))))))))
+
+(def (%node-is-active-state? (nd : ontology-ast-node)) => :boolean
+  (let ((v (ontology-ast-node-value nd)))
+    (or (%ci-sub? v "selected=true")
+        (%ci-sub? v "checked=true")
+        (%ci-sub? v "current=")
+        (%ci-sub? v "active=true")
+        (%ci-sub? v "[active]"))))
+
+;;; Projects ANY grammar-parsed `ontology-ast-projection` into universal,
+;;; domain-agnostic `:gerbil-ascent` closed-scope relations:
+;;;   `(values closed-scopes scope-members active-members next-siblings)`
+;;; where:
+;;;   - `closed-scopes`  = `(scope-id ...)`
+;;;   - `scope-members`  = `((scope-id kind ordinal label) ...)` (1-based)
+;;;   - `active-members` = `((scope-id kind ordinal label) ...)`
+;;;   - `next-siblings`  = `((scope-id left-label right-label) ...)`
+;;; Strictly returns empty lists on plain unstructured prose (`DiscourseLine`-only)!
+(def (ontology-ast->closed-scope-facts
+       (proj : ontology-ast-projection)
+       scope-prefix: (pfx : :string := ""))
+  (if (not (ontology-ast-projection-lossless-verified? proj))
+    (values '() '() '() '())
+    (let* ((base-sc (if (fx> (string-length pfx) 0) pfx (ontology-ast-projection-stream-id proj)))
+           (nht     (ontology-ast-projection-node-by-id proj))
+           (cscopes '()) (seen-sc (make-hash-table))
+           (smems   '()) (amems   '()) (nsibs '())
+           (reg-sc! (lambda (sc) (unless (hash-key? seen-sc sc) (hash-put! seen-sc sc #t) (set! cscopes (cons sc cscopes))))))
+      ;; Transparently collect direct labeled structural children through unlabeled layout wrappers
+      ;; (up to depth 3) so semantic sibling order survives intermediate unlabeled wrapper nodes.
+      (letrec ((collect-labeled-children
+                (lambda (cids depth)
+                  (if (or (null? cids) (fx<= depth 0))
+                    '()
+                    (let lp ((xs cids) (acc '()))
+                      (if (null? xs)
+                        (reverse acc)
+                        (let ((c (hash-ref nht (car xs) #f)))
+                          (if (not (ontology-ast-node? c))
+                            (lp (cdr xs) acc)
+                            (let ((ck (string-downcase (ontology-ast-node-syntax-kind c)))
+                                  (cl (string-trim (ontology-ast-node-label c))))
+                              (cond
+                                ((or (string=? ck "discourseline")
+                                     (string=? ck "codesignaturespec")
+                                     (string=? ck "verbatimblock"))
+                                 (lp (cdr xs) acc))
+                                ((fx> (string-length cl) 0)
+                                 (lp (cdr xs) (cons c acc)))
+                                ((pair? (ontology-ast-node-child-ids c))
+                                 (lp (cdr xs)
+                                     (append (reverse (collect-labeled-children (ontology-ast-node-child-ids c) (fx- depth 1)))
+                                             acc)))
+                                (else (lp (cdr xs) acc))))))))))))
+      ;; 1. Collect grammar-declared container scopes (`algebraic-role == 'subsumes`)
+      ;;    plus the flat kind-grouped stream root scope.
+      (let ((by-kind (make-hash-table))
+            (by-kind-act (make-hash-table))
+            (parent-kinds (make-hash-table)))
+        (for-each
+          (lambda (nd)
+            (using (n nd :- ontology-ast-node)
+              (let ((sk (string-downcase n.syntax-kind))
+                    (lb (string-trim n.label)))
+                (unless (or (string=? sk "streamroot")
+                            (string=? sk "discourseline")
+                            (string=? sk "codesignaturespec")
+                            (string=? sk "verbatimblock"))
+                  ;; Flat kind-grouped ordered members within the stream
+                  (when (fx> (string-length lb) 0)
+                    (let* ((cur (hash-ref by-kind sk '()))
+                           (dup? (let lp ((xs cur)) (and (pair? xs) (or (string-ci=? (car xs) lb) (lp (cdr xs)))))))
+                      (unless dup?
+                        (let ((ord (fx+ 1 (length cur))))
+                          (hash-put! by-kind sk (append cur (list lb)))
+                          (when (%node-is-active-state? nd)
+                            (hash-put! by-kind-act sk (cons (cons ord lb) (hash-ref by-kind-act sk '()))))))))
+                  ;; Explicit container-scoped children (`subsumes` containers with `>= 1` grammar children)
+                  (when (and (eq? n.algebraic-role 'subsumes) (pair? n.child-ids))
+                    (let* ((chs   (collect-labeled-children n.child-ids 3))
+                           (sc-id (if (fx> (string-length lb) 0)
+                                    (string-append base-sc "/" sk ":" lb)
+                                    (string-append base-sc "/" sk "#" (number->string n.sibling-ordinal)))))
+                      (when (pair? chs)
+                        (hash-put! parent-kinds sk #t)
+                        (reg-sc! sc-id)
+                        (let lp ((xs chs) (ord 1) (prev-l #f))
+                          (unless (null? xs)
+                            (let* ((c (car xs))
+                                   (ck (string-downcase (ontology-ast-node-syntax-kind c)))
+                                   (cl (string-trim (ontology-ast-node-label c))))
+                              (set! smems (cons (list sc-id ck ord cl) smems))
+                              (when (%node-is-active-state? c)
+                                (set! amems (cons (list sc-id ck ord cl) amems)))
+                              (when (and (string? prev-l) (not (string-ci=? prev-l cl)))
+                                (set! nsibs (cons (list sc-id prev-l cl) nsibs)))
+                              (lp (cdr xs) (fx+ ord 1) cl)))))))))))
+          (ontology-ast-projection-nodes proj))
+        ;; Emit kind-grouped stream scopes (`base-sc/<kind>`) + ordered sibling chains.
+        ;; A solitary container node that already spawned its own child scope is a scope
+        ;; boundary (not a singleton leaf member), so omit degenerate 1-member container groups.
+        (hash-for-each
+          (lambda (sk lbls)
+            (when (and (pair? lbls)
+                       (not (and (fx= (length lbls) 1) (hash-key? parent-kinds sk))))
+              (let ((sc-id (string-append base-sc "/" sk)))
+                (reg-sc! sc-id)
+                (let lp ((xs lbls) (ord 1) (prev-l #f))
+                  (unless (null? xs)
+                    (let ((cl (car xs)))
+                      (set! smems (cons (list sc-id sk ord cl) smems))
+                      (when (and (string? prev-l) (not (string-ci=? prev-l cl)))
+                        (set! nsibs (cons (list sc-id prev-l cl) nsibs)))
+                      (lp (cdr xs) (fx+ ord 1) cl))))
+                (for-each
+                  (lambda (oa)
+                    (set! amems (cons (list sc-id sk (car oa) (cdr oa)) amems)))
+                  (reverse (hash-ref by-kind-act sk '()))))))
+          by-kind)))
+      (values (reverse cscopes) (reverse smems) (reverse amems) (reverse nsibs)))))
 
 (def (ontology-ast-between-siblings
        (proj : ontology-ast-projection) (container-id : :string) (left-label : :string) (right-label : :string))
